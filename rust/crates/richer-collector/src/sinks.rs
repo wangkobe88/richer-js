@@ -54,6 +54,59 @@ impl Clock for EpochClock {
     }
 }
 
+// ── Sleeper (injectable retry/chunk backoff; test clocks advance virtually) ──
+
+pub trait Sleeper {
+    fn sleep_ms(&self, ms: f64);
+}
+
+pub struct NoopSleeper;
+
+impl Sleeper for NoopSleeper {
+    fn sleep_ms(&self, _ms: f64) {}
+}
+
+/// Production blocking sleeper (sync adapter; async adapters should inject a
+/// non-blocking Sleeper once tokio is available).
+pub struct ThreadSleeper;
+
+impl Sleeper for ThreadSleeper {
+    fn sleep_ms(&self, ms: f64) {
+        if ms.is_finite() && ms > 0.0 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(ms / 1000.0));
+        }
+    }
+}
+
+/// Deterministic sleeper that records calls and advances an injected
+/// [`SharedClock`] (used by fixture harness/unit tests so sleeps originate
+/// from production core instead of mock RPCs).
+pub struct ClockAdvancingSleeper {
+    clock: SharedClock,
+    calls: Rc<std::cell::RefCell<Vec<f64>>>,
+}
+
+impl ClockAdvancingSleeper {
+    pub fn new(clock: SharedClock) -> Self {
+        Self {
+            clock,
+            calls: Rc::new(std::cell::RefCell::new(Vec::new())),
+        }
+    }
+    pub fn calls_handle(&self) -> Rc<std::cell::RefCell<Vec<f64>>> {
+        self.calls.clone()
+    }
+}
+
+impl Sleeper for ClockAdvancingSleeper {
+    fn sleep_ms(&self, ms: f64) {
+        self.calls.borrow_mut().push(ms);
+        if ms.is_finite() && ms > 0.0 {
+            self.clock.advance(ms);
+        }
+    }
+}
+
 // ── Logger ─────────────────────────────────────────────────────────────
 
 pub trait Logger {
@@ -696,7 +749,11 @@ impl Callbacks for NoopCallbacks {
 pub trait TickHooks {
     fn on_tick_emitted(&mut self, _tx_hash: &str) {}
     fn on_tick_buffered(&mut self, _row: &TickRow) {}
-    fn on_tick_buffer_high_watermark(&mut self, _len: usize) {}
+    /// Returning `Err` models JS callback exception swallowed by collector
+    /// (`try { cb(len) } catch {}`); collector ignores the error.
+    fn on_tick_buffer_high_watermark(&mut self, _len: usize) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub struct NoopHooks;

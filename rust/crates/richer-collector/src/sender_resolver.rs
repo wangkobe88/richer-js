@@ -208,6 +208,13 @@ struct PendingWss {
     waiters: Vec<SrEntry>,
 }
 
+struct PendingTxLookup {
+    deferred_key: String,
+    tx_hash: String,
+    waiters: Vec<SrEntry>,
+    timeout: Option<PendingTimeout>,
+}
+
 #[derive(Debug, Clone)]
 struct IdleWaiter {
     id: u64,
@@ -254,6 +261,7 @@ pub struct SenderResolver {
     inflight: usize,
     pending_blocks: Vec<PendingBlock>,
     pending_wss: Vec<PendingWss>,
+    pending_tx_lookups: Vec<PendingTxLookup>,
 
     shape_degrade_streak: i64,
     prefetch_paused_until: f64,
@@ -300,6 +308,7 @@ impl SenderResolver {
             inflight: 0,
             pending_blocks: Vec::new(),
             pending_wss: Vec::new(),
+            pending_tx_lookups: Vec::new(),
             shape_degrade_streak: 0,
             prefetch_paused_until: 0.0,
             providers_logged: false,
@@ -360,6 +369,14 @@ impl SenderResolver {
             }
         }
         for p in self.pending_blocks.iter() {
+            if let Some(t) = &p.timeout {
+                best = Some(match best {
+                    None => t.due_at,
+                    Some(b) => b.min(t.due_at),
+                });
+            }
+        }
+        for p in self.pending_tx_lookups.iter() {
             if let Some(t) = &p.timeout {
                 best = Some(match best {
                     None => t.due_at,
@@ -765,11 +782,27 @@ impl SenderResolver {
     }
 
     fn process_from_layer5(&mut self, item: SrEntry) -> bool {
-        if let Some(from) = self.lookup_tx_from(&item.tx_hash) {
-            self.stats.tx_from_resolved += 1;
-            self.push_resolved(item, Some(from));
-            return false;
+        match self.lookup_tx_from_async(&item.tx_hash) {
+            TxLookupOutcome::Found(Some(from)) => {
+                self.stats.tx_from_resolved += 1;
+                self.push_resolved(item, Some(from));
+                false
+            }
+            TxLookupOutcome::Found(None) => self.finish_after_lookup_none(item),
+            TxLookupOutcome::Deferred { key, timeout } => {
+                let tx_hash = item.tx_hash.clone();
+                self.pending_tx_lookups.push(PendingTxLookup {
+                    deferred_key: key,
+                    tx_hash,
+                    waiters: vec![item],
+                    timeout,
+                });
+                true
+            }
         }
+    }
+
+    fn finish_after_lookup_none(&mut self, item: SrEntry) -> bool {
         // CD377 复查点②
         if let Some(retry_user) = self.router_event_map.get(&item.tx_hash).cloned() {
             self.stats.router_map_retry_hits += 1;
@@ -988,6 +1021,14 @@ impl SenderResolver {
     /// a deferred RPC (block prefetch) or WSS single-tx lookup key.
     /// `Ok(value)` = fulfilled response; `Err(message)` = rejected/deferred error.
     pub fn complete_deferred(&mut self, key: &str, value: Result<Value, String>) {
+        if self
+            .pending_tx_lookups
+            .iter()
+            .any(|p| p.deferred_key == key)
+        {
+            self.complete_pending_tx_lookup(key, value);
+            return;
+        }
         if let Some(pos) = self
             .pending_blocks
             .iter()
@@ -1169,15 +1210,53 @@ impl SenderResolver {
         result
     }
 
-    fn lookup_tx_from(&mut self, tx_hash: &str) -> Option<String> {
+    fn parse_tx_from_value(&mut self, tx_hash: &str, tx: &Value) -> Option<String> {
+        let from_v = tx.get("from");
+        let from_truthy = match from_v {
+            Some(Value::String(s)) => !s.is_empty(),
+            Some(Value::Null) | None => false,
+            Some(Value::Bool(b)) => *b,
+            Some(Value::Number(n)) => n.as_f64().map(|x| x != 0.0).unwrap_or(false),
+            Some(_) => true,
+        };
+        if !from_truthy {
+            return None;
+        }
+        match from_v {
+            Some(Value::String(s)) => {
+                let from = s.to_lowercase();
+                self.cache_tx_from(tx_hash, &from);
+                self.cache_kind(&from, KIND_EOA);
+                Some(from)
+            }
+            Some(_) => {
+                self.stats.rpc_errors += 1;
+                self.log_warn(&format!(
+                    "getTransactionByHash 失败: tx={} from.toLowerCase is not a function",
+                    tx_hash
+                ));
+                None
+            }
+            None => None,
+        }
+    }
+
+    fn lookup_tx_from_async(&mut self, tx_hash: &str) -> TxLookupOutcome {
         self.stats.tx_lookups += 1;
         let label = format!("getTransaction({})", tx_hash);
         let params = json!([tx_hash]);
         let res = self.rpc_call(&label, &mut |p: &mut dyn SrProvider| {
             p.request("eth_getTransactionByHash", &params)
-                .map_err(SrCallError::Other)
+                .map_err(|e| match e.strip_prefix("__deferred__:") {
+                    Some(k) => SrCallError::Deferred(k.to_string()),
+                    None => SrCallError::Other(e),
+                })
         });
         match res {
+            Err(SrCallError::Deferred(key)) => {
+                let timeout = self.make_call_timeout(&label);
+                TxLookupOutcome::Deferred { key, timeout }
+            }
             Err(e) => {
                 self.stats.rpc_errors += 1;
                 self.log_warn(&format!(
@@ -1185,39 +1264,60 @@ impl SenderResolver {
                     tx_hash,
                     e.message()
                 ));
-                None
+                TxLookupOutcome::Found(None)
             }
-            Ok(tx) => {
-                let from_v = tx.get("from");
-                let from_truthy = match from_v {
-                    Some(Value::String(s)) => !s.is_empty(),
-                    Some(Value::Null) | None => false,
-                    Some(Value::Bool(b)) => *b,
-                    Some(Value::Number(n)) => n.as_f64().map(|x| x != 0.0).unwrap_or(false),
-                    Some(_) => true,
-                };
-                if !from_truthy {
-                    return None;
-                }
-                match from_v {
-                    Some(Value::String(s)) => {
-                        let from = s.to_lowercase();
-                        self.cache_tx_from(tx_hash, &from);
-                        self.cache_kind(&from, KIND_EOA);
-                        Some(from)
-                    }
-                    Some(other) => {
-                        self.stats.rpc_errors += 1;
-                        self.log_warn(&format!(
-                            "getTransactionByHash 失败: tx={} from.toLowerCase is not a function",
-                            tx_hash
-                        ));
-                        let _ = other;
-                        None
-                    }
-                    None => None,
-                }
+            Ok(tx) => TxLookupOutcome::Found(self.parse_tx_from_value(tx_hash, &tx)),
+        }
+    }
+
+    fn lookup_tx_from(&mut self, tx_hash: &str) -> Option<String> {
+        match self.lookup_tx_from_async(tx_hash) {
+            TxLookupOutcome::Found(v) => v,
+            TxLookupOutcome::Deferred { .. } => None,
+        }
+    }
+
+    fn complete_pending_tx_lookup(
+        &mut self,
+        key: &str,
+        value: Result<Value, String>,
+    ) {
+        let pos = match self
+            .pending_tx_lookups
+            .iter()
+            .position(|p| p.deferred_key == key)
+        {
+            Some(p) => p,
+            None => return,
+        };
+        let mut pending = self.pending_tx_lookups.remove(pos);
+        if let Some(t) = pending.timeout.take() {
+            self.trace_clear_id(t.timer_id);
+        }
+        let waiters = std::mem::take(&mut pending.waiters);
+        let mut from_opt: Option<String> = None;
+        match value {
+            Ok(v) => {
+                from_opt = self.parse_tx_from_value(&pending.tx_hash, &v);
             }
+            Err(msg) => {
+                self.stats.rpc_errors += 1;
+                self.log_warn(&format!(
+                    "getTransactionByHash 失败: tx={} {}",
+                    pending.tx_hash, msg
+                ));
+            }
+        }
+        for waiter in waiters {
+            let suspended = match &from_opt {
+                Some(f) => {
+                    self.stats.tx_from_resolved += 1;
+                    self.push_resolved(waiter, Some(f.clone()));
+                    false
+                }
+                None => self.finish_after_lookup_none(waiter),
+            };
+            self.complete_resumed(suspended);
         }
     }
 
@@ -1404,17 +1504,33 @@ impl SenderResolver {
                     }
                 }
             }
-            let mut best_timeout: Option<(usize, f64, Option<u64>)> = None;
+            let mut best_timeout: Option<(u8, usize, f64, Option<u64>)> = None;
             for (i, p) in self.pending_blocks.iter().enumerate() {
                 if let Some(t) = &p.timeout {
                     if t.due_at <= now_ms {
                         match best_timeout {
-                            None => best_timeout = Some((i, t.due_at, t.timer_id)),
-                            Some((_, d, id)) => {
+                            None => best_timeout = Some((0, i, t.due_at, t.timer_id)),
+                            Some((_, _, d, id)) => {
                                 if t.due_at < d
                                     || (t.due_at == d && t.timer_id.unwrap_or(0) < id.unwrap_or(0))
                                 {
-                                    best_timeout = Some((i, t.due_at, t.timer_id));
+                                    best_timeout = Some((0, i, t.due_at, t.timer_id));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (i, p) in self.pending_tx_lookups.iter().enumerate() {
+                if let Some(t) = &p.timeout {
+                    if t.due_at <= now_ms {
+                        match best_timeout {
+                            None => best_timeout = Some((1, i, t.due_at, t.timer_id)),
+                            Some((_, _, d, id)) => {
+                                if t.due_at < d
+                                    || (t.due_at == d && t.timer_id.unwrap_or(0) < id.unwrap_or(0))
+                                {
+                                    best_timeout = Some((1, i, t.due_at, t.timer_id));
                                 }
                             }
                         }
@@ -1422,7 +1538,7 @@ impl SenderResolver {
                 }
             }
             let retry_due = best_retry.map(|i| self.retry_timers[i].due_at);
-            let timeout_due = best_timeout.map(|x| x.1);
+            let timeout_due = best_timeout.map(|x| x.2);
             let choose_timeout = match (retry_due, timeout_due) {
                 (None, None) => break,
                 (None, Some(_)) => true,
@@ -1430,10 +1546,35 @@ impl SenderResolver {
                 (Some(rd), Some(td)) => td < rd,
             };
             if choose_timeout {
-                let (idx, _due, _tid) = match best_timeout {
+                let (kind, idx, _due, _tid) = match best_timeout {
                     Some(x) => x,
                     None => break,
                 };
+                if kind == 1 {
+                    let mut pending = self.pending_tx_lookups.remove(idx);
+                    let timeout = match pending.timeout.take() {
+                        Some(t) => t,
+                        None => continue,
+                    };
+                    self.trace_fire_timeout_id(timeout.timer_id, timeout.due_at);
+                    self.stats.call_timeouts += 1;
+                    let msg = format!(
+                        "{} 超时 {}ms",
+                        timeout.label,
+                        js_num_to_string(timeout.timeout_ms)
+                    );
+                    let waiters = std::mem::take(&mut pending.waiters);
+                    self.stats.rpc_errors += waiters.len() as i64;
+                    for waiter in waiters {
+                        self.log_warn(&format!(
+                            "getTransactionByHash 失败: tx={} {}",
+                            pending.tx_hash, msg
+                        ));
+                        let suspended = self.finish_after_lookup_none(waiter);
+                        self.complete_resumed(suspended);
+                    }
+                    continue;
+                }
                 let mut pending = self.pending_blocks.remove(idx);
                 let timeout = match pending.timeout.take() {
                     Some(t) => t,
@@ -1632,17 +1773,6 @@ impl SenderResolver {
     }
 }
 
-enum JoinError {
-    BlockLag,
-    Other(String),
-}
-
-enum PullBlockError {
-    Shape(String),
-    Lag(String),
-    Other(String),
-}
-
 #[derive(Clone)]
 enum BlockOutcome {
     Map(HashMap<String, String>),
@@ -1660,6 +1790,14 @@ enum WssLookupRes {
     From(Option<String>),
     Failed(String),
     Deferred(String),
+}
+
+enum TxLookupOutcome {
+    Found(Option<String>),
+    Deferred {
+        key: String,
+        timeout: Option<PendingTimeout>,
+    },
 }
 
 fn bump_seq(map: &mut IndexMap<String, i64>, token: &str, limit: f64) {

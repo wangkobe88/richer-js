@@ -7878,9 +7878,6 @@
           }
         },
         {
-          "op": "stub_sleep_noop"
-        },
-        {
           "op": "set_field",
           "target": "collector",
           "path": "_tokenQuote",
@@ -8095,8 +8092,8 @@
         "query_throw_retry_exhausted": null,
         "retry_then_success": "0x55d398326f99059ff775485246999027b3197955",
         "snap": {
-          "clock": 1760000000000,
-          "clockIso": "2025-10-09T08:53:20.000Z",
+          "clock": 1760000009000,
+          "clockIso": "2025-10-09T08:53:29.000Z",
           "stats": {
             "startTime": null,
             "lastMessageAt": null,
@@ -8120,8 +8117,8 @@
             "pendingWaitMsSum": 0,
             "pendingWaitMsMax": 0,
             "tokenQuoteAwaitCount": 5,
-            "tokenQuoteAwaitMsSum": 0,
-            "tokenQuoteAwaitMsMax": 0,
+            "tokenQuoteAwaitMsSum": 9000,
+            "tokenQuoteAwaitMsMax": 3000,
             "ticksBuffered": 0,
             "ticksWritten": 0,
             "ticksFlushFailed": 0,
@@ -8214,8 +8211,8 @@
                 "pendingWaitMsSum": 0,
                 "pendingWaitMsMax": 0,
                 "tokenQuoteAwaitCount": 5,
-                "tokenQuoteAwaitMsSum": 0,
-                "tokenQuoteAwaitMsMax": 0,
+                "tokenQuoteAwaitMsSum": 9000,
+                "tokenQuoteAwaitMsMax": 3000,
                 "ticksBuffered": 0,
                 "ticksWritten": 0,
                 "ticksFlushFailed": 0,

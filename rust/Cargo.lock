@@ -287,6 +287,7 @@ dependencies = [
  "indexmap",
  "richer-core",
  "richer-fa",
+ "richer-supabase",
  "serde",
  "serde_json",
 ]
@@ -346,6 +347,7 @@ version = "0.1.0"
 dependencies = [
  "richer-core",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

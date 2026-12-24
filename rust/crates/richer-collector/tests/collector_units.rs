@@ -61,6 +61,7 @@ fn make_env(platform: Platform, section: Value) -> Env {
         callbacks: Box::new(SharedCallbacks(callbacks.clone())),
         hooks: Box::new(hooks.clone()),
         latency: Box::new(SharedLatency(latency.clone())),
+        sleeper: Rc::new(richer_collector::sinks::ClockAdvancingSleeper::new(clock.clone())),
     };
     let c = Collector::new(platform, &full, &env_config(), deps).expect("collector cfg");
     Env {
@@ -144,7 +145,7 @@ fn fl_trade_log(topic0: &str, token: &str, trader: &str, post_price: &str, eth: 
 }
 
 fn fl_env_with(section: Value) -> Env {
-    let mut e = make_env(Platform::Flap, section);
+    let e = make_env(Platform::Flap, section);
     e.rpc.borrow_mut().block_number = Ok(0);
     e
 }
@@ -306,7 +307,8 @@ fn fm_decode_e2e_trade_quote_retry_and_tick_row() {
     assert_eq!(row.price_outlier, false);
     assert_eq!(row.block_number, 100.0);
     assert_eq!(row.block_time, "2023-11-14T22:13:20.000Z");
-    assert_eq!(row.received_at, "2023-11-14T22:13:20.000Z");
+    // Real retry sleep(1000ms) advances injected virtual clock before emit.
+    assert_eq!(row.received_at, "2023-11-14T22:13:21.000Z");
     assert_eq!(row.platform, "fourmeme");
     assert_eq!(row.quote_token, None);
     // pool update
@@ -334,7 +336,7 @@ fn fm_decode_e2e_trade_quote_retry_and_tick_row() {
     assert_eq!(e.hooks.buffered.borrow().len(), 1);
     assert_eq!(e.latency.borrow().len(), 1);
     assert_eq!(e.latency.borrow()[0].token, tok);
-    assert_eq!(e.latency.borrow()[0].emit_at, 1_700_000_000_000.0);
+    assert_eq!(e.latency.borrow()[0].emit_at, 1_700_000_001_000.0);
     assert_eq!(e.latency.borrow()[0].platform, "fourmeme");
     // onTick fires after emit (callbacks tick present)
     // dedupe (same tx hash + logIndex)
@@ -470,7 +472,7 @@ fn fm_quote_sources_v3_multihop_wbnb_case_and_negative_cache() {
 }
 
 fn fl_env_with_section(section: Value) -> Env {
-    let mut e = make_env(Platform::Flap, section);
+    let e = make_env(Platform::Flap, section);
     e.rpc.borrow_mut().block_number = Ok(0);
     e
 }
@@ -1535,4 +1537,327 @@ fn token_create_backfill_ack_and_engine_host_stop_order() {
     assert_eq!(db.upserts[0].1[0]["sender_address"], Value::Null);
     assert_eq!(db.upserts[0].1[0]["experiment_id"], Value::Null);
     let _ = cb;
+}
+
+// ── B2/B3/B4/B5 regression tests (QA fixes) ───────────────────────────
+
+#[test]
+fn fm_graduation_waits_for_pending_quote_rate_release() {
+    let tok = "0x000000000000000000000000000000000000c001";
+    let quote = "0x000000000000000000000000000000000000c002";
+    let pair = "0x000000000000000000000000000000000000c003";
+    let mut sec = base_section(Platform::Fourmeme);
+    sec["tickBuffer"]["flushThreshold"] = json!(1000);
+    let mut e = make_env(Platform::Fourmeme, sec);
+    e.rpc.borrow_mut().block_number = Ok(0);
+    e.callbacks.borrow_mut().enable_graduation = true;
+    {
+        let mut r = e.rpc.borrow_mut();
+        r.pair_results
+            .push_back(Err("__deferred__:gpair".to_string()));
+        r.reserves_results
+            .push_back(Err("__deferred__:gres".to_string()));
+        r.token0.insert(pair.to_string(), quote.to_string());
+        r.decimals.insert(quote.to_string(), 6.0);
+    }
+    open_and_ack(&mut e.c, None, false);
+    send_head(&mut e.c, None, 100, 1700000000);
+    let liq = log_json(
+        "0x5c952063c7fc8610ffdb798152d69f0b9550762b",
+        FM_LIQUIDITY_ADDED_TOPIC0,
+        &fm_liq_data(tok, "500000000000000000000", quote, "1000000000000000000"),
+        100,
+        1,
+        "0xgpq1",
+    );
+    send_log(&mut e.c, None, "0xlog", liq);
+    assert_eq!(e.c.stats.liquidity_added, 1);
+    assert_eq!(e.callbacks.borrow().graduation.len(), 0);
+    assert_eq!(e.c.stats.quote_rate_unavailable, 0);
+    assert_eq!(e.c.stats.quote_converted, 0);
+    // Intermediate deferred stage (reserves) keeps the graduation waiter pending.
+    e.c.complete_quote_deferred("gpair", Ok(Value::String(pair.to_string())), None);
+    assert_eq!(e.callbacks.borrow().graduation.len(), 0);
+    assert_eq!(e.c.stats.quote_rate_unavailable, 0);
+    e.c.complete_quote_deferred(
+        "gres",
+        Ok(json!(["1000000", "500000000000000000"])),
+        None,
+    );
+    assert_eq!(e.callbacks.borrow().graduation.len(), 1);
+    let g = e.callbacks.borrow().graduation[0].clone();
+    assert_eq!(g["token"], tok);
+    assert_eq!(g["quote"], quote);
+    assert_eq!(g["fundsBnb"], 0.5);
+    assert_eq!(e.c.stats.quote_converted, 1);
+    assert_eq!(e.c.stats.quote_rate_unavailable, 0);
+}
+
+#[test]
+fn fl_launched_to_dex_waits_for_pending_quote_rate_release() {
+    let tok = "0x000000000000000000000000000000000000c011";
+    let quote = "0x000000000000000000000000000000000000c012";
+    let pair = "0x000000000000000000000000000000000000c013";
+    let mut e = make_env(Platform::Flap, base_section(Platform::Flap));
+    e.rpc.borrow_mut().block_number = Ok(0);
+    e.callbacks.borrow_mut().enable_graduation = true;
+    e.c.non_bnb_quote_map_mut()
+        .insert(tok.to_string(), quote.to_string());
+    {
+        let mut r = e.rpc.borrow_mut();
+        r.pair_results
+            .push_back(Err("__deferred__:flgpair".to_string()));
+        r.reserves.insert(
+            pair.to_string(),
+            ("1000000".to_string(), "500000000000000000".to_string()),
+        );
+        r.token0.insert(pair.to_string(), quote.to_string());
+        r.decimals.insert(quote.to_string(), 6.0);
+    }
+    open_and_ack(&mut e.c, None, false);
+    send_head(&mut e.c, None, 100, 1700000000);
+    let launch = log_json(
+        "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0",
+        FL_LAUNCHED_TO_DEX_TOPIC0,
+        &fl_launch_data(
+            tok,
+            "0x000000000000000000000000000000000000c014",
+            "500000000000000000000",
+            "4000000000000000000",
+        ),
+        100,
+        2,
+        "0xflgpq1",
+    );
+    send_log(&mut e.c, None, "0xlog", launch);
+    assert_eq!(e.c.stats.launched_to_dex, 1);
+    assert_eq!(e.callbacks.borrow().graduation.len(), 0);
+    assert_eq!(e.c.stats.quote_rate_unavailable, 0);
+    assert_eq!(e.c.stats.quote_converted, 0);
+    e.c.complete_quote_deferred("flgpair", Ok(Value::String(pair.to_string())), None);
+    assert_eq!(e.callbacks.borrow().graduation.len(), 1);
+    let g = e.callbacks.borrow().graduation[0].clone();
+    assert_eq!(g["token"], tok);
+    assert_eq!(g["quoteToken"], quote);
+    assert_eq!(g["fundsBnb"], 2.0);
+    assert_eq!(g["fundsQuote"], 4.0);
+    assert_eq!(e.c.stats.quote_converted, 1);
+    assert_eq!(e.c.stats.quote_rate_unavailable, 0);
+    assert_eq!(e.c.stats.quote_conversion_await_count, 1);
+}
+
+#[test]
+fn on_ws_open_attaches_wss_bridge_and_resets_resolver_cooldown() {
+    let mut e = make_env(Platform::Fourmeme, base_section(Platform::Fourmeme));
+    let mut resolver = richer_collector::sender_resolver::SenderResolver::new(
+        SenderResolveConfig::default_config(),
+        EnvConfig::new(),
+        Rc::new(e.clock.clone()),
+        e.logger.clone(),
+        None,
+    );
+    assert!(!resolver.wss_fn_attached());
+    resolver.set_wss_breaker_state(3, 9_999_999.0);
+    e.c.start().unwrap();
+    e.c.on_ws_open(Some(&mut resolver));
+    assert!(resolver.wss_fn_attached());
+    assert_eq!(resolver.wss_state(), (0, 0.0));
+}
+
+fn dummy_tick_row(token: &str) -> TickRow {
+    TickRow {
+        experiment_id: None,
+        token_address: token.to_string(),
+        tx_hash: format!("0x{}", "11".repeat(32)),
+        log_index: 0.0,
+        trade_type: "buy".to_string(),
+        trader_address: "0x00000000000000000000000000000000000000aa".to_string(),
+        sender_address: None,
+        price_bnb: 1e-9,
+        price_usd: None,
+        bnb_amount: 0.1,
+        token_amount: 100.0,
+        price_outlier: false,
+        block_number: 100.0,
+        block_time: "2023-11-14T22:15:00.000Z".to_string(),
+        received_at: "2023-11-14T22:15:00.000Z".to_string(),
+        platform: "fourmeme".to_string(),
+        quote_token: None,
+    }
+}
+
+#[test]
+fn two_collectors_shared_resolver_namespace_and_route_helper() {
+    let tok_fm = "0x000000000000000000000000000000000000c021";
+    let tok_fl = "0x000000000000000000000000000000000000c022";
+    let mut e1 = make_env(Platform::Fourmeme, base_section(Platform::Fourmeme));
+    let mut e2 = make_env(Platform::Flap, base_section(Platform::Flap));
+    e1.rpc.borrow_mut().block_number = Ok(0);
+    e2.rpc.borrow_mut().block_number = Ok(0);
+    e1.c.token_quote_cache_mut()
+        .insert(tok_fm.to_string(), ZERO_ADDRESS.to_string());
+    assert_ne!(e1.c.entry_namespace(), e2.c.entry_namespace());
+    let mut resolver = richer_collector::sender_resolver::SenderResolver::new(
+        SenderResolveConfig {
+            retry_limit: 1.0,
+            retry_delay_ms: 1000.0,
+            ..SenderResolveConfig::default_config()
+        },
+        EnvConfig::new(),
+        Rc::new(e1.clock.clone()),
+        e1.logger.clone(),
+        None,
+    );
+    open_and_ack(&mut e1.c, None, false);
+    open_and_ack(&mut e2.c, None, false);
+    send_head(&mut e1.c, None, 100, 1700000000);
+    send_head(&mut e2.c, None, 100, 1700000000);
+    let fm_log = fm_trade_log(
+        tok_fm,
+        "0x00000000000000000000000000000000000000b1",
+        "1000000000000000000",
+        "100000000000000000",
+        100,
+        1,
+        "0xtwo1",
+    );
+    send_log(&mut e1.c, Some(&mut resolver), "0xlog", fm_log);
+    let fl_log = fl_trade_log(
+        FL_TOKEN_BOUGHT_TOPIC0,
+        tok_fl,
+        "0x00000000000000000000000000000000000000b2",
+        "1000000000000000000",
+        "100000000000000000",
+        100,
+        2,
+        "0xtwo2",
+    );
+    send_log(&mut e2.c, Some(&mut resolver), "0xlog", fl_log);
+    let ids1 = e1.c.pending_entry_ids();
+    let ids2 = e2.c.pending_entry_ids();
+    assert_eq!(ids1.len(), 1);
+    assert_eq!(ids2.len(), 1);
+    assert_ne!(ids1[0], ids2[0]);
+    assert_eq!(ids1[0] >> 32, e1.c.entry_namespace());
+    assert_eq!(ids2[0] >> 32, e2.c.entry_namespace());
+    let bogus_id = ids1[0] + 1;
+    let rows = vec![
+        richer_collector::sender_resolver::ResolvedRow {
+            entry_id: ids2[0],
+            row: dummy_tick_row(tok_fl),
+        },
+        richer_collector::sender_resolver::ResolvedRow {
+            entry_id: ids1[0],
+            row: dummy_tick_row(tok_fm),
+        },
+        richer_collector::sender_resolver::ResolvedRow {
+            entry_id: bogus_id,
+            row: dummy_tick_row("0x0000000000000000000000000000000000000000"),
+        },
+    ];
+    let mut collectors = [e1.c, e2.c];
+    let unmatched = Collector::route_resolved_rows_to_collectors(&mut collectors, rows);
+    assert_eq!(unmatched.len(), 1);
+    assert_eq!(unmatched[0].entry_id, bogus_id);
+    assert!(collectors[0].pending_entry_ids().is_empty());
+    assert!(collectors[1].pending_entry_ids().is_empty());
+}
+
+#[test]
+fn fm_token_quote_retry_sleeps_advance_injected_clock() {
+    let tok = "0x000000000000000000000000000000000000c031";
+    let mut e = make_env(Platform::Fourmeme, base_section(Platform::Fourmeme));
+    let started = e.clock.now_ms();
+    for _ in 0..4 {
+        e.rpc.borrow_mut().push_helper(
+            tok,
+            Ok(HelperTokenInfo {
+                token_manager: ZERO_ADDRESS.to_string(),
+                quote: ZERO_ADDRESS.to_string(),
+                ..Default::default()
+            }),
+        );
+    }
+    let q = e.c.get_token_quote_public(tok);
+    assert!(q.is_none());
+    assert_eq!(e.rpc.borrow().helper_calls.len(), 4);
+    assert_eq!(e.c.stats.quote_token_not_visible, 4);
+    assert_eq!(e.clock.now_ms() - started, 3000.0);
+    assert_eq!(e.c.stats.token_quote_await_count, 1);
+    assert_eq!(e.c.stats.token_quote_await_ms_sum, 3000.0);
+}
+
+#[test]
+fn fm_token_quote_error_retry_sleeps_advance_injected_clock() {
+    let tok = "0x000000000000000000000000000000000000c032";
+    let mut e = make_env(Platform::Fourmeme, base_section(Platform::Fourmeme));
+    let started = e.clock.now_ms();
+    for _ in 0..4 {
+        e.rpc
+            .borrow_mut()
+            .push_helper(tok, Err("helper boom".to_string()));
+    }
+    let q = e.c.get_token_quote_public(tok);
+    assert!(q.is_none());
+    assert_eq!(e.rpc.borrow().helper_calls.len(), 4);
+    assert_eq!(e.c.stats.quote_token_query_retried, 3);
+    assert_eq!(e.c.stats.quote_token_query_failed, 1);
+    assert_eq!(e.clock.now_ms() - started, 3000.0);
+}
+
+#[test]
+fn fm_token_quote_deferred_resume_zero_then_error_then_success() {
+    let tok = "0x000000000000000000000000000000000000c033";
+    let quote = "0x000000000000000000000000000000000000c034";
+    let mut e = make_env(Platform::Fourmeme, base_section(Platform::Fourmeme));
+    let started = e.clock.now_ms();
+    {
+        let mut r = e.rpc.borrow_mut();
+        r.push_helper(tok, Err("__deferred__:hq1".to_string()));
+        r.push_helper(tok, Err("__deferred__:hq2".to_string()));
+        r.push_helper(
+            tok,
+            Ok(HelperTokenInfo {
+                token_manager: "0x5c952063c7fc8610ffdb798152d69f0b9550762b".to_string(),
+                quote: quote.to_string(),
+                ..Default::default()
+            }),
+        );
+    }
+    assert!(e.c.get_token_quote_public(tok).is_none());
+    assert_eq!(e.rpc.borrow().helper_calls.len(), 1);
+    e.c.complete_quote_deferred(
+        "hq1",
+        Ok(json!({
+            "tokenManager": ZERO_ADDRESS,
+            "quote": ZERO_ADDRESS,
+            "version": "1"
+        })),
+        None,
+    );
+    assert_eq!(e.c.stats.quote_token_not_visible, 1);
+    assert_eq!(e.rpc.borrow().helper_calls.len(), 2);
+    assert_eq!(e.clock.now_ms() - started, 1000.0);
+    e.c.complete_quote_deferred("hq2", Err("helper reject".to_string()), None);
+    assert_eq!(e.c.stats.quote_token_query_retried, 1);
+    assert_eq!(e.c.stats.quote_token_query_failed, 0);
+    assert_eq!(e.rpc.borrow().helper_calls.len(), 3);
+    assert_eq!(e.clock.now_ms() - started, 2000.0);
+    assert_eq!(
+        e.c.token_quote_cache_mut().get(tok).map(|s| s.as_str()),
+        Some(quote)
+    );
+    assert_eq!(e.c.stats.quote_token_queried, 1);
+    assert_eq!(e.c.stats.token_quote_await_count, 1);
+    assert_eq!(e.c.stats.token_quote_await_ms_sum, 2000.0);
+}
+
+#[test]
+fn fl_quote_set_backfill_chunks_sleep_between_chunks() {
+    let mut e = make_env(Platform::Flap, base_section(Platform::Flap));
+    e.rpc.borrow_mut().block_number = Ok(0);
+    let started = e.clock.now_ms();
+    let logs = e.c.fetch_quote_set_logs_public(1, 5001).unwrap();
+    assert!(logs.is_empty());
+    assert_eq!(e.clock.now_ms() - started, 1000.0);
 }

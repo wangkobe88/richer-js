@@ -78,7 +78,6 @@ fn tick_tok(token: &str, tx: &str, trader: &str, bn: f64, li: f64) -> TickRow {
 
 struct Harness {
     resolver: SenderResolver,
-    clock: Rc<dyn Clock>,
     shared: richer_collector::sinks::SharedClock,
     logger: Rc<richer_collector::sinks::RecordingLogger>,
 }
@@ -86,12 +85,10 @@ struct Harness {
 fn harness(cfg: SenderResolveConfig, providers: Option<Vec<Box<dyn SrProvider>>>) -> Harness {
     let shared = richer_collector::sinks::SharedClock::new(1_700_000_000_000.0);
     let clock: Rc<dyn Clock> = Rc::new(shared.clone());
-    let _ = &clock;
     let logger = Rc::new(richer_collector::sinks::RecordingLogger::new());
-    let resolver = SenderResolver::new(cfg, EnvConfig::new(), clock.clone(), logger.clone(), providers);
+    let resolver = SenderResolver::new(cfg, EnvConfig::new(), clock, logger.clone(), providers);
     Harness {
         resolver,
-        clock,
         shared,
         logger,
     }
@@ -568,4 +565,89 @@ fn stop_path_and_mixed_case_txfrom_and_cache_limits() {
     // path invariant A20: 5 rows across 5 paths -> all terminal rows count matches path counts
     // (simplified check of terminal rows = resolved_out length)
     let _ = h.logger;
+}
+
+#[test]
+fn layer5_single_row_lookup_deferred_complete_and_timeout() {
+    // Deferred eth_getTransactionByHash resolves through complete_deferred.
+    let cfg = mk_cfg();
+    let mut h = harness(
+        cfg,
+        Some(vec![provider(
+            "h1",
+            Box::new(|method, _params| {
+                if method == "eth_getTransactionByHash" {
+                    Err("__deferred__:tx5".to_string())
+                } else {
+                    Err("unexpected".to_string())
+                }
+            }),
+        )]),
+    );
+    let mut row = tick_tok("0xtok5", "0xtx5", "0xrouter", 1.0, 0.0);
+    row.block_number = f64::NAN;
+    h.resolver.submit(1, row, "0xrouter", "0xtx5");
+    assert_eq!(h.resolver.stats.tx_lookups, 1);
+    assert!(h.resolver.drain_resolved().is_empty());
+    assert_eq!(h.resolver.pending_for("0xtok5"), 1);
+    h.resolver
+        .complete_deferred("tx5", Ok(json!({"from": "0xABCDEF"})));
+    let rows = h.resolver.drain_resolved();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].row.sender_address.as_deref(), Some("0xabcdef"));
+    assert_eq!(h.resolver.stats.tx_from_resolved, 1);
+    assert_eq!(h.resolver.pending_for("0xtok5"), 0);
+
+    // Rejection follows routerMapRetry -> NULL and counts rpc_errors.
+    let cfg2 = mk_cfg();
+    let mut h2 = harness(
+        cfg2,
+        Some(vec![provider(
+            "h1",
+            Box::new(|method, _params| {
+                if method == "eth_getTransactionByHash" {
+                    Err("__deferred__:tx6".to_string())
+                } else {
+                    Err("unexpected".to_string())
+                }
+            }),
+        )]),
+    );
+    let mut row2 = tick_tok("0xtok6", "0xtx6", "0xrouter", 1.0, 0.0);
+    row2.block_number = f64::NAN;
+    h2.resolver.submit(1, row2, "0xrouter", "0xtx6");
+    assert!(h2.resolver.drain_resolved().is_empty());
+    h2.resolver.complete_deferred("tx6", Err("rejected".to_string()));
+    let rows2 = h2.resolver.drain_resolved();
+    assert_eq!(rows2.len(), 1);
+    assert_eq!(rows2[0].row.sender_address, None);
+    assert_eq!(h2.resolver.stats.rpc_errors, 1);
+    assert_eq!(h2.resolver.stats.sender_null, 1);
+
+    // Call timeout pumps to layer6 NULL and counts call_timeouts.
+    let mut cfg3 = mk_cfg();
+    cfg3.call_timeout_ms = 100.0;
+    let mut h3 = harness(
+        cfg3,
+        Some(vec![provider(
+            "h1",
+            Box::new(|method, _params| {
+                if method == "eth_getTransactionByHash" {
+                    Err("__deferred__:tx7".to_string())
+                } else {
+                    Err("unexpected".to_string())
+                }
+            }),
+        )]),
+    );
+    let mut row3 = tick_tok("0xtok7", "0xtx7", "0xrouter", 1.0, 0.0);
+    row3.block_number = f64::NAN;
+    h3.resolver.submit(1, row3, "0xrouter", "0xtx7");
+    let now = h3.shared.now_ms();
+    h3.resolver.pump_timers(now + 100.0);
+    let rows3 = h3.resolver.drain_resolved();
+    assert_eq!(rows3.len(), 1);
+    assert_eq!(rows3[0].row.sender_address, None);
+    assert_eq!(h3.resolver.stats.call_timeouts, 1);
+    assert_eq!(h3.resolver.stats.rpc_errors, 1);
 }

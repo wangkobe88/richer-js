@@ -1,12 +1,14 @@
 //! Port of `src/collectors/token-create-backfill.js` (spec §10).
 
-use std::collections::{HashMap, HashSet};
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::rc::Rc;
 
 use richer_core::jsnum;
 use serde_json::{Map, Value};
 
 use crate::config::{resolve_ankr_http_from_env, EnvConfig};
-use crate::sinks::{Callbacks, ChainRpc, DbClient, Logger, RawLog, SelectQuery};
+use crate::sinks::{Callbacks, ChainRpc, Clock, DbClient, Logger, RawLog, SelectQuery, Sleeper};
 use crate::types::{format_ether_f64, js_number_of, js_number_to_hex, js_string_of, truthy};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -226,8 +228,10 @@ fn fmt_num(x: f64) -> String {
 }
 
 /// `backfillMissedTokenCreates(opts)` (BF:131-279).
-pub fn backfill_missed_token_creates<'a, 'r, R, D, C, L, F>(
+fn backfill_missed_token_creates_inner<'a, 'r, R, D, C, L, F>(
     opts: BackfillOpts<'a, 'r, R, D, C, L, F>,
+    sleeper: &dyn Sleeper,
+    clock: &dyn Clock,
 ) -> Result<Value, String>
 where
     R: ChainRpc + ?Sized,
@@ -348,7 +352,7 @@ where
                 Err(err) => {
                     last_err = Some(err);
                     if attempt < 3 {
-                        // JS sleeps 250 * attempt ms; sync core does not block (clock injected).
+                        sleeper.sleep_ms(250.0 * attempt as f64);
                     }
                 }
             }
@@ -407,40 +411,91 @@ where
         }
     }
     let mut block_ts: HashMap<i64, f64> = HashMap::new();
-    for bn in block_numbers {
-        let bn_i = bn as i64;
-        let mut blk: Option<f64> = None;
-        let mut last_err: Option<String> = None;
-        for attempt in 1..=3 {
-            match rpc.get_block_timestamp_sec(bn_i as u64) {
+    // JS mapWithConcurrency(8): up to 8 workers, each runs its block through
+    // up to 3 attempts (retry sleeps 200ms/400ms) and then takes the next block.
+    let total_blocks = block_numbers.len();
+    let workers = std::cmp::min(8usize, total_blocks);
+    let mut next_idx = 0usize;
+    let mut outcomes: VecDeque<(usize, usize, i32, Result<Option<f64>, String>)> = VecDeque::new();
+    // (due_ms, seq, slot, task_idx, attempt_to_run)
+    let mut timers: Vec<(f64, u64, usize, usize, i32)> = Vec::new();
+    let mut timer_seq = 0u64;
+    let mut fatal: Option<String> = None;
+    for slot in 0..workers {
+        if next_idx >= total_blocks {
+            break;
+        }
+        let task_idx = next_idx;
+        next_idx += 1;
+        let bn_i = block_numbers[task_idx] as i64;
+        let res = rpc.get_block_timestamp_sec(bn_i as u64);
+        outcomes.push_back((slot, task_idx, 1, res));
+    }
+    while fatal.is_none() {
+        if let Some((slot, task_idx, attempt, res)) = outcomes.pop_front() {
+            let bn = block_numbers[task_idx];
+            let bn_i = bn as i64;
+            match res {
                 Ok(Some(ts)) => {
-                    blk = Some(ts);
-                    last_err = None;
-                    break;
+                    block_ts.insert(bn_i, ts);
+                    if next_idx < total_blocks {
+                        let next_task = next_idx;
+                        next_idx += 1;
+                        let nbn = block_numbers[next_task] as i64;
+                        let nres = rpc.get_block_timestamp_sec(nbn as u64);
+                        outcomes.push_back((slot, next_task, 1, nres));
+                    }
                 }
                 Ok(None) => {
-                    blk = None;
-                    last_err = None;
-                    break;
+                    fatal = Some(format!("getBlock {} 失败: empty", fmt_num(bn)));
                 }
                 Err(err) => {
-                    last_err = Some(err);
                     if attempt < 3 {
-                        // JS sleeps 200 * attempt ms.
+                        let due = clock.now_ms() + 200.0 * attempt as f64;
+                        timer_seq += 1;
+                        timers.push((due, timer_seq, slot, task_idx, attempt + 1));
+                    } else {
+                        fatal = Some(format!("getBlock {} 失败: {}", fmt_num(bn), err));
                     }
                 }
             }
+            continue;
         }
-        if last_err.is_some() || blk.is_none() {
-            let msg = match last_err {
-                Some(e) => e,
-                None => "empty".to_string(),
-            };
-            return Err(format!("getBlock {} 失败: {}", fmt_num(bn), msg));
+        if timers.is_empty() {
+            break;
         }
-        if let Some(ts) = blk {
-            block_ts.insert(bn_i, ts);
+        let earliest = timers
+            .iter()
+            .map(|x| x.0)
+            .fold(f64::INFINITY, f64::min);
+        let now = clock.now_ms();
+        if earliest > now {
+            sleeper.sleep_ms(earliest - now);
         }
+        let now2 = clock.now_ms().max(earliest);
+        timers.sort_by(|a, b| {
+            a.0.partial_cmp(&b.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.1.cmp(&b.1))
+        });
+        let mut fire: Vec<(f64, u64, usize, usize, i32)> = Vec::new();
+        let mut remain: Vec<(f64, u64, usize, usize, i32)> = Vec::new();
+        for t in timers.drain(..) {
+            if t.0 <= now2 {
+                fire.push(t);
+            } else {
+                remain.push(t);
+            }
+        }
+        timers = remain;
+        for (_due, _seq, slot, task_idx, attempt) in fire {
+            let bn_i = block_numbers[task_idx] as i64;
+            let res = rpc.get_block_timestamp_sec(bn_i as u64);
+            outcomes.push_back((slot, task_idx, attempt, res));
+        }
+    }
+    if let Some(e) = fatal {
+        return Err(e);
     }
 
     // Decode
@@ -590,6 +645,71 @@ where
     m.insert("inserted".to_string(), Value::from(inserted));
     m.insert("decodeFailed".to_string(), Value::from(decode_failed));
     Ok(Value::Object(m))
+}
+
+
+struct BackfillAdvClock {
+    now: Cell<f64>,
+}
+impl Clock for BackfillAdvClock {
+    fn now_ms(&self) -> f64 {
+        self.now.get()
+    }
+}
+impl BackfillAdvClock {
+    fn new() -> Self {
+        Self { now: Cell::new(0.0) }
+    }
+    fn advance(&self, ms: f64) {
+        self.now.set(self.now.get() + ms);
+    }
+}
+struct BackfillThreadSleeper {
+    clock: Rc<BackfillAdvClock>,
+}
+impl Sleeper for BackfillThreadSleeper {
+    fn sleep_ms(&self, ms: f64) {
+        if ms.is_finite() && ms > 0.0 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(ms / 1000.0));
+            self.clock.advance(ms);
+        }
+    }
+}
+
+/// Backwards-compatible entry using a blocking sleeper + stepping clock.
+/// Production adapters/collector/CLI should call
+/// [`backfill_missed_token_creates_with`] with injected Clock/Sleeper.
+pub fn backfill_missed_token_creates<'a, 'r, R, D, C, L, F>(
+    opts: BackfillOpts<'a, 'r, R, D, C, L, F>,
+) -> Result<Value, String>
+where
+    R: ChainRpc + ?Sized,
+    D: DbClient + ?Sized,
+    C: Callbacks + ?Sized,
+    L: Logger + ?Sized,
+    F: FnMut(&Value, f64) -> Result<Option<Value>, String>,
+{
+    let clock = Rc::new(BackfillAdvClock::new());
+    let sleeper = BackfillThreadSleeper {
+        clock: clock.clone(),
+    };
+    backfill_missed_token_creates_inner(opts, &sleeper, clock.as_ref())
+}
+
+/// Run TokenCreate backfill with injected Clock/Sleeper (core production path).
+pub fn backfill_missed_token_creates_with<'a, 'r, R, D, C, L, F>(
+    opts: BackfillOpts<'a, 'r, R, D, C, L, F>,
+    sleeper: &dyn Sleeper,
+    clock: &dyn Clock,
+) -> Result<Value, String>
+where
+    R: ChainRpc + ?Sized,
+    D: DbClient + ?Sized,
+    C: Callbacks + ?Sized,
+    L: Logger + ?Sized,
+    F: FnMut(&Value, f64) -> Result<Option<Value>, String>,
+{
+    backfill_missed_token_creates_inner(opts, sleeper, clock)
 }
 
 /// Decode-log helper for tests / CLI: fourmeme TokenCreate from logLike (unused

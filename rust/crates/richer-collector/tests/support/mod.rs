@@ -123,7 +123,14 @@ pub struct MockRpc {
     pub logs: VecDeque<Result<Vec<RawLog>, String>>,
     pub logs_by_range: HashMap<(u64, u64), Result<Vec<RawLog>, String>>,
     pub block_ts: HashMap<u64, Result<Option<f64>, String>>,
+    pub block_ts_calls: Vec<u64>,
     pub helper_calls: Vec<(String, Option<u64>)>,
+    // Optional per-call scripted queues (checked before the map lookups) so
+    // tests can inject deferred markers at any V2 stage.
+    pub pair_results: VecDeque<Result<Option<String>, String>>,
+    pub reserves_results: VecDeque<Result<(String, String), String>>,
+    pub token0_results: VecDeque<Result<String, String>>,
+    pub decimals_results: VecDeque<Result<f64, String>>,
 }
 
 impl Default for MockRpc {
@@ -150,7 +157,12 @@ impl MockRpc {
             logs: VecDeque::new(),
             logs_by_range: HashMap::new(),
             block_ts: HashMap::new(),
+            block_ts_calls: Vec::new(),
             helper_calls: Vec::new(),
+            pair_results: VecDeque::new(),
+            reserves_results: VecDeque::new(),
+            token0_results: VecDeque::new(),
+            decimals_results: VecDeque::new(),
         }
     }
     pub fn push_helper(&mut self, token: &str, r: Result<HelperTokenInfo, String>) {
@@ -186,6 +198,9 @@ impl ChainRpc for MockRpc {
         }
     }
     fn factory_get_pair(&mut self, token_a: &str, token_b: &str) -> Result<Option<String>, String> {
+        if let Some(r) = self.pair_results.pop_front() {
+            return r;
+        }
         Ok(self
             .pairs
             .get(&(token_a.to_string(), token_b.to_string()))
@@ -193,12 +208,18 @@ impl ChainRpc for MockRpc {
             .unwrap_or(None))
     }
     fn pair_reserves(&mut self, pair: &str) -> Result<(String, String), String> {
+        if let Some(r) = self.reserves_results.pop_front() {
+            return r;
+        }
         self.reserves
             .get(pair)
             .cloned()
             .ok_or_else(|| "no reserves canned".to_string())
     }
     fn pair_token0(&mut self, pair: &str) -> Result<String, String> {
+        if let Some(r) = self.token0_results.pop_front() {
+            return r;
+        }
         self.token0
             .get(pair)
             .cloned()
@@ -229,6 +250,9 @@ impl ChainRpc for MockRpc {
             .ok_or_else(|| "no slot0 canned".to_string())
     }
     fn erc20_decimals(&mut self, token: &str) -> Result<f64, String> {
+        if let Some(r) = self.decimals_results.pop_front() {
+            return r;
+        }
         self.decimals
             .get(token)
             .cloned()
@@ -268,6 +292,7 @@ impl ChainRpc for MockRpc {
         }
     }
     fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String> {
+        self.block_ts_calls.push(block);
         match self.block_ts.get(&block) {
             Some(r) => r.clone(),
             None => Err("no block ts canned".to_string()),
@@ -352,11 +377,12 @@ impl TickHooks for RecordingHooks {
             row.to_json(),
         ));
     }
-    fn on_tick_buffer_high_watermark(&mut self, len: usize) {
+    fn on_tick_buffer_high_watermark(&mut self, len: usize) -> Result<(), String> {
         self.hwm.borrow_mut().push(len);
         self.events
             .borrow_mut()
             .push(("onTickBufferHighWatermark".to_string(), Value::from(len as i64)));
+        Ok(())
     }
 }
 

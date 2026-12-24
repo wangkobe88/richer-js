@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 richer-core = { path = "../richer-core" }
+richer-supabase = { path = "../richer-supabase" }
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 indexmap.workspace = true

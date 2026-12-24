@@ -1232,7 +1232,6 @@ function buildQuoteMathScenarios() {
         const TOK_HIT = addr('d101'), TOK_A = addr('d102'), TOK_B = addr('d103'), TOK_C = addr('d104'), TOK_D = addr('d105'), TOK_E = addr('d106');
         const ops = [];
         ops.push(op({ op: 'new_collector', platform: 'fourmeme', config: fmConfig({ tokenCreateBackfill: false }) }));
-        ops.push(op({ op: 'stub_sleep_noop' }));
         ops.push(op({ op: 'set_field', target: 'collector', path: '_tokenQuote', value: new Map([[TOK_HIT, USDT_LOWER]]) }));
         ops.push(op({ op: 'call', target: 'collector._getTokenQuote', args: [TOK_HIT], expectId: 'cache_hit' }));
         ops.push(op({ op: 'get_field', target: 'ctx', path: 'chain.calls.length', expectId: 'cache_hit_calls' }));
@@ -1666,7 +1665,6 @@ function buildE2eFmScenarios() {
             op({ op: 'rpc_canned', match: { to: HELPER3_LOWER, method: 'getTokenInfo', arg0: tokNull }, sequence: [{ response: { tokenManager: ZERO, quote: ZERO } }] }),
             op({ op: 'rpc_canned', match: { to: HELPER3_LOWER, method: 'getTokenInfo', arg0: tokCase }, response: { tokenManager: TM2_DEFAULT, quote: ZERO, version: 1n } }),
         ]);
-        ops.push(op({ op: 'stub_sleep_noop' }));
         ops.push(op({ op: 'ws_frame', raw: fmHeadTs(100, 1700000100) }));
         // BNB 盘
         ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(fmTradeLog({ token: tokBnb, account: addr('d5'), price: E.parseEther('0.000000001'), amount: E.parseEther('1000'), cost: E.parseEther('0.001'), offers: 0n, funds: E.parseEther('2'), block: 100, logIndex: 1, txHash: txh('q1') })) }));
@@ -1679,8 +1677,8 @@ function buildE2eFmScenarios() {
         ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(unavailLog) }));
         ops.push(op({ op: 'quote_rate_stub', value: 0.5 }));
         ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(unavailLog) }));
-        // quote null (盘型不可得) -> skip
-        ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(fmTradeLog({ token: tokNull, account: addr('d8'), price: E.parseEther('0.000000001'), amount: E.parseEther('100'), cost: E.parseEther('2'), offers: 0n, funds: 0n, block: 100, logIndex: 4, txHash: txh('q4') })) }));
+        // quote null (盘型不可得) -> skip；用 call 驱动重试 sleep 定时器（与 call _getTokenQuote 同 drivePromise 语义）
+        ops.push(op({ op: 'call', target: 'collector._processLog', args: [fmTradeLog({ token: tokNull, account: addr('d8'), price: E.parseEther('0.000000001'), amount: E.parseEther('100'), cost: E.parseEther('2'), offers: 0n, funds: 0n, block: 100, logIndex: 4, txHash: txh('q4') }), 1700000100] }));
         // dedupe key 大小写 Q5: 同 tx 不同大小写 + 同 logIndex 双计
         const txMix = '0xAbCdEf' + '0'.repeat(58);
         ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(fmTradeLog({ token: tokCase, account: addr('d9'), price: E.parseEther('0.000000001'), amount: E.parseEther('10'), cost: E.parseEther('0.002'), offers: 0n, funds: 0n, block: 100, logIndex: 5, txHash: txMix })) }));
@@ -1896,8 +1894,8 @@ function buildE2eFlScenarios() {
         const QUOTE = addr('c101');
         const ops = [];
         flBaseRules(ops);
-        ops.push(op({ op: 'quote_rate_stub', value: 0.5 }));
         ops.push(op({ op: 'new_collector', platform: 'flap', config: flapConfig({ tokenCreateBackfill: false, quoteRate: { fullBackfillMinutes: 0 } }) }));
+        ops.push(op({ op: 'quote_rate_stub', value: 0.5 }));
         ops.push(op({ op: 'set_field', target: 'collector', path: '_quoteBackfilled', value: true }));
         ops.push(op({ op: 'set_field', target: 'collector', path: '_quoteBackfillSettled', value: false }));
         // T1 history trade stashed
@@ -2584,6 +2582,56 @@ function buildQuoteSlowScenarios() {
         ops.push(op({ op: 'flush_microtasks', rounds: 12 }));
         ops.push(op({ op: 'snapshot', expectId: 'after_release', slim_collectors: true, omit: ['rowsPushed', 'logs'] }));
         out.push(sc('quote_slow_fl', 'Q18 FL：QuoteSet LAT-3 预热挂起 quote 汇率 getPair；同 token 两笔 trade 共享 inflight、独立 tokenB 先 emit；释放后换算与输出序 JS 实录', 'spec §13.1 Q18 / §5.7 LAT-3', ops));
+    }
+    {
+        const tok = addr('a721');
+        const quote = addr('7721');
+        const pair = addr('e721');
+        const ops = [];
+        ops.push(bnbUsdRule());
+        ops.push(op({ op: 'rpc_canned', match: { to: PCS_V2_FACTORY_LOWER, method: 'getPair', args: [quote, WBNB] }, defer: 'gpq1' }));
+        ops.push(qContractRule(pair, 'getReserves', [], [1000000n, 500000000000000000n, 0n]));
+        ops.push(qContractRule(pair, 'token0', [], quote));
+        ops.push(qContractRule(quote, 'decimals', [], 6n));
+        ops.push(op({ op: 'new_collector', platform: 'fourmeme', config: fmConfig({ tokenCreateBackfill: false }) }));
+        ops.push(op({ op: 'start' }), op({ op: 'ws_open' }));
+        ops.push(op({ op: 'ws_frame', raw: subAck(1, '0xhead') }));
+        ops.push(op({ op: 'ws_frame', raw: subAck(2, '0xlogs') }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 8 }));
+        ops.push(op({ op: 'ws_frame', raw: fmHeadTs(100, 1700000100) }));
+        ops.push(op({ op: 'ws_frame', raw: fmLogsFrame(fmGradLog({ token: tok, offers: E.parseEther('500'), quote, funds: E.parseEther('1'), block: 100, logIndex: 1, txHash: txh('gpq1') })) }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 6 }));
+        ops.push(op({ op: 'snapshot', expectId: 'before_release', slim_collectors: true, omit: ['rowsPushed', 'logs'] }));
+        ops.push(op({ op: 'rpc_resolve', key: 'gpq1', value: pair }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 12 }));
+        ops.push(op({ op: 'snapshot', expectId: 'after_release', slim_collectors: true, omit: ['rowsPushed', 'logs'] }));
+        out.push(sc('quote_slow_fm_pending_graduation', 'B2 FM：LiquidityAdded 在 quote 汇率 getPair 挂起期间到达→等待 inflight；释放后换算 fundsBnb 并计 quoteConverted，不提前回调/不误计 unavailable', 'spec §4.3 / §4.5 / §5.5', ops));
+    }
+    {
+        const tok = addr('a731');
+        const quote = addr('7731');
+        const pair = addr('e731');
+        const ops = [];
+        flBaseRules(ops);
+        ops.push(op({ op: 'rpc_canned', match: { to: PCS_V2_FACTORY_LOWER, method: 'getPair', args: [quote, WBNB] }, defer: 'gpq2' }));
+        ops.push(qContractRule(pair, 'getReserves', [], [1000000n, 500000000000000000n, 0n]));
+        ops.push(qContractRule(pair, 'token0', [], quote));
+        ops.push(qContractRule(quote, 'decimals', [], 6n));
+        ops.push(op({ op: 'new_collector', platform: 'flap', config: flapConfig({ tokenCreateBackfill: false, quoteRate: { fullBackfillMinutes: 0 } }) }));
+        ops.push(op({ op: 'start' }), op({ op: 'ws_open' }));
+        ops.push(op({ op: 'ws_frame', raw: subAck(1, '0xhead') }));
+        ops.push(op({ op: 'ws_frame', raw: subAck(2, '0xlogs') }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 8 }));
+        ops.push(op({ op: 'ws_frame', raw: fmHeadTs(100, 1700000100) }));
+        ops.push(op({ op: 'ws_frame', raw: wsFrame('0xlogs', flQuoteSetLog({ token: tok, quote, block: 100, logIndex: 1, txHash: txh('gpq2a') })) }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 4 }));
+        ops.push(op({ op: 'ws_frame', raw: wsFrame('0xlogs', flLaunchedLog({ token: tok, pool: addr('e732'), tokenAmount: E.parseEther('500'), eth: E.parseEther('4'), block: 100, logIndex: 2, txHash: txh('gpq2b') })) }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 6 }));
+        ops.push(op({ op: 'snapshot', expectId: 'before_release', slim_collectors: true, omit: ['rowsPushed', 'logs'] }));
+        ops.push(op({ op: 'rpc_resolve', key: 'gpq2', value: pair }));
+        ops.push(op({ op: 'flush_microtasks', rounds: 12 }));
+        ops.push(op({ op: 'snapshot', expectId: 'after_release', slim_collectors: true, omit: ['rowsPushed', 'logs'] }));
+        out.push(sc('quote_slow_fl_pending_graduation', 'B2 FL：QuoteSet 预热挂起 quote 汇率期间 LaunchedToDEX 到达→等待 inflight；释放后 fundsBnb 换算/fundsQuote 保留并计 quoteConverted', 'spec §5.5 / §5.7 LAT-3', ops));
     }
     return out;
 }

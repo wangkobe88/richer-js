@@ -7,12 +7,12 @@ use crate::config::{
     FL_DEFAULT_PORTAL,
 };
 use crate::event_decode::{parse_fl_token_created_info, parse_fm_token_create_info};
-use crate::sinks::{Callbacks, ChainRpc, DbClient, Logger, RawLog, SelectQuery};
+use crate::sinks::{Callbacks, ChainRpc, Clock, DbClient, Logger, RawLog, SelectQuery, Sleeper};
 use crate::token_create_backfill::{
-    backfill_missed_token_creates, BackfillConfig, BackfillOpts,
+    backfill_missed_token_creates_with, BackfillConfig, BackfillOpts,
 };
 use crate::topic0::{FL_TOKEN_CREATED_TOPIC0, FM_TOKEN_CREATE_TOPIC0};
-use crate::types::{iso_from_ms, js_number_of, parse_int_hex, truthy};
+use crate::types::{iso_from_ms, js_number_of, js_string_of, parse_int_hex, truthy};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CliArgs {
@@ -135,22 +135,111 @@ fn fixed_config() -> BackfillConfig {
     }
 }
 
-/// Run the CLI flow with injected transports (zero network in tests).
-pub fn run_backfill_cli(
+/// CLI console sink (JS `console.log/error` equivalent).
+pub trait CliConsole {
+    fn log_line(&mut self, line: &str);
+    fn error_line(&mut self, line: &str);
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct BufferCliConsole {
+    pub stdout: Vec<String>,
+    pub stderr: Vec<String>,
+}
+
+impl CliConsole for BufferCliConsole {
+    fn log_line(&mut self, line: &str) {
+        self.stdout.push(line.to_string());
+    }
+    fn error_line(&mut self, line: &str) {
+        self.stderr.push(line.to_string());
+    }
+}
+
+struct SharedConsole {
+    inner: std::rc::Rc<std::cell::RefCell<BufferCliConsole>>,
+}
+impl CliConsole for SharedConsole {
+    fn log_line(&mut self, line: &str) {
+        self.inner.borrow_mut().log_line(line);
+    }
+    fn error_line(&mut self, line: &str) {
+        self.inner.borrow_mut().error_line(line);
+    }
+}
+struct CliConsoleLogger {
+    inner: std::rc::Rc<std::cell::RefCell<BufferCliConsole>>,
+}
+impl Logger for CliConsoleLogger {
+    fn info(&self, msg: &str) {
+        self.inner
+            .borrow_mut()
+            .log_line(&format!("[INFO] backfill-token-creates {}", msg));
+    }
+    fn warn(&self, msg: &str) {
+        self.inner
+            .borrow_mut()
+            .error_line(&format!("[WARN] backfill-token-creates {}", msg));
+    }
+    fn error(&self, msg: &str) {
+        self.inner
+            .borrow_mut()
+            .error_line(&format!("[ERROR] backfill-token-creates {}", msg));
+    }
+    fn debug(&self, _msg: &str) {}
+}
+
+#[derive(Debug, Clone)]
+pub struct CliCapture {
+    pub exit_code: i32,
+    pub stdout_lines: Vec<String>,
+    pub stderr_lines: Vec<String>,
+    pub outcome: Option<CliOutcome>,
+    pub error: Option<String>,
+}
+
+/// Format JS CLI fatal error stack contract (used by both binary and fixture capture).
+pub fn format_cli_fatal(msg: &str, platform: &str) -> String {
+    if msg.starts_with("wss_events 写入失败:") {
+        return format!(
+            "FATAL Error: {}\n    at main (<ROOT>/scripts/backfill-token-creates.cjs:122:26)",
+            msg
+        );
+    }
+    if msg.starts_with("查询已有 token_create 失败:") {
+        let line = if platform == "flap" { 90 } else { 71 };
+        return format!(
+            "FATAL Error: {}\n    at backfillMissedTokenCreates (<ROOT>/src/collectors/token-create-backfill.js:258:26)\n    at async main (<ROOT>/scripts/backfill-token-creates.cjs:{}:21)",
+            msg, line
+        );
+    }
+    if msg.starts_with("回读失败:") {
+        return format!(
+            "FATAL Error: {}\n    at main (<ROOT>/scripts/backfill-token-creates.cjs:130:26)",
+            msg
+        );
+    }
+    format!("FATAL Error: {}", msg)
+}
+
+fn execute_backfill_cli(
     args: &CliArgs,
     rpc: &mut dyn ChainRpc,
     db: &mut dyn DbClient,
     _env: &EnvConfig,
     logger: &dyn Logger,
-) -> Result<CliOutcome, String> {
+    console: &mut dyn CliConsole,
+    sleeper: &dyn Sleeper,
+    clock: &dyn Clock,
+) -> Result<CliOutcome, (String, Option<String>)> {
     // JS main(): const head = await provider.getBlockNumber(); prints block range/head.
-    let head = rpc.get_block_number()?;
-    logger.info(&format!(
+    let head = rpc.get_block_number().map_err(|e| (e, None))?;
+    console.log_line(&format!(
         "块区间 {}→{}（当前 head={}，dry={}，platforms={}）",
         args.from_block,
         args.to_block,
         head,
-        args.dry,
+        if args.dry { "true" } else { "false" },
         args.platforms
             .iter()
             .map(|p| p.as_str())
@@ -207,7 +296,7 @@ pub fn run_backfill_cli(
             "toBlock": args.to_block
         });
         let opts = BackfillOpts {
-            platform: platform_str,
+            platform: platform_str.clone(),
             module_name: "backfill-token-creates".to_string(),
             addresses,
             topic0,
@@ -220,11 +309,46 @@ pub fn run_backfill_cli(
             dry_run: false,
             range_override: Some(range_override),
         };
-        let summary = backfill_missed_token_creates(opts)?;
+        let summary = backfill_missed_token_creates_with(opts, sleeper, clock)
+            .map_err(|e| (e, Some(platform_str.clone())))?;
+        let summary_json = serde_json::to_string(&summary).unwrap_or_else(|_| "null".to_string());
+        console.log_line(&format!("{}: {}", platform_str, summary_json));
         summaries.push(summary);
         rows.extend(callbacks.rows);
     }
+    for r in &rows {
+        let platform = r
+            .get("platform")
+            .map(|v| match v {
+                Value::String(s) => s.clone(),
+                Value::Null => "null".to_string(),
+                other => other.to_string(),
+            })
+            .unwrap_or_else(|| "undefined".to_string());
+        let bt_s = match r.get("block_time") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Null) | None => "null".to_string(),
+            Some(v) => js_string_of(Some(v)),
+        };
+        let token_s = match r.get("token_address") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Null) | None => "null".to_string(),
+            Some(v) => js_string_of(Some(v)),
+        };
+        let payload = r.get("payload");
+        let sym_name = payload
+            .and_then(|p| p.get("symbol"))
+            .filter(|v| truthy(Some(v)))
+            .or_else(|| payload.and_then(|p| p.get("name")).filter(|v| truthy(Some(v))))
+            .map(|v| js_string_of(Some(v)))
+            .unwrap_or_default();
+        console.log_line(&format!(
+            "  + {} {} {} {}",
+            platform, bt_s, token_s, sym_name
+        ));
+    }
     if args.dry {
+        console.log_line(&format!("[dry] 将补录 {} 条，未写库", rows.len()));
         return Ok(CliOutcome {
             head,
             rows,
@@ -234,45 +358,56 @@ pub fn run_backfill_cli(
             dry: true,
         });
     }
+    if rows.is_empty() {
+        console.log_line("无需补录（全部已存在）");
+        return Ok(CliOutcome {
+            head,
+            rows,
+            summaries,
+            wrote: 0,
+            readback: 0,
+            dry: false,
+        });
+    }
     let mut wrote = 0usize;
-    if !rows.is_empty() {
-        let mut i = 0usize;
-        while i < rows.len() {
-            let end = std::cmp::min(i + 100, rows.len());
-            db.insert("wss_events", &rows[i..end])
-                .map_err(|e| format!("wss_events 写入失败: {}", e.message))?;
-            wrote += end - i;
-            i = end;
-        }
+    let mut i = 0usize;
+    while i < rows.len() {
+        let end = std::cmp::min(i + 100, rows.len());
+        db.insert("wss_events", &rows[i..end])
+            .map_err(|e| (format!("wss_events 写入失败: {}", e.message), None))?;
+        wrote += end - i;
+        i = end;
     }
     let mut readback = 0usize;
-    if !rows.is_empty() {
-        // JS: const addrs = rows.map((r) => r.token_address); (no dedupe)
-        let addrs: Vec<String> = rows
+    let addrs: Vec<String> = rows
+        .iter()
+        .map(|r| match r.get("token_address") {
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Null) | None => "null".to_string(),
+            Some(other) => other.to_string(),
+        })
+        .collect();
+    let mut i = 0usize;
+    while i < addrs.len() {
+        let end = std::cmp::min(i + 50, addrs.len());
+        let batch: Vec<Value> = addrs[i..end]
             .iter()
-            .map(|r| match r.get("token_address") {
-                Some(Value::String(s)) => s.clone(),
-                Some(Value::Null) | None => "null".to_string(),
-                Some(other) => other.to_string(),
-            })
+            .map(|a| Value::String(a.clone()))
             .collect();
-        let mut i = 0usize;
-        while i < addrs.len() {
-            let end = std::cmp::min(i + 50, addrs.len());
-            let batch: Vec<Value> = addrs[i..end]
-                .iter()
-                .map(|a| Value::String(a.clone()))
-                .collect();
-            let q = SelectQuery::new("wss_events", &["token_address"])
-                .eq("kind", Value::String("token_create".to_string()))
-                .r#in("token_address", batch);
-            let data = db
-                .select(&q)
-                .map_err(|e| format!("回读失败: {}", e.message))?;
-            readback += data.len();
-            i = end;
-        }
+        let q = SelectQuery::new("wss_events", &["token_address"])
+            .eq("kind", Value::String("token_create".to_string()))
+            .r#in("token_address", batch);
+        let data = db
+            .select(&q)
+            .map_err(|e| (format!("回读失败: {}", e.message), None))?;
+        readback += data.len();
+        i = end;
     }
+    console.log_line(&format!(
+        "WROTE {} 条；回读 token_address 命中 {} 行",
+        rows.len(),
+        readback
+    ));
     let _: &dyn Fn(&RawLog) = &|_| {};
     Ok(CliOutcome {
         head,
@@ -282,4 +417,128 @@ pub fn run_backfill_cli(
         readback,
         dry: false,
     })
+}
+
+struct CliAdvClock {
+    now: std::cell::Cell<f64>,
+}
+impl Clock for CliAdvClock {
+    fn now_ms(&self) -> f64 {
+        self.now.get()
+    }
+}
+impl CliAdvClock {
+    fn new() -> Self {
+        Self {
+            now: std::cell::Cell::new(0.0),
+        }
+    }
+    fn advance(&self, ms: f64) {
+        self.now.set(self.now.get() + ms);
+    }
+}
+struct CliBlockingSleeper {
+    clock: std::rc::Rc<CliAdvClock>,
+}
+impl Sleeper for CliBlockingSleeper {
+    fn sleep_ms(&self, ms: f64) {
+        if ms.is_finite() && ms > 0.0 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(ms / 1000.0));
+            self.clock.advance(ms);
+        }
+    }
+}
+
+/// Production CLI flow with injected Clock/Sleeper/console (zero network in tests).
+#[allow(clippy::too_many_arguments)]
+pub fn run_backfill_cli_with(
+    args: &CliArgs,
+    rpc: &mut dyn ChainRpc,
+    db: &mut dyn DbClient,
+    env: &EnvConfig,
+    logger: &dyn Logger,
+    console: &mut dyn CliConsole,
+    sleeper: &dyn Sleeper,
+    clock: &dyn Clock,
+) -> Result<CliOutcome, String> {
+    execute_backfill_cli(args, rpc, db, env, logger, console, sleeper, clock)
+        .map_err(|(e, _)| e)
+}
+
+/// Capture full exit code/stdout/stderr for CLI shell + fixtures.
+#[allow(clippy::too_many_arguments)]
+pub fn run_backfill_cli_capture(
+    args: &[String],
+    rpc: &mut dyn ChainRpc,
+    db: &mut dyn DbClient,
+    env: &EnvConfig,
+    sleeper: &dyn Sleeper,
+    clock: &dyn Clock,
+) -> CliCapture {
+    let parsed = match parse_args(args) {
+        Ok(p) => p,
+        Err(msg) => {
+            return CliCapture {
+                exit_code: 1,
+                stdout_lines: Vec::new(),
+                stderr_lines: vec![msg],
+                outcome: None,
+                error: None,
+            }
+        }
+    };
+    let shared = std::rc::Rc::new(std::cell::RefCell::new(BufferCliConsole::default()));
+    let logger = CliConsoleLogger {
+        inner: shared.clone(),
+    };
+    let mut console = SharedConsole {
+        inner: shared.clone(),
+    };
+    let result = execute_backfill_cli(&parsed, rpc, db, env, &logger, &mut console, sleeper, clock);
+    let buffered = shared.borrow().clone();
+    match result {
+        Ok(out) => CliCapture {
+            exit_code: 0,
+            stdout_lines: buffered.stdout,
+            stderr_lines: buffered.stderr,
+            outcome: Some(out),
+            error: None,
+        },
+        Err((msg, platform)) => {
+            let plat = platform.unwrap_or_else(|| {
+                parsed
+                    .platforms
+                    .first()
+                    .map(|p| p.as_str().to_string())
+                    .unwrap_or_else(|| "fourmeme".to_string())
+            });
+            let fatal = format_cli_fatal(&msg, &plat);
+            let mut stderr = buffered.stderr;
+            stderr.push(fatal);
+            CliCapture {
+                exit_code: 1,
+                stdout_lines: buffered.stdout,
+                stderr_lines: stderr,
+                outcome: None,
+                error: Some(msg),
+            }
+        }
+    }
+}
+
+/// Backwards-compatible CLI flow with injected transports (zero network in tests).
+pub fn run_backfill_cli(
+    args: &CliArgs,
+    rpc: &mut dyn ChainRpc,
+    db: &mut dyn DbClient,
+    env: &EnvConfig,
+    logger: &dyn Logger,
+) -> Result<CliOutcome, String> {
+    let clock_rc = std::rc::Rc::new(CliAdvClock::new());
+    let sleeper = CliBlockingSleeper {
+        clock: clock_rc.clone(),
+    };
+    let mut console = BufferCliConsole::default();
+    execute_backfill_cli(args, rpc, db, env, logger, &mut console, &sleeper, clock_rc.as_ref())
+        .map_err(|(e, _)| e)
 }

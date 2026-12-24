@@ -473,3 +473,116 @@ fn backfill_range_override_getlogs_retry_and_empty() {
     let _ = VecDeque::<u8>::new();
     let _ = EnvConfig::new();
 }
+
+#[test]
+fn backfill_backoff_sleeps_advance_injected_clock_and_workers_run_8() {
+    let logger = logger();
+    let cfg = normalize_token_create_backfill_config(None).unwrap();
+    // getLogs two failures then empty result -> sleeps 250 + 500.
+    {
+        let mut rpc = MockRpc::new();
+        rpc.logs.push_back(Err("r1".into()));
+        rpc.logs.push_back(Err("r2".into()));
+        rpc.logs.push_back(Ok(vec![]));
+        let mut db = MockDb::new();
+        let clock = SharedClock::new(1000.0);
+        let sleeper = ClockAdvancingSleeper::new(clock.clone());
+        let mut dec = fm_decode;
+        let mut cb = RecordingCallbacks { enable_backfill: true, ..Default::default() };
+        let opts = BackfillOpts {
+            platform: "fourmeme".into(),
+            module_name: "m".into(),
+            addresses: vec!["a".into()],
+            topic0: FM_TOPIC.into(),
+            decode_log: &mut dec,
+            callbacks: &mut cb,
+            logger: logger.as_ref(),
+            config: cfg.clone(),
+            rpc: Some(&mut rpc),
+            db: Some(&mut db),
+            dry_run: false,
+            range_override: Some(json!({"fromBlock": 1, "toBlock": 2})),
+        };
+        let s = backfill_missed_token_creates_with(opts, &sleeper, &clock).unwrap();
+        assert_eq!(s["logs"], 0);
+        assert_eq!(clock.now_ms(), 1750.0);
+    }
+    // 9 unique blocks with 8 workers: block 1 fails -> retries 200/400; block 9
+    // starts as soon as a worker succeeds instead of waiting for the retry.
+    {
+        let mut rpc = MockRpc::new();
+        let logs: Vec<RawLog> = (1u64..=9)
+            .map(|i| {
+                let tok = format!("0x{:040x}", i);
+                let bn = format!("0x{:x}", i);
+                let li = format!("0x{:x}", i - 1);
+                raw_log(&tok, &format!("T{}", i), &bn, &li, &format!("0xt{}", i))
+            })
+            .collect();
+        rpc.logs_by_range.insert((1, 20), Ok(logs));
+        for b in 2u64..=9 {
+            rpc.block_ts.insert(b, Ok(Some(1700000000.0 + b as f64)));
+        }
+        rpc.block_ts.insert(1, Err("down".into()));
+        let mut db = MockDb::new();
+        let clock = SharedClock::new(0.0);
+        let sleeper = ClockAdvancingSleeper::new(clock.clone());
+        let mut dec = fm_decode;
+        let mut cb = RecordingCallbacks { enable_backfill: true, ..Default::default() };
+        let opts = BackfillOpts {
+            platform: "fourmeme".into(),
+            module_name: "m".into(),
+            addresses: vec!["a".into()],
+            topic0: FM_TOPIC.into(),
+            decode_log: &mut dec,
+            callbacks: &mut cb,
+            logger: logger.as_ref(),
+            config: cfg.clone(),
+            rpc: Some(&mut rpc),
+            db: Some(&mut db),
+            dry_run: false,
+            range_override: Some(json!({"fromBlock": 1, "toBlock": 20})),
+        };
+        let err = backfill_missed_token_creates_with(opts, &sleeper, &clock).unwrap_err();
+        assert_eq!(err, "getBlock 1 失败: down");
+        assert_eq!(rpc.block_ts_calls, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 1]);
+        assert_eq!(clock.now_ms(), 600.0);
+    }
+    // getBlock failure on a single block retries 200 + 400.
+    {
+        let mut rpc = MockRpc::new();
+        rpc.logs_by_range.insert(
+            (1, 2),
+            Ok(vec![raw_log(
+                "0x00000000000000000000000000000000000000a9",
+                "A",
+                "0x5",
+                "0x0",
+                "0xt",
+            )]),
+        );
+        rpc.block_ts.insert(5, Err("boom".into()));
+        let mut db = MockDb::new();
+        let clock = SharedClock::new(0.0);
+        let sleeper = ClockAdvancingSleeper::new(clock.clone());
+        let mut dec = fm_decode;
+        let mut cb = RecordingCallbacks { enable_backfill: true, ..Default::default() };
+        let opts = BackfillOpts {
+            platform: "fourmeme".into(),
+            module_name: "m".into(),
+            addresses: vec!["a".into()],
+            topic0: FM_TOPIC.into(),
+            decode_log: &mut dec,
+            callbacks: &mut cb,
+            logger: logger.as_ref(),
+            config: cfg.clone(),
+            rpc: Some(&mut rpc),
+            db: Some(&mut db),
+            dry_run: false,
+            range_override: Some(json!({"fromBlock": 1, "toBlock": 2})),
+        };
+        let err = backfill_missed_token_creates_with(opts, &sleeper, &clock).unwrap_err();
+        assert_eq!(err, "getBlock 5 失败: boom");
+        assert_eq!(clock.now_ms(), 600.0);
+    }
+}

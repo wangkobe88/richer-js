@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::abi::is_address_shaped_word;
+use crate::abi::is_address_shaped_word_utf16;
 use crate::types::truthy;
 
 pub const GMGN_ROUTER_ADDRESS: &str = "0x1de460f363af910f51726def188f9004276bf4bc";
@@ -125,12 +125,15 @@ impl RouterDecodeError {
     }
 }
 
-fn data_word_at(data: Option<&Value>, i: usize) -> Option<String> {
+fn data_word_at(data: Option<&Value>, i: usize) -> Option<Vec<u16>> {
+    // JS String.length/slice operate on UTF-16 code units; operate on Vec<u16>
+    // to avoid slicing through multi-byte UTF-8 sequences.
     match data {
         Some(Value::String(s)) if s.starts_with("0x") => {
+            let units: Vec<u16> = s.encode_utf16().collect();
             let start = 2 + i * 64;
-            if s.len() >= start + 64 {
-                Some(s[start..start + 64].to_string())
+            if units.len() >= start + 64 {
+                Some(units[start..start + 64].to_vec())
             } else {
                 None
             }
@@ -218,8 +221,13 @@ pub fn extract_router_event_users(log: &Value) -> Result<Option<RouterUsers>, Ro
                 match topics.get(slot) {
                     Some(v) if truthy(Some(v)) => match v {
                         Value::String(s) => {
-                            // JS slice(26): UTF-16 code units; ASCII hex typical.
-                            let sliced: String = s.chars().skip(26).collect();
+                            // JS slice(26): UTF-16 code units.
+                            let units: Vec<u16> = s.encode_utf16().collect();
+                            let sliced = if units.len() > 26 {
+                                String::from_utf16_lossy(&units[26..])
+                            } else {
+                                String::new()
+                            };
                             users.push(format!("0x{}", sliced.to_lowercase()));
                         }
                         _ => {
@@ -235,8 +243,8 @@ pub fn extract_router_event_users(log: &Value) -> Result<Option<RouterUsers>, Ro
         RouterSpec::Data(words) => {
             for w in words {
                 if let Some(word) = data_word_at(obj.get("data"), w) {
-                    if is_address_shaped_word(&word) {
-                        let tail: String = word.chars().skip(24).collect();
+                    if is_address_shaped_word_utf16(&word) {
+                        let tail = String::from_utf16_lossy(&word[24..]);
                         users.push(format!("0x{}", tail.to_lowercase()));
                         break;
                     }

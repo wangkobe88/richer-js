@@ -446,3 +446,21 @@ fn tick_ring_pull_and_ordering() {
     assert!(ring5.entries.get("0xp").unwrap().partial);
     assert_eq!(ring5.entries.get("0xp").unwrap().total, 1);
 }
+
+#[test]
+fn router_non_ascii_malformed_data_no_panic() {
+    use richer_collector::router_events::*;
+    // 63 'a' + 'é' (2 UTF-8 bytes, 1 UTF-16 unit) + 10 'b': JS data.length=76,
+    // slice(2,66) yields 64 chars starting with 'a' -> shape gate false -> null.
+    let data = format!("0x{}{}{}", "a".repeat(63), "é", "b".repeat(10));
+    let log = serde_json::json!({
+        "address": RD36B_ROUTER_ADDRESS,
+        "topics": [ANON_SWAP_TOPIC0, RD36B_ROUTER_ADDRESS],
+        "data": data,
+        "transactionHash": "0xdeadbeef",
+    });
+    assert_eq!(extract_router_event_users(&log), Ok(None));
+    assert!(!richer_collector::abi::is_address_shaped_word(&"é".repeat(64)));
+    let word = format!("{}{}", "0".repeat(24), "a".repeat(38) + "é");
+    assert!(!richer_collector::abi::is_address_shaped_word(&word));
+}

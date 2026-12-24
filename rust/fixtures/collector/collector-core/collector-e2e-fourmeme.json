@@ -1569,9 +1569,6 @@
           }
         },
         {
-          "op": "stub_sleep_noop"
-        },
-        {
           "op": "ws_frame",
           "raw": {
             "jsonrpc": "2.0",
@@ -1674,23 +1671,20 @@
           }
         },
         {
-          "op": "ws_frame",
-          "raw": {
-            "jsonrpc": "2.0",
-            "method": "eth_subscription",
-            "params": {
-              "subscription": "0xlogs",
-              "result": {
-                "topics": [
-                  "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942"
-                ],
-                "data": "0x000000000000000000000000000000000000000000000000000000000000a01300000000000000000000000000000000000000000000000000000000000000d8000000000000000000000000000000000000000000000000000000003b9aca000000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000000000000000000000000000001bc16d674ec80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-                "blockNumber": "0x64",
-                "logIndex": "0x4",
-                "transactionHash": "0xq400000000000000000000000000000000000000000000000000000000000000"
-              }
-            }
-          }
+          "op": "call",
+          "target": "collector._processLog",
+          "args": [
+            {
+              "topics": [
+                "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942"
+              ],
+              "data": "0x000000000000000000000000000000000000000000000000000000000000a01300000000000000000000000000000000000000000000000000000000000000d8000000000000000000000000000000000000000000000000000000003b9aca000000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000000000000000000000000000001bc16d674ec80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+              "blockNumber": "0x64",
+              "logIndex": "0x4",
+              "transactionHash": "0xq400000000000000000000000000000000000000000000000000000000000000"
+            },
+            1700000100
+          ]
         },
         {
           "op": "ws_frame",
@@ -1807,13 +1801,13 @@
       ],
       "expect": {
         "snap": {
-          "clock": 1760000000000,
-          "clockIso": "2025-10-09T08:53:20.000Z",
+          "clock": 1760000003000,
+          "clockIso": "2025-10-09T08:53:23.000Z",
           "stats": {
             "startTime": 1760000000000,
-            "lastMessageAt": 1760000000000,
+            "lastMessageAt": 1760000003000,
             "headsReceived": 1,
-            "logsReceived": 10,
+            "logsReceived": 9,
             "wssRpcRequests": 0,
             "wssRpcErrors": 0,
             "createDecoded": 0,
@@ -1832,10 +1826,10 @@
             "pendingWaitMsSum": 0,
             "pendingWaitMsMax": 0,
             "tokenQuoteAwaitCount": 5,
-            "tokenQuoteAwaitMsSum": 0,
-            "tokenQuoteAwaitMsMax": 0,
+            "tokenQuoteAwaitMsSum": 3000,
+            "tokenQuoteAwaitMsMax": 3000,
             "ticksBuffered": 4,
-            "ticksWritten": 0,
+            "ticksWritten": 2,
             "ticksFlushFailed": 0,
             "tickBufferHighWatermarkPeak": 0,
             "tickBufferHighWatermarkAlerts": 0,
@@ -1857,44 +1851,6 @@
           "tickRows": [
             {
               "experiment_id": null,
-              "token_address": "0x000000000000000000000000000000000000a010",
-              "tx_hash": "0xq100000000000000000000000000000000000000000000000000000000000000",
-              "log_index": 1,
-              "trade_type": "buy",
-              "trader_address": "0x00000000000000000000000000000000000000d5",
-              "sender_address": null,
-              "price_bnb": 1e-9,
-              "price_usd": 6.000000000000001e-7,
-              "bnb_amount": 0.001,
-              "token_amount": 1000,
-              "price_outlier": false,
-              "block_number": 100,
-              "block_time": "2023-11-14T22:15:00.000Z",
-              "received_at": "2025-10-09T08:53:20.000Z",
-              "platform": "fourmeme",
-              "quote_token": null
-            },
-            {
-              "experiment_id": null,
-              "token_address": "0x000000000000000000000000000000000000a011",
-              "tx_hash": "0xq200000000000000000000000000000000000000000000000000000000000000",
-              "log_index": 2,
-              "trade_type": "buy",
-              "trader_address": "0x00000000000000000000000000000000000000d6",
-              "sender_address": null,
-              "price_bnb": 1.0000000000000001e-11,
-              "price_usd": 6.000000000000001e-9,
-              "bnb_amount": 0.44,
-              "token_amount": 1000,
-              "price_outlier": false,
-              "block_number": 100,
-              "block_time": "2023-11-14T22:15:00.000Z",
-              "received_at": "2025-10-09T08:53:20.000Z",
-              "platform": "fourmeme",
-              "quote_token": "0x55d398326f99059ff775485246999027b3197955"
-            },
-            {
-              "experiment_id": null,
               "token_address": "0x000000000000000000000000000000000000a014",
               "tx_hash": "0xAbCdEf0000000000000000000000000000000000000000000000000000000000",
               "log_index": 5,
@@ -1908,7 +1864,7 @@
               "price_outlier": false,
               "block_number": 100,
               "block_time": "2023-11-14T22:15:00.000Z",
-              "received_at": "2025-10-09T08:53:20.000Z",
+              "received_at": "2025-10-09T08:53:23.000Z",
               "platform": "fourmeme",
               "quote_token": null
             },
@@ -1927,7 +1883,7 @@
               "price_outlier": false,
               "block_number": 100,
               "block_time": "2023-11-14T22:15:00.000Z",
-              "received_at": "2025-10-09T08:53:20.000Z",
+              "received_at": "2025-10-09T08:53:23.000Z",
               "platform": "fourmeme",
               "quote_token": null
             }
@@ -2090,7 +2046,7 @@
                 "headLen": 2,
                 "tailLen": 2,
                 "partial": true,
-                "lastPushAt": 1760000000000
+                "lastPushAt": 1760000003000
               }
             ],
             "ringTokens": 3,
@@ -2119,7 +2075,7 @@
                 "0x0000000000000000000000000000000000009992",
                 {
                   "rate": null,
-                  "fetchedAtMs": 1760000000000,
+                  "fetchedAtMs": 1760000003000,
                   "negative": true
                 }
               ]
@@ -2156,9 +2112,9 @@
               "platform": "fourmeme",
               "stats": {
                 "startTime": 1760000000000,
-                "lastMessageAt": 1760000000000,
+                "lastMessageAt": 1760000003000,
                 "headsReceived": 1,
-                "logsReceived": 10,
+                "logsReceived": 9,
                 "wssRpcRequests": 0,
                 "wssRpcErrors": 0,
                 "createDecoded": 0,
@@ -2177,10 +2133,10 @@
                 "pendingWaitMsSum": 0,
                 "pendingWaitMsMax": 0,
                 "tokenQuoteAwaitCount": 5,
-                "tokenQuoteAwaitMsSum": 0,
-                "tokenQuoteAwaitMsMax": 0,
+                "tokenQuoteAwaitMsSum": 3000,
+                "tokenQuoteAwaitMsMax": 3000,
                 "ticksBuffered": 4,
-                "ticksWritten": 0,
+                "ticksWritten": 2,
                 "ticksFlushFailed": 0,
                 "tickBufferHighWatermarkPeak": 0,
                 "tickBufferHighWatermarkAlerts": 0,
@@ -2202,44 +2158,6 @@
               "tickBuffer": [
                 {
                   "experiment_id": null,
-                  "token_address": "0x000000000000000000000000000000000000a010",
-                  "tx_hash": "0xq100000000000000000000000000000000000000000000000000000000000000",
-                  "log_index": 1,
-                  "trade_type": "buy",
-                  "trader_address": "0x00000000000000000000000000000000000000d5",
-                  "sender_address": null,
-                  "price_bnb": 1e-9,
-                  "price_usd": 6.000000000000001e-7,
-                  "bnb_amount": 0.001,
-                  "token_amount": 1000,
-                  "price_outlier": false,
-                  "block_number": 100,
-                  "block_time": "2023-11-14T22:15:00.000Z",
-                  "received_at": "2025-10-09T08:53:20.000Z",
-                  "platform": "fourmeme",
-                  "quote_token": null
-                },
-                {
-                  "experiment_id": null,
-                  "token_address": "0x000000000000000000000000000000000000a011",
-                  "tx_hash": "0xq200000000000000000000000000000000000000000000000000000000000000",
-                  "log_index": 2,
-                  "trade_type": "buy",
-                  "trader_address": "0x00000000000000000000000000000000000000d6",
-                  "sender_address": null,
-                  "price_bnb": 1.0000000000000001e-11,
-                  "price_usd": 6.000000000000001e-9,
-                  "bnb_amount": 0.44,
-                  "token_amount": 1000,
-                  "price_outlier": false,
-                  "block_number": 100,
-                  "block_time": "2023-11-14T22:15:00.000Z",
-                  "received_at": "2025-10-09T08:53:20.000Z",
-                  "platform": "fourmeme",
-                  "quote_token": "0x55d398326f99059ff775485246999027b3197955"
-                },
-                {
-                  "experiment_id": null,
                   "token_address": "0x000000000000000000000000000000000000a014",
                   "tx_hash": "0xAbCdEf0000000000000000000000000000000000000000000000000000000000",
                   "log_index": 5,
@@ -2253,7 +2171,7 @@
                   "price_outlier": false,
                   "block_number": 100,
                   "block_time": "2023-11-14T22:15:00.000Z",
-                  "received_at": "2025-10-09T08:53:20.000Z",
+                  "received_at": "2025-10-09T08:53:23.000Z",
                   "platform": "fourmeme",
                   "quote_token": null
                 },
@@ -2272,12 +2190,12 @@
                   "price_outlier": false,
                   "block_number": 100,
                   "block_time": "2023-11-14T22:15:00.000Z",
-                  "received_at": "2025-10-09T08:53:20.000Z",
+                  "received_at": "2025-10-09T08:53:23.000Z",
                   "platform": "fourmeme",
                   "quote_token": null
                 }
               ],
-              "tickBufferLength": 4,
+              "tickBufferLength": 2,
               "sentFrames": [
                 {
                   "jsonrpc": "2.0",
@@ -2335,7 +2253,7 @@
                     "headLen": 2,
                     "tailLen": 2,
                     "partial": true,
-                    "lastPushAt": 1760000000000
+                    "lastPushAt": 1760000003000
                   }
                 ],
                 "ringTokens": 3,
@@ -2364,7 +2282,7 @@
                     "0x0000000000000000000000000000000000009992",
                     {
                       "rate": null,
-                      "fetchedAtMs": 1760000000000,
+                      "fetchedAtMs": 1760000003000,
                       "negative": true
                     }
                   ]
@@ -2579,12 +2497,77 @@
                 "pings": 0,
                 "closedBy": null
               },
-              "getLastMessageAt": 1760000000000,
+              "getLastMessageAt": 1760000003000,
               "bnbUsd": 600
             }
           ],
-          "dbWrites": [],
-          "dbQueries": [],
+          "dbWrites": [
+            {
+              "table": "wss_price_ticks",
+              "op": "upsert",
+              "opts": {
+                "onConflict": "tx_hash,log_index",
+                "ignoreDuplicates": true
+              },
+              "rows": [
+                {
+                  "experiment_id": null,
+                  "token_address": "0x000000000000000000000000000000000000a010",
+                  "tx_hash": "0xq100000000000000000000000000000000000000000000000000000000000000",
+                  "log_index": 1,
+                  "trade_type": "buy",
+                  "trader_address": "0x00000000000000000000000000000000000000d5",
+                  "sender_address": null,
+                  "price_bnb": 1e-9,
+                  "price_usd": 6.000000000000001e-7,
+                  "bnb_amount": 0.001,
+                  "token_amount": 1000,
+                  "price_outlier": false,
+                  "block_number": 100,
+                  "block_time": "2023-11-14T22:15:00.000Z",
+                  "received_at": "2025-10-09T08:53:20.000Z",
+                  "platform": "fourmeme",
+                  "quote_token": null,
+                  "id": 1
+                },
+                {
+                  "experiment_id": null,
+                  "token_address": "0x000000000000000000000000000000000000a011",
+                  "tx_hash": "0xq200000000000000000000000000000000000000000000000000000000000000",
+                  "log_index": 2,
+                  "trade_type": "buy",
+                  "trader_address": "0x00000000000000000000000000000000000000d6",
+                  "sender_address": null,
+                  "price_bnb": 1.0000000000000001e-11,
+                  "price_usd": 6.000000000000001e-9,
+                  "bnb_amount": 0.44,
+                  "token_amount": 1000,
+                  "price_outlier": false,
+                  "block_number": 100,
+                  "block_time": "2023-11-14T22:15:00.000Z",
+                  "received_at": "2025-10-09T08:53:20.000Z",
+                  "platform": "fourmeme",
+                  "quote_token": "0x55d398326f99059ff775485246999027b3197955",
+                  "id": 2
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_price_ticks",
+              "op": "upsert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": {
+                "onConflict": "tx_hash,log_index",
+                "ignoreDuplicates": true
+              }
+            }
+          ],
           "rpcCalls": [
             {
               "kind": "contract",

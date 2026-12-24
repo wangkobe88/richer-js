@@ -17,8 +17,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use richer_collector::abi::{keccak256_hex, parse_biguint};
-use richer_collector::cli::{parse_args, run_backfill_cli};
+use richer_collector::abi::parse_biguint;
 use richer_collector::collector::*;
 use richer_collector::config::*;
 use richer_collector::event_decode::*;
@@ -34,7 +33,6 @@ use richer_collector::types::*;
 use richer_collector::wss_event_writer::*;
 use richer_core::jsnum;
 use serde_json::{json, Map, Value};
-use support::*;
 
 const DEFAULT_START_MS: f64 = 1_760_000_000_000.0;
 
@@ -143,7 +141,6 @@ fn jbool_opt(v: &Value) -> Option<bool> {
         Value::Number(n) => Some(n.as_f64().map(|x| x != 0.0 && !x.is_nan()).unwrap_or(false)),
         Value::String(s) => Some(!s.is_empty()),
         Value::Array(_) => Some(true),
-        _ => None,
     }
 }
 
@@ -371,8 +368,6 @@ struct Shared {
     host_callbacks: Rc<RefCell<bool>>,
     resolver: Rc<RefCell<Option<Rc<RefCell<SenderResolver>>>>>,
     extra_lock: Rc<RefCell<()>>,
-    bridge_seq: Rc<RefCell<u64>>,
-    bridge_pending: Rc<RefCell<Vec<BridgePending>>>,
 }
 
 impl Shared {
@@ -1607,7 +1602,6 @@ impl DbState {
             rows.sort_by(|a, b| {
                 let va = a.get(col).cloned().unwrap_or(Value::Null);
                 let vb = b.get(col).cloned().unwrap_or(Value::Null);
-                let is_null = |v: &Value| matches!(v, Value::Null);
                 let a_null = va.is_null();
                 let b_null = vb.is_null();
                 if a_null && b_null {
@@ -2200,9 +2194,9 @@ impl TickHooks for FixtureHooksHandle {
             log.push(json!({"name": "_onTickBuffered", "sender": row.sender_address.clone().map(Value::String).unwrap_or(Value::Null)}));
         }
     }
-    fn on_tick_buffer_high_watermark(&mut self, len: usize) {
+    fn on_tick_buffer_high_watermark(&mut self, len: usize) -> Result<(), String> {
         if !self.enabled {
-            return;
+            return Ok(());
         }
         self.shared
             .hooks
@@ -2215,6 +2209,10 @@ impl TickHooks for FixtureHooksHandle {
         if let Some(log) = self.shared.order_log.borrow_mut().as_mut() {
             log.push(json!({"name": "_onTickBufferHighWatermark", "len": enc_num(len as f64)}));
         }
+        if self.watermark_throws {
+            return Err("watermark hook boom".to_string());
+        }
+        Ok(())
     }
 }
 
@@ -2386,17 +2384,6 @@ enum AsyncKind {
     Never,
 }
 
-#[derive(Clone)]
-struct BridgePending {
-    synth_key: String,
-    owner_idx: usize,
-    method: String,
-    params: Value,
-    timeout_ms: f64,
-    sent: bool,
-    rpc_id: Option<u64>,
-}
-
 struct CollectorInst {
     platform: Platform,
     platform_name: String,
@@ -2486,8 +2473,6 @@ impl Sandbox {
             host_callbacks: Rc::new(RefCell::new(false)),
             resolver: Rc::new(RefCell::new(None)),
             extra_lock: Rc::new(RefCell::new(())),
-            bridge_seq: Rc::new(RefCell::new(0)),
-            bridge_pending: Rc::new(RefCell::new(Vec::new())),
         };
         Self {
             start_ms,
@@ -2723,18 +2708,12 @@ impl Sandbox {
             }));
             return;
         }
-        if ns >= 1 && (ns as usize) <= self.collectors.len() {
-            let idx = ns as usize - 1;
-            let had = self.collectors[idx].collector.has_pending_entry(row.entry_id);
-            if had {
-                self.collectors[idx].collector.apply_resolved_rows(vec![row]);
-                return;
-            }
-        }
-        // Fallback: try any collector that has pending entry.
         let mut placed = false;
+        let row_ns = row.entry_id >> 32;
         for c in self.collectors.iter_mut() {
-            if c.collector.has_pending_entry(row.entry_id) {
+            if c.collector.entry_namespace() == row_ns
+                && c.collector.has_pending_entry(row.entry_id)
+            {
                 c.collector.apply_resolved_rows(vec![row.clone()]);
                 placed = true;
                 break;
@@ -2749,12 +2728,24 @@ impl Sandbox {
     }
 
     /// Flush microtask-equivalent work: deliver due WSS frames, settle async, route rows.
+    fn flush_collector_bridges(&mut self) {
+        let res_rc = self.resolver.clone();
+        let n = self.collectors.len();
+        for i in 0..n {
+            let mut rg = res_rc.as_ref().map(|rc| rc.borrow_mut());
+            self.collectors[i]
+                .collector
+                .flush_wss_bridge(rg.as_deref_mut());
+            drop(rg);
+        }
+        self.route_resolved();
+    }
+
     fn flush_microtasks(&mut self, rounds: usize) {
         for _ in 0..rounds.max(1) {
-            self.sync_bridge_requests();
             let now = self.now();
             self.deliver_pending_frames(now);
-            self.reconcile_wss_bridge();
+            self.flush_collector_bridges();
             self.settle_async();
             self.route_resolved();
         }
@@ -2774,96 +2765,6 @@ impl Sandbox {
             rc.borrow_mut().complete_deferred(key, value);
         }
         self.route_resolved();
-    }
-
-    fn sync_bridge_requests(&mut self) {
-        let entries: Vec<BridgePending> = {
-            let mut q = self.shared.bridge_pending.borrow_mut();
-            let mut take = Vec::new();
-            let mut keep = Vec::new();
-            for e in q.drain(..) {
-                if e.sent {
-                    keep.push(e);
-                } else {
-                    take.push(e);
-                }
-            }
-            *q = keep;
-            take
-        };
-        if entries.is_empty() {
-            return;
-        }
-        let mut keep: Vec<BridgePending> = Vec::new();
-        let mut immediate_errors: Vec<(String, Result<Value, String>)> = Vec::new();
-        for mut e in entries {
-            e.sent = true;
-            let res = if e.owner_idx < self.collectors.len() {
-                self.collectors[e.owner_idx]
-                    .collector
-                    .request_rpc(&e.method, e.params.clone(), e.timeout_ms)
-            } else {
-                Err("wss_not_open".to_string())
-            };
-            match res {
-                Ok(id) => {
-                    e.rpc_id = Some(id);
-                    keep.push(e);
-                }
-                Err(err) => {
-                    immediate_errors.push((e.synth_key, Err(err)));
-                }
-            }
-        }
-        self.shared.bridge_pending.borrow_mut().extend(keep);
-        for (key, res) in immediate_errors {
-            if let Some(rc) = self.resolver.clone() {
-                rc.borrow_mut().complete_deferred(&key, res);
-            }
-        }
-    }
-
-    fn reconcile_wss_bridge(&mut self) {
-        let mut guard = 0usize;
-        loop {
-            guard += 1;
-            if guard > 200 {
-                break;
-            }
-            let mut completions: Vec<(String, Result<Value, String>)> = Vec::new();
-            {
-                let mut q = self.shared.bridge_pending.borrow_mut();
-                let mut i = 0usize;
-                while i < q.len() {
-                    if let Some(id) = q[i].rpc_id {
-                        let owner = q[i].owner_idx;
-                        let result = if owner < self.collectors.len() {
-                            self.collectors[owner].collector.take_rpc_result(id)
-                        } else {
-                            None
-                        };
-                        if let Some(res) = result {
-                            let e = q.remove(i);
-                            completions.push((e.synth_key, res));
-                            continue;
-                        }
-                    }
-                    i += 1;
-                }
-            }
-            if completions.is_empty() {
-                break;
-            }
-            for (key, res) in completions {
-                if let Some(rc) = self.resolver.clone() {
-                    rc.borrow_mut().complete_deferred(&key, res);
-                }
-            }
-            self.sync_bridge_requests();
-            let now = self.now();
-            self.deliver_pending_frames(now);
-            self.route_resolved();
-        }
     }
 
     fn earliest_due(&self) -> Option<f64> {
@@ -4422,12 +4323,6 @@ impl Sandbox {
                 ok_null()
             }
             "quote_rate_stub" => self.op_quote_rate_stub(op),
-            "stub_sleep_noop" => {
-                // Sync core has no sleep; record nothing (snapshot does not include sleepCalls).
-                let idx = self.current_collector_idx(op.get("target"))?;
-                let _ = idx;
-                ok_null()
-            }
             "fa_stub" => self.op_fa_stub(op),
             "ring_bulk" => self.op_ring_bulk(op),
             "ring_push_one" => self.op_ring_push_one(op),
@@ -4644,6 +4539,7 @@ impl Sandbox {
             callbacks: Box::new(callbacks_handle),
             hooks: Box::new(hooks_handle),
             latency: Box::new(NoopLatency),
+            sleeper: Rc::new(richer_collector::sinks::ClockAdvancingSleeper::new(self.clock.clone())),
         };
         if let Some(fa_handle) = &fa {
             deps.factor = Some(Box::new(fa_handle.clone()));
@@ -4652,7 +4548,6 @@ impl Sandbox {
             deps.token_pool = Some(Box::new(pool_handle.clone()));
         }
         let mut collector = Collector::with_config(platform, cfg, deps);
-        collector.set_entry_id_namespace(idx as u64 + 1);
         collector.set_timer_trace(self.timer_trace.clone());
         self.collectors.push(CollectorInst {
             platform,
@@ -4681,7 +4576,7 @@ impl Sandbox {
     fn op_start(&mut self, op: &Value) -> OpRes {
         let idx = self.current_collector_idx(op.get("target"))?;
         let res_rc = self.resolver.clone();
-        let mut rguard = res_rc.as_ref().map(|rc| rc.borrow_mut());
+        let rguard = res_rc.as_ref().map(|rc| rc.borrow_mut());
         let r = self.collectors[idx]
             .collector
             .start()
@@ -4715,39 +4610,6 @@ impl Sandbox {
             .collector
             .on_ws_open(rguard.as_deref_mut());
         drop(rguard);
-        if let Some(rc) = &self.resolver {
-            struct BridgeWssFn {
-                shared: Shared,
-                owner_idx: usize,
-            }
-            impl WssRpcFn for BridgeWssFn {
-                fn call(
-                    &mut self,
-                    method: &str,
-                    params: &[Value],
-                    timeout_ms: f64,
-                ) -> Result<Value, String> {
-                    let mut seq = self.shared.bridge_seq.borrow_mut();
-                    *seq += 1;
-                    let synth = format!("__wss_bridge_{}", *seq);
-                    drop(seq);
-                    self.shared.bridge_pending.borrow_mut().push(BridgePending {
-                        synth_key: synth.clone(),
-                        owner_idx: self.owner_idx,
-                        method: method.to_string(),
-                        params: Value::Array(params.to_vec()),
-                        timeout_ms,
-                        sent: false,
-                        rpc_id: None,
-                    });
-                    Err(format!("__deferred__:{}", synth))
-                }
-            }
-            rc.borrow_mut().attach_wss(Box::new(BridgeWssFn {
-                shared: self.shared.clone(),
-                owner_idx: idx,
-            }));
-        }
         self.flush_microtasks(6);
         ok_null()
     }
@@ -5182,7 +5044,6 @@ impl Sandbox {
             "_quoteBackfilled" => c.set_quote_backfilled_public(jtruthy(&value)),
             "_quoteBackfillSettled" => c.set_quote_backfill_settled_public(jtruthy(&value)),
             "_tokenCreateBackfilled" => c.set_token_create_backfilled_public(jtruthy(&value)),
-            "_pendingBackfillMax" => cfg.quote_rate.pending_backfill_max = jnum(&value, 50000.0),
             "_rpcId" => c.set_rpc_id_public(jnum(&value, 100.0) as u64),
             "_ws.readyState" => {
                 let st = jnum(&value, 0.0) as u8;
@@ -5612,7 +5473,6 @@ impl Sandbox {
         if kind == "collector" {
             let idx = self.current_collector_idx(op.get("target"))?;
             let ci = &self.collectors[idx];
-            let c = &ci.collector;
             let fields = [
                 "_wsUrl",
                 "_dryRun",
@@ -7650,7 +7510,6 @@ impl Sandbox {
 
 struct ScriptedBackfillRpc {
     rpc: Value,
-    clock: SharedClock,
     calls_get_block_number: i64,
     calls_logs: Vec<Value>,
     calls_blocks: Vec<Value>,
@@ -7661,10 +7520,9 @@ struct ScriptedBackfillRpc {
 }
 
 impl ScriptedBackfillRpc {
-    fn new(rpc: &Value, clock: SharedClock) -> Self {
+    fn new(rpc: &Value) -> Self {
         Self {
             rpc: rpc.clone(),
-            clock,
             calls_get_block_number: 0,
             calls_logs: Vec::new(),
             calls_blocks: Vec::new(),
@@ -7785,9 +7643,7 @@ impl ChainRpc for ScriptedBackfillRpc {
                             .map(|s| s.to_string())
                     })
                     .unwrap_or_else(|| format!("mock getLogs fail {}", fk));
-                if attempt_no < 3 {
-                    self.clock.advance(250.0 * attempt_no as f64);
-                }
+                let _ = attempt_no;
                 return Err(msg);
             }
         }
@@ -7842,9 +7698,7 @@ impl ChainRpc for ScriptedBackfillRpc {
             if used < max_fail {
                 self.block_fail_counts.insert(k.clone(), used + 1);
                 let msg = message.unwrap_or_else(|| format!("mock getBlock fail {}", block));
-                if attempt_no < 3 {
-                    self.clock.advance(200.0 * attempt_no as f64);
-                }
+                let _ = attempt_no;
                 return Err(msg);
             }
         }
@@ -8047,7 +7901,7 @@ impl Sandbox {
             None
         } else {
             let rpc_spec = op.get("rpc").cloned().unwrap_or_else(|| json!({}));
-            let p = ScriptedBackfillRpc::new(&rpc_spec, self.clock.clone());
+            let p = ScriptedBackfillRpc::new(&rpc_spec);
             let head = rpc_spec.get("head").cloned().unwrap_or_else(undef);
             self.shared.backfill_calls.borrow_mut().push(json!({
                 "kind": "providerCreated",
@@ -8108,6 +7962,8 @@ impl Sandbox {
         };
         let mut db = DbHandle(self.shared.db.clone());
         let mut decode_closure = |log: &Value, ts: f64| decode_log_impl(&decode_spec, log, ts);
+        let clock = self.clock.clone();
+        let sleeper = richer_collector::sinks::ClockAdvancingSleeper::new(clock.clone());
 
         let res = {
             let mut rpc_opt: Option<&mut ScriptedBackfillRpc> = provider.as_mut();
@@ -8130,7 +7986,7 @@ impl Sandbox {
                 dry_run,
                 range_override,
             };
-            backfill_missed_token_creates(opts)
+            backfill_missed_token_creates_with(opts, &sleeper, &clock)
         };
         let provider_calls = provider
             .as_ref()
@@ -8734,23 +8590,6 @@ impl Sandbox {
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
         let env = EnvConfig::from_pairs(&env_refs);
-        let stdout = Rc::new(RefCell::new(Vec::<String>::new()));
-        let stderr = Rc::new(RefCell::new(Vec::<String>::new()));
-
-        let parsed = match parse_args(&args) {
-            Ok(p) => p,
-            Err(msg) => {
-                stderr.borrow_mut().push(msg);
-                return okv(json!({
-                    "exitCode": enc_num(1.0),
-                    "stdoutLines": Value::Array(vec![]),
-                    "stderrLines": Value::Array(stderr.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-                    "dbWrites": Value::Array(vec![]),
-                    "dbQueries": Value::Array(vec![]),
-                    "chainCalls": Value::Array(vec![]),
-                }));
-            }
-        };
 
         // Local DB sandbox
         let db_rc = Rc::new(RefCell::new(DbState::new()));
@@ -8823,235 +8662,31 @@ impl Sandbox {
             }
         }
 
-        let head = match rpc.get_block_number() {
-            Ok(h) => h,
-            Err(e) => {
-                stderr.borrow_mut().push(format!("FATAL Error: {}", e));
-                return okv(json!({
-                    "exitCode": enc_num(1.0),
-                    "stdoutLines": Value::Array(stdout.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-                    "stderrLines": Value::Array(stderr.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-                    "dbWrites": plain_json_normalize(&Value::Array(db_rc.borrow().writes.clone())),
-                    "dbQueries": plain_json_normalize(&Value::Array(db_rc.borrow().queries.clone())),
-                    "chainCalls": plain_json_normalize(&Value::Array(rpc.chain.calls.clone())),
-                }));
-            }
-        };
-        let dry_str = if parsed.dry { "true" } else { "false" };
-        let platforms_str = parsed
-            .platforms
-            .iter()
-            .map(|p| p.as_str())
-            .collect::<Vec<_>>()
-            .join(",");
-        stdout.borrow_mut().push(format!(
-            "块区间 {}→{}（当前 head={}，dry={}，platforms={}）",
-            parsed.from_block, parsed.to_block, head, dry_str, platforms_str
-        ));
-
-        let mut rows: Vec<Value> = Vec::new();
-        let mut order: Vec<Platform> = Vec::new();
-        if parsed.platforms.contains(&Platform::Fourmeme) {
-            order.push(Platform::Fourmeme);
-        }
-        if parsed.platforms.contains(&Platform::Flap) {
-            order.push(Platform::Flap);
-        }
-        let mut fatal: Option<String> = None;
-        for plat in order {
-            let (addresses, topic0, plat_name) = match plat {
-                Platform::Fourmeme => (
-                    vec![FM_DEFAULT_TOKEN_MANAGER_V2.to_string()],
-                    FM_TOKEN_CREATE_TOPIC0.to_string(),
-                    "fourmeme",
-                ),
-                Platform::Flap => (
-                    vec![FL_DEFAULT_PORTAL.to_string()],
-                    FL_TOKEN_CREATED_TOPIC0.to_string(),
-                    "flap",
-                ),
-            };
-            let decode_spec = DecodeSpecState {
-                mode: if plat == Platform::Fourmeme { "fm".into() } else { "flap".into() },
-                map: None,
-                message: None,
-            };
-            let mut decode_closure = |log: &Value, ts: f64| decode_log_impl(&decode_spec, log, ts);
-            let logger = CliCaptureLogger {
-                out: stdout.clone(),
-                err: stderr.clone(),
-                module: "backfill-token-creates".to_string(),
-            };
-            let mut callbacks = CliRowCallbacks {
-                rows: Vec::new(),
-                platform: plat_name.to_string(),
-            };
-            let cfg = BackfillConfig {
-                enabled: true,
-                max_blocks: 20000.0,
-                overlap_blocks: 0.0,
-                chunk_blocks: 5000.0,
-                rpc_url: None,
-            };
-            let opts = BackfillOpts {
-                platform: plat_name.to_string(),
-                module_name: "backfill-token-creates".to_string(),
-                addresses,
-                topic0,
-                decode_log: &mut decode_closure,
-                callbacks: &mut callbacks,
-                logger: &logger,
-                config: cfg,
-                rpc: Some(&mut rpc),
-                db: Some(&mut db_handle),
-                dry_run: false,
-                range_override: Some(json!({
-                    "fromBlock": parsed.from_block,
-                    "toBlock": parsed.to_block,
-                })),
-            };
-            match backfill_missed_token_creates(opts) {
-                Ok(res) => {
-                    let json_str = serde_json::to_string(&res).unwrap_or_else(|_| "null".into());
-                    stdout.borrow_mut().push(format!("{}: {}", plat_name, json_str));
-                    rows.extend(callbacks.rows);
-                }
-                Err(e) => {
-                    fatal = Some(cli_error_stack(&e, plat_name));
-                    break;
-                }
-            }
-        }
-        if let Some(f) = fatal {
-            stderr.borrow_mut().push(f);
-            return okv(json!({
-                "exitCode": enc_num(1.0),
-                "stdoutLines": Value::Array(stdout.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-                "stderrLines": Value::Array(stderr.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-                "dbWrites": plain_json_normalize(&Value::Array(db_rc.borrow().writes.clone())),
-                "dbQueries": plain_json_normalize(&Value::Array(db_rc.borrow().queries.clone())),
-                "chainCalls": plain_json_normalize(&Value::Array(rpc.chain.calls.clone())),
-            }));
-        }
-        for r in &rows {
-            let platform = r.get("platform").cloned().unwrap_or_else(undef);
-            let bt = r.get("block_time").cloned().unwrap_or(Value::Null);
-            let bt_s = match &bt {
-                Value::String(s) => s.clone(),
-                Value::Null => "null".to_string(),
-                v => js_string_of_val(v),
-            };
-            let token = r.get("token_address").cloned().unwrap_or(Value::Null);
-            let token_s = match &token {
-                Value::String(s) => s.clone(),
-                Value::Null => "null".to_string(),
-                v => js_string_of_val(v),
-            };
-            let payload = r.get("payload");
-            let sym_name = payload
-                .and_then(|p| p.get("symbol"))
-                .filter(|v| jtruthy(v))
-                .or_else(|| payload.and_then(|p| p.get("name")).filter(|v| jtruthy(v)))
-                .map(js_string_of_val)
-                .unwrap_or_default();
-            stdout.borrow_mut().push(format!(
-                "  + {} {} {} {}",
-                js_string_of_val(&platform),
-                bt_s,
-                token_s,
-                sym_name
-            ));
-        }
-        let exit;
-        if parsed.dry {
-            stdout
-                .borrow_mut()
-                .push(format!("[dry] 将补录 {} 条，未写库", rows.len()));
-            exit = 0;
-        } else if rows.is_empty() {
-            stdout
-                .borrow_mut()
-                .push("无需补录（全部已存在）".to_string());
-            exit = 0;
-        } else {
-            let mut write_err: Option<String> = None;
-            let mut i = 0usize;
-            while i < rows.len() {
-                let end = std::cmp::min(i + 100, rows.len());
-                let batch: Vec<Value> = rows[i..end].to_vec();
-                if let Err(e) = db_rc.borrow_mut().exec(
-                    "insert",
-                    "wss_events",
-                    None,
-                    &[],
-                    None,
-                    None,
-                    None,
-                    Some(&batch),
-                ) {
-                    write_err = Some(format!("wss_events 写入失败: {}", e.message));
-                    break;
-                }
-                i = end;
-            }
-            if let Some(e) = write_err {
-                stderr.borrow_mut().push(cli_error_stack(&e, ""));
-                exit = 1;
-            } else {
-                let addrs: Vec<Value> = rows
-                    .iter()
-                    .map(|r| {
-                        Value::String(match r.get("token_address") {
-                            Some(Value::String(s)) => s.clone(),
-                            Some(Value::Null) | None => "null".to_string(),
-                            Some(v) => js_string_of_val(v),
-                        })
-                    })
-                    .collect();
-                let mut back = 0usize;
-                let mut read_err: Option<String> = None;
-                let mut j = 0usize;
-                while j < addrs.len() {
-                    let end = std::cmp::min(j + 50, addrs.len());
-                    let batch = addrs[j..end].to_vec();
-                    let q = SelectQuery::new("wss_events", &["token_address"])
-                        .eq("kind", Value::String("token_create".to_string()))
-                        .r#in("token_address", batch);
-                    match db_rc.borrow_mut().exec(
-                        "select",
-                        &q.table,
-                        Some(&q.columns.clone()),
-                        &q.filters.clone(),
-                        q.order.clone().as_ref(),
-                        q.limit,
-                        None,
-                        None,
-                    ) {
-                        Ok(data) => back += data.len(),
-                        Err(e) => {
-                            read_err = Some(format!("回读失败: {}", e.message));
-                            break;
-                        }
-                    }
-                    j = end;
-                }
-                if let Some(e) = read_err {
-                    stderr.borrow_mut().push(cli_error_stack(&e, ""));
-                    exit = 1;
-                } else {
-                    stdout.borrow_mut().push(format!(
-                        "WROTE {} 条；回读 token_address 命中 {} 行",
-                        rows.len(),
-                        back
-                    ));
-                    exit = 0;
-                }
-            }
-        }
+        // Production CLI flow (parse_args + output contract + backfill + write/readback).
+        let clock = self.clock.clone();
+        let sleeper = richer_collector::sinks::ClockAdvancingSleeper::new(clock.clone());
+        let cap = richer_collector::cli::run_backfill_cli_capture(
+            &args,
+            &mut rpc,
+            &mut db_handle,
+            &env,
+            &sleeper,
+            &clock,
+        );
         okv(json!({
-            "exitCode": enc_num(exit as f64),
-            "stdoutLines": Value::Array(stdout.borrow().iter().map(|s| Value::String(s.clone())).collect()),
-            "stderrLines": Value::Array(stderr.borrow().iter().map(|s| Value::String(s.clone())).collect()),
+            "exitCode": enc_num(cap.exit_code as f64),
+            "stdoutLines": Value::Array(
+                cap.stdout_lines
+                    .into_iter()
+                    .map(Value::String)
+                    .collect()
+            ),
+            "stderrLines": Value::Array(
+                cap.stderr_lines
+                    .into_iter()
+                    .map(Value::String)
+                    .collect()
+            ),
             "dbWrites": plain_json_normalize(&Value::Array(db_rc.borrow().writes.clone())),
             "dbQueries": plain_json_normalize(&Value::Array(db_rc.borrow().queries.clone())),
             "chainCalls": plain_json_normalize(&Value::Array(rpc.chain.calls.clone())),
@@ -9125,8 +8760,18 @@ fn compare_encoded(expected: &Value, actual: &Value, path: &str, out: &mut Vec<S
         (Value::String(a), Value::String(b)) if a == b => {}
         (Value::Number(a), Value::Number(b)) => {
             let (x, y) = (a.as_f64().unwrap_or(f64::NAN), b.as_f64().unwrap_or(f64::NAN));
-            let diff = (x - y).abs();
-            let close = diff <= 1e-9 || diff <= 1e-9 * x.abs().max(y.abs()).max(1.0);
+            let both_int = x.is_finite()
+                && y.is_finite()
+                && x.fract() == 0.0
+                && y.fract() == 0.0
+                && x.abs() <= 9_007_199_254_740_991.0
+                && y.abs() <= 9_007_199_254_740_991.0;
+            let close = if both_int {
+                x == y
+            } else {
+                let diff = (x - y).abs();
+                diff <= 1e-9 || diff <= 1e-9 * x.abs().max(y.abs()).max(1.0)
+            };
             if !close {
                 out.push(format!("{}: number expected {} got {}", path, a, b));
             }
@@ -9174,16 +8819,8 @@ fn compare_encoded(expected: &Value, actual: &Value, path: &str, out: &mut Vec<S
             }
             let kx: HashSet<&String> = mx.keys().collect();
             let ky: HashSet<&String> = my.keys().collect();
-            // Fixture files recorded at slightly different harness revisions:
-            // newer optional snapshot/db fields (wsInstances / write opts) may be
-            // absent in older expected values; ignore only extras in that set.
-            let extra_ok: HashSet<&str> = ["wsInstances", "opts"].into_iter().collect();
             let mut only_e: Vec<&String> = kx.difference(&ky).cloned().collect();
-            let mut only_a: Vec<&String> = ky
-                .difference(&kx)
-                .filter(|k| !extra_ok.contains(k.as_str()))
-                .cloned()
-                .collect();
+            let mut only_a: Vec<&String> = ky.difference(&kx).cloned().collect();
             if !only_e.is_empty() || !only_a.is_empty() {
                 only_e.sort();
                 only_a.sort();
@@ -9244,12 +8881,35 @@ fn run_m4_scenario(fx: &Value, js_only: &HashSet<String>) -> ReplayResult {
                 }
             }
         }
-        let got = if op.get("jsOnly") == Some(&Value::Bool(true)) {
+        let is_js_only = op.get("jsOnly") == Some(&Value::Bool(true));
+        let got = if is_js_only {
             // JS-only op: run nothing; expectations for it are listed jsOnly.
             OpOutcome::Value(undef())
         } else {
             sb.run_op(op)
         };
+        if !is_js_only {
+            let has_expect = match op.get("expectId") {
+                Some(Value::String(s)) => Some(s.clone()),
+                Some(v) if !v.is_null() && !is_undef_marker(v) => Some(js_string_of_val(v)),
+                _ => None,
+            };
+            if has_expect.is_none() {
+                if let OpOutcome::Throw(name, msg) = &got {
+                    bad += 1;
+                    if diffs.len() < 10 {
+                        diffs.push(format!(
+                            "op#{} {} setup threw {}:{}",
+                            i,
+                            str_field(op, "op", ""),
+                            name,
+                            msg
+                        ));
+                    }
+                    continue;
+                }
+            }
+        }
         sb.settle_async();
         sb.route_resolved();
         let expect_id = match op.get("expectId") {
@@ -9687,7 +9347,7 @@ impl Sandbox {
                 defer_wallet: true,
             };
             let opts_default = richer_fa::ProcessOptions::js_default();
-            let mut run_process = |fa: &mut richer_fa::FactorAggregator, t: &richer_fa::FaTick, opts| -> Result<(), (String, String)> {
+            let run_process = |fa: &mut richer_fa::FactorAggregator, t: &richer_fa::FaTick, opts| -> Result<(), (String, String)> {
                 fa.process_tick(t, opts).map(|_| ()).map_err(|e| {
                     ("Error".to_string(), e.message().to_string())
                 })

@@ -1,24 +1,42 @@
 //! `backfill-token-creates` CLI thin shell (spec §10.6).
 //!
-//! Argument validation follows the JS CLI contract. The real network / PostgREST
-//! transport adapter is not available in this offline workspace (no reqwest /
-//! tokio dependencies reviewed yet); inject transports via `richer_collector::cli`.
+//! Reuses production `run_backfill_cli_capture` + `CurlRpc`/`SupabaseDbClient`
+//! adapters (system curl transport; no extra offline cargo dependencies).
 
-use richer_collector::cli::parse_args;
+use std::rc::Rc;
+
+use richer_collector::adapters::{
+    default_rpc_url, env_with_dotenv, BlockingSleeper, CurlRpc, RealClock, SupabaseDbClient,
+};
+use richer_collector::cli::run_backfill_cli_capture;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match parse_args(&args) {
-        Err(msg) => {
-            eprintln!("{}", msg);
-            std::process::exit(1);
-        }
-        Ok(parsed) => {
-            eprintln!(
-                "backfill-token-creates: 参数校验通过 (blocks {}→{}, platforms={:?}, dry={})，但离线构建缺少 HTTP/DB 传输适配器（reqwest/tokio 依赖未引入）；请使用 richer_collector::cli::run_backfill_cli 注入传输",
-                parsed.from_block, parsed.to_block, parsed.platforms, parsed.dry
-            );
-            std::process::exit(1);
-        }
+    let env = env_with_dotenv();
+    // Parse validation first so malformed args don't require transports/env.
+    if let Err(msg) = richer_collector::cli::parse_args(&args) {
+        eprintln!("{}", msg);
+        std::process::exit(1);
     }
+    let db = match SupabaseDbClient::from_env(&env) {
+        Ok(d) => d,
+        Err(msg) => {
+            eprintln!("FATAL Error: {}", msg);
+            std::process::exit(1);
+        }
+    };
+    let mut rpc = CurlRpc::new(&default_rpc_url(&env));
+    let mut db = db;
+    let clock = Rc::new(RealClock::new());
+    let sleeper = BlockingSleeper {
+        clock: Rc::clone(&clock),
+    };
+    let cap = run_backfill_cli_capture(&args, &mut rpc, &mut db, &env, &sleeper, clock.as_ref());
+    for line in cap.stdout_lines {
+        println!("{}", line);
+    }
+    for line in cap.stderr_lines {
+        eprintln!("{}", line);
+    }
+    std::process::exit(cap.exit_code);
 }

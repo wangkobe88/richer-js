@@ -3214,6 +3214,7 @@ fn run_fixture(fx: &Value) -> Result<(), String> {
                     callbacks: Box::new(SharedCallbacks(cb.clone())),
                     hooks: Box::new(hooks.clone()),
                     latency: Box::new(SharedLatency(latency.clone())),
+                    sleeper: Rc::new(richer_collector::sinks::ClockAdvancingSleeper::new(world.clock.clone())),
                 };
                 match Collector::new(platform, &full_config, &world.env, deps) {
                     Ok(collector) => {
@@ -3892,6 +3893,7 @@ fn collector_fixture_replay() {
     let mut entries: Vec<PathBuf> = Vec::new();
     collect_fixture_files(&dir, &mut entries);
     entries.sort();
+    let mut m4_skipped = 0usize;
     for path in entries {
         let name = path
             .strip_prefix(&dir)
@@ -3915,11 +3917,18 @@ fn collector_fixture_replay() {
         if fx.get("fixtures").map(|v| v.is_array()).unwrap_or(false) {
             // M4 recorder doc (fixtures[] with expectId map); replayed by
             // m4_collector_fixture_replay.rs.
+            m4_skipped += 1;
             continue;
         }
         if let Err(err) = run_fixture_root(&fx, &name) {
             panic!("fixture {} failed: {}", name, err);
         }
+    }
+    if m4_skipped > 0 {
+        eprintln!(
+            "legacy collector_fixture_replay: skipped {} M4 recorder docs (fixtures[] expectId schema; replayed by m4_collector_fixture_replay.rs)",
+            m4_skipped
+        );
     }
 }
 

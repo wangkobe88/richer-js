@@ -74,6 +74,7 @@ fn make_env(platform: Platform, section: Value) -> Env {
         callbacks: Box::new(SharedCallbacks(callbacks.clone())),
         hooks: Box::new(hooks.clone()),
         latency: Box::new(SharedLatency(latency.clone())),
+        sleeper: Rc::new(richer_collector::sinks::ClockAdvancingSleeper::new(clock.clone())),
     };
     let c = Collector::new(platform, &full, &env_config(), deps).expect("collector cfg");
     Env {
@@ -1473,4 +1474,449 @@ fn resolver_path_invariants_and_router_event_map_toggle() {
     cfg2.router_event_map = false;
     let r2 = SenderResolver::new(cfg2, EnvConfig::new(), Rc::new(shared.clone()), logger.clone(), None);
     assert!(!r2.router_event_map_enabled());
+}
+
+// ── B8: resumable quote fetch state machine across V2/V3/multihop ──────
+
+#[derive(Default)]
+struct ScriptQuoteRpc {
+    pairs: std::collections::VecDeque<Result<Option<String>, String>>,
+    reserves: std::collections::VecDeque<Result<(String, String), String>>,
+    token0s: std::collections::VecDeque<Result<String, String>>,
+    pools: std::collections::VecDeque<Result<Option<String>, String>>,
+    liqs: std::collections::VecDeque<Result<String, String>>,
+    slots: std::collections::VecDeque<Result<V3Slot0, String>>,
+    decs: std::collections::VecDeque<Result<f64, String>>,
+    amounts: std::collections::VecDeque<Result<Vec<String>, String>>,
+    calls: Vec<String>,
+}
+
+impl ChainRpc for ScriptQuoteRpc {
+    fn helper_get_token_info(
+        &mut self,
+        _token: &str,
+        _block_tag: Option<u64>,
+    ) -> Result<HelperTokenInfo, String> {
+        Err("unused".into())
+    }
+    fn tm2_token_infos(&mut self, _token: &str) -> Result<Tm2TokenInfo, String> {
+        Err("unused".into())
+    }
+    fn factory_get_pair(&mut self, _token_a: &str, _token_b: &str) -> Result<Option<String>, String> {
+        self.calls.push("getPair".into());
+        self.pairs.pop_front().unwrap_or_else(|| Err("no scripted getPair".into()))
+    }
+    fn pair_reserves(&mut self, _pair: &str) -> Result<(String, String), String> {
+        self.calls.push("getReserves".into());
+        self.reserves.pop_front().unwrap_or_else(|| Err("no scripted reserves".into()))
+    }
+    fn pair_token0(&mut self, _pair: &str) -> Result<String, String> {
+        self.calls.push("token0".into());
+        self.token0s.pop_front().unwrap_or_else(|| Err("no scripted token0".into()))
+    }
+    fn v3_factory_get_pool(
+        &mut self,
+        _token_a: &str,
+        _token_b: &str,
+        _fee: u32,
+    ) -> Result<Option<String>, String> {
+        self.calls.push("getPool".into());
+        self.pools.pop_front().unwrap_or_else(|| Err("no scripted getPool".into()))
+    }
+    fn v3_liquidity(&mut self, _pool: &str) -> Result<String, String> {
+        self.calls.push("liquidity".into());
+        self.liqs.pop_front().unwrap_or_else(|| Err("no scripted liquidity".into()))
+    }
+    fn v3_slot0_token0(&mut self, _pool: &str) -> Result<V3Slot0, String> {
+        self.calls.push("slot0".into());
+        self.slots.pop_front().unwrap_or_else(|| Err("no scripted slot0".into()))
+    }
+    fn erc20_decimals(&mut self, _token: &str) -> Result<f64, String> {
+        self.calls.push("decimals".into());
+        self.decs.pop_front().unwrap_or_else(|| Err("no scripted decimals".into()))
+    }
+    fn router_get_amounts_out(
+        &mut self,
+        _amount_in: &str,
+        _path: &[String],
+    ) -> Result<Vec<String>, String> {
+        self.calls.push("getAmountsOut".into());
+        self.amounts.pop_front().unwrap_or_else(|| Err("no scripted amounts".into()))
+    }
+    fn get_block_number(&mut self) -> Result<u64, String> {
+        Err("unused".into())
+    }
+    fn get_logs(
+        &mut self,
+        _addresses: &[String],
+        _from_block: u64,
+        _to_block: u64,
+        _topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        Err("unused".into())
+    }
+    fn get_block_timestamp_sec(&mut self, _block: u64) -> Result<Option<f64>, String> {
+        Err("unused".into())
+    }
+}
+
+fn expect_quote_deferred(
+    p: QuoteFetchProgress,
+    key: &str,
+) -> QuoteFetchState {
+    match p {
+        QuoteFetchProgress::Deferred { key: k, state } => {
+            assert_eq!(k, key);
+            state
+        }
+        QuoteFetchProgress::Done(other) => {
+            panic!("expected deferred {}, got Done({:?})", key, other)
+        }
+    }
+}
+
+#[test]
+fn deferred_quote_fetch_state_machine_v2_v3_multihop_and_reject() {
+    let quote = "0x55d398326f99059ff775485246999027b3197955";
+    let pair = "0x000000000000000000000000000000000000d001";
+    let logger = RecordingLogger::new();
+    let mut dust = 0i64;
+
+    // V2: getPair -> getReserves -> token0 -> decimals, each deferred.
+    {
+        let mut rpc = ScriptQuoteRpc::default();
+        rpc.pairs.push_back(Err("__deferred__:p".into()));
+        rpc.reserves.push_back(Err("__deferred__:r".into()));
+        rpc.token0s.push_back(Err("__deferred__:t".into()));
+        rpc.decs.push_back(Err("__deferred__:d".into()));
+        let mut cache = IndexMap::new();
+        let state = expect_quote_deferred(
+            quote_fetch_begin(
+                Platform::Fourmeme,
+                &mut rpc,
+                &mut cache,
+                quote,
+                500.0,
+                0.01,
+                &mut dust,
+                &logger,
+            ),
+            "p",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!(pair))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "r",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!(["1000000", "500000000000000000"]))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "t",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!(quote))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "d",
+        );
+        match quote_fetch_resume(
+            state,
+            Some(Ok(json!(6.0))),
+            &mut rpc,
+            &mut cache,
+            &mut dust,
+            &logger,
+        ) {
+            QuoteFetchProgress::Done(Ok(Some(rate))) => {
+                assert!((rate - 0.5).abs() < 1e-12, "rate={}", rate)
+            }
+            other => panic!("expected V2 done, got {:?}", other),
+        }
+        assert_eq!(rpc.calls, vec!["getPair", "getReserves", "token0", "decimals"]);
+    }
+
+    // V3: fee tiers 0..2 none, tier 3 deferred -> liquidity -> slot0 -> decimals.
+    {
+        let mut rpc = ScriptQuoteRpc::default();
+        rpc.pairs.push_back(Ok(None));
+        for _ in 0..3 {
+            rpc.pools.push_back(Ok(None));
+        }
+        rpc.pools.push_back(Err("__deferred__:v3pool".into()));
+        rpc.liqs.push_back(Err("__deferred__:v3liq".into()));
+        rpc.slots.push_back(Err("__deferred__:v3slot".into()));
+        rpc.decs.push_back(Err("__deferred__:v3dec".into()));
+        let mut cache = IndexMap::new();
+        let state = expect_quote_deferred(
+            quote_fetch_begin(
+                Platform::Fourmeme,
+                &mut rpc,
+                &mut cache,
+                quote,
+                500.0,
+                0.01,
+                &mut dust,
+                &logger,
+            ),
+            "v3pool",
+        );
+        let pool = "0x000000000000000000000000000000000000d002";
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!(pool))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "v3liq",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!("1000000"))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "v3slot",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!({
+                    "sqrtPriceX96": "79228162514264337593543950336",
+                    "token0": quote
+                }))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "v3dec",
+        );
+        match quote_fetch_resume(
+            state,
+            Some(Ok(json!(6.0))),
+            &mut rpc,
+            &mut cache,
+            &mut dust,
+            &logger,
+        ) {
+            QuoteFetchProgress::Done(Ok(Some(rate))) => {
+                assert!(rate.is_finite() && rate > 0.0, "rate={}", rate)
+            }
+            other => panic!("expected V3 done, got {:?}", other),
+        }
+    }
+
+    // Multihop: all V3 sources empty, FM bnb_usd=0 -> decimals -> amountsOut deferred.
+    {
+        let mut rpc = ScriptQuoteRpc::default();
+        rpc.pairs.push_back(Ok(None));
+        for _ in 0..4 {
+            rpc.pools.push_back(Ok(None));
+        }
+        rpc.decs.push_back(Err("__deferred__:mdec".into()));
+        rpc.amounts.push_back(Err("__deferred__:mamt".into()));
+        let mut cache = IndexMap::new();
+        let state = expect_quote_deferred(
+            quote_fetch_begin(
+                Platform::Fourmeme,
+                &mut rpc,
+                &mut cache,
+                quote,
+                0.0,
+                0.01,
+                &mut dust,
+                &logger,
+            ),
+            "mdec",
+        );
+        let state = expect_quote_deferred(
+            quote_fetch_resume(
+                state,
+                Some(Ok(json!(6.0))),
+                &mut rpc,
+                &mut cache,
+                &mut dust,
+                &logger,
+            ),
+            "mamt",
+        );
+        match quote_fetch_resume(
+            state,
+            Some(Ok(json!(["1000000", "500000000000000000"]))),
+            &mut rpc,
+            &mut cache,
+            &mut dust,
+            &logger,
+        ) {
+            QuoteFetchProgress::Done(Ok(Some(rate))) => {
+                assert!((rate - 0.5).abs() < 1e-12, "rate={}", rate)
+            }
+            other => panic!("expected multihop done, got {:?}", other),
+        }
+    }
+
+    // Deferred rejection resumes as Done(Err).
+    {
+        let mut rpc = ScriptQuoteRpc::default();
+        rpc.pairs.push_back(Err("__deferred__:p".into()));
+        let mut cache = IndexMap::new();
+        let state = expect_quote_deferred(
+            quote_fetch_begin(
+                Platform::Fourmeme,
+                &mut rpc,
+                &mut cache,
+                quote,
+                500.0,
+                0.01,
+                &mut dust,
+                &logger,
+            ),
+            "p",
+        );
+        match quote_fetch_resume(
+            state,
+            Some(Err("rpc boom".into())),
+            &mut rpc,
+            &mut cache,
+            &mut dust,
+            &logger,
+        ) {
+            QuoteFetchProgress::Done(Err(e)) => assert_eq!(e, "rpc boom"),
+            other => panic!("expected reject done, got {:?}", other),
+        }
+    }
+}
+
+#[test]
+fn supabase_adapter_maps_dbclient_ops_headers_and_errors() {
+    use richer_collector::adapters::SupabaseDbClient;
+    use richer_supabase::{HttpRequest, HttpResponse, HttpTransport, SupabaseConfig};
+
+    struct RecTransport {
+        reqs: Rc<RefCell<Vec<HttpRequest>>>,
+        responses: Rc<RefCell<std::collections::VecDeque<Result<HttpResponse, String>>>>,
+    }
+    impl HttpTransport for RecTransport {
+        fn request(&mut self, req: HttpRequest) -> Result<HttpResponse, String> {
+            self.reqs.borrow_mut().push(req);
+            self.responses
+                .borrow_mut()
+                .pop_front()
+                .unwrap_or_else(|| Ok(HttpResponse { status: 200, body: "[]".into() }))
+        }
+    }
+    let reqs = Rc::new(RefCell::new(Vec::new()));
+    let responses = Rc::new(RefCell::new(std::collections::VecDeque::new()));
+    let cfg = SupabaseConfig {
+        url: "https://example.supabase.co/".into(),
+        service_key: "svc".into(),
+    };
+    let mut db = SupabaseDbClient::with_transport(
+        cfg,
+        Box::new(RecTransport {
+            reqs: reqs.clone(),
+            responses: responses.clone(),
+        }),
+    );
+    responses
+        .borrow_mut()
+        .push_back(Ok(HttpResponse { status: 201, body: "[]".into() }));
+    db.insert("wss_events", &[json!({"kind": "token_create"})])
+        .unwrap();
+    {
+        let q = reqs.borrow();
+        let r = q.last().unwrap();
+        assert_eq!(r.method, "POST");
+        assert_eq!(r.url, "https://example.supabase.co/rest/v1/wss_events");
+        assert_eq!(r.timeout_ms, 72_000);
+        assert!(r.headers.iter().any(|(k, v)| k == "apikey" && v == "svc"));
+        assert!(r.headers.iter().any(|(k, v)| k == "Authorization" && v == "Bearer svc"));
+        assert!(r.headers.iter().any(|(k, v)| k == "Prefer" && v == "return=minimal"));
+        assert_eq!(r.body.as_deref(), Some("[{\"kind\":\"token_create\"}]"));
+    }
+    responses
+        .borrow_mut()
+        .push_back(Ok(HttpResponse { status: 201, body: "[]".into() }));
+    db.upsert(
+        "wss_price_ticks",
+        &[json!({"tx_hash": "t", "log_index": 1})],
+        "tx_hash,log_index",
+        true,
+    )
+    .unwrap();
+    {
+        let q = reqs.borrow();
+        let r = q.last().unwrap();
+        assert_eq!(
+            r.url,
+            "https://example.supabase.co/rest/v1/wss_price_ticks?on_conflict=tx_hash,log_index"
+        );
+        assert!(r
+            .headers
+            .iter()
+            .any(|(k, v)| k == "Prefer" && v == "resolution=ignore-duplicates"));
+    }
+    responses.borrow_mut().push_back(Ok(HttpResponse {
+        status: 200,
+        body: "[{\"token_address\":\"0x1\"}]".into(),
+    }));
+    let query = SelectQuery::new("wss_events", &["token_address"])
+        .eq("kind", Value::String("token_create".into()))
+        .r#in(
+            "token_address",
+            vec![Value::String("a".into()), Value::String("b".into())],
+        )
+        .gt("id", json!(5))
+        .order("id", false)
+        .limit(10);
+    let rows = db.select(&query).unwrap();
+    assert_eq!(rows.len(), 1);
+    {
+        let q = reqs.borrow();
+        let r = q.last().unwrap();
+        assert_eq!(r.method, "GET");
+        assert!(r.url.contains("select=token_address"));
+        assert!(r.url.contains("kind=eq.token_create"));
+        assert!(r.url.contains("token_address=in.(a,b)"));
+        assert!(r.url.contains("id=gt.5"));
+        assert!(r.url.contains("order=id.desc"));
+        assert!(r.url.contains("limit=10"));
+    }
+    responses.borrow_mut().push_back(Ok(HttpResponse {
+        status: 409,
+        body: "{\"code\":\"23505\",\"message\":\"duplicate key value violates unique constraint\"}"
+            .into(),
+    }));
+    let err = db.insert("wss_events", &[]).unwrap_err();
+    assert_eq!(err.code.as_deref(), Some("23505"));
+    assert_eq!(err.message, "duplicate key value violates unique constraint");
+    responses
+        .borrow_mut()
+        .push_back(Err("connection reset".into()));
+    let err = db.insert("wss_events", &[]).unwrap_err();
+    assert_eq!(err.code, None);
+    assert_eq!(err.message, "connection reset");
 }

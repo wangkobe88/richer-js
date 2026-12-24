@@ -317,16 +317,24 @@ pub fn uint_format_ether_str(v: &AbiValue) -> Option<String> {
 
 /// `_isAddressShapedWord` (router-events data word shape gate).
 pub fn is_address_shaped_word(word: &str) -> bool {
-    if word.len() != 64 {
+    let units: Vec<u16> = word.encode_utf16().collect();
+    is_address_shaped_word_utf16(&units)
+}
+
+/// JS `_isAddressShapedWord(word)` over UTF-16 code units (safe for non-ASCII
+/// / malformed words: never indexes raw UTF-8 byte offsets).
+pub fn is_address_shaped_word_utf16(units: &[u16]) -> bool {
+    if units.len() != 64 {
         return false;
     }
-    let body = word.to_lowercase();
-    if !body[..24].chars().all(|c| c == '0') {
+    if !units[..24].iter().all(|&c| c == b'0' as u16) {
         return false;
     }
-    let tail = &body[24..];
-    let all_zero = tail.chars().all(|c| c == '0');
-    let all_e = tail.chars().all(|c| c == 'e');
+    let tail = &units[24..];
+    let all_zero = tail.iter().all(|&c| c == b'0' as u16);
+    let all_e = tail
+        .iter()
+        .all(|&c| c == b'e' as u16 || c == b'E' as u16);
     !all_zero && !all_e
 }
 

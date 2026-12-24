@@ -104,11 +104,11 @@
       "file": "collector-quote-math.json",
       "module": "richer_collector::quote_rate",
       "fixtures": 19,
-      "ops": 402,
+      "ops": 401,
       "expectIds": 69,
       "jsOnly": 0,
-      "bytes": 329715,
-      "sha256": "678f7687ede30669fe75492a9df0b1146b92afe0dec8c9725cd51abfeafabdac"
+      "bytes": 329672,
+      "sha256": "56c0caad8d9506c15264a4b5ef363ef59e24592bf9b083f66da69e521727a5b7"
     },
     {
       "file": "collector-ws-transport.json",
@@ -124,11 +124,11 @@
       "file": "collector-e2e-fourmeme.json",
       "module": "richer_collector::fourmeme",
       "fixtures": 8,
-      "ops": 125,
+      "ops": 124,
       "expectIds": 8,
       "jsOnly": 0,
-      "bytes": 241829,
-      "sha256": "35672a35da77d44ca26ea794c852ae4c18171eee2641fd9add995c14daa830f0"
+      "bytes": 240679,
+      "sha256": "ad7cea82f0e7bc0f0f7a9d53f5448a35981ec6b071e8f89ca95f7ee11fc65d8c"
     },
     {
       "file": "collector-e2e-flap.json",
@@ -137,8 +137,8 @@
       "ops": 169,
       "expectIds": 24,
       "jsOnly": 0,
-      "bytes": 415583,
-      "sha256": "6b8cb395e2d2f4419ce5784979b4dd69a08940ff2844a33b721780576a5747bb"
+      "bytes": 417773,
+      "sha256": "162c81c1e2141135e0767035b59a8dfae2fe79f36bc23ac2e14885ad9635ae4c"
     },
     {
       "file": "collector-sender-resolver.json",
@@ -153,12 +153,12 @@
     {
       "file": "collector-quote-slow-then-next-log.json",
       "module": "richer_collector::quote_slow",
-      "fixtures": 2,
-      "ops": 43,
+      "fixtures": 4,
+      "ops": 83,
       "expectIds": 2,
       "jsOnly": 0,
-      "bytes": 84572,
-      "sha256": "735d4df74f3a9974819682bb60151b016efd4a09319163ccb615cd36e1c06585"
+      "bytes": 149946,
+      "sha256": "bdcb8fc9e007605f48c69859f0db45ad5a8155b89615d1b6d032122447b2602d"
     },
     {
       "file": "collector-engine-hooks-fake.json",
@@ -183,11 +183,11 @@
   ],
   "stats": {
     "totalFiles": 15,
-    "totalFixtures": 165,
-    "totalOps": 1960,
+    "totalFixtures": 167,
+    "totalOps": 1998,
     "totalExpectIds": 479,
     "totalJsOnly": 1,
-    "totalBytes": 3700690
+    "totalBytes": 3767061
   },
   "rustHarness": {
     "jsOracle": "scripts/rust-parity/m4-collector-harness.cjs",

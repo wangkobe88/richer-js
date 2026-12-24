@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
@@ -24,7 +25,8 @@ use crate::event_decode::{
 use crate::quote_rate::{
     fetch_quote_rate_from_rpc, fetch_quote_rate_from_rpc_after_v2, fetch_quote_rate_multihop,
     fetch_quote_rate_v2, fetch_quote_rate_v2_after_pair, fetch_quote_rate_v3, p0_bnb,
-    ConversionDecision, QuoteRateCache,
+    quote_fetch_begin, quote_fetch_resume, ConversionDecision, QuoteFetchProgress,
+    QuoteFetchState, QuoteRateCache,
 };
 use crate::router_events::{
     extract_router_event_users, router_event_subscription, RouterDecodeError,
@@ -36,7 +38,7 @@ use crate::sinks::{
 };
 use crate::tick_ring::TokenRing;
 use crate::timer_trace::TimerTrace;
-use crate::token_create_backfill::{backfill_missed_token_creates, BackfillOpts};
+use crate::token_create_backfill::{backfill_missed_token_creates_with, BackfillOpts};
 use crate::topic0::{
     fl_event_name, fl_topic0_lookup, fl_whitelist_topics, fm_event_name, fm_topic0_lookup,
     fm_whitelist_topics, FlEvent, FmEvent, FL_TOKEN_QUOTE_SET_TOPIC0, FL_TOKEN_CREATED_TOPIC0,
@@ -61,6 +63,7 @@ pub struct CollectorDeps {
     pub callbacks: Box<dyn Callbacks>,
     pub hooks: Box<dyn TickHooks>,
     pub latency: Box<dyn LatencySink>,
+    pub sleeper: Rc<dyn crate::sinks::Sleeper>,
 }
 
 impl CollectorDeps {
@@ -76,6 +79,7 @@ impl CollectorDeps {
             callbacks: Box::new(crate::sinks::NoopCallbacks),
             hooks: Box::new(NoopHooks),
             latency: Box::new(NoopLatency),
+            sleeper: Rc::new(crate::sinks::ThreadSleeper),
         }
     }
 }
@@ -256,6 +260,27 @@ struct PendingFmTrade {
 }
 
 #[derive(Clone)]
+struct PendingFmGraduation {
+    grad_token: String,
+    funds_wei: String,
+    offers_wei: String,
+    block_number: f64,
+    block_time_ms: f64,
+    tx_hash: Option<String>,
+}
+
+#[derive(Clone)]
+struct PendingFlGraduation {
+    grad_token: String,
+    dex_pool: String,
+    token_amount_wei: String,
+    eth_wei: String,
+    block_number: f64,
+    block_time_ms: f64,
+    tx_hash: Option<String>,
+}
+
+#[derive(Clone)]
 struct PendingFlTrade {
     token: String,
     trade_type: String,
@@ -271,15 +296,23 @@ struct PendingFlTrade {
 }
 
 enum TokenQuoteWaiter {
-    External(u64),
-    Warm,
-    FmTrade(PendingFmTrade),
+    Warm { started_at: f64 },
+    FmTrade { trade: PendingFmTrade, started_at: f64 },
+}
+
+struct TokenQuoteState {
+    token: String,
+    block_tag: Option<u64>,
+    attempt: f64,
+    max_attempts: f64,
+    retry_delay_ms: f64,
 }
 
 struct PendingTokenQuote {
     deferred_key: String,
     token: String,
     waiters: Vec<TokenQuoteWaiter>,
+    state: Option<TokenQuoteState>,
 }
 
 enum QuoteRateWaiter {
@@ -287,32 +320,31 @@ enum QuoteRateWaiter {
     External(u64),
     FmTrade(PendingFmTrade),
     FlTrade(PendingFlTrade),
+    FmGraduation { grad: PendingFmGraduation },
+    FlGraduation { grad: PendingFlGraduation },
 }
 
 struct PendingQuoteRate {
     deferred_key: String,
     quote: String,
     waiters: Vec<QuoteRateWaiter>,
-}
-
-enum TokenQuoteFetchOutcome {
-    Done(Option<String>),
-    Pending,
-}
-
-enum QuoteFetchOutcome {
-    Done(Option<f64>),
-    Pending,
+    state: Option<QuoteFetchState>,
 }
 
 enum QuoteRateStart {
     Done(Option<f64>),
-    Deferred(String),
+    Deferred {
+        key: String,
+        state: Option<QuoteFetchState>,
+    },
 }
 
 enum TokenQuoteStart {
     Ready(Option<String>),
-    Deferred(String),
+    Deferred {
+        key: String,
+        state: TokenQuoteState,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -320,6 +352,46 @@ pub enum QuoteConvBegin {
     Done(Option<f64>),
     Pending,
 }
+
+#[derive(Debug, Clone)]
+struct WssBridgeCall {
+    synth_key: String,
+    method: String,
+    params: Vec<Value>,
+    timeout_ms: f64,
+}
+
+#[derive(Default)]
+struct WssBridgeQueue {
+    seq: u64,
+    calls: Vec<WssBridgeCall>,
+}
+
+struct CollectorWssBridge {
+    queue: Rc<RefCell<WssBridgeQueue>>,
+}
+
+impl crate::sender_resolver::WssRpcFn for CollectorWssBridge {
+    fn call(
+        &mut self,
+        method: &str,
+        params: &[Value],
+        timeout_ms: f64,
+    ) -> Result<Value, String> {
+        let mut q = self.queue.borrow_mut();
+        q.seq += 1;
+        let synth = format!("__wss_core_{}", q.seq);
+        q.calls.push(WssBridgeCall {
+            synth_key: synth.clone(),
+            method: method.to_string(),
+            params: params.to_vec(),
+            timeout_ms,
+        });
+        Err(format!("__deferred__:{}", synth))
+    }
+}
+
+static NEXT_COLLECTOR_NAMESPACE: AtomicU64 = AtomicU64::new(1);
 
 pub struct Collector {
     pub cfg: CollectorConfig,
@@ -335,6 +407,7 @@ pub struct Collector {
     callbacks: Box<dyn Callbacks>,
     hooks: Box<dyn TickHooks>,
     latency: Box<dyn LatencySink>,
+    sleeper: Rc<dyn crate::sinks::Sleeper>,
 
     pub stats: CollectorStats,
 
@@ -399,12 +472,15 @@ pub struct Collector {
     pub quote_rate_stub_seq: Option<(Vec<Result<Option<f64>, String>>, usize)>,
     pub quote_rate_stub_throw: Option<String>,
     pub quote_rate_stub_calls: Vec<String>,
+    entry_namespace: u64,
     timer_trace: Option<Rc<RefCell<TimerTrace>>>,
     timer_ids: HashMap<&'static str, u64>,
     pending_quote_rates: Vec<PendingQuoteRate>,
     pending_token_quotes: Vec<PendingTokenQuote>,
     quote_conv_results: HashMap<u64, Option<f64>>,
-    token_quote_results: HashMap<u64, Option<String>>,
+    wss_bridge: Rc<RefCell<WssBridgeQueue>>,
+    wss_bridge_active: IndexMap<u64, (String, String)>,
+    wss_bridge_results: Vec<(String, Result<Value, String>)>,
 }
 
 impl Collector {
@@ -439,6 +515,7 @@ impl Collector {
         let qr = &cfg.quote_rate;
         let quote_rates = QuoteRateCache::new(qr.ttl_ms, qr.stale_max_ms, qr.neg_ttl_ms);
         let reconnect_delay = cfg.reconnect.min_delay_ms;
+        let ns = NEXT_COLLECTOR_NAMESPACE.fetch_add(1, Ordering::SeqCst);
         Self {
             cfg,
             platform,
@@ -452,6 +529,7 @@ impl Collector {
             callbacks: deps.callbacks,
             hooks: deps.hooks,
             latency: deps.latency,
+            sleeper: deps.sleeper,
             stats: CollectorStats::default(),
             ws_present: false,
             ws_state: crate::sinks::WS_CLOSED,
@@ -497,7 +575,8 @@ impl Collector {
             unknown_topic0_counts: IndexMap::new(),
             pending_meta: HashMap::new(),
             unmatched_resolved: Vec::new(),
-            next_entry_id: 1,
+            next_entry_id: ns.saturating_mul(1u64 << 32).max(1),
+            entry_namespace: ns,
             quote_rate_stub: None,
             quote_rate_stub_seq: None,
             quote_rate_stub_throw: None,
@@ -507,7 +586,88 @@ impl Collector {
             pending_quote_rates: Vec::new(),
             pending_token_quotes: Vec::new(),
             quote_conv_results: HashMap::new(),
-            token_quote_results: HashMap::new(),
+            wss_bridge: Rc::new(RefCell::new(WssBridgeQueue::default())),
+            wss_bridge_active: IndexMap::new(),
+            wss_bridge_results: Vec::new(),
+        }
+    }
+
+    /// Resolve a WSS bridge RPC result and resume the suspended resolver item.
+    fn handle_bridge_rpc_result(
+        &mut self,
+        id: u64,
+        res: Result<Value, String>,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        let synth = match self.wss_bridge_active.shift_remove(&id) {
+            Some((key, _method)) => key,
+            None => {
+                return;
+            }
+        };
+        match resolver.as_deref_mut() {
+            Some(r) => {
+                r.complete_deferred(&synth, res);
+                let rows = r.drain_resolved();
+                self.apply_resolved_rows(rows);
+                self.flush_wss_bridge(Some(&mut *r));
+                let rows = r.drain_resolved();
+                self.apply_resolved_rows(rows);
+            }
+            None => self.wss_bridge_results.push((synth, res)),
+        }
+    }
+
+    /// Flush core-owned `attachWss` requests queued by resolver. Sends real
+    /// `_rpcRequest` frames (starting the timeout timer) and drains any stored
+    /// deferred results into the resolver.
+    pub fn flush_wss_bridge(
+        &mut self,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        let mut guard = 0usize;
+        loop {
+            guard += 1;
+            if guard > 1000 {
+                break;
+            }
+            if let Some(r) = resolver.as_deref_mut() {
+                let results = std::mem::take(&mut self.wss_bridge_results);
+                if !results.is_empty() {
+                    for (key, res) in results {
+                        r.complete_deferred(&key, res);
+                    }
+                    let rows = r.drain_resolved();
+                    self.apply_resolved_rows(rows);
+                }
+            }
+            let calls: Vec<WssBridgeCall> = {
+                let mut q = self.wss_bridge.borrow_mut();
+                std::mem::take(&mut q.calls)
+            };
+            if calls.is_empty() {
+                // If resolver still has stored results only loop once more.
+                if self.wss_bridge_results.is_empty() {
+                    break;
+                }
+                continue;
+            }
+            for c in calls {
+                match self.request_rpc(&c.method, Value::Array(c.params), c.timeout_ms) {
+                    Ok(id) => {
+                        self.wss_bridge_active
+                            .insert(id, (c.synth_key, c.method));
+                    }
+                    Err(err) => {
+                        self.wss_bridge_results.push((c.synth_key, Err(err)));
+                    }
+                }
+            }
+            // Errors may have stored results; loop to deliver them, but avoid
+            // spinning forever when requests are awaiting wire responses.
+            if self.wss_bridge_results.is_empty() {
+                break;
+            }
         }
     }
 
@@ -638,15 +798,22 @@ impl Collector {
         self.heartbeat_due = Some(now + HEARTBEAT_INTERVAL_MS);
     }
 
-    pub fn stop(&mut self, resolver: Option<&mut crate::sender_resolver::SenderResolver>) {
-        let _ = resolver;
+    pub fn stop(&mut self, mut resolver: Option<&mut crate::sender_resolver::SenderResolver>) {
         // 1) reject all pending WSS rpc requests
         let pending: Vec<(u64, RpcPending)> = self.rpc_pending.drain(..).collect();
         if !pending.is_empty() {
             self.stats.wss_rpc_errors += pending.len() as i64;
             for (id, _p) in pending {
-                self.rpc_results.insert(id, Err("wss_stopped".to_string()));
+                if let Some((synth, _m)) = self.wss_bridge_active.shift_remove(&id) {
+                    self.wss_bridge_results
+                        .push((synth, Err("wss_stopped".to_string())));
+                } else {
+                    self.rpc_results.insert(id, Err("wss_stopped".to_string()));
+                }
             }
+        }
+        if resolver.is_some() {
+            self.flush_wss_bridge(resolver.as_deref_mut());
         }
         // 2) close/terminate websocket
         if self.ws_present {
@@ -745,8 +912,13 @@ impl Collector {
         if !pending.is_empty() {
             self.stats.wss_rpc_errors += pending.len() as i64;
             for (id, _p) in pending {
-                self.rpc_results
-                    .insert(id, Err("wss_connection_closed".to_string()));
+                if let Some((synth, _m)) = self.wss_bridge_active.shift_remove(&id) {
+                    self.wss_bridge_results
+                        .push((synth, Err("wss_connection_closed".to_string())));
+                } else {
+                    self.rpc_results
+                        .insert(id, Err("wss_connection_closed".to_string()));
+                }
             }
         }
         self.stats.reconnects += 1;
@@ -822,7 +994,10 @@ impl Collector {
         }
         if attach_resolver {
             if let Some(r) = resolver {
-                r.reset_wss_channel();
+                self.flush_wss_bridge(Some(&mut *r));
+                r.attach_wss(Box::new(CollectorWssBridge {
+                    queue: self.wss_bridge.clone(),
+                }));
             }
         }
         let now = self.now();
@@ -962,15 +1137,23 @@ impl Collector {
                             return Ok(());
                         }
                         if let Some(_entry) = self.rpc_pending.shift_remove(&id_key) {
-                            if truthy(obj.get("error")) {
+                            let result = if truthy(obj.get("error")) {
                                 self.stats.wss_rpc_errors += 1;
                                 let err_str = serde_json::to_string(obj.get("error").unwrap_or(&Value::Null))
                                     .unwrap_or_else(|_| "null".to_string());
                                 let truncated: String = err_str.chars().take(200).collect();
-                                self.rpc_results
-                                    .insert(id_key, Err(format!("wss_rpc_error: {}", truncated)));
+                                Err(format!("wss_rpc_error: {}", truncated))
                             } else {
-                                self.rpc_results.insert(id_key, Ok(msg.clone()));
+                                Ok(msg.clone())
+                            };
+                            if self.wss_bridge_active.contains_key(&id_key) {
+                                self.handle_bridge_rpc_result(
+                                    id_key,
+                                    result,
+                                    resolver.as_deref_mut(),
+                                );
+                            } else {
+                                self.rpc_results.insert(id_key, result);
                             }
                         }
                     }
@@ -1517,26 +1700,35 @@ impl Collector {
                     self.finish_fm_after_token_quote(trade, Some(q), resolver);
                     return Ok(());
                 }
+                let t0 = self.now();
                 if let Some(pos) = self
                     .pending_token_quotes
                     .iter()
                     .position(|p| p.token == token)
                 {
-                    self.pending_token_quotes[pos]
-                        .waiters
-                        .push(TokenQuoteWaiter::FmTrade(trade));
+                    self.pending_token_quotes[pos].waiters.push(
+                        TokenQuoteWaiter::FmTrade {
+                            trade,
+                            started_at: t0,
+                        },
+                    );
                     return Ok(());
                 }
                 match self.token_quote_fetch_start(&token) {
                     TokenQuoteStart::Ready(res) => {
-                        self.increment_token_quote_await(0.0);
+                        let ms = js_max2(0.0, self.now() - t0);
+                        self.increment_token_quote_await(ms);
                         self.finish_fm_after_token_quote(trade, res, resolver);
                     }
-                    TokenQuoteStart::Deferred(key) => {
+                    TokenQuoteStart::Deferred { key, state } => {
                         self.pending_token_quotes.push(PendingTokenQuote {
                             deferred_key: key,
                             token,
-                            waiters: vec![TokenQuoteWaiter::FmTrade(trade)],
+                            waiters: vec![TokenQuoteWaiter::FmTrade {
+                                trade,
+                                started_at: t0,
+                            }],
+                            state: Some(state),
                         });
                     }
                 }
@@ -1545,51 +1737,56 @@ impl Collector {
             FmEvent::LiquidityAdded => {
                 let d = decode_fm_liq(data)?;
                 self.stats.liquidity_added += 1;
-                let grad_token = d.token;
+                let grad = PendingFmGraduation {
+                    grad_token: d.token,
+                    funds_wei: d.funds_wei,
+                    offers_wei: d.offers_wei,
+                    block_number,
+                    block_time_ms,
+                    tx_hash: tx_hash.map(|s| s.to_string()),
+                };
                 let quote = d.quote;
-                let funds_wei = d.funds_wei;
-                let offers_wei = d.offers_wei;
-                let mut funds_bnb: Option<f64> = Some(format_ether_f64(&funds_wei));
-                let mut quote_token: Option<String> = None;
-                if quote != ZERO_ADDRESS {
-                    quote_token = Some(quote.clone());
-                    match self.get_quote_conversion(&quote) {
-                        Some(rate) => {
-                            if let Some(f) = funds_bnb {
-                                funds_bnb = Some(f * rate);
-                            }
-                            self.stats.quote_converted += 1;
+                if quote == ZERO_ADDRESS {
+                    self.finish_fm_graduation(&quote, None, grad);
+                } else {
+                    let now = self.now();
+                    match self.quote_rates.decide(&quote, now) {
+                        ConversionDecision::NegativeFresh => {
+                            self.finish_fm_graduation(&quote, None, grad);
                         }
-                        None => {
-                            funds_bnb = None;
-                            self.stats.quote_rate_unavailable += 1;
+                        ConversionDecision::PositiveFresh(r) => {
+                            self.finish_fm_graduation(&quote, Some(r), grad);
+                        }
+                        ConversionDecision::StaleUseOld(r) => {
+                            self.start_background_quote_refresh(&quote);
+                            self.finish_fm_graduation(&quote, Some(r), grad);
+                        }
+                        ConversionDecision::Refresh => {
+                            if let Some(pos) = self
+                                .pending_quote_rates
+                                .iter()
+                                .position(|p| p.quote == quote)
+                            {
+                                self.pending_quote_rates[pos]
+                                    .waiters
+                                    .push(QuoteRateWaiter::FmGraduation { grad });
+                                return Ok(());
+                            }
+                            match self.quote_rate_fetch_start(&quote) {
+                                QuoteRateStart::Done(rate) => {
+                                    self.finish_fm_graduation(&quote, rate, grad);
+                                }
+                                QuoteRateStart::Deferred { key, state } => {
+                                    self.pending_quote_rates.push(PendingQuoteRate {
+                                        deferred_key: key,
+                                        quote,
+                                        waiters: vec![QuoteRateWaiter::FmGraduation { grad }],
+                                        state,
+                                    });
+                                }
+                            }
                         }
                     }
-                }
-                let funds_desc = match funds_bnb {
-                    Some(f) => format!("{:.6} BNB", f),
-                    None => format!(
-                        "{} {}(未换算)",
-                        format_ether_str(&funds_wei),
-                        quote_token.clone().unwrap_or_default()
-                    ),
-                };
-                let tx = tx_hash.unwrap_or("");
-                self.log_info(&format!(
-                    "毕业事件: token={} funds={} tx={}",
-                    grad_token, funds_desc, tx
-                ));
-                if self.callbacks.has_on_graduation() {
-                    let info = obj_json(vec![
-                        ("token", Value::String(grad_token)),
-                        ("offers", f64_json(format_ether_f64(&offers_wei))),
-                        ("quote", Value::String(quote)),
-                        ("fundsBnb", opt_f64_json(funds_bnb)),
-                        ("blockNumber", f64_json(block_number)),
-                        ("blockTimeMs", f64_json(block_time_ms)),
-                        ("txHash", tx_hash.map(|s| Value::String(s.to_string())).unwrap_or(Value::Null)),
-                    ]);
-                    self.callbacks.on_graduation(&info);
                 }
                 Ok(())
             }
@@ -1687,11 +1884,12 @@ impl Collector {
                                         trade, &quote, rate, resolver,
                                     );
                                 }
-                                QuoteRateStart::Deferred(key) => {
+                                QuoteRateStart::Deferred { key, state } => {
                                     self.pending_quote_rates.push(PendingQuoteRate {
                                         deferred_key: key,
                                         quote,
                                         waiters: vec![QuoteRateWaiter::FlTrade(trade)],
+                                        state,
                                     });
                                 }
                             }
@@ -1740,61 +1938,60 @@ impl Collector {
             FlEvent::LaunchedToDex => {
                 let d = decode_fl_launch(data)?;
                 self.stats.launched_to_dex += 1;
-                let grad_token = d.token;
-                let dex_pool = d.pool;
-                let token_amount_wei = d.token_amount_wei;
-                let eth_wei = d.eth_wei;
-                let mut funds_bnb: Option<f64> = Some(format_ether_f64(&eth_wei));
-                let mut funds_quote: Option<f64> = None;
-                let mut quote_token: Option<String> = None;
-                if let Some(quote) = self.non_bnb_quote_tokens.get(&grad_token).cloned() {
-                    funds_quote = funds_bnb;
-                    quote_token = Some(quote.clone());
-                    match self.get_quote_conversion(&quote) {
-                        Some(rate) => {
-                            if let Some(f) = funds_bnb {
-                                funds_bnb = Some(f * rate);
-                            }
-                            self.stats.quote_converted += 1;
+                let grad = PendingFlGraduation {
+                    grad_token: d.token,
+                    dex_pool: d.pool,
+                    token_amount_wei: d.token_amount_wei,
+                    eth_wei: d.eth_wei,
+                    block_number,
+                    block_time_ms,
+                    tx_hash: tx_hash.map(|s| s.to_string()),
+                };
+                if let Some(quote) = self.non_bnb_quote_tokens.get(&grad.grad_token).cloned() {
+                    let now = self.now();
+                    match self.quote_rates.decide(&quote, now) {
+                        ConversionDecision::NegativeFresh => {
+                            self.finish_fl_graduation(Some(&quote), None, grad);
                         }
-                        None => {
-                            funds_bnb = None;
-                            self.stats.quote_rate_unavailable += 1;
+                        ConversionDecision::PositiveFresh(r) => {
+                            self.finish_fl_graduation(Some(&quote), Some(r), grad);
+                        }
+                        ConversionDecision::StaleUseOld(r) => {
+                            self.start_background_quote_refresh(&quote);
+                            self.finish_fl_graduation(Some(&quote), Some(r), grad);
+                        }
+                        ConversionDecision::Refresh => {
+                            let counted = self.platform == Platform::Flap;
+                            if let Some(pos) = self
+                                .pending_quote_rates
+                                .iter()
+                                .position(|p| p.quote == quote)
+                            {
+                                self.pending_quote_rates[pos]
+                                    .waiters
+                                    .push(QuoteRateWaiter::FlGraduation { grad });
+                                return Ok(());
+                            }
+                            match self.quote_rate_fetch_start(&quote) {
+                                QuoteRateStart::Done(rate) => {
+                                    if counted {
+                                        self.increment_quote_conversion_await(0.0);
+                                    }
+                                    self.finish_fl_graduation(Some(&quote), rate, grad);
+                                }
+                                QuoteRateStart::Deferred { key, state } => {
+                                    self.pending_quote_rates.push(PendingQuoteRate {
+                                        deferred_key: key,
+                                        quote,
+                                        waiters: vec![QuoteRateWaiter::FlGraduation { grad }],
+                                        state,
+                                    });
+                                }
+                            }
                         }
                     }
-                }
-                let funds_desc = match funds_bnb {
-                    Some(f) => format!("{:.6} BNB", f),
-                    None => format!(
-                        "{} {}(未换算)",
-                        funds_quote.map(|q| js_num_to_string(q)).unwrap_or_else(|| "null".to_string()),
-                        quote_token.clone().unwrap_or_default()
-                    ),
-                };
-                let tx = tx_hash.unwrap_or("");
-                self.log_info(&format!(
-                    "毕业事件: token={} pool={} funds={} tx={}",
-                    grad_token, dex_pool, funds_desc, tx
-                ));
-                if self.callbacks.has_on_graduation() {
-                    let info = obj_json(vec![
-                        ("token", Value::String(grad_token)),
-                        ("dexPool", Value::String(dex_pool.clone())),
-                        (
-                            "tokenAmount",
-                            f64_json(format_ether_f64(&token_amount_wei)),
-                        ),
-                        ("fundsBnb", opt_f64_json(funds_bnb)),
-                        ("fundsQuote", opt_f64_json(funds_quote)),
-                        ("quoteToken", opt_str_json(&quote_token)),
-                        ("blockNumber", f64_json(block_number)),
-                        ("blockTimeMs", f64_json(block_time_ms)),
-                        (
-                            "txHash",
-                            tx_hash.map(|s| Value::String(s.to_string())).unwrap_or(Value::Null),
-                        ),
-                    ]);
-                    self.callbacks.on_graduation(&info);
+                } else {
+                    self.finish_fl_graduation(None, None, grad);
                 }
                 Ok(())
             }
@@ -2024,66 +2221,132 @@ impl Collector {
         fetch_quote_rate_from_rpc(platform, rpc, cache, quote, bnb_usd, min_wbnb, dust, logger)
     }
 
+    fn helper_info_from_value(v: &Value) -> Result<crate::sinks::HelperTokenInfo, String> {
+        let get = |name: &str, idx: usize| -> Option<Value> {
+            match v {
+                Value::Object(o) => o.get(name).cloned(),
+                Value::Array(a) => a.get(idx).cloned(),
+                _ => None,
+            }
+        };
+        if v.is_null() {
+            return Err("Cannot read properties of null (reading 'tokenManager')".to_string());
+        }
+        let val = |name: &str, idx: usize| -> String {
+            get(name, idx).map(|x| js_string_of(Some(&x))).unwrap_or_default()
+        };
+        Ok(crate::sinks::HelperTokenInfo {
+            version: val("version", 0),
+            token_manager: val("tokenManager", 1),
+            quote: val("quote", 2),
+            last_price: val("lastPrice", 3),
+            trading_fee_rate: val("tradingFeeRate", 4),
+            min_trading_fee: val("minTradingFee", 5),
+            launch_time: val("launchTime", 6),
+            offers: val("offers", 7),
+            max_offers: val("maxOffers", 8),
+            funds: val("funds", 9),
+            max_funds: val("maxFunds", 10),
+            liquidity_added: get("liquidityAdded", 11)
+                .map(|x| truthy(Some(&x)))
+                .unwrap_or(false),
+        })
+    }
+
+    fn token_quote_run_state(
+        &mut self,
+        mut state: TokenQuoteState,
+        mut first_result: Option<Result<crate::sinks::HelperTokenInfo, String>>,
+    ) -> TokenQuoteStart {
+        loop {
+            let res: Result<crate::sinks::HelperTokenInfo, String> = match first_result.take() {
+                Some(r) => r,
+                None => match self
+                    .rpc
+                    .helper_get_token_info(&state.token, state.block_tag)
+                {
+                    Ok(info) => Ok(info),
+                    Err(msg) => match msg.strip_prefix("__deferred__:") {
+                        Some(key) => {
+                            return TokenQuoteStart::Deferred {
+                                key: key.to_string(),
+                                state,
+                            }
+                        }
+                        None => Err(msg),
+                    },
+                },
+            };
+            match res {
+                Ok(info) => {
+                    let token_manager = info.token_manager.to_lowercase();
+                    if token_manager == ZERO_ADDRESS {
+                        self.stats.quote_token_not_visible += 1;
+                        if state.attempt + 1.0 < state.max_attempts {
+                            self.log_debug(&format!(
+                                "盘型查询 token 尚未可见(第{}次，{}ms 后重试): token={}",
+                                js_num_to_string(state.attempt + 1.0),
+                                js_num_to_string(state.retry_delay_ms),
+                                state.token
+                            ));
+                            self.sleeper.sleep_ms(state.retry_delay_ms);
+                            self.pump_timers(None);
+                            state.attempt += 1.0;
+                            continue;
+                        }
+                        self.log_debug(&format!(
+                            "盘型查询 token 重试耗尽仍不可见(本 tick 跳过): token={}",
+                            state.token
+                        ));
+                        return TokenQuoteStart::Ready(None);
+                    }
+                    let quote = info.quote.to_lowercase();
+                    self.token_quote
+                        .insert(state.token.clone(), quote.clone());
+                    self.stats.quote_token_queried += 1;
+                    return TokenQuoteStart::Ready(Some(quote));
+                }
+                Err(msg) => {
+                    if state.attempt + 1.0 < state.max_attempts {
+                        self.stats.quote_token_query_retried += 1;
+                        self.sleeper.sleep_ms(state.retry_delay_ms);
+                        self.pump_timers(None);
+                        state.attempt += 1.0;
+                        continue;
+                    }
+                    self.stats.quote_token_query_failed += 1;
+                    self.log_warn(&format!(
+                        "盘型查询失败(tick 将跳过): token={} {}",
+                        state.token, msg
+                    ));
+                    return TokenQuoteStart::Ready(None);
+                }
+            }
+        }
+    }
+
     fn token_quote_fetch_start(&mut self, token: &str) -> TokenQuoteStart {
         let create_block = self.token_create_block.get(token).copied();
         let block_tag = match create_block {
             Some(b) if b.is_finite() && b >= 0.0 => Some(b as u64),
             _ => None,
         };
-        let max_attempts = 1.0 + self.cfg.quote_rate.retry_max_attempts;
-        let retry_delay = self.cfg.quote_rate.retry_delay_ms;
-        let mut result: Option<String> = None;
-        let mut attempt = 0.0f64;
-        while attempt < max_attempts {
-            let call = self.rpc.helper_get_token_info(token, block_tag);
-            match call {
-                Ok(info) => {
-                    let token_manager = info.token_manager.to_lowercase();
-                    if token_manager == ZERO_ADDRESS {
-                        self.stats.quote_token_not_visible += 1;
-                        if attempt + 1.0 < max_attempts {
-                            self.log_debug(&format!(
-                                "盘型查询 token 尚未可见(第{}次，{}ms 后重试): token={}",
-                                js_num_to_string(attempt + 1.0),
-                                js_num_to_string(retry_delay),
-                                token
-                            ));
-                            attempt += 1.0;
-                            continue;
-                        }
-                        self.log_debug(&format!(
-                            "盘型查询 token 重试耗尽仍不可见(本 tick 跳过): token={}",
-                            token
-                        ));
-                        result = None;
-                        break;
-                    }
-                    let quote = info.quote.to_lowercase();
-                    self.token_quote.insert(token.to_string(), quote.clone());
-                    self.stats.quote_token_queried += 1;
-                    result = Some(quote);
-                    break;
-                }
-                Err(msg) => {
-                    if let Some(key) = msg.strip_prefix("__deferred__:") {
-                        return TokenQuoteStart::Deferred(key.to_string());
-                    }
-                    if attempt + 1.0 < max_attempts {
-                        self.stats.quote_token_query_retried += 1;
-                        attempt += 1.0;
-                        continue;
-                    }
-                    self.stats.quote_token_query_failed += 1;
-                    self.log_warn(&format!(
-                        "盘型查询失败(tick 将跳过): token={} {}",
-                        token, msg
-                    ));
-                    result = None;
-                    break;
-                }
-            }
-        }
-        TokenQuoteStart::Ready(result)
+        let state = TokenQuoteState {
+            token: token.to_string(),
+            block_tag,
+            attempt: 0.0,
+            max_attempts: 1.0 + self.cfg.quote_rate.retry_max_attempts,
+            retry_delay_ms: self.cfg.quote_rate.retry_delay_ms,
+        };
+        self.token_quote_run_state(state, None)
+    }
+
+    fn token_quote_resume(&mut self, state: TokenQuoteState, value: Result<Value, String>) -> TokenQuoteStart {
+        let first = match value {
+            Ok(v) => Self::helper_info_from_value(&v),
+            Err(msg) => Err(msg),
+        };
+        self.token_quote_run_state(state, Some(first))
     }
 
     fn increment_token_quote_await(&mut self, ms: f64) {
@@ -2106,29 +2369,39 @@ impl Collector {
         if let Some(q) = self.token_quote.get(token) {
             return Some(q.clone());
         }
-        if self.pending_token_quotes.iter().any(|p| p.token == token) {
+        let t0 = self.now();
+        let waiter = TokenQuoteWaiter::Warm { started_at: t0 };
+        if let Some(pos) = self
+            .pending_token_quotes
+            .iter()
+            .position(|p| p.token == token)
+        {
+            self.pending_token_quotes[pos].waiters.push(waiter);
             return None;
         }
-        let t0 = self.now();
         match self.token_quote_fetch_start(token) {
             TokenQuoteStart::Ready(res) => {
                 let ms = js_max2(0.0, self.now() - t0);
                 self.increment_token_quote_await(ms);
                 res
             }
-            TokenQuoteStart::Deferred(key) => {
+            TokenQuoteStart::Deferred { key, state } => {
                 self.pending_token_quotes.push(PendingTokenQuote {
                     deferred_key: key,
                     token: token.to_string(),
-                    waiters: vec![TokenQuoteWaiter::Warm],
+                    waiters: vec![waiter],
+                    state: Some(state),
                 });
                 None
             }
         }
     }
 
-    fn quote_rate_fetch_start(&mut self, quote: &str) -> QuoteRateStart {
-        let res = self.fetch_quote_rate_from_rpc(quote);
+    fn finish_quote_fetch_result(
+        &mut self,
+        quote: &str,
+        res: Result<Option<f64>, String>,
+    ) -> QuoteRateStart {
         let now = self.now();
         match res {
             Ok(rate) => {
@@ -2136,9 +2409,6 @@ impl Collector {
                 QuoteRateStart::Done(rate)
             }
             Err(msg) => {
-                if let Some(key) = msg.strip_prefix("__deferred__:") {
-                    return QuoteRateStart::Deferred(key.to_string());
-                }
                 let neg_s = js_num_to_string(jsnum::round(
                     self.cfg.quote_rate.neg_ttl_ms / 1000.0,
                 ));
@@ -2152,17 +2422,53 @@ impl Collector {
         }
     }
 
+    fn quote_rate_fetch_start(&mut self, quote: &str) -> QuoteRateStart {
+        if self.quote_rate_stub.is_some()
+            || self.quote_rate_stub_seq.is_some()
+            || self.quote_rate_stub_throw.is_some()
+        {
+            let res = self.fetch_quote_rate_from_rpc(quote);
+            if let Err(msg) = &res {
+                if let Some(key) = msg.strip_prefix("__deferred__:") {
+                    return QuoteRateStart::Deferred {
+                        key: key.to_string(),
+                        state: None,
+                    };
+                }
+            }
+            return self.finish_quote_fetch_result(quote, res);
+        }
+        let platform = self.platform;
+        let bnb_usd = self.bnb_usd;
+        let min_wbnb = self.cfg.quote_rate.v2_min_wbnb_reserve;
+        let rpc = self.rpc.as_mut();
+        let cache = &mut self.quote_decimals_cache;
+        let dust = &mut self.stats.v2_dust_pair_downgraded;
+        let logger = self.logger.as_ref();
+        let progress = quote_fetch_begin(
+            platform, rpc, cache, quote, bnb_usd, min_wbnb, dust, logger,
+        );
+        match progress {
+            QuoteFetchProgress::Done(res) => self.finish_quote_fetch_result(quote, res),
+            QuoteFetchProgress::Deferred { key, state } => QuoteRateStart::Deferred {
+                key,
+                state: Some(state),
+            },
+        }
+    }
+
     fn start_background_quote_refresh(&mut self, quote: &str) {
         if self.pending_quote_rates.iter().any(|p| p.quote == quote) {
             return;
         }
         match self.quote_rate_fetch_start(quote) {
             QuoteRateStart::Done(_) => {}
-            QuoteRateStart::Deferred(key) => {
+            QuoteRateStart::Deferred { key, state } => {
                 self.pending_quote_rates.push(PendingQuoteRate {
                     deferred_key: key,
                     quote: quote.to_string(),
                     waiters: vec![QuoteRateWaiter::RefreshOnly],
+                    state,
                 });
             }
         }
@@ -2174,11 +2480,12 @@ impl Collector {
         }
         match self.quote_rate_fetch_start(quote) {
             QuoteRateStart::Done(r) => r,
-            QuoteRateStart::Deferred(key) => {
+            QuoteRateStart::Deferred { key, state } => {
                 self.pending_quote_rates.push(PendingQuoteRate {
                     deferred_key: key,
                     quote: quote.to_string(),
                     waiters: vec![QuoteRateWaiter::RefreshOnly],
+                    state,
                 });
                 None
             }
@@ -2210,11 +2517,12 @@ impl Collector {
                         }
                         rate
                     }
-                    QuoteRateStart::Deferred(key) => {
+                    QuoteRateStart::Deferred { key, state } => {
                         self.pending_quote_rates.push(PendingQuoteRate {
                             deferred_key: key,
                             quote: quote.to_string(),
                             waiters: vec![QuoteRateWaiter::RefreshOnly],
+                            state,
                         });
                         None
                     }
@@ -2248,11 +2556,12 @@ impl Collector {
                         }
                         QuoteConvBegin::Done(rate)
                     }
-                    QuoteRateStart::Deferred(key) => {
+                    QuoteRateStart::Deferred { key, state } => {
                         self.pending_quote_rates.push(PendingQuoteRate {
                             deferred_key: key,
                             quote: quote.to_string(),
                             waiters: vec![QuoteRateWaiter::External(waiter_id)],
+                            state,
                         });
                         QuoteConvBegin::Pending
                     }
@@ -2265,8 +2574,124 @@ impl Collector {
         self.quote_conv_results.remove(&waiter_id)
     }
 
-    pub fn take_token_quote_result(&mut self, waiter_id: u64) -> Option<Option<String>> {
-        self.token_quote_results.remove(&waiter_id)
+    fn finish_fm_graduation(
+        &mut self,
+        quote: &str,
+        rate: Option<f64>,
+        grad: PendingFmGraduation,
+    ) {
+        let mut funds_bnb: Option<f64> = Some(format_ether_f64(&grad.funds_wei));
+        let mut quote_token: Option<String> = None;
+        if quote != ZERO_ADDRESS {
+            quote_token = Some(quote.to_string());
+            match rate {
+                Some(r) => {
+                    if let Some(f) = funds_bnb {
+                        funds_bnb = Some(f * r);
+                    }
+                    self.stats.quote_converted += 1;
+                }
+                None => {
+                    funds_bnb = None;
+                    self.stats.quote_rate_unavailable += 1;
+                }
+            }
+        }
+        let funds_desc = match funds_bnb {
+            Some(f) => format!("{:.6} BNB", f),
+            None => format!(
+                "{} {}(未换算)",
+                format_ether_str(&grad.funds_wei),
+                quote_token.clone().unwrap_or_default()
+            ),
+        };
+        let tx = grad.tx_hash.as_deref().unwrap_or("");
+        self.log_info(&format!(
+            "毕业事件: token={} funds={} tx={}",
+            grad.grad_token, funds_desc, tx
+        ));
+        if self.callbacks.has_on_graduation() {
+            let info = obj_json(vec![
+                ("token", Value::String(grad.grad_token.clone())),
+                ("offers", f64_json(format_ether_f64(&grad.offers_wei))),
+                ("quote", Value::String(quote.to_string())),
+                ("fundsBnb", opt_f64_json(funds_bnb)),
+                ("blockNumber", f64_json(grad.block_number)),
+                ("blockTimeMs", f64_json(grad.block_time_ms)),
+                (
+                    "txHash",
+                    grad.tx_hash
+                        .map(Value::String)
+                        .unwrap_or(Value::Null),
+                ),
+            ]);
+            self.callbacks.on_graduation(&info);
+        }
+    }
+
+    fn finish_fl_graduation(
+        &mut self,
+        quote: Option<&str>,
+        rate: Option<f64>,
+        grad: PendingFlGraduation,
+    ) {
+        let raw_funds = format_ether_f64(&grad.eth_wei);
+        let mut funds_bnb: Option<f64> = Some(raw_funds);
+        let mut funds_quote: Option<f64> = None;
+        let mut quote_token: Option<String> = None;
+        if let Some(q) = quote {
+            funds_quote = Some(raw_funds);
+            quote_token = Some(q.to_string());
+            match rate {
+                Some(r) => {
+                    if let Some(f) = funds_bnb {
+                        funds_bnb = Some(f * r);
+                    }
+                    self.stats.quote_converted += 1;
+                }
+                None => {
+                    funds_bnb = None;
+                    self.stats.quote_rate_unavailable += 1;
+                }
+            }
+        }
+        let funds_desc = match funds_bnb {
+            Some(f) => format!("{:.6} BNB", f),
+            None => format!(
+                "{} {}(未换算)",
+                funds_quote
+                    .map(|q| js_num_to_string(q))
+                    .unwrap_or_else(|| "null".to_string()),
+                quote_token.clone().unwrap_or_default()
+            ),
+        };
+        let tx = grad.tx_hash.as_deref().unwrap_or("");
+        self.log_info(&format!(
+            "毕业事件: token={} pool={} funds={} tx={}",
+            grad.grad_token, grad.dex_pool, funds_desc, tx
+        ));
+        if self.callbacks.has_on_graduation() {
+            let info = obj_json(vec![
+                ("token", Value::String(grad.grad_token.clone())),
+                ("dexPool", Value::String(grad.dex_pool.clone())),
+                (
+                    "tokenAmount",
+                    f64_json(format_ether_f64(&grad.token_amount_wei)),
+                ),
+                ("fundsBnb", opt_f64_json(funds_bnb)),
+                ("fundsQuote", opt_f64_json(funds_quote)),
+                ("quoteToken", opt_str_json(&quote_token)),
+                ("blockNumber", f64_json(grad.block_number)),
+                ("blockTimeMs", f64_json(grad.block_time_ms)),
+                (
+                    "txHash",
+                    grad.tx_hash
+                        .map(Value::String)
+                        .unwrap_or(Value::Null),
+                ),
+            ]);
+            self.callbacks.on_graduation(&info);
+        }
     }
 
     fn finish_fm_trade_final(
@@ -2317,7 +2742,7 @@ impl Collector {
         &mut self,
         trade: PendingFmTrade,
         quote: Option<String>,
-        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+        resolver: Option<&mut crate::sender_resolver::SenderResolver>,
     ) {
         let quote = match quote {
             Some(q) => q,
@@ -2358,11 +2783,12 @@ impl Collector {
                         self.stats.quote_rate_unavailable += 1;
                         self.stats.non_bnb_quote_skipped += 1;
                     }
-                    QuoteRateStart::Deferred(key) => {
+                    QuoteRateStart::Deferred { key, state } => {
                         self.pending_quote_rates.push(PendingQuoteRate {
                             deferred_key: key,
                             quote,
                             waiters: vec![QuoteRateWaiter::FmTrade(trade)],
+                            state,
                         });
                     }
                 }
@@ -2462,48 +2888,62 @@ impl Collector {
             .iter()
             .position(|p| p.deferred_key == key)
         {
-            let pending = self.pending_token_quotes.remove(pos);
-            let res: Option<String> = match value {
-                Ok(v) => {
-                    let get_s = |name: &str, idx: usize| -> Option<String> {
-                        match &v {
-                            Value::Object(o) => o.get(name).map(|x| js_string_of(Some(x))),
-                            Value::Array(a) => a.get(idx).map(|x| js_string_of(Some(x))),
-                            _ => None,
+            let mut pending = self.pending_token_quotes.remove(pos);
+            let outcome = if let Some(state) = pending.state.take() {
+                self.token_quote_resume(state, value)
+            } else {
+                let res: Option<String> = match value {
+                    Ok(v) => match Self::helper_info_from_value(&v) {
+                        Ok(info) => {
+                            let tm = info.token_manager.to_lowercase();
+                            if tm == ZERO_ADDRESS {
+                                self.stats.quote_token_not_visible += 1;
+                                None
+                            } else {
+                                let quote = info.quote.to_lowercase();
+                                self.token_quote
+                                    .insert(pending.token.clone(), quote.clone());
+                                self.stats.quote_token_queried += 1;
+                                Some(quote)
+                            }
                         }
-                    };
-                    let tm = get_s("tokenManager", 1)
-                        .unwrap_or_default()
-                        .to_lowercase();
-                    if tm == ZERO_ADDRESS {
-                        self.stats.quote_token_not_visible += 1;
+                        Err(_) => None,
+                    },
+                    Err(msg) => {
+                        self.stats.quote_token_query_failed += 1;
+                        self.log_warn(&format!(
+                            "盘型查询失败(tick 将跳过): token={} {}",
+                            pending.token, msg
+                        ));
                         None
-                    } else {
-                        let quote = get_s("quote", 2).unwrap_or_default().to_lowercase();
-                        self.token_quote
-                            .insert(pending.token.clone(), quote.clone());
-                        self.stats.quote_token_queried += 1;
-                        Some(quote)
                     }
-                }
-                Err(msg) => {
-                    self.stats.quote_token_query_failed += 1;
-                    self.log_warn(&format!(
-                        "盘型查询失败(tick 将跳过): token={} {}",
-                        pending.token, msg
-                    ));
-                    None
-                }
+                };
+                TokenQuoteStart::Ready(res)
             };
+            let res_opt = match outcome {
+                TokenQuoteStart::Deferred { key: next_key, state } => {
+                    pending.deferred_key = next_key;
+                    pending.state = Some(state);
+                    self.pending_token_quotes.push(pending);
+                    return;
+                }
+                TokenQuoteStart::Ready(res) => res,
+            };
+            let now = self.now();
             for w in pending.waiters {
-                self.increment_token_quote_await(0.0);
                 match w {
-                    TokenQuoteWaiter::External(id) => {
-                        self.token_quote_results.insert(id, res.clone());
+                    TokenQuoteWaiter::Warm { started_at } => {
+                        let ms = js_max2(0.0, now - started_at);
+                        self.increment_token_quote_await(ms);
                     }
-                    TokenQuoteWaiter::Warm => {}
-                    TokenQuoteWaiter::FmTrade(trade) => {
-                        self.finish_fm_after_token_quote(trade, res.clone(), resolver.as_deref_mut());
+                    TokenQuoteWaiter::FmTrade { trade, started_at } => {
+                        let ms = js_max2(0.0, now - started_at);
+                        self.increment_token_quote_await(ms);
+                        self.finish_fm_after_token_quote(
+                            trade,
+                            res_opt.clone(),
+                            resolver.as_deref_mut(),
+                        );
                     }
                 }
             }
@@ -2514,71 +2954,79 @@ impl Collector {
             .iter()
             .position(|p| p.deferred_key == key)
         {
-            let pending = self.pending_quote_rates.remove(pos);
-            let platform = self.platform;
-            let bnb_usd = self.bnb_usd;
-            let min_wbnb = self.cfg.quote_rate.v2_min_wbnb_reserve;
-            let rpc = self.rpc.as_mut();
-            let cache = &mut self.quote_decimals_cache;
-            let dust = &mut self.stats.v2_dust_pair_downgraded;
-            let logger = self.logger.as_ref();
-            let rate_res: Result<Option<f64>, String> = match value {
-                Err(msg) => Err(msg),
-                Ok(v) => {
-                    let pair_s = if v.is_null() || !truthy(Some(&v)) {
-                        None
-                    } else {
-                        let s = js_string_of(Some(&v));
-                        if s.is_empty() || s.eq_ignore_ascii_case(ZERO_ADDRESS) {
+            let mut pending = self.pending_quote_rates.remove(pos);
+            let progress: QuoteFetchProgress = if let Some(st) = pending.state.take() {
+                let rpc = self.rpc.as_mut();
+                let cache = &mut self.quote_decimals_cache;
+                let dust = &mut self.stats.v2_dust_pair_downgraded;
+                let logger = self.logger.as_ref();
+                quote_fetch_resume(st, Some(value), rpc, cache, dust, logger)
+            } else {
+                // Legacy fallback (stub sentinel path): interpret value as V2 pair.
+                let platform = self.platform;
+                let bnb_usd = self.bnb_usd;
+                let min_wbnb = self.cfg.quote_rate.v2_min_wbnb_reserve;
+                match value {
+                    Err(msg) => QuoteFetchProgress::Done(Err(msg)),
+                    Ok(v) => {
+                        let pair_s = if v.is_null() || !truthy(Some(&v)) {
                             None
                         } else {
-                            Some(s)
-                        }
-                    };
-                    match fetch_quote_rate_v2_after_pair(
-                        platform,
-                        rpc,
-                        cache,
-                        &pending.quote,
-                        pair_s,
-                        min_wbnb,
-                        dust,
-                        logger,
-                    ) {
-                        Ok(Some(r)) => Ok(Some(r)),
-                        Ok(None) => {
-                            let rpc2 = self.rpc.as_mut();
-                            let cache2 = &mut self.quote_decimals_cache;
-                            let logger2 = self.logger.as_ref();
-                            fetch_quote_rate_from_rpc_after_v2(
-                                platform,
-                                rpc2,
-                                cache2,
-                                &pending.quote,
-                                bnb_usd,
-                                logger2,
-                            )
-                        }
-                        Err(e) => Err(e),
+                            let s_v = js_string_of(Some(&v));
+                            if s_v.is_empty() || s_v.eq_ignore_ascii_case(ZERO_ADDRESS) {
+                                None
+                            } else {
+                                Some(s_v)
+                            }
+                        };
+                        let rpc = self.rpc.as_mut();
+                        let cache = &mut self.quote_decimals_cache;
+                        let dust = &mut self.stats.v2_dust_pair_downgraded;
+                        let logger = self.logger.as_ref();
+                        let res = fetch_quote_rate_v2_after_pair(
+                            platform, rpc, cache, &pending.quote, pair_s, min_wbnb, dust, logger,
+                        )
+                        .and_then(|r| match r {
+                            Some(v) => Ok(Some(v)),
+                            None => {
+                                let rpc2 = self.rpc.as_mut();
+                                let cache2 = &mut self.quote_decimals_cache;
+                                let logger2 = self.logger.as_ref();
+                                fetch_quote_rate_from_rpc_after_v2(
+                                    platform, rpc2, cache2, &pending.quote, bnb_usd, logger2,
+                                )
+                            }
+                        });
+                        QuoteFetchProgress::Done(res)
                     }
                 }
             };
-            let now = self.now();
-            let rate: Option<f64> = match rate_res {
-                Ok(r) => {
-                    self.quote_rates.set_result(&pending.quote, r, now);
-                    r
+            let rate: Option<f64> = match progress {
+                QuoteFetchProgress::Deferred { key: next_key, state } => {
+                    pending.deferred_key = next_key;
+                    pending.state = Some(state);
+                    self.pending_quote_rates.push(pending);
+                    return;
                 }
-                Err(msg) => {
-                    let neg_s = js_num_to_string(jsnum::round(
-                        self.cfg.quote_rate.neg_ttl_ms / 1000.0,
-                    ));
-                    self.log_warn(&format!(
-                        "quote 汇率获取失败(负缓存{}s): quote={} {}",
-                        neg_s, pending.quote, msg
-                    ));
-                    self.quote_rates.set_negative(&pending.quote, now);
-                    None
+                QuoteFetchProgress::Done(res) => {
+                    let now = self.now();
+                    match res {
+                        Ok(r) => {
+                            self.quote_rates.set_result(&pending.quote, r, now);
+                            r
+                        }
+                        Err(msg) => {
+                            let neg_s = js_num_to_string(jsnum::round(
+                                self.cfg.quote_rate.neg_ttl_ms / 1000.0,
+                            ));
+                            self.log_warn(&format!(
+                                "quote 汇率获取失败(负缓存{}s): quote={} {}",
+                                neg_s, pending.quote, msg
+                            ));
+                            self.quote_rates.set_negative(&pending.quote, now);
+                            None
+                        }
+                    }
                 }
             };
             for w in pending.waiters {
@@ -2608,6 +3056,15 @@ impl Collector {
                             rate,
                             resolver.as_deref_mut(),
                         );
+                    }
+                    QuoteRateWaiter::FmGraduation { grad } => {
+                        self.finish_fm_graduation(&pending.quote, rate, grad);
+                    }
+                    QuoteRateWaiter::FlGraduation { grad } => {
+                        if self.platform == Platform::Flap {
+                            self.increment_quote_conversion_await(0.0);
+                        }
+                        self.finish_fl_graduation(Some(&pending.quote), rate, grad);
                     }
                 }
             }
@@ -2684,6 +3141,7 @@ impl Collector {
                     },
                 );
                 r.submit(entry_id, row, &decoded.trader, &decoded.tx_hash);
+                self.flush_wss_bridge(Some(&mut *r));
                 let rows = r.drain_resolved();
                 self.apply_resolved_rows(rows);
             }
@@ -2837,7 +3295,7 @@ impl Collector {
                     js_num_to_string(threshold),
                     self.stats.ticks_flush_failed
                 ));
-                self.hooks.on_tick_buffer_high_watermark(self.tick_buffer.len());
+                let _ = self.hooks.on_tick_buffer_high_watermark(self.tick_buffer.len());
             }
         } else if self.tick_buffer_high_watermark {
             self.tick_buffer_high_watermark = false;
@@ -3158,7 +3616,9 @@ impl Collector {
             let logs = self.rpc.get_logs_single(&portal, start, end, topic0)?;
             out.extend(logs);
             if end < to_block {
-                // JS awaits 500ms between chunks; sync core skips real sleep.
+                // JS awaits 500ms between chunks (injected Sleeper; test clock advances virtually).
+                self.sleeper.sleep_ms(500.0);
+                self.pump_timers(None);
             }
             if end == u64::MAX {
                 break;
@@ -3297,6 +3757,8 @@ impl Collector {
         let dry_run = self.cfg.dry_run;
         let platform_str = self.platform.as_str().to_string();
         let logger = self.logger.clone();
+        let sleeper = self.sleeper.clone();
+        let clock = self.clock.clone();
         // Borrow fields disjointly.
         let rpc_opt: Option<&mut (dyn ChainRpc + 'static)> = Some(self.rpc.as_mut());
         let db_opt: Option<&mut (dyn DbClient + 'static)> = self.db.as_deref_mut();
@@ -3315,7 +3777,7 @@ impl Collector {
             dry_run,
             range_override: None,
         };
-        backfill_missed_token_creates(opts)
+        backfill_missed_token_creates_with(opts, sleeper.as_ref(), clock.as_ref())
     }
 
     // ── WSS RPC request channel (§3.3) ─────────────────────────────────
@@ -3421,7 +3883,15 @@ impl Collector {
                         if let Some(entry) = self.rpc_pending.shift_remove(&id) {
                             self.stats.wss_rpc_errors += 1;
                             let msg = format!("wss_rpc_timeout: {}", entry.method);
-                            self.rpc_results.insert(id, Err(msg));
+                            if self.wss_bridge_active.contains_key(&id) {
+                                self.handle_bridge_rpc_result(
+                                    id,
+                                    Err(msg),
+                                    resolver.as_deref_mut(),
+                                );
+                            } else {
+                                self.rpc_results.insert(id, Err(msg));
+                            }
                         }
                     } else {
                         break;
@@ -3758,11 +4228,44 @@ impl Collector {
     /// Harness helper: namespace entry ids so multiple collectors sharing one
     /// resolver don't collide in `pending_meta`.
     pub fn set_entry_id_namespace(&mut self, ns: u64) {
+        self.entry_namespace = ns;
         self.next_entry_id = ns.saturating_mul(1u64 << 32).max(1);
+    }
+
+    /// Deterministic per-collector namespace (high 32 bits of resolver entry_id).
+    pub fn entry_namespace(&self) -> u64 {
+        self.entry_namespace
+    }
+
+    /// Production host routing helper: dispatch resolved rows drained from a
+    /// shared SenderResolver back to the owning collector by namespace/id.
+    /// Returns rows that matched no collector (diagnostic; should be empty).
+    pub fn route_resolved_rows_to_collectors(
+        collectors: &mut [Collector],
+        rows: Vec<crate::sender_resolver::ResolvedRow>,
+    ) -> Vec<crate::sender_resolver::ResolvedRow> {
+        let mut unmatched = Vec::new();
+        for row in rows {
+            let ns = row.entry_id >> 32;
+            let idx = collectors.iter().position(|c| {
+                c.entry_namespace == ns && c.pending_meta.contains_key(&row.entry_id)
+            });
+            match idx {
+                Some(i) => collectors[i].apply_resolved_rows(vec![row]),
+                None => unmatched.push(row),
+            }
+        }
+        unmatched
     }
 
     pub fn has_pending_entry(&self, entry_id: u64) -> bool {
         self.pending_meta.contains_key(&entry_id)
+    }
+
+    pub fn pending_entry_ids(&self) -> Vec<u64> {
+        let mut ids: Vec<u64> = self.pending_meta.keys().copied().collect();
+        ids.sort();
+        ids
     }
 
     pub fn set_quote_rate_stub(&mut self, stub: Option<Result<Option<f64>, String>>) {

@@ -2,7 +2,7 @@ mod support;
 
 use richer_collector::cli::*;
 use richer_collector::config::EnvConfig;
-use richer_collector::sinks::RawLog;
+use richer_collector::sinks::{ClockAdvancingSleeper, RawLog, SharedClock};
 use richer_collector::topic0::*;
 use serde_json::json;
 use support::*;
@@ -156,4 +156,118 @@ fn cli_dry_write_and_readback_batches() {
     assert_eq!(out_big.readback, 3);
     assert_eq!(db_big2.selects.len(), 6);
     let _ = db_big;
+}
+
+#[test]
+fn cli_capture_dry_write_errors_match_production_contract() {
+    let tok = "0x00000000000000000000000000000000000000c1";
+    let clock = SharedClock::new(0.0);
+    let sleeper = ClockAdvancingSleeper::new(clock.clone());
+    let mk_rpc = || {
+        let mut rpc = MockRpc::new();
+        rpc.block_number = Ok(77);
+        rpc.logs.push_back(Ok(vec![fm_log(tok, "CAP", "0x5", "0xcapt1")]));
+        rpc.block_ts.insert(5, Ok(Some(1700000000.0)));
+        rpc
+    };
+    // --dry: stdout contract + no DB writes.
+    {
+        let mut rpc = mk_rpc();
+        let mut db = MockDb::new();
+        let cap = run_backfill_cli_capture(
+            &args(&[
+                "--from-block",
+                "1",
+                "--to-block",
+                "10",
+                "--platforms",
+                "fourmeme",
+                "--dry",
+            ]),
+            &mut rpc,
+            &mut db,
+            &EnvConfig::new(),
+            &sleeper,
+            &clock,
+        );
+        assert_eq!(cap.exit_code, 0);
+        assert!(cap.error.is_none());
+        assert_eq!(cap.stdout_lines[0], "块区间 1→10（当前 head=77，dry=true，platforms=fourmeme）");
+        assert!(cap.stdout_lines.iter().any(|l| l.starts_with("fourmeme: {")));
+        assert!(cap.stdout_lines.iter().any(|l| l.starts_with("  + fourmeme 2023-11-14T22:13:20.000Z ")));
+        assert!(cap.stdout_lines.iter().any(|l| l == "[dry] 将补录 1 条，未写库"));
+        assert!(cap.stderr_lines.is_empty());
+        assert!(db.inserts.is_empty());
+    }
+    // Write failure -> exit 1, JS stack contract.
+    {
+        let mut rpc = mk_rpc();
+        let mut db = MockDb::new();
+        db.select_queue.push_back(Ok(vec![])); // dedupe lookup
+        db.insert_error = Some(richer_collector::sinks::DbError::new("write down"));
+        let cap = run_backfill_cli_capture(
+            &args(&[
+                "--from-block",
+                "1",
+                "--to-block",
+                "10",
+                "--platforms",
+                "fourmeme",
+            ]),
+            &mut rpc,
+            &mut db,
+            &EnvConfig::new(),
+            &sleeper,
+            &clock,
+        );
+        assert_eq!(cap.exit_code, 1);
+        assert_eq!(cap.error.as_deref(), Some("wss_events 写入失败: write down"));
+        let tail = cap.stderr_lines.last().cloned().unwrap_or_default();
+        assert!(tail.starts_with("FATAL Error: wss_events 写入失败: write down"));
+        assert!(tail.contains("scripts/backfill-token-creates.cjs:122:26"));
+    }
+    // Readback failure -> exit 1 with readback stack frame.
+    {
+        let mut rpc = mk_rpc();
+        let mut db = MockDb::new();
+        db.select_queue.push_back(Ok(vec![])); // dedupe lookup
+        db.select_queue
+            .push_back(Err(richer_collector::sinks::DbError::new("readback down")));
+        let cap = run_backfill_cli_capture(
+            &args(&[
+                "--from-block",
+                "1",
+                "--to-block",
+                "10",
+                "--platforms",
+                "fourmeme",
+            ]),
+            &mut rpc,
+            &mut db,
+            &EnvConfig::new(),
+            &sleeper,
+            &clock,
+        );
+        assert_eq!(cap.exit_code, 1);
+        assert_eq!(cap.error.as_deref(), Some("回读失败: readback down"));
+        let tail = cap.stderr_lines.last().cloned().unwrap_or_default();
+        assert!(tail.starts_with("FATAL Error: 回读失败: readback down"));
+        assert!(tail.contains("scripts/backfill-token-creates.cjs:130:26"));
+    }
+    // Argument parse failure -> exit 1 plain usage on stderr.
+    {
+        let mut rpc = MockRpc::new();
+        let mut db = MockDb::new();
+        let cap = run_backfill_cli_capture(
+            &args(&["--from-block", "x", "--to-block", "2"]),
+            &mut rpc,
+            &mut db,
+            &EnvConfig::new(),
+            &sleeper,
+            &clock,
+        );
+        assert_eq!(cap.exit_code, 1);
+        assert!(cap.stderr_lines[0].contains("--from-block/--to-block 非法"));
+        assert!(cap.stdout_lines.is_empty());
+    }
 }

@@ -4,10 +4,13 @@
 //! Behavior spec: `docs/rust-migration/specs/richer-collector/collector-core.md` r2.
 
 pub mod abi;
+pub mod adapters;
 pub mod cli;
 pub mod collector;
 pub mod config;
 pub mod event_decode;
+pub mod external_market;
+pub mod external_trailing_exit;
 pub mod quote_rate;
 pub mod router_events;
 pub mod sender_resolver;

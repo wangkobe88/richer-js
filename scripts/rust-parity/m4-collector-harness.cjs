@@ -2197,12 +2197,6 @@ OPS.quote_rate_stub = async (sb, op) => {
     return null;
 };
 
-OPS.stub_sleep_noop = async (sb, op) => {
-    const c = sb.currentCollector(op.target);
-    c.__origSleep = c._sleep;
-    c._sleep = async (ms) => { sb.extra.sleepCalls = sb.extra.sleepCalls || []; sb.extra.sleepCalls.push(ms); };
-    return null;
-};
 
 OPS.fa_stub = async (sb, op) => {
     const c = sb.currentCollector(op.target);
@@ -3035,7 +3029,6 @@ const OP_CATALOG = {
     'resolver_set_router': 'resolver.setRouterEventUser(txHash,user)。',
     'attach_wss_stub': '直接给 resolver.attachWss 注入脚本化 fn。',
     'quote_rate_stub': '直接设当前 collector._fetchQuoteRateFromRpc 返回 value/sequence 或抛错。',
-    'stub_sleep_noop': '把 collector._sleep 换成记录调用、零等待。',
     'fa_stub': '调整当前 collector 的假 FA 行为（outlierTokens/outlierSeq/priceAccepted/throwOnApply）。',
     'ring_bulk': '批量生成行并真实调用 collector._ringPush（可选先 _handleTokenCreate 播种；记录对象引用）。',
     'ring_push_one': '真实调用 _ringPush 单行（可乱序 block/log）。',
