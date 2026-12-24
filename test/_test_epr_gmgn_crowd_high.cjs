@@ -51,8 +51,8 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_GMGN_CROWD_HIGH_THRESHOLD, 75);
   assert.strictEqual(typeof FP.armEprGmgnCrowdHigh, 'function');
@@ -60,9 +60,9 @@ check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 75；臂函数�
 check('A2 注册位置：ACTIVATION_ONLY_ARM_CODES 倒数第三（后接两 band 臂）/ GATE_ARM_CODES 同 / 键值单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10)[0], ARM);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 108);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 110);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-10)[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
@@ -181,10 +181,11 @@ check('D1 armed allow + pruneInactiveArms：75/100 拒 reason=ARM；仅本臂门
   assert.strictEqual(missing.gates.find((g) => g.id === ARM).value, null);
 });
 check('D2 未激活类型（含 armed 但 allow 不含本臂）：80 不拦且不因 prune 出错；unknown/null 安全', () => {
-  // 非目标类型：按真实 policy（allow/add 均不含本臂）
+  // 非目标类型：按真实 policy（HHR 已有同源另一臂 hhr_gmgn_user_pct_high，只断言本臂不出现/不拦）
   for (const id of ['high_hold_retail', 'market_maker_regular_pit', 'normal']) {
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(pol(id)), trendFactors: { [KEY]: 100 }, pruneInactiveArms: true });
-    assert.strictEqual(r.pass, true, `${id} pass`);
+    if (id !== 'high_hold_retail') assert.strictEqual(r.pass, true, `${id} pass`);
+    assert.ok(!r.arms.includes(ARM), `${id} 不含本臂`);
     assert.ok(!r.gates.some((g) => g.id === ARM && g.blocked), `${id} 不拦`);
   }
   // armed allow 指定别臂：本臂未激活不拦、不出现
@@ -204,7 +205,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'participation'`).test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_gmgn_crowd_high:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=527'));
+  assert.ok(html.includes('experiment_signals.js?v=528'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
@@ -253,7 +254,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT326', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT327', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

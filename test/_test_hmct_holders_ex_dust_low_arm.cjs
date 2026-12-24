@@ -34,23 +34,25 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 21；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_HOLDERS_EX_DUST_LOW_MAX, 21);
   assert.strictEqual(typeof FP.armHmctHoldersExDustLow, 'function');
 });
 check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'hhr_price_vs_mean180_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][1], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'hhr_gmgn_user_pct_high');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][1], 'hhr_price_vs_mean180_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][2], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'hhr_price_vs_mean180_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'hhr_gmgn_user_pct_high');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'hhr_price_vs_mean180_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 110);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 108);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
 });
 check('A3 真值表：<=21 命中（含恰线 21/21.0/0）；>21 放过；null/缺键/NaN/Infinity/字符串 fail-open', () => {
   for (const v of [21, 21.0, 20.99, 15, 0]) {
@@ -71,15 +73,16 @@ check('A3 真值表：<=21 命中（含恰线 21/21.0/0）；>21 放过；null/�
 });
 check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category 形状正确', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 21 } });
-  assert.strictEqual(r.gates[0].id, 'hhr_price_vs_mean180_low');
-  assert.strictEqual(r.gates[1].id, ARM);
+  assert.strictEqual(r.gates[0].id, 'hhr_gmgn_user_pct_high');
+  assert.strictEqual(r.gates[1].id, 'hhr_price_vs_mean180_low');
+  assert.strictEqual(r.gates[2].id, ARM);
   const g = row(r, ARM);
   assert.strictEqual(g.label, '参与结构·剔尘真实持币人过少');
   assert.ok(String(g.value).includes('21'), g.value);
   assert.ok(g.line.includes('holdersExDust <= 21') && g.line.includes('fail-open'), g.line);
   assert.strictEqual(g.hit, true);
   assert.strictEqual(g.category, 'participation');
-  assert.strictEqual(r.gates.length, 110);
+  assert.strictEqual(r.gates.length, 111);
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
@@ -139,7 +142,7 @@ check('C1 前端镜像类别 participation；模板 ?v=525', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?hmct_holders_ex_dust_low:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=527'));
+  assert.ok(html.includes('experiment_signals.js?v=528'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -152,7 +155,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hmct_holders_ex_dust_low: 'participation'"));
   assert.ok(fp.includes('HMCT_HOLDERS_EX_DUST_LOW_MAX, armHmctHoldersExDustLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT326';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT327';"));
   assert.ok(rs.includes("'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_holders_ex_dust_low'/g) || []).length, 1, '注册表代码仅 HMCT policy 1 处');

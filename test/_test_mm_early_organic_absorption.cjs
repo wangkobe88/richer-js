@@ -73,8 +73,8 @@ const NEW_LEG = PACK.buyLegs.find((l) => l.pointType === ID);
 
 console.log('A. 注册表 / 版本 / policy');
 check('A1 PT326 / FP178 / SPT8；类型数 28；index 11：HMCT(10) → mm_early_organic_absorption(11) → regular(12)；无重复 id', () => {
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178', 'executor-brief：FP 保持 FP178（零新门臂）');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179', 'executor-brief：FP 保持 FP178（零新门臂）');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(R.POINT_TYPES.length, 28);
   const ids = R.POINT_TYPES.map((t) => t.id);
@@ -193,12 +193,12 @@ check('C1 getFactorKeys 收 secSinceOrganicShape；TRIGGER_CHEAP_KEYS 含；条�
 check('C2 源码锁：PT326 版本注释在源；FP 保持 FP178（零新门臂/零 gate code）', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT326';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT327';"));
   assert.ok(rsrc.includes('PT323=2026-12-23 Boss 裁定 S1 L=20 作为新增臂合入 main、先不激活'));
   assert.ok(!rsrc.includes('临时 A/B 包 trt 专用'), '旧 switch 临时包描述应清理');
   assert.strictEqual(typeof DEPLOY.buildOrganicAbsorptionAbDefinition, 'undefined', '旧 P24 替换 builder 应移除');
   assert.ok(rsrc.includes("PT322=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）"), '旧版本注记保留');
-  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP178';"), 'executor-brief：FP 保持 FP178（零新门臂）');
+  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP179';"), 'executor-brief：FP 保持 FP178（零新门臂）');
   assert.ok(fsrc.includes('FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）'), 'FP178 注记保留');
   // 零新门臂：门臂总数与字母序枚举未因本提案新增符号
   assert.ok(!fs.existsSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js.orig')));
