@@ -1,6 +1,7 @@
-# QA 独立验证报告：M5 `richer-engine` 抽象引擎核心切片（commit `63d6098d`）
+# QA 独立验证报告：M5 `richer-engine` 抽象引擎核心切片（首轮 `63d6098d` → 复验 2 `86701f3b`）
 
-- 验证对象：`63d6098d06395ce39233eb52571f8ea872d5e5d1` `feat(rust-engine): M5 abstract-engine core slice (traits/factor_adapter/gate0/status/hard-exit/premise/observation/ledger/pool/lock)`
+- 验证对象（首轮）：`63d6098d06395ce39233eb52571f8ea872d5e5d1` `feat(rust-engine): M5 abstract-engine core slice (traits/factor_adapter/gate0/status/hard-exit/premise/observation/ledger/pool/lock)`
+- 复验 2 对象：`86701f3b` `fix(rust-engine): M5 core slice QA B1-B7 (Gate0, orchestrator real kernel, material_id, js toFixed, ledger, entities, premise)`；`git archive 86701f3b` 隔离快照 `/tmp/richer-m5-qa2`（未触碰工作树/未改 analysis 未提交 wallet-scoring）；规格文件 `63d6098d→86701f3b` 未变化（sha256 仍 `fd138dc2…`）。首轮 §1–§7 记录保留；复验明细、残余项与更新后 PASS/FAIL 见 §8。
 - 验证方式：`git archive 63d6098d` 隔离快照到 `/tmp/richer-m5-qa`（未触碰工作树）；在快照内编译/跑测/静态扫描；以独立 Node 探针直调 JS 源码（`src/narrative/utils/{url-classifier,material-id-extractor}.mjs` 等）和在快照内临时 Rust 探针逐项对拍（临时探针已删除）
 - 规格基线：`docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md`（r5 + `075213c5` 同步后的提交内版本，sha256 `fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff`）。⚠ 任务描述中的 r5 sha `e69768ef…` 是 `cca75ddb` 时的 r5；`075213c5` 对该文件改了 5 行（主要是启动失败 `ExperimentFactory.updateStatus('failed')` 两次 Date / `{status,stopped_at}` 口径、RoundSummary/status 注释），本报告以提交内文件 `fd138dc2…` 为准。实现与更新后的启动失败口径一致。
 - 审阅范围：`rust/crates/richer-engine/**`（src 10033 行 + tests 14 个文件）、现有公开 API（`richer-core` / `richer-fa` / `richer-strategy` / `richer-analysis`）、与 `gates/qa-m2-m5-spec-reverify.md` / `qa-m5-traders-live-spec-review.md` 既定接口对齐；参考 `richer-backtest` 当前共享模块现状。
@@ -12,13 +13,15 @@
 
 | 范围 | 结论 | 说明 |
 |---|---|---|
-| 可编译/单测/静态纪律 | **PASS** | `cargo test -p richer-engine --offline` **96 passed / 0 failed**；`cargo check --workspace --offline`、`cargo test --workspace --offline` 均 **rc=0**（工作区 887 passed / 0 failed / 3 ignored）；生产 `src` 0 warning，测试目标 2 条警告；独立静态扫描无禁用项；O-15 依赖合规；纯逻辑零 DB/网络/墙钟（trait 注入） |
-| **本切片验收** | **FAIL（阻断）** | 6 组阻断发现：Gate0 共享语义与 spec/M2 不一致（顺序/短路/结构化字段/错误类型丢失 + M2 已有第二份实现）；`gate_orchestrator` 漏 `prebuilt` 且丢弃 `statusUpdate/faProjection`；`material_id` 多处 URL 正则/边界与 JS 逐位不符（已探针复现）；`hard_exit` 策略文案 `toFixed` 舍入与 NaN 不 parity；`ledger` 快照/事件/时间戳/价格表语义与 stub 化；`entities`/`RoundSummary` 缺失≠null、truthy、日期类型与形状偏差 |
-| 完整 M5 | **未完成（预期边界外，不构成本轮阻断）** | engine lifecycle / buy_path / sell_path / signals / fp_retry / scans / recover / manual / external / live / virtual / intervals / engine::{fourmeme,flap} / traders/ / support 其它文件 / M5-T9 fixtures 均未落盘（`lib.rs` 与 `abstract/mod.rs` 已注明）；但已落模块中 `premise` / `gate_orchestrator` / `ledger` 的冻结接口存在缩水，不能按「已冻结可被 M2 直接复用」签收 |
+| 可编译/单测/静态纪律（复验 2） | **PASS** | `cargo test -p richer-engine --offline` **131 passed / 0 failed / 0 ignored**（`86701f3b`；首轮 96 passed）；`cargo check --workspace --offline` rc=0（仅既有 `richer-config` 未用 `richer-core` manifest 警告；`richer-engine` 0 warning）；`cargo test --workspace --offline` rc=0 **970 passed / 0 failed / 3 ignored**；测试目标 0 warning；独立静态扫描生产 `src` 无禁用项（仅注释提及 Date.now）；O-15 依赖合规；纯逻辑零 DB/网络/墙钟（trait 注入） |
+| **本切片验收** | **PASS（复验 2；首轮 63d6098d 为 FAIL）** | B1–B7 原阻断项在 `86701f3b` 全部闭合（逐项证据/独立 JS oracle 见 §8）：Gate0 顺序/聚合/E8/结构化错误/去兜底；orchestrator prebuilt/错误传播/GateLayerEffects/真实 M3 kernel+services 集成；material_id 109/109 对拍 JS；JS `toFixed` 1324/1324 对拍 Node；ledger 双快照/事件/lastUpdated/tracker/Calculator/Manager 全量；entities undefined/Null/日期/RangeError/RoundSummary 形状；premise 冻结编排/Evaluator/LegIds 复用。仍存在 **非阻断残余**（Calculator 未排序输入、Tracker 键序/0 配置、TradeSignal/Trade toJSON 小形状、RoundSummary 日志子集、premise 清除并发边角、material_id 根路径、owner 协调登记）见 §8.4，均不阻断本 core slice 验收 |
+| 完整 M5 | **未完成（预期边界外，不构成本轮阻断）** | 与首轮一致：engine lifecycle / buy_path / sell_path / signals / fp_retry / scans / recover / manual / external / live / virtual / intervals / engine::{fourmeme,flap} / traders/ / support 其它文件 / M5-T9 fixtures 仍未落盘（`86701f3b` 工作树另有其它切片未提交，不计入本快照）；冻结接口（abstract 六路径/ledger/token_pool/entities 等）已基本按 parity 补齐，owner 协调项（M2 重复实现回收、`richer-strategy` evaluator、FA 常量导出）仍须后续登记/收口（§8.4–§8.5） |
 
 ---
 
 ## 1. 独立验证记录
+
+> 注：§1–§7 为首轮 `63d6098d` 的原始记录（含当时阻断项 B1–B7 与首轮 96 tests 数字）；`86701f3b` 复验结果见 §8。
 
 ### 1.1 命令与结果（均在 `/tmp/richer-m5-qa` 快照）
 
@@ -328,3 +331,85 @@
 - 临时探针：`/tmp/richer-m5-qa/rust/crates/richer-engine/tests/qa_probe_tmp.rs`（运行后已删除，快照恢复原状；工作树未被修改，仅新增本报告文件）
 - JS 探针：`node --input-type=module` 直调 `src/narrative/utils/material-id-extractor.mjs` / `url-classifier.mjs`；`node -e` 对 `toFixed` 与 `String(number)` 行为取样
 - 未 commit；未改代码/spec/fixtures；未删除任何实验/数据。
+
+---
+
+## 8. 复验 2（`86701f3b`）：B1–B7 闭合复验与独立对拍
+
+- 复验对象：`86701f3b`（`fix(rust-engine): M5 core slice QA B1-B7 (Gate0, orchestrator real kernel, material_id, js toFixed, ledger, entities, premise)`）；当前 HEAD `1f89ae8a` 之后另含 M6 W1 修复 `d1be4c06` 与 M3 QA 文档提交，但不影响本快照；快照：`rm -rf /tmp/richer-m5-qa2 && mkdir -p /tmp/richer-m5-qa2 && git archive 86701f3b | tar -x -C /tmp/richer-m5-qa2`；未触碰工作树（analysis 的未提交 wallet-scoring 与 `richer-engine` 的未跟踪 `abstract/live*`/`traders/` 均未碰）。
+- 规格：`git diff 63d6098d 86701f3b -- docs/rust-migration/specs` 为空（规格仍 sha256 `fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff`）。
+- 验证命令（均在 `/tmp/richer-m5-qa2/rust`，`source "$HOME/.cargo/env"`，`CARGO_BUILD_JOBS=2`）：
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -p richer-engine --offline` | rc=0；**131 passed / 0 failed / 0 ignored**（首轮 96；新增/扩展至 131）；日志 `/tmp/m5-qa2-engine-clean.log`；**0 warning** |
+| `cargo check --workspace --offline` | rc=0；`richer-engine` 0 warning；仅既有 `richer-config` manifest 警告：`unused dependency richer-core` |
+| `cargo test --workspace --offline` | rc=0；**970 passed / 0 failed / 3 ignored**（首轮 887/0/3）；日志 `/tmp/m5-qa2-ws-test.log`；`richer-engine` 0 warning |
+| `m5_static_guard::production_src_has_no_forbidden_patterns` | 通过（含在 131 内） |
+| 独立静态扫描（`grep -rnE` 生产 `src/`） | 未命中代码级 `.unwrap()`/`.expect(`/`panic!`/`unreachable!`/`todo!`/`unimplemented!`/`SystemTime`/`Date.now`/`.round()`/`unsafe`；`Date.now` 仅出现在注释/文档说明；无 reqwest/tokio/hyper/supabase/std::net/chrono 引用 |
+| 依赖 | `richer-engine/Cargo.toml` 仍仅 `richer-core`/`richer-strategy`/`richer-fa`/`richer-analysis` path deps + `serde`/`serde_json`(preserve_order)/`indexmap`；未新增外部包/异步/网络/加密；方向未依赖 `richer-backtest` |
+
+### 8.1 独立 JS oracle / Rust 探针（不依赖研发测试断言）
+
+在 `/tmp/richer-m5-qa2` 临时加入 `tests/qa_probe2.rs`（7 个探针测试）与 `tests/qa_probe3.rs`（残余反例），运行后均已删除，快照未回写任何源码；JS 侧以 Node 23 直调仓库源码/`PortfolioCalculator`/`PortfolioTracker` 同源逻辑。
+
+| 探针 | 独立结果 |
+|---|---|
+| `material_id`（Node 直调 `src/narrative/utils/material-id-extractor.mjs`，109 条 URL：原 14 反例 + 95 补充边界（共 109）） | **109/109 与 JS 逐位一致（0 mismatch）**：watch `&`/`?`、`vveib*`、douyin 跨段、tiktok 前缀、BV/weibo/xhs 无 `-`、`.`.`..` 归一、NBSP/FF/VT/2028/3000/FEFF 截断、instagram 两域名最左、大小写敏感、B23、`weibo.com/u/123→wb:user:123`、`douyin.com/user/abc→dy:user:abc`、尾标点、IPFS/黑名单、twitter/bs 等均一致 |
+| `js_to_fixed`（Node `Number.prototype.toFixed` 1,324 组：2.25/0.125/1.005/3.15/2.5/-2.5/-0.4/1e-7/-0/9.995/… + 300 伪随机 double × digits 0..3 + NaN/±Inf） | **1,324/1,324 一致（0 mismatch）**：`2.25→"2.3"`、`0.125→"0.13"`、`1.005→"1.00"`、`-0.4→"-0"`、`NaN/Infinity/-Infinity` 正确；`hard_exit` 实测 `成交后 2.3s 累计外部买 0.010B`、`砸0.13B/跌15.3%/承接13%`、NaN 累计→`0.000B`；`token_pool::fixed1` 委托同一 helper |
+| entities | Experiment：`from_js` 缺失 tradingMode/description/stoppedAt → JSON 省略、stats 0/false/""→null、ISO 日期、invalid date `to_database_format`→`RangeError`、fromDatabaseFormat `created_at:null`→epoch0/`updated_at` fallback→created_at、`started_at` null→clock；Trade：`success:1`/`isVirtualTrade:null` 原样、metadata 数组保留、inputAmount 0→null、缺失键省略、DB created_at null→epoch0、executed_at invalid→RangeError、`to_json` aliases/dates；TradeSignal：`executed:1` 原样、非字符串 signalType 无 action→TypeError、`mark_as_executed(Some(null))` 不写 tradeResult、`trade:0→null`、created_at null→epoch0、invalid→RangeError；RoundSummary：初始 roundData 六键序/`getRoundData` 键序/token 13 键序/默认值均与 JS 对齐——**全部通过**（另有 §8.4 的 toJSON 残余） |
+| ledger / PortfolioManager | create → `[snapshot_created, portfolio_created]`；buy(10@2, fee 0.01, cash 100) → 新增 **2** 快照（总数 3）、`totalValue="99.8"`、`cashBalance="79.8"`、`lastUpdated=2000`、事件序 `[snapshot_created, portfolio_created, snapshot_created, value_changed, tradeExecuted, snapshot_created]`；portfolio keys 与 JS 一致（含 trades/status）；tracker 快照 11 键、`positions` 数组、priceData=0 不覆盖、backtestTime=555/historicalTime=777/0 falsy→clock、metadata version/createdAt；Calculator/Tracker/IPortfolio 方法面存在且主值正确——**主路径通过**（另有 §8.4 残余） |
+| premise | `premise_confirm_gate` pass→confirmed+release、fail→failed+due+release、error→error+不置 failed+release；策略 policy `stripConfirmGateSkipArms` 去 `mm_tail_quiet` 留 `other`；确认腿策略按引擎策略序取 `buy_1_2`；anchorMs/strategyName/signalCreatedAt 入参；fallback `point_type_info` 形状；`premise_arm_at_fill` 设/清；`premise_observe` Holds/checking 防重入/checking false→None/直接确认/超时严格 `>`；`premise_leg_yields` 确认腿 fired 才让位——**通过** |
+| orchestrator 真实 kernel | 用真实 `FactorChecksGateKernel` 经 `evaluate_gate_layer`（脚本服务）：调用序 `["prepare","fp","bp"]`、FP opts keys 首位 `prebuilt`、meta keys `[factorCheck,tpaGate,actFrontGate,cheatCheck,buyPoint,gateLayer]`；现有 `b2_real_analysis_gate_services_prepare_and_bp_integration` 用真实 `BuyPointCheckService`/`CheatCheckService`+fixture 跑通 prepare/FP/BP；20 个 orchestrator 测试全通过（含 status/projection/effects 顺序、TPA absent、FP error 传播、createdAtMs truthy） |
+| Gate0 | 18 个 `m5_gate0` 测试全通过；代码复核：E3/E4 逐腿 7 字段固定序、E5 双命中不短路、E8 段主序（fourmemeWs/flapWs）→ 根 last、structured violations `to_json` 与 M2 键序一致、`assert_startup_gate0` 无 `unwrap_or(PureCondition)`、`into_strategy_error` 保留 code/violations（`PackResolveError`）、E2 复用 M3 helper |
+| 其余回归 | `m5_premise` 8、`m5_entities_ledger` 18、`m5_gate_orchestrator` 20、`m5_gate0` 18、`m5_material_id` 含 `b3_qa_counterexamples` 31 断言、`m5_static_guard` 等全部通过；`cargo test` 无测试警告 |
+
+### 8.2 B1–B7 闭合矩阵
+
+| 编号 | 首轮阻断摘要 | 复验 2 结论 | 关键证据 |
+|---|---|---|---|
+| B1 Gate0 | E3/E4 字段主序、E5 短路、E8 根/段序、结构化字段丢失、`unwrap_or(PureCondition)` 兜底、M2/M3 不一致 | **闭合** | `strategy_pack.rs` 重写 + `m5_gate0` 18 tests（含 `b1_*`）；`PackResolveError`/`Gate0Error` 结构化；与 M2 `gate0.rs` 语义逐项对齐；独立 code review 未见反例 |
+| B2 orchestrator | 缺 `prebuilt`；`statusUpdate/faProjection` 不可达；无真实内核；`createdAtMs` 0/truthy；TPA absent | **闭合** | `gate_orchestrator.rs` 新增 `GateLayerEffects`/outcome 字段、FP prebuilt first、`FactorChecksGateKernel`/`FactorChecksPreBuyJudge`/`AnalysisGateServices`；`m5_gate_orchestrator` 20 tests；独立真实 kernel 探针调用序/opts/meta keys 通过；真实 services fixture 集成测试通过 |
+| B3 material_id | 14 类 URL 边界与 JS 不一致 | **闭合** | 独立 Node oracle **109/109** 一致（含原 14 项全部 + 额外 95 项）；`m5_material_id` 增加 31 断言 |
+| B4 toFixed / hard_exit / token_pool | `{:.1}` 偶舍入与 JS toFixed 不符、NaN 兜底缺失、常量镜像 | **闭合** | 新 `js_format::js_to_fixed` 与 Node **1,324/1,324** 一致；`hard_exit`/`token_pool` 复用；`no_buy` NaN/2.25s 与 `slam` 0.125 探针通过；SLAM age / RT wave window 已引用 `richer-fa` 常量 |
+| B5 ledger | 1 快照/丢事件/lastUpdated 不更新/时间戳忽略 backtestTime/priceData 0 覆盖/Calculator·Tracker·IPortfolio 缩水/clamp | **闭合（主路径）；3 个非阻断残余** | 探针复现 3 快照、事件序、lastUpdated、portfolio keys、snapshot 11 键/priceData 0 不覆盖/backtestTime/historicalTime；Manager 30+ 方法、Calculator/Tracker 全量面、`clamp_sell_to_held_load_holdings` 已落；残余见 §8.4 R1–R3 |
+| B6 entities / RoundSummary | 缺失≠null、truthy、Date/Invalid Date、toJSON/validate、RoundSummary 形状 | **闭合（原反例全消）；2 个 toJSON 小残余** | 探针覆盖 undefined/Null/stats/RangeError/null created_at/markAsExecuted/RoundSummary 初始六键与 token 键序；残余见 §8.4 R4–R5 |
+| B7 premise / owner | 冻结接口缺口、重复类型、FA 常量双份、owner 协调 | **闭合（接口/编排/去重）；owner 协调待收口** | `premise.rs` 落 `premise_arm_at_fill`/`premise_observe`/`premise_confirm_gate`/`premise_scan_exit`/`revert_premise_round`/`premise_throttle_unanchor`/`PremiseEvaluator`/`PremiseState`；`PremiseLegRuntime = PremiseLegIds` 去重；`m5_premise` 8 tests；残余 owner 项见 §8.4 R9 |
+
+### 8.3 未做/owner 协调事项是否仅非阻断边界
+
+| 事项 | 现状 | 判定 |
+|---|---|---|
+| T2–T9 其余模块（lifecycle/buy_path/sell_path/signals/fp_retry/scans/recover/manual/external/live/virtual/traders/support 其它/T9 fixtures） | 仍未落盘（`lib.rs` 注明 later slices；未跟踪 `abstract/live*`/`traders/` 是其它并行切片工作，不在本快照） | **属既定后续切片边界，不阻断本 core slice**；本轮仅验已分切片 |
+| `richer-backtest` 内 M2 `gate0.rs`/`config.rs`/`pure.rs` 第二份实现 | 仍在，语义现与 M5 对齐（本提交未动 M2）；`strategy_pack.rs` 注释写明过渡待 M2→engine 单一 owner | **非阻断边界**；但需 PM/Lead 登记迁移窗口/共享 `eng-gate0-*` 对拍，避免后续再漂移 |
+| `richer-strategy` 缺 `createPremiseEvaluator`（owner） | engine `PremiseEvaluator` 已实现并注释登记 owner 协调；`richer-strategy` 仅 `PremiseLegIds` | **非阻断边界**（接口/行为已可用）；需补 M3 owner 出口或 divergence 登记，防 buy_path 另写一份 |
+| `hard_exit` FA 常量镜像 | SLAM age/RT window 已引用 FA；`FIRST_BLOCK_BUYER_EXIT_DOWNTREND`/`MM_NO_BUY_EXIT_*`/`SLAM_NO_COVER_TYPES`/`POST_FILL_WASH_*`/`POST_FILL_RT_WAVE_MIN_COUNT·MAX_PROFIT_PCT` 仍字面镜像，代码 NOTE 已登记 | **非阻断边界**；待 M1/FA 导出后改引用（当前值经测试锁定） |
+| `material_id.rs` 位于 crate 根（§15.1 扩展路径为 abstract/engine/traders/support） | 仍在 `src/material_id.rs`（`lib.rs` `pub mod material_id`） | **非阻断路径偏差**；行为已验证，建议移入 `support::material_id` 或补冻结树（T8） |
+| `AnalysisGateServices` TPA 真实接线 | adapter 已包 `Option<TpaGateService>` + `has_tpa_service` + `evaluate_memory` + `FaStateView::from_jsval`；但 preload/ingest 接口未从 `GateServices` 暴露，真实 TPA service 未在 orchestration 集成测试中跑（仅 fake TPA/absent + landed TPA 单测） | **非阻断边界（T3 接线）**；engine 需在信号前注入 `set_wallet_ticks_index`/`ingest_tick` 等，T3 必须补真实 TPA 集成测试 |
+| `GateServices::prepare_gate_layer` opts 不带 `pullTicks` | 依赖服务实例构造期绑定（代码注释说明；与 landed `BuyPointCheckService` 一致） | **非阻断接口适配说明**；需在冻结接口/绑定文档注明 |
+| `lib.rs` 顶部描述仍称 `support/` 未落盘 | 部分过期（`support::observation` 已落） | **非阻断文档小项** |
+
+**结论：上述未做/owner 协调项均为非阻断边界（不改变「本切片已验收」结论）**；但 M2 重复实现回收、`createPremiseEvaluator` owner 出口、FA 常量导出、material_id 路径与 T3 TPA 接线必须进入后续任务/登记，否则会造成双实现与漂移。
+
+### 8.4 复验 2 新发现的非阻断残余（建议后续修，不影响本轮 PASS）
+
+| 编号 | 位置 | 最小反例（期望 JS / 实际 Rust） | 影响评估 |
+|---|---|---|---|
+| R1 | `ledger/calculator.rs::calculate_performance_metrics` | JS 把 `snapshots.sort` 后用于 timeframe/daily/maxDrawdown；Rust 只用 `sorted` 取首尾，仍把**原输入**传给 `calculate_timeframe_change/daily_returns/max_drawdown`。输入 `[ {ts:now-1000,totalValue:200}, {ts:now-10d,totalValue:100} ]`，`now=10d`：JS `dailyReturn="100", weeklyReturn="100", maxDrawdown="0"`；Rust `daily="0", weekly="0", maxDrawdown="50"`（`qa_probe3` 实测） | 真实 PM/Tracker 快照按时间递增时无影响；直接调用 Calculator 且输入未排序时偏差；一行改为传 `sorted` 可闭合 |
+| R2 | `ledger/tracker.rs::calculate_performance` | JS 返回键序 `…, sharpeRatio, volatility, winRate, profitFactor`（<2 与 ≥2 两分支同）；Rust 两分支均 `…, volatility, profitFactor, winRate`（`qa_probe2` 实测 SNAP performance keys） | JSON 键序与 JS 不一致（值相同）；若 `eng-pool-pm-*` 锁 tracker 快照键序会失败；建议按 JS 调序 |
+| R3 | `ledger/tracker.rs::with_config` | JS 构造 `...config` 最后展开：显式 `maxSnapshots:0` 生效（push 后 `1>0` → 立即 shift，保留 0）；Rust `filter(|v| js_truthy(v))` 忽略 0 → 保持 1000（`qa_probe3`：`maxSnapshots:0` 创建后 `snapshot_count=1`） | 极端配置；建议对 `maxSnapshots`/`snapshotInterval` 用 `!== undefined/own` 语义而非 truthy |
+| R4 | `entities/trade_signal.rs::to_json` | JS `toJSON` 末尾同时有 `created_at` 与 `timestamp`（同 Date）；Rust 有 `created_at` 无 `timestamp`（`qa_probe3` keys 实测） | API 展示/兼容键缺失；引擎写库走 `to_database_format` 不受影响；建议补 `timestamp` |
+| R5 | `entities/trade.rs::to_json` | JS 键序 `trade_direction, trade_status, status, direction, …`；Rust `trade_direction, direction, trade_status, status, …`（`qa_probe3` keys 实测） | 仅键序差异；建议对齐 |
+| R6 | `entities/round_summary.rs::format_for_log` | JS `_formatForLog` 输出空行/= 线/统计/每个 token 指标/组合摘要等完整行；Rust 只返回 2–4 行摘要（`["轮次 #1 摘要","   时间: …","   监控代币: 0个"]`） | 当前引擎仅构造不写字段，观察/日志用；非语义；建议标注“摘要子集”或补全 |
+| R7 | `abstract/premise.rs::premise_confirm_gate` | JS 在 evaluate 抛异常时先走 catch 返回 `'error'`（即使评估期间 premise 被清）；Rust 先判 `still_present`，若评估期间被清且 `Err` 返回 `None`（静态代码路径） | 极窄竞态（同一帧仓位被平 + 门评估异常）；两者都未确认；建议将 `Err` 优先于 `still_present` 以逐字对齐 |
+| R8 | `abstract/gate_orchestrator.rs` | `context.signalId` Rust `None → Null`（JS 对象键值为 undefined）；`statusUpdate` 在 `signalId=None` 时仍触发 `effects.update_signal_status_failed(None, …)`（JS `if (dec.statusUpdate) await _updateSignalStatus(null,...)` 在真实实现会被代理屏蔽/走 DB 空 id 路径） | premise confirm gate 用 proxy/noop 遮罩时等价；非 premise 路径 signalId 正常非空；建议在接口约定明确 None 行为 |
+| R9 | owner 协调登记 | 代码内 NOTE 已写，但 `docs/rust-migration/{ledger,divergence}.json` 未见 `createPremiseEvaluator`/hard_exit 常量/M2 gate0 迁移条目（本次 grep 未命中） | 非阻断；建议 PM 登记防忘 |
+| R10 | 首轮非阻断未全修 | `status.rs` parse_signal_indices 溢出/数组 additionalMetadata、`token_pool.rs` parseFloat("Infinity")、latency 仍简化（无 noteTick/finish 全字段/上限）、`experiment.rs` 末尾 `#[allow(dead_code)]` helper、`lib.rs` 注释（observation 已落） | 均低风险；测试 0 warning；建议随后续切片清理 |
+
+> 说明：R1–R10 不改变 B1–B7 原阻断项的闭合判定；B1–B7 的具体原始反例（Gate0 顺序/兜底、FP prebuilt、status/fa 交付、material_id 14 项、toFixed 尾差、ledger 双快照/时间戳/priceData、entities undefined/date/stats/RoundSummary、premise 冻结接口）均已在 `86701f3b` 以独立探针复验消除。
+
+### 8.5 更新后的 PASS/FAIL
+
+- **本切片验收：PASS（复验 2，`86701f3b`）**。B1–B7 原阻断项全部闭合，131/131 引擎测试、970/970 workspace 测试通过，生产 src 0 warning/静态纪律合规，独立 JS oracle（material_id 109、toFixed 1324）0 差异，真实 kernel/services 集成与 premise/ledger/entities 探针通过。
+- **完整 M5：未完成**（预期边界：M5-T2..T9/traders/support 其它/fixtures/DB adapter 未落；本轮不要求）。已落共享模块接口可进入后续切片消费，但 §8.3 owner 协调项与 §8.4 非阻断残余应登记并在 T3/T6/T8 收口。
+- **本轮操作**：仅修改本报告；未改代码/spec/fixtures；未 commit；临时探针 `/tmp/richer-m5-qa2/.../qa_probe2.rs`、`qa_probe3.rs` 已删除；未删除任何实验/数据。
