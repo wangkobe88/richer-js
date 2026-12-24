@@ -80,6 +80,27 @@
    "commit": "baseline 093732b3",
    "summary": "仅实现 observed 支持集（ISO-8601 Z/±hh:mm/无 TZ=UTC、数字 ms TimeClip、null→0、bool→0/1、undefined→NaN、非法/纯数字串→NaN）；V8 legacy 非 ISO 文法不支持",
    "status": "accepted-lead (spec §15)"
+  },
+  {
+   "id": "DIV-M2-001",
+   "module": "richer-backtest/js_json & gzip & cache decode",
+   "commit": "baseline 093732b3",
+   "summary": "孤立代理项（lone surrogate）在 JS 字符串保留并 JSON.stringify 为 \\\\ud800；Rust UTF-8 字符串不可表示，采用 U+FFFD 有损替换（与 DIV-M3-002 同原则；正常缓存/DB 数据不含孤立代理项）",
+   "status": "accepted-lead (2026-12-24 M2 first-batch QA B2)"
+  },
+  {
+   "id": "DIV-M2-002",
+   "module": "richer-backtest/stats get_trades pagination",
+   "commit": "baseline 093732b3",
+   "summary": "JS 现行 getTrades 仅 order created_at 无 id tie；Rust 严格对拍默认固定 (created_at ASC, id ASC)（同刻跨页更确定）；JS 现行形状保留为已登记 divergence",
+   "status": "accepted-lead (2026-12-24 M2 first-batch QA B5)"
+  },
+  {
+   "id": "DIV-M2-003",
+   "module": "richer-cli round-pnl signals query",
+   "commit": "baseline 093732b3",
+   "summary": "JS tmp-round-pnl signals 查询未选 id 致 fetchAll 翻页依赖 data[last].id（>=1000 行死循环）；Rust 补选 id 并固定确定序分页",
+   "status": "accepted-lead (2026-12-24 M2 ST-OQ-9)"
   }
  ]
 }
