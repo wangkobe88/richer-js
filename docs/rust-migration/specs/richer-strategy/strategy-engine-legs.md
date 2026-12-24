@@ -1,7 +1,7 @@
 # richer-strategy · StrategyEngine 加载 / 校验 / 腿组装语义规格（M1-T2）
 
-> 状态：spec 完稿，待 QA 预审 / rust-dev 实现
-> 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`）
+> 状态：spec 修订版（已按 QA 预审报告 `docs/rust-migration/gates/qa-m1-spec-review-T2.md` 修正 8 项 blocking + 17 项非阻断事实/精度缺口 + 24 项 OPEN-QUESTION 写入 Lead 裁定；见文末修订记录），待 QA 复审 / rust-dev 实现
+> 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`）；修订时 HEAD `86558866`，本 spec 涉及的 JS/测试/脚本相对基线 diff 为空
 > JS 源：`src/strategies/StrategyEngine.js`（891 行，单文件；依赖 `./ConditionEvaluator`，按需 lazy require `sell-point-type-router` / `sell-gate-layer`）
 > 目标 crate：`richer-strategy`
 > 台账条目：`docs/rust-migration/ledger.json` → `modules[id="strategy.engine-legs"]`
@@ -61,7 +61,7 @@
 | `src/market-analysis/sell-point-type-router.js` → `SELL_POINT_TYPES` | `normalizeSellDebounceByType` 合法类型 id 来源（SPT8 共 7 个 id，含 `normal`） | `richer-analysis`（注册表；本模块接受注入的 id 列表或版本化常量） |
 | `src/trading-engine/core/sell-gate-layer.js` → `SELL_PASS_GATE_IDS` | `normalizeSellKind` detection `passGate` 白名单：`['weak_zhuang']` | `richer-strategy` / `richer-core`（常量注入） |
 | `src/trading-engine/core/sell-debounce.js` | 装载后消费 `strategy.bypassDebounce/sellDebounce/sellDebounceByType` | `richer-core`（T3 §5） |
-| `src/web/services/StrategyLibraryService.js` → `validateLegs` / `validatePack` / `validateBurstCooldownSection` / `validateExperimentPointTypes` | 策略包入库/校验同源防线的纯函数（共享本模块归一化函数） | 纯校验可落 `richer-strategy`（web service 归 M6）；本 spec 列全规则（§2.5） |
+| `src/web/services/StrategyLibraryService.js` → `validateLegs` / `validatePack` / `validateBurstCooldownSection` / `validateExperimentPointTypes` | 策略包入库/校验同源防线的纯函数（共享本模块归一化函数） | 纯校验可落 `richer-strategy`（web service 归 M6）；本 spec 列全规则（§2.5.1 / §2.5.2 / §2.5.4） |
 | `src/market-analysis/module-registry.js` | 策略包 `modules` 版本键注册表（5 模块） | `richer-analysis` |
 | `src/market-analysis/point-type-router.js` | `POINT_TYPES` / `resolvePointTypeOverride` / `resolvePointTypeCardQuota` / `effectivePointTypeActive` / `assertLegPointTypeBindings` / `assertPointTypesValid` | `richer-analysis`（本 spec 列数据契约与启动防线） |
 | `src/market-analysis/sell-point-type-router.js` | `resolveSellPointTypeOverride` / `resolveSellPointTypePolicyOverride` / `effectiveSellPointTypeActive` | `richer-analysis`（`_resolveStrategyPack` 调用） |
@@ -89,11 +89,17 @@
 | `test/_test_signal_gate_trigger_cooldown.cjs` | §1.5.5（`triggerCooldownSec` 缺省 3、值域） |
 | `test/_test_fp_retry_gate.cjs` | §1.5.5（`fpRetry` 缺省 0、值域 [0,10]） |
 | `test/_test_gmgn_check_layer.cjs` | §2.1（gmgn 第四键集校验、不传跳过）、§2.2 |
-| `test/_test_narrative_trigger_condition.cjs` | §2.3.3（narrativeTrigger/Call 互斥、trigger 字段未知因子校验、透传）；该测试在 test-matrix 标 `excluded-candidate` |
+| `test/_test_narrative_trigger_condition.cjs` | §2.3.3（narrativeTrigger/Call 互斥、trigger 字段未知因子校验、透传）；该测试在 test-matrix 标 `excluded-candidate`。**基线 `093732b3` 该文件 46 过 / 1 错：H5 引擎源码挂点序锁过期（与本 spec 无关）；H1/H2/H3 全过**，本 spec 仅引用 H1/H2/H3 |
+| `test/_test_narrative_signal_gate.cjs` | §2.3.5（signalGate 与叙事字段互斥、narrativeTrigger/Call 与 signalGate 优先级） |
 | `test/_test_clone_experiment.cjs` | §4.4（克隆：applyPackReference / applyPointTypes / applySellPointTypes / applySellPointTypePolicy） |
 | `test/_test_signals_leg_lookup.cjs` | §4.4.3（位置 id、packLegId、strategyResolved.legs 快照、版本漂移） |
 | `test/_test_backtest_trigger_factor_subset.cjs` | §3.3（mayTrigger 共用资格过滤）、§3.1（collectFactorKeys） |
 | `test/_test_since_entry_factors.cjs` / `_test_entry_market_cap.cjs` | §3.4（evaluateCondition 语义） |
+| `test/_test_point_types_picker.cjs` | §2.5.4（validateExperimentPointTypes：E1 合法覆盖过、E2 包未启用 pointType 一条错、E3 脏形状全拒、E4 脏形状 ∧ 无模块两条错并列；另 D10 服务端创建路由单点校验源码锁）；基线 41/41 通过 |
+| `test/_test_point_type_router.cjs` | §4.4.4（resolvePointTypeOverride / resolvePointTypeCardQuota / effectivePointTypeActive / assertLegPointTypeBindings 28 vs 29 消息）；基线 90/90 通过 |
+| `test/_test_sell_point_type_router.cjs` | §4.4.4（resolveSellPointTypeOverride / resolveSellPointTypePolicyOverride / validatePolicyDims / effectiveSellPointTypeActive）；基线 107/107 通过 |
+| `test/_test_point_type_card_quota.cjs` | §4.4.4（cardQuota 形状/空/未知类型/(0,1] 值域四条消息）；基线 18/18 通过 |
+| `test/_test_entry_premise.cjs` | §2.5.3 步骤 9（resolveEnginePremise/resolvePremiseLegIds；无 pointTypeModuleOn 不解析） |
 
 ### 0.4 明确不在本模块范围
 
@@ -148,7 +154,7 @@ loadStrategies(strategyConfigs, availableFactorIds = null, preBuyAvailableFactor
 | `narrativeTriggerCondition` | A/B | string | 假值 → null | 非空字符串走 FA 校验；与 narrativeCall 互斥 |
 | `signalGate` | A/B | plain object 或 null | null/undefined → null；非对象/数组 → error | `normalizeSignalGate`（§1.5.5）；仅买腿；与七个旧门字段互斥 |
 | `pointType` | B | string（注册表非 normal id） | undefined/null → 不绑定 | **仅** `validateLegs` / `assertLegPointTypeBindings` / `_buildStrategyConfig` 消费；**`loadStrategies` 不看也不写入 strategy 对象**（§6 Q2） |
-| `bypassDebounce` | A/C | `=== true` 才算旁路 | 非 true（含 `'true'`/1）视为未旁路 | 卖腿二选一之一；买腿恒得 strategy=false（买腿携带 true 不报错但被忽略，§1.5.3） |
+| `bypassDebounce` | A/C | `=== true` 才算旁路 | 非 true（含 `'true'`/1）视为未旁路 | 卖腿二选一之一；买腿恒得 strategy=false（买腿携带 true 不报错但被忽略，§1.5.4） |
 | `sellDebounce` | A/C | plain object `{debounceMs,minTicks,maxWaitMs,byType?}` | null/undefined/`{}` → 段归一=null | 卖腿：确认窗必配齐全；买腿：`sellDebounce` 非空 → throw，`{}`/null 静默通过 |
 | `sellDebounceByType` | —（仅**输出**） | `{类型id: 三键}` | — | 输入只认 `sellDebounce.byType`；装载产物挂 `strategy.sellDebounceByType` |
 | `sellKind` | A/B | `'proactive'\|'detection'` | null/`''`/`'proactive'` → proactive；其它 → 非法值 | 仅卖腿可携带（非 null/非 `''`）；检测腿必须配 `passGate` |
@@ -211,7 +217,7 @@ loadStrategies(strategyConfigs, availableFactorIds = null, preBuyAvailableFactor
   - 非卖腿无 sellKind/passGate → 仍写 `sellKind:'proactive'`, `passGate:null`。
   - 非买腿 `buyPhase` 缺失/空串 → null；`buyPhase:null` 不拒绝（校验条件 `!= null`）。
   - `narrativeCallCondition:5`（非字符串 truthy）→ 不触发 FA 校验（校验只处理 `typeof === 'string'`），互斥判定用 `String(5||'')` 非空；若无 trigger 则接受并原样存 5（§6 Q5）。
-- **排序**：所有策略（买+卖同数组）按 `priority` 升序稳定排序；排序后 `getAllStrategies()` 顺序即评估顺序；同优先级保持输入数组相对顺序（live 组装先全部买腿再全部卖腿 → 同 priority 买腿在卖腿前，除非经 `actionFilter` 分离）。单测 `_test_sell_debounce_leg_config` F24b 锁定 40 条卖腿排序后的 id 顺序（§5.1）。
+- **排序**：所有策略（买+卖同数组）按 JS comparator `(a,b) => a.priority - b.priority` 排序；**数值/可转数值的 priority** 升序且稳定（同优先级保持输入数组相对顺序；live 组装先全部买腿再全部卖腿 → 同 priority 买腿在卖腿前，除非经 `actionFilter` 分离）。**混合类型/NaN 输入不是总序键排序**——精确语义见 §4.1（B-T2-3 修正）。单测 `_test_sell_debounce_leg_config` F24b 锁定 40 条卖腿排序后的 id 顺序（§5.1）。
 
 ### 1.4 内部状态与缓存
 
@@ -260,7 +266,7 @@ return null
   - `byType`：调用 `normalizeSellDebounceByType(raw.byType)`；error 非空 → 原样返回该 error；normalized 非空 → 写入 `out.byType`；normalized null → 不写键。
   - 其它键：不在 `{minTicks:[0,1000,true], debounceMs:[0,600000,false], maxWaitMs:[0,600000,false]}` → error `sellDebounce 未知键 "${k}"（仅支持 minTicks/debounceMs/maxWaitMs/byType）`。
   - 值为 `null`/`undefined` → **跳过（剔除键）**。
-  - 值 `v`：`n = Number(v)`；要求 `Number.isFinite(n) && n >= lo && n <= hi && (!intOnly || Number.isInteger(n))`，否则 error `sellDebounce.${k} 非法值 ${JSON.stringify(v)}（须${intOnly ? '整数' : '数值'} ∈ [${lo}, ${hi}]）`。（`Number` 强转导致 `true→1`、`'3500'→3500`、`''→0`、`[]→0`、`[5]→5`、`'0x10'→16`、`' 3500 '→3500` 均可通过值域；`false/''` 在 debounceMs 段内合法但因为 0 会在整腿检查被拒。）
+  - 值 `v`：`n = Number(v)`；要求 `Number.isFinite(n) && n >= lo && n <= hi && (!intOnly || Number.isInteger(n))`，否则 error `sellDebounce.${k} 非法值 ${JSON.stringify(v)}（须${intOnly ? '整数' : '数值'} ∈ [${lo}, ${hi}]）`。（`Number` 强转导致 `true→1`、`'3500'→3500`、`''→0`、`[]→0`、`[5]→5`、`'0x10'→16`、`' 3500 '→3500` 均可通过值域。**措辞澄清**：`debounceMs:false/''` 在**本段归一层**（值为 0，满足 `[0,600000]`）合法并写入 `normalized.debounceMs=0`；"整腿拒" 发生在后续两步之一——① 卖腿整腿检查 `!(debounceMs > 0)`（§1.5.4 第 7 步）；② 买腿非空段判定 `normalized != null` → `非卖腿携带 sellDebounce`（因 `{debounceMs:0}` 非空对象）。`normalizeSellDebounce` 本身对 `false/''` **不报错**。）
   - `out[k] = n`（按原始键遇序写键）。
 - 返回 `{normalized: Object.keys(out).length>0 ? out : null, error:null}`（空对象/全 null 值 → null）。
 - **本函数不检查三键齐全、也不检查 debounceMs>0**（`{minTicks:8}` 无 error）。
@@ -303,7 +309,7 @@ return null
 - 逐字段（**均 `raw.X != null` 才处理**；null/undefined 保留缺省）：
   - `maxTriggers`：`n=Number(v)`；须整数 ∈ [1,100] → 否则 `signalGate.maxTriggers 非法值 ${JSON.stringify(v)}（须整数 ∈ [1, 100]）`。
   - `cheatRecheck`：须 `typeof === 'boolean'` → 否则 `signalGate.cheatRecheck 非法值 ${JSON.stringify(v)}（须 bool）`。
-  - `recheckCondition`：须 `typeof === 'string' && raw.trim()` 非空 → 否则 `signalGate.recheckCondition 非法值 ${JSON.stringify(v)}（须非空字符串因子表达式）`；长度 `>500` → `signalGate.recheckCondition 超长（${len} > 500 字符）`；**显式 `''` 也报错**（`'' != null`）；`null` 保留缺省 null。
+  - `recheckCondition`：须 `typeof === 'string' && raw.trim()` 非空 → 否则 `signalGate.recheckCondition 非法值 ${JSON.stringify(v)}（须非空字符串因子表达式）`；长度 `>500` → `signalGate.recheckCondition 超长（${len} > 500 字符）`；**显式 `''` 也报错**（`'' != null`）；`null` 保留缺省 null。**存储保原文未 trim**：`out.recheckCondition = raw.recheckCondition`（`StrategyEngine.js` L290）——`'  x > 1  '` 通过 trim 非空判定并原样存为 `'  x > 1  '`（长度也按原串 `length` 计）；下游 `#validateCondition`/`parseCondition` 求值与校验时自行 trim（与 T1 一致）。
   - `bpPassLevels`：`arr = Array.isArray(v) ? v : [v]`（标量自动包一层）；须 `arr.length>0 && arr.every(x=>SIGNAL_GATE_BP_LEVELS.includes(x))` → 否则 `signalGate.bpPassLevels 非法值 ${JSON.stringify(v)}（须 good/neutral/poor/insufficient 的非空子集）`；`out.bpPassLevels = arr.slice()`（副本；允许重复，不排序）。
   - `triggerCooldownSec`：`n=Number(v)`；须 finite ∧ `n>0` ∧ `n<=3600`（浮点允许，如 0.5）→ 否则 `signalGate.triggerCooldownSec 非法值 ${JSON.stringify(v)}（须 (0, 3600] 数值，单位秒）`。
   - `fpRetry`：`n=Number(v)`；须整数 ∈ [0,10]（`'2'`→2）→ 否则 `signalGate.fpRetry 非法值 ${JSON.stringify(v)}（须整数 ∈ [0, 10]）`。
@@ -348,7 +354,15 @@ return null
 10. 若 `preBuyAvailableFactorIds` truthy：按 `['preBuyCheckCondition','repeatBuyCheckCondition']` 顺序；每字段 `typeof raw === 'string' && raw.trim() !== ''` 才校验；无效 → `策略[${config.id}] ${field} 引用未知因子: ${errors.join(', ')}——因子名写错会让子句静默失效，拒绝启动`。
 11. 若 `availableFactorIds` truthy：
     - 按 `['narrativeCallCondition','narrativePrefetchCondition','narrativeTriggerCondition','cheatCheckCondition']` 顺序；`typeof raw === 'string' && raw.trim() !== ''` 才校验；失败 → `策略[${config.id}] ${field} 引用未知因子: ${errors.join(', ')}——因子名写错会让子句静默失效，拒绝启动`。
-    - 若 `config.signalGate && typeof config.signalGate === 'object'`（数组也是 object）且 `typeof rc === 'string' && rc.trim() !== ''`：校验 `signalGate.recheckCondition`（**先于**步骤 16 的 normalizeSignalGate 形状校验，且**不分 action**——卖腿携带 signalGate 且 recheck 未知键会先报未知因子而非"仅买腿"）；失败 → `策略[${config.id}] signalGate.recheckCondition 引用未知因子: ${errors.join(', ')}——因子名写错会让重判条件静默恒假（永不重检），拒绝启动`。
+    - 若 `config.signalGate && typeof config.signalGate === 'object'`（数组也是 object）且 `typeof rc === 'string' && rc.trim() !== ''`：校验 `signalGate.recheckCondition`（**先于**步骤 16 的 normalizeSignalGate 形状校验，且**不分 action**——卖腿携带 signalGate 且 recheck 未知键会先报未知因子而非"仅买腿"）——执行顺序严格为 `evaluator.parseCondition(rc)` **先**、`validateCondition(ast, availableFactorIds)` 后：
+      - **parse 抛错不包装**：`parseCondition(rc)` 的语法错误直接向上抛出（**无 `策略[..] signalGate.recheckCondition` 前缀**，外层 catch 仅 `console.error` 后原样 rethrow）——例：`recheckCondition:'x >='` + FA 集 → 抛 `期望右操作数`；
+      - `validateCondition` 无效 → `策略[${config.id}] signalGate.recheckCondition 引用未知因子: ${errors.join(', ')}——因子名写错会让重判条件静默恒假（永不重检），拒绝启动`。
+    - **`availableFactorIds` falsy（null/undefined）时整段跳过**：该分支嵌在 `if (availableFactorIds)` 内，rc 只经 normalizeSignalGate 的类型/trim/长度校验，**语法与键域都不校验**（`recheckCondition:'zz >'` 或未知因子均通过装载）。
+    - **长度校验在 normalize（步骤 16）而语法在步骤 11**：例 `recheckCondition:'x'.repeat(501)`：
+      - 不传 FA 集（`fa=null`）→ 步骤 11 跳过 → 步骤 16 normalize 报 `策略[L] signalGate.recheckCondition 超长（501 > 500 字符）（T117 信号源门链），拒绝启动`；
+      - 传 FA 集（如 `Set(['x','y'])`）→ 步骤 11 先 parse 该 501 字符表达式（`'xxx…'` 无运算符）→ **裸抛 `期望比较运算符`**（永远到不了超长检查）；
+      - 传 FA 集且表达式为合法长表达式（如 545 字符 `'x > 1 OR x > 1 …'`）→ parse+validate 通过 → 步骤 16 报 `超长（545 > 500 字符）`（长度报错本身照常触发，只是合法表达式才走得到）。
+    - 因此**每条 fixture 必须显式声明是否传 FA 集及具体键集**（§5.2 约定 `keySets`）。
 12. **C84 互斥**：`String(config.narrativeTriggerCondition || '').trim() !== '' && String(config.narrativeCallCondition || '').trim() !== ''` → `策略[${config.id}] 同时携带 narrativeTriggerCondition 与 narrativeCallCondition（C84 互斥）：前者=触发轮后台分析+单一买条件新链，后者=fire 同步直调旧链，拒绝启动`。
 13. 若 `gmgnAvailableFactorIds` truthy：`gmgnCheckCondition` 为 trim 非空字符串才校验；失败 → `策略[${config.id}] gmgnCheckCondition 引用未知因子: ${errors.join(', ')}——因子名写错会让子句静默失效，拒绝启动`。
 14. **buyPhase**：`config.buyPhase != null && config.buyPhase !== ''` 时：
@@ -375,7 +389,7 @@ return null
 
 | 校验集 | 来源（JS） | 基线键数 | 使用字段（按校验顺序） | 停用状态说明 |
 |---|---|---|---|---|
-| **FA 集** | `FactorBuilder.getAvailableFactorIds()` = 59 个硬编码基础键 ∪ `new FourMemeFactorAggregator({}).getFactorKeys()`（`getFactorKeys()` 探针自动收字面量键）| **490**（硬编码 59 全部已在 FA 集内；无硬编码独有键） | `condition`；`narrativeCallCondition` / `narrativePrefetchCondition` / `narrativeTriggerCondition` / `cheatCheckCondition`；`signalGate.recheckCondition` | 叙事/GMGN/cheat 服务停用不影响键集：`narrativeRating`/`gmgnRiskCovered`/`cheatGrade` 等仍在 FA 键域（FA 投影键）或 cheat 56 键（`setCheatFactors` 投影后自动在 FA 集内）；校验照常执行 |
+| **FA 集** | `FactorBuilder.getAvailableFactorIds()` = 59 个硬编码基础键 ∪ `new FourMemeFactorAggregator({}).getFactorKeys()`（`getFactorKeys()` 探针自动收字面量键）| **490**（硬编码 59 全部已在 FA 集内；无硬编码独有键） | `condition`；`narrativeCallCondition` / `narrativePrefetchCondition` / `narrativeTriggerCondition` / `cheatCheckCondition`；`signalGate.recheckCondition` | 叙事/GMGN/cheat 服务停用不影响键集：`narrativeRating`/`cheatGrade`/`preCheatResult`/`priceBackToAlmostLaunch` 等在 FA 键域，cheat 其余键由 `setCheatFactors` 投影后自动在 FA 集内；校验照常执行。**⚠`gmgnRiskCovered` 不在 FA 490 键域**（基线 `getFactorKeys()` 的 gmgn 投影键只有 `gmgnUserPct, gmgnProfiledBuyerPct, gmgnRouterBuySharePct, gmgnEntryChecked, gmgnEntryPresent, gmgnEntrySmartWallets, gmgnEntryWhaleWallets, gmgnEntryRenownedWallets` 8 个）；`gmgnRiskCovered` 只 ∈ PreBuy 82 与 GMGN 28 集——**勿放入 FA 最小键集** |
 | **PreBuy 集** | `PreBuyCheckService.getConditionFactorKeys()`：空壳实例跑 `_evaluateWithCondition(...,'1 == 1',...)`，打桩 `_safeEvaluate` 捕获实际 context 后取 `Object.keys`（零清单漂移）；捕获失败 throw | **82** | `preBuyCheckCondition`、`repeatBuyCheckCondition` | `PreBuyCheckService` 运行期已非主链（legacy 专属），但**键集校验行为保留**：JS 引擎路径仍传该集给 `loadStrategies`。Rust 应以冻结常量（按基线 82 键）或由 KeySetProvider 注入提供；不得删 |
 | **GMGN 集** | `GmgnRiskCheckService.getConditionFactorKeys()` 返回模块常量 `GMGN_CONDITION_FACTOR_KEYS` | **28** | `gmgnCheckCondition` | GMGN 服务默认关/停用，键集校验行为仍保留（JS 引擎路径照传）；Rust 同款冻结常量或注入 |
 
@@ -431,9 +445,21 @@ return null
 
 - 仅买腿可配（非空归一产物 `sg.normalized != null`；注意 `signalGate:null/undefined` 无信号门；`signalGate:{}` 归一为对象 → 视为携带）。
 - 互斥七字段（顺序固定）：`narrativeTriggerCondition, narrativeCallCondition, narrativePrefetchCondition, preBuyCheckCondition, repeatBuyCheckCondition, gmgnCheckCondition, cheatCheckCondition`。`loadStrategies` 消息见 §2.1 步骤 16；`validateLegs` 消息 `腿[i] signalGate 与 ${conflicts.join('/')} 互斥（T117：纯盘面门链 vs 旧链路门字段，并存行为未定义）`。
-- 三个非买腿/形状检查的**顺序差异**（fixture 须区分）：
-  - `loadStrategies`：步骤 11 先校验 `recheckCondition` 键域（若 signalGate 是 object）→ 步骤 16 normalize（形状/值域）→ 非买腿错误 → 互斥检查。
-  - `validateLegs`：先 `normalizeSignalGate`（error → 报）；`sg.normalized != null && side !== 'buy'` → 报"仅买腿"（**不检查 conflicts/recheck**）；否则（买腿）报 conflicts（只收集 conflicts 一个 error，不早退）并**继续**校验 `recheckCondition`（语法/键域错误追加；因为 validateLegs 聚合全部错误）。
+- **`validateLegs` signalGate 分支完整消息模板（4 条 + 既有 conflicts，共 5 条；`StrategyLibraryService.js` L186-208）**：
+  1. shape/值域（`sg.error`）→ `腿[${i}] ${sg.error}（T117 信号源门链）`（例：`signalGate:'x'` → `腿[0] signalGate 必须是对象（键：maxTriggers/cheatRecheck/bpPassLevels），实际 "x"（T117 信号源门链）`）；
+  2. 非买腿（`sg.normalized != null && side !== 'buy'`）→ `腿[${i}] 非买腿携带 signalGate（T117 信号源门链：该字段仅买腿可配）`；
+  3. 互斥（`sg.normalized != null && side === 'buy'` 且 conflicts 非空）→ `腿[${i}] signalGate 与 ${conflicts.join('/')} 互斥（T117：纯盘面门链 vs 旧链路门字段，并存行为未定义）`（沿用原模板）；
+  4. recheck 未知因子（买腿分支、`rc` trim 非空、`validateCondition` 无效）→ `腿[${i}] signalGate.recheckCondition ${v.errors.join('; ')}`（例：`腿[0] signalGate.recheckCondition 未知因子: zzFake`）；
+  5. recheck 语法错（买腿分支、`parseCondition` throw）→ `腿[${i}] signalGate.recheckCondition 语法错误: ${e.message}`（例：`腿[0] signalGate.recheckCondition 语法错误: 期望右操作数`）。
+  - **`else if` 分支短路语义（必须逐位复刻）**：`if (sg.error) → 报 1` / `else if (sg.normalized != null && side !== 'buy') → 报 2` / `else if (sg.normalized != null) → 报 3（若有）并继续校验 4/5`。因此：① `sg.error` 时**不报**非买腿/conflicts/recheck；② 非买腿分支**不报** conflicts/recheck（即便 `recheckCondition` 为未知因子/语法错，validateLegs 也不校验它）；③ 买腿分支内 conflicts 与 recheck 校验**并存追加**（都收集，不早退；recheck 校验仅在 conflicts 检查之后，但即使有 conflicts 仍会执行 recheck）。
+  - 最小输入/期望：
+    `validateLegs('buy', [{condition:'tradeCount >= 8', signalGate:{recheckCondition:'zzFake >= 1'}}]).errors` → `['腿[0] signalGate.recheckCondition 未知因子: zzFake']`；
+    `validateLegs('buy', [{condition:'tradeCount >= 8', signalGate:{recheckCondition:'x >='}}]).errors` → `['腿[0] signalGate.recheckCondition 语法错误: 期望右操作数']`；
+    `validateLegs('sell', [{condition:'profitPercent >= 20', cards:1, bypassDebounce:true, signalGate:{}}]).errors` → `['腿[0] 非买腿携带 signalGate（T117 信号源门链：该字段仅买腿可配）']`（仅此 1 条；无 conflicts/recheck）；
+    `validateLegs('buy', [{condition:'tradeCount >= 8', signalGate:'x'}]).errors` → `['腿[0] signalGate 必须是对象（键：maxTriggers/cheatRecheck/bpPassLevels），实际 "x"（T117 信号源门链）']`。
+- **RE 顺序差异**（fixture 须区分）：
+  - `loadStrategies`：步骤 11 先校验 `recheckCondition` 键域/语法（若 signalGate 是 object；FA 集 truthy 时）→ 步骤 16 normalize（形状/值域）→ 非买腿错误 → 互斥检查。
+  - `validateLegs`：先 `normalizeSignalGate`（error → 报模板 1）；`sg.normalized != null && side !== 'buy'` → 报模板 2（**不检查 conflicts/recheck**）；否则（买腿）报 conflicts（模板 3，只收集 conflicts 一个 error，不早退）并**继续**校验 `recheckCondition`（模板 4/5 追加；因为 validateLegs 聚合全部错误）。
 - `signalGate` 字段值域见 §1.5.5；`recheckCondition` 键域走 FA 集。
 
 #### 2.3.6 卖腿去抖与 sellKind 规则
@@ -466,9 +492,13 @@ return null
 
 #### 2.5.1 `validateLegs(side, legs)`（纯函数；返回 `{valid, errors:string[]}`，不 throw）
 
-按腿 `forEach((leg,i))` 收集错误（**不中断**），每腿检查顺序：
+**顶层前置校验（短路——命中即直接返回单条错误，不逐腿）**：
+- `!['buy','sell'].includes(side)` → `{valid:false, errors:[`side 必须是 'buy' 或 'sell'，实际 ${JSON.stringify(side)}`]}`（例：`validateLegs('hold', [...])` 只返回 1 条 side 错，**不会**再逐腿收集）；
+- `!Array.isArray(legs) || legs.length === 0` → `{valid:false, errors:['腿集合必须是非空数组（空腿条目无意义）']}`（`null`/`undefined`/`[]` 同）。
+
+通过前置后按腿 `forEach((leg,i))` 收集错误（**不中断**），每腿检查顺序：
 1. leg 非对象 → `腿[i]必须是对象` 并 `return`（跳过该腿）。
-2. `condition` 缺失/空串 → `腿[i]缺少 condition`（仍继续后续字段检查；之后 CONDITION_FIELDS 会对该字段跳过因为非 string）。
+2. `condition` 缺失/非字符串/空串 → `腿[i]缺少 condition`：判定为 `typeof leg.condition !== 'string' || leg.condition.trim() === ''`——**非字符串 truthy（如 `5`/`{}`）与缺失/null/空串同样落此错误**（仍继续后续字段检查；之后 CONDITION_FIELDS 会对该字段跳过因为非 string）。
 3. `side === 'sell'`：`sellPercentage != null` → 退役错；`cards` 非法 → 必须配置 cards 错。
 4. C84 互斥错（§2.3.3）。
 5. buyPhase 错（§2.3.4）。
@@ -476,8 +506,8 @@ return null
 7. `factorSellFilter` 非 null/undefined → 退役错（§2.3.1）。
 8. `normalizeSellKind(leg, side)` error → `腿[i] ${error}（T29X 卖出信号二分类）`。
 9. `cheatCheckCondition` trim 非空且 `side !== 'buy'` → `腿[i] 非买腿携带 cheatCheckCondition（CD158 买信号驱动作弊门：该字段仅买腿可配）`。
-10. `pointType` 非 null/undefined：`side !== 'buy'` → `腿[i] 非买腿携带 pointType（T242 腿↔点位类型绑定：该字段仅买腿可配）`；否则需 `typeof string && id !== 'normal' && id ∈ POINT_TYPES.map(id)`，否则 `腿[i] pointType 绑定非法 ${JSON.stringify(pt)}（T242：须为注册表内非 normal 类型 id——${ids.join('/')}）`（`ids` 为 29 个注册表 id 全表含 normal，按注册表序）。**允许绑定 `active:false` 类型**（单测锁：high_hold_retail 合法，激活归实验层）。
-11. `signalGate`：见 §2.3.5。
+10. `pointType` 非 null/undefined：`side !== 'buy'` → `腿[i] 非买腿携带 pointType（T242 腿↔点位类型绑定：该字段仅买腿可配）`；否则需 `typeof string && id !== 'normal' && id ∈ POINT_TYPES.map(id)`，否则 `腿[i] pointType 绑定非法 ${JSON.stringify(pt)}（T242：须为注册表内非 normal 类型 id——${ids.join('/')}）`。**⚠`ids` 为 28 项（`POINT_TYPES.filter(t => t.id !== 'normal').map(t => t.id)`，按注册表序，不含 `normal`）**——与 `assertLegPointTypeBindings`（§2.5.3 步骤 8）的 `known`（**29 项全表含 `normal` 在末位**）**不同**，Rust 两处必须分别构造列表，勿共用。最小输入：`validateLegs('buy',[{condition:'tradeCount >= 8', pointType:'nope'}]).errors[0]` → `腿[0] pointType 绑定非法 "nope"（T242：须为注册表内非 normal 类型 id——downtrend_recovery_reentry/stall_recovery_reentry/…/early_sell_absorption_rebound）`（恰 28 项，末尾无 `/normal`）。**允许绑定 `active:false` 类型**（单测锁：high_hold_retail 合法，激活归实验层）。
+11. `signalGate`：先 `normalizeSignalGate`（`sg.error` → 模板 1）→ 非买腿（模板 2，短路不查 conflicts/recheck）→ 买腿 conflicts（模板 3）+ recheck 键域/语法（模板 4/5）——完整 4+1 模板与 `else if` 语义见 §2.3.5。
 12. CONDITION_FIELDS 循环（§2.4）：每字段 parse+validate；未知因子 error `腿[i] ${field} ${v.errors.join('; ')}`；语法错 `腿[i] ${field} 语法错误: ${e.message}`。
 - 单测 `_test_strategy_library_validate_legs` E 段：**side 错配放行**（买腿带 `sellPercentage` 放行；卖腿带 `preBuyCheckCondition` 放行——引擎「携带不生效」语义）。注意 `factorSellFilter` 买腿被拒、`sellPercentage` 买腿放行、`sellDebounce` 买腿非空段拒（两侧不完全对称，见逐条规则）。
 
@@ -489,12 +519,34 @@ return null
 - `sellLegs` 同上（消息 `sellLegs 必须是非空数组`）。
 - `stallClose` 非 undefined/null → RETIRED 错误（§2.3.1，不区分形状，字符串也拦）。
 - `burstCooldown` 非 undefined/null → `validateBurstCooldownSection` 错误清单：
-  - 非 plain object → `burstCooldown 段形状非法（须为对象；{}=全默认启用）`（单条返回）。
-  - 缺省 `check1Sec=15`, `check2Sec=30`；逐键值域：`check1Sec` 整数 [1,600]；`check1MinAbsorbBnb` 数值 [0,100]；`check2ConfirmSec` 整数 [1,600]；`check2Sec` 整数 [2,3600]；`check2MinAbsorbBnb` 数值 [0,100]；消息含字段名与范围。注意：`_intInRange/_numInRange` 要求显式 `Number.isInteger` / `typeof number && Number.isFinite`（字符串数字拒）。
-  - `check2Sec <= check1Sec` → `burstCooldown.check2Sec(${c2}) 必须大于 check1Sec(${c1})——批2 观察段为空则快线/兜底永不可达`（使用**缺省回填后**的 c1/c2）。
+  - 非 plain object（null/数组/标量）→ `burstCooldown 段形状非法（须为对象；{}=全默认启用）`（单条返回）。
+  - 缺省 `c1 = bc.check1Sec !== undefined ? bc.check1Sec : 15`，`c2 = bc.check2Sec !== undefined ? bc.check2Sec : 30`（**仅 `undefined` 回填**；`null` 不回填 → 走整数校验报错，且 `null` 参与 `c2<=c1` 比较时 JS `null`→0）。逐键值域（**只在键 `!== undefined` 时校验**），五条精确消息：
+    - `check1Sec` 非 `_intInRange(v,1,600)` → `burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）`
+    - `check1MinAbsorbBnb` 非 `_numInRange(v,0,100)` → `burstCooldown.check1MinAbsorbBnb 须为数值 [0,100]（批1 承接冷盘线 BNB）`
+    - `check2ConfirmSec` 非 `_intInRange(v,1,600)` → `burstCooldown.check2ConfirmSec 须为整数 [1,600]（批2 枯竭确认窗秒）`
+    - `check2Sec` 非 `_intInRange(v,2,3600)` → `burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）`
+    - `check2MinAbsorbBnb` 非 `_numInRange(v,0,100)` → `burstCooldown.check2MinAbsorbBnb 须为数值 [0,100]（批2 承接冷盘线 BNB）`
+    （`_intInRange = Number.isInteger(v) && v>=lo && v<=hi`；`_numInRange = typeof v==='number' && Number.isFinite(v) && v>=lo && v<=hi`——字符串数字拒。）
+  - `c2 <= c1` → `burstCooldown.check2Sec(${c2}) 必须大于 check1Sec(${c1})——批2 观察段为空则快线/兜底永不可达`（使用**缺省回填后**的 c1/c2；逐键错误与比较错按上序全部收集，不早退）。例：`{check1Sec:15, check2Sec:15}` → 1 条 `burstCooldown.check2Sec(15) 必须大于 check1Sec(15)——…`；`{check1Sec:null}` → `check1Sec 须为整数…` 且 `c1=null` 参与比较（`c2=30 <= null` 为 false → 不追加）。
 - `gatePolicy` 非 undefined/null → RETIRED 错误（§2.3.1）。
-- `modules` 非 undefined/null：非 plain object → `modules 段形状非法（须为对象：{模块名: 版本键}，键在场=模块启用）`；否则逐 entry 调 `assertModuleKey(name,key)` catch → `modules.${name}: ${e.message}`；再检查未知模块名 `modules 携带未知模块名 ${unknownMods.join('/')}（可用：${MODULE_NAMES.join('/')}）`（**注意**：未知模块名会同时收到 assertModuleKey 抛出的 `策略包 modules 携带未知模块名 ...` 与 unknownMods 追加的第二条错误，顺序=先 assert 循环错误、后 unknownMods；Rust 保留双错误或按 QA 裁定，见 §6 Q19）。
-- `pointType` 绑定 ↔ `modules.pointType`：`ptModuleOn = definition.modules 是 plain object && modules.pointType !== undefined && !== null`（只判键在场，**不调用 resolveModules 校验版本键**）；若 `!ptModuleOn` 且任一买腿 `pointType !== undefined && !== null` → `买腿携带 pointType 绑定但 modules.pointType 未启用（T242：腿↔点位类型绑定依赖类型路由，无模块=绑定无消费点）`。
+- `modules` 非 undefined/null：非 plain object → `modules 段形状非法（须为对象：{模块名: 版本键}，键在场=模块启用）`；否则按 `Object.entries` 插入序逐 entry 调 `assertModuleKey(name,key)`，catch → `modules.${name}: ${e.message}`；再检查未知模块名 `modules 携带未知模块名 ${unknownMods.join('/')}（可用：${MODULE_NAMES.join('/')}）`。**未知模块名双错误逐字且同序（Q19 裁定：保留不去重）**：例 `modules:{nope:'v1'}` 的 errors 追加两条——
+  1. `modules.nope: 策略包 modules 携带未知模块名 "nope"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）`
+  2. `modules 携带未知模块名 nope（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）`
+  （fixture 锁 SE-VL-014 两条全量字符串；`modules:{factorCheck:'v9'}` 只有 1 条 `modules.factorCheck: 策略包 modules.factorCheck 携带未知版本键 "v9"（可用：v1）`。）
+- `pointType` 绑定 ↔ `modules.pointType`：`ptModuleOn = definition.modules !== undefined && !== null && typeof === 'object' && !Array.isArray && modules.pointType !== undefined && !== null`（只判键在场，**不调用 resolveModules 校验版本键**；但 modules 块内其它键仍经 `assertModuleKey` 校验版本键，`ptModuleOn` 只是不再额外 resolve 版本）。若 `!ptModuleOn` 且任一买腿（对象）`pointType !== undefined && !== null` → `买腿携带 pointType 绑定但 modules.pointType 未启用（T242：腿↔点位类型绑定依赖类型路由，无模块=绑定无消费点）`。
+
+#### 2.5.4 `validateExperimentPointTypes(pointTypes, packDefinition)`（纯函数；`{valid, errors}`；`StrategyLibraryService.js` L307-320）
+
+两步**独立检查、同一数组按序收集（两条可同时出现，不互相遮蔽）**：
+1. `try { resolvePointTypeOverride(pointTypes) } catch (e) { errors.push(e.message) }`——错误消息即 §4.4.4 `resolvePointTypeOverride` 全套 `[pointType] …`（形状/未知顶层键/active 形状/空 active/未知类型 id/非布尔/停用 normal；函数内部还调 `resolvePointTypeCardQuota`，脏 cardQuota 同样以 `[pointType] 实验 config.pointTypes.cardQuota…` 抛出）。`pointTypes` 为 null/undefined 时 `resolvePointTypeOverride` 返回 null，不报错。
+2. 包模块检查：`mods = packDefinition && packDefinition.modules`；`!mods || typeof mods !== 'object' || Array.isArray(mods) || mods.pointType == null`（即 packDefinition 缺失/非对象、`modules` 缺失/非对象/数组、`modules.pointType` 为 null/undefined 均算未启用；**不校验版本键**）→ 追加 `引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）`。
+- 最小输入/期望：
+  - `validateExperimentPointTypes({active:{normal:false}}, {modules:{pointType:'v1'}})` → `{valid:false, errors:['[pointType] normal 兜底类型不可停用——未命中任何类型的信号恒走 normal 全门语义，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）']}`；
+  - `validateExperimentPointTypes({active:{normal:true}}, {})` → `{valid:false, errors:['引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）']}`；
+  - `validateExperimentPointTypes(null, {modules:{pointType:'v1'}})` → `{valid:true, errors:[]}`；
+  - `validateExperimentPointTypes({active:{}}, {})` → `errors.length === 2`（主校验 + 无消费点并列，测试锚 `_test_point_types_picker` E4）；
+  - 合法覆盖 + 主包 → `{valid:true, errors:[]}`（E1）。
+- 测试锚：`test/_test_point_types_picker.cjs` E 段（E1-E4，基线 41/41 通过）+ D10（web 创建路由 `validateExperimentPointTypes(pointTypes, packRow.definition)` 单点调用源码锁）；`_test_point_type_router.cjs` / `_test_point_type_card_quota.cjs` 覆盖 `resolvePointTypeOverride`/`cardQuota`。
 
 #### 2.5.3 `AbstractTradingEngine._resolveStrategyPack` 引擎启动解析（引擎侧契约 + fail-fast 顺序）
 
@@ -514,16 +566,18 @@ return null
 7. 若 `def.modules.pointType`：`assertPointTypesValid(new FourMemeFactorAggregator({}).getFactorKeys())`（全 29 类型 condition 走 FA 490 键 validate、`premise` 形状 `assertRegistryPremisesValid`、每类型 `active` 必须 boolean、`policy` 维度/值域校验、`factorCheckArmExempt` 非空 string[]、`factorCheckArmActivate` 可空 string[]、`normal` 必须在末位；详见 `richer-analysis`）。
 8. T242 pointType 激活：
    - `cfg.pointTypes` 非 undefined/null 且 `modules.pointType` 未启用 → `[pointType] 实验 config.pointTypes 在场但策略包未启用 modules.pointType——点位类型激活覆盖无消费点，拒启（请换用启用 pointType 的策略包或删除该段）`。
-   - `assertLegPointTypeBindings(def.buyLegs, moduleOn)`：每条带 `pointType` 的买腿须 string ∧ != 'normal' ∧ ∈ POINT_TYPES，否则 `[pointType] 买腿[i]（P${priority??'-'}）pointType 绑定非法 ${JSON.stringify(id)}（须为注册表内非 normal 类型 id：${known.join('/')}）`；若 `!moduleOn` → `[pointType] 买腿 P${priority} 携带 pointType 绑定 ${id} 但策略包未启用 modules.pointType——绑定无消费点（腿↔类型绑定依赖类型路由），拒启`。
+   - `assertLegPointTypeBindings(def.buyLegs, moduleOn)`：每条带 `pointType` 的买腿须 string ∧ != 'normal' ∧ ∈ POINT_TYPES，否则 `[pointType] 买腿[i]（P${priority??'-'}）pointType 绑定非法 ${JSON.stringify(id)}（须为注册表内非 normal 类型 id：${known.join('/')}）`——**⚠`known = POINT_TYPES.map(t => t.id)` 为 29 项全表（含 `normal`，位于列表末位）**，与 `validateLegs`（§2.5.1 步骤 10 的 28 项不含 normal）不同；两条完整消息须分别 fixture 锁定。实测：`assertLegPointTypeBindings([{priority:5,pointType:'nope'}], true)` → `[pointType] 买腿[0]（P5）pointType 绑定非法 "nope"（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/…/early_sell_absorption_rebound/normal）`（末尾有 `/normal`）。若 `!moduleOn` → `[pointType] 买腿 P${priority} 携带 pointType 绑定 ${id} 但策略包未启用 modules.pointType——绑定无消费点（腿↔类型绑定依赖类型路由），拒启`。
    - `moduleOn` 时：`resolvePointTypeOverride(cfg.pointTypes)`（形状/未知键/未知类型/非布尔/停用 normal/空覆盖 → throw `[pointType] ...`，见 §4.4.4）；`effectivePointTypeActive`；`resolvePointTypeCardQuota`；`_pointTypeDisabledLegs = bindings.filter(b => activeById[b.pointType]===false).map(b=>b.priority)`；若 `def.buyLegs.every(leg => leg.pointType && activeById[leg.pointType]===false)` → `[pointType] 实验 ${id} 的点位类型激活覆盖使买腿清空（专属腿 P${disabled.join('/P')} 全部停用）——永不触发，拒启`。
    - 审计 `strategyResolved.pointTypes = {source:'experiment'|'registry', active:[...], inactive:[...], disabledLegs:[...], cardQuota}`（仅 moduleOn 才有该键）。
-9. `_premiseFailExitActive = def.sellLegs.some(isPremiseFailLeg)`；`resolveEnginePremise(POINT_TYPES, activeById, def.buyLegs)`（无启用 premise 类型→不启用）；启用时 `resolvePremiseLegIds`（腿 id = 位置 id 规则）并打日志。
+9. 买入前提确认（`AbstractTradingEngine.js` L590-616）：
+   - `_premiseFailExitActive = def.sellLegs.some(isPremiseFailLeg)`（**无条件计算**，即使包无 pointType 模块）；
+   - `_premiseEnabled=false; _premiseByType={}` 先归零；`resolveEnginePremise(POINT_TYPES, activeById, def.buyLegs)`、`createPremiseEvaluator`、`resolvePremiseLegIds`（腿 id = 位置 id 规则 `buy_<组装序号>_<priority>`）**全部包在 `if (pointTypeModuleOn)` 内**——包未启用 `modules.pointType` 时不解析 premise（无启用 premise 类型→不启用）；启用时解析并打日志（含 `_premiseFailExitActive` 两分支文案：无 premiseFailExit 卖腿时「不因前提超时强平，仅保留确认/让位」）。
 10. `def.stallClose` truthy → T233 throw（§2.3.1）。
 11. T263 卖腿去抖整包防线（§2.3.6）。
 12. T29X sellKind 整包防线（§2.3.6）。
 13. 缓存 `_strategyDefinition = def`；`_strategyResolved = {id, name, version, resolvedAt: new Date().toISOString(), modules: modulesResolved, legs: {buyLegs: def.buyLegs, sellLegs: def.sellLegs}, pointTypes?:..., sellPointTypes: {...}}`。
     - `sellPointTypes` 审计键恒在：`{version: SPT8, source: override?'experiment':'registry', active:[...], inactive:[...], policyOverride: policyById}`；`active/inactive` 按注册表顺序列布尔 true/false 的 id。
-    - 写回 `cfg.strategyResolved` best-effort：updateConfig 失败/异常仅 warn，不阻塞、内存 `config` 不更新（单测 C7）。
+    - 写回 `cfg.strategyResolved` best-effort（精确条件，L688-693）：`merged = {...cfg, strategyResolved}`；`result = await updateConfig(id, merged)`；**仅当 `result && result.success === false`** 才 warn 且**不更新内存 config**；`result` 为 `undefined`/`null`/其它真值（含 `{success:true}`）或 `updateConfig` throw 之外的正常返回 → `this._experiment.config = merged`；`updateConfig` 抛异常 → catch warn、不抛、内存不更新（单测 C7 锁 `success:false` 分支）。
 14. `_buildStrategyConfig()`：有 `_strategyDefinition` 时
     - 若 `_pointTypeActiveById` 为 null（包无 pointType）→ 原引用返回 `{buyStrategies: def.buyLegs, sellStrategies: def.sellLegs}`（**同引用**，单测 D1/E5）；
     - 否则 `buyStrategies = def.buyLegs.filter(leg => !(leg.pointType && activeById[leg.pointType]===false))`（数组新实例，**不改写缓存 def**），`sellStrategies = def.sellLegs`（原引用）。过滤后买腿数组索引重排 → 位置 id 前移（`buy_<filteredIdx>_<priority>`）。
@@ -615,8 +669,19 @@ return null
 
 ### 4.1 排序与优先级
 
-- `_strategies.sort((a,b) => a.priority - b.priority)`：JS `Array.prototype.sort` 自 ES2019 起**稳定**（同 priority 保持输入相对序）。
-- 比较器使用 JS `-`（ToNumber）：`priority` 为 number 正常；`null`→0；`'5'`→5；`true`→1；非数值字符串/NaN→比较结果 NaN（V8 视作 0，保持原相对序）。**不**对 priority 做校验/归一（仅 `=== undefined` 拒启）。Rust 实现必须逐位复刻（将 priority 做 JS ToNumber 后比较，NaN 视 0 不交换；或维护原始序稳定排序键 `(to_number_js(priority) with NaN→0?)`——注意 NaN 比较语义：V8 TimSort comparator 返回 NaN 时按 +0 处理，等价于"两元素相等、保持稳定"；若同元素与前后两次比较返回 NaN 与数值混合，严格复刻建议按 JS 排序算法行为或先验证稳定排序键等价性；fixture 覆盖混合类型见 §5.2）。
+- `_strategies.sort((a,b) => a.priority - b.priority)`（`StrategyEngine.js` L661）：JS `Array.prototype.sort` 自 ES2019 起**稳定**（同 priority 保持输入相对序）。
+- 比较器语义（**B-T2-3 修正：不是「NaN→0 后做键排序」**）：
+  1. `diff = to_number_js(a.priority) - to_number_js(b.priority)`（JS `-`：`null`→0、`undefined`不在此（已拒启）、`'5'`→5、`''`→0、`true`→1、`[]`→0、非数值字符串/NaN→NaN）；
+  2. **`diff` 为 NaN（或 ±0）时比较结果按 `Equal`（不交换、保持原相对序）**——V8 对 comparator 返回 NaN 视作 +0；
+  3. 比较器对含 NaN / 混合类型输入**非传递**（`a-b` 为 NaN 时"相等"，但 `a-c` 可能非 NaN 从而产生矛盾），最终结果取决于 **V8 TimSort 比较序列**。
+- **实测反例（必须按 JS oracle 录制，禁止用总序键排序替代）**：
+  - `['abc',1,0,'5']` → `['abc',0,1,'5']`（**恰好**与 NaN→0 键排序结果相同——旧 fixture 掩盖了差异）；
+  - `['5',3,'abc',1]` → 排序后 `[1, 3, '5', 'abc']`（若按 NaN→0 键排序会得 `['abc'(0),1,3,'5']` ✗）；
+  - `[3, NaN, 1]` → **原序 `[3, NaN, 1]`**（NaN 阻断比较，1 不上移）；
+  - `[null, 2, NaN, 1]` → 原样 `[null, 2, NaN, 1]`；
+  - `[true, '0', 2, 'abc', -1]` → `[-1, '0', true, 2, 'abc']`。
+- **Rust 实现要求（Lead 裁定 Q7/Q25）**：不得把 priority 映射为「`to_number_js` + NaN→0」的排序键再稳定排序；须复刻 comparator（返回 `Ordering::Less/Greater/Equal`，NaN diff → `Equal`）并使用与 V8 TimSort 对非传递 comparator 比较序列一致的排序实现（**必须逐位一致，不得以输入边界或 divergence 回避；实测不一致即修实现**；见 §6 Q7/Q25）；fixture 须由基线 JS oracle 录制混合类型/NaN 用例（含非有限数编码，§5.5）。
+- **不**对 priority 做校验/归一（仅 `=== undefined` 拒启；`null`/字符串/布尔/NaN 均可入列）；若未来业务层限定「仅数值 priority」，须登记 divergence，不能改本模块 JS 语义。
 - 排序作用于**全部买+卖策略混合数组**；`evaluate` 调用方通常传 `actionFilter` 分离买/卖腿（持仓中只看卖腿以免同优先级买腿遮蔽卖出）。
 - 单测 F24b 主包 40 卖腿排序结果（仅卖腿装载，输入=包顺序，stable sort 后）：
   `sell_0_0, sell_29_0, sell_30_0, sell_31_0, sell_32_0, sell_33_0, sell_34_0, sell_35_0, sell_38_0, sell_1_1, sell_2_1, sell_3_1, sell_4_1, sell_5_1, sell_6_1, sell_7_1, sell_8_1, sell_9_1, sell_10_1, sell_11_1, sell_16_1, sell_17_1, sell_18_1, sell_19_1, sell_20_1, sell_25_1, sell_26_1, sell_28_1, sell_36_1, sell_37_1, sell_12_2, sell_21_2, sell_22_2, sell_23_2, sell_24_2, sell_27_2, sell_39_2, sell_13_3, sell_14_5, sell_15_7`
@@ -632,7 +697,7 @@ return null
 | `signalGate.maxTriggers` | `normalizeSignalGate` 缺省 1，整数 [1,100] | **不在 StrategyEngine 内**：引擎用类型内触发计数 + `excludeStrategyIds` 排除耗尽腿（T117/T132） | 与 maxExecutions 独立 |
 | `signalGate.triggerCooldownSec` | 缺省 3，数值 (0,3600] | **不在 StrategyEngine 内**：引擎按上次触发时刻排除本腿（T370/T386） | 与 `cooldownSec`、`maxTriggers` 独立 |
 | `signalGate.fpRetry` | 缺省 0，整数 [0,10] | **不在 StrategyEngine 内**：门链 FP 重评预算（T203） | 转给门链元数据 |
-| `stalledScanAfterSec` | `Number(v)` 有限且 >0 否则 null | **不在 StrategyEngine 内**：引擎读 stall 腿（`isStallSellLeg` 按 conditionText 含 `idleSecSinceLastSubstantialTick`）最大正值 ?? 缺省 45s；**引擎组装白名单未透传该字段 → 实测经 live/backtest 装载的 strategy 恒为 null**（§6 Q1） | 仅 stall 腿 |
+| `stalledScanAfterSec` | `Number(v)` 有限且 >0 否则 null | **不在 StrategyEngine 内**：引擎按已装载排序后 strategy 顺序遍历 `isStallSellLeg` 的卖腿，取**首个** `typeof === 'number' && > 0` 的值（**不是 `Math.max`**；`FourMemeWssTradingEngine.js` L1062-1066 / `BacktestEngine.js` L1042-1046），全无则 `DEFAULT_STALLED_SCAN_AFTER_SEC = 45`；**引擎组装白名单未透传该字段 → 实测经 live/backtest 装载的 strategy 恒为 null**（§6 Q1；主包 stall 腿全 null 故线下不可见，自定义包多 stall 腿首个正值与 max 会出差异） | 仅 stall 腿 |
 | `cumulativeLossLockPct` | `typeof === 'number'` 否则 null（NaN/Inf 原样） | 引擎取卖腿最大值作累亏闩锁（`_cumLossLockPct = max(...)`） | 透传字段 |
 | `lockTokenAfterSell` | `!!v` | 引擎卖后锁 token 机制 | 透传字段 |
 
@@ -685,13 +750,18 @@ return null
 
 - `resolvePointTypeOverride(cfgPointTypes)`（`point-type-router.js`）：
   - null/undefined → null；非对象/数组 → `[pointType] 实验 config.pointTypes 须为对象 {active: {类型 id: 布尔}, cardQuota?: {类型 id: 比例}}`；
-  - 未知顶层键 → `[pointType] 实验 config.pointTypes 携带未知键 ${k}（仅支持 active / cardQuota）`；
+  - 未知顶层键 → `[pointType] 实验 config.pointTypes 携带未知键 ${unknownKeys.join('/')}（仅支持 active / cardQuota）`（**join('/') 全列**，非仅首个）；
   - `active` 非对象/数组 → `[pointType] 实验 config.pointTypes.active 须为对象 {类型 id: 布尔}`；
   - 空 active → `[pointType] 实验 config.pointTypes.active 为空（无覆盖请删除该段）`；
   - 未知类型 id → `[pointType] 实验 config.pointTypes.active 未知类型 "${id}"（可用：${known.join('/')}）`（29 id 注册表序）；
   - 非布尔 → `[pointType] 实验 config.pointTypes.active.${id} 须为布尔，实际 ${JSON.stringify(v)}`；
   - `active.normal === false` → `[pointType] normal 兜底类型不可停用——未命中任何类型的信号恒走 normal 全门语义，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）`；
-  - 同时调用 `resolvePointTypeCardQuota(cfgPointTypes)`：形状/空/未知类型/值非 `(0,1]` 数值 → `[pointType] 实验 config.pointTypes.cardQuota...` 错误；返回 `{类型id: 比例}` 或 null。
+  - 同时调用 `resolvePointTypeCardQuota(cfgPointTypes)`（`cfgPointTypes` 为 null/undefined → null；无 `cardQuota` 键或为 null/undefined → null）；**四条精确消息**：
+    - `cardQuota` 非 plain object → `[pointType] 实验 config.pointTypes.cardQuota 须为对象 {类型 id: 比例(0,1]}`；
+    - `cardQuota` 为空对象 → `[pointType] 实验 config.pointTypes.cardQuota 为空（无覆盖请删除该键）`；
+    - 未知类型 id → `[pointType] 实验 config.pointTypes.cardQuota 未知类型 "${id}"（可用：${known.join('/')}）`（29 id 注册表序）；
+    - 值非 `(0,1]` 有限数 → `[pointType] 实验 config.pointTypes.cardQuota.${id} 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 ${JSON.stringify(v)}`；
+    - 返回 `{类型id: 比例}` 或 null（函数入口另有 `[pointType] 实验 config.pointTypes 须为对象 {active: {...}, cardQuota?: {类型 id: 比例}}`，但经 `resolvePointTypeOverride` 调用时形状已先过）。
   - `effectivePointTypeActive(override)`：注册表每类型一键，`override[id]` 存在则取 `=== true`，否则 `type.active !== false`（布尔表）。
 - `assertLegPointTypeBindings(buyLegs, moduleEnabled)`：见 §2.5.3 步骤 8（返回 `[{index, priority, pointType}]`；含 `P${leg.priority ?? '-'}`）。
 - `resolveSellPointTypeOverride(cfgSellPointTypes)`：
@@ -709,7 +779,7 @@ return null
 - `applyPackReference(cfg, packId, changes)`：
   - 旧形状（`strategiesConfig.buyStrategies|sellStrategies` 为数组）无 `packId` → throw（消息含 `--pack`）；有 `packId` → 写 `cfg.strategyId`，剥 `strategiesConfig.buyStrategies/sellStrategies/libraryRefs`（保留 `stats/eventRecording/permanentBlockCondition`），留痕含 `旧腿形状转换` 与 `剥旧内嵌腿 N 条`，返回 `{strategyId, isLegacy:true}`；
   - 新形状缺 `packId` → 沿用原 `strategyId`，**剥除陈旧 `cfg.strategyResolved`**，`isLegacy:false`；显式 `packId` → 写 `strategyId`，留痕 `换包`。
-- `applyPointTypes(cfg, pointTypesArg, changes)`：`'default'` → 剥 `cfg.pointTypes`（日志）；`'id,...'` → 必须含 `normal`（否则 throw `必须包含 normal`）、未知类型 throw `未知类型 nope`、空串 throw `须为 default`；写全注册表布尔表到 `config.pointTypes.active`（保留同段 `cardQuota`？见测试行为），return active；克隆链还会在引用包未启用 `modules.pointType` 时 fail-fast（`未启用 modules.pointType——点位类型激活覆盖无消费点`）。
+- `applyPointTypes(cfg, pointTypesArg, changes)`：`'default'` → `delete cfg.pointTypes`（**整段剥除，`cardQuota` 一并剥**；`_test_clone_experiment` L274 锁；仅当 `'pointTypes' in cfg` 时记日志）；`'id,...'` → 去重 trim；空串 throw（消息含 `须为 default` + 29 id 列表）、未知类型 throw `--point-types 未知类型 ${unknown.join('/')}（可用：${ids.join('/')}）`、缺 normal throw `--point-types 必须包含 normal 兜底类型——未命中任何类型的信号恒走 normal，不列只丢分类留痕`；写全注册表布尔表到 `config.pointTypes.active`，**并显式保留基底同段 `cardQuota`**（`const keepQuota = cfg.pointTypes?.cardQuota != null ? {cardQuota: cfg.pointTypes.cardQuota} : {}`；其它未知键丢弃，`cfg.pointTypes = {active, ...keepQuota}`；`clone-experiment.cjs` L249-252 锁），return active；克隆链还会在引用包未启用 `modules.pointType` 时 fail-fast（`未启用 modules.pointType——点位类型激活覆盖无消费点`）。
 - `applySellPointTypes` / `applySellPointTypePolicy`：写 `config.sellPointTypes.active` / `policy`（只动对应键；`default` 只剥 active 保留 policy；继承基底 policy 不被显式激活清单覆盖丢——N15 事故反证）；产物必须过引擎同口径 `resolveSellPointTypeOverride` / `resolveSellPointTypePolicyOverride` 校验；`--sell-policy` 参数 JSON 非法/空对象/未知类型/维度非法/某类型空对象均 throw（消息见 §4.4.4 对应中文）。
 
 #### 4.4.6 引擎组装层透传白名单（live vs backtest；必须对拍）
@@ -725,15 +795,15 @@ return null
 | `condition` | 透传 | 透传 | 透传 | 透传 | |
 | `priority` | `s.priority \|\| 0` | 同 | 同 | 同 | |
 | `maxExecutions` | `s.maxExecutions \|\| null` | 同 | 同 | 同 | |
-| `buyPhase` | 透传 `\|\| null` | — | 同 | — | |
-| `preBuyCheckCondition` | 透传 `\|\| null` | — | 同 | — | |
-| `repeatBuyCheckCondition` | 透传 `\|\| null` | — | 同 | — | |
-| `gmgnCheckCondition` | 透传 `\|\| null` | — | 同 | — | v15 事故锁 |
-| `cheatCheckCondition` | 透传 `\|\| null` | — | 同 | — | v69 事故锁；回测本身不消费门 |
-| `signalGate` | 透传 `\|\| null` | — | 同 | — | 回测缺省排除 signalGate 腿；`signalGateReal` 受控解禁 |
-| `narrativeCallCondition` | 透传 `\|\| null` | — | 同 | — | |
-| `narrativePrefetchCondition` | **透传** `\|\| null` | — | **未透传**（缺失） | — | §6 Q3 |
-| `narrativeTriggerCondition` | 透传 `\|\| null` | — | 同 | — | |
+| `buyPhase` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | B-T2-4：backtest 买/卖共用同一映射对象，sell 腿也写入 |
+| `preBuyCheckCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | 同上 |
+| `repeatBuyCheckCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | 同上 |
+| `gmgnCheckCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | v15 事故锁；backtest sell 也写入（`s.gmgnCheckCondition \|\| null`） |
+| `cheatCheckCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | v69 事故锁；回测本身不消费门；backtest sell 也写入 |
+| `signalGate` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | 回测缺省排除 signalGate 腿；`signalGateReal` 受控解禁；backtest sell 也写入 |
+| `narrativeCallCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | backtest sell 也写入 |
+| `narrativePrefetchCondition` | **透传** `\|\| null` | — | **未透传**（缺失） | **未透传**（same literal 不含该键） | §6 Q3；backtest 买/卖均无 |
+| `narrativeTriggerCondition` | 透传 `\|\| null` | — | 透传 `\|\| null` | **同 backtest buy（共用字面量）** | backtest sell 也写入 |
 | `bypassDebounce` | — | `!!s.bypassDebounce` | 透传 `!!s.bypassDebounce`（对买腿也写） | 同 | 买腿映射未带 → undefined → false |
 | `sellDebounce` | — | 原样 `s.sellDebounce` | 原样 | 原样 | 归一在 loadStrategies |
 | `lockTokenAfterSell` | — | `!!s.lockTokenAfterSell` | 同 | 同 | |
@@ -746,6 +816,12 @@ return null
 | `enabled` | `true` | `true` | `true` | `true` | |
 | `pointType` | **未透传** | — | **未透传** | — | 仅包解析/过滤/前提使用 |
 | `stalledScanAfterSec` | **未透传** | **未透传** | **未透传** | **未透传** | §6 Q1 |
+| `factorSellFilter` | **未透传** | **未透传** | **未透传** | **未透传** | 两引擎白名单均无该字段（库路径 `validatePack` 会拦；旧内嵌/直构 config 携带=被静默剥掉=失明） |
+
+- **B-T2-4 关键更正（backtest 买/卖共用同一对象字面量）**：`BacktestEngine.js` L658-729 用 `for (const [kind, list] of [['buy', ...], ['sell', ...]])` 并 `list.forEach` 推入**同一份**对象字面量——因此 backtest **sell** 腿与 buy 腿同样写入上表 8 个字段（`buyPhase/preBuyCheckCondition/repeatBuyCheckCondition/gmgnCheckCondition/cheatCheckCondition/signalGate/narrativeCallCondition/narrativeTriggerCondition`，均为 `s.X || null`），另同样写 `bypassDebounce:!!s.bypassDebounce`、`sellDebounce`、`lockTokenAfterSell`、`cumulativeLossLockPct`、`sellPercentage`、`cards`、`cooldownSec`、`sellKind`、`passGate`、`groups`、`cycle`、`enabled`。**live sell**（`FourMemeWssTradingEngine.js` L917-955）确实**不**透传这 8 个字段。影响最小例（fixture 须锁）：
+  - 直接 config/存量脏包中卖腿携带 `cheatCheckCondition:'cheatGrade == 0'`：backtest 组装会透传 → `loadStrategies` throw `策略[S] 非买腿携带 cheatCheckCondition（买信号驱动作弊门条件）：该字段仅买腿可配，拒绝启动`；live 组装丢弃该字段 → 正常通过；
+  - 卖腿合法携带 `preBuyCheckCondition`（`validateLegs` 允许错配放行）：backtest 装载后 `Strategy.preBuyCheckCondition` 非 null，live 装载恒 null → 装载结果对拍差异。
+  - 建议 fixture 锁 `strategyArray` 源码形状（live 买/卖两个字面量、backtest 单一字面量）及两种组装输出。
 
 - 引擎层 `_stalledScanAfterSec` 取值：遍历 `isStallSellLeg(lg)`（`legConditionTextOf(lg)` 含 `idleSecSinceLastSubstantialTick`）的已装载 strategy，找首个 `typeof lg.stalledScanAfterSec === 'number' && >0`，否则 `DEFAULT_STALLED_SCAN_AFTER_SEC = 45`（受 Q1 影响实际恒为 null → 45）。
 - 引擎层 `_cumLossLockPct`：`getAllStrategies().filter(s => s.action==='sell' && s.cumulativeLossLockPct != null).map(...)`，非空取 `Math.max(...)`，否则 null（`Math.max` 含 NaN → NaN；见 §6 Q8）。
@@ -808,6 +884,8 @@ return null
 ### 5.2 合成非法配置用例（每类错误：最小输入 / 期望消息 / 行为）
 
 约定：`legBase = {id:'L', name:'leg', action:'buy', priority:1, condition:'x > 1'}`；`sellBase = {id:'S', name:'sell', action:'sell', priority:1, condition:'x > 1', cards:1, bypassDebounce:true}`；FA 集为 `Set(['x','y','buyVolumeBnb','holderTrendGrowthRatio','platform','preCheatResult','priceBackToAlmostLaunch','cheatGrade'])`，PreBuy 集 `Set(['narrativeRating','platform','earlyTradesRouterPct'])`，GMGN 集 `Set(['gmgnRiskCovered','gmgnBundlerWalletRatio'])`（fixture 用真实基线键集也可；下表为最小化说明）。
+
+**⚠ fixture `keySets` 显式化（§4-12）**：本表大量用例以 `x/y` 等最小因子名书写条件，与真实基线 FA 490 键集不交（`x/y` 不在 490 内），若误传基线集会在步骤 9 先报未知因子。因此 **`synthetic-invalid.json` 每条用例必须显式带 `keySets: { fa: 'minimal' | 'baseline' | null, preBuy: 'minimal' | 'baseline' | null, gmgn: 'minimal' | 'baseline' | null }`**（`null` = 传 null/falsy 跳过校验；`'minimal'` = 上文最小集；`'baseline'` = 基线 490/82/28 真实集）；fixture loader 断言 `keySets` 存在（`SE-LOAD-*`/`SE-RULE-*`/`SE-UNK-*`/`SE-EVAL-*` 尤其必须），`SE-UNK-011/012/013` 与 §5.2 中 fa/null 变体按各自 keySets 录制。`validateLegs`/`validatePack` 不接受外部键集（JS 内部恒取完整三集，见 §5.6），其 fixture 的 keySets 字段固定 `'baseline'`。
 
 **A. 必填 / 形状（loadStrategies）**
 
@@ -879,7 +957,12 @@ return null
 | SE-RULE-008 | `signalGate:{foo:1}` | `... signalGate 未知键 "foo"（仅支持 ...）（T117 信号源门链），拒绝启动` |
 | SE-RULE-009 | `signalGate:{maxTriggers:0}` / `{maxTriggers:1.5}` / `{maxTriggers:101}` | `... signalGate.maxTriggers 非法值 ...（须整数 ∈ [1, 100]）...` |
 | SE-RULE-010 | `signalGate:{cheatRecheck:'yes'}` | `... signalGate.cheatRecheck 非法值 "yes"（须 bool）...` |
-| SE-RULE-011 | `signalGate:{recheckCondition:5}` / `{recheckCondition:'  '}` / `{recheckCondition:'x'.repeat(501)}` | `... signalGate.recheckCondition 非法值 ...（须非空字符串因子表达式）...` / `... 超长（501 > 500 字符）...`；注意 `recheckCondition:''` 也报非法值 |
+| SE-RULE-011a | `signalGate:{recheckCondition:5}` / `{recheckCondition:'  '}` / `{recheckCondition:''}` | normalize 非法值：`策略[L] signalGate.recheckCondition 非法值 ...（须非空字符串因子表达式）（T117 信号源门链），拒绝启动`（`''` 也报，`'' != null`） |
+| SE-RULE-011b | `signalGate:{recheckCondition:'x'.repeat(501)}`，**keySets.fa=null（不传 FA 集）** | 步骤 11 跳过 → 步骤 16 normalize 超长：`策略[L] signalGate.recheckCondition 超长（501 > 500 字符）（T117 信号源门链），拒绝启动` |
+| SE-RULE-011c | `signalGate:{recheckCondition:'x'.repeat(501)}`，**keySets.fa='minimal'（含 x）** | 步骤 11 先 parse → **裸抛 `期望比较运算符`**（无 `策略[L]` 前缀；永远到不了超长检查） |
+| SE-RULE-011d | `signalGate:{recheckCondition:'x > 1 OR x > 1 ...'}`（合法长表达式，长度 545 > 500），keySets.fa='minimal' | parse+validate 通过 → 步骤 16 报 `策略[L] signalGate.recheckCondition 超长（545 > 500 字符）（T117 信号源门链），拒绝启动`（超长文案按实际长度） |
+| SE-RULE-011e | `signalGate:{recheckCondition:'zz >'}`：fa=null vs fa='minimal' | fa=null → **通过**（不校验语法；装载得 signalGate.recheckCondition='zz >'）；fa 含 x 但不含 zz → 步骤 11 parse 先抛 **裸 `期望右操作数`** |
+| SE-RULE-011f | `signalGate:{recheckCondition:'  x > 1  '}`，fa='minimal' | 通过；**输出 `signalGate.recheckCondition` 保留原文 `'  x > 1  '`（未 trim）** |
 | SE-RULE-012 | `signalGate:{bpPassLevels:[]}` / `{bpPassLevels:['excellent']}` | `... signalGate.bpPassLevels 非法值 ...（须 good/neutral/poor/insufficient 的非空子集）...` |
 | SE-RULE-013 | `signalGate:{bpPassLevels:'good'}` | **通过** → normalize 为 `['good']`（标量自动包数组） |
 | SE-RULE-014 | `signalGate:{triggerCooldownSec:0}` / `{triggerCooldownSec:-1}` / `{triggerCooldownSec:3601}` | `... signalGate.triggerCooldownSec 非法值 ...（须 (0, 3600] 数值，单位秒）...`；`{}` 缺省 3；`0.5` / `'15'` 合法 |
@@ -897,7 +980,8 @@ return null
 | SE-RULE-026 | 卖腿 `sellDebounce:{minTicks:1.5,debounceMs:3500,maxWaitMs:120000}` / `debounceMs:999999` | `... sellDebounce.minTicks 非法值 ...` / `... sellDebounce.debounceMs 非法值 ...` |
 | SE-RULE-027 | 卖腿 `sellDebounce:{...W, byType:{midcap:WM}}` / `byType:'x'` / `byType:{mid_cap:8000}` / 缺键 / `debounceMs:0` / 未知键 / 越界 | `... sellDebounce.byType 未知卖出点位类型 "midcap"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）...` 等 §1.5.3 文案 |
 | SE-RULE-028 | 卖腿 `sellDebounce:{byType:{...}}`（无基础三键） | `...三键须齐全...缺：debounceMs/minTicks/maxWaitMs...`（基础窗必填） |
-| SE-RULE-029 | 买腿 `sellDebounce:{minTicks:5}` / `'minTicks=5'` | `策略[L] sellDebounce 三键...` / `策略[L] sellDebounce 必须是对象...（T109 卖腿确认去抖段），拒绝启动`（`normalizeSellDebounce` 错先于非卖腿检查） |
+| SE-RULE-029a | 买腿 `sellDebounce:{minTicks:5}` | **`策略[L] 非卖腿携带 sellDebounce（T109/T263 卖腿去抖）：该字段仅卖腿可配，拒绝启动`**（买腿分支只调 `normalizeSellDebounce`，**不检查三键齐全**：`{minTicks:5}` 段归一成功 `normalized={minTicks:5}` → 命中"非卖腿携带"） |
+| SE-RULE-029b | 买腿 `sellDebounce:'minTicks=5'` | `策略[L] sellDebounce 必须是对象（键：minTicks/debounceMs/maxWaitMs），实际 "minTicks=5"（T109 卖腿确认去抖段），拒绝启动`（仅此形状非法时 `normalizeSellDebounce` 错先于非卖腿检查） |
 | SE-RULE-030 | 买腿 `sellDebounce:{debounceMs:3500,minTicks:5,maxWaitMs:120000}` | `策略[L] 非卖腿携带 sellDebounce（T109/T263 卖腿去抖）：该字段仅卖腿可配，拒绝启动` |
 | SE-RULE-031 | 买腿 `sellDebounce:{}` / `null` / 缺 | 通过，sellDebounce=null |
 | SE-RULE-032 | 卖腿 `sellKind:'nope'` / `sellKind:' '` / `sellKind:5` | `... sellKind 非法值 "nope"（仅支持 'proactive' \| 'detection'）...` 等 |
@@ -921,7 +1005,12 @@ return null
 |---|---|---|
 | SE-EVAL-001 | 两条同 priority 策略 A、B（条件皆 true） | 返回 A（输入序稳定） |
 | SE-EVAL-002 | A priority 2、B priority 1（皆 true） | 返回 B |
-| SE-EVAL-003 | 混合 priority `['abc',1,0,'5']` | 输出顺序按 JS sort 规则（录制 JS 实测；Rust 复刻对拍） |
+| SE-EVAL-003a | 混合 priority `['abc',1,0,'5']` | 输出顺序 `['abc',0,1,'5']`（**注意此例恰好与 NaN→0 键排序同结果，不足以区分实现**）；JS oracle 录制 |
+| SE-EVAL-003b | 混合 priority `['5',3,'abc',1]` | 输出 `[1, 3, '5', 'abc']`（**反例：NaN→0 键排序得 `['abc'(0),1,3,'5']` ✗**）；JS oracle 录制 |
+| SE-EVAL-003c | priority `[3, NaN, 1]`（NaN 经 `$jsNumber` 编码） | 原序 `[3, NaN, 1]`（NaN 阻断比较，1 不上移） |
+| SE-EVAL-003d | priority `[null, 2, NaN, 1]` | 原样 `[null, 2, NaN, 1]` |
+| SE-EVAL-003e | priority `[true, '0', 2, 'abc', -1]` | `[-1, '0', true, 2, 'abc']` |
+| SE-EVAL-003f | priority `[null, '5', true]`（纯可转数值混合） | 按 comparator 录制（`null`=0, `'5'`=5, `true`=1 → `[null, true, '5']`） |
 | SE-EVAL-004 | `actionFilter:'buy'` 仅卖腿 true | `null`；`actionFilter:null`/`''` → 返回卖腿 |
 | SE-EVAL-005 | `opts.excludeStrategyIds:Set([id主])`，次腿 true | 返回次腿；空 Set → 主腿 |
 | SE-EVAL-006 | disabled 腿（`enabled:false`）条件 true | 不返回 |
@@ -935,7 +1024,8 @@ return null
 | SE-MAY-002 | `evaluateTri` 抛异常（构造坏条件/桩） | `mayTrigger` catch → true |
 | SE-MAY-003 | `knownKeys:null` vs 空集 vs 子集（T1 Kleene 真值表组合） | 按 T1 §2.3；空集下 `a > 1` → UNKNOWN → mayTrigger true；`1 > 2` 确定 false |
 | SE-MAY-004 | 资格过滤（buyPhase/maxExecutions/cooldown/action）与 `evaluate` 逐例同判 | 与 `_isStrategyEligible` 一致 |
-| SE-STAT-001 | `getStrategyStatus/getAllStrategiesStatus/getStatusSummary/setStrategyEnabled/getStrategyCount/getAllStrategies` | 形状/返回值与 §3.5 一致；`getStrategy('missing')===null`（JSON null；Rust Option） |
+| SE-STAT-001 | `getStrategyStatus/getAllStrategiesStatus/getStatusSummary/setStrategyEnabled/getStrategyCount/getAllStrategies` + `getStrategy('missing')` | 形状/返回值与 §3.5 一致；**`getStrategy('missing') === undefined`（严格 `=== null` 为 false；JS `.find()` 返回值）**；fixture 编码 `{"$jsUndefined":true}`（Rust `Option::None` 序列化为 JSON null 时须按 §5.5 编码约定对拍，见 §6 Q24/Q28）；`getStrategyStatus('missing')` 则是 `null`（注意两者不同） |
+| SE-STAT-002 | 重复 id 两条策略 + `getAllStrategiesStatus()` | 每个 `_strategies` 元素调用 `getStrategyStatus(s.id)` → 重复 id 时**两条均返回首个匹配项**的状态（`StrategyEngine.js` L848-852；可选记录，fixture 不覆盖可忽略） |
 
 ### 5.4 validateLegs / validatePack / pack 解析 fixtures
 
@@ -948,13 +1038,14 @@ return null
 | SE-VL-005 | 两腿各一错 | errors.length=2（错误全收集） |
 | SE-VL-006 | 卖腿缺 cards | `卖腿必须配置 cards`；`cards:1.5/0` 同拒；`'all'`、整数≥1 过 |
 | SE-VL-007 | 卖腿携带 `sellPercentage:0.5` | 含 `sellPercentage` |
-| SE-VL-008 | 卖腿 `pointType:'steady_trend_climb'` | 含 `仅买腿`；买腿 `normal`/`nope`/16 → `pointType 绑定非法`；买腿 `high_hold_retail`（inactive）→ 通过 |
+| SE-VL-008 | 卖腿 `pointType:'steady_trend_climb'`；买腿 `normal`/`nope`/16；买腿 `high_hold_retail`（inactive） | 卖腿含 `仅买腿`；买腿 `normal`/`nope`/16 → `腿[0] pointType 绑定非法 …`（**完整消息 28 项不含 normal**，末尾 `…/early_sell_absorption_rebound）`）；买腿 `high_hold_retail` → 通过。**另锁 `assertLegPointTypeBindings` 同输入完整消息为 29 项含 `/normal`（§2.5.3 步骤 8）——两条消息断言不同** |
 | SE-VL-009 | `validatePack` 合法主包 | `{valid:true, errors:[]}` |
 | SE-VL-010 | 顶层未知键 `side` | 含 `未知顶层键` |
 | SE-VL-011 | buyLegs 缺省/空；sellLegs 缺省 | `buyLegs 必须是非空数组` / `sellLegs 必须是非空数组` |
 | SE-VL-012 | `stallClose` 对象/字符串 | 含 `stallClose` 与 `T233`；`gatePolicy` 同 |
 | SE-VL-013 | `burstCooldown:{check1Sec:15,check2Sec:15}` / `check1MinAbsorbBnb:999` / `'x'` | `必须大于` / 越界 / 形状非法 |
-| SE-VL-014 | `modules:{factorCheck:'v9'}` / `{nope:'v1'}` / `modules:[]` | 未知版本键 / 未知模块名（含双错误见 §6 Q19） / `modules 段形状非法` |
+| SE-VL-014 | `modules:{factorCheck:'v9'}` / `{nope:'v1'}` / `modules:[]` | `modules.factorCheck: 策略包 modules.factorCheck 携带未知版本键 "v9"（可用：v1）`；`{nope:'v1'}` → **两条全量字符串且同序**（`modules.nope: 策略包 modules 携带未知模块名 "nope"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）` 后 `modules 携带未知模块名 nope（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）`，§6 Q19 保留不去重）；`modules:[]` → `modules 段形状非法（须为对象：{模块名: 版本键}，键在场=模块启用）` |
+| SE-VL-016 | `validateExperimentPointTypes`（详见 §2.5.4 与 §5.4b） | 见 §5.4b 全部用例（E1-E4 场景） |
 | SE-VL-015 | 买腿 `pointType` + 无 `modules.pointType`（或 modules 仅 cheatCheck） | `买腿携带 pointType 绑定但 modules.pointType 未启用...` |
 | SE-PK-001 | `_resolveStrategyPack` 旧内嵌腿无 strategyId | throw 含 `--pack` |
 | SE-PK-002 | 无 strategyId 无腿 | 正常 return，不设 `_strategyDefinition`；`_buildStrategyConfig` throw 含 `strategyId` |
@@ -967,18 +1058,35 @@ return null
 | SE-PK-009 | `_buildStrategyConfig` 包无 pointType | `buyStrategies === def.buyLegs`（引用相等）；有 pointType → 过滤新数组且缓存不改 |
 | SE-PK-010 | `strategyResolved` 写回成功/失败 | 成功更新内存 config；失败 warn 不 throw、内存不更新 |
 | SE-PK-011 | 主包 `strategyResolved`（固定时钟） | `legs` 快照原样；`modules` 具体版本 `{factorCheck:'FP183', cheatCheck:'CF1', actFrontGate:'AF3', buyPointCheck:'BPF3', pointType:'PT333'}`；`pointTypes` 审计（source registry / inactive 18 项按注册表序 / disabledLegs 12 项 / active 11 项）；`sellPointTypes` 审计（version SPT8 / source registry / active 7 项 / inactive [] / policyOverride null） |
+| SE-PK-012 | 包未启用 `modules.pointType` 的 `_resolveStrategyPack`（无 pointType 模块） | 不调用 `resolveEnginePremise`/`resolvePremiseLegIds`（§2.5.3 步骤 9 包在 `if (pointTypeModuleOn)` 内）；`_premiseFailExitActive` 仍按 `def.sellLegs.some(isPremiseFailLeg)` 计算；`_premiseEnabled=false` |
+| SE-PK-013 | `strategyResolved` 写回返回 `undefined`/`null` vs `{success:false}` | 返回 `undefined`/`null` → 视为成功，**内存 config 更新为 merged**；仅 `result && result.success === false` 或 throw → 不更新内存（§2.5.3 步骤 13） |
+
+#### 5.4b `validateExperimentPointTypes` fixtures（`test/_test_point_types_picker.cjs` E1-E4；§2.5.4）
+
+| id | 输入 `(pointTypes, packDefinition)` | 期望 |
+|---|---|---|
+| SE-EPT-001 | `({active:{normal:true, high_hold_retail:false}}, {modules:{pointType:'v1'}})` | `{valid:true, errors:[]}`（E1） |
+| SE-EPT-002 | `({active:{normal:true}}, {modules:{}}) ` / `({active:{normal:true}}, {})` / `(..., undefined)` / `({active:{normal:true}}, {modules:{pointType:null}})` | `{valid:false, errors:['引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）']}`（E2；版本键不校验） |
+| SE-EPT-003 | `({active:{normal:false}}, {modules:{pointType:'v1'}})` | `{valid:false, errors:['[pointType] normal 兜底类型不可停用——未命中任何类型的信号恒走 normal 全门语义，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）']}` |
+| SE-EPT-004 | 脏形状 `[]` / `{active:{normal:true}, foo:1}` / `{active:{nope:false}}` / `{active:{normal:'true'}}` / `{active:{normal:false}}` / `{active:{}}` 分别 + 主包 `{modules:{pointType:'v1'}}` | 全部 `valid:false`，`errors` 为 §4.4.4 对应 `[pointType] …` 全量文案（E3）；`cardQuota` 脏值同样经内部 `resolvePointTypeOverride` → `resolvePointTypeCardQuota` 报 `[pointType] 实验 config.pointTypes.cardQuota…` |
+| SE-EPT-005 | `({active:{}}, {})` | `errors.length === 2`（脏形状 + 无模块并列，不互相遮蔽；E4） |
+| SE-EPT-006 | `(null, {modules:{pointType:'v1'}})` / `(undefined, {modules:{pointType:'v1'}})` | `{valid:true, errors:[]}` |
+| SE-EPT-007 | `({active:{normal:true}}, {modules:{pointType:'v1', nope:'v1'}})` | `validateExperimentPointTypes` 不看 `modules` 其它键 → `{valid:true, errors:[]}`（`modules` 其它键合法性归 `validatePack`/`resolveModules`） |
 
 ### 5.5 Fixture schema 与目录
 
 建议目录：`rust/fixtures/strategy/legs/`：
 
-- `main-pack-v185.json`：`PACK_DEFINITION` 原样（或由基线脚本导出）+ `_resolveStrategyPack`/`_buildStrategyConfig`/`loadStrategies`（含 FA 490 / PreBuy 82 / GMGN 28 键集）期望：`disabledLegs`、loaded strategies 全量序列化（AST 用 T1 约定的 AST JSON 形态；浮点/特殊值编码沿用 T1 §3.2：`{"$jsNumber":"NaN"}`、`{"$jsUndefined":true}`、错误 `{"throw":{"message":"..."}}`）。
-- `synthetic-invalid.json`：§5.2 表全部用例（id/input/expect；`expect` 支持 `{"throw":{"message":"..."}}` 或 `{"throw":{"messageContains":"..."}}`；建议对中文固定消息做**全文精确**对拍）。
+- `main-pack-v185.json`：`PACK_DEFINITION` 原样（或由基线脚本导出）+ `_resolveStrategyPack`/`_buildStrategyConfig`/`loadStrategies`（含 FA 490 / PreBuy 82 / GMGN 28 键集）期望：`disabledLegs`、loaded strategies 全量序列化（AST 用 T1 约定的 AST JSON 形态）。
+- **fixture 值编码契约（Q26 裁定，全 fixture 统一）**：`serde_json::Value` 无法表示 NaN/±Infinity、JS `undefined`，统一用带标记对象编码——非有限数 `{"$jsNumber":"NaN"}` / `{"$jsNumber":"Infinity"}` / `{"$jsNumber":"-Infinity"}`；JS `undefined`（如 `getStrategy('missing')` 返回）`{"$jsUndefined":true}`；错误 `{"throw":{"message":"..."}}` 或 `{"throw":{"messageContains":"..."}}`；输出对象中缺失键 ≠ null（缺失表示对象无该键，null 表示键在且值为 null）。Rust 序列化 `f64` 非有限数须走同一编码（自定义 Serializer 或 fixture 层适配），比较器按 `$jsNumber` 特殊规则比较（NaN 与 NaN 相等、Infinity 与 Infinity 相等，与普通浮点 ≤1e-9 不同）；若某 fixture 输出含非有限数但用普通 JSON number 则录制失败——oracle 录制脚本负责编码（见 `docs/rust-migration/README.md` / T1 OPEN-10 约定）。
+- `synthetic-invalid.json`：§5.2 表全部用例（id/input/keySets/expect；**每条显式带 `keySets`（§5.2 约定）**；`expect` 支持 `{"throw":{"message":"..."}}` 或 `{"throw":{"messageContains":"..."}}`；建议对中文固定消息做**全文精确**对拍）。
 - `normalization.json`：`SE-NORM-*`（cards/cooldown/stalled/cumLock/sellDebounce/byType/signalGate/sellKind）。
 - `evaluate.json`：`SE-EVAL-*`/`SE-MAY-*`/`SE-STAT-*`。
 - `validate-legs-pack.json`：`SE-VL-*`/`SE-PK-*`。
 - `factor-key-sets.json`：三个键集基线快照（FA 490 / PreBuy 82 / GMGN 28），以及每个键在对应字段的 accept + 至少一条跨集 reject fixture（自动由基线 JS 录制）。
 - `legacy-embedded.json`：旧内嵌腿形状（无 strategyId → throw；有 strategyId → 忽略）与 `strategiesConfig` 保留键。
+- `validate-experiment-point-types.json`（可选并入 `validate-legs-pack.json`）：§5.4b `SE-EPT-*`。
+- **录制补充（QA 报告 §6.3）**：`synthetic-invalid.json` 须含修正后的 `SE-RULE-029a/029b`、拆分的 `SE-RULE-011b~f`、validateLegs signalGate 四条消息、`SE-VL-008` 28/29 双消息、`SE-VL-014` 双错误全量字符串、`SE-EPT-*`；`evaluate.json` 增补 `SE-EVAL-003b~f` 混合 priority/Nan 反例与 `SE-STAT-001` undefined 编码；`normalization.json` 含 `recheckCondition` 未 trim 原文、`debounceMs:[]`（→0，整腿拒）与 `debounceMs:true`（→1 合法）怪例；`factor-key-sets.json` 务必不含 `gmgnRiskCovered` 于 FA 集（FA 490 无该键；PreBuy 82 与 GMGN 28 有）。
 
 录制方式：一切期望由 JS oracle 在 baseline `093732b3` 零 DB 运行产出（可写临时录制脚本放 scratch，不入库）；**不得手写推测期望**；主包/键集/注册表若在 baseline 后变动，fixture 必须按新 baseline 重录并在本文件与台账登记。
 
@@ -990,7 +1098,8 @@ src/error.rs               StrategyError / LegValidateError（Display 与 JS mes
 src/leg.rs                 原始输入类型（serde_json::Value 驱动 + 严格分派）与输出 Strategy / SignalGate / SellDebounce / SellKind
 src/normalize.rs           normalize_cards / normalize_sell_debounce / _by_type / _leg_debounce / normalize_sell_kind / normalize_signal_gate
 src/validate.rs            FactorKeySets { fa: HashSet<String>, pre_buy: Option<HashSet<String>>, gmgn: Option<HashSet<String>> }
-                           load 单腿校验（按 §2.1 顺序）；validate_legs（收集 errors）；validate_pack；validate_burst_cooldown_section
+                           load 单腿校验（按 §2.1 顺序）；validate_legs（收集 errors）；validate_pack；validate_burst_cooldown_section；
+                           validate_experiment_point_types（§2.5.4）；verify_leg_point_type_bindings（§2.5.3 步骤 8 29 项消息）
 src/engine.rs              StrategyEngine { strategies: Vec<Strategy>, evaluator: ConditionEvaluator }
                            load_strategies / evaluate / eligibility / may_trigger / evaluate_condition / getters
 src/pack.rs                （可选，纯数据）module 键常量/校验、pointType 绑定数据契约、strategyResolved 结构、组装层位置 id 生成（从过滤后列表）
@@ -998,10 +1107,10 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 
 实现要点：
 - **输入形态**：JS 输入是动态对象（多余键忽略、假值/NaN/字符串数字/尺寸混型、缺失≠null）。建议 `StrategyLegConfig` 用 `serde_json::Map<String, Value>`（或自定义 `JsValue` 分派层）保留原始类型，按 JS 精确语义归一，**不要**直接 serde 反序列化到强类型 bool/int（会拒绝 JS 接受的 `'8'`/`' ALL '`/`true→1` 等，或把缺失与 null 合并）。输出 `Strategy` 用结构化类型 + `Serialize`，确保 28 键恒在场/null。
-- **`priority`**：保留原始 `serde_json::Value`（或 `PriorityValue` 枚举），排序用 T1 风格的 `js_to_number` + NaN→0 语义，稳定排序（`Vec::sort_by` 稳定）。
+- **`priority`**：保留原始 `serde_json::Value`（或 `PriorityValue` 枚举）。**排序禁止用「`js_to_number` + NaN→0 键排序」**（B-T2-3）：须按 JS comparator 语义比较 `to_number_js(a) - to_number_js(b)`，`diff` 为 NaN（或 0）返回 `Ordering::Equal`（不交换），并用与 V8 TimSort 对非传递 comparator 等价比较序列的排序实现（§4.1；Lead 裁定 Q7/Q25：必须逐位一致，不准以输入边界/divergence 回避；fixture 由 JS oracle 录制 `SE-EVAL-003b~f`）。
 - **AST/条件**：复用 T1 `ConditionEvaluator`（`parse_condition`, `validate_condition`, `evaluate`, `evaluate_tri`, `collect_factor_keys`）；`Strategy.condition: Arc<Ast>`，`condition_text: String`。`_evaluator` 缓存随引擎持有（或 `Arc<RwLock<...>>` 如需共享）。
 - **时钟注入**：`evaluate`/`may_trigger` 的 `now_ms: i64` 必传（不内置 `SystemTime::now()`）；`evaluate_condition` 不读时钟。
-- **键集注入**：`FactorKeySets` 由调用方传入（M1 阶段由 `richer-fa` 提供 FA 490、本 crate `constants.rs` 提供 PreBuy 82 / GMGN 28 冻结常量；或全部由 `richer-analysis` 提供——见 §6 Q11）。`validate_legs`/`validate_pack` 接受相同键集参数（对应 JS 函数内部自行取集；Rust 显式注入便于零依赖单测，调用层用同一默认 provider 保持同口径）。
+- **键集注入**：`FactorKeySets` 由调用方传入（M1 阶段由 `richer-fa` 提供 FA 490、本 crate `constants.rs` 提供 PreBuy 82 / GMGN 28 冻结常量；或全部由 `richer-analysis` 提供——见 §6 Q11/Q27）。**`validate_legs`/`validate_pack` 的键集参数必须是非 Option 全量三集**（JS `StrategyLibraryService.js` L97-100 恒构造并使用 `faIds`/`preBuyIds`/`gmgnIds` 完整三集，无 null/跳过路径；Rust 签名定为 `&FactorKeySets` 全量，或由默认 provider 填充，避免调用方传 None 造成行为偏离）；**仅 `load_strategies` 保留 `Option<HashSet<String>>`**（区分 JS `null`/falsy → 跳过校验 与 空 `Set` truthy → 全校验报未知）。
 - **registry 依赖注入**：`sellDebounce.byType` 合法 id 列表、`pointType` 非 normal id 列表、`SELL_PASS_GATE_IDS` 建议作为参数/常量传入（默认取基线 SPT8/PT333 常量并暴露 `with_registry_ids`），避免 `richer-strategy` 反向依赖 `richer-analysis` 造成循环依赖。
 - **不复制** `sell-debounce.js` 运行时逻辑（T3 已落 `richer-core`）；本 crate 只产出 `Strategies` 供其消费；`max_sell_debounce_ms`/`summarize_sell_leg_debounce` 在 `richer-core`。
 - **日志**：可选 `LogSink` trait（默认 no-op）；不进入比较输出。
@@ -1020,7 +1129,10 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 | `load_strategies_output_shape_and_defaults` | §1.3 28 键恒在场、键序、null/缺省/买腿旁路非法忽略等 |
 | `load_strategies_stable_priority_sort` | §4.1（含混合类型 + 主包 F24b） |
 | `evaluate_eligibility_and_selection` / `may_trigger_tri_and_fail_open` / `evaluate_condition_fail_closed` | §3.2~3.4 |
-| `validate_legs_collects_all_errors` / `validate_pack_rules` / `burst_cooldown_validation` | §2.5.1/2.5.2 |
+| `validate_legs_collects_all_errors` / `validate_pack_rules` / `burst_cooldown_validation` | §2.5.1/2.5.2（含顶层 side/legs 短路、signalGate 4 模板、pointType 28 项消息、未知模块双错误全量字符串、burstCooldown 五条消息） |
+| `validate_experiment_point_types` | §2.5.4 / §5.4b（E1-E4 场景、两错并列、null 通过） |
+| `point_type_bindings_message_diff` | §2.5.3 步骤 8 vs §2.5.1 步骤 10（29 含 normal vs 28 不含 normal 两条完整消息） |
+| `priority_sort_mixed_comparator` | §4.1（`['5',3,'abc',1]`、`[3,NaN,1]`、`[null,2,NaN,1]`、`[true,'0',2,'abc',-1]`） |
 | `resolve_pack_and_build_strategy_config` | §2.5.3（mock DB row / 注入 PackRow） |
 | `module_registry_assert_and_resolve` | §4.4.2（若在 richer-strategy 侧留接口） |
 | `point_type_override_and_bindings` | §4.4.4（若放本 crate；否则 richer-analysis 测试 + 接口对拍） |
@@ -1036,34 +1148,40 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 
 ---
 
-## 6. OPEN-QUESTIONS（不自行改语义，交 Lead / 用户裁定）
+## 6. OPEN-QUESTIONS 与 Lead 裁定（已全部裁定，无悬空）
 
-> 迁移默认立场：**先逐位复刻 JS 行为**（含下列遗留/不一致），任何修正必须由用户裁定并登记 `divergence.json` 与台账。
+> 迁移默认立场：**先逐位复刻 JS 行为**（含下列遗留/不一致）；任何修正必须由用户裁定并登记 `divergence.json` 与台账。
+> **Lead 裁定总原则（2026-12-24）**：全部 Q1-Q28 默认**严格逐位复刻 JS 语义**，不擅自收紧/统一；本节每条给出确定结论与 fixture 要求，后续实现/QA 直接按裁定执行，不再回问。
+> QA 报告 §5 新增建议 Q25-Q28 已一并裁定并纳入（编号 25-28）。
 
-1. **Q1 `stalledScanAfterSec` 引擎透传缺口**：`loadStrategies` 支持并归一 `stalledScanAfterSec`，但 live/backtest 组装白名单均未透传该字段 → 经引擎装载的 strategy 恒 `stalledScanAfterSec:null`；引擎 `_stalledScanAfterSec` 恒回落 45s（主包腿恰好也写 45，因此不可见）。是否在 Rust 组装契约中补透传（行为变更，需用户裁定）还是保持缺失（默认）？
-2. **Q2 `pointType` 不进入 Strategy 对象**：`loadStrategies` 不校验/不存储 `pointType`；引擎映射亦不透传。绑定只用于包解析过滤与前提机制。Rust `Strategy` 是否保持无 `pointType` 字段（默认），还是保留原始值供展示/调试？注意对拍输出形状。
-3. **Q3 回测缺 `narrativePrefetchCondition` 透传**：live 透传、backtest 未透传 → 回测不能对 `narrativePrefetchCondition` 做未知因子校验，且 strategy 字段恒 null。保持差异（默认）还是统一（行为变更）？
-4. **Q4 `groups`/`cycle` 两层口径不一致**：`validateLegs` 放行 `groups/cycle`（注释说不校验，重存自然剥离），但 `loadStrategies` 拒启；`validatePack` 不拦 `groups/cycle`。库可存入一个引擎必拒的包。保持（默认）还是入库层也拦？
-5. **Q5 条件字段的非字符串 truthy 值**：`narrativeCallCondition:5`、`cheatCheckCondition:5`（买腿）等在 `loadStrategies`/`validateLegs` 中因 `typeof !== 'string'` 跳过 FA 未知因子校验，并被原样存入 strategy；互斥/仅侧判定用 `String(v||'')` 会把数字当非空。是否收紧为类型错误（行为变更，默认保持）？
-6. **Q6 `normalizeSellDebounce` 的 JS Number 强转宽口**：`true→1`、`[]→0`、`[5]→5`、`'0x10'→16`、`' 3500 '` 等可进入三键（`debounceMs:true` 使确认窗合法冻结 1ms）。是否保留 JS `Number` 语义（默认，逐位对拍）还是收紧为 number/数字字符串？同理 `signalGate` 各数值键、`cooldownSec`/`stalledScanAfterSec`。
-7. **Q7 `priority` 校验宽松**：仅 `=== undefined` 拒；`null`/字符串/布尔/NaN 均可入并影响排序（`-` 强转/NaN 视为 0）。是否限定数值（行为变更，默认保持）；Rust 需确认混合类型排序算法与 V8 稳定排序完全一致。
-8. **Q8 `cumulativeLossLockPct` 接受 NaN/Infinity**：`typeof === 'number'` 即可；`Math.max(...)` 含 NaN/Infinity 会把引擎 `_cumLossLockPct` 变成 NaN/Infinity（比较恒 false/恒 true）。保持（默认）还是校有限数？
-9. **Q9 卖腿 `cards` 在 `loadStrategies` 不要求**：`loadStrategies` 允许卖腿无 cards（输出 null=旧语义），而 `validateLegs`/`validatePack` 强制卖腿配 cards；旧内嵌实验可能绕过库校验。保持分层（默认）还是引擎也要求？
-10. **Q10 两种错误报告形态**：`loadStrategies` 首错即抛且不回滚已 push 策略；`validateLegs` 全收集返回数组；`_resolveStrategyPack` 的 T263/T29X 整包收集。Rust 是否同时暴露 `load_strategies`（fail-fast）与 `validate_legs`（聚合）并共享单腿校验核心（推荐）？
-11. **Q11 PreBuy/GMGN 停用服务键集落点**：`PreBuyCheckService.getConditionFactorKeys()` 是运行时空壳捕获（82 键），`GMGN_CONDITION_FACTOR_KEYS` 是常量（28 键）。迁移时是否冻结为 `richer-strategy` 常量（不重写停用服务），还是由 `richer-analysis` 提供 provider？需 Lead 确认单一真相源与更新机制（基线后键集若变如何同步）。
-12. **Q12 `sellDebounce.byType` 与 pointType id 列表的版本绑定**：合法 id 列表随 `SELL_POINT_TYPES`（当前 SPT8 7 个）演化；`normalizeSellDebounceByType` 报错文案含可用 id 列表导致文案随注册表变。Rust 是否把 id 列表作为注入参数并默认绑定基线 SPT8 常量？主包 v185 `byType` 只写 `low_cap/mid_cap`，但 `normal` 等 7 类均合法（单测 G1b 显式锁 `normal: WF` 合法）。
-13. **Q13 模块版本解析异步/跨 crate**：`resolveModules` 对 v1（Jev 代）需要动态 import ESM 题集文件；M1 纯计算侧是否只保留版本键校验 + 具体版本常量映射（`CF1/AF3/BPF3/PT333/FP183`），由 `richer-analysis` 提供常量，而不搬 ESM/Jev？需确认 crate 归属与 `strategyResolved.modules` 值的来源。
-14. **Q14 `resolvedAt` 时钟**：审计字段用墙钟 `new Date().toISOString()`；Rust 应先注入 `Clock`/timestamp（便于零时钟单测与对拍），不直接 `SystemTime::now()`。
-15. **Q15 `evaluate` 异常冒泡 vs `evaluateCondition` fail-closed**：`evaluate` 不 catch（null factorResults 抛 TypeError）；`evaluateCondition` catch 返回 false + warn；`mayTrigger` catch 返回 true。Rust 需保留这三种不同 fail 方向（不要统一成 Result/false）。
-16. **Q16 `evaluate` 的 `tokenAddress` 未用与默认时间**：保持签名占位（Rust 可省略该参数或保留 `_token_address` 兼容）？时钟改为必传 `now_ms`（推荐）。
-17. **Q17 日志格式/开关**：`loadStrategies` 打印每条腿两行 + 汇总；是否要求 Rust 侧同格式日志（默认不要求，仅可选 logger）？单测/对拍不应比较 stdout。
-18. **Q18 `loadStrategies` 失败后部分状态**：已 push 的前 i 条留在 `_strategies`（不回滚）；Rust 是返回 `Err` 且不暴露半初始化引擎（推荐，语义等价于构造失败），还是允许 `&mut self` 失败后留部分状态（若直接复刻）？
-19. **Q19 `validatePack` 未知模块名双错误**：`assertModuleKey` 抛 `策略包 modules 携带未知模块名 ...` 并被推入 errors 后，`unknownMods` 检查又推一条 `modules 携带未知模块名 ...`（内容/措辞不同）。逐位对拍需保留双错误；是否顺手去重需用户裁定（默认保留）。
-20. **Q20 主包版本号（v185）**：仓库 `PACK_DEFINITION` 无内嵌版本常量（版本存 `strategy_library.version`）；基线 fixture 以 `093732b3` 的 `PACK_DEFINITION`（22 buy / 40 sell）为准，任务卡称现行主包 v185（对应 buy22/sell40）。若 182 库最新行 v185 的 definition 与仓库基线有差（例如仅部署时间差），fixture 以什么为准？建议以基线 commit 的 `PACK_DEFINITION` 为编译期 fixture，并把 DB v185 快照另存为 `fixture-index.json` 大 fixture（需确认）。
-21. **Q21 组装层 leg `name` 差异**：live 引擎把买/卖 `name` 重写为 `买入策略 Pxx[·首买/·再买]` / `卖出策略 Pxx`（丢弃包内 `name`），backtest 使用 `s.name || 模板`。`Strategy.name` 是 signals 页展示字段（诊断用，不参与求值）。Rust 组装契约是复刻两边差异（默认）还是统一用包内 name？
-22. **Q22 `validateLegs` 不校验 `stalledScanAfterSec`/`cooldownSec`/`maxExecutions`**：这些字段脏值（如 `stalledScanAfterSec:'x'`）在 `validatePack` 可入库，但引擎 `loadStrategies` 归一为 null（静默）。是否补入库校验（行为变更，默认保持）？
-23. **Q23 `signalGate.recheckCondition` 校验顺序差异**：`loadStrategies` 在 normalize 之前、且不分 action 校验；`validateLegs` 只在买腿 normalize 成功的分支校验。保持（默认）还是统一（可能改错误优先级/消息，需对拍更新）？
-24. **Q24 `getStrategyStatus` 未使用参数**：`tokenAddress`/`timestamp` 保留签名但不使用；Rust 是否保留参数占位（兼容调用方）或删除？
+1. **Q1 `stalledScanAfterSec` 引擎透传缺口 → 保持缺失（默认）**：M1 不改组装透传；live/backtest 组装白名单继续不透传，loaded `strategy.stalledScanAfterSec` 恒 `null`，引擎 `_stalledScanAfterSec` = 遍历已装载排序后 stall 腿取**首个** `typeof === 'number' && > 0` 否则缺省 45s（**不是 max**，§4.2/§4.4.6）。fixture 锁 live/backtest loaded strategy 全 null。补透传=行为变更，另行用户裁定并登记 divergence。
+2. **Q2 `pointType` 不进 Strategy → 保持无该字段**：`Strategy` 恒 28 键（严格对拍）；`pointType` 只消费于包解析/绑定过滤/premise。fixture 锁 `Object.keys(strategy)` 不含 `pointType`。
+3. **Q3 回测缺 `narrativePrefetchCondition` → 保持差异（默认）**：backtest 组装不透传（字段恒 null、未知因子不校验）；live 透传。fixture 明确两引擎形状。统一=行为变更需用户裁定。
+4. **Q4 `groups/cycle` 两层不一致 → 保持**：`validateLegs`/`validatePack` 放行，`loadStrategies` 拒启；fixture 双侧都锁；入库层不新增拦截。
+5. **Q5 条件字段非字符串 truthy → 保持 JS 门宽**：仅 `typeof === 'string'` 才校验；`|| null` 存原文；互斥/仅侧用 `String(v || '')`；输入层用 `serde_json::Value` 完整复刻并锁 SE-RULE-005/006。不采用强类型输入拒绝（若实现拒绝须列 divergence，默认不采纳）。
+6. **Q6 `Number` 强转宽口 → 保持 JS Number 语义**：复用 T1 `js_number_parse`（`'0x10'`、`' 3500 '`、`true`、`[]`、`[5]` 等），用于 sellDebounce 三键/byType、signalGate 数值、cooldownSec、stalledScanAfterSec、cards。fixture 已列怪例并补 `debounceMs:[]`（→0，整腿拒）与 `debounceMs:true`（→1 合法，冻结 1ms 合法）。
+7. **Q7 `priority` 宽松与混合排序 → 保持 JS 语义 + 修正实现处方**：仅 `undefined` 拒；null/string/bool/NaN 入列。排序**必须**按 §4.1 comparator 语义（`diff = to_number_js(a)-to_number_js(b)`，`diff` NaN → `Equal`，不交换），不得简化为 NaN→0 键排序；fixture 由 JS oracle 录制 §5.2/§5.3 的 `SE-EVAL-003b~e` 混合/NaN 反例逐例对拍。
+8. **Q8 `cumulativeLossLockPct` NaN/Inf → 保持原样**：`typeof === 'number'` 原样（含 NaN/Inf）；引擎 `Math.max` 行为照抄；fixture 编码按 §5.5（`$jsNumber`），不收紧。
+9. **Q9 卖腿 cards 分层 → 保持分层**：`loadStrategies` 允许卖腿无 cards（输出 null），`validateLegs`/`validatePack` 必配；fixture 双侧锁；引擎不新增要求。
+10. **Q10 两种错误报告形态 → 同意推荐**：同 crate 暴露 fail-fast `load_strategies` + 聚合 `validate_legs`/`validate_pack` + 整包 T263/T29X 防线，共享单腿核心与消息模板；fixture 锁 `loadStrategies` 半失败保留前 i 条（标 `js-only` 或直接断言）与 `validateLegs` 全收集。
+11. **Q11 PreBuy/GMGN 停用服务键集 → 保留校验并冻结常量**：JS 两引擎仍传集给 `loadStrategies`；推荐冻结为 `richer-strategy` `constants.rs` 常量：PreBuy 82（基线快照+捕获来源+哈希）、GMGN 28（含 GWP 18 键，即使服务停用）；同时保留与 JS 的键集对拍测试防漂移（`factor-key-sets.json`）；提供 injection 以便未来 provider 覆盖；不重写停用服务求值链。
+12. **Q12 byType id 列表版本绑定 → 注入参数 + 默认 SPT8 常量**（7 id 顺序 `market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal`）；错误消息使用运行时列表；fixture 锁 7 id 合法（含 `normal`）、未知 id 列全部 7；主包只写 `low_cap/mid_cap`。注册表演化时 bump 常量并重录 fixture。
+13. **Q13 模块版本解析异步/跨 crate → M1 只保留版本键校验 + 具体版本常量映射**：基线 `FP183/CF1/AF3/BPF3/PT333` 由 provider 注入；`v1` 的 cheat/act/BP 值来自 ESM 题集，M1 不搬 ESM/Jev；若 fixture 需 v1 审计值，由 M3 题集常量 provider 提供或在 fixture 中仅锁键校验/用 v2 值录制。
+14. **Q14 `resolvedAt` 时钟 → 注入 Clock/timestamp**：纯计算层不读墙钟；fixture 固定时间（建议直接给固定 ISO 或注入自定时间源；`toISOString()` 等价格式需与 JS Date 一致）。
+15. **Q15 三种 fail 方向 → 保留差异**：`evaluate` 异常向上传（Rust 返回 `Result` 或显式 panic 策略须选定并写进 API 文档；fixture 锁 JS TypeError 类名而非 V8 文案）、`evaluateCondition` catch→false+warn、`mayTrigger` catch→true；不统一。
+16. **Q16 `tokenAddress` 未用与默认时间 → 接受省略 `_token_address`（或保留占位）**；`now_ms` 必传（无隐式墙钟）；`evaluate_condition` 不读时钟；fixture 标注签名差异为 `js-only`。
+17. **Q17 日志格式/开关 → 不要求同格式日志**（对拍不比较 stdout/stderr）；保留可选 `LogSink`/no-op；关键错误消息走 `Error Display`。
+18. **Q18 `loadStrategies` 失败后部分状态 → Rust `load_strategies` 返回 `Result` 且不暴露半初始化引擎**（构造失败语义等价；已确认构造/调用路径不依赖部分状态）；JS 半保留状态仅作为 fixture 记录或标 `js-only`。
+19. **Q19 未知模块名双错误 → 保持双错误逐字且同序，不去重**：`modules.nope: 策略包 modules 携带未知模块名 ...` 后 `modules 携带未知模块名 ...`；fixture 锁 SE-VL-014 全量 errors（§2.5.2 给出两条完整字符串）。
+20. **Q20 主包版本号 v185 → 编译期 fixture 以基线 commit `093732b3` 的 `PACK_DEFINITION`（22/40）为准**；另把 182 库 v185 definition 快照入 `fixture-index.json` 大 fixture 供核对（需在 182 录制时确认）；`strategyResolved.version` 属运行期 DB 字段，fixture 用 mock version。
+21. **Q21 组装层 leg `name` 差异 → 复刻两边差异**：live 固定模板丢弃包 name；backtest `s.name || 模板`；`Strategy.name` 仅展示；fixture 两种组装输出都锁。统一需用户裁定。
+22. **Q22 `validateLegs` 不校验 stalled/cooldown/maxExec → 保持**：入库放行脏值、`loadStrategies` 静默归一 null 为 JS 现状；fixture 锁脏值经 loadStrategies → null/quirk；不在 validateLegs 新增校验。
+23. **Q23 `recheckCondition` 顺序差异 → 保持**：`loadStrategies` 步骤 11 在不分 action、normalize 前校验（FA 集 truthy 时 parse 裸抛、validateCondition 未知因子；fa null 整段跳过含语法）；`validateLegs` 仅在买腿 `sg.normalized != null` 后校验（`else if` 分支语义 + §2.3.5 四条消息模板）。fixture 两侧分别锁（501 字符/语法错/卖腿/fa null 四例 → `SE-RULE-011b~e`、`SE-UNK-019`）。
+24. **Q24 `getStrategyStatus` 未用参数 → 输出恒 5 键**；Rust 可省参数或保留 `_token_address`/`_timestamp` 占位（兼容调用方）；与 `getStrategy` 缺失返回（`Option`，编码见 Q28）一并记入 fixture 契约。
+25. **Q25（QA 新增）`priority` 混合非数值排序与 V8 TimSort 等价 → 必须逐位一致，不准用输入边界或 divergence 回避**：Rust 实现须复刻 JS comparator（`diff` NaN→`Equal`）并保证排序比较序列与 V8 TimSort 等价；`evaluate.json` 必须包含 §5.3 `SE-EVAL-003b~e` 混合类型/NaN 反例并由 JS oracle 录制；实测出现不一致即修实现，不得预先排除混合类型 fixture。
+26. **Q26（QA 新增）非有限数与 undefined 编码 → 按 §5.5 统一契约**：`$jsNumber`（NaN/±Infinity）、`$jsUndefined`、`$throw`/`$messageContains`；比较器 NaN 与 NaN 视为相等、Infinity 与 Infinity 相等；Rust 自定义 Serializer 或 fixture 适配层输出同编码；与 T1 OPEN-10 对齐。
+27. **Q27（QA 新增）`validate_legs`/`validate_pack` 键集参数 → 强制非 Option 全量三集**（JS 恒取完整三集，无 null 跳过路径；`StrategyLibraryService.js` L97-100）；仅 `load_strategies` 接受 `Option<HashSet>`（区分 null 与空 Set truthy）。PreBuy 82/GMGN 28 冻结常量单一真相源 = `richer-strategy` `constants.rs`，基线来源+哈希入 fixture，更新经 bump 常量 + 重录 `factor-key-sets.json`。
+28. **Q28（QA 新增）`getStrategy` 缺失返回编码 → fixture 用 `{"$jsUndefined":true}`**（JS 实际返回 `undefined`，`=== null` 为 false，B-T2-8）；Rust 返回 `Option<&Strategy>`，对拍层将 `None` 编码为 `$jsUndefined`（不输出裸 `null`）；`getStrategyStatus` 缺失仍为 `null`（两者区分，`SE-STAT-001` 锁）；若未来对外 JSON API 需 `null` 由调用层显式转换并注明。
 
 ---
 
@@ -1073,3 +1191,43 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 - 主包 `PACK_DEFINITION`：buyLegs 22 + sellLegs 40；modules `{factorCheck:v1, cheatCheck:v2, actFrontGate:v2, buyPointCheck:v2, pointType:v1}`；`validatePack(PACK)` valid；40 条卖腿 `normalizeSellLegDebounce` 全通过；默认 PT333 组装 10 买腿（disabled `[22,23,27,32,21,28,35,36,37,38,39,41]`）+ 40 卖腿。
 - 主包卖腿排序后顺序与 cooldownSec 数组见 §4.1（F24b 实测）；启动去抖摘要见 `_test_sell_debounce_leg_config` F21 期望串。
 - 单测锚点：§0.3 全表（全部零 DB 零网络，可直接作为 JS oracle 与 Rust 对拍基准）。
+
+---
+
+## 修订记录
+
+### 2026-12-24 · 按 QA 预审报告 `docs/rust-migration/gates/qa-m1-spec-review-T2.md` 全面修订（rm-js-archaeologist）
+
+- **8 项 blocking 全部修复**：
+  - B-T2-1：§2.5.1 步骤 10 `validateLegs` pointType 非法消息 `ids` 改为 **28 项不含 normal**，§2.5.3 步骤 8 `assertLegPointTypeBindings` 明确 `known` 为 **29 项全表含 normal（末位）**——两处分别给出精确消息/集合与最小输入（`SE-VL-008` 双消息锁）。
+  - B-T2-2：§5.2 `SE-RULE-029` 拆为 `SE-RULE-029a`（买腿 `sellDebounce:{minTicks:5}` → `非卖腿携带 sellDebounce`）与 `SE-RULE-029b`（`'minTicks=5'` → `sellDebounce 必须是对象`）；纠正"normalizeSellDebounce 错先于非卖腿"仅适用于形状非法。
+  - B-T2-3：§4.1 重写 priority 排序语义（JS comparator `a.priority - b.priority`、NaN diff → Equal、非传递、依赖 V8 TimSort）；删除 §5.6 "js_to_number + NaN→0 键排序" 处方；`SE-EVAL-003` 拆为 003a~003f 补反例 `['5',3,'abc',1]→[1,3,'5','abc']`、`[3,NaN,1]` 原序、`[null,2,NaN,1]`、`[true,'0',2,'abc',-1]`。
+  - B-T2-4：§4.4.6 表 backtest sell 列 8 字段（`buyPhase/preBuy*/gmgn/cheat/signalGate/narrativeCall/narrativeTrigger`）改为 "同 backtest buy（共用字面量）"，说明 backtest 买/卖共用同一对象字面量、live sell 不透传，并给最小例与 fixture 建议。
+  - B-T2-5：§2.3.5 / §2.5.1 步骤 11 补全 `validateLegs` signalGate 4 条错误消息模板（shape / 非买腿 / recheck 未知因子 / recheck 语法）与 `else if` 分支短路语义，并给最小输入/期望。
+  - B-T2-6：新增 §2.5.4 `validateExperimentPointTypes` 规则、两条可并列错误与精确消息；§0.3 补测试锚 `_test_point_types_picker.cjs`（E1-E4）；新增 §5.4b `SE-EPT-001~007`；§5.6 `validate.rs` 补 `validate_experiment_point_types`；§5.7 补单测项。
+  - B-T2-7：§2.1 步骤 11 写明 recheckCondition 先 `parseCondition`（语法错**裸抛无前缀**）后 `validateCondition`、FA 集 falsy 时整段跳过（含语法）；`SE-RULE-011` 拆为 011a~011f（无 FA 集 normalize 超长 vs 传 FA 集先得 `期望比较运算符`，及合法长表达式、fa=null 语法跳过、未 trim 原文）；说明 fixture 必须显式 `keySets`。
+  - B-T2-8：§5.3 `SE-STAT-001` 改为 `getStrategy('missing') === undefined`（`=== null` 为 false；JSON 编码 `$jsUndefined`），区分 `getStrategyStatus('missing') === null`。
+
+- **17 项非阻断事实/精度缺口（QA §4）修复**：
+  1. §2.2 明确 `gmgnRiskCovered` 不在 FA 490 键域（仅 PreBuy 82 / GMGN 28），列出 FA 的 8 个 gmgn 投影键；
+  2. §2.5.2 补齐 `validateBurstCooldownSection` 五条精确消息及 `null`/`undefined` 语义；
+  3. §4.2 `stalledScanAfterSec` 改为**首个正值**（非 max）；
+  4. §4.4.4 `resolvePointTypeCardQuota` 四条精确消息 + `unknownKeys.join('/')`；
+  5. §2.5.2 未知模块双错误全量字符串 + `ptModuleOn` 版本键说明；
+  6. §4.4.5 `applyPointTypes` 明确保留同段 `cardQuota`、`default` 整段剥除；
+  7. §2.5.3 步骤 9 premise 解析包在 `if (pointTypeModuleOn)` 内、`_premiseFailExitActive` 无条件；
+  8. §4.4.6 表补 `factorSellFilter` 行（两引擎均不透传）；
+  9. §2.5.1 补顶层 `side`/`legs` 前置短路、`condition` 非字符串 truthy 也报 `缺少 condition`；
+  10. §2.5.3 步骤 13 写回内存 config 精确条件（仅 `success === false` 或 throw 不更新）；
+  11. §0.3 注明 `_test_narrative_trigger_condition` 基线 H5 红（仅引用 H1/H2/H3），补列 `_test_point_types_picker` / `_test_point_type_router` / `_test_sell_point_type_router` / `_test_point_type_card_quota` / `_test_entry_premise` / `_test_narrative_signal_gate`；
+  12. §5.2 显式 `keySets` 约定 + loader 断言；
+  13. §5.3 `SE-STAT-002` 记录 `getAllStrategiesStatus` 重复 id 退化；
+  14. §5.5 fixture 值编码契约（`$jsNumber` 非有限数、`$jsUndefined`、缺失≠null、比较规则）；
+  15. §1.2 `bypassDebounce` 引用改 §1.5.4；§1.5.2 澄清 `false/''` 在段内合法、整腿拒在后续检查；
+  16. §1.5.5 `recheckCondition` 校验看 trim、存储保原文未 trim；
+  17. §5.6 `FactorKeySets`：`validate_legs`/`validate_pack` 强制非 Option 全量三集，仅 `load_strategies` 保留 `Option<HashSet>`。
+
+- **24 条 OPEN-QUESTION 全部写入 Lead 裁定**（§6，Q1-Q24 + QA 新增 Q25-Q28 纳入；总原则默认严格逐位复刻 JS，无悬空）。
+- **未改动**：任何 JS 源码/测试/脚本；仅修改本 spec 文件。
+
+### 2026-12-24 · 初稿（M1-T2 spec）
