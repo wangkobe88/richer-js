@@ -71,5 +71,45 @@ check('门层行/激活顺序确定性', () => {
   assert.strictEqual(r.gates[0].id, 'organic_max_block_buy_wallets_low');
   assert.strictEqual(r.gates[5].id, 'epr_rebound_chase_5s_high');
 });
+
+check('版本/门数/注册顺序/仅目标类型激活', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
+  const gk = Object.keys(FP.GATE_ARM_CODES);
+  assert.deepStrictEqual(gk.slice(0, 8), ['organic_max_block_buy_wallets_low','hhr_price_vs_mean180_low','hmct_holders_ex_dust_low','organic_dev_selfbuy_high','confirm_age_stale','epr_rebound_chase_5s_high','mm_late_shape_broken','mm_late_no_pit_drop']);
+  const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
+  assert.deepStrictEqual(act.slice(0, 8), gk.slice(0, 8));
+  const owners = (arm) => R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(arm)).map((t) => t.id);
+  assert.deepStrictEqual(owners('confirm_age_stale'), ['mm_early_confirm']);
+  assert.deepStrictEqual(owners('epr_rebound_chase_5s_high'), ['early_pullback_hold_refined']);
+  assert.deepStrictEqual(owners('mm_late_shape_broken'), ['market_maker_late_pit']);
+  assert.deepStrictEqual(owners('mm_late_no_pit_drop'), ['market_maker_late_pit']);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate[0], 'confirm_age_stale');
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 35);
+  assert.deepStrictEqual(pol('early_pullback_hold_refined').factorCheckArmActivate.slice(0, 2), ['epr_rebound_chase_5s_high','epr_gmgn_crowd_high']);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(0, 2), ['mm_late_shape_broken','mm_late_no_pit_drop']);
+});
+check('四新臂 fail-open：null/NaN/Infinity/string/缺键', () => {
+  for (const bad of [null, undefined, {}, { tokenAgeSec: NaN }, { tokenAgeSec: Infinity }, { tokenAgeSec: '9' }]) assert.strictEqual(FP.armConfirmAgeStale(bad).hit, false);
+  for (const bad of [null, undefined, {}, { chg5Pct: NaN }, { chg5Pct: Infinity }, { chg5Pct: '25' }]) assert.strictEqual(FP.armEprReboundChase5sHigh(bad).hit, false);
+  for (const bad of [null, undefined, {}, { mmShapeBrokenStrictSec: NaN }, { mmShapeBrokenStrictSec: Infinity }, { mmShapeBrokenStrictSec: '5' }]) assert.strictEqual(FP.armMmLateShapeBroken(bad).hit, false);
+  for (const bad of [null, undefined, {}, { maxBlockDropPct: NaN }, { maxBlockDropPct: Infinity }, { maxBlockDropPct: '3' }]) assert.strictEqual(FP.armMmLateNoPitDrop(bad).hit, false);
+  for (const bad of [null, undefined, {}, { tradesNetBuyRatioLongWin: NaN }, { tradesNetBuyRatioLongWin: '5' }]) assert.strictEqual(FP.armHighHoldNetBuyNegative(bad).hit, false);
+  for (const bad of [null, undefined, {}, { maxBlockBuyWallets: NaN }, { maxBlockBuyWallets: '5' }]) assert.strictEqual(FP.armEprAbsMaxBlockBuyWalletsLow(bad).hit, false);
+});
+check('前端镜像类别 + 模板版本 + 门行文案', () => {
+  const fs = require('fs');
+  const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
+  for (const arm of ['confirm_age_stale','epr_rebound_chase_5s_high','mm_late_shape_broken','mm_late_no_pit_drop']) {
+    assert.ok(new RegExp(arm + ":\\s*'entry'").test(js), arm);
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
+  assert.ok(html.includes('experiment_signals.js?v=529'));
+  const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
+  assert.ok(fp.includes('tradesNetBuyRatioLongWin <= ${HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT}%'));
+  assert.ok(fp.includes('maxBlockBuyWallets <= ${EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX}'));
+});
 console.log(`\n_test_wp_combo_k_arms: ${fail ? '失败 ' + fail : '全部通过'}`);
 process.exitCode = fail ? 1 : 0;
