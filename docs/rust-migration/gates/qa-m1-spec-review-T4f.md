@@ -336,3 +336,87 @@
 | B7 | Rust 现状/函数名/键数事实错误：模块应为 `fa_pure_monitors`/`fa_shared_constants`；encode 函数为 `encode_state_field`/`patch_state_field`/`is_allowed_state_field`（无 `state_snapshot`）；`get_factor_keys` 非硬编码 61（硬编码在 T4a harness L454）；`_bc_present` 未定义；subsets 断言建议；cargo 命令统一 | spec L158、L911、L955–959、L1093、L1109、L1122 |
 
 > 修正上述项后建议做一次针对性轻量复审（重点复核 B2 的 quirk/fixture 清单、B3 的时间类型裁定、B4 的局部种子/迁移方案、B5 的 T4e 同步签字、B6 槽位文本即可；§4/§5 公式主体无需重审）。跨切片依赖提醒：`richer-core` 叶子 QA 此前 T4b 报告标注 FAIL（jsnum B1/B2 等）；T4f 的 `toFixed(2)/parse_float` 路径依赖该项闭合状态，验收前须由 Lead 确认。
+
+---
+
+## 8. r2 复验（2026-12-24，commit `3c3dd27d`）
+
+- 复验对象：`docs/rust-migration/specs/richer-fa/M1-T4f-spec.md`（1222 行，SHA-256 `fe59e71f8d915ad6f52bc3664cb0f89b0ae09b7b5223ded2add43f4781c65f81`，与协调消息一致；36 键 sha `212e9eda…eb87e7` 未变）
+- 同步对象（工作区查看）：`M1-T4e-spec.md` 工作树有并行会话未提交更新（已写入 Lead 裁定：reader 仅 T4f / `_roundTripNoteTick` helper 或同式 / `TimeMs=f64` / `roundtrip.rs`）；`M1-T4f-spec.md` 自身只改文档。复验时 HEAD 已前进至 `a713760c`（并行 M2/T4g 文档提交），T4f spec 文件未再变动。
+- 方法：读取 r2 全文与关键差异；对照基线 JS 源码（sha 未变）与新增/修改段逐条探针复测；检查 T4e/T4c/T4b/T4i 对撞文本；只追加本报告，不改 spec/代码，不 commit。
+
+### 8.1 r2 独立探针记录（Node v23.4.0，零 DB）
+
+| 探针 | 实测结果 | 对照 r2 |
+|---|---|---|
+| mcap40 场景 A（入场 `5e-8,buyTime=T0+5000,created=T0`；随后 T0+10000 2e-8 / T0+61000 4e-8） | `[5, 5, 5]`（入场当刻锁存，不回退 null） | §0.2 L36 / §4.2 #20 一致（B1 修复正确） |
+| mcap40 场景 B（入场 `1e-8,buyTime=T0+1000,created=T0`；T0+10000 2e-8 / T0+61000 4e-8 / 回落 1e-8 / 再涨 5e-8） | `[null, null, 61, 61, 61]` | §0.2 L36 一致 |
+| `markBuyFire('tok', NaN)`（current 1e-8 / current 0） | `peakAnyBnb=1e-8` / `0`；`peakAnyAt=null,peakRelBnb=0`（`NaN \|\| 0 = 0`） | §5.3 L501 / §1.4 #17 一致 |
+| `markBuyFire('tok', Infinity)` | `peakAnyBnb === Infinity`（编码 `$jsNumber:"Infinity"`，codec L33 支持） | §5.3 / §7.25 一致 |
+| `setBuyState(tok,null)` / `setBuyState(tok,undefined)`（已注册 state） | `TypeError: Cannot read properties of null (reading 'buyPriceBnb')` / `...properties of undefined (reading 'buyPriceBnb')` | §5.1 L468 / §2.2 L203 一致 |
+| `setBuyState('unknown', null)`（无 state） | **不抛**（无 state 先 return；见 §8.4 R5 措辞） | §5.1 L468 首句「无 → return」与后文冲突 |
+| 部分键种子 T4b `{buyTime:T0+1200}` build `T0+62000` | top-level `buyPrice=undefined,buyPriceBnb=undefined,buySignalAt/buyExecutedAt=T0+1200,holdDuration=realHoldDuration=60.8,highestPriceSinceLastBuy=NaN,highestHolderCountSinceLastBuy=undefined`，其余如 §0.2 L48；`getHolderFactors` 30 键中上述 5 键为 `undefined`/`NaN`；`getOpenPositions` 31 键；pos keys=`buyTime`（1 键） | §0.2 L48 / §3.3.1 L352–373 一致 |
+| 部分键种子 T4c `{buyTime,buySignalAt,buyPriceBnb}` 与 T4e 5 键 | top-level 除 `buyPrice/buyPriceBnb=1e-8` 外同 T4b 行；T4c/T4e pos keys 分别 3/5 键；`getHolderFactors` 未定义键 3 个（`highestPriceSinceLastBuyBnb`,`highestHolderCountSinceLastBuy` + NaN `highestPriceSinceLastBuy`） | §0.2 L48 / §3.3.1 L372–373 一致 |
+| 部分 T4c 种子后 price tick 2e-8@T0+2200 + build `T0+62000` | `profitPercent=100, peakProfitPct=0`（`p > undefined` false），`highestPriceSinceLastBuy=NaN, drawdown=null, highestHolderCount=undefined, tokenAgeAtMcap40Sec=null`；pos 仍 3 键 | §0.2 L49 / §3.3.1 L368 一致 |
+| 显式 Null 槽种子（`buySignalAt:null,buyPriceUsd:null,highestPriceSinceBuyBnb:null,highestPriceSinceBuyAt:null,peakProfitPct:null,highestHoldersSinceBuy:null,mcap40TokenAgeSec:null,_nbAnchorMs:null,_pwPairCountAtFill:null,_fbExitAt:null,_pwRtWaveMax:null`） | `buyPrice=1e-8, buySignalAt=T0+1200(回落 buyTime), buyExecutedPriceBnb=null, highestPriceSinceLastBuy=0(null*0), highestHolderCount=null, entryMarketCap=null, peakProfitPct=0`；`getFirstBlockBuyerExit/getPostFillBuyStats/getPostFillWashStats=null`；`getPostFillRtWaveStats={anchorMs:T0+1200,rtWaveMax:0}` | §3.3.1 L352–371/375 主体一致 |
+| 显式 `highestPriceSinceBuyBnb:null` 种子 + price tick 5e-8（50 BNB）@T0+2200 | **`highestPriceSinceBuyBnb=5e-8, highestPriceSinceBuyAt=T0+2200, mcap40TokenAgeSec=2.2`**，pos 新增 `highestPriceSinceBuyAt/mcap40TokenAgeSec` 键 | **§3.3.1 L374 写「Null → 0 >=40 false（不写）」错误（见 R1）** |
+| 显式 `peakProfitPct:null` 种子 + build（`_relPriceBnb=2e-8`） | `peakProfitPct=100`（`p > null` 即 `p>0` 写入 Value(100)） | §3.3.1 L368 一致 |
+| 显式 `clearFirstBlockBuyerExit` 于缺 `_fbExitAt/_fbExitWallet` 的 pos | JS 赋值后 pos 新增 **两个** present null 键：`_fbExitAt:null, _fbExitWallet:null` | §3.3.1 L375 只写 `_fbExitAt`（见 §8.4 R6） |
+| `getFirstBlockBuyerExit`（`_fbExitAt` 已设、`_fbExitWallet` 缺失） | 返回对象 own 键 `atMs, wallet`，`wallet=undefined`（编码 `$jsUndefined`） | §3.3.1 L375 一致 |
+| JS 行号：`_nbCumBnb` / `_noteSameBlockEqBnbPair` / `_blockGapRing` / implied+funds+offers | L2491–L2497 / L2500 / L2505–L2515 / **L2517–L2522**（`lastImpliedBnbUsd` L2519、funds L2521、offers L2522） | §1.2/§6.1 一致；**§9.2.6 L1030 与 §11 #6 L1178 写 Step 12 L2585 错误（见 R3）** |
+| Rust 事实（复核） | `richer_core::fa_pure_monitors` / `fa_shared_constants`；`encode_state_field`/`patch_state_field`/`is_allowed_state_field`；`lifecycle.rs::get_factor_keys` 非硬编码；harness L454 硬编码 61；`FaError::name()` 当前恒 `&'static str`（新增 `JsTypeError` 可返回 `"TypeError"`） | B7 修复一致 |
+
+JS 单测锚在 r2 未涉及行为变化（仅文档改动），r1 已重放的 25+ 个文件结果仍有效（FA 文件 sha 未变 `46a010ca…`）。
+
+### 8.2 B1–B7 闭合状态
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| B1 mcap40 探针错误 | **闭合** | §0.2 L36 拆为场景 A/B；§4.2 #20 同步；两场景探针精确复现 `[5,5,5]` 与 `[null,null,61,61,61]` |
+| B2 quirk / TypeError / jsOnly 裁定 | **闭合** | null-bn slam 走 `Result<Option<SlamHit>, FaError>` + `FaError::JsTypeError` 逐字文案 + `$jsThrow`（非 jsOnly）；无仓 hit 钉死严格复刻；`markBuyFire(NaN/Inf)` 语义修正为 `\|\| 0` 实义并纳入 fixture；`setBuyState(null/undefined)` `$jsThrow` 文案实测一致；jsOnly 仅保留 typed 不可表达的合成输入并逐项写明理由。文案/可达性经探针与 codec L32–47、harness L238–253 核对可实施 |
+| B3 TimeMs=f64 全篇一致 | **部分闭合（残留 R2）** | §2.2/§3.3/§3.3.1/§9.3/§12 主表已统一 `TimeMs=f64`，`_pwRtWave*` 计数 i64 与 T4e 一致；T4e 工作树 spec 已同步 TimeMs。仍残留：L854「`now` 显式传整数 ms」；L196/§9.1 L993 将 `FaTick.timestamp` 固定为 T4a i64、并仅条件性放宽 T4a build now，而 T4e（Lead 裁定）明确要求 `timestamp: Option<TimeMs>`、`now: TimeMs` 且禁止整数回退 |
+| B4 JsField 四态与 partial seed | **主体闭合（残留 R1、R6 细节）** | §3.3.1 四态/编码/30 键语义覆盖完整，§0.2 L48/L49 与 T4b/T4c/T4e 种子探针逐值一致；T4i 建议 setBuyState 避免 partial NaN/undefined；`fa-t4f-partial-seed-001` 覆盖缺键 vs null 区分。但 L374 mcap40 Null 分支语义与 JS 实测不符；L375 clearFirstBlock 未列 `_fbExitWallet=null` 同时新增；L374「缺失字段不会被写入/新增键」需限定 Missing/Undefined（显式 Null 会新增伴随键） |
+| B5 跨切片所有权 | **T4f 侧闭合** | T4f §1.2/§1.3/§1.4 #2/#3/#14/§5.10/§9.3：reader 仅 T4f、`_roundTripNoteTick` helper/同式单字段源、`rtApproxEq` owner=T4e `richer-fa::roundtrip`（与 T4e 工作树 `roundtrip.rs` 一致）、时间类型与 T4e 一致。T4e spec 同步改动目前在**工作树未提交**（`git status` M），须提交/签收；Q8 的 plan/ledger/test-matrix 同步仍待办 |
+| B6 `_nbCumBnb` 精确槽位 | **主体闭合（残留 R3 行号）** | §9.2.6 L1030 明确「局部量后、T4e Step 10 与 T4b Step 11 之前」，与 JS L2491→L2500→L2505→L2517 序一致，且指出并行 T4b Step 11 需插其前；§11 #6 同步。仅 Step 12 行号 L2585 错（实际 L2517–L2522） |
+| B7 Rust 事实 | **闭合（残留 §8.4 R7 小项）** | 模块名 `fa_pure_monitors`/`fa_shared_constants`、encode API 实际名（无 `state_snapshot`）、`get_factor_keys` 非硬编码（harness L444–460 硬编码 61 须参数化）、cargo 命令统一、F3 基线红三行原因（L2759/L9144/L9167）、`_bcArm`/`_bcRing` 强类型、subset 不加 assert、`_test_mm_strong_shape_lost` 描述、Q6 期望 97/179 均已修正；§13 L1214 仍多列未使用 `aggregator-routers.js`（非阻断） |
+
+### 8.3 对 r2 新增核心设计的独立核对结论
+
+- **JsField<T> 四态**：`Missing/Undefined/Null/Value` 与 JS 对象缺键/own undefined/null/值四态对应；编码只输出非 Missing 键、`Undefined→$jsUndefined`、`Null→null`、`NaN→$jsNumber` 与 codec/compare 规则一致；25 字段计数准确；T4b/T4c/T4e 最小种子键数 1/3/5 与实测一致；`_positionFactors` 30 键逐项语义（L349–375）除 R1/R6 外均与 JS 表达式一致（含 `peakProfitPct` 对 Missing `p > undefined` 不写、对 Null `p > 0` 写入；`buyPrice`/`highestPriceSinceLastBuy`/`highestHolderCountSinceLastBuy` 无 `??` 顶层透传 `$jsUndefined`/NaN；`mcapRiseHalfSec` 的 Value(0) 特例）。
+- **FaError::JsTypeError**：现有 `FaError::name()` 为 `&'static str` 可扩展返回 `"TypeError"`，`message()` 原样；harness 对 `expectId` 抛错自动 `encode(Error)`→`$jsThrow{name,message}`；null-bn 与 `setBuyState(null/undefined)` 两类文案逐字实测一致；fixture 可达。
+- **T4e 同步**：T4e 工作树 spec 已写明 reader 仅 T4f、`_roundTripNoteTick` 调 T4f helper 或同式、`TimeMs=f64`、`PositionState` 字段类型与 T4f 对齐、`roundtrip.rs` 宿主，与 T4f r2 一致；但工作树未提交，且 T4e QA 预审结论为 NEEDS-FIX（`5644b87a`），跨文档最终签收须在 T4e 修订提交后复核。
+
+### 8.4 r2 残留阻断（修正后可放行）
+
+#### R1（B4/B3 残留）§3.3.1 L374 部分种子 priceAccepted 循环的 Null 分支语义错误
+- **位置**：spec L374。
+- **现文**：「`pos.mcap40TokenAgeSec == null`：Missing/Undefined/Null 均 true，接着 `pos.highestPriceSinceBuyBnb * totalSupply` 若 Missing → NaN >=40 false（不写）；**Null → 0 >=40 false**；Value 正常。……缺失字段不会被写入/新增键」。
+- **JS 实测反例**：部分种子 `{buyTime,buySignalAt,buyPriceBnb, highestPriceSinceBuyBnb:null, highestPriceSinceBuyAt:null, mcap40TokenAgeSec:null}` + price tick `5e-8`（50 BNB）@T0+2200 → 实测 `highestPriceSinceBuyBnb=5e-8`（第一步 `5e-8 > null` 已更新为 Value）、`highestPriceSinceBuyAt=T0+2200`、**`mcap40TokenAgeSec=2.2`**（锁存），pos 新增 `highestPriceSinceBuyAt`/`mcap40TokenAgeSec` 键；price 2e-8（20 BNB）时 highest 更新为 2e-8、mcap40 仍 null。
+- **原因**：JS 同一循环内先执行 `if (priceBnb > pos.highestPriceSinceBuyBnb) { ... }`（L2749–2752），Null 槽在此已被改写为 Value(priceBnb)；紧随其后的 mcap40 判断读到的是**更新后的** `highestPriceSinceBuyBnb`，不是 0。仅 Missing/Undefined（比较 false）保持 NaN 不写。
+- **正确期望**：把「Null → 0 >=40 false」改为：Null 槽在第一步即被更新为 `Value(priceBnb)`，随后 `highestPriceSinceBuyBnb*totalSupply` 用更新后的价格判定，`priceBnb*totalSupply >= 40` 时**会写入** `mcap40TokenAgeSec = max(0,(ts-createdAtMs)/1000)`（实测 2.2），并新增 `highestPriceSinceBuyAt`/`mcap40TokenAgeSec` 键；只有 Missing/Undefined 保持 `priceBnb > undefined` false、product NaN>=40 false 且**不新增键**。同时把粗体「缺失字段不会被写入/新增键」限定为「Missing/Undefined 字段；显式 Null 槽可被赋值更新并新增伴随键（如 `highestPriceSinceBuyAt`/`highestHoldersSinceBuyAt`/`mcap40TokenAgeSec`）」。`fa-t4f-partial-seed-001` 须补显式 Null 槽 + 高档 price tick（≥40 BNB）用例。
+
+#### R2（B3 残留）TimeMs=f64 全篇仍有两处不一致（L854 / L196·L993）
+- **位置**：spec L854、L196、L993（及 L209 条件式）。
+- **现文**：L854「`now` 显式传整数 ms」；L196「T4a 既有 `FaTick.timestamp: Option<i64>` 与 `build_factor_map/build_trigger_factor_map now_ms: i64` 在边界以 `as f64` 无损提升（整数 ms 精确）；若回测虚拟时钟需小数 `now` 进入 build，T4a 边界须放宽为 TimeMs…」；L993「`FaTick.timestamp` 为 T4a i64，`vt`/`buyTime`/`now` 走 TimeMs」；L209「`now_ms: TimeMs`（若 T4a API 保持 i64，边界无损 as f64…）」。
+- **矛盾**：T4e（Lead 裁定同步版）L202/L412/§2.4 明确 `tick.timestamp` 必须为 `Option<TimeMs>`、`build_factor_map`/`buildTriggerFactorMap` 的 `now` 统一 `TimeMs`，**禁止整数 ms 截断或「仅整数 fixture」回退**；`as f64` 对小数 i64 前置截断不成立。L854 与 B3 裁定直接冲突。
+- **正确期望**：全篇统一「`FaTick.timestamp: Option<TimeMs>`、`build_factor_map/trigger now_ms: TimeMs`（T4a 接口补丁，Lead 已裁，不再有 i64 回退/条件式）」，修正 L196/L209/L993；L854 改为「`now` 显式传 `TimeMs`（可小数）」；`fa-t4f-fractional-time-001` 加 `tick.timestamp` 小数用例（或若 Lead 明确 tick.timestamp 保持 i64，须在 T4e/T4f 两 spec 同步写明例外及原因；目前两 spec 不一致）。
+
+#### R3（B6 残留）`_nbCumBnb` 精确槽位文中 Step 12 行号错误（L2585 应为 L2517–L2522）
+- **位置**：spec L1030（§9.2.6）、L1178（§11 #6）。
+- **现文**：「… Step 11 `_blockGapRing` L2505–2515 → Step 12 implied/funds/offers **L2585**」/「早于 Step 12（**L2585**）」。
+- **JS 实测**：`nl -ba src/services/FourMemeFactorAggregator.js`：Step 9 `_nbCumBnb` L2491–2497；Step 10 `_noteSameBlockEqBnbPair` L2500；Step 11 `_blockGapRing` L2505–2515；Step 12 `implied/funds/offers` **L2517–L2522**（`lastImpliedBnbUsd` L2519、`lastFundsBnb` L2521、`lastOffers` L2522）；L2585 是 famous/smart any-buy 段，与 Step 12 无关。
+- **正确期望**：两处 L2585 改为 L2517–L2522。槽位序结论（局部量后、Step 10/11 之前）本身正确，仍建议修正行号以免后续逐槽核对引用错锚点。
+
+#### 其余轻量勘误（非阻断，建议随 R1–R3 一并改）
+- **R4** L939「`pos.buyTime=Value(now_idx)`」笔误 → `Value(now_ms)`。
+- **R5** L468 首句「无 state → return（不检查 buyState，故 `setBuyState(token, null)` 会因解引用抛…）」自相矛盾：实测**无 state 时不抛、直接 return**，仅**有 state 时** null/undefined 抛 TypeError；改为「有 state 且 buyState 为 null/undefined → TypeError（`$jsThrow`）；无 state → return（不抛）」。
+- **R6** L375 `clearFirstBlockBuyerExit` 说明只写 `pos._fbExitAt = null`，实际同时执行 `pos._fbExitWallet = null`：对部分种子两键都会成为 present null（若原缺失则新增两个键），状态快照/`fa-t4f-partial-seed-001` 期望需按两键写。
+- **R7** §13 L1214 依赖清单仍列未使用的 `src/trading-engine/pre-check/aggregator-routers.js`（T4f 无 router 因子/依赖）；删除或标注仅上游引用。
+- **R8** §9.3 L1043 `BuyState.buy_price_bnb` 注释「None 或 0 → 0（JS `||0`）」：`Some(NaN)` 亦按 `||0` 得 0；`buy_time` 的 `Some(NaN)` 同样为 `Date.now()`（`NaN || Date.now()`）；建议补一句或列 jsOnly（f64 可表示，按 Lead 裁定宜严格复刻）。
+- **R9** T4e spec 同步改动当前在工作树未提交（`M docs/rust-migration/specs/richer-fa/M1-T4e-spec.md`），Q8 的 plan/ledger/test-matrix 锚点修订仍待并行完成；T4e QA 预审（`5644b87a`）为 NEEDS-FIX，跨切片最终签收以 T4e 修订提交为准。
+
+### 8.5 r2 复验结论
+
+- **B1 / B2 / B5（T4f 侧）/ B7**：**闭合**（实测探针与源码/工具链事实核对通过；B2 无 jsOnly 偷懒，null-bn `FaError::JsTypeError` 经正常 `processTick(block_number:null)` 可达且文案逐字可对拍）。
+- **B3 / B4 / B6**：**主体闭合但各有 1 项残留阻断（R1–R3）**——其中 R1 是可直接复现的 JS 语义反例（Null 槽 + ≥40 BNB price tick 会写 `mcap40TokenAgeSec` 并新增键），R2 使「TimeMs=f64 全篇一致」不成立，R3 使 B6「精确槽位」行号事实不成立。
+- **最终结论：`M1-T4f-spec.md` r2 = FAIL / NEEDS-FIX（轻度残留；R1–R3 三项文档级修正即可，无需重审主体公式）。** 修正 R1–R3（并建议顺手改 R4–R8）后，只需核对这三处文本与对应 fixture 清单即可放行；T4e spec 同步变更须完成提交签收（R9）。
