@@ -36,8 +36,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 32.3 / 1.0；注册：显式激活臂集末位、门码 [本臂]、类别=参与结构、导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT326');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT327');
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT, 32.3);
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB, 1.0);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -129,7 +129,7 @@ check('C2 信号页类别镜像对锁 + 模板版本 ≥495', () => {
 });
 check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；注册表恰 2 处；PT280 版本', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';") && fp.includes('function armMmTop2BundleHoldLow(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';") && fp.includes('function armMmTop2BundleHoldLow(tf)'));
   assert.ok(fp.includes('const MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT = 32.3;') && fp.includes('const MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB = 1.0;'));
   assert.ok(fp.includes("id: 'mm_top2_bundle_hold_low', label: '参与结构·前两大捆绑簇持仓过低',"));
   assert.ok(fp.includes("mm_top2_bundle_hold_low: 'participation'") && fp.includes("mm_top2_bundle_hold_low: ['mm_top2_bundle_hold_low']"));
@@ -140,7 +140,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_top2_bundle_hold_low'/g) || []).length, 2, '注册表带引号臂码恰 2 处（后段做市 + 洗盘收复候选）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));
-  assert.ok(/const POINT_TYPE_VERSION = 'PT326';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT327';/.test(rsrc));
   const late = PTR.POINT_TYPES.find((t) => t.id === 'market_maker_late_pit').condition;
   for (const frag of ['actTotalBnb >= 2.5', 'actTradesPerSec >= 2.5', 'chg30Pct >= 10', 'athVsLaunchPct <= 300']) {
     assert.ok(late.includes(frag), `T421 四线保留：${frag}`);

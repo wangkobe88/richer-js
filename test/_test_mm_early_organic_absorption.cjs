@@ -50,6 +50,7 @@ const POLICY = {
     'mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell',
     'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth',
     'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'organic_dev_selfbuy_high',
+    'organic_max_block_buy_wallets_low',
   ],
   actFront: 'pass',
   cheatCheck: 'skip',
@@ -73,8 +74,8 @@ const NEW_LEG = PACK.buyLegs.find((l) => l.pointType === ID);
 
 console.log('A. 注册表 / 版本 / policy');
 check('A1 PT326 / FP178 / SPT8；类型数 28；index 11：HMCT(10) → mm_early_organic_absorption(11) → regular(12)；无重复 id', () => {
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178', 'executor-brief：FP 保持 FP178（零新门臂）');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179', 'executor-brief：FP 保持 FP178（零新门臂）');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(R.POINT_TYPES.length, 28);
   const ids = R.POINT_TYPES.map((t) => t.id);
@@ -90,7 +91,7 @@ check('A2 active:false / label 逐字 / policy 逐字继承 organic 11 臂 / 无
   assert.strictEqual(T.label, LABEL);
   assert.deepStrictEqual(T.policy, POLICY);
   assert.deepStrictEqual(T.policy, typeOf('mm_early_organic_momentum').policy, 'policy 应与 organic 逐字一致');
-  assert.strictEqual(T.policy.factorCheckArmActivate.length, 12);
+  assert.strictEqual(T.policy.factorCheckArmActivate.length, 13);
   assert.ok(!Object.prototype.hasOwnProperty.call(T, 'premise'), '新类型不得带 premise');
   assert.ok(!Object.prototype.hasOwnProperty.call(T.policy, 'factorCheckArmExempt'));
   assert.ok(!Object.prototype.hasOwnProperty.call(T.policy, 'tpaCheck'));
@@ -193,12 +194,12 @@ check('C1 getFactorKeys 收 secSinceOrganicShape；TRIGGER_CHEAP_KEYS 含；条�
 check('C2 源码锁：PT326 版本注释在源；FP 保持 FP178（零新门臂/零 gate code）', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT326';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT327';"));
   assert.ok(rsrc.includes('PT323=2026-12-23 Boss 裁定 S1 L=20 作为新增臂合入 main、先不激活'));
   assert.ok(!rsrc.includes('临时 A/B 包 trt 专用'), '旧 switch 临时包描述应清理');
   assert.strictEqual(typeof DEPLOY.buildOrganicAbsorptionAbDefinition, 'undefined', '旧 P24 替换 builder 应移除');
   assert.ok(rsrc.includes("PT322=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）"), '旧版本注记保留');
-  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP178';"), 'executor-brief：FP 保持 FP178（零新门臂）');
+  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP179';"), 'executor-brief：FP 保持 FP178（零新门臂）');
   assert.ok(fsrc.includes('FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）'), 'FP178 注记保留');
   // 零新门臂：门臂总数与字母序枚举未因本提案新增符号
   assert.ok(!fs.existsSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js.orig')));

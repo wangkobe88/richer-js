@@ -38,6 +38,8 @@ function readTextOrNull(p) {
   try { return fs.readFileSync(p, 'utf8'); } catch (_) { return null; }
 }
 
+const SYNC_SKIP_FILES = new Set(['_test_strategy_loop_tooling.cjs', '_test_strategy_loop_ab_cycle.cjs']);
+
 function parseSourceVersions({ fpSrc, ptSrc, sptSrc, templateHtml }) {
   const fp = (fpSrc.match(/const FACTOR_PREBUY_VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
   const pt = (ptSrc.match(/const POINT_TYPE_VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
@@ -45,24 +47,31 @@ function parseSourceVersions({ fpSrc, ptSrc, sptSrc, templateHtml }) {
   const tmpl = (templateHtml.match(/experiment_signals\.js\?v=(\d+)/) || [])[1] || null;
   let gateCount = null;
   let actCount = null;
+  let firstGateArm = null;
+  let firstActivationArm = null;
   if (fpSrc) {
     const gi = fpSrc.indexOf('const GATE_ARM_CODES = Object.freeze({');
     if (gi >= 0) {
       const end = fpSrc.indexOf('\n});', gi);
       const seg = end >= 0 ? fpSrc.slice(gi, end) : '';
-      gateCount = [...seg.matchAll(/^\s{2}([a-z0-9_]+):\s*\[/gmi)].length;
+      const keyMatches = [...seg.matchAll(/^\s{2}([a-z0-9_]+):\s*\[/gmi)];
+      gateCount = keyMatches.length;
+      if (keyMatches.length) firstGateArm = keyMatches[0][1];
     }
     const baseM = fpSrc.match(/const _ACTIVATION_ONLY_ARM_CODES_BASE = new Set\(\[([\s\S]*?)\]\);/);
     const frontM = fpSrc.match(/const ACTIVATION_ONLY_ARM_CODES = new Set\(\[([\s\S]*?)\]\);/);
     if (baseM && frontM) {
       const baseCount = [...baseM[1].matchAll(/'([^']+)'/g)].length;
-      const frontCount = [...frontM[1].matchAll(/'([^']+)'/g)].length;
+      const frontMatches = [...frontM[1].matchAll(/'([^']+)'/g)];
+      const frontCount = frontMatches.length;
       actCount = baseCount + frontCount;
+      if (frontMatches.length) firstActivationArm = frontMatches[0][1];
     }
   }
   return {
     fp, pt, spt, templateV: tmpl ? Number(tmpl) : null,
     gateCount, activationOnlyCount: actCount,
+    firstGateArm, firstActivationArm,
     // 门行数在现行注册表恒等于 GATE_ARM_CODES 键数；CLI computeRuntime 会再用运行时覆盖
     gateRows: gateCount,
   };
@@ -118,13 +127,18 @@ function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
  */
 function rewriteTestText(text, from, to) {
   let s = text;
-  const counts = { fp: 0, pt: 0, spt: 0, gateCount: 0, activationOnly: 0, gateRows: 0, templateV: 0 };
+  const counts = { fp: 0, pt: 0, spt: 0, gateCount: 0, activationOnly: 0, gateRows: 0, gateArmFront: 0, templateV: 0 };
   const replaceQuotedLiteral = (oldV, newV, key) => {
     if (!oldV || !newV || oldV === newV) return;
     for (const q of ["'", '"', '`']) {
       const pat = q + oldV + q;
       const parts = s.split(pat);
       if (parts.length > 1) { counts[key] += parts.length - 1; s = parts.join(q + newV + q); }
+    }
+    if (oldV.startsWith('FP') || oldV.startsWith('PT') || oldV.startsWith('SPT')) {
+      const esc = "\\'" + oldV + "\\'";
+      const parts = s.split(esc);
+      if (parts.length > 1) { counts[key] += parts.length - 1; s = parts.join("\\'" + newV + "\\'"); }
     }
   };
   replaceQuotedLiteral(from.fp, to.fp, 'fp');
@@ -154,6 +168,12 @@ function rewriteTestText(text, from, to) {
     rep('gateRows', new RegExp(`(\\bkeep\\.gates\\.length\\s*,\\s*)${o}\\b`, 'g'), (m, a) => a + n);
     rep('gateRows', new RegExp(`(\\bhit\\.gates\\.length\\s*,\\s*)${o}\\b`, 'g'), (m, a) => a + n);
   }
+  if (from.firstGateArm && to.firstGateArm && from.firstGateArm !== to.firstGateArm) {
+    const o = escapeRe(from.firstGateArm), n = to.firstGateArm;
+    rep('gateArmFront', new RegExp(`(Object\\.keys\\((?:FP|M)\\.GATE_ARM_CODES\\)\\[0\\]\\s*(?:===|,)\\s*['"])${o}(['"])`, 'g'), (m, a, b) => a + n + b);
+    rep('gateArmFront', new RegExp(`(\\br(?:0)?\\.gates\\[0\\]\\.id\\s*(?:===|,)\\s*['"])${o}(['"])`, 'g'), (m, a, b) => a + n + b);
+    rep('gateArmFront', new RegExp(`(\\[\\.\\.\\.FP\\.ACTIVATION_ONLY_ARM_CODES\\]\\[0\\]\\s*(?:===|,)\\s*['"])${o}(['"])`, 'g'), (m, a, b) => a + n + b);
+  }
   if (from.templateV != null && to.templateV != null && from.templateV !== to.templateV) {
     const oldTok = `experiment_signals.js?v=${from.templateV}`;
     const newTok = `experiment_signals.js?v=${to.templateV}`;
@@ -170,9 +190,9 @@ function listTestFiles(repoRoot) {
 }
 
 function syncTestLocks({ repoRoot, from, to, dryRun = false, only = null }) {
-  const files = listTestFiles(repoRoot).filter((f) => !only || only.includes(path.basename(f)));
+  const files = listTestFiles(repoRoot).filter((f) => !SYNC_SKIP_FILES.has(path.basename(f))).filter((f) => !only || only.includes(path.basename(f)));
   const changedFiles = [];
-  const totals = { fp: 0, pt: 0, spt: 0, gateCount: 0, activationOnly: 0, gateRows: 0, templateV: 0 };
+  const totals = { fp: 0, pt: 0, spt: 0, gateCount: 0, activationOnly: 0, gateRows: 0, gateArmFront: 0, templateV: 0 };
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8');
     const r = rewriteTestText(text, from, to);
