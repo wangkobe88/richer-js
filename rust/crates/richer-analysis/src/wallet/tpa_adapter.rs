@@ -62,8 +62,11 @@ impl WalletScorer for RealWalletScorer {
         )
     }
 
-    fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> JsVal {
-        compute_zhuang_retail(&JsVal::array(wallet_profiles.to_vec()), self.bad_human.as_ref())
+    fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> Result<JsVal, String> {
+        compute_zhuang_retail(
+            &JsVal::array(wallet_profiles.to_vec()),
+            self.bad_human.as_ref(),
+        )
     }
 
     fn compute_zhuang_retail_ratio(&mut self, zhuang_retail: &JsVal) -> JsVal {

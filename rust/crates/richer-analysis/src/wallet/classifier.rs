@@ -26,29 +26,33 @@ fn nullish_or_num0(v: JsVal) -> JsVal {
     }
 }
 
-fn bucket_total(b: &JsVal) -> f64 {
+/// `_bucketTotal(b)` — returns raw JS value (JS `+` chain can string-concatenate).
+fn bucket_total(b: &JsVal) -> JsVal {
     if !b.js_truthy() {
-        return 1.0;
+        return JsVal::Number(1.0);
     }
     let total = prop(b, "total");
     if !total.is_nullish() {
         return if total.js_truthy() {
-            to_num(&total)
+            total
         } else {
-            1.0
+            JsVal::Number(1.0)
         };
     }
-    let mut sum = 0.0f64;
+    let mut acc: Option<JsVal> = None;
     for k in ["dust", "tiny", "small", "medium", "big"] {
         let v = prop(b, k);
-        if v.js_truthy() {
-            sum += to_num(&v);
-        }
+        let term = if v.js_truthy() { v } else { JsVal::Number(0.0) };
+        acc = Some(match acc {
+            None => term,
+            Some(a) => js_add(&a, &term),
+        });
     }
-    if sum.is_nan() || sum == 0.0 {
-        1.0
-    } else {
+    let sum = acc.unwrap_or(JsVal::Number(0.0));
+    if sum.js_truthy() {
         sum
+    } else {
+        JsVal::Number(1.0)
     }
 }
 
@@ -59,28 +63,30 @@ pub struct ZhuangDims {
     pub rush: bool,
 }
 
-pub fn zhuang_dims(p: &JsVal) -> ZhuangDims {
+pub fn zhuang_dims(p: &JsVal) -> Result<ZhuangDims, String> {
+    prop_throw(p, "lowTinyRatio")?;
     let low_tiny_raw = nullish_or_num0(prop(p, "lowTinyRatio"));
     let buckets = prop(p, "buckets");
     let big_dom_ratio = if buckets.js_truthy() {
         let big = nullish_or_num0(prop(&buckets, "big"));
-        to_num(&big) / bucket_total(&buckets)
+        to_num(&big) / to_num(&bucket_total(&buckets))
     } else {
         0.0
     };
     let early_raw = nullish_or_num0(prop(p, "earlyLargeBuyCount"));
     let buy_raw = nullish_or_num0(prop(p, "buyCount"));
     let early_ratio = to_num(&early_raw) / max2(to_num(&buy_raw), 1.0);
-    ZhuangDims {
+    Ok(ZhuangDims {
         low_tiny: js_gte(&low_tiny_raw, &JsVal::Number(0.5)),
         big_dom: big_dom_ratio > 0.3,
         rush: early_ratio >= ZR_EARLY_LARGE_BUY_RATIO_THR
             || js_gte(&early_raw, &JsVal::Number(ZR_EARLY_LARGE_BUY_COUNT_THR)),
-    }
+    })
 }
 
 /// `_isSniperLike(p)`: tc >= 300, creator exempt.
-pub fn is_sniper_like(p: &JsVal) -> bool {
+pub fn is_sniper_like(p: &JsVal) -> Result<bool, String> {
+    prop_throw(p, "tokenCount")?;
     let tc = nullish_coalesce(
         &prop(p, "tokenCount"),
         nullish_coalesce(&prop(p, "rawTotal"), JsVal::Number(0.0)),
@@ -89,7 +95,7 @@ pub fn is_sniper_like(p: &JsVal) -> bool {
     if prop(p, "isCreator").js_truthy() {
         is_sniper = false;
     }
-    is_sniper
+    Ok(is_sniper)
 }
 
 #[derive(Debug, Clone)]
@@ -138,9 +144,9 @@ pub fn classify_holder_detail(
         nullish_coalesce(&prop(p, "rawTotal"), JsVal::Number(0.0)),
     );
     let raw_total = nullish_coalesce(&prop(p, "rawTotal"), tc.clone());
-    let dims = zhuang_dims(p);
+    let dims = zhuang_dims(p)?;
     let is_zhuang = dims.low_tiny || dims.big_dom || dims.rush;
-    let sniper = is_sniper_like(p);
+    let sniper = is_sniper_like(p)?;
     let mut bucket: &'static str;
     if js_lt(&raw_total, &JsVal::Number(3.0)) {
         bucket = "new_wallet";
@@ -214,11 +220,22 @@ fn bidx(bucket: &str) -> usize {
     }
 }
 
+/// JS `for (const h of (scoredHolders || []))` iterator semantics:
+/// falsy → empty; Array/String/`$jsSet`/`$jsMap` iterate; other truthy values throw
+/// `TypeError: (scoredHolders || []) is not iterable` (same message V8 uses).
+pub fn iterable_holders(scored_holders: &JsVal) -> Result<Vec<JsVal>, String> {
+    crate::wallet::js_iterable_items(
+        scored_holders,
+        true,
+        "(scoredHolders || []) is not iterable",
+    )
+}
+
 /// `computeZhuangRetail(scoredHolders)`.
 pub fn compute_zhuang_retail(
     scored_holders: &JsVal,
     bad_human: Option<&HashSet<String>>,
-) -> JsVal {
+) -> Result<JsVal, String> {
     let mut acc = [0.0f64; 4];
     let mut score_acc: [ScoreAcc; 4] = [
         ScoreAcc::default(),
@@ -229,11 +246,7 @@ pub fn compute_zhuang_retail(
     let mut zhuang_dust = 0.0f64;
     let mut zhuang_big = 0.0f64;
     let mut holder_count = 0.0f64;
-    let holders: Vec<JsVal> = match scored_holders {
-        JsVal::Array(a) => a.iter().cloned().collect(),
-        JsVal::String(s) => s.chars().map(|c| JsVal::String(c.to_string())).collect(),
-        _ => Vec::new(),
-    };
+    let holders = iterable_holders(scored_holders)?;
     for h in holders.iter() {
         if h.is_nullish() {
             continue;
@@ -253,10 +266,7 @@ pub fn compute_zhuang_retail(
             continue;
         }
         holder_count += 1.0;
-        let detail = match classify_holder_detail(h, bad_human) {
-            Ok(d) => d,
-            Err(_) => continue,
-        };
+        let detail = classify_holder_detail(h, bad_human)?;
         let bi = bidx(detail.bucket);
         acc[bi] += fp;
         let sc = &mut score_acc[bi];
@@ -301,7 +311,7 @@ pub fn compute_zhuang_retail(
         1.0 - (acc[0] - acc[2]).abs() / (acc[0] + acc[2] + 0.01),
         3,
     );
-    JsVal::object_pairs([
+    Ok(JsVal::object_pairs([
         ("retailPct", pct(acc[0])),
         ("newWalletPct", pct(acc[1])),
         ("zhuangPct", pct(acc[2])),
@@ -321,7 +331,7 @@ pub fn compute_zhuang_retail(
         ("retailScoredCount", JsVal::Number(score_acc[0].cnt)),
         ("newWalletScoredCount", JsVal::Number(score_acc[1].cnt)),
         ("neutralScoredCount", JsVal::Number(score_acc[3].cnt)),
-    ])
+    ]))
 }
 
 /// `computeZhuangRetailRatio(zr)`.

@@ -725,7 +725,7 @@ fn wallet_scorer_human_cap_injected_snapshot() {
     let sub = zhuang_subtype(&neutral, Some(&set)).unwrap();
     assert_eq!(prop(&sub, "dust").js_truthy(), false);
     assert_eq!(prop(&sub, "big").js_truthy(), false);
-    assert_eq!(is_sniper_like(&sniper_like), true);
+    assert_eq!(is_sniper_like(&sniper_like).expect("sniper"), true);
     assert_eq!(ZR_SNIPER_TOKENCOUNT_THR, 300.0);
 }
 
@@ -753,7 +753,7 @@ fn wallet_zhuang_retail_and_ratio_via_snapshot() {
         ]),
         obj(vec![("floatPct", num(10.0)), ("score", JsVal::Null)]),
     ]);
-    let zr = compute_zhuang_retail(&holders, None);
+    let zr = compute_zhuang_retail(&holders, None).expect("zr");
     assert_eq!(to_num(&prop(&zr, "holderCount")), 3.0);
     assert_eq!(to_num(&prop(&zr, "ratio")), 3000.0);
     assert_eq!(to_num(&prop(&zr, "balance")), 0.0);
@@ -761,7 +761,7 @@ fn wallet_zhuang_retail_and_ratio_via_snapshot() {
     assert_eq!(to_num(&prop(&zr, "zhuangDustPct")), 33.33);
     let mut set = HashSet::new();
     set.insert("0xAA".to_string());
-    let zr_capped = compute_zhuang_retail(&holders, Some(&set));
+    let zr_capped = compute_zhuang_retail(&holders, Some(&set)).expect("zr");
     assert!(to_num(&prop(&zr_capped, "zhuangPct")) > 0.0);
     // ratio edges
     assert!(matches!(compute_zhuang_retail_ratio(&JsVal::Null), JsVal::Null));
@@ -966,8 +966,26 @@ fn wallet_tpa_batch_cache_and_unconditional_client() {
         )
         .unwrap_err();
     assert_eq!(err, "client getter boom");
-    // Default provider (None) + memory index + prefilled token cache: cache hit path zero DB.
-    let mut svc2 = TpaGateService::new(&cfg, deps_with_client(None, false)).expect("svc");
+    // Missing provider (None) is a wiring error → loud failure (QA N6).
+    let mut svc_none = TpaGateService::new(&cfg, deps_with_client(None, false)).expect("svc");
+    let err = svc_none
+        .compute_wallet_profiles_batch_with_sources(
+            &[("0xA".to_string(), num(10.0))],
+            T0 + 100.0,
+            None,
+            None,
+        )
+        .unwrap_err();
+    assert!(err.contains("client_provider is not configured"), "{}", err);
+    // Explicit zero-DB provider + memory index + prefilled token cache: cache hit path zero DB.
+    let mut svc2 = TpaGateService::new(
+        &cfg,
+        deps_with_client(
+            Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
+            false,
+        ),
+    )
+    .expect("svc");
     svc2.wallet_ticks_preloaded = Some(Default::default());
     svc2.token_profile_cache = Default::default();
     svc2.wallet_profile_cache.insert(
@@ -993,7 +1011,7 @@ fn wallet_tpa_batch_cache_and_unconditional_client() {
 #[test]
 fn wallet_tpa_collect_breakdown_cache_quirk() {
     let cfg = obj(vec![]);
-    let mut svc = TpaGateService::new(&cfg, deps_with_client(None, false)).expect("svc");
+    let mut svc = TpaGateService::new(&cfg, deps_with_client(Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)), false)).expect("svc");
     let tok = "0xT";
     let ticks = vec![obj(vec![
         ("id", num(1.0)),
@@ -1051,7 +1069,7 @@ fn wallet_tpa_real_builder_align_and_bad_human_service() {
     let cfg = obj(vec![
         ("walletScore", obj(vec![("enabled", JsVal::Bool(true))])),
     ]);
-    let mut svc = TpaGateService::new(&cfg, deps_with_client(None, true)).expect("svc");
+    let mut svc = TpaGateService::new(&cfg, deps_with_client(Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)), true)).expect("svc");
     let tok = "0xT";
     svc.token_profile_cache.insert(
         tok.to_string(),
@@ -1106,7 +1124,7 @@ fn wallet_tpa_real_builder_align_and_bad_human_service() {
     let mut empty = HashSet::new();
     let mut wp = vec![obj(vec![("address", s("0xAA"))])];
     let _ = scorer.set_bad_human_snapshot(Some(empty.drain().collect()));
-    let _ = scorer.compute_zhuang_retail(&wp);
+    let _ = scorer.compute_zhuang_retail(&wp).expect("zr");
     let _ = wp.pop();
 }
 
@@ -1255,4 +1273,323 @@ fn wallet_bad_action_human_loader_and_ttl_adapter() {
     assert_eq!(state.loaded_at_ms, 200_000.0);
     assert!(!state.refresh_in_flight);
     page1.clear();
+}
+
+
+#[test]
+fn wallet_qa_b1_zhuang_iterable_and_throws() {
+    use richer_analysis::wallet::classifier::compute_zhuang_retail;
+    // Falsy -> empty result (JS `(scoredHolders || [])`).
+    for v in [
+        JsVal::Null,
+        JsVal::Undefined,
+        num(0.0),
+        JsVal::Bool(false),
+        s(""),
+        num(f64::NAN),
+    ] {
+        let zr = compute_zhuang_retail(&v, None).expect("falsy");
+        assert_eq!(to_num(&prop(&zr, "holderCount")), 0.0);
+        assert_eq!(to_num(&prop(&zr, "neutralPct")), 0.0);
+    }
+    // Truthy non-iterable -> exact TypeError (B1).
+    for v in [
+        JsVal::object(),
+        num(42.0),
+        JsVal::Bool(true),
+    ] {
+        let err = compute_zhuang_retail(&v, None).unwrap_err();
+        assert_eq!(err, "(scoredHolders || []) is not iterable");
+    }
+    // Array / Set iterate; nullish entries skipped.
+    let holder = obj(vec![
+        ("floatPct", num(50.0)),
+        ("score", num(4.0)),
+        ("tokenCount", num(50.0)),
+    ]);
+    let arr = JsVal::array(vec![JsVal::Null, holder.clone()]);
+    let zr_arr = compute_zhuang_retail(&arr, None).expect("array");
+    assert_eq!(to_num(&prop(&zr_arr, "holderCount")), 1.0);
+    assert_eq!(to_num(&prop(&zr_arr, "neutralPct")), 100.0);
+    let set = JsVal::object_pairs([("$jsSet", JsVal::array(vec![holder.clone()]))]);
+    let zr_set = compute_zhuang_retail(&set, None).expect("set");
+    assert_eq!(to_num(&prop(&zr_set, "holderCount")), 1.0);
+    assert_eq!(to_num(&prop(&zr_set, "neutralPct")), 100.0);
+    assert_eq!(to_num(&prop(&zr_set, "neutralScore")), 4.0);
+    let set_null = JsVal::object_pairs([(
+        "$jsSet",
+        JsVal::array(vec![JsVal::Null, holder]),
+    )]);
+    let zr_set_null = compute_zhuang_retail(&set_null, None).expect("set null");
+    assert_eq!(to_num(&prop(&zr_set_null, "holderCount")), 1.0);
+    // Map iterates entries -> arrays have no floatPct -> skipped (all-zero).
+    let map = JsVal::object_pairs([(
+        "$jsMap",
+        JsVal::array(vec![JsVal::array(vec![s("k"), JsVal::object()])]),
+    )]);
+    let zr_map = compute_zhuang_retail(&map, None).expect("map");
+    assert_eq!(to_num(&prop(&zr_map, "holderCount")), 0.0);
+    // String iterates chars -> no floatPct -> skipped.
+    let zr_str = compute_zhuang_retail(&s("ab"), None).expect("string");
+    assert_eq!(to_num(&prop(&zr_str, "holderCount")), 0.0);
+}
+
+#[test]
+fn wallet_qa_b2_tier2_same_value_zero() {
+    let peak = T0;
+    let floor = T0 + 2000.0;
+    let mk_tp = |blocks: Vec<JsVal>| {
+        tp_map(vec![(
+            "A",
+            prof(
+                "wash",
+                vec![
+                    ("firstTickTime", num(T0)),
+                    (
+                        "flashCrashPeriod",
+                        obj(vec![("peakTime", num(peak)), ("floorTime", num(floor))]),
+                    ),
+                    ("violentCrashBlocks", JsVal::array(blocks)),
+                ],
+            ),
+        )])
+    };
+    let opts = obj(vec![("asOfMs", JsVal::Null)]);
+    let sell = |block: JsVal| {
+        JsVal::array(vec![tick("A", num(T0 + 1000.0), "sell", num(0.7), block)])
+    };
+    // NaN block matches NaN in Set (SameValueZero).
+    let p = build_profile_from_ticks(&sell(num(f64::NAN)), &mk_tp(vec![num(f64::NAN)]), &opts)
+        .expect("nan");
+    assert_eq!(to_num(&prop(&p, "tier2CrashBlockSellCount")), 1.0);
+    assert_eq!(to_num(&prop(&p, "tier2Ratio")), 1.0);
+    // String block does NOT match NaN.
+    let p = build_profile_from_ticks(&sell(s("NaN")), &mk_tp(vec![num(f64::NAN)]), &opts)
+        .expect("str nan");
+    assert_eq!(to_num(&prop(&p, "tier2CrashBlockSellCount")), 0.0);
+    // -0 block matches +0 in Set; +0 matches 0 too.
+    let p = build_profile_from_ticks(&sell(num(-0.0)), &mk_tp(vec![num(0.0)]), &opts)
+        .expect("neg0");
+    assert_eq!(to_num(&prop(&p, "tier2CrashBlockSellCount")), 1.0);
+    // String '555' does NOT match number 555.
+    let p = build_profile_from_ticks(&sell(num(555.0)), &mk_tp(vec![s("555")]), &opts)
+        .expect("str555");
+    assert_eq!(to_num(&prop(&p, "tier2CrashBlockSellCount")), 0.0);
+}
+
+#[test]
+fn wallet_qa_b3_value_layer_string_concat() {
+    // Low-level cap: JS `+` concatenates "5"+1="51", "5"+"0"="50" → 50/51 hits severe cap.
+    let ll_p = base_profile(vec![(
+        "lowLevelBadAction",
+        obj(vec![
+            (
+                "buy",
+                obj(vec![(
+                    "0.6",
+                    obj(vec![("early", s("5")), ("bad", s("5"))]),
+                )]),
+            ),
+            (
+                "sell",
+                obj(vec![(
+                    "1",
+                    obj(vec![("crash", num(1.0)), ("bad", s("0"))]),
+                )]),
+            ),
+        ]),
+    )]);
+    let r = score_of(ll_p.clone(), obj(vec![]), None);
+    assert_eq!(to_num(&prop(&r, "score")), 0.4);
+    let ll_cap = prop(&prop(&r, "breakdown"), "lowLevelCap");
+    assert_eq!(prop(&ll_cap, "applied").js_truthy(), true);
+    assert_eq!(to_num(&prop(&ll_cap, "llEff")), 0.9804);
+    assert_eq!(str_of(&prop(&ll_cap, "llCand")), "51");
+    assert_eq!(str_of(&prop(&ll_cap, "llBad")), "50");
+    assert_eq!(str_of(&prop(&ll_cap, "llEarly")), "5");
+    assert_eq!(to_num(&prop(&ll_cap, "llCrash")), 1.0);
+    // Tiny-level cap: "15"+1="151", "15"+"0"="150" → interp ceiling 0.433.
+    let tl_p = base_profile(vec![(
+        "tinyLevelBadAction",
+        obj(vec![
+            (
+                "buy",
+                obj(vec![(
+                    "0.2",
+                    obj(vec![("early", s("15")), ("bad", s("15"))]),
+                )]),
+            ),
+            (
+                "sell",
+                obj(vec![(
+                    "0.2",
+                    obj(vec![("crash", num(1.0)), ("bad", s("0"))]),
+                )]),
+            ),
+        ]),
+    )]);
+    let r = score_of(tl_p, obj(vec![]), None);
+    assert_eq!(to_num(&prop(&r, "score")), 0.433);
+    let tl_cap = prop(&prop(&r, "breakdown"), "tinyLevelCap");
+    assert_eq!(prop(&tl_cap, "applied").js_truthy(), true);
+    assert_eq!(str_of(&prop(&tl_cap, "tlCand")), "151");
+    assert_eq!(str_of(&prop(&tl_cap, "tlBad")), "150");
+    // `_bucketTotal` concatenation: "2"+0+0+0+3="20003" → bigDom false → neutral.
+    let d = classify_holder_detail(
+        &obj(vec![
+            ("tokenCount", num(50.0)),
+            ("rawTotal", num(10.0)),
+            (
+                "buckets",
+                obj(vec![
+                    ("total", JsVal::Null),
+                    ("big", num(3.0)),
+                    ("dust", s("2")),
+                ]),
+            ),
+        ]),
+        None,
+    )
+    .expect("classify");
+    assert_eq!(d.bucket, "neutral");
+    assert!(!d.big_dom);
+    // total "0" truthy → bucket_total returns "0" → big/0 = Infinity → zhuang.
+    let d0 = classify_holder_detail(
+        &obj(vec![
+            ("tokenCount", num(50.0)),
+            ("rawTotal", num(10.0)),
+            (
+                "buckets",
+                obj(vec![("total", s("0")), ("big", num(3.0))]),
+            ),
+        ]),
+        None,
+    )
+    .expect("classify0");
+    assert_eq!(d0.bucket, "zhuang");
+    assert!(d0.big_dom);
+}
+
+#[test]
+fn wallet_qa_n1_n2_null_and_iterable_boundaries() {
+    use richer_analysis::wallet::classifier::is_sniper_like;
+    // pack_profile(null/undefined) -> exact TypeError (built read before runtime).
+    let err = TpaGateService::pack_profile_with_runtime(&JsVal::Null, &JsVal::Null).unwrap_err();
+    assert_eq!(err, "Cannot read properties of null (reading 'tokenCount')");
+    let err =
+        TpaGateService::pack_profile_with_runtime(&JsVal::Undefined, &obj(vec![])).unwrap_err();
+    assert_eq!(
+        err,
+        "Cannot read properties of undefined (reading 'tokenCount')"
+    );
+    let err = TpaGateService::pack_profile_with_runtime(&obj(vec![]), &JsVal::Null).unwrap_err();
+    assert_eq!(err, "Cannot read properties of null (reading 'source')");
+    assert!(TpaGateService::pack_profile_with_runtime(&JsVal::Null, &JsVal::Undefined).is_err());
+    // is_sniper_like(null/undefined) throws; primitives do not.
+    assert_eq!(
+        is_sniper_like(&JsVal::Null).unwrap_err(),
+        "Cannot read properties of null (reading 'tokenCount')"
+    );
+    assert_eq!(
+        is_sniper_like(&JsVal::Undefined).unwrap_err(),
+        "Cannot read properties of undefined (reading 'tokenCount')"
+    );
+    assert_eq!(is_sniper_like(&num(42.0)).unwrap(), false);
+    // buildProfileFromTicks ticks: Set/Map/string iterate; null/true/number throw.
+    let one = tick("A", num(T0), "buy", num(0.5), num(1.0));
+    let opts = obj(vec![("asOfMs", JsVal::Null)]);
+    let empty_map = tp_map(vec![]);
+    let set = JsVal::object_pairs([("$jsSet", JsVal::array(vec![one.clone()]))]);
+    let p = build_profile_from_ticks(&set, &empty_map, &opts).expect("set ticks");
+    assert_eq!(to_num(&prop(&p, "tickCount")), 1.0);
+    let map = JsVal::object_pairs([(
+        "$jsMap",
+        JsVal::array(vec![JsVal::array(vec![s("A"), one])]),
+    )]);
+    let p = build_profile_from_ticks(&map, &empty_map, &opts).expect("map ticks");
+    assert_eq!(to_num(&prop(&p, "tickCount")), 0.0);
+    let p = build_profile_from_ticks(&s("ab"), &empty_map, &opts).expect("string ticks");
+    assert_eq!(to_num(&prop(&p, "tickCount")), 0.0);
+    for v in [JsVal::Null, JsVal::Bool(true), num(42.0)] {
+        assert_eq!(
+            build_profile_from_ticks(&v, &empty_map, &opts).unwrap_err(),
+            "ticks is not iterable"
+        );
+    }
+    // observable ticks: falsy -> empty; Set iterates; truthy non-iterable throws.
+    let mut hf = HashSet::new();
+    hf.insert("W".to_string());
+    let tps = tp_map(vec![(
+        "W",
+        prof(
+            "wash",
+            vec![
+                ("firstTickTime", num(T0)),
+                (
+                    "flashCrashPeriod",
+                    obj(vec![
+                        ("peakTime", num(T0 + 100000.0)),
+                        ("floorTime", num(T0 + 200000.0)),
+                    ]),
+                ),
+            ],
+        ),
+    )]);
+    let ll_ticks = JsVal::object_pairs([(
+        "$jsSet",
+        JsVal::array(vec![
+            tick("W", num(T0), "buy", num(0.6), num(1.0)),
+            tick("W", num(T0 + 1.0), "buy", num(1.0), num(1.0)),
+        ]),
+    )]);
+    let ll = compute_low_level_bad_action(&ll_ticks, &tps, &JsVal::Undefined).expect("ll set");
+    let buy06 = prop(&prop(&ll, "buy"), "0.6");
+    assert_eq!(to_num(&prop(&buy06, "early")), 2.0);
+    assert_eq!(to_num(&prop(&buy06, "bad")), 2.0);
+    assert_eq!(
+        compute_low_level_bad_action(&num(42.0), &tps, &JsVal::Undefined).unwrap_err(),
+        "(ticks || []) is not iterable"
+    );
+    let good = compute_good_action(&num(42.0), &tps, &JsVal::Undefined).unwrap_err();
+    assert_eq!(good, "(ticks || []) is not iterable");
+    let _ = hf;
+}
+
+
+#[test]
+fn wallet_qa_n6_missing_repo_fails_loud_on_cache_miss() {
+    use richer_analysis::tpa_io::ZeroDbClientProvider;
+    let cfg = obj(vec![]);
+    let mut svc = TpaGateService::new(
+        &cfg,
+        deps_with_client(Some(Box::new(ZeroDbClientProvider)), false),
+    )
+    .expect("svc");
+    let ticks = vec![obj(vec![
+        ("token_address", s("0xT")),
+        ("trade_type", s("buy")),
+        ("bnb_amount", num(0.5)),
+        ("price_usd", num(1.0)),
+        ("block_number", num(1.0)),
+        ("block_time", num(T0)),
+    ])];
+    // Cache miss + repo=None → loud error (no silent null token_profiles).
+    let err = svc
+        .build_profile_from_ticks(&ticks, T0 + 1000.0, false, None)
+        .unwrap_err();
+    assert_eq!(err, "DB token_profiles repo unavailable (memory path)");
+    // Cache hit + repo=None → memory path OK.
+    svc.token_profile_cache.insert(
+        "0xT".to_string(),
+        obj(vec![
+            ("category", s("quality")),
+            ("firstTickTime", num(T0 - 1000.0)),
+            ("flashCrashPeriod", JsVal::Null),
+            ("violentCrashBlocks", JsVal::array(vec![])),
+        ]),
+    );
+    let p = svc
+        .build_profile_from_ticks(&ticks, T0 + 1000.0, false, None)
+        .expect("cached");
+    assert_eq!(prop(&p, "tokenCount").js_truthy(), true);
 }

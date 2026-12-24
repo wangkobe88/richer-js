@@ -229,14 +229,16 @@ fn run_inner(op: &str, i: &JsVal, input_raw: &Value) -> Result<Value, OpErr> {
         "wallet.computeZhuangRetail" => {
             let sh = prop(i, "scoredHolders");
             let bh = call_bad_human(i);
-            Ok(jval(&compute_zhuang_retail(&sh, bh.as_ref())))
+            compute_zhuang_retail(&sh, bh.as_ref())
+                .map(|v| jval(&v))
+                .map_err(map_err)
         }
         "wallet.computeZhuangRetailRatio" => {
             Ok(jval(&compute_zhuang_retail_ratio(&prop(i, "zr"))))
         }
-        "wallet.isSniperLikeProfile" => {
-            Ok(jval(&JsVal::Bool(is_sniper_like(&prop(i, "profile")))))
-        }
+        "wallet.isSniperLikeProfile" => is_sniper_like(&prop(i, "profile"))
+            .map(|b| jval(&JsVal::Bool(b)))
+            .map_err(map_err),
         "wallet.normalizeTokenProfile" => {
             Ok(jval(&TpaGateService::normalize_token_profile(&prop(i, "r"))))
         }

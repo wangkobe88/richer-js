@@ -1193,7 +1193,7 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
         profile_builder: Box::new(RealWalletProfileBuilder),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     let mut steps_out: Vec<Value> = Vec::new();
@@ -1546,7 +1546,7 @@ fn run_align_stub(i: &JsVal) -> Result<Value, OpErr> {
         }),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     if let JsVal::Array(pairs) = prop_or(i, "tokenProfileCache", JsVal::array(vec![])) {
@@ -1610,7 +1610,7 @@ fn run_cache_eviction(i: &JsVal) -> Result<Value, OpErr> {
         }),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     svc.wallet_ticks_preloaded = Some(indexmap::IndexMap::new());

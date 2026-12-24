@@ -91,13 +91,8 @@ fn str_in(s: &JsVal, list: &[&str]) -> bool {
 }
 
 fn read_ticks(ticks: &JsVal) -> Result<Vec<JsVal>, String> {
-    match ticks {
-        JsVal::Array(a) => Ok(a.as_slice().to_vec()),
-        // JS `for (const t of "ab")` iterates one-character strings (each row has no
-        // `token_address` and is skipped).
-        JsVal::String(s) => Ok(s.chars().map(|c| JsVal::String(c.to_string())).collect()),
-        _ => Err("ticks is not iterable".to_string()),
-    }
+    // JS `for (const t of ticks)`: Array/String/Set/Map iterate; null/number/bool throw.
+    crate::wallet::js_iterable_items(ticks, false, "ticks is not iterable")
 }
 
 #[derive(Default)]
@@ -403,7 +398,8 @@ pub fn build_profile_from_ticks(
                     if block.is_nullish() {
                         continue;
                     }
-                    let in_set = items.iter().any(|x| strict_eq(x, block));
+                    // JS Set.has uses SameValueZero (NaN == NaN, -0 == +0).
+                    let in_set = items.iter().any(|x| map_key_eq(x, block));
                     if in_set && *bnb >= TIER2_SELL_LO_BNB && *bnb < TIER2_SELL_HI_BNB {
                         tier2_count += 1.0;
                     }

@@ -288,7 +288,9 @@ impl TpaGateService {
     fn get_client(&mut self) -> Result<(), String> {
         match self.client_provider.as_mut() {
             Some(p) => p.get_client(),
-            None => Ok(()),
+            None => Err(
+                "TpaGateService client_provider is not configured (inject a ClientProvider such as ZeroDbClientProvider for zero-DB paths)".to_string(),
+            ),
         }
     }
 
@@ -1017,8 +1019,23 @@ impl TpaGateService {
         Ok(by_addr)
     }
 
-    /// `_packProfile(built, runtime = {})` (30 keys).
-    pub fn pack_profile(built: &JsVal, runtime_source: Option<&JsVal>) -> JsVal {
+    /// `_packProfile(built, runtime = {})` (30 keys). JS reads `built.tokenCount` first
+    /// → null/undefined built throws TypeError with exact message (N1).
+    pub fn pack_profile(
+        built: &JsVal,
+        runtime_source: Option<&JsVal>,
+    ) -> Result<JsVal, String> {
+        match built {
+            JsVal::Null => {
+                return Err("Cannot read properties of null (reading 'tokenCount')".to_string())
+            }
+            JsVal::Undefined => {
+                return Err(
+                    "Cannot read properties of undefined (reading 'tokenCount')".to_string(),
+                )
+            }
+            _ => {}
+        }
         let b = built;
         let nn = |a: JsVal, b_: JsVal| -> JsVal {
             if a.is_nullish() {
@@ -1049,7 +1066,7 @@ impl TpaGateService {
             Some(v) if v.js_truthy() => v.clone(),
             _ => JsVal::Null,
         };
-        JsVal::object_pairs([
+        Ok(JsVal::object_pairs([
             ("rawTotal", raw_total),
             ("tokenCount", token_count),
             ("buckets", buckets),
@@ -1119,12 +1136,24 @@ impl TpaGateService {
             ("firstSeenMs", nn(prop(b, "firstSeenMs"), JsVal::Null)),
             ("source", src),
             ("dataThroughMs", JsVal::Null),
-        ])
+        ]))
     }
 
     /// `_packProfile(built, runtime = {})` with JS default-param semantics
     /// (only `undefined` defaults; explicit `null` throws reading `source`).
+    /// Body reads `built.tokenCount` before `runtime.source`, so null built wins.
     pub fn pack_profile_with_runtime(built: &JsVal, runtime: &JsVal) -> Result<JsVal, String> {
+        match built {
+            JsVal::Null => {
+                return Err("Cannot read properties of null (reading 'tokenCount')".to_string())
+            }
+            JsVal::Undefined => {
+                return Err(
+                    "Cannot read properties of undefined (reading 'tokenCount')".to_string(),
+                )
+            }
+            _ => {}
+        }
         let runtime_v = match runtime {
             JsVal::Undefined => JsVal::object(),
             JsVal::Null => {
@@ -1133,7 +1162,7 @@ impl TpaGateService {
             other => other.clone(),
         };
         let src = prop(&runtime_v, "source");
-        Ok(Self::pack_profile(built, Some(&src)))
+        Self::pack_profile(built, Some(&src))
     }
 
     /// `_computeFloatStats(holders)` — JS `+` accumulation.
@@ -1314,6 +1343,18 @@ impl TpaGateService {
             match repo {
                 Some(r) => self.fetch_token_profiles(&tokens, r),
                 None => {
+                    // JS `_fetchTokenProfiles(tokens, supabase)` queries only cache misses;
+                    // with no repo injected, a cache miss must fail loudly (never silently
+                    // fill null and zero bad_action).
+                    let missing: Vec<&String> = tokens
+                        .iter()
+                        .filter(|a| !self.token_profile_cache.contains_key(a.as_str()))
+                        .collect();
+                    if !missing.is_empty() {
+                        return Err(
+                            "DB token_profiles repo unavailable (memory path)".to_string()
+                        );
+                    }
                     let mut m = IndexMap::new();
                     for a in tokens.iter() {
                         let v = self
@@ -1455,7 +1496,7 @@ impl TpaGateService {
             let addr = holders[i].0.clone();
             let ticks = ticks_map.get(&addr).cloned().unwrap_or_default();
             let built = self.build_profile_from_ticks(&ticks, as_of_time, true, None)?;
-            let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")));
+            let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")))?;
             self.wallet_profile_cache
                 .insert(addr.clone(), (as_of_time, profile.clone()));
             let mut p = profile;
@@ -1518,7 +1559,7 @@ impl TpaGateService {
             &self.wallet_score,
             &self.wallet_score_params,
         )?;
-        let zhuang_retail = self.scorer.compute_zhuang_retail(&wallet_profiles);
+        let zhuang_retail = self.scorer.compute_zhuang_retail(&wallet_profiles)?;
         let ratio = self.scorer.compute_zhuang_retail_ratio(&zhuang_retail);
         Ok(Metrics {
             wallet_profiles,
@@ -1973,7 +2014,7 @@ impl TpaGateService {
         let lookback_iso = to_iso_string(as_of_time - self.profile_lookback_days * 86400000.0)?;
         let ticks = self.fetch_wallet_ticks(store, address, &lookback_iso, &as_of_iso)?;
         let built = self.build_profile_from_ticks(&ticks, as_of_time, false, Some(repo))?;
-        let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")));
+        let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")))?;
         if collect_breakdown {
             Ok(JsVal::object_pairs([
                 ("profile", profile),
@@ -2041,8 +2082,8 @@ fn date_parse_value_coerced(v: &JsVal) -> f64 {
 }
 
 /// Fixture helper: `_packProfile` JSON.
-pub fn pack_profile_json(built: &JsVal, runtime_source: Option<&JsVal>) -> Value {
-    jval(&TpaGateService::pack_profile(built, runtime_source))
+pub fn pack_profile_json(built: &JsVal, runtime_source: Option<&JsVal>) -> Result<Value, String> {
+    TpaGateService::pack_profile(built, runtime_source).map(|v| jval(&v))
 }
 
 /// Fixture helper: `_normalizeTokenProfile` JSON.
@@ -2143,7 +2184,7 @@ impl TpaGateService {
             logger: Box::new(NoopLogger),
             profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
             scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer::default()),
-            client_provider: None,
+            client_provider: Some(Box::new(crate::tpa_io::ZeroDbClientProvider)),
         }
     }
 }

@@ -448,6 +448,7 @@ fn run_cli_scenario(fx: &Value) -> Value {
         }),
         gateway: Box::new(gateway.clone()),
         logs: Vec::new(),
+        errors: Vec::new(),
         observer: Some(Box::new(SharedObserver {
             data: obs_data.clone(),
         })),
@@ -1177,4 +1178,68 @@ fn wallet_cli_visitor_guard_fixture_matches_pure() {
         .unwrap_err();
     assert!(err.contains("MAX_TOTAL_TICKS=20000000"));
     let _ = cli_pure::BUCKETS;
+}
+
+
+#[test]
+fn wallet_cli_fresh_corrupt_cache_logs_to_errors_stream() {
+    // QA N3: JS GlobalTickCache default logger `error: console.error` → FRESH
+    // read failure goes to stderr, not stdout. `run_with_env` exposes it in
+    // `env.errors` (binary prints those with eprintln).
+    let workdir = tmp_dir("fresh-corrupt");
+    let cache_dir = workdir.join("data").join("tick-cache");
+    fs::create_dir_all(&cache_dir).expect("mkdir cache");
+    let data = cache_dir.join(format!("{}.jsonl.gz", richer_cli::wallet_profiles::CACHE_KEY));
+    let meta = cache_dir.join(format!("{}.meta.json", richer_cli::wallet_profiles::CACHE_KEY));
+    let corrupt = b"not-a-gzip-stream";
+    fs::write(&data, corrupt).expect("write corrupt");
+    fs::write(
+        &meta,
+        json!({
+            "maxId": 1, "rows": 1, "gzipBytes": corrupt.len(),
+            "savedAt": "2025-10-09T00:00:00.000Z", "columnsTag": SELECT_COLS
+        })
+        .to_string(),
+    )
+    .expect("write meta");
+    let spec = json!({
+        "args": ["--threshold", "1"],
+        "ticks": [{
+            "id": 1, "token_address": "0xT", "sender_address": "0xW",
+            "trader_address": null, "trade_type": "buy", "bnb_amount": 1.0,
+            "price_usd": 0.5, "token_amount": 100.0, "block_time": "2025-10-09T00:00:00.000Z",
+            "block_number": 1, "experiment_id": null
+        }],
+        "tokenProfiles": []
+    });
+    let clock: Rc<dyn Clock> = Rc::new(FixedClock::new(FROZEN));
+    let gateway = SharedGateway::new(FakeGateway::from_spec(&spec));
+    let mut env = CliEnv {
+        workdir: workdir.clone(),
+        clock,
+        sleeper: Box::new(FakeSleeper {
+            slept: Rc::new(RefCell::new(Vec::new())),
+        }),
+        gateway: Box::new(gateway),
+        logs: Vec::new(),
+        errors: Vec::new(),
+        observer: None,
+    };
+    let args: Vec<String> = vec!["--threshold".into(), "1".into()];
+    let res = run_with_env(&args, &mut env);
+    if res.is_ok() { panic!("expected error, got {:?}; logs={:?} errors={:?}", res, env.logs, env.errors); }
+    let err = res.unwrap_err();
+    assert!(err.contains("global tick cache 读失败已删除"), "{}", err);
+    assert!(
+        env.errors.iter().any(|l| l.contains("[GlobalTickCache] FRESH 读失败")),
+        "errors={:?}",
+        env.errors
+    );
+    assert!(
+        !env.logs.iter().any(|l| l.contains("FRESH 读失败")),
+        "log stream must not carry error line: {:?}",
+        env.logs
+    );
+    assert!(!data.exists() && !meta.exists(), "corrupt cache should be dropped");
+    rm_rf(&workdir);
 }

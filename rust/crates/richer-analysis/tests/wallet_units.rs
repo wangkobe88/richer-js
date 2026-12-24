@@ -506,9 +506,9 @@ fn classifier_and_zhuang_retail() {
     assert_eq!(classify_holder(&j(json!({"rawTotal": 500, "tokenCount": 500, "lowTinyRatio": 0.9, "isCreator": true})), None).unwrap(), "zhuang");
     assert_eq!(classify_holder(&j(json!({"rawTotal": 150, "tokenCount": 150})), None).unwrap(), "retail");
     assert_eq!(classify_holder(&j(json!({"rawTotal": 50, "tokenCount": 50})), None).unwrap(), "neutral");
-    assert!(is_sniper_like(&j(json!({"tokenCount": 300}))));
-    assert!(!is_sniper_like(&j(json!({"tokenCount": 299}))));
-    assert!(!is_sniper_like(&j(json!({"tokenCount": 500, "isCreator": true}))));
+    assert!(is_sniper_like(&j(json!({"tokenCount": 300}))).expect("sniper"));
+    assert!(!is_sniper_like(&j(json!({"tokenCount": 299}))).expect("sniper"));
+    assert!(!is_sniper_like(&j(json!({"tokenCount": 500, "isCreator": true}))).expect("sniper"));
     let d = classify_holder_detail(&j(json!({"rawTotal": 10, "tokenCount": 10, "lowTinyRatio": 0.6, "earlyLargeBuyCount": 0, "buyCount": 10})), None).unwrap();
     let v = jval(&d.to_jsval());
     assert_eq!(v["bucket"], json!("zhuang"));
@@ -526,7 +526,7 @@ fn classifier_and_zhuang_retail() {
             {"floatPct": 10, "score": null}
         ])),
         None,
-    );
+    ).expect("zr");
     let z = jval(&zr);
     assert_eq!(z["holderCount"], json!(3));
     approx(&z["neutralPct"], 44.44);
@@ -553,7 +553,7 @@ fn classifier_and_zhuang_retail() {
             {"floatPct": 20, "score": 1, "rawTotal": 2, "tokenCount": 2}
         ])),
         None,
-    );
+    ).expect("zr2");
     let z2 = jval(&zr2);
     let r2 = jval(&compute_zhuang_retail_ratio(&zr2));
     approx(&r2, 1.0);

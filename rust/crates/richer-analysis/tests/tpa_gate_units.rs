@@ -28,7 +28,7 @@ fn make_svc(cfg: Value, clock: SharedClock, align: bool) -> (TpaGateService, Sha
         profile_builder: Box::new(StubBuilder { calls: calls.clone(), marker: false }),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let svc = TpaGateService::new(&j(cfg), deps).expect("service new");
     (svc, logger, calls)
@@ -258,7 +258,7 @@ fn tpa_gate_service_memory() {
         profile_builder: Box::new(StubBuilder { calls: Rc::new(RefCell::new(Vec::new())), marker: false }),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let err = TpaGateService::new(&j(json!({"gmgnFilter": {"enabled": true, "exemptPct": 101}})), deps()).err().unwrap();
     assert!(err.contains("exemptPct"), "{}", err);
@@ -335,7 +335,7 @@ fn tpa_gate_pack_profile() {
         "tier2CrashBlockSellCount": 1, "tier2CrashBlockSellBnb": 0.5,
         "earlyLargeBuyCount": 3, "crashLargeSellCount": 1
     }));
-    let out = pack_profile_json(&built, Some(&j(json!("realtime"))));
+    let out = pack_profile_json(&built, Some(&j(json!("realtime")))).expect("pack");
     let obj = out.as_object().unwrap();
     // explicit runtime=null throws reading `source` (JS default param only for undefined).
     let err = TpaGateService::pack_profile_with_runtime(&built, &j(json!(null))).unwrap_err();
@@ -352,7 +352,7 @@ fn tpa_gate_pack_profile() {
     assert_eq!(out["dataThroughMs"], Value::Null);
     let mut built199 = built.clone();
     richer_analysis::jsutil::obj_set(&mut built199, "tokenCount", JsVal::Number(199.0));
-    let out199 = pack_profile_json(&built199, None);
+    let out199 = pack_profile_json(&built199, None).expect("pack");
     assert_ne!(out199["buckets"], Value::Null);
 
     // normalizeTokenProfile
@@ -638,7 +638,7 @@ fn tpa_gate_evaluate_real_builder_and_scorer_end_to_end() {
         }),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let cfg = j(json!({
         "profileLookbackDays": 14,
@@ -704,7 +704,7 @@ fn tpa_gate_max_holders_slice_semantics() {
         profile_builder: Box::new(RealWalletProfileBuilder),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     }).expect("svc");
     let top = svc.collect_top_holders(&fa);
     assert_eq!(top.len(), 3, "undefined maxHolders → all");
@@ -748,7 +748,7 @@ fn tpa_gate_evaluate_db_fallback_sources() {
         profile_builder: Box::new(RealWalletProfileBuilder),
         scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
-        client_provider: None,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&cfg, deps).expect("svc");
     let fa = j(json!({

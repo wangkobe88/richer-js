@@ -148,6 +148,18 @@
     "edges_pack_empty",
     "edges_pack_highfreq_199",
     "edges_pack_highfreq_200",
+    "edges_pack_built_null_throw",
+    "edges_pack_built_undefined_throw",
+    "edges_pack_built_and_runtime_null_throw",
+    "edges_ticks_set",
+    "edges_ticks_map",
+    "edges_ticks_string",
+    "edges_ticks_null_throw",
+    "edges_ticks_true_throw",
+    "edges_tier2_nan_block_hit",
+    "edges_tier2_nan_block_miss_string",
+    "edges_tier2_neg0_block_hit",
+    "edges_tier2_string_block_no_match",
     "compact41_full",
     "compact41_off",
     "compact41_inc",
@@ -183,9 +195,18 @@
     "ll_firsttick_iso",
     "ll_ticks_null",
     "ll_ticks_false",
+    "ll_ticks_set",
+    "ll_ticks_map",
+    "ll_ticks_string",
+    "ll_ticks_number_throw",
+    "ll_ticks_true_throw",
+    "tl_ticks_set",
+    "tl_ticks_number_throw",
     "tl_default",
     "tl_disabled",
     "good_default",
+    "good_ticks_set",
+    "good_ticks_number_throw",
     "good_quality",
     "good_disabled",
     "good_empty_thresholds",
@@ -296,6 +317,9 @@
     "ll_large_trader_exempt",
     "ll_not_applied_when_has_denom",
     "ll_baseline_capped_keeps_lower",
+    "ll_string_concat_caps",
+    "tl_string_concat_caps",
+    "ll_tl_string_concat_no_cap",
     "tl_cap_hit",
     "tl_cand_9_not_applied",
     "tl_nan_fields_ignore",
@@ -370,6 +394,24 @@
     "zhuang_retail_strings",
     "zhuang_retail_bad_human",
     "zhuang_retail_bad_human_sniper",
+    "zhuang_retail_plain_obj_throw",
+    "zhuang_retail_number_throw",
+    "zhuang_retail_true_throw",
+    "zhuang_retail_set",
+    "zhuang_retail_set_with_null",
+    "zhuang_retail_map",
+    "zhuang_retail_string",
+    "zhuang_retail_undefined",
+    "zhuang_retail_zero",
+    "zhuang_retail_false",
+    "zhuang_retail_empty_string",
+    "zhuang_retail_nan",
+    "classify_qa_buckets_dust_string",
+    "classify_qa_buckets_dust_string_bucket",
+    "classify_qa_buckets_total_string",
+    "classify_qa_buckets_total_zero_string",
+    "classify_qa_buckets_sum_strings",
+    "zhuang_retail_buckets_string",
     "zhuang_ratio_null",
     "zhuang_ratio_empty",
     "zhuang_ratio_holder0",
@@ -391,6 +433,9 @@
     "lowfloat_prev_null_throw",
     "lowfloat_partial_params",
     "lowfloat_params_null_throw",
+    "sniper_null_throw",
+    "sniper_undefined_throw",
+    "sniper_number_no_throw",
     "sniper_tc300",
     "sniper_tc299",
     "sniper_raw300",
@@ -4796,6 +4841,284 @@
               }
             }
           }
+        },
+        {
+          "op": "wallet.packProfile",
+          "expectId": "edges_pack_built_null_throw",
+          "input": {
+            "built": null
+          }
+        },
+        {
+          "op": "wallet.packProfile",
+          "expectId": "edges_pack_built_undefined_throw",
+          "input": {
+            "built": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "wallet.packProfile",
+          "expectId": "edges_pack_built_and_runtime_null_throw",
+          "input": {
+            "built": null,
+            "runtime": null
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_ticks_set",
+          "input": {
+            "ticks": {
+              "$jsSet": [
+                {
+                  "token_address": "A",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.5,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "A",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.5,
+                  "price_usd": 0,
+                  "block_time": 1758500001000,
+                  "block_number": 1
+                }
+              ]
+            },
+            "tokenProfiles": {
+              "$jsMap": []
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_ticks_map",
+          "input": {
+            "ticks": {
+              "$jsMap": [
+                [
+                  "A",
+                  {
+                    "token_address": "A",
+                    "trade_type": "buy",
+                    "bnb_amount": 0.5,
+                    "price_usd": 0,
+                    "block_time": 1758500000000,
+                    "block_number": 1
+                  }
+                ]
+              ]
+            },
+            "tokenProfiles": {
+              "$jsMap": []
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_ticks_string",
+          "input": {
+            "ticks": "ab",
+            "tokenProfiles": {
+              "$jsMap": []
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_ticks_null_throw",
+          "input": {
+            "ticks": null,
+            "tokenProfiles": {
+              "$jsMap": []
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_ticks_true_throw",
+          "input": {
+            "ticks": true,
+            "tokenProfiles": {
+              "$jsMap": []
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_tier2_nan_block_hit",
+          "input": {
+            "ticks": [
+              {
+                "token_address": "A",
+                "trade_type": "sell",
+                "bnb_amount": 0.7,
+                "price_usd": 0,
+                "block_time": 1758500001000,
+                "block_number": {
+                  "$jsNumber": "NaN"
+                }
+              }
+            ],
+            "tokenProfiles": {
+              "$jsMap": [
+                [
+                  "A",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500000000,
+                      "floorTime": 1758500002000
+                    },
+                    "violentCrashBlocks": [
+                      {
+                        "$jsNumber": "NaN"
+                      }
+                    ]
+                  }
+                ]
+              ]
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_tier2_nan_block_miss_string",
+          "input": {
+            "ticks": [
+              {
+                "token_address": "A",
+                "trade_type": "sell",
+                "bnb_amount": 0.7,
+                "price_usd": 0,
+                "block_time": 1758500001000,
+                "block_number": "NaN"
+              }
+            ],
+            "tokenProfiles": {
+              "$jsMap": [
+                [
+                  "A",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500000000,
+                      "floorTime": 1758500002000
+                    },
+                    "violentCrashBlocks": [
+                      {
+                        "$jsNumber": "NaN"
+                      }
+                    ]
+                  }
+                ]
+              ]
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_tier2_neg0_block_hit",
+          "input": {
+            "ticks": [
+              {
+                "token_address": "A",
+                "trade_type": "sell",
+                "bnb_amount": 0.7,
+                "price_usd": 0,
+                "block_time": 1758500001000,
+                "block_number": {
+                  "$jsNumber": "-0"
+                }
+              }
+            ],
+            "tokenProfiles": {
+              "$jsMap": [
+                [
+                  "A",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500000000,
+                      "floorTime": 1758500002000
+                    },
+                    "violentCrashBlocks": [
+                      0
+                    ]
+                  }
+                ]
+              ]
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
+        },
+        {
+          "op": "wallet.buildProfile",
+          "expectId": "edges_tier2_string_block_no_match",
+          "input": {
+            "ticks": [
+              {
+                "token_address": "A",
+                "trade_type": "sell",
+                "bnb_amount": 0.7,
+                "price_usd": 0,
+                "block_time": 1758500001000,
+                "block_number": 555
+              }
+            ],
+            "tokenProfiles": {
+              "$jsMap": [
+                [
+                  "A",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500000000,
+                      "floorTime": 1758500002000
+                    },
+                    "violentCrashBlocks": [
+                      "555"
+                    ]
+                  }
+                ]
+              ]
+            },
+            "opts": {
+              "asOfMs": null
+            }
+          }
         }
       ],
       "expect": {
@@ -5639,6 +5962,302 @@
           "firstSeenMs": null,
           "source": null,
           "dataThroughMs": null
+        },
+        "edges_pack_built_null_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'tokenCount')"
+          }
+        },
+        "edges_pack_built_undefined_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'tokenCount')"
+          }
+        },
+        "edges_pack_built_and_runtime_null_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'tokenCount')"
+          }
+        },
+        "edges_ticks_set": {
+          "rawTotal": 1,
+          "tokenCount": 1,
+          "tickCount": 2,
+          "totalBnb": 1,
+          "aggregatedTradeCount": 2,
+          "avgBnb": 0.5,
+          "buyCount": 1,
+          "sellCount": 1,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 2,
+          "effectiveTokenCount": 1,
+          "buckets": {
+            "total": 1,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 1,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 1,
+          "medianHoldSeconds": 1,
+          "firstSeenMs": 1758500000000,
+          "badAction": false,
+          "badCount14d": 0,
+          "badBuyCount": 0,
+          "badSellCount": 0,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 0,
+          "badBuyRatio": 0,
+          "badSellRatio": 0,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 0,
+          "tier2Ratio": 0
+        },
+        "edges_ticks_map": {
+          "rawTotal": 0,
+          "tokenCount": 0,
+          "tickCount": 0,
+          "totalBnb": 0,
+          "aggregatedTradeCount": 0,
+          "avgBnb": 0,
+          "buyCount": 0,
+          "sellCount": 0,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 0,
+          "effectiveTokenCount": 0,
+          "buckets": {
+            "total": 0,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 0,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": null,
+          "badAction": false,
+          "badCount14d": 0,
+          "badBuyCount": 0,
+          "badSellCount": 0,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 0,
+          "badBuyRatio": 0,
+          "badSellRatio": 0,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 0,
+          "tier2Ratio": null
+        },
+        "edges_ticks_string": {
+          "rawTotal": 0,
+          "tokenCount": 0,
+          "tickCount": 0,
+          "totalBnb": 0,
+          "aggregatedTradeCount": 0,
+          "avgBnb": 0,
+          "buyCount": 0,
+          "sellCount": 0,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 0,
+          "effectiveTokenCount": 0,
+          "buckets": {
+            "total": 0,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 0,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": null,
+          "badAction": false,
+          "badCount14d": 0,
+          "badBuyCount": 0,
+          "badSellCount": 0,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 0,
+          "badBuyRatio": 0,
+          "badSellRatio": 0,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 0,
+          "tier2Ratio": null
+        },
+        "edges_ticks_null_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "ticks is not iterable"
+          }
+        },
+        "edges_ticks_true_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "ticks is not iterable"
+          }
+        },
+        "edges_tier2_nan_block_hit": {
+          "rawTotal": 1,
+          "tokenCount": 1,
+          "tickCount": 1,
+          "totalBnb": 0.7,
+          "aggregatedTradeCount": 1,
+          "avgBnb": 0.7,
+          "buyCount": 0,
+          "sellCount": 1,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 1,
+          "effectiveTokenCount": 1,
+          "buckets": {
+            "total": 1,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 1,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": 1758500001000,
+          "badAction": false,
+          "badCount14d": 1,
+          "badBuyCount": 0,
+          "badSellCount": 1,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 1,
+          "badBuyRatio": 0,
+          "badSellRatio": 1,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 1,
+          "tier2Ratio": 1
+        },
+        "edges_tier2_nan_block_miss_string": {
+          "rawTotal": 1,
+          "tokenCount": 1,
+          "tickCount": 1,
+          "totalBnb": 0.7,
+          "aggregatedTradeCount": 1,
+          "avgBnb": 0.7,
+          "buyCount": 0,
+          "sellCount": 1,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 1,
+          "effectiveTokenCount": 1,
+          "buckets": {
+            "total": 1,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 1,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": 1758500001000,
+          "badAction": false,
+          "badCount14d": 1,
+          "badBuyCount": 0,
+          "badSellCount": 1,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 1,
+          "badBuyRatio": 0,
+          "badSellRatio": 1,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 0,
+          "tier2Ratio": 0
+        },
+        "edges_tier2_neg0_block_hit": {
+          "rawTotal": 1,
+          "tokenCount": 1,
+          "tickCount": 1,
+          "totalBnb": 0.7,
+          "aggregatedTradeCount": 1,
+          "avgBnb": 0.7,
+          "buyCount": 0,
+          "sellCount": 1,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 1,
+          "effectiveTokenCount": 1,
+          "buckets": {
+            "total": 1,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 1,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": 1758500001000,
+          "badAction": false,
+          "badCount14d": 1,
+          "badBuyCount": 0,
+          "badSellCount": 1,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 1,
+          "badBuyRatio": 0,
+          "badSellRatio": 1,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 1,
+          "tier2Ratio": 1
+        },
+        "edges_tier2_string_block_no_match": {
+          "rawTotal": 1,
+          "tokenCount": 1,
+          "tickCount": 1,
+          "totalBnb": 0.7,
+          "aggregatedTradeCount": 1,
+          "avgBnb": 0.7,
+          "buyCount": 0,
+          "sellCount": 1,
+          "largeTradeCount": 0,
+          "effectiveTradeCount": 1,
+          "effectiveTokenCount": 1,
+          "buckets": {
+            "total": 1,
+            "dust": 0,
+            "tiny": 0,
+            "small": 0,
+            "medium": 1,
+            "big": 0
+          },
+          "dustRatio": 0,
+          "lowRatio": 0,
+          "lowTinyRatio": 0,
+          "avgHoldSeconds": 0,
+          "medianHoldSeconds": null,
+          "firstSeenMs": 1758500001000,
+          "badAction": false,
+          "badCount14d": 1,
+          "badBuyCount": 0,
+          "badSellCount": 1,
+          "earlyLargeBuyCount": 0,
+          "crashLargeSellCount": 1,
+          "badBuyRatio": 0,
+          "badSellRatio": 1,
+          "badRatio": 0,
+          "tier2CrashBlockSellCount": 0,
+          "tier2Ratio": 0
         }
       }
     },
@@ -24950,6 +25569,383 @@
           }
         },
         {
+          "op": "wallet.lowLevelBadAction",
+          "expectId": "ll_ticks_set",
+          "input": {
+            "ticks": {
+              "$jsSet": [
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.6,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 1,
+                  "price_usd": 0,
+                  "block_time": 1758500000001,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.2,
+                  "price_usd": 0,
+                  "block_time": 1758500000002,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 1,
+                  "price_usd": 0,
+                  "block_time": 1758500001000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.5,
+                  "price_usd": 0,
+                  "block_time": 1758500001001,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.2,
+                  "price_usd": 0,
+                  "block_time": 1758500001002,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "N",
+                  "trade_type": "buy",
+                  "bnb_amount": 5,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                }
+              ]
+            },
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.lowLevelBadAction",
+          "expectId": "ll_ticks_map",
+          "input": {
+            "ticks": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "token_address": "W",
+                    "trade_type": "buy",
+                    "bnb_amount": 0.6,
+                    "price_usd": 0,
+                    "block_time": 1758500000000,
+                    "block_number": 1
+                  }
+                ]
+              ]
+            },
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.lowLevelBadAction",
+          "expectId": "ll_ticks_string",
+          "input": {
+            "ticks": "ab",
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.lowLevelBadAction",
+          "expectId": "ll_ticks_number_throw",
+          "input": {
+            "ticks": 42,
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.lowLevelBadAction",
+          "expectId": "ll_ticks_true_throw",
+          "input": {
+            "ticks": true,
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.tinyLevelBadAction",
+          "expectId": "tl_ticks_set",
+          "input": {
+            "ticks": {
+              "$jsSet": [
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.6,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 1,
+                  "price_usd": 0,
+                  "block_time": 1758500000001,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.2,
+                  "price_usd": 0,
+                  "block_time": 1758500000002,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 1,
+                  "price_usd": 0,
+                  "block_time": 1758500001000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.5,
+                  "price_usd": 0,
+                  "block_time": 1758500001001,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.2,
+                  "price_usd": 0,
+                  "block_time": 1758500001002,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "N",
+                  "trade_type": "buy",
+                  "bnb_amount": 5,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                }
+              ]
+            },
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.tinyLevelBadAction",
+          "expectId": "tl_ticks_number_throw",
+          "input": {
+            "ticks": 42,
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": {
+                      "peakTime": 1758500100000,
+                      "floorTime": 1758500200000
+                    },
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
           "op": "wallet.tinyLevelBadAction",
           "expectId": "tl_default",
           "input": {
@@ -25166,6 +26162,109 @@
                 "block_number": 1
               }
             ],
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "G",
+                  {
+                    "category": "quality",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.goodAction",
+          "expectId": "good_ticks_set",
+          "input": {
+            "ticks": {
+              "$jsSet": [
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 2,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "W",
+                  "trade_type": "buy",
+                  "bnb_amount": 4,
+                  "price_usd": 0,
+                  "block_time": 1758500000001,
+                  "block_number": 1
+                },
+                {
+                  "token_address": "N",
+                  "trade_type": "buy",
+                  "bnb_amount": 5,
+                  "price_usd": 0,
+                  "block_time": 1758500000000,
+                  "block_number": 1
+                }
+              ]
+            },
+            "tpMap": {
+              "$jsMap": [
+                [
+                  "W",
+                  {
+                    "category": "wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "N",
+                  {
+                    "category": "high_mcap_wash",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ],
+                [
+                  "G",
+                  {
+                    "category": "quality",
+                    "firstTickTime": 1758500000000,
+                    "flashCrashPeriod": null,
+                    "violentCrashBlocks": []
+                  }
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "wallet.goodAction",
+          "expectId": "good_ticks_number_throw",
+          "input": {
+            "ticks": 42,
             "tpMap": {
               "$jsMap": [
                 [
@@ -25827,6 +26926,80 @@
             }
           }
         },
+        "ll_ticks_set": {
+          "buy": {
+            "0.6": {
+              "early": 2,
+              "bad": 2
+            }
+          },
+          "sell": {
+            "1": {
+              "crash": 0,
+              "bad": 0
+            }
+          }
+        },
+        "ll_ticks_map": {
+          "buy": {
+            "0.6": {
+              "early": 0,
+              "bad": 0
+            }
+          },
+          "sell": {
+            "1": {
+              "crash": 0,
+              "bad": 0
+            }
+          }
+        },
+        "ll_ticks_string": {
+          "buy": {
+            "0.6": {
+              "early": 0,
+              "bad": 0
+            }
+          },
+          "sell": {
+            "1": {
+              "crash": 0,
+              "bad": 0
+            }
+          }
+        },
+        "ll_ticks_number_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(ticks || []) is not iterable"
+          }
+        },
+        "ll_ticks_true_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(ticks || []) is not iterable"
+          }
+        },
+        "tl_ticks_set": {
+          "buy": {
+            "0.2": {
+              "early": 3,
+              "bad": 3
+            }
+          },
+          "sell": {
+            "0.2": {
+              "crash": 0,
+              "bad": 0
+            }
+          }
+        },
+        "tl_ticks_number_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(ticks || []) is not iterable"
+          }
+        },
         "tl_default": {
           "buy": {
             "0.2": {
@@ -25856,6 +27029,28 @@
               "goodBnb": 0,
               "allBnb": 4
             }
+          }
+        },
+        "good_ticks_set": {
+          "buy": {
+            "2": {
+              "early": 2,
+              "good": 0,
+              "goodBnb": 0,
+              "allBnb": 6
+            },
+            "4": {
+              "early": 1,
+              "good": 0,
+              "goodBnb": 0,
+              "allBnb": 4
+            }
+          }
+        },
+        "good_ticks_number_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(ticks || []) is not iterable"
           }
         },
         "good_quality": {
@@ -30059,6 +31254,115 @@
               }
             },
             "opts": {}
+          }
+        },
+        {
+          "op": "wallet.scoreProfile",
+          "expectId": "ll_string_concat_caps",
+          "input": {
+            "profile": {
+              "totalBnb": 80,
+              "avgBnb": 4,
+              "buyCount": 10,
+              "sellCount": 10,
+              "effectiveTradeCount": 60,
+              "largeTradeCount": 10,
+              "lowLevelBadAction": {
+                "buy": {
+                  "0.6": {
+                    "early": "5",
+                    "bad": "5"
+                  }
+                },
+                "sell": {
+                  "1": {
+                    "crash": 1,
+                    "bad": "0"
+                  }
+                }
+              }
+            },
+            "opts": {}
+          }
+        },
+        {
+          "op": "wallet.scoreProfile",
+          "expectId": "tl_string_concat_caps",
+          "input": {
+            "profile": {
+              "totalBnb": 80,
+              "avgBnb": 4,
+              "buyCount": 10,
+              "sellCount": 10,
+              "effectiveTradeCount": 60,
+              "largeTradeCount": 10,
+              "tinyLevelBadAction": {
+                "buy": {
+                  "0.2": {
+                    "early": "15",
+                    "bad": "15"
+                  }
+                },
+                "sell": {
+                  "0.2": {
+                    "crash": 1,
+                    "bad": "0"
+                  }
+                }
+              }
+            },
+            "opts": {}
+          }
+        },
+        {
+          "op": "wallet.scoreProfile",
+          "expectId": "ll_tl_string_concat_no_cap",
+          "input": {
+            "profile": {
+              "totalBnb": 80,
+              "avgBnb": 4,
+              "buyCount": 10,
+              "sellCount": 10,
+              "effectiveTradeCount": 60,
+              "largeTradeCount": 10,
+              "lowLevelBadAction": {
+                "buy": {
+                  "0.6": {
+                    "early": "5",
+                    "bad": "5"
+                  }
+                },
+                "sell": {
+                  "1": {
+                    "crash": 1,
+                    "bad": "1"
+                  }
+                }
+              },
+              "tinyLevelBadAction": {
+                "buy": {
+                  "0.2": {
+                    "early": "15",
+                    "bad": "1"
+                  }
+                },
+                "sell": {
+                  "0.2": {
+                    "crash": 1,
+                    "bad": "0"
+                  }
+                }
+              }
+            },
+            "opts": {
+              "params": {
+                "lltlExtended": {
+                  "effThreshold": 0.6,
+                  "candThreshold": 10,
+                  "ceiling": 1.2
+                }
+              }
+            }
           }
         },
         {
@@ -37255,6 +38559,321 @@
           "version": "v1",
           "strategy": "v1"
         },
+        "ll_string_concat_caps": {
+          "score": 0.4,
+          "breakdown": {
+            "volume": {
+              "raw": 80,
+              "score": 2,
+              "sampleApprox": false
+            },
+            "avg": {
+              "raw": 4,
+              "score": 2
+            },
+            "bad": {
+              "raw": 0,
+              "score": 0,
+              "buyRatio": null,
+              "earlyLargeBuyCount": 0,
+              "badBuyCount": 0,
+              "sellRatio": null,
+              "crashLargeSellCount": 0,
+              "badSellCount": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "largeTradeCount": 10,
+              "effectiveTradeCount": 60,
+              "badCount14d": {
+                "$jsUndefined": true
+              },
+              "exempt": true
+            },
+            "totalBeforeCap": 4.25,
+            "hold": {
+              "raw": null,
+              "score": 0.25,
+              "flat": true
+            },
+            "lowVolumeCap": {
+              "applied": false,
+              "ceiling": null,
+              "threshold": 4,
+              "totalBnb": 80
+            },
+            "tier2Penalty": {
+              "applied": false,
+              "ratio": null,
+              "count": 0,
+              "ratioFactor": null,
+              "countFactor": null
+            },
+            "badActionByHumanCap": {
+              "applied": false,
+              "ceiling": 0.5,
+              "address": null,
+              "loaded": false,
+              "sniperExempt": false
+            },
+            "maliciousCap": {
+              "applied": false,
+              "capValue": null,
+              "reason": null,
+              "side": null,
+              "effBadRatio": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "buyRatio": 0,
+              "sellRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "incidentalExempt": false,
+              "incidentalExemptDetail": null
+            },
+            "lowLevelCap": {
+              "applied": true,
+              "llEff": 0.9804,
+              "llCand": "51",
+              "llBad": "50",
+              "llEarly": "5",
+              "llCrash": 1,
+              "ceiling": 0.4
+            },
+            "tinyLevelCap": {
+              "applied": false,
+              "tlEff": null,
+              "tlCand": null,
+              "tlBad": null,
+              "tlEarly": null,
+              "tlCrash": null,
+              "ceiling": null
+            },
+            "lltlExtCap": {
+              "applied": false,
+              "eff": null,
+              "cand": null,
+              "llEff": null,
+              "llCand": null,
+              "tlEff": null,
+              "tlCand": null,
+              "ceiling": null
+            }
+          },
+          "approx": false,
+          "fallback": false,
+          "version": "v1",
+          "strategy": "v1"
+        },
+        "tl_string_concat_caps": {
+          "score": 0.433,
+          "breakdown": {
+            "volume": {
+              "raw": 80,
+              "score": 2,
+              "sampleApprox": false
+            },
+            "avg": {
+              "raw": 4,
+              "score": 2
+            },
+            "bad": {
+              "raw": 0,
+              "score": 0,
+              "buyRatio": null,
+              "earlyLargeBuyCount": 0,
+              "badBuyCount": 0,
+              "sellRatio": null,
+              "crashLargeSellCount": 0,
+              "badSellCount": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "largeTradeCount": 10,
+              "effectiveTradeCount": 60,
+              "badCount14d": {
+                "$jsUndefined": true
+              },
+              "exempt": true
+            },
+            "totalBeforeCap": 4.25,
+            "hold": {
+              "raw": null,
+              "score": 0.25,
+              "flat": true
+            },
+            "lowVolumeCap": {
+              "applied": false,
+              "ceiling": null,
+              "threshold": 4,
+              "totalBnb": 80
+            },
+            "tier2Penalty": {
+              "applied": false,
+              "ratio": null,
+              "count": 0,
+              "ratioFactor": null,
+              "countFactor": null
+            },
+            "badActionByHumanCap": {
+              "applied": false,
+              "ceiling": 0.5,
+              "address": null,
+              "loaded": false,
+              "sniperExempt": false
+            },
+            "maliciousCap": {
+              "applied": false,
+              "capValue": null,
+              "reason": null,
+              "side": null,
+              "effBadRatio": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "buyRatio": 0,
+              "sellRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "incidentalExempt": false,
+              "incidentalExemptDetail": null
+            },
+            "lowLevelCap": {
+              "applied": false,
+              "llEff": null,
+              "llCand": null,
+              "llBad": null,
+              "llEarly": null,
+              "llCrash": null,
+              "ceiling": 0.4
+            },
+            "tinyLevelCap": {
+              "applied": true,
+              "tlEff": 0.9934,
+              "tlCand": "151",
+              "tlBad": "150",
+              "tlEarly": "15",
+              "tlCrash": 1,
+              "ceiling": 0.433
+            },
+            "lltlExtCap": {
+              "applied": false,
+              "eff": null,
+              "cand": null,
+              "llEff": null,
+              "llCand": null,
+              "tlEff": null,
+              "tlCand": null,
+              "ceiling": null
+            }
+          },
+          "approx": false,
+          "fallback": false,
+          "version": "v1",
+          "strategy": "v1"
+        },
+        "ll_tl_string_concat_no_cap": {
+          "score": 0.4,
+          "breakdown": {
+            "volume": {
+              "raw": 80,
+              "score": 2,
+              "sampleApprox": false
+            },
+            "avg": {
+              "raw": 4,
+              "score": 2
+            },
+            "bad": {
+              "raw": 0,
+              "score": 0,
+              "buyRatio": null,
+              "earlyLargeBuyCount": 0,
+              "badBuyCount": 0,
+              "sellRatio": null,
+              "crashLargeSellCount": 0,
+              "badSellCount": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "largeTradeCount": 10,
+              "effectiveTradeCount": 60,
+              "badCount14d": {
+                "$jsUndefined": true
+              },
+              "exempt": true
+            },
+            "totalBeforeCap": 4.25,
+            "hold": {
+              "raw": null,
+              "score": 0.25,
+              "flat": true
+            },
+            "lowVolumeCap": {
+              "applied": false,
+              "ceiling": null,
+              "threshold": 4,
+              "totalBnb": 80
+            },
+            "tier2Penalty": {
+              "applied": false,
+              "ratio": null,
+              "count": 0,
+              "ratioFactor": null,
+              "countFactor": null
+            },
+            "badActionByHumanCap": {
+              "applied": false,
+              "ceiling": 0.5,
+              "address": null,
+              "loaded": false,
+              "sniperExempt": false
+            },
+            "maliciousCap": {
+              "applied": false,
+              "capValue": null,
+              "reason": null,
+              "side": null,
+              "effBadRatio": 0,
+              "totalCand": 0,
+              "totalBad": 0,
+              "buyRatio": 0,
+              "sellRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "incidentalExempt": false,
+              "incidentalExemptDetail": null
+            },
+            "lowLevelCap": {
+              "applied": true,
+              "llEff": 1,
+              "llCand": "51",
+              "llBad": "51",
+              "llEarly": "5",
+              "llCrash": 1,
+              "ceiling": 0.4
+            },
+            "tinyLevelCap": {
+              "applied": false,
+              "tlEff": null,
+              "tlCand": null,
+              "tlBad": null,
+              "tlEarly": null,
+              "tlCrash": null,
+              "ceiling": null
+            },
+            "lltlExtCap": {
+              "applied": false,
+              "eff": null,
+              "cand": null,
+              "llEff": null,
+              "llCand": null,
+              "tlEff": null,
+              "tlCand": null,
+              "ceiling": 1.2
+            }
+          },
+          "approx": false,
+          "fallback": false,
+          "version": "v1",
+          "strategy": "v1"
+        },
         "tl_cap_hit": {
           "score": 1.1,
           "breakdown": {
@@ -41496,6 +43115,239 @@
           }
         },
         {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_plain_obj_throw",
+          "input": {
+            "scoredHolders": {},
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_number_throw",
+          "input": {
+            "scoredHolders": 42,
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_true_throw",
+          "input": {
+            "scoredHolders": true,
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_set",
+          "input": {
+            "scoredHolders": {
+              "$jsSet": [
+                {
+                  "floatPct": 50,
+                  "score": 4,
+                  "tokenCount": 50
+                }
+              ]
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_set_with_null",
+          "input": {
+            "scoredHolders": {
+              "$jsSet": [
+                null,
+                {
+                  "floatPct": 50,
+                  "score": 4,
+                  "tokenCount": 50
+                }
+              ]
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_map",
+          "input": {
+            "scoredHolders": {
+              "$jsMap": [
+                [
+                  "k",
+                  {
+                    "floatPct": 50,
+                    "score": 4,
+                    "tokenCount": 50
+                  }
+                ]
+              ]
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_string",
+          "input": {
+            "scoredHolders": "ab",
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_undefined",
+          "input": {
+            "scoredHolders": {
+              "$jsUndefined": true
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_zero",
+          "input": {
+            "scoredHolders": 0,
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_false",
+          "input": {
+            "scoredHolders": false,
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_empty_string",
+          "input": {
+            "scoredHolders": "",
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_nan",
+          "input": {
+            "scoredHolders": {
+              "$jsNumber": "NaN"
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.classifyHolderDetail",
+          "expectId": "classify_qa_buckets_dust_string",
+          "input": {
+            "profile": {
+              "tokenCount": 50,
+              "rawTotal": 10,
+              "buckets": {
+                "total": null,
+                "big": 3,
+                "dust": "2"
+              }
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.classifyHolder",
+          "expectId": "classify_qa_buckets_dust_string_bucket",
+          "input": {
+            "profile": {
+              "tokenCount": 50,
+              "rawTotal": 10,
+              "buckets": {
+                "total": null,
+                "big": 3,
+                "dust": "2"
+              }
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.classifyHolderDetail",
+          "expectId": "classify_qa_buckets_total_string",
+          "input": {
+            "profile": {
+              "tokenCount": 50,
+              "rawTotal": 10,
+              "buckets": {
+                "total": "10",
+                "big": 3
+              }
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.classifyHolderDetail",
+          "expectId": "classify_qa_buckets_total_zero_string",
+          "input": {
+            "profile": {
+              "tokenCount": 50,
+              "rawTotal": 10,
+              "buckets": {
+                "total": "0",
+                "big": 3
+              }
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.classifyHolderDetail",
+          "expectId": "classify_qa_buckets_sum_strings",
+          "input": {
+            "profile": {
+              "tokenCount": 50,
+              "rawTotal": 10,
+              "buckets": {
+                "total": null,
+                "dust": "2",
+                "tiny": 1,
+                "big": 3
+              }
+            },
+            "badHuman": null
+          }
+        },
+        {
+          "op": "wallet.computeZhuangRetail",
+          "expectId": "zhuang_retail_buckets_string",
+          "input": {
+            "scoredHolders": [
+              {
+                "floatPct": 50,
+                "score": 4,
+                "tokenCount": 50,
+                "buckets": {
+                  "total": null,
+                  "big": 3,
+                  "dust": "2"
+                }
+              },
+              {
+                "floatPct": 50,
+                "score": 1,
+                "tokenCount": 10,
+                "rawTotal": 10,
+                "lowTinyRatio": 0.6
+              }
+            ],
+            "badHuman": null
+          }
+        },
+        {
           "op": "wallet.computeZhuangRetailRatio",
           "expectId": "zhuang_ratio_null",
           "input": {
@@ -41752,6 +43604,29 @@
               "walletHoldingPct": 5
             },
             "params": null
+          }
+        },
+        {
+          "op": "wallet.isSniperLikeProfile",
+          "expectId": "sniper_null_throw",
+          "input": {
+            "profile": null
+          }
+        },
+        {
+          "op": "wallet.isSniperLikeProfile",
+          "expectId": "sniper_undefined_throw",
+          "input": {
+            "profile": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "wallet.isSniperLikeProfile",
+          "expectId": "sniper_number_no_throw",
+          "input": {
+            "profile": 42
           }
         },
         {
@@ -42350,6 +44225,291 @@
           "newWalletScoredCount": 0,
           "neutralScoredCount": 0
         },
+        "zhuang_retail_plain_obj_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(scoredHolders || []) is not iterable"
+          }
+        },
+        "zhuang_retail_number_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(scoredHolders || []) is not iterable"
+          }
+        },
+        "zhuang_retail_true_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "(scoredHolders || []) is not iterable"
+          }
+        },
+        "zhuang_retail_set": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 100,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 1,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": 4,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 1
+        },
+        "zhuang_retail_set_with_null": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 100,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 1,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": 4,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 1
+        },
+        "zhuang_retail_map": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_string": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_undefined": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_zero": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_false": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_empty_string": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "zhuang_retail_nan": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 0,
+          "neutralPct": 0,
+          "zhuangDustPct": 0,
+          "zhuangBigPct": 0,
+          "ratio": 0,
+          "balance": 1,
+          "holderCount": 0,
+          "zhuangScore": null,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": null,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 0,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 0
+        },
+        "classify_qa_buckets_dust_string": {
+          "bucket": "neutral",
+          "dims": {
+            "lowTiny": false,
+            "bigDom": false,
+            "rush": false
+          },
+          "subtype": {
+            "dust": false,
+            "big": false
+          },
+          "rawTotal": 10,
+          "tokenCount": 50
+        },
+        "classify_qa_buckets_dust_string_bucket": "neutral",
+        "classify_qa_buckets_total_string": {
+          "bucket": "neutral",
+          "dims": {
+            "lowTiny": false,
+            "bigDom": false,
+            "rush": false
+          },
+          "subtype": {
+            "dust": false,
+            "big": false
+          },
+          "rawTotal": 10,
+          "tokenCount": 50
+        },
+        "classify_qa_buckets_total_zero_string": {
+          "bucket": "zhuang",
+          "dims": {
+            "lowTiny": false,
+            "bigDom": true,
+            "rush": false
+          },
+          "subtype": {
+            "dust": false,
+            "big": true
+          },
+          "rawTotal": 10,
+          "tokenCount": 50
+        },
+        "classify_qa_buckets_sum_strings": {
+          "bucket": "neutral",
+          "dims": {
+            "lowTiny": false,
+            "bigDom": false,
+            "rush": false
+          },
+          "subtype": {
+            "dust": false,
+            "big": false
+          },
+          "rawTotal": 10,
+          "tokenCount": 50
+        },
+        "zhuang_retail_buckets_string": {
+          "retailPct": 0,
+          "newWalletPct": 0,
+          "zhuangPct": 50,
+          "neutralPct": 50,
+          "zhuangDustPct": 50,
+          "zhuangBigPct": 0,
+          "ratio": 5000,
+          "balance": 0,
+          "holderCount": 2,
+          "zhuangScore": 1,
+          "retailScore": null,
+          "newWalletScore": null,
+          "neutralScore": 4,
+          "minZR": null,
+          "gapZR": null,
+          "zhuangScoredCount": 1,
+          "retailScoredCount": 0,
+          "newWalletScoredCount": 0,
+          "neutralScoredCount": 1
+        },
         "zhuang_ratio_null": null,
         "zhuang_ratio_empty": null,
         "zhuang_ratio_holder0": null,
@@ -42474,6 +44634,19 @@
             "message": "Cannot read properties of null (reading 'lowFloat')"
           }
         },
+        "sniper_null_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'tokenCount')"
+          }
+        },
+        "sniper_undefined_throw": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'tokenCount')"
+          }
+        },
+        "sniper_number_no_throw": false,
         "sniper_tc300": true,
         "sniper_tc299": false,
         "sniper_raw300": true,

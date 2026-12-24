@@ -26,14 +26,9 @@ fn str_in(s: &JsVal, list: &[&str]) -> bool {
 }
 
 fn read_ticks_truthy(ticks: &JsVal) -> Result<Vec<JsVal>, String> {
-    if !ticks.js_truthy() {
-        return Ok(Vec::new());
-    }
-    match ticks {
-        JsVal::Array(a) => Ok(a.iter().cloned().collect()),
-        JsVal::String(s) => Ok(s.chars().map(|c| JsVal::String(c.to_string())).collect()),
-        _ => Err("ticks is not iterable".to_string()),
-    }
+    // JS `for (const t of (ticks || []))`: falsy -> []; other truthy non-iterables
+    // throw with exact V8 message `(ticks || []) is not iterable`.
+    crate::wallet::js_iterable_items(ticks, true, "(ticks || []) is not iterable")
 }
 
 fn threshold_list(v: &JsVal) -> Vec<(String, JsVal)> {

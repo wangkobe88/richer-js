@@ -318,6 +318,48 @@ async function fxBuilderEdges() {
   await addOp(fx, 'wallet.packProfile', 'edges_pack_empty', { built: {} });
   await addOp(fx, 'wallet.packProfile', 'edges_pack_highfreq_199', { built: { tokenCount: 199, buckets: { total: 199 } } });
   await addOp(fx, 'wallet.packProfile', 'edges_pack_highfreq_200', { built: { tokenCount: 200, buckets: { total: 200 } } });
+  // QA N1: _packProfile(null/undefined built) throws reading 'tokenCount'
+  await addOp(fx, 'wallet.packProfile', 'edges_pack_built_null_throw', { built: null });
+  await addOp(fx, 'wallet.packProfile', 'edges_pack_built_undefined_throw', { built: undefined });
+  await addOp(fx, 'wallet.packProfile', 'edges_pack_built_and_runtime_null_throw', { built: null, runtime: null });
+  // QA N2: non-array iterable ticks (for...of) + null/undefined throw
+  await addOp(fx, 'wallet.buildProfile', 'edges_ticks_set', {
+    ticks: new Set([tk('A', T0, 'buy', 0.5), tk('A', T0 + 1000, 'sell', 0.5)]), tokenProfiles: empty, opts: { asOfMs: null },
+  });
+  await addOp(fx, 'wallet.buildProfile', 'edges_ticks_map', {
+    ticks: new Map([['A', tk('A', T0, 'buy', 0.5)]]), tokenProfiles: empty, opts: { asOfMs: null },
+  });
+  await addOp(fx, 'wallet.buildProfile', 'edges_ticks_string', {
+    ticks: 'ab', tokenProfiles: empty, opts: { asOfMs: null },
+  });
+  await addOp(fx, 'wallet.buildProfile', 'edges_ticks_null_throw', { ticks: null, tokenProfiles: empty, opts: { asOfMs: null } });
+  await addOp(fx, 'wallet.buildProfile', 'edges_ticks_true_throw', { ticks: true, tokenProfiles: empty, opts: { asOfMs: null } });
+  // QA B2: Tier2 block Set SameValueZero (NaN / -0)
+  const nanBlockTp = tpMap([['A', tp('wash', {
+    firstTickTime: T0, flashCrashPeriod: { peakTime: T0, floorTime: T0 + 2000 }, violentCrashBlocks: [NaN],
+  })]]);
+  await addOp(fx, 'wallet.buildProfile', 'edges_tier2_nan_block_hit', {
+    ticks: [{ token_address: 'A', trade_type: 'sell', bnb_amount: 0.7, price_usd: 0, block_time: T0 + 1000, block_number: NaN }],
+    tokenProfiles: nanBlockTp, opts: { asOfMs: null },
+  });
+  await addOp(fx, 'wallet.buildProfile', 'edges_tier2_nan_block_miss_string', {
+    ticks: [{ token_address: 'A', trade_type: 'sell', bnb_amount: 0.7, price_usd: 0, block_time: T0 + 1000, block_number: 'NaN' }],
+    tokenProfiles: nanBlockTp, opts: { asOfMs: null },
+  });
+  const zeroBlockTp = tpMap([['A', tp('wash', {
+    firstTickTime: T0, flashCrashPeriod: { peakTime: T0, floorTime: T0 + 2000 }, violentCrashBlocks: [0],
+  })]]);
+  await addOp(fx, 'wallet.buildProfile', 'edges_tier2_neg0_block_hit', {
+    ticks: [{ token_address: 'A', trade_type: 'sell', bnb_amount: 0.7, price_usd: 0, block_time: T0 + 1000, block_number: -0 }],
+    tokenProfiles: zeroBlockTp, opts: { asOfMs: null },
+  });
+  const strBlockTp = tpMap([['A', tp('wash', {
+    firstTickTime: T0, flashCrashPeriod: { peakTime: T0, floorTime: T0 + 2000 }, violentCrashBlocks: ['555'],
+  })]]);
+  await addOp(fx, 'wallet.buildProfile', 'edges_tier2_string_block_no_match', {
+    ticks: [{ token_address: 'A', trade_type: 'sell', bnb_amount: 0.7, price_usd: 0, block_time: T0 + 1000, block_number: 555 }],
+    tokenProfiles: strBlockTp, opts: { asOfMs: null },
+  });
   return fx;
 }
 
@@ -428,11 +470,23 @@ async function fxObservable() {
   });
   await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_null', { ticks: null, tpMap: maps });
   await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_false', { ticks: false, tpMap: maps });
+  // QA N2: non-array iterable ticks (Set/Map/string) + truthy non-iterable throw
+  await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_set', { ticks: new Set(ticks), tpMap: maps });
+  await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_map', {
+    ticks: new Map([['W', ticks[0]]]), tpMap: maps,
+  });
+  await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_string', { ticks: 'ab', tpMap: maps });
+  await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_number_throw', { ticks: 42, tpMap: maps });
+  await addOp(fx, 'wallet.lowLevelBadAction', 'll_ticks_true_throw', { ticks: true, tpMap: maps });
+  await addOp(fx, 'wallet.tinyLevelBadAction', 'tl_ticks_set', { ticks: new Set(ticks), tpMap: maps });
+  await addOp(fx, 'wallet.tinyLevelBadAction', 'tl_ticks_number_throw', { ticks: 42, tpMap: maps });
   await addOp(fx, 'wallet.tinyLevelBadAction', 'tl_default', { ticks, tpMap: maps });
   await addOp(fx, 'wallet.tinyLevelBadAction', 'tl_disabled', { ticks, tpMap: maps, config: { enabled: false } });
   const goodTicks = [tk('W', T0, 'buy', 2), tk('W', T0 + 1, 'buy', 4), tk('N', T0, 'buy', 5)];
   const goodMaps = tpMap([['W', tp('wash')], ['N', tp('high_mcap_wash')], ['G', tp('quality')]]);
   await addOp(fx, 'wallet.goodAction', 'good_default', { ticks: goodTicks, tpMap: goodMaps });
+  await addOp(fx, 'wallet.goodAction', 'good_ticks_set', { ticks: new Set(goodTicks), tpMap: goodMaps });
+  await addOp(fx, 'wallet.goodAction', 'good_ticks_number_throw', { ticks: 42, tpMap: goodMaps });
   await addOp(fx, 'wallet.goodAction', 'good_quality', {
     ticks: [tk('G', T0, 'buy', 2), tk('G', T0 + 1, 'buy', 4), tk('G', T0 + 2, 'sell', 9), tk('G', T0 + 3, 'buy', 0.1)],
     tpMap: goodMaps,
@@ -604,6 +658,27 @@ async function fxScorerCaps() {
   await addOp(fx, 'wallet.scoreProfile', 'll_baseline_capped_keeps_lower', {
     profile: mkScoreBase(Object.assign(badSet(10, 10), { lowLevelBadAction: { buy: { '0.6': { early: 5, bad: 5 } }, sell: {} } })), opts: {},
   });
+  // QA B3: Value-layer JS `+` string concatenation in ll/tl counters
+  await addOp(fx, 'wallet.scoreProfile', 'll_string_concat_caps', {
+    profile: {
+      totalBnb: 80, avgBnb: 4, buyCount: 10, sellCount: 10, effectiveTradeCount: 60, largeTradeCount: 10,
+      lowLevelBadAction: { buy: { '0.6': { early: '5', bad: '5' } }, sell: { '1': { crash: 1, bad: '0' } } },
+    }, opts: {},
+  });
+  await addOp(fx, 'wallet.scoreProfile', 'tl_string_concat_caps', {
+    profile: {
+      totalBnb: 80, avgBnb: 4, buyCount: 10, sellCount: 10, effectiveTradeCount: 60, largeTradeCount: 10,
+      tinyLevelBadAction: { buy: { '0.2': { early: '15', bad: '15' } }, sell: { '0.2': { crash: 1, bad: '0' } } },
+    }, opts: {},
+  });
+  await addOp(fx, 'wallet.scoreProfile', 'll_tl_string_concat_no_cap', {
+    profile: {
+      totalBnb: 80, avgBnb: 4, buyCount: 10, sellCount: 10, effectiveTradeCount: 60, largeTradeCount: 10,
+      lowLevelBadAction: { buy: { '0.6': { early: '5', bad: '5' } }, sell: { '1': { crash: 1, bad: '1' } } },
+      tinyLevelBadAction: { buy: { '0.2': { early: '15', bad: '1' } }, sell: { '0.2': { crash: 1, bad: '0' } } },
+    },
+    opts: { params: { lltlExtended: { effThreshold: 0.6, candThreshold: 10, ceiling: 1.2 } } },
+  });
   await addOp(fx, 'wallet.scoreProfile', 'tl_cap_hit', {
     profile: mkScoreBase({ tinyLevelBadAction: { buy: { '0.2': { early: 15, bad: 13 } }, sell: {} } }), opts: {},
   });
@@ -761,6 +836,48 @@ async function fxScorerZhuang() {
       { floatPct: 30, score: 2, rawTotal: 10, tokenCount: 10, lowTinyRatio: 0.6 },
     ], badHuman: ['0xAA'],
   });
+  // QA B1: `for (const h of (scoredHolders || []))` — falsy empty; Array/Set/Map/string iterate;
+  // truthy non-iterable (object/number/bool) throws exact TypeError.
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_plain_obj_throw', { scoredHolders: {}, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_number_throw', { scoredHolders: 42, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_true_throw', { scoredHolders: true, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_set', {
+    scoredHolders: new Set([{ floatPct: 50, score: 4, tokenCount: 50 }]), badHuman: null,
+  });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_set_with_null', {
+    scoredHolders: new Set([null, { floatPct: 50, score: 4, tokenCount: 50 }]), badHuman: null,
+  });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_map', {
+    scoredHolders: new Map([['k', { floatPct: 50, score: 4, tokenCount: 50 }]]), badHuman: null,
+  });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_string', { scoredHolders: 'ab', badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_undefined', { scoredHolders: undefined, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_zero', { scoredHolders: 0, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_false', { scoredHolders: false, badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_empty_string', { scoredHolders: '', badHuman: null });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_nan', { scoredHolders: NaN, badHuman: null });
+  // QA B3: _bucketTotal JS `+` string concat flips classify bucket
+  await addOp(fx, 'wallet.classifyHolderDetail', 'classify_qa_buckets_dust_string', {
+    profile: { tokenCount: 50, rawTotal: 10, buckets: { total: null, big: 3, dust: '2' } }, badHuman: null,
+  });
+  await addOp(fx, 'wallet.classifyHolder', 'classify_qa_buckets_dust_string_bucket', {
+    profile: { tokenCount: 50, rawTotal: 10, buckets: { total: null, big: 3, dust: '2' } }, badHuman: null,
+  });
+  await addOp(fx, 'wallet.classifyHolderDetail', 'classify_qa_buckets_total_string', {
+    profile: { tokenCount: 50, rawTotal: 10, buckets: { total: '10', big: 3 } }, badHuman: null,
+  });
+  await addOp(fx, 'wallet.classifyHolderDetail', 'classify_qa_buckets_total_zero_string', {
+    profile: { tokenCount: 50, rawTotal: 10, buckets: { total: '0', big: 3 } }, badHuman: null,
+  });
+  await addOp(fx, 'wallet.classifyHolderDetail', 'classify_qa_buckets_sum_strings', {
+    profile: { tokenCount: 50, rawTotal: 10, buckets: { total: null, dust: '2', tiny: 1, big: 3 } }, badHuman: null,
+  });
+  await addOp(fx, 'wallet.computeZhuangRetail', 'zhuang_retail_buckets_string', {
+    scoredHolders: [
+      { floatPct: 50, score: 4, tokenCount: 50, buckets: { total: null, big: 3, dust: '2' } },
+      { floatPct: 50, score: 1, tokenCount: 10, rawTotal: 10, lowTinyRatio: 0.6 },
+    ], badHuman: null,
+  });
   for (const [name, zr] of [
     ['null', null], ['empty', {}], ['holder0', { holderCount: 0 }],
     ['pure_zhuang', { holderCount: 2, retailPct: 0, zhuangPct: 100, newWalletPct: 0 }],
@@ -794,6 +911,9 @@ async function fxScorerZhuang() {
     prev: { totalScore: 3 }, ctx: { walletHoldingPct: 5 }, params: null,
   });
   // isSniperLike
+  await addOp(fx, 'wallet.isSniperLikeProfile', 'sniper_null_throw', { profile: null });
+  await addOp(fx, 'wallet.isSniperLikeProfile', 'sniper_undefined_throw', { profile: undefined });
+  await addOp(fx, 'wallet.isSniperLikeProfile', 'sniper_number_no_throw', { profile: 42 });
   for (const [name, p] of [
     ['tc300', { tokenCount: 300 }], ['tc299', { tokenCount: 299 }], ['raw300', { rawTotal: 300 }],
     ['creator', { tokenCount: 300, isCreator: true }], ['empty', {}], ['string_tc', { tokenCount: '300' }],

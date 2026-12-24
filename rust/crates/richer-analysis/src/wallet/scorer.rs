@@ -244,20 +244,23 @@ fn large_trader_incidental(
     Ok((token_count, eff_count, overall, is_large, is_incidental))
 }
 
-fn get_nested_count(ll: &JsVal, side: &str, key: &str, field: &str) -> f64 {
+/// JS `(ll.buy && ll.buy['0.6'] && ll.buy['0.6'].early) || 0` — raw value (strings
+/// are preserved for later JS `+` concatenation).
+fn get_nested_raw(ll: &JsVal, side: &str, key: &str, field: &str) -> JsVal {
     let s = prop(ll, side);
     if !s.js_truthy() {
-        return 0.0;
+        return JsVal::Number(0.0);
     }
     let slot = prop(&s, key);
     if !slot.js_truthy() {
-        return 0.0;
+        return JsVal::Number(0.0);
     }
     let v = prop(&slot, field);
-    if !v.js_truthy() {
-        return 0.0;
+    if v.js_truthy() {
+        v
+    } else {
+        JsVal::Number(0.0)
     }
-    to_num(&v)
 }
 
 fn set_entries(entries: &mut Vec<(String, JsVal)>, k: &str, v: JsVal) {
@@ -458,17 +461,26 @@ pub fn score_v1(
     let mut low_level_cap_detail: Option<JsVal> = None;
     let mut ll_eff = 0.0f64;
     let mut ll_cand = 0.0f64;
+    let mut ll_cand_val = JsVal::Number(0.0);
     let ll = prop(profile, "lowLevelBadAction");
     if ll.js_truthy() {
-        let ll_early = get_nested_count(&ll, "buy", "0.6", "early");
-        let ll_crash = get_nested_count(&ll, "sell", "1", "crash");
-        let ll_bad = get_nested_count(&ll, "buy", "0.6", "bad")
-            + get_nested_count(&ll, "sell", "1", "bad");
-        ll_cand = ll_early + ll_crash;
-        ll_eff = if ll_cand > 0.0 { ll_bad / ll_cand } else { 0.0 };
+        let ll_early = get_nested_raw(&ll, "buy", "0.6", "early");
+        let ll_crash = get_nested_raw(&ll, "sell", "1", "crash");
+        let ll_bad = js_add(
+            &get_nested_raw(&ll, "buy", "0.6", "bad"),
+            &get_nested_raw(&ll, "sell", "1", "bad"),
+        );
+        ll_cand_val = js_add(&ll_early, &ll_crash);
+        ll_cand = to_num(&ll_cand_val);
+        ll_eff = if ll_cand > 0.0 {
+            to_num(&ll_bad) / ll_cand
+        } else {
+            0.0
+        };
+        let ll_eff_val = JsVal::Number(ll_eff);
         if bad_exempt
-            && js_gte(&JsVal::Number(ll_cand), &prop(p, "llCandThreshold"))
-            && js_gte(&JsVal::Number(ll_eff), &prop(p, "llSevereThreshold"))
+            && js_gte(&ll_cand_val, &prop(p, "llCandThreshold"))
+            && js_gte(&ll_eff_val, &prop(p, "llSevereThreshold"))
         {
             let (_, _, _, is_large, is_incidental) =
                 large_trader_incidental(profile, p, &total_bnb)?;
@@ -479,10 +491,10 @@ pub fn score_v1(
                 low_level_cap_applied = true;
                 low_level_cap_detail = Some(JsVal::object_pairs([
                     ("llEff", JsVal::Number(to_fixed_num(ll_eff, 4))),
-                    ("llCand", JsVal::Number(ll_cand)),
-                    ("llBad", JsVal::Number(ll_bad)),
-                    ("llEarly", JsVal::Number(ll_early)),
-                    ("llCrash", JsVal::Number(ll_crash)),
+                    ("llCand", ll_cand_val.clone()),
+                    ("llBad", ll_bad),
+                    ("llEarly", ll_early),
+                    ("llCrash", ll_crash),
                     ("ceiling", floor),
                 ]));
             }
@@ -494,23 +506,32 @@ pub fn score_v1(
     let mut tiny_level_cap_detail: Option<JsVal> = None;
     let mut tl_eff = 0.0f64;
     let mut tl_cand = 0.0f64;
+    let mut tl_cand_val = JsVal::Number(0.0);
     let tl = prop(profile, "tinyLevelBadAction");
     if tl.js_truthy() {
-        let tl_early = get_nested_count(&tl, "buy", "0.2", "early");
-        let tl_crash = get_nested_count(&tl, "sell", "0.2", "crash");
-        let tl_bad = get_nested_count(&tl, "buy", "0.2", "bad")
-            + get_nested_count(&tl, "sell", "0.2", "bad");
-        tl_cand = tl_early + tl_crash;
-        tl_eff = if tl_cand > 0.0 { tl_bad / tl_cand } else { 0.0 };
+        let tl_early = get_nested_raw(&tl, "buy", "0.2", "early");
+        let tl_crash = get_nested_raw(&tl, "sell", "0.2", "crash");
+        let tl_bad = js_add(
+            &get_nested_raw(&tl, "buy", "0.2", "bad"),
+            &get_nested_raw(&tl, "sell", "0.2", "bad"),
+        );
+        tl_cand_val = js_add(&tl_early, &tl_crash);
+        tl_cand = to_num(&tl_cand_val);
+        tl_eff = if tl_cand > 0.0 {
+            to_num(&tl_bad) / tl_cand
+        } else {
+            0.0
+        };
+        let tl_eff_val = JsVal::Number(tl_eff);
         // JS short-circuit order: `badExempt && tlCand >= p.tinyLevel.candThreshold &&
         // tlEff >= p.tinyLevel.effThreshold` (partial params must not throw earlier).
         if bad_exempt
             && js_gte(
-                &JsVal::Number(tl_cand),
+                &tl_cand_val,
                 &nested_val(p, "tinyLevel", "candThreshold")?,
             )
             && js_gte(
-                &JsVal::Number(tl_eff),
+                &tl_eff_val,
                 &nested_val(p, "tinyLevel", "effThreshold")?,
             )
         {
@@ -525,10 +546,10 @@ pub fn score_v1(
                     tiny_level_cap_applied = true;
                     tiny_level_cap_detail = Some(JsVal::object_pairs([
                         ("tlEff", JsVal::Number(to_fixed_num(tl_eff, 4))),
-                        ("tlCand", JsVal::Number(tl_cand)),
-                        ("tlBad", JsVal::Number(tl_bad)),
-                        ("tlEarly", JsVal::Number(tl_early)),
-                        ("tlCrash", JsVal::Number(tl_crash)),
+                        ("tlCand", tl_cand_val.clone()),
+                        ("tlBad", tl_bad),
+                        ("tlEarly", tl_early),
+                        ("tlCrash", tl_crash),
                         ("ceiling", JsVal::Number(to_fixed_num(ceil, 3))),
                     ]));
                 }
@@ -562,9 +583,9 @@ pub fn score_v1(
                 ("eff", JsVal::Number(to_fixed_num(ext_eff, 4))),
                 ("cand", JsVal::Number(ext_cand)),
                 ("llEff", JsVal::Number(to_fixed_num(ll_eff, 4))),
-                ("llCand", JsVal::Number(ll_cand)),
+                ("llCand", ll_cand_val.clone()),
                 ("tlEff", JsVal::Number(to_fixed_num(tl_eff, 4))),
-                ("tlCand", JsVal::Number(tl_cand)),
+                ("tlCand", tl_cand_val.clone()),
                 ("ceiling", ceiling.clone()),
             ]));
             total = to_num(&ceiling);
@@ -612,7 +633,7 @@ pub fn score_v1(
         if addr.js_truthy() {
             if let JsVal::String(s) = &addr {
                 if set.contains(s) {
-                    if is_sniper_like(profile) {
+                    if is_sniper_like(profile)? {
                         bad_action_by_human_sniper_exempt = true;
                     } else if total > 0.5 {
                         total = 0.5;

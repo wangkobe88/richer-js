@@ -146,7 +146,7 @@ pub trait WalletScorer {
         wallet_score: &JsVal,
         params_override: &JsVal,
     ) -> Result<JsVal, String>;
-    fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> JsVal;
+    fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> Result<JsVal, String>;
     fn compute_zhuang_retail_ratio(&mut self, zhuang_retail: &JsVal) -> JsVal;
 
     /// Explicit human-tag snapshot injection (`None` ≡ JS module state `null`,
@@ -162,6 +162,18 @@ pub trait WalletScorer {
 /// cache hits (zero-DB test double = handle that throws only when used).
 pub trait ClientProvider {
     fn get_client(&mut self) -> Result<(), String>;
+}
+
+/// Explicit zero-DB client provider: models a handle whose `.from()` is never
+/// touched on cache hits (the JS `_getClient()` getter still runs). Tests that
+/// exercise `get_client` without a DB must inject this explicitly instead of
+/// leaving `client_provider` unset (which is a wiring error and fails loud).
+pub struct ZeroDbClientProvider;
+
+impl ClientProvider for ZeroDbClientProvider {
+    fn get_client(&mut self) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub struct TpaDeps {
@@ -181,7 +193,7 @@ impl Default for TpaDeps {
             profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
             scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer::default()),
             align_classified_as_of: false,
-            client_provider: None,
+            client_provider: Some(Box::new(ZeroDbClientProvider)),
         }
     }
 }

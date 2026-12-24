@@ -124,6 +124,10 @@ pub struct GlobalTickCache {
     pub workdir: PathBuf,
     pub clock: Rc<dyn Clock>,
     pub log: LogBuf,
+    /// Error-level log stream (JS default logger routes `logger.error` to
+    /// `console.error`/stderr). `None` keeps errors in `log` (tick-cache scenario
+    /// tests label them by prefix).
+    pub err_log: Option<LogBuf>,
 }
 
 fn push_log(log: &LogBuf, msg: String) {
@@ -209,6 +213,19 @@ impl GlobalTickCache {
             workdir,
             clock,
             log,
+            err_log: None,
+        }
+    }
+
+    pub fn with_error_log(mut self, err_log: LogBuf) -> Self {
+        self.err_log = Some(err_log);
+        self
+    }
+
+    fn push_error(&self, msg: String) {
+        match &self.err_log {
+            Some(e) => push_log(e, msg),
+            None => push_log(&self.log, msg),
         }
     }
     fn cache_dir(&self) -> PathBuf {
@@ -498,13 +515,10 @@ impl GlobalTickCache {
                 })
             }
             Err(e) => {
-                push_log(
-                    &self.log,
-                    format!(
-                        "[GlobalTickCache] FRESH 读失败({}) → 删缓存（下次重拉），本次中止",
-                        e
-                    ),
-                );
+                self.push_error(format!(
+                    "[GlobalTickCache] FRESH 读失败({}) → 删缓存（下次重拉），本次中止",
+                    e
+                ));
                 self.drop_cache();
                 Err(format!("global tick cache 读失败已删除，请重跑: {}", e))
             }
@@ -835,6 +849,9 @@ pub struct CliEnv {
     pub sleeper: Box<dyn Sleeper>,
     pub gateway: Box<dyn TickGateway>,
     pub logs: Vec<String>,
+    /// Error-level lines (JS `console.error`: GlobalTickCache FRESH read failure
+    /// etc.). Real binary prints to stderr; default empty.
+    pub errors: Vec<String>,
     pub observer: Option<Box<dyn CliObserver>>,
 }
 
@@ -1028,11 +1045,13 @@ pub fn run_with_env(cli_args: &[String], env: &mut CliEnv) -> Result<usize, Stri
 
     let since_ms = args.days.map(|d| env.clock.now_ms() - d * 86400000.0);
     let log_buf: LogBuf = Rc::new(RefCell::new(Vec::new()));
+    let err_buf: LogBuf = Rc::new(RefCell::new(Vec::new()));
     let mut tick_cache = GlobalTickCache::new(
         env.workdir.clone(),
         env.clock.clone(),
         log_buf.clone(),
-    );
+    )
+    .with_error_log(err_buf.clone());
 
     // ── stage 1: count ──
     env.log("[阶段1] 全表遍历 count 筛 HF…".to_string());
@@ -1059,6 +1078,7 @@ pub fn run_with_env(cli_args: &[String], env: &mut CliEnv) -> Result<usize, Stri
         r
     };
     { let mut lb = log_buf.borrow_mut(); env.logs.append(&mut lb); }
+    { let mut eb = err_buf.borrow_mut(); env.errors.append(&mut eb); }
     let c1 = c1?;
     let mut hf_set: IndexSet<String> = IndexSet::new();
     for (addr, count) in wallet_stat.iter() {
@@ -1090,9 +1110,11 @@ pub fn run_with_env(cli_args: &[String], env: &mut CliEnv) -> Result<usize, Stri
         bucket_writers.push(BufWriter::new(f));
     }
     let mut all_tokens: IndexSet<String> = IndexSet::new();
+    let spill_err: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let c2 = {
         let mut source = CliCacheSource { env };
         let log_buf_c = log_buf.clone();
+        let spill_err_w = spill_err.clone();
         let mut visitor = Visitor::new(since_ms, "spill");
         let mut visit = |t: &JsVal| -> Result<(), String> {
             let mut cb = |tt: &JsVal, _bt: f64, w: &JsVal| {
@@ -1113,8 +1135,15 @@ pub fn run_with_env(cli_args: &[String], env: &mut CliEnv) -> Result<usize, Stri
                 ]);
                 let line = row.js_json_stringify();
                 let b = cli_pure::bucket_of(&wk);
-                let _ = bucket_writers[b].write_all(line.as_bytes());
-                let _ = bucket_writers[b].write_all(b"\n");
+                let res = bucket_writers[b]
+                    .write_all(line.as_bytes())
+                    .and_then(|_| bucket_writers[b].write_all(b"\n"));
+                if let Err(e) = res {
+                    let mut se = spill_err_w.borrow_mut();
+                    if se.is_none() {
+                        *se = Some(e.to_string());
+                    }
+                }
             };
             let mut logs = Vec::new();
             let r = visitor.visit(t, &mut cb, &mut logs);
@@ -1123,13 +1152,29 @@ pub fn run_with_env(cli_args: &[String], env: &mut CliEnv) -> Result<usize, Stri
             }
             r
         };
-        tick_cache.for_each_tick(&mut source, &mut visit, None, Some(SELECT_COLS))
+        let spill_err_gap = spill_err.clone();
+        let mut gap = || -> Result<(), String> {
+            if let Some(e) = spill_err_gap.borrow().as_ref() {
+                return Err(format!("spill 桶写入失败: {}", e));
+            }
+            Ok(())
+        };
+        tick_cache.for_each_tick(&mut source, &mut visit, Some(&mut gap), Some(SELECT_COLS))
     };
     for w in bucket_writers.iter_mut() {
-        w.flush().map_err(|e| format!("flush bucket: {}", e))?;
+        if let Err(e) = w.flush() {
+            let mut se = spill_err.borrow_mut();
+            if se.is_none() {
+                *se = Some(e.to_string());
+            }
+        }
     }
     drop(bucket_writers);
     { let mut lb = log_buf.borrow_mut(); env.logs.append(&mut lb); }
+    { let mut eb = err_buf.borrow_mut(); env.errors.append(&mut eb); }
+    if let Some(e) = spill_err.borrow().as_ref() {
+        return Err(format!("spill 桶写入失败: {}", e));
+    }
     let c2 = c2?;
     let mut spill_bytes = 0u64;
     for p in bucket_paths.iter() {
@@ -1324,11 +1369,15 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         sleeper: Box::new(RealSleeper),
         gateway: Box::new(UnavailableGateway),
         logs: Vec::new(),
+        errors: Vec::new(),
         observer: None,
     };
     let res = run_with_env(args, &mut env);
     for l in env.logs.iter() {
         println!("{}", l);
+    }
+    for l in env.errors.iter() {
+        eprintln!("{}", l);
     }
     match res {
         Ok(_) => 0,
@@ -1353,6 +1402,7 @@ pub fn run_with_gateway(
         sleeper,
         gateway,
         logs: Vec::new(),
+        errors: Vec::new(),
         observer: None,
     };
     let res = run_with_env(args, &mut env);
