@@ -1,5 +1,20 @@
-//! richer-analysis — M0 workspace skeleton.
-//! Behavior specs live in docs/rust-migration/specs/richer-analysis/ and are extracted from JS oracle.
+//! richer-analysis — M3: TPA gate / sell gate layer / sell-side analysis helpers.
+//!
+//! Semantic spec: `docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md`
+//! (baseline `093732b3`). Pure functions; clock/DB/builder/scorer are injected
+//! via traits in `tpa_io`. No DB/network/system-clock in pure paths.
 
 pub const CRATE_NAME: &str = "richer-analysis";
-pub const MIGRATION_STATUS: &str = "M0-skeleton";
+
+pub mod engine_contract;
+pub mod factor_sell_filter;
+pub mod jstime;
+pub mod jsutil;
+pub mod sell_gate_layer;
+pub mod sell_point_classifier;
+pub mod sell_side;
+pub mod tpa_conviction;
+pub mod tpa_gate;
+pub mod tpa_gate_layer;
+pub mod tpa_io;
+pub mod tpa_service;
