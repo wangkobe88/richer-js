@@ -1,0 +1,879 @@
+{
+  "schemaVersion": 1,
+  "file": "shadow_judge.json",
+  "module": "richer-analysis::cheat_shadow_judge",
+  "jsModule": [
+    "src/market-analysis/cheat-shadow-judge.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-cheat-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-analysis/cheat-analysis.md",
+  "specSha256": "172b9b7daf5633e0926b8277f9dfedb3706d68d4db844efdd503f717ba643603",
+  "sourceSha256": {
+    "src/market-analysis/cheat-shadow-judge.js": "5f2fe79fa2e6b90b273dc3f4b8f0e381c78d23aa066224c6f801925011abf0ae"
+  },
+  "clock": {
+    "tz": "UTC",
+    "frozenNowMs": 1760000000000,
+    "note": "service 路径显式注入 now / fake timers；禁止真墙钟"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "非浮点/整数/布尔/字符串/数组序严格；浮点 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined；$jsNumber 区分 NaN/±Infinity/-0"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "expectIds": [
+    "shadow_constants",
+    "wash_A1_zero_pair",
+    "wash_A2_missing",
+    "wash_A3_collision_2",
+    "wash_A4_pct_low_3_9",
+    "wash_A5_weak_3_15",
+    "wash_A6_moderate_5_30",
+    "wash_A7_strong_10_95",
+    "wash_A8_4_60_weak",
+    "insider_B1_no_group",
+    "insider_B2_missing",
+    "insider_B3_strong",
+    "insider_B4_buy_10_moderate",
+    "insider_B5_wallets_1_moderate",
+    "insider_B6_sell_15_moderate",
+    "insider_B7_weak",
+    "insider_B8_solo_exempt",
+    "insider_B9_solo_vol_20_moderate",
+    "insider_B10_solo_exempt_none",
+    "insider_B11_network_no_exempt",
+    "code_C1_both",
+    "code_C2_empty",
+    "code_C3_undefined_derived",
+    "wash_edge_inf",
+    "wash_edge_nan",
+    "wash_edge_string",
+    "wash_edge_zero_sell_10",
+    "wash_edge_neg",
+    "insider_edge_inf",
+    "insider_edge_string",
+    "insider_edge_solo_null_vol",
+    "insider_edge_solo_vol_15_exact",
+    "insider_edge_neg"
+  ],
+  "jsOnlyExpectIds": [],
+  "fixtures": [
+    {
+      "id": "shadow_judge_table",
+      "description": "cheat-shadow-judge 全分支：wash A1-A8 + insider B1-B11 + judgeCodeLevels C1-C3 + 非有限数/字符串/恰线边界，含 trace。",
+      "sourceTest": "test/_test_cheat_shadow_judge.cjs + spec §7/§13 #6",
+      "notes": null,
+      "ops": [
+        {
+          "op": "shadow.constants",
+          "expectId": "shadow_constants",
+          "input": {}
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A1_zero_pair",
+          "input": {
+            "derived": {
+              "washPairCount": 0,
+              "washPairSellPct": null,
+              "washPairBuyPct": null
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A2_missing",
+          "input": {
+            "derived": {}
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A3_collision_2",
+          "input": {
+            "derived": {
+              "washPairCount": 2,
+              "washPairSellPct": 40
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A4_pct_low_3_9",
+          "input": {
+            "derived": {
+              "washPairCount": 3,
+              "washPairSellPct": 9
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A5_weak_3_15",
+          "input": {
+            "derived": {
+              "washPairCount": 3,
+              "washPairSellPct": 15
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A6_moderate_5_30",
+          "input": {
+            "derived": {
+              "washPairCount": 5,
+              "washPairSellPct": 30
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A7_strong_10_95",
+          "input": {
+            "derived": {
+              "washPairCount": 10,
+              "washPairSellPct": 95,
+              "washPairBuyPct": 27
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_A8_4_60_weak",
+          "input": {
+            "derived": {
+              "washPairCount": 4,
+              "washPairSellPct": 60
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B1_no_group",
+          "input": {
+            "derived": {
+              "insiderSellPct": 0,
+              "insiderSellBuyPct": 0,
+              "insiderSellWallets": 0,
+              "noBuySellWalletsExCreator": 0,
+              "noBuySellVolumePctExCreator": 0
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B2_missing",
+          "input": {
+            "derived": {}
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B3_strong",
+          "input": {
+            "derived": {
+              "insiderSellPct": 30,
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B4_buy_10_moderate",
+          "input": {
+            "derived": {
+              "insiderSellPct": 30,
+              "insiderSellBuyPct": 10,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B5_wallets_1_moderate",
+          "input": {
+            "derived": {
+              "insiderSellPct": 30,
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B6_sell_15_moderate",
+          "input": {
+            "derived": {
+              "insiderSellPct": 15,
+              "insiderSellBuyPct": 5,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B7_weak",
+          "input": {
+            "derived": {
+              "insiderSellPct": 6,
+              "insiderSellBuyPct": 4,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B8_solo_exempt",
+          "input": {
+            "derived": {
+              "insiderSellPct": 75,
+              "insiderSellBuyPct": 20,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": 14
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B9_solo_vol_20_moderate",
+          "input": {
+            "derived": {
+              "insiderSellPct": 75,
+              "insiderSellBuyPct": 20,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B10_solo_exempt_none",
+          "input": {
+            "derived": {
+              "insiderSellPct": 8,
+              "insiderSellBuyPct": 5,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": 10
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_B11_network_no_exempt",
+          "input": {
+            "derived": {
+              "insiderSellPct": 75,
+              "insiderSellBuyPct": 20,
+              "insiderSellWallets": 2,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 10
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeCodeLevels",
+          "expectId": "code_C1_both",
+          "input": {
+            "derived": {
+              "washPairCount": 0,
+              "washPairSellPct": null,
+              "washPairBuyPct": null,
+              "insiderSellPct": 30,
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeCodeLevels",
+          "expectId": "code_C2_empty",
+          "input": {
+            "derived": {}
+          }
+        },
+        {
+          "op": "shadow.judgeCodeLevels",
+          "expectId": "code_C3_undefined_derived",
+          "input": {}
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_edge_inf",
+          "input": {
+            "derived": {
+              "washPairCount": {
+                "$jsNumber": "Infinity"
+              },
+              "washPairSellPct": 50,
+              "washPairBuyPct": 10
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_edge_nan",
+          "input": {
+            "derived": {
+              "washPairCount": {
+                "$jsNumber": "NaN"
+              },
+              "washPairSellPct": 50,
+              "washPairBuyPct": 10
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_edge_string",
+          "input": {
+            "derived": {
+              "washPairCount": "5",
+              "washPairSellPct": "50",
+              "washPairBuyPct": "10"
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_edge_zero_sell_10",
+          "input": {
+            "derived": {
+              "washPairCount": 5,
+              "washPairSellPct": 10,
+              "washPairBuyPct": 0
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeWashPairLevel",
+          "expectId": "wash_edge_neg",
+          "input": {
+            "derived": {
+              "washPairCount": -1,
+              "washPairSellPct": 100,
+              "washPairBuyPct": 0
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_edge_inf",
+          "input": {
+            "derived": {
+              "insiderSellPct": {
+                "$jsNumber": "Infinity"
+              },
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_edge_string",
+          "input": {
+            "derived": {
+              "insiderSellPct": "30",
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_edge_solo_null_vol",
+          "input": {
+            "derived": {
+              "insiderSellPct": 75,
+              "insiderSellBuyPct": 20,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": null
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_edge_solo_vol_15_exact",
+          "input": {
+            "derived": {
+              "insiderSellPct": 75,
+              "insiderSellBuyPct": 20,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": 15
+            }
+          }
+        },
+        {
+          "op": "shadow.judgeInsiderLevel",
+          "expectId": "insider_edge_neg",
+          "input": {
+            "derived": {
+              "insiderSellPct": -1,
+              "insiderSellBuyPct": 0,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        }
+      ],
+      "expect": {
+        "shadow_constants": {
+          "exportKeys": [
+            "judgeWashPairLevel",
+            "judgeInsiderLevel",
+            "judgeCodeLevels",
+            "WASH_LEVEL_SELL_PCT_WEAK",
+            "WASH_LEVEL_SELL_PCT_MODERATE",
+            "WASH_LEVEL_SELL_PCT_STRONG",
+            "WASH_LEVEL_MIN_COUNT_WEAK",
+            "WASH_LEVEL_MIN_COUNT_MODERATE",
+            "WASH_LEVEL_MAX_COUNT_NONE",
+            "INSIDER_LEVEL_PCT_MODERATE",
+            "INSIDER_LEVEL_PCT_STRONG",
+            "INSIDER_SOLO_VOLUME_PCT_EXEMPT",
+            "INSIDER_NETWORK_MIN_WALLETS",
+            "LEVEL_BUCKETS"
+          ],
+          "WASH_LEVEL_SELL_PCT_WEAK": 10,
+          "WASH_LEVEL_SELL_PCT_MODERATE": 25,
+          "WASH_LEVEL_SELL_PCT_STRONG": 50,
+          "WASH_LEVEL_MIN_COUNT_WEAK": 3,
+          "WASH_LEVEL_MIN_COUNT_MODERATE": 5,
+          "WASH_LEVEL_MAX_COUNT_NONE": 2,
+          "INSIDER_LEVEL_PCT_MODERATE": 10,
+          "INSIDER_LEVEL_PCT_STRONG": 25,
+          "INSIDER_SOLO_VOLUME_PCT_EXEMPT": 15,
+          "INSIDER_NETWORK_MIN_WALLETS": 2,
+          "LEVEL_BUCKETS": [
+            "none",
+            "weak",
+            "moderate",
+            "strong"
+          ]
+        },
+        "wash_A1_zero_pair": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "zero_pair",
+          "trace": {
+            "washPairCount": 0,
+            "washPairSellPct": null,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A2_missing": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "washPairCount": null,
+            "washPairSellPct": null,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A3_collision_2": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "collision",
+          "trace": {
+            "washPairCount": 2,
+            "washPairSellPct": 40,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A4_pct_low_3_9": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "collision",
+          "trace": {
+            "washPairCount": 3,
+            "washPairSellPct": 9,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A5_weak_3_15": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "sporadic",
+          "trace": {
+            "washPairCount": 3,
+            "washPairSellPct": 15,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A6_moderate_5_30": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "washPairCount": 5,
+            "washPairSellPct": 30,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_A7_strong_10_95": {
+          "level": 3,
+          "bucket": "strong",
+          "branch": "dominant",
+          "trace": {
+            "washPairCount": 10,
+            "washPairSellPct": 95,
+            "washPairBuyPct": 27
+          }
+        },
+        "wash_A8_4_60_weak": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "sporadic",
+          "trace": {
+            "washPairCount": 4,
+            "washPairSellPct": 60,
+            "washPairBuyPct": null
+          }
+        },
+        "insider_B1_no_group": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "no_group",
+          "trace": {
+            "insiderSellPct": 0,
+            "insiderSellBuyPct": 0,
+            "insiderSellWallets": 0,
+            "noBuySellWalletsExCreator": 0,
+            "noBuySellVolumePctExCreator": 0
+          }
+        },
+        "insider_B2_missing": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "insiderSellPct": null,
+            "insiderSellBuyPct": null,
+            "insiderSellWallets": null,
+            "noBuySellWalletsExCreator": null,
+            "noBuySellVolumePctExCreator": null
+          }
+        },
+        "insider_B3_strong": {
+          "level": 3,
+          "bucket": "strong",
+          "branch": "network_dominant",
+          "trace": {
+            "insiderSellPct": 30,
+            "insiderSellBuyPct": 30,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B4_buy_10_moderate": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 30,
+            "insiderSellBuyPct": 10,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B5_wallets_1_moderate": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 30,
+            "insiderSellBuyPct": 30,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B6_sell_15_moderate": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 15,
+            "insiderSellBuyPct": 5,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B7_weak": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "sporadic",
+          "trace": {
+            "insiderSellPct": 6,
+            "insiderSellBuyPct": 4,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B8_solo_exempt": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "solo_exempt",
+          "trace": {
+            "insiderSellPct": 75,
+            "insiderSellBuyPct": 20,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 1,
+            "noBuySellVolumePctExCreator": 14
+          }
+        },
+        "insider_B9_solo_vol_20_moderate": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 75,
+            "insiderSellBuyPct": 20,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 1,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_B10_solo_exempt_none": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "solo_exempt_none",
+          "trace": {
+            "insiderSellPct": 8,
+            "insiderSellBuyPct": 5,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 1,
+            "noBuySellVolumePctExCreator": 10
+          }
+        },
+        "insider_B11_network_no_exempt": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 75,
+            "insiderSellBuyPct": 20,
+            "insiderSellWallets": 2,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 10
+          }
+        },
+        "code_C1_both": {
+          "washPair": {
+            "level": 0,
+            "bucket": "none",
+            "branch": "zero_pair",
+            "trace": {
+              "washPairCount": 0,
+              "washPairSellPct": null,
+              "washPairBuyPct": null
+            }
+          },
+          "insiderSupplySell": {
+            "level": 3,
+            "bucket": "strong",
+            "branch": "network_dominant",
+            "trace": {
+              "insiderSellPct": 30,
+              "insiderSellBuyPct": 30,
+              "insiderSellWallets": 3,
+              "noBuySellWalletsExCreator": 2,
+              "noBuySellVolumePctExCreator": 20
+            }
+          }
+        },
+        "code_C2_empty": {
+          "washPair": {
+            "level": null,
+            "bucket": null,
+            "branch": "unrated",
+            "trace": {
+              "washPairCount": null,
+              "washPairSellPct": null,
+              "washPairBuyPct": null
+            }
+          },
+          "insiderSupplySell": {
+            "level": null,
+            "bucket": null,
+            "branch": "unrated",
+            "trace": {
+              "insiderSellPct": null,
+              "insiderSellBuyPct": null,
+              "insiderSellWallets": null,
+              "noBuySellWalletsExCreator": null,
+              "noBuySellVolumePctExCreator": null
+            }
+          }
+        },
+        "code_C3_undefined_derived": {
+          "washPair": {
+            "level": null,
+            "bucket": null,
+            "branch": "unrated",
+            "trace": {
+              "washPairCount": null,
+              "washPairSellPct": null,
+              "washPairBuyPct": null
+            }
+          },
+          "insiderSupplySell": {
+            "level": null,
+            "bucket": null,
+            "branch": "unrated",
+            "trace": {
+              "insiderSellPct": null,
+              "insiderSellBuyPct": null,
+              "insiderSellWallets": null,
+              "noBuySellWalletsExCreator": null,
+              "noBuySellVolumePctExCreator": null
+            }
+          }
+        },
+        "wash_edge_inf": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "washPairCount": null,
+            "washPairSellPct": 50,
+            "washPairBuyPct": 10
+          }
+        },
+        "wash_edge_nan": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "washPairCount": null,
+            "washPairSellPct": 50,
+            "washPairBuyPct": 10
+          }
+        },
+        "wash_edge_string": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "washPairCount": null,
+            "washPairSellPct": null,
+            "washPairBuyPct": null
+          }
+        },
+        "wash_edge_zero_sell_10": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "sporadic",
+          "trace": {
+            "washPairCount": 5,
+            "washPairSellPct": 10,
+            "washPairBuyPct": 0
+          }
+        },
+        "wash_edge_neg": {
+          "level": 0,
+          "bucket": "none",
+          "branch": "collision",
+          "trace": {
+            "washPairCount": -1,
+            "washPairSellPct": 100,
+            "washPairBuyPct": 0
+          }
+        },
+        "insider_edge_inf": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "insiderSellPct": null,
+            "insiderSellBuyPct": 30,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_edge_string": {
+          "level": null,
+          "bucket": null,
+          "branch": "unrated",
+          "trace": {
+            "insiderSellPct": null,
+            "insiderSellBuyPct": 30,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        },
+        "insider_edge_solo_null_vol": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 75,
+            "insiderSellBuyPct": 20,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 1,
+            "noBuySellVolumePctExCreator": null
+          }
+        },
+        "insider_edge_solo_vol_15_exact": {
+          "level": 2,
+          "bucket": "moderate",
+          "branch": "evident",
+          "trace": {
+            "insiderSellPct": 75,
+            "insiderSellBuyPct": 20,
+            "insiderSellWallets": 1,
+            "noBuySellWalletsExCreator": 1,
+            "noBuySellVolumePctExCreator": 15
+          }
+        },
+        "insider_edge_neg": {
+          "level": 1,
+          "bucket": "weak",
+          "branch": "sporadic",
+          "trace": {
+            "insiderSellPct": -1,
+            "insiderSellBuyPct": 0,
+            "insiderSellWallets": 3,
+            "noBuySellWalletsExCreator": 2,
+            "noBuySellVolumePctExCreator": 20
+          }
+        }
+      }
+    }
+  ]
+}

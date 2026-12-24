@@ -1,0 +1,4421 @@
+{
+  "schemaVersion": 1,
+  "file": "service_exemption.json",
+  "module": "richer-analysis::cheat_service",
+  "jsModule": [
+    "src/market-analysis/CheatCheckService.js",
+    "src/market-analysis/cheat-snapshot.js",
+    "src/market-analysis/cheat-state-builder.js",
+    "src/market-analysis/cheat-result-mapper.js",
+    "src/market-analysis/cheat-grade.js",
+    "src/market-analysis/cheat-shadow-judge.js",
+    "src/market-analysis/act-stage.js",
+    "src/market-analysis/stall-restart.js",
+    "src/market-analysis/launch-price.js",
+    "src/market-analysis/factor-responders.js",
+    "src/market-analysis/factor-pre-buy-check.js",
+    "src/trading-engine/pre-check/aggregator-routers.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-cheat-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-analysis/cheat-analysis.md",
+  "specSha256": "172b9b7daf5633e0926b8277f9dfedb3706d68d4db844efdd503f717ba643603",
+  "sourceSha256": {
+    "src/market-analysis/CheatCheckService.js": "f4e3d83e42daa30fd6e3a57763d8358a8c43147b14025f87162e3b9144236fa9",
+    "src/market-analysis/cheat-snapshot.js": "0a1d3bffc769770f3479192c9ca9e5d43eceb7791940c1148414511b19f28c2b",
+    "src/market-analysis/cheat-state-builder.js": "f8acb52d815d259f98a3d3f4e66c50db05122318b90b6a40cf2c48cb1f397f6f",
+    "src/market-analysis/cheat-result-mapper.js": "7414d2610a78079343af5688409025754689818fc3b859dd03cb4801e8f73829",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/cheat-shadow-judge.js": "5f2fe79fa2e6b90b273dc3f4b8f0e381c78d23aa066224c6f801925011abf0ae",
+    "src/market-analysis/act-stage.js": "ce5dcd8fd882747f2ada295a52e11217464db10ede30d9274249c1acc8819891",
+    "src/market-analysis/stall-restart.js": "9c74cacab45c5e99b8a91d670f0fff0488dde2002c6c4a489511aa6abb6c9b32",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/market-analysis/factor-responders.js": "9038af5d690cd301ca99baf0d6cdb9266dd28fa56f00a4e042359221189e7549",
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f"
+  },
+  "clock": {
+    "tz": "UTC",
+    "frozenNowMs": 1760000000000,
+    "note": "service 路径显式注入 now / fake timers；禁止真墙钟"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "非浮点/整数/布尔/字符串/数组序严格；浮点 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined；$jsNumber 区分 NaN/±Infinity/-0"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "expectIds": [
+    "svc_defaults",
+    "cfg_default_empty",
+    "cfg_enabled_true",
+    "cfg_valid_edges",
+    "cfg_invalid_fallbacks",
+    "cfg_strings_fallback",
+    "cfg_exempt_levels_default_undef",
+    "cfg_exempt_levels_null",
+    "cfg_exempt_levels_empty",
+    "cfg_exempt_levels_high_ultra",
+    "cfg_act_stage_cold_string_false",
+    "cfg_audit_shadow_absent",
+    "cfg_audit_shadow_empty_mem",
+    "cfg_audit_shadow_false",
+    "cfg_audit_shadow_zero_truthy",
+    "cfg_persist_zero_truthy",
+    "cfg_factor_mode_version",
+    "cfg_non_factor_mode_version",
+    "parse_undefined",
+    "parse_null",
+    "parse_empty_array",
+    "parse_high",
+    "parse_high_ultra",
+    "parse_throw_string",
+    "parse_throw_bad_element",
+    "parse_throw_number_element",
+    "parse_throw_object",
+    "parse_throw_number",
+    "cfg_failfast_not_array",
+    "cfg_failfast_null_element_factor_mode",
+    "act_default_low",
+    "act_default_mid",
+    "act_default_high",
+    "act_default_ultra",
+    "act_default_null",
+    "act_default_empty",
+    "act_default_undef",
+    "act_empty_low",
+    "act_empty_mid",
+    "act_empty_high",
+    "act_empty_ultra",
+    "act_empty_null",
+    "act_empty_empty",
+    "act_empty_undef",
+    "act_high_ultra_low",
+    "act_high_ultra_mid",
+    "act_high_ultra_high",
+    "act_high_ultra_ultra",
+    "act_high_ultra_null",
+    "act_high_ultra_empty",
+    "act_high_ultra_undef",
+    "sbw_null_levels",
+    "sbw_undefined_levels",
+    "sbw_empty_levels",
+    "sbw_sbw0",
+    "sbw_sbw1_clean",
+    "sbw_sbw1_null_net",
+    "sbw_sbw1_net_neg",
+    "sbw_sbw1_net_zero",
+    "sbw_sbw1_wallet_neg",
+    "sbw_sbw1_both_neg",
+    "sbw_sbw1_net_string_neg",
+    "sbw_sbw1_net_nan",
+    "sbw_sbw1_anchors_null",
+    "sbw_sbw_null",
+    "sbw_sbw_2",
+    "denied_levels_null",
+    "denied_levels_empty",
+    "denied_wash_3",
+    "denied_wash_2",
+    "denied_wash_null",
+    "denied_dump_no_abs_00499",
+    "denied_dump_no_abs_005",
+    "denied_dump_no_abs_qual0",
+    "denied_dump_no_abs_str",
+    "denied_dump_no_abs_absorb_null",
+    "denied_ratio_029",
+    "denied_ratio_030",
+    "denied_ratio_sellers7",
+    "denied_ratio_sell0",
+    "denied_ratio_abs004_first",
+    "denied_ratio_abs005_058",
+    "denied_ratio_nan",
+    "denied_burst_sell_sbw1_30_03",
+    "denied_burst_sell_sbw0_30_03",
+    "denied_burst_sell_sbw1_299",
+    "denied_burst_sell_sbw1_bnb0299",
+    "denied_burst_sell_sbw1_nan",
+    "denied_burst_sell_and_ratio_prior",
+    "denied_bundle_max7",
+    "denied_bundle_max6",
+    "denied_bundle_adj7",
+    "denied_bundle_max6_adj7",
+    "denied_bundle_max6_adj6",
+    "denied_bundle_max7_sbw0",
+    "denied_bundle_nan",
+    "denied_priority_wash_over_dump",
+    "denied_priority_dump_over_ratio",
+    "denied_priority_ratio_over_burstsell",
+    "denied_priority_burstsell_over_bundle",
+    "denied_priority_all",
+    "cbe_clean",
+    "cbe_wash3",
+    "cbe_net_neg",
+    "cbe_wallet_neg",
+    "cbe_sbw0",
+    "cbe_null",
+    "elig_default_low_sbw0",
+    "elig_default_low_sbw1",
+    "elig_default_mid_sbw0",
+    "elig_default_mid_sbw1",
+    "elig_default_high_sbw0",
+    "elig_default_high_sbw1",
+    "elig_default_ultra_sbw0",
+    "elig_default_ultra_sbw1",
+    "elig_default_ultra_sbw1_wash3",
+    "elig_default_mid_sbw1_net_neg",
+    "elig_default_high_sbw0_wash3",
+    "elig_default_null_bucket_sbw1",
+    "elig_empty_config_high_sbw0",
+    "elig_highultra_ultra_sbw0",
+    "elig_highultra_ultra_sbw1",
+    "apply_cheat_high",
+    "apply_cheat_ultra",
+    "apply_cheat_ultra_sbw1",
+    "apply_cheat_high_wash3",
+    "apply_cheat_high_sbw1",
+    "apply_unhealthy_high",
+    "apply_unhealthy_high_dump004",
+    "apply_unhealthy_low_sbw1",
+    "apply_unhealthy_mid_sbw1_net_neg",
+    "apply_unhealthy_high_sbw1_sellp",
+    "apply_unhealthy_mid_bundle7",
+    "apply_unhealthy_mid_bundle_adj7",
+    "apply_unhealthy_mid_dumpratio",
+    "apply_unhealthy_high_seg_03_01_float",
+    "apply_unhealthy_high_seg_03001_01",
+    "apply_unhealthy_low_no_exempt",
+    "apply_unhealthy_high_no_anchors_key",
+    "apply_unhealthy_high_pre_cold_buy0",
+    "apply_unhealthy_high_both_arms_sell_driven",
+    "apply_unhealthy_mid_sbw1_preseg_cold_seg3x",
+    "apply_cheat_high_config_empty",
+    "apply_cheat_ultra_config_high_ultra",
+    "apply_unhealthy_ultra_config_high_ultra",
+    "apply_null_bucket",
+    "apply_empty_bucket",
+    "apply_no_buckets_key",
+    "apply_healthy_grade_noop",
+    "apply_null_res",
+    "apply_preserve_full_shape",
+    "cd410_dual_path_18rows",
+    "cd410_service_end_to_end_jsOnly"
+  ],
+  "jsOnlyExpectIds": [
+    "cd410_service_end_to_end_jsOnly"
+  ],
+  "fixtures": [
+    {
+      "id": "svc_config_defaults_failfast",
+      "description": "DEFAULTS/config 归一化/非法 fallback/activityExemptLevels 解析与构造期 fail-fast（含 factorMode:true 仍校验）/auditShadow/persist/factorMode 版本域/parse 单独行为。",
+      "sourceTest": "test/_test_cheat_detection_service.cjs + _test_cheat_gate_engine + spec §9.1/§13 #9",
+      "notes": null,
+      "ops": [
+        {
+          "op": "svc.defaults",
+          "expectId": "svc_defaults",
+          "input": {}
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_default_empty",
+          "input": {
+            "config": {}
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_enabled_true",
+          "input": {
+            "config": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_valid_edges",
+          "input": {
+            "config": {
+              "enabled": true,
+              "timeoutMs": 1,
+              "settleDelayMs": 0,
+              "minTicks": 1,
+              "failCooldownMs": 0,
+              "pullLimit": 10,
+              "headLimit": 10,
+              "gate": {
+                "awaitMs": 1,
+                "actStageColdExempt": true,
+                "alwaysRecheck": true,
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              },
+              "settleFlushMs": 0,
+              "memSource": {
+                "auditShadow": false
+              },
+              "persist": false
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_invalid_fallbacks",
+          "input": {
+            "config": {
+              "timeoutMs": 0,
+              "settleDelayMs": -1,
+              "minTicks": 0,
+              "failCooldownMs": -1,
+              "pullLimit": 9,
+              "headLimit": 9,
+              "gate": {
+                "awaitMs": 0
+              },
+              "settleFlushMs": -1
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_strings_fallback",
+          "input": {
+            "config": {
+              "timeoutMs": "100",
+              "minTicks": "7",
+              "pullLimit": "50"
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_exempt_levels_default_undef",
+          "input": {
+            "config": {
+              "gate": {}
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_exempt_levels_null",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": null
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_exempt_levels_empty",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_exempt_levels_high_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_act_stage_cold_string_false",
+          "input": {
+            "config": {
+              "gate": {
+                "actStageColdExempt": "true"
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_audit_shadow_absent",
+          "input": {
+            "config": {}
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_audit_shadow_empty_mem",
+          "input": {
+            "config": {
+              "memSource": {}
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_audit_shadow_false",
+          "input": {
+            "config": {
+              "memSource": {
+                "auditShadow": false
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_audit_shadow_zero_truthy",
+          "input": {
+            "config": {
+              "memSource": {
+                "auditShadow": 0
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_persist_zero_truthy",
+          "input": {
+            "config": {
+              "persist": 0
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_factor_mode_version",
+          "input": {
+            "config": {
+              "enabled": true
+            },
+            "depsSpec": {
+              "factorMode": true
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_non_factor_mode_version",
+          "input": {
+            "config": {
+              "enabled": true
+            },
+            "depsSpec": {
+              "factorMode": false
+            }
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_undefined",
+          "input": {
+            "value": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_null",
+          "input": {
+            "value": null
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_empty_array",
+          "input": {
+            "value": []
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_high",
+          "input": {
+            "value": [
+              "high"
+            ]
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_high_ultra",
+          "input": {
+            "value": [
+              "high",
+              "ultra"
+            ]
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_throw_string",
+          "input": {
+            "value": "high"
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_throw_bad_element",
+          "input": {
+            "value": [
+              "high",
+              null
+            ]
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_throw_number_element",
+          "input": {
+            "value": [
+              1
+            ]
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_throw_object",
+          "input": {
+            "value": {
+              "high": true
+            }
+          }
+        },
+        {
+          "op": "svc.parseActivityExemptLevels",
+          "expectId": "parse_throw_number",
+          "input": {
+            "value": 0
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_failfast_not_array",
+          "input": {
+            "config": {
+              "enabled": true,
+              "gate": {
+                "activityExemptLevels": "high"
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.config",
+          "expectId": "cfg_failfast_null_element_factor_mode",
+          "input": {
+            "config": {
+              "enabled": true,
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  null
+                ]
+              }
+            },
+            "depsSpec": {
+              "factorMode": true
+            }
+          }
+        }
+      ],
+      "expect": {
+        "svc_defaults": {
+          "defaults": {
+            "timeoutMs": 30000,
+            "settleDelayMs": 4000,
+            "minTicks": 6,
+            "failCooldownMs": 10000,
+            "pullLimit": 3000,
+            "headLimit": 300,
+            "gateAwaitMs": 15000,
+            "settleFlushMs": 600
+          },
+          "exportKeys": [
+            "CheatCheckService",
+            "actFrontRoute",
+            "CHEAT_CHECK_DEFAULTS"
+          ],
+          "internalConfig": {
+            "ACTIVITY_EXEMPT_DOMAIN": [
+              "low",
+              "mid",
+              "high",
+              "ultra"
+            ],
+            "DUMP_RATIO_MIN_SELLERS": 8,
+            "DUMP_LOW_ABSORPTION_RATIO": 0.3,
+            "BURST_BUNDLE_MIN_WALLETS": 7,
+            "SELL_DRIVEN_PRESEG_MIN_BNB_PER_MIN": 0.5,
+            "SELL_DRIVEN_PRESEG_MIN_TICKS_PER_MIN": 6,
+            "SELL_DRIVEN_EXIT_SELL_BUY_RATIO": 3,
+            "TICK_SELECT_COLUMNS": "block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token"
+          },
+          "statsKeys": [
+            "analyzed",
+            "skippedInsufficientTicks",
+            "cooldownSkipped",
+            "rowsWritten",
+            "writeFailed",
+            "timeouts",
+            "errors",
+            "inflightJoined",
+            "gateNoted",
+            "gateBlockedHits",
+            "gateTimeouts",
+            "gateGraded",
+            "stickyReused",
+            "stickyBootstrapped",
+            "forceRechecks",
+            "unblocked",
+            "alwaysRechecks",
+            "settleIdleHits",
+            "settleIdleTimeouts",
+            "shadowAudits",
+            "shadowMismatches",
+            "shadowErrors",
+            "strongbackerHits",
+            "persistSkipped",
+            "activityExemptions",
+            "stallBurstExemptions",
+            "exemptDenied",
+            "dumpAbsorbDenied",
+            "burstSellDenied",
+            "sellDrivenDenied",
+            "dumpRatioDenied",
+            "burstBundleDenied",
+            "ultraCheatDenied",
+            "activityCheatDenied",
+            "marketResets",
+            "resetInsufficientRejects",
+            "actFrontNoted",
+            "actFrontJoined",
+            "actFrontTimeouts",
+            "actFrontRouted",
+            "factorJudged",
+            "actFrontFactorJudged",
+            "factorErrors"
+          ],
+          "defaultStats": {
+            "analyzed": 0,
+            "skippedInsufficientTicks": 0,
+            "cooldownSkipped": 0,
+            "rowsWritten": 0,
+            "writeFailed": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "inflightJoined": 0,
+            "gateNoted": 0,
+            "gateBlockedHits": 0,
+            "gateTimeouts": 0,
+            "gateGraded": 0,
+            "stickyReused": 0,
+            "stickyBootstrapped": 0,
+            "forceRechecks": 0,
+            "unblocked": 0,
+            "alwaysRechecks": 0,
+            "settleIdleHits": 0,
+            "settleIdleTimeouts": 0,
+            "shadowAudits": 0,
+            "shadowMismatches": 0,
+            "shadowErrors": 0,
+            "strongbackerHits": 0,
+            "persistSkipped": 0,
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0,
+            "marketResets": 0,
+            "resetInsufficientRejects": 0,
+            "actFrontNoted": 0,
+            "actFrontJoined": 0,
+            "actFrontTimeouts": 0,
+            "actFrontRouted": {
+              "reject_low": 0,
+              "reject_ultra": 0,
+              "reject_wash": 0,
+              "burst_exempt": 0,
+              "restart_exempt": 0,
+              "high_skip": 0,
+              "mid_full": 0,
+              "fail_open": 0
+            },
+            "factorJudged": 0,
+            "actFrontFactorJudged": 0,
+            "factorErrors": 0
+          }
+        },
+        "cfg_default_empty": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_enabled_true": {
+          "enabled": true,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": true,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_valid_edges": {
+          "enabled": true,
+          "factorMode": false,
+          "alwaysRecheck": true,
+          "version": null,
+          "internals": {
+            "_enabled": true,
+            "_timeoutMs": 1,
+            "_settleDelayMs": 0,
+            "_minTicks": 1,
+            "_failCooldownMs": 0,
+            "_pullLimit": 10,
+            "_headLimit": 10,
+            "_gateAwaitMs": 1,
+            "_activityExemptLevels": [
+              "high",
+              "ultra"
+            ],
+            "_gateActStageCold": true,
+            "_alwaysRecheck": true,
+            "_settleFlushMs": 0,
+            "_auditShadow": false,
+            "_persist": false,
+            "_factorMode": false
+          }
+        },
+        "cfg_invalid_fallbacks": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_strings_fallback": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_exempt_levels_default_undef": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_exempt_levels_null": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_exempt_levels_empty": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_exempt_levels_high_ultra": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high",
+              "ultra"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_act_stage_cold_string_false": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_audit_shadow_absent": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_audit_shadow_empty_mem": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_audit_shadow_false": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": false,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_audit_shadow_zero_truthy": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_persist_zero_truthy": {
+          "enabled": false,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": false,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "cfg_factor_mode_version": {
+          "enabled": true,
+          "factorMode": true,
+          "alwaysRecheck": false,
+          "version": "CF1",
+          "internals": {
+            "_enabled": true,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": true
+          }
+        },
+        "cfg_non_factor_mode_version": {
+          "enabled": true,
+          "factorMode": false,
+          "alwaysRecheck": false,
+          "version": null,
+          "internals": {
+            "_enabled": true,
+            "_timeoutMs": 30000,
+            "_settleDelayMs": 4000,
+            "_minTicks": 6,
+            "_failCooldownMs": 10000,
+            "_pullLimit": 3000,
+            "_headLimit": 300,
+            "_gateAwaitMs": 15000,
+            "_activityExemptLevels": [
+              "high"
+            ],
+            "_gateActStageCold": false,
+            "_alwaysRecheck": false,
+            "_settleFlushMs": 600,
+            "_auditShadow": true,
+            "_persist": true,
+            "_factorMode": false
+          }
+        },
+        "parse_undefined": {
+          "isSet": true,
+          "values": [
+            "high"
+          ],
+          "size": 1
+        },
+        "parse_null": {
+          "isSet": true,
+          "values": [
+            "high"
+          ],
+          "size": 1
+        },
+        "parse_empty_array": {
+          "isSet": true,
+          "values": [],
+          "size": 0
+        },
+        "parse_high": {
+          "isSet": true,
+          "values": [
+            "high"
+          ],
+          "size": 1
+        },
+        "parse_high_ultra": {
+          "isSet": true,
+          "values": [
+            "high",
+            "ultra"
+          ],
+          "size": 2
+        },
+        "parse_throw_string": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 须为数组（合法域 low/mid/high/ultra），got string"
+          }
+        },
+        "parse_throw_bad_element": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 非法档位 'null'（合法域 low/mid/high/ultra；显式 []=关豁免）"
+          }
+        },
+        "parse_throw_number_element": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 非法档位 '1'（合法域 low/mid/high/ultra；显式 []=关豁免）"
+          }
+        },
+        "parse_throw_object": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 须为数组（合法域 low/mid/high/ultra），got object"
+          }
+        },
+        "parse_throw_number": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 须为数组（合法域 low/mid/high/ultra），got number"
+          }
+        },
+        "cfg_failfast_not_array": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 须为数组（合法域 low/mid/high/ultra），got string"
+          }
+        },
+        "cfg_failfast_null_element_factor_mode": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "cheatCheck.gate.activityExemptLevels 非法档位 'null'（合法域 low/mid/high/ultra；显式 []=关豁免）"
+          }
+        }
+      }
+    },
+    {
+      "id": "svc_exemption_predicates",
+      "description": "豁免纯判定矩阵：_isActivityExempt 3 配置×7 桶 / _isStallBurstExempt 15 例（含 CD398 流向腿）/_exemptDeniedReason 全臂+顺序+恰线 / _isCheatBurstExempt / _isCheatExemptEligible 8 组合+收紧。",
+      "sourceTest": "test/_test_cheat_gate_engine.cjs F/H + spec §9.7/§13 #9",
+      "notes": null,
+      "ops": [
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_low",
+          "input": {
+            "config": {},
+            "bucket": "low"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_mid",
+          "input": {
+            "config": {},
+            "bucket": "mid"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_high",
+          "input": {
+            "config": {},
+            "bucket": "high"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_ultra",
+          "input": {
+            "config": {},
+            "bucket": "ultra"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_null",
+          "input": {
+            "config": {},
+            "bucket": null
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_empty",
+          "input": {
+            "config": {},
+            "bucket": ""
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_default_undef",
+          "input": {
+            "config": {},
+            "bucket": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_low",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": "low"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_mid",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": "mid"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_high",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": "high"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": "ultra"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_null",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": null
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_empty",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": ""
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_empty_undef",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_low",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "low"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_mid",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "mid"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_high",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "high"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "ultra"
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_null",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": null
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_empty",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": ""
+          }
+        },
+        {
+          "op": "svc.isActivityExempt",
+          "expectId": "act_high_ultra_undef",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_null_levels",
+          "input": {
+            "config": {},
+            "levels": null,
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_undefined_levels",
+          "input": {
+            "config": {},
+            "levels": {
+              "$jsUndefined": true
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_empty_levels",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw0",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_clean",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_null_net",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": null
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_net_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": -0.1
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_net_zero",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": 0
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_wallet_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveWalletNetBnb": -0.5
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_both_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": -1,
+              "burstWaveWalletNetBnb": -1
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_net_string_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": "-0.1"
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_net_nan",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": {
+                "$jsNumber": "NaN"
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw1_anchors_null",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": null
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw_null",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": null
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isStallBurstExempt",
+          "expectId": "sbw_sbw_2",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 2
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_levels_null",
+          "input": {
+            "config": {},
+            "levels": null,
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_levels_empty",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_wash_3",
+          "input": {
+            "config": {},
+            "levels": {
+              "washPair": 3
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_wash_2",
+          "input": {
+            "config": {},
+            "levels": {
+              "washPair": 2
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_wash_null",
+          "input": {
+            "config": {},
+            "levels": {
+              "washPair": null
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_dump_no_abs_00499",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.0499
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_dump_no_abs_005",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.05
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_dump_no_abs_qual0",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 0,
+              "nearDumpMinAbsorbBnb": 0.01
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_dump_no_abs_str",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": "0.01"
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_dump_no_abs_absorb_null",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": null
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_029",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_030",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.3,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_sellers7",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 7,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_sell0",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 0
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_abs004_first",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.04,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_abs005_058",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.5,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_ratio_nan",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": {
+                "$jsNumber": "NaN"
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_sbw1_30_03",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_sbw0_30_03",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_sbw1_299",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 29.9,
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_sbw1_bnb0299",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.299
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_sbw1_nan",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": {
+                "$jsNumber": "NaN"
+              },
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_burst_sell_and_ratio_prior",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 1,
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_max7",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleMaxWallets": 7
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_max6",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleMaxWallets": 6
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_adj7",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleAdjPairSum": 7
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_max6_adj7",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleMaxWallets": 6,
+              "burstWaveBundleAdjPairSum": 7
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_max6_adj6",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleMaxWallets": 6,
+              "burstWaveBundleAdjPairSum": 6
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_max7_sbw0",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {
+              "burstWaveBundleMaxWallets": 7
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_bundle_nan",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "burstWaveBundleMaxWallets": {
+                "$jsNumber": "NaN"
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_priority_wash_over_dump",
+          "input": {
+            "config": {},
+            "levels": {
+              "washPair": 3
+            },
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.01
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_priority_dump_over_ratio",
+          "input": {
+            "config": {},
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.04,
+              "nearDumpWorstSellers": 8,
+              "nearDumpWorstSellBnb": 1
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_priority_ratio_over_burstsell",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 1,
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_priority_burstsell_over_bundle",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3,
+              "burstWaveBundleMaxWallets": 7
+            }
+          }
+        },
+        {
+          "op": "svc.exemptDeniedReason",
+          "expectId": "denied_priority_all",
+          "input": {
+            "config": {},
+            "levels": {
+              "washPair": 3,
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.04,
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3,
+              "burstWaveBundleMaxWallets": 7
+            }
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_clean",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_wash3",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1,
+              "washPair": 3
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_net_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": -0.1
+            }
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_wallet_neg",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveWalletNetBnb": -0.1
+            }
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_sbw0",
+          "input": {
+            "config": {},
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatBurstExempt",
+          "expectId": "cbe_null",
+          "input": {
+            "config": {},
+            "levels": null,
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_low_sbw0",
+          "input": {
+            "config": {},
+            "bucket": "low",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_low_sbw1",
+          "input": {
+            "config": {},
+            "bucket": "low",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_mid_sbw0",
+          "input": {
+            "config": {},
+            "bucket": "mid",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_mid_sbw1",
+          "input": {
+            "config": {},
+            "bucket": "mid",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_high_sbw0",
+          "input": {
+            "config": {},
+            "bucket": "high",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_high_sbw1",
+          "input": {
+            "config": {},
+            "bucket": "high",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_ultra_sbw0",
+          "input": {
+            "config": {},
+            "bucket": "ultra",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_ultra_sbw1",
+          "input": {
+            "config": {},
+            "bucket": "ultra",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_ultra_sbw1_wash3",
+          "input": {
+            "config": {},
+            "bucket": "ultra",
+            "levels": {
+              "stallBurstWave": 1,
+              "washPair": 3
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_mid_sbw1_net_neg",
+          "input": {
+            "config": {},
+            "bucket": "mid",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": -1
+            }
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_high_sbw0_wash3",
+          "input": {
+            "config": {},
+            "bucket": "high",
+            "levels": {
+              "stallBurstWave": 0,
+              "washPair": 3
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_default_null_bucket_sbw1",
+          "input": {
+            "config": {},
+            "bucket": null,
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_empty_config_high_sbw0",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "bucket": "high",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_highultra_ultra_sbw0",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "ultra",
+            "levels": {
+              "stallBurstWave": 0
+            },
+            "anchors": {}
+          }
+        },
+        {
+          "op": "svc.isCheatExemptEligible",
+          "expectId": "elig_highultra_ultra_sbw1",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "bucket": "ultra",
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {}
+          }
+        }
+      ],
+      "expect": {
+        "act_default_low": false,
+        "act_default_mid": false,
+        "act_default_high": true,
+        "act_default_ultra": false,
+        "act_default_null": false,
+        "act_default_empty": false,
+        "act_default_undef": false,
+        "act_empty_low": false,
+        "act_empty_mid": false,
+        "act_empty_high": false,
+        "act_empty_ultra": false,
+        "act_empty_null": false,
+        "act_empty_empty": false,
+        "act_empty_undef": false,
+        "act_high_ultra_low": false,
+        "act_high_ultra_mid": false,
+        "act_high_ultra_high": true,
+        "act_high_ultra_ultra": true,
+        "act_high_ultra_null": false,
+        "act_high_ultra_empty": false,
+        "act_high_ultra_undef": false,
+        "sbw_null_levels": false,
+        "sbw_undefined_levels": false,
+        "sbw_empty_levels": false,
+        "sbw_sbw0": false,
+        "sbw_sbw1_clean": true,
+        "sbw_sbw1_null_net": true,
+        "sbw_sbw1_net_neg": false,
+        "sbw_sbw1_net_zero": true,
+        "sbw_sbw1_wallet_neg": false,
+        "sbw_sbw1_both_neg": false,
+        "sbw_sbw1_net_string_neg": true,
+        "sbw_sbw1_net_nan": true,
+        "sbw_sbw1_anchors_null": true,
+        "sbw_sbw_null": false,
+        "sbw_sbw_2": false,
+        "denied_levels_null": null,
+        "denied_levels_empty": null,
+        "denied_wash_3": "wash_pair",
+        "denied_wash_2": null,
+        "denied_wash_null": null,
+        "denied_dump_no_abs_00499": "dump_no_absorption",
+        "denied_dump_no_abs_005": null,
+        "denied_dump_no_abs_qual0": null,
+        "denied_dump_no_abs_str": null,
+        "denied_dump_no_abs_absorb_null": null,
+        "denied_ratio_029": "dump_low_absorption",
+        "denied_ratio_030": null,
+        "denied_ratio_sellers7": null,
+        "denied_ratio_sell0": null,
+        "denied_ratio_abs004_first": "dump_no_absorption",
+        "denied_ratio_abs005_058": null,
+        "denied_ratio_nan": null,
+        "denied_burst_sell_sbw1_30_03": "burst_exit_sell_pressure",
+        "denied_burst_sell_sbw0_30_03": null,
+        "denied_burst_sell_sbw1_299": null,
+        "denied_burst_sell_sbw1_bnb0299": null,
+        "denied_burst_sell_sbw1_nan": null,
+        "denied_burst_sell_and_ratio_prior": "dump_low_absorption",
+        "denied_bundle_max7": "burst_bundled_wave",
+        "denied_bundle_max6": null,
+        "denied_bundle_adj7": "burst_bundled_wave",
+        "denied_bundle_max6_adj7": "burst_bundled_wave",
+        "denied_bundle_max6_adj6": null,
+        "denied_bundle_max7_sbw0": "burst_bundled_wave",
+        "denied_bundle_nan": null,
+        "denied_priority_wash_over_dump": "wash_pair",
+        "denied_priority_dump_over_ratio": "dump_no_absorption",
+        "denied_priority_ratio_over_burstsell": "dump_low_absorption",
+        "denied_priority_burstsell_over_bundle": "burst_exit_sell_pressure",
+        "denied_priority_all": "wash_pair",
+        "cbe_clean": true,
+        "cbe_wash3": false,
+        "cbe_net_neg": false,
+        "cbe_wallet_neg": false,
+        "cbe_sbw0": false,
+        "cbe_null": false,
+        "elig_default_low_sbw0": false,
+        "elig_default_low_sbw1": true,
+        "elig_default_mid_sbw0": false,
+        "elig_default_mid_sbw1": true,
+        "elig_default_high_sbw0": true,
+        "elig_default_high_sbw1": true,
+        "elig_default_ultra_sbw0": false,
+        "elig_default_ultra_sbw1": true,
+        "elig_default_ultra_sbw1_wash3": false,
+        "elig_default_mid_sbw1_net_neg": false,
+        "elig_default_high_sbw0_wash3": false,
+        "elig_default_null_bucket_sbw1": true,
+        "elig_empty_config_high_sbw0": false,
+        "elig_highultra_ultra_sbw0": false,
+        "elig_highultra_ultra_sbw1": true
+      }
+    },
+    {
+      "id": "svc_apply_activity_exempt_and_cd410",
+      "description": "_applyActivityExempt 全矩阵（豁免/denied 细分计数/浮点 0.3/0.1 边界/配置 [] 与 high+ultra/双臂同中）+ CD410 双路径（18 行 derived → 57 键 service 路径 healthy activity_high vs 完整 90 anchors 直调 exemptDenied sell_driven_activity）。",
+      "sourceTest": "test/_test_cheat_gate_engine.cjs H + spec §9.7/§13 #9",
+      "notes": "service 端到端 op jsOnly（Jev v1 stub 答案）；纯函数双路径 op 非 jsOnly，Rust 必测。",
+      "ops": [
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_high",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "ultra"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_ultra_sbw1",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "ultra"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstWaveNetBnb": 0
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_high_wash3",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {
+                "washPair": 3
+              },
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_high_sbw1",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_dump004",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {
+                "nearDumpQualBlocks": 1,
+                "nearDumpMinAbsorbBnb": 0.04
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_low_sbw1",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "low"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_mid_sbw1_net_neg",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "mid"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstWaveNetBnb": -0.1
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_sbw1_sellp",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstWaveSegSellPct": 30,
+                "burstWaveSegSellBnb": 0.3
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_mid_bundle7",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "mid"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstWaveBundleMaxWallets": 7
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_mid_bundle_adj7",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "mid"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstWaveBundleAdjPairSum": 7
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_mid_dumpratio",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "mid"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "nearDumpQualBlocks": 1,
+                "nearDumpWorstSellers": 8,
+                "nearDumpMinAbsorbBnb": 0.29,
+                "nearDumpWorstSellBnb": 1
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_seg_03_01_float",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {
+                "burstPreSegBnbPerMin": 0.001,
+                "burstPreSegTicksPerMin": 2,
+                "burstExitSegBuyBnb": 0.1,
+                "burstExitSegSellBnb": 0.3,
+                "burstExitSegSellPct": 75
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_seg_03001_01",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {
+                "burstPreSegBnbPerMin": 0.001,
+                "burstPreSegTicksPerMin": 2,
+                "burstExitSegBuyBnb": 0.1,
+                "burstExitSegSellBnb": 0.3001,
+                "burstExitSegSellPct": 75
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_low_no_exempt",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "low"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_no_anchors_key",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_pre_cold_buy0",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {
+                "burstPreSegBnbPerMin": 0.3,
+                "burstPreSegTicksPerMin": 5,
+                "burstExitSegBuyBnb": 0,
+                "burstExitSegSellBnb": 2.9
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_high_both_arms_sell_driven",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstPreSegBnbPerMin": 0.4,
+                "burstPreSegTicksPerMin": 5,
+                "burstExitSegBuyBnb": 0.1,
+                "burstExitSegSellBnb": 0.31
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_mid_sbw1_preseg_cold_seg3x",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "mid"
+              },
+              "levels": {
+                "stallBurstWave": 1
+              },
+              "anchors": {
+                "burstPreSegBnbPerMin": 0.1,
+                "burstPreSegTicksPerMin": 2,
+                "burstExitSegBuyBnb": 1,
+                "burstExitSegSellBnb": 3,
+                "burstExitSegSellPct": 75
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_high_config_empty",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": []
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_cheat_ultra_config_high_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "ultra"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_unhealthy_ultra_config_high_ultra",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high",
+                  "ultra"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "ultra"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_null_bucket",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": null
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_empty_bucket",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": ""
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_no_buckets_key",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "unhealthy",
+              "reasons": [],
+              "buckets": {
+                "$jsUndefined": true
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_healthy_grade_noop",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "healthy",
+              "reasons": [],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {},
+              "anchors": {}
+            }
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_null_res",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": null
+          }
+        },
+        {
+          "op": "svc.applyActivityExempt",
+          "expectId": "apply_preserve_full_shape",
+          "input": {
+            "config": {
+              "gate": {
+                "activityExemptLevels": [
+                  "high"
+                ]
+              }
+            },
+            "res": {
+              "status": "graded",
+              "grade": "cheat",
+              "reasons": [
+                {
+                  "level": "cheat",
+                  "code": "A_strong:wash_pair"
+                }
+              ],
+              "buckets": {
+                "activityLevel": "high"
+              },
+              "levels": {
+                "washPair": 1
+              },
+              "anchors": {
+                "burstWaveNetBnb": 0
+              }
+            }
+          }
+        },
+        {
+          "op": "svc.cd410DualPath",
+          "expectId": "cd410_dual_path_18rows",
+          "input": {}
+        },
+        {
+          "op": "svc.cd410ServiceEndToEndJsOnly",
+          "expectId": "cd410_service_end_to_end_jsOnly",
+          "input": {},
+          "jsOnly": true
+        }
+      ],
+      "expect": {
+        "apply_cheat_high": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {},
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "cheat"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_cheat_ultra": {
+          "res": {
+            "status": "graded",
+            "grade": "cheat",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "ultra"
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_cheat_ultra_sbw1": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "ultra"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": 0
+            },
+            "exempt": {
+              "code": "stall_burst",
+              "originalGrade": "cheat"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 1,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_cheat_high_wash3": {
+          "res": {
+            "status": "graded",
+            "grade": "cheat",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {
+              "washPair": 3
+            },
+            "anchors": {},
+            "exemptDenied": "wash_pair"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_cheat_high_sbw1": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {},
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "cheat"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 1,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_high": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {},
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_high_dump004": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpMinAbsorbBnb": 0.04
+            },
+            "exemptDenied": "dump_no_absorption"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 1,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_low_sbw1": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "low"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {},
+            "exempt": {
+              "code": "stall_burst",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 1,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_mid_sbw1_net_neg": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "mid"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": -0.1
+            }
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_high_sbw1_sellp": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveSegSellPct": 30,
+              "burstWaveSegSellBnb": 0.3
+            },
+            "exemptDenied": "burst_exit_sell_pressure"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 1,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_mid_bundle7": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "mid"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveBundleMaxWallets": 7
+            },
+            "exemptDenied": "burst_bundled_wave"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 1,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_mid_bundle_adj7": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "mid"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstWaveBundleAdjPairSum": 7
+            },
+            "exemptDenied": "burst_bundled_wave"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 1,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_mid_dumpratio": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "mid"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "nearDumpQualBlocks": 1,
+              "nearDumpWorstSellers": 8,
+              "nearDumpMinAbsorbBnb": 0.29,
+              "nearDumpWorstSellBnb": 1
+            },
+            "exemptDenied": "dump_low_absorption"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 1,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 1,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_high_seg_03_01_float": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {
+              "burstPreSegBnbPerMin": 0.001,
+              "burstPreSegTicksPerMin": 2,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.3,
+              "burstExitSegSellPct": 75
+            },
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_high_seg_03001_01": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {
+              "burstPreSegBnbPerMin": 0.001,
+              "burstPreSegTicksPerMin": 2,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.3001,
+              "burstExitSegSellPct": 75
+            },
+            "exemptDenied": "sell_driven_activity"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 1,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_low_no_exempt": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "low"
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_high_no_anchors_key": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_high_pre_cold_buy0": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {
+              "burstPreSegBnbPerMin": 0.3,
+              "burstPreSegTicksPerMin": 5,
+              "burstExitSegBuyBnb": 0,
+              "burstExitSegSellBnb": 2.9
+            },
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_unhealthy_high_both_arms_sell_driven": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstPreSegBnbPerMin": 0.4,
+              "burstPreSegTicksPerMin": 5,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.31
+            },
+            "exemptDenied": "sell_driven_activity"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 1,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_mid_sbw1_preseg_cold_seg3x": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "mid"
+            },
+            "levels": {
+              "stallBurstWave": 1
+            },
+            "anchors": {
+              "burstPreSegBnbPerMin": 0.1,
+              "burstPreSegTicksPerMin": 2,
+              "burstExitSegBuyBnb": 1,
+              "burstExitSegSellBnb": 3,
+              "burstExitSegSellPct": 75
+            },
+            "exempt": {
+              "code": "stall_burst",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 1,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_cheat_high_config_empty": {
+          "res": {
+            "status": "graded",
+            "grade": "cheat",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_cheat_ultra_config_high_ultra": {
+          "res": {
+            "status": "graded",
+            "grade": "cheat",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "ultra"
+            },
+            "levels": {},
+            "anchors": {},
+            "exemptDenied": "ultra_cheat"
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 1,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_unhealthy_ultra_config_high_ultra": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "ultra"
+            },
+            "levels": {},
+            "anchors": {},
+            "exempt": {
+              "code": "activity_ultra",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "apply_null_bucket": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": null
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_empty_bucket": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": ""
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_no_buckets_key": {
+          "res": {
+            "status": "graded",
+            "grade": "unhealthy",
+            "reasons": [],
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_healthy_grade_noop": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {},
+            "anchors": {}
+          },
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_null_res": {
+          "res": null,
+          "stats": {
+            "activityExemptions": 0,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 0
+        },
+        "apply_preserve_full_shape": {
+          "res": {
+            "status": "graded",
+            "grade": "healthy",
+            "reasons": [
+              {
+                "level": "cheat",
+                "code": "A_strong:wash_pair"
+              }
+            ],
+            "buckets": {
+              "activityLevel": "high"
+            },
+            "levels": {
+              "washPair": 1
+            },
+            "anchors": {
+              "burstWaveNetBnb": 0
+            },
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "cheat"
+            }
+          },
+          "stats": {
+            "activityExemptions": 1,
+            "stallBurstExemptions": 0,
+            "exemptDenied": 0,
+            "dumpAbsorbDenied": 0,
+            "dumpRatioDenied": 0,
+            "burstSellDenied": 0,
+            "sellDrivenDenied": 0,
+            "burstBundleDenied": 0,
+            "ultraCheatDenied": 0,
+            "activityCheatDenied": 0
+          },
+          "granted": 1
+        },
+        "cd410_dual_path_18rows": {
+          "derivedPick": {
+            "buyN": 17,
+            "sellN": 1,
+            "routerEntryBuyPct": 0,
+            "burstPreSegTicksPerMin": 1,
+            "burstPreSegBnbPerMin": 0.03,
+            "burstExitSegBuyBnb": 0.1,
+            "burstExitSegSellBnb": 0.4,
+            "burstExitSegSellPct": 80,
+            "burstLastGapSec": 61,
+            "activityLevel": "low",
+            "athVsLaunchPct": 0
+          },
+          "obs90HasPreSeg": {
+            "burstPreSegBnbPerMin": true,
+            "burstPreSegTicksPerMin": true
+          },
+          "lv57HasPreSeg": {
+            "burstPreSegBnbPerMin": false,
+            "burstPreSegTicksPerMin": false
+          },
+          "service57": {
+            "status": "analyzed",
+            "grade": "healthy",
+            "reasons": [
+              {
+                "level": "unhealthy",
+                "code": "N_no_retail_entry0.0"
+              }
+            ],
+            "buckets": {
+              "equalAmountSplit": "none",
+              "coordinatedSellBack": "none",
+              "sellDispersion": "none",
+              "stallBurstWave": "none",
+              "amountTiering": "none",
+              "sameBlockBuyWave": "none",
+              "insiderSupplySell": "none",
+              "slowGrindPump": "none",
+              "washPair": "none",
+              "activityLevel": "high"
+            },
+            "levels": {
+              "equalAmountSplit": 0,
+              "coordinatedSellBack": 0,
+              "sellDispersion": 0,
+              "stallBurstWave": 0,
+              "amountTiering": 0,
+              "sameBlockBuyWave": 0,
+              "insiderSupplySell": 0,
+              "slowGrindPump": 0,
+              "washPair": 0,
+              "activityLevel": 1
+            },
+            "anchors": {
+              "sameBlockHoldPct": null,
+              "equalBandHoldPct": null,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": null,
+              "washPairCount": null,
+              "washPairSellPct": null,
+              "washPairBuyPct": null,
+              "top1HoldSupplyPct": null,
+              "top1HoldCircPct": null,
+              "top2HoldSupplyPct": null,
+              "top1Top2HoldSupplyPct": null,
+              "top1Top2FirstBuyGapSec": null,
+              "clusterHoldSupplyPct": null,
+              "t1PlusClusterSupplyPct": null,
+              "burstMaxGapSec": null,
+              "burstWaveBuyBnb": null,
+              "burstWaveWallets": null,
+              "burstWaveStartVsLaunchPct": null,
+              "burstExitVsLaunchPct": null,
+              "burstWaveWalletNetBnb": null,
+              "burstWaveNetBnb": null,
+              "nearDumpQualBlocks": null,
+              "nearDumpMinAbsorbBnb": null,
+              "nearDumpWorstSellers": null,
+              "nearDumpWorstSellBnb": null,
+              "nearDumpWorstSecToAnchor": null,
+              "nearDumpWorstSameBlkBuyBnb": null,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.4,
+              "burstExitSegSellPct": 80,
+              "burstWaveSegBuyBnb": null,
+              "burstWaveSegSellBnb": null,
+              "burstWaveSegSellPct": null,
+              "burstWaveBundleMaxWallets": null,
+              "burstWaveBundleAdjPairSum": null,
+              "noBuySellPct": null,
+              "noBuySellVolumePct": null,
+              "insiderSellPct": null,
+              "insiderSellBuyPct": null,
+              "insiderSellWallets": null,
+              "noBuySellWalletsExCreator": null,
+              "noBuySellVolumePctExCreator": null,
+              "spikeBuyPctInBurst": null,
+              "spikeHoldPctAll": null,
+              "anchorBuySellRatio": null,
+              "exactEqualBlockBuyPct": null,
+              "exactEqualBlockClusterCount": null,
+              "exactEqualBlockMaxWallets": null,
+              "pulseBlockCount": null,
+              "pulseBlockBuyPct": null,
+              "pulseMaxGapBlocks": null,
+              "maxBlockBuyCount": null,
+              "maxBlockBuyPct": null,
+              "maxBlockPreGapSec": null,
+              "sameAmountWalletPct": null,
+              "creatorPeakHoldSupplyPct": null
+            },
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "full90": {
+            "status": "analyzed",
+            "grade": "unhealthy",
+            "reasons": [
+              {
+                "level": "unhealthy",
+                "code": "N_no_retail_entry0.0"
+              }
+            ],
+            "buckets": {
+              "equalAmountSplit": "none",
+              "coordinatedSellBack": "none",
+              "sellDispersion": "none",
+              "stallBurstWave": "none",
+              "amountTiering": "none",
+              "sameBlockBuyWave": "none",
+              "insiderSupplySell": "none",
+              "slowGrindPump": "none",
+              "washPair": "none",
+              "activityLevel": "high"
+            },
+            "levels": {
+              "equalAmountSplit": 0,
+              "coordinatedSellBack": 0,
+              "sellDispersion": 0,
+              "stallBurstWave": 0,
+              "amountTiering": 0,
+              "sameBlockBuyWave": 0,
+              "insiderSupplySell": 0,
+              "slowGrindPump": 0,
+              "washPair": 0,
+              "activityLevel": 1
+            },
+            "anchors": {
+              "sameBlockHoldPct": null,
+              "equalBandHoldPct": null,
+              "bundleBuyPct": null,
+              "washPairCount": null,
+              "washPairSellPct": null,
+              "washPairBuyPct": null,
+              "pumpDumpPumps": null,
+              "pumpDumpDumps": null,
+              "top1HoldSupplyPct": null,
+              "top1HoldCircPct": null,
+              "top2HoldSupplyPct": null,
+              "top1Top2HoldSupplyPct": null,
+              "top1Top2FirstBuyGapSec": null,
+              "posHolderCount": null,
+              "top1Top2HoldCircPct": null,
+              "top3HoldCircPct": null,
+              "clusterHoldSupplyPct": null,
+              "t1PlusClusterSupplyPct": null,
+              "burstMaxGapSec": null,
+              "burstWaveBuyBnb": null,
+              "burstWaveWallets": null,
+              "burstWaveStartVsLaunchPct": null,
+              "burstExitVsLaunchPct": null,
+              "burstLastGapSec": null,
+              "burstExitWaveFromDt": null,
+              "burstExitWaveEndDt": null,
+              "burstExitWaveBuyBnb": null,
+              "burstExitWaveWallets": null,
+              "burstSecSinceWaveEnd": null,
+              "burstWaveWalletNetBnb": null,
+              "burstWaveSellBackPct": null,
+              "burstWaveNetBnb": null,
+              "burstWaveWalletAvgBnb": null,
+              "burstWaveWalletMedianBnb": null,
+              "noBuySellPct": null,
+              "noBuySellVolumePct": null,
+              "insiderSellPct": null,
+              "insiderSellBuyPct": null,
+              "insiderSellWallets": null,
+              "noBuySellWalletsExCreator": null,
+              "noBuySellVolumePctExCreator": null,
+              "maxBlockBuyCount": null,
+              "maxBlockBuyPct": null,
+              "maxBlockPreGapSec": null,
+              "sameAmountWalletPct": null,
+              "creatorPeakHoldSupplyPct": null,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": null,
+              "clusterRoundTripPct": null,
+              "clusterRoundTripSellPct": null,
+              "clusterRoundTripBlocks": null,
+              "spikeBuyPctInBurst": null,
+              "spikeHoldPctAll": null,
+              "anchorBuySellRatio": null,
+              "exactEqualBlockBuyPct": null,
+              "exactEqualBlockClusterCount": null,
+              "exactEqualBlockMaxWallets": null,
+              "pulseBlockCount": null,
+              "pulseBlockBuyPct": null,
+              "pulseMaxGapBlocks": null,
+              "routerEntryBuyPct": null,
+              "pumpStablePoints": null,
+              "pumpStableSpanSec": null,
+              "pumpStableR2": null,
+              "pumpStableSlopePctPerMin": null,
+              "pumpRisePerBuyBnb": null,
+              "pumpSellTickCountPct": null,
+              "postStallSpanSec": null,
+              "postStallBuyBnb": null,
+              "postStallBuyerCount": null,
+              "postStallFreshBuyerPct": null,
+              "postStallEqualClusterPct": null,
+              "postStallMaxBlockBuyPct": null,
+              "nearDumpQualBlocks": null,
+              "nearDumpMinAbsorbBnb": null,
+              "nearDumpWorstSellers": null,
+              "nearDumpWorstSellBnb": null,
+              "nearDumpWorstSecToAnchor": null,
+              "nearDumpWorstSameBlkBuyBnb": null,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.4,
+              "burstExitSegSellPct": 80,
+              "burstWaveSegBuyBnb": null,
+              "burstWaveSegSellBnb": null,
+              "burstWaveSegSellPct": null,
+              "burstPreSegBnbPerMin": 0.03,
+              "burstPreSegTicksPerMin": 1,
+              "burstWaveBundleMaxWallets": null,
+              "burstWaveBundleAdjPairSum": null
+            },
+            "exemptDenied": "sell_driven_activity"
+          }
+        },
+        "cd410_service_end_to_end_jsOnly": {
+          "result": {
+            "status": "analyzed",
+            "grade": "healthy",
+            "reasons": [
+              {
+                "level": "unhealthy",
+                "code": "N_no_retail_entry0.0"
+              }
+            ],
+            "unhealthyGrades": 1,
+            "levels": {
+              "equalAmountSplit": 0,
+              "coordinatedSellBack": 0,
+              "sellDispersion": 0,
+              "stallBurstWave": 0,
+              "amountTiering": 0,
+              "sameBlockBuyWave": 0,
+              "insiderSupplySell": 0,
+              "slowGrindPump": 0,
+              "washPair": 0,
+              "activityLevel": 2
+            },
+            "buckets": {
+              "equalAmountSplit": "none",
+              "coordinatedSellBack": "none",
+              "sellDispersion": "none",
+              "stallBurstWave": "none",
+              "amountTiering": "none",
+              "sameBlockBuyWave": "none",
+              "insiderSupplySell": "none",
+              "slowGrindPump": "none",
+              "washPair": "none",
+              "activityLevel": "high"
+            },
+            "anchors": {
+              "sameBlockHoldPct": null,
+              "equalBandHoldPct": 53.57142857142855,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": 88.23529411764706,
+              "buyerWalletCount": 17,
+              "washPairCount": null,
+              "washPairSellPct": null,
+              "washPairBuyPct": null,
+              "top1HoldSupplyPct": 0.1,
+              "top1HoldCircPct": 5.88235294117647,
+              "top2HoldSupplyPct": 0.1,
+              "top1Top2HoldSupplyPct": 0.2,
+              "top1Top2FirstBuyGapSec": 61,
+              "clusterHoldSupplyPct": 1.5,
+              "t1PlusClusterSupplyPct": 1.6,
+              "burstMaxGapSec": 100,
+              "burstWaveBuyBnb": 0.15,
+              "burstWaveWallets": 15,
+              "burstWaveStartVsLaunchPct": 0,
+              "burstExitVsLaunchPct": 0,
+              "burstWaveWalletNetBnb": 0.1,
+              "burstWaveNetBnb": -0.3,
+              "nearDumpQualBlocks": null,
+              "nearDumpMinAbsorbBnb": null,
+              "nearDumpWorstSellers": null,
+              "nearDumpWorstSellBnb": null,
+              "nearDumpWorstSecToAnchor": null,
+              "nearDumpWorstSameBlkBuyBnb": null,
+              "burstExitSegBuyBnb": 0.1,
+              "burstExitSegSellBnb": 0.4,
+              "burstExitSegSellPct": 80,
+              "burstWaveSegBuyBnb": 0.1,
+              "burstWaveSegSellBnb": 0.4,
+              "burstWaveSegSellPct": 80,
+              "burstWaveBundleMaxWallets": 1,
+              "burstWaveBundleAdjPairSum": 0,
+              "noBuySellPct": 100,
+              "noBuySellVolumePct": 58.8,
+              "insiderSellPct": 100,
+              "insiderSellBuyPct": 142.9,
+              "insiderSellWallets": 1,
+              "noBuySellWalletsExCreator": 1,
+              "noBuySellVolumePctExCreator": 58.8,
+              "spikeBuyPctInBurst": 76.9,
+              "spikeHoldPctAll": 35.7,
+              "anchorBuySellRatio": 0.7,
+              "exactEqualBlockBuyPct": null,
+              "exactEqualBlockClusterCount": 0,
+              "exactEqualBlockMaxWallets": 0,
+              "pulseBlockCount": null,
+              "pulseBlockBuyPct": null,
+              "pulseMaxGapBlocks": null,
+              "maxBlockBuyCount": 1,
+              "maxBlockBuyPct": 35.7,
+              "maxBlockPreGapSec": 61,
+              "sameAmountWalletPct": 88.2,
+              "creatorPeakHoldSupplyPct": null
+            },
+            "codeLevels": {
+              "washPair": {
+                "level": null,
+                "bucket": null,
+                "branch": "unrated",
+                "trace": {
+                  "washPairCount": null,
+                  "washPairSellPct": null,
+                  "washPairBuyPct": null
+                }
+              },
+              "insiderSupplySell": {
+                "level": 2,
+                "bucket": "moderate",
+                "branch": "evident",
+                "trace": {
+                  "insiderSellPct": 100,
+                  "insiderSellBuyPct": 142.9,
+                  "insiderSellWallets": 1,
+                  "noBuySellWalletsExCreator": 1,
+                  "noBuySellVolumePctExCreator": 58.8
+                }
+              }
+            },
+            "strongbackerLike": 0,
+            "exempt": {
+              "code": "activity_high",
+              "originalGrade": "unhealthy"
+            }
+          },
+          "anchorsHasPreSeg": {
+            "burstPreSegBnbPerMin": false,
+            "burstPreSegTicksPerMin": false
+          },
+          "statsPick": {
+            "analyzed": 1,
+            "activityExemptions": 1,
+            "sellDrivenDenied": 0,
+            "errors": 0
+          },
+          "asks": 1,
+          "inserts": 1,
+          "waits": []
+        }
+      }
+    }
+  ]
+}
