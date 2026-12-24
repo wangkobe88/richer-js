@@ -1,0 +1,513 @@
+{
+  "schema": "web-case/v1",
+  "id": "w1-health-api",
+  "slice": "w1",
+  "description": "W1 core routes: / redirect, /health (injected clock), /api, /api/supabase-config env omission matrix",
+  "cases": [
+    {
+      "id": "w1-root-redirect",
+      "request": {
+        "method": "GET",
+        "path": "/",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 302,
+        "headers_subset": {
+          "vary": "Origin, Accept",
+          "access-control-allow-credentials": "true",
+          "location": "/experiments",
+          "content-type": "text/plain; charset=utf-8",
+          "content-length": "34"
+        },
+        "raw_body": "Found. Redirecting to /experiments",
+        "body_sha256": "d5f2e7c596805d4c984eba9970dc849eab540ebb6c34d7a73ae73f61aba23ab6",
+        "body_length": 34,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-root-redirect-html",
+      "request": {
+        "method": "GET",
+        "path": "/",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 302,
+        "headers_subset": {
+          "vary": "Origin, Accept",
+          "access-control-allow-credentials": "true",
+          "location": "/experiments",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "41"
+        },
+        "raw_body": "<p>Found. Redirecting to /experiments</p>",
+        "body_sha256": "869b7484ba15c152aa4e179be707c10505685c135d6b105e12222ebda732aae9",
+        "body_length": 41,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-root-redirect-json-empty",
+      "request": {
+        "method": "GET",
+        "path": "/",
+        "headers": {
+          "accept": "application/json"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 302,
+        "headers_subset": {
+          "vary": "Origin, Accept",
+          "access-control-allow-credentials": "true",
+          "location": "/experiments",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-health-200",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-health-200-second-clock",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1700000000123
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2023-11-14T22:13:20.123Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2023-11-14T22:13:20.123Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "1e4fdba70a163fdac98ff23b5e8b12e27964a341d04c8f0cf4bac664b6427b26",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-api-index",
+      "request": {
+        "method": "GET",
+        "path": "/api",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "793"
+        },
+        "json": {
+          "name": "Richer-js Web API",
+          "description": "Fourmeme 交易实验系统",
+          "endpoints": {
+            "experiments": {
+              "GET /api/experiments": "获取实验列表",
+              "GET /api/experiment/:id": "获取实验详情",
+              "POST /api/experiments": "创建新实验",
+              "PUT /api/experiment/:id": "更新实验信息",
+              "PUT /api/experiment/:id/status": "更新实验状态",
+              "DELETE /api/experiment/:id": "删除实验"
+            },
+            "data": {
+              "GET /api/experiment/:id/signals": "获取交易信号",
+              "GET /api/experiment/:id/narrative-rounds": "获取叙事分析轮次（C84）",
+              "GET /api/experiment/:id/trades": "获取交易记录",
+              "GET /api/experiment/:id/metrics": "获取运行时指标",
+              "GET /api/experiment/:id/stats": "获取实验统计"
+            },
+            "stats": {
+              "GET /api/stats": "获取系统统计",
+              "DELETE /api/experiments/clear-all": "清空所有数据"
+            }
+          }
+        },
+        "raw_body": "{\"name\":\"Richer-js Web API\",\"description\":\"Fourmeme 交易实验系统\",\"endpoints\":{\"experiments\":{\"GET /api/experiments\":\"获取实验列表\",\"GET /api/experiment/:id\":\"获取实验详情\",\"POST /api/experiments\":\"创建新实验\",\"PUT /api/experiment/:id\":\"更新实验信息\",\"PUT /api/experiment/:id/status\":\"更新实验状态\",\"DELETE /api/experiment/:id\":\"删除实验\"},\"data\":{\"GET /api/experiment/:id/signals\":\"获取交易信号\",\"GET /api/experiment/:id/narrative-rounds\":\"获取叙事分析轮次（C84）\",\"GET /api/experiment/:id/trades\":\"获取交易记录\",\"GET /api/experiment/:id/metrics\":\"获取运行时指标\",\"GET /api/experiment/:id/stats\":\"获取实验统计\"},\"stats\":{\"GET /api/stats\":\"获取系统统计\",\"DELETE /api/experiments/clear-all\":\"清空所有数据\"}}}",
+        "body_sha256": "e355addd342bdb0d0c6716345caebd9ed5bdf4c4cc30884f1dd2bea687566732",
+        "body_length": 793,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-api-index-trailing-slash",
+      "request": {
+        "method": "GET",
+        "path": "/api/",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "793"
+        },
+        "json": {
+          "name": "Richer-js Web API",
+          "description": "Fourmeme 交易实验系统",
+          "endpoints": {
+            "experiments": {
+              "GET /api/experiments": "获取实验列表",
+              "GET /api/experiment/:id": "获取实验详情",
+              "POST /api/experiments": "创建新实验",
+              "PUT /api/experiment/:id": "更新实验信息",
+              "PUT /api/experiment/:id/status": "更新实验状态",
+              "DELETE /api/experiment/:id": "删除实验"
+            },
+            "data": {
+              "GET /api/experiment/:id/signals": "获取交易信号",
+              "GET /api/experiment/:id/narrative-rounds": "获取叙事分析轮次（C84）",
+              "GET /api/experiment/:id/trades": "获取交易记录",
+              "GET /api/experiment/:id/metrics": "获取运行时指标",
+              "GET /api/experiment/:id/stats": "获取实验统计"
+            },
+            "stats": {
+              "GET /api/stats": "获取系统统计",
+              "DELETE /api/experiments/clear-all": "清空所有数据"
+            }
+          }
+        },
+        "raw_body": "{\"name\":\"Richer-js Web API\",\"description\":\"Fourmeme 交易实验系统\",\"endpoints\":{\"experiments\":{\"GET /api/experiments\":\"获取实验列表\",\"GET /api/experiment/:id\":\"获取实验详情\",\"POST /api/experiments\":\"创建新实验\",\"PUT /api/experiment/:id\":\"更新实验信息\",\"PUT /api/experiment/:id/status\":\"更新实验状态\",\"DELETE /api/experiment/:id\":\"删除实验\"},\"data\":{\"GET /api/experiment/:id/signals\":\"获取交易信号\",\"GET /api/experiment/:id/narrative-rounds\":\"获取叙事分析轮次（C84）\",\"GET /api/experiment/:id/trades\":\"获取交易记录\",\"GET /api/experiment/:id/metrics\":\"获取运行时指标\",\"GET /api/experiment/:id/stats\":\"获取实验统计\"},\"stats\":{\"GET /api/stats\":\"获取系统统计\",\"DELETE /api/experiments/clear-all\":\"清空所有数据\"}}}",
+        "body_sha256": "e355addd342bdb0d0c6716345caebd9ed5bdf4c4cc30884f1dd2bea687566732",
+        "body_length": 793,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-supabase-config-present",
+      "request": {
+        "method": "GET",
+        "path": "/api/supabase-config",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "65"
+        },
+        "json": {
+          "supabaseUrl": "http://127.0.0.1:9",
+          "supabaseAnonKey": "anon-key"
+        },
+        "raw_body": "{\"supabaseUrl\":\"http://127.0.0.1:9\",\"supabaseAnonKey\":\"anon-key\"}",
+        "body_sha256": "1b61e3df79f66ad0f47547e88bd653ace95402d7ae737f1ba9f0d1bfaac2b1d7",
+        "body_length": 65,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-supabase-config-missing-env",
+      "request": {
+        "method": "GET",
+        "path": "/api/supabase-config",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": null,
+        "SUPABASE_ANON_KEY": null,
+        "SUPABASE_SERVICE_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2"
+        },
+        "json": {},
+        "json_absent_keys": [
+          "supabaseUrl",
+          "supabaseAnonKey"
+        ],
+        "raw_body": "{}",
+        "body_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-supabase-config-url-only",
+      "request": {
+        "method": "GET",
+        "path": "/api/supabase-config",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": null,
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "supabaseUrl": "http://127.0.0.1:9"
+        },
+        "json_absent_keys": [
+          "supabaseAnonKey"
+        ],
+        "raw_body": "{\"supabaseUrl\":\"http://127.0.0.1:9\"}",
+        "body_sha256": "d2940121d6b1692499e553c264f30847b368829840d9b6a8e63f1a2e7c00033f",
+        "body_length": 36,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-supabase-config-anon-only",
+      "request": {
+        "method": "GET",
+        "path": "/api/supabase-config",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": null,
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "30"
+        },
+        "json": {
+          "supabaseAnonKey": "anon-key"
+        },
+        "json_absent_keys": [
+          "supabaseUrl"
+        ],
+        "raw_body": "{\"supabaseAnonKey\":\"anon-key\"}",
+        "body_sha256": "b0a51606ef2f90eed5dda2da2857bda868f7ebb80a282af197c0ac47317abd34",
+        "body_length": 30,
+        "db_calls": []
+      }
+    }
+  ]
+}

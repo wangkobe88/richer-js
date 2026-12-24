@@ -1,0 +1,239 @@
+//! Web application state, injection traits and the pure request pipeline:
+//! CORS → json/urlencoded → cookie parse → optional token auth → `/static` →
+//! request log → routes → 404 → error middleware (spec §3.1).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde_json::Value;
+
+use crate::auth::{self, AuthDecision};
+use crate::body::{self, DEFAULT_BODY_LIMIT_BYTES};
+use crate::config::WebEnv;
+use crate::cors;
+use crate::db::WebDb;
+use crate::error::{error_json_bytes, not_found_response};
+use crate::fs::{WebFs, WebRoots};
+use crate::http::{Request, Response};
+use crate::logger::Log;
+use crate::pages;
+use crate::static_files::{self, StaticOutcome};
+use crate::time_fmt::{iso_now, TimeError, WebClock};
+use crate::w1::{self, CoreRoute};
+
+/// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
+#[derive(Clone)]
+pub struct WebAppState {
+    pub clock: Arc<dyn WebClock>,
+    pub env: WebEnv,
+    pub db: Arc<dyn WebDb>,
+    pub fs: Arc<dyn WebFs>,
+    pub logger: Arc<dyn Log>,
+    pub roots: WebRoots,
+    pub body_limit_bytes: usize,
+    pub default_config: Value,
+}
+
+impl WebAppState {
+    pub fn new(
+        clock: Arc<dyn WebClock>,
+        env: WebEnv,
+        db: Arc<dyn WebDb>,
+        fs: Arc<dyn WebFs>,
+        logger: Arc<dyn Log>,
+        roots: WebRoots,
+    ) -> Self {
+        Self {
+            clock,
+            env,
+            db,
+            fs,
+            logger,
+            roots,
+            body_limit_bytes: DEFAULT_BODY_LIMIT_BYTES,
+            default_config: Value::Null,
+        }
+    }
+
+    pub fn with_body_limit(mut self, limit_bytes: usize) -> Self {
+        self.body_limit_bytes = limit_bytes;
+        self
+    }
+
+    pub fn with_default_config(mut self, config: Value) -> Self {
+        self.default_config = config;
+        self
+    }
+
+    pub fn repo_root(&self) -> &PathBuf {
+        &self.roots.repo_root
+    }
+}
+
+pub struct WebApp {
+    state: WebAppState,
+    allowed_origins: Vec<String>,
+    api_token: Option<String>,
+}
+
+impl WebApp {
+    pub fn new(state: WebAppState) -> Self {
+        let allowed_origins = state.env.allowed_origins();
+        let api_token = state.env.api_token().map(str::to_string);
+        Self {
+            state,
+            allowed_origins,
+            api_token,
+        }
+    }
+
+    pub fn state(&self) -> &WebAppState {
+        &self.state
+    }
+
+    pub fn body_limit_bytes(&self) -> usize {
+        self.state.body_limit_bytes
+    }
+
+    pub fn allowed_origins(&self) -> &[String] {
+        &self.allowed_origins
+    }
+
+    pub fn api_token(&self) -> Option<&str> {
+        self.api_token.as_deref()
+    }
+
+    /// Pure request handling pipeline (no sockets; used by fixture parity tests
+    /// and by the std TCP adapter).
+    pub fn handle(&self, mut req: Request) -> Response {
+        // 1. CORS preflight short-circuits everything (before body/auth/logger).
+        if req.method_is("OPTIONS") {
+            return cors::preflight(&req, &self.allowed_origins);
+        }
+
+        // 2-4. JSON / urlencoded body parsing (runs before auth, like Express).
+        if let Err(err) = body::parse_request_body(&mut req, self.state.body_limit_bytes) {
+            let resp = self.error_response(&err.message);
+            return self.finish(&req, resp);
+        }
+
+        // 5. Optional API_TOKEN auth.
+        let mut set_cookie: Option<String> = None;
+        if let Some(token) = &self.api_token {
+            match auth::check(&req, token, self.state.clock.as_ref()) {
+                Ok(AuthDecision::Allow { set_cookie: cookie }) => {
+                    set_cookie = cookie;
+                }
+                Ok(AuthDecision::Deny(resp)) => {
+                    return self.finish(&req, resp);
+                }
+                Err(_) => {
+                    let resp = self.error_response(TimeError.message());
+                    return self.finish(&req, resp);
+                }
+            }
+        }
+
+        // 6. Static resources (hit bypasses request logging).
+        match static_files::handle(&req, &self.state.roots, self.state.fs.as_ref()) {
+            StaticOutcome::Handled(mut resp) => {
+                self.attach_cookie(&mut resp, &set_cookie);
+                return self.finish(&req, resp);
+            }
+            StaticOutcome::Error(message) => {
+                let mut resp = self.error_response(&message);
+                self.attach_cookie(&mut resp, &set_cookie);
+                return self.finish(&req, resp);
+            }
+            StaticOutcome::NotHandled => {}
+        }
+
+        // 7. Request log (`ISO METHOD path`).
+        let iso = match iso_now(self.state.clock.as_ref()) {
+            Ok(value) => value,
+            Err(_) => {
+                let resp = self.error_response(TimeError.message());
+                return self.finish(&req, resp);
+            }
+        };
+        self.state.logger.info(
+            "WebServer",
+            &format!("{} {} {}", iso, req.method.to_ascii_uppercase(), req.path()),
+        );
+
+        // 8. Routes → 404 fallback.
+        let mut resp = self.dispatch(&req);
+        if let Some(cookie) = &set_cookie {
+            resp.add_header("Set-Cookie", cookie);
+        }
+        self.finish(&req, resp)
+    }
+
+    fn dispatch(&self, req: &Request) -> Response {
+        if let Some(core) = w1::match_core(req) {
+            return match core {
+                CoreRoute::Root => w1::root_response(req),
+                CoreRoute::Health => match w1::health_response(self.state.clock.as_ref()) {
+                    Ok(resp) => resp,
+                    Err(_) => self.error_response(TimeError.message()),
+                },
+                CoreRoute::ApiIndex => w1::api_index_response(),
+                CoreRoute::SupabaseConfig => w1::supabase_config_response(&self.state.env),
+            };
+        }
+        if let Some(page) = pages::match_page(req) {
+            return match self.serve_page(page) {
+                Ok(resp) => resp,
+                Err(message) => self.error_response(&message),
+            };
+        }
+        not_found_response()
+    }
+
+    fn serve_page(&self, page: &pages::PageRoute) -> Result<Response, String> {
+        let path = self.state.roots.template_root.join(page.template);
+        match self.state.fs.read(&path) {
+            Ok(bytes) => {
+                let mut resp = Response::text(200, "text/html; charset=utf-8", bytes);
+                resp.set_header("Cache-Control", "public, max-age=0");
+                resp.set_header("Accept-Ranges", "bytes");
+                Ok(resp)
+            }
+            Err(crate::fs::FsError::NotFound) => Err(format!(
+                "ENOENT: no such file or directory, stat '{}'",
+                path.display()
+            )),
+            Err(crate::fs::FsError::Io(message)) => Err(message),
+        }
+    }
+
+    fn error_response(&self, message: &str) -> Response {
+        self.state
+            .logger
+            .error("WebServer", &format!("服务器错误: {message}"));
+        let mut resp = Response::new(500, error_json_bytes(message));
+        resp.set_header("Content-Type", "application/json; charset=utf-8");
+        resp
+    }
+
+    fn attach_cookie(&self, resp: &mut Response, cookie: &Option<String>) {
+        if let Some(value) = cookie {
+            resp.add_header("Set-Cookie", value);
+        }
+    }
+
+    /// Finalize: Content-Length, CORS headers, HEAD body suppression.
+    fn finish(&self, req: &Request, mut resp: Response) -> Response {
+        if resp.status == 304 {
+            // 304 responses in send/fresh carry no Content-Length.
+        } else {
+            let length = resp.body.len().to_string();
+            resp.set_header("Content-Length", &length);
+        }
+        if req.method_is("HEAD") && !resp.body.is_empty() {
+            resp.body.clear();
+        }
+        cors::apply_actual(req, &self.allowed_origins, &mut resp);
+        resp
+    }
+}

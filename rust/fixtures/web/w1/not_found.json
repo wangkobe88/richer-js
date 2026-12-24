@@ -1,0 +1,543 @@
+{
+  "schema": "web-case/v1",
+  "id": "w1-not-found",
+  "slice": "w1",
+  "description": "W1 404 fallback, method mismatch, D route (DIV-M6-004), U/X unrecorded 404 contract (DIV-M6-002)",
+  "cases": [
+    {
+      "id": "w1-not-found-unknown-path",
+      "request": {
+        "method": "GET",
+        "path": "/nope",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-not-found-unknown-api",
+      "request": {
+        "method": "GET",
+        "path": "/api/unknown",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-not-found-wrong-method",
+      "request": {
+        "method": "POST",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-not-found-double-slash",
+      "request": {
+        "method": "GET",
+        "path": "/health//",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-not-found-narrative-api",
+      "request": {
+        "method": "GET",
+        "path": "/api/narrative/nonexistent",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-div-d-route-metrics",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/abc/metrics",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "status": 500,
+        "content_type": "application/json; charset=utf-8",
+        "body_text": "{\"success\":false,\"error\":\"this.dataService.getRuntimeMetrics is not a function\"}",
+        "body_sha256": "882cabfec8822d7390ee408d6d4432db433aab4d20e28bac178cfef4662148e9"
+      },
+      "divergence": "DIV-M6-004"
+    },
+    {
+      "id": "w1-div-u-backfill-material-id",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/abc/backfill-material-id",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    },
+    {
+      "id": "w1-div-u-narrative-rounds",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/abc/narrative-rounds",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    },
+    {
+      "id": "w1-div-u-narrative-get",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/abc/narrative",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    },
+    {
+      "id": "w1-div-u-narrative-post",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/abc/narrative",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    },
+    {
+      "id": "w1-div-u-token-twitter",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/abc/tokens/0xabc/twitter",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    },
+    {
+      "id": "w1-div-x-narrative-list",
+      "request": {
+        "method": "GET",
+        "path": "/api/narrative/list",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      },
+      "js_baseline": {
+        "not_recorded": "baseline handler accesses DB/external service; Rust contract per Gate 0 DIV-M6-002"
+      },
+      "divergence": "DIV-M6-002"
+    }
+  ]
+}

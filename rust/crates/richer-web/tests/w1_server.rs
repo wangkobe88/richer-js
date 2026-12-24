@@ -1,0 +1,334 @@
+//! Local loopback TCP adapter tests for `richer_web::server::Server` (no
+//! external network; ephemeral 127.0.0.1 port).
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use richer_core::time::FixedClock;
+use richer_web::app::{WebApp, WebAppState};
+use richer_web::config::WebEnv;
+use richer_web::db::FakeDb;
+use richer_web::fs::{RealFs, WebRoots};
+use richer_web::logger::MemoryLogger;
+use richer_web::server::Server;
+use richer_web::time_fmt::WebClock;
+
+const FIXED_MS: i64 = 1_798_156_800_000;
+
+struct TestServer {
+    addr: std::net::SocketAddr,
+    stop: Arc<AtomicBool>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl TestServer {
+    fn start(env: WebEnv, limit: Option<usize>) -> Self {
+        let clock: Arc<dyn WebClock> = Arc::new(FixedClock::from_i64(FIXED_MS));
+        let logger = Arc::new(MemoryLogger::new());
+        let mut state = WebAppState::new(
+            clock,
+            env,
+            Arc::new(FakeDb::new()),
+            Arc::new(RealFs),
+            logger,
+            WebRoots::default_repo_root(),
+        );
+        if let Some(l) = limit {
+            state = state.with_body_limit(l);
+        }
+        let app = Arc::new(WebApp::new(state));
+        let server = Server::bind("127.0.0.1", 0, app).expect("bind");
+        let addr = server.local_addr();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_clone = stop.clone();
+        let handle = thread::spawn(move || {
+            let _ = server.serve_until(stop_clone);
+        });
+        Self {
+            addr,
+            stop,
+            handle: Some(handle),
+        }
+    }
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+#[derive(Debug)]
+struct RawResponse {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+impl RawResponse {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+
+    fn header_values(&self, name: &str) -> Vec<&str> {
+        self.headers
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+            .collect()
+    }
+}
+
+fn send_raw(addr: std::net::SocketAddr, request: &str) -> TcpStream {
+    let mut stream = TcpStream::connect(addr).expect("connect");
+    stream.set_read_timeout(Some(Duration::from_secs(5))).expect("timeout");
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .expect("timeout");
+    stream.write_all(request.as_bytes()).expect("write");
+    stream.flush().expect("flush");
+    stream
+}
+
+fn read_response(reader: &mut BufReader<TcpStream>, head_only: bool) -> RawResponse {
+    let mut line = String::new();
+    reader.read_line(&mut line).expect("status line");
+    let status = line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u16>().ok())
+        .expect("status code");
+    let mut headers = Vec::new();
+    loop {
+        let mut h = String::new();
+        reader.read_line(&mut h).expect("header line");
+        let trimmed = h.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some(idx) = trimmed.find(':') {
+            headers.push((
+                trimmed[..idx].trim().to_string(),
+                trimmed[idx + 1..].trim().to_string(),
+            ));
+        }
+    }
+    let cl = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.parse::<usize>().ok());
+    let no_body = head_only || status == 204 || status == 304;
+    let body = if no_body {
+        Vec::new()
+    } else if let Some(len) = cl {
+        let mut buf = vec![0u8; len];
+        reader.read_exact(&mut buf).expect("body");
+        buf
+    } else {
+        Vec::new()
+    };
+    RawResponse {
+        status,
+        headers,
+        body,
+    }
+}
+
+fn fixture_env(with_token: bool) -> WebEnv {
+    let mut env = WebEnv::new();
+    env.insert("SUPABASE_URL", "http://127.0.0.1:9");
+    env.insert("SUPABASE_ANON_KEY", "anon-key");
+    env.insert("SUPABASE_SERVICE_KEY", "svc-key");
+    if with_token {
+        env.insert("API_TOKEN", "T");
+    }
+    env
+}
+
+#[test]
+fn server_health_static_auth_head_options_keepalive() {
+    let server = TestServer::start(fixture_env(true), None);
+    let addr = server.addr;
+
+    // 1) keep-alive connection: health with query token sets cookie
+    let mut stream = send_raw(
+        addr,
+        "GET /health?token=T HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n",
+    );
+    let mut reader = BufReader::new(stream.try_clone().expect("clone"));
+    let r1 = read_response(&mut reader, false);
+    assert_eq!(r1.status, 200);
+    assert_eq!(r1.header("Content-Type"), Some("application/json; charset=utf-8"));
+    assert_eq!(r1.header("Content-Length"), Some("76"));
+    assert_eq!(r1.header("Vary"), Some("Origin"));
+    assert_eq!(r1.header("Access-Control-Allow-Credentials"), Some("true"));
+    assert_eq!(
+        r1.header_values("Set-Cookie"),
+        vec!["api_token=T; Max-Age=604800; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT; HttpOnly; SameSite=Strict"]
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&r1.body),
+        "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}"
+    );
+
+    // 2) second request on the same connection using the cookie -> 404 JSON
+    stream
+        .write_all(
+            b"GET /api/x HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: api_token=T\r\nConnection: close\r\n\r\n",
+        )
+        .expect("write 2");
+    stream.flush().expect("flush 2");
+    let r2 = read_response(&mut reader, false);
+    assert_eq!(r2.status, 404);
+    assert_eq!(
+        String::from_utf8_lossy(&r2.body),
+        "{\"success\":false,\"error\":\"Not found\"}"
+    );
+    drop(stream);
+
+    // 3) static hit (authenticated via cookie) + headers
+    let static_stream = send_raw(
+        addr,
+        "GET /static/js/simple-init.js HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: api_token=T\r\nConnection: close\r\n\r\n",
+    );
+    let mut static_reader = BufReader::new(static_stream.try_clone().expect("clone"));
+    let r3 = read_response(&mut static_reader, false);
+    assert_eq!(r3.status, 200);
+    assert_eq!(r3.header("Content-Type"), Some("text/javascript; charset=utf-8"));
+    assert_eq!(
+        r3.header("Cache-Control"),
+        Some("no-store, no-cache, must-revalidate, proxy-revalidate")
+    );
+    assert_eq!(r3.header("Pragma"), Some("no-cache"));
+    assert_eq!(r3.header("Expires"), Some("0"));
+    assert_eq!(r3.header("Content-Length"), Some("116"));
+    let expected = std::fs::read(
+        WebRoots::default_repo_root()
+            .static_root
+            .join("js/simple-init.js"),
+    )
+    .expect("static file");
+    assert_eq!(r3.body, expected);
+    let _ = static_stream;
+
+    // 4) HEAD keeps Content-Length but sends no body
+    let head_stream = send_raw(
+        addr,
+        "HEAD /health HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: api_token=T\r\nConnection: close\r\n\r\n",
+    );
+    let mut head_reader = BufReader::new(head_stream.try_clone().expect("clone"));
+    let r4 = read_response(&mut head_reader, true);
+    assert_eq!(r4.status, 200);
+    assert_eq!(r4.header("Content-Length"), Some("76"));
+    assert!(r4.body.is_empty());
+    // ensure server closed after Connection: close
+    let mut trailing = Vec::new();
+    let _ = head_reader.read_to_end(&mut trailing);
+    assert!(trailing.is_empty());
+    let _ = head_stream;
+
+    // 5) OPTIONS preflight short-circuits auth (no token) with 204
+    let mut ok_origin_env = fixture_env(false);
+    ok_origin_env.insert("ALLOWED_ORIGINS", "http://localhost:3000");
+    let cors_server = TestServer::start(ok_origin_env, None);
+    let opt_stream = send_raw(
+        cors_server.addr,
+        "OPTIONS /health HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://localhost:3000\r\nAccess-Control-Request-Method: POST\r\nConnection: close\r\n\r\n",
+    );
+    let mut opt_reader = BufReader::new(opt_stream.try_clone().expect("clone"));
+    let r5 = read_response(&mut opt_reader, false);
+    assert_eq!(r5.status, 204);
+    assert_eq!(r5.header("Content-Length"), Some("0"));
+    assert_eq!(r5.header("Access-Control-Allow-Origin"), Some("http://localhost:3000"));
+    assert_eq!(r5.header("Access-Control-Allow-Credentials"), Some("true"));
+    assert_eq!(
+        r5.header("Vary"),
+        Some("Origin, Access-Control-Request-Headers")
+    );
+    let _ = opt_stream;
+}
+
+#[test]
+fn server_body_limit_invalid_json_and_chunked() {
+    let server = TestServer::start(fixture_env(false), Some(10));
+
+    // Too large via Content-Length (server drains body then responds 500)
+    let body = "{\"a\":12345678}";
+    let request = format!(
+        "POST /api/nope HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    let s1 = send_raw(server.addr, &request);
+    let mut rd1 = BufReader::new(s1.try_clone().expect("clone"));
+    let r1 = read_response(&mut rd1, false);
+    assert_eq!(r1.status, 500);
+    assert_eq!(
+        String::from_utf8_lossy(&r1.body),
+        "{\"success\":false,\"error\":\"request entity too large\"}"
+    );
+    let _ = s1;
+
+    // Valid small JSON -> passes parser then 404
+    let ok_body = "{\"a\":1}";
+    let ok_req = format!(
+        "POST /api/nope HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        ok_body.len(),
+        ok_body
+    );
+    let s2 = send_raw(server.addr, &ok_req);
+    let mut rd2 = BufReader::new(s2.try_clone().expect("clone"));
+    let r2 = read_response(&mut rd2, false);
+    assert_eq!(r2.status, 404);
+    let _ = s2;
+
+    // Invalid JSON -> 500 with V8 message
+    let bad_body = "{bad";
+    let bad_req = format!(
+        "POST /api/nope HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        bad_body.len(),
+        bad_body
+    );
+    let s3 = send_raw(server.addr, &bad_req);
+    let mut rd3 = BufReader::new(s3.try_clone().expect("clone"));
+    let r3 = read_response(&mut rd3, false);
+    assert_eq!(r3.status, 500);
+    assert_eq!(
+        String::from_utf8_lossy(&r3.body),
+        "{\"success\":false,\"error\":\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\"}"
+    );
+    let _ = s3;
+
+    // Chunked body over limit -> 500 request entity too large
+    let chunk = "e\r\n{\"a\":12345678}\r\n0\r\n\r\n";
+    let chunk_req = format!(
+        "POST /api/nope HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{}",
+        chunk
+    );
+    let s4 = send_raw(server.addr, &chunk_req);
+    let mut rd4 = BufReader::new(s4.try_clone().expect("clone"));
+    let r4 = read_response(&mut rd4, false);
+    assert_eq!(r4.status, 500);
+    assert_eq!(
+        String::from_utf8_lossy(&r4.body),
+        "{\"success\":false,\"error\":\"request entity too large\"}"
+    );
+    let _ = s4;
+
+    // Malformed request line -> 400
+    let s5 = send_raw(server.addr, "BADREQUEST\r\n\r\n");
+    let mut rd5 = BufReader::new(s5);
+    let mut status_line = String::new();
+    rd5.read_line(&mut status_line).expect("status");
+    assert!(status_line.starts_with("HTTP/1.1 400 "), "got {status_line}");
+}
