@@ -54,7 +54,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP121 / PT231；常量 streak>=3 / K=6 / M=0.08；注册：显式激活臂集末位、门码表末位、类别=组织性协同、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(FP.MM_MICRO_BUNDLE_MIN_STREAK, 3);
   assert.deepStrictEqual(FA.MICRO_BUNDLE_LINES, { minWallets: 6, maxPerWalletMedianBnb: 0.08 });
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -92,7 +92,7 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.slice(-12)[0], ARM);
   assert.ok(pol('mm_early_confirm').factorCheckArmActivate.includes(ARM));
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.slice(-23)[0], ARM);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_no_pit_drop', 'mm_exact_roundtrip', ARM, 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_no_pit_drop', 'mm_exact_roundtrip', ARM, 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_post_gap_buy_thin']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id) && t.id !== 'mm_early_sellpoint_block') continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);

@@ -73,7 +73,7 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
@@ -339,7 +339,7 @@ check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes('EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX, armEprAbsMaxBlockBuyWalletsLow,'));
     assert.ok(fp.includes('EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT, armEprAbsMcapFromPeakHigh,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT333';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT334';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${ARM_FALL}', '${ARM_WALLETS}', '${ARM_PEAK}'],`));
 });
 

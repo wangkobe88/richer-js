@@ -186,7 +186,7 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
@@ -435,6 +435,8 @@ check('C7 ★激活面：十条旧做市门臂的激活方为普通做市币 + �
     assert.deepStrictEqual(activators(FIFTEENTH), [], 'T384 停用 famous 买前参与过重臂 → 无激活方');
     assert.deepStrictEqual(activators('mm_reg_launch_bundle_cluster_dom'), [NEW_ID], 'P-20261222-0400 首买簇独占早期买盘臂仅普通做市币激活');
     assert.deepStrictEqual(NEW.policy.factorCheckArmActivate.slice(-1), ['mm_reg_launch_bundle_cluster_dom'], 'P-20261222-0400 新臂在普通做市币 policy 末位');
+    assert.deepStrictEqual(activators('mm_reg_post_gap_buy_thin'), [NEW_ID, 'market_maker_late_pit'], 'PT334：断档后买盘薄臂激活方=普通做市币+后段做市（仍含 regular_pit）');
+    assert.strictEqual(R.POINT_TYPES.find((t) => t.id === 'market_maker_late_pit').policy.factorCheckArmActivate.slice(-1)[0], 'mm_reg_post_gap_buy_thin', 'PT334：late_pit 末位=mm_reg_post_gap_buy_thin');
     for (const arm of REGULAR_ARMS) {
         assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(arm), `${arm} 须是显式激活臂`);
     }
@@ -535,7 +537,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT333');
+    assert.strictEqual(r.version, 'PT334');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -546,7 +548,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT333');
+    assert.strictEqual(r.version, 'PT334');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

@@ -54,7 +54,7 @@ const LATE_COND = 'tokenAgeSec >= 120 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 10 '
     + 'AND athVsLaunchPct <= 300 '
     + 'AND currentVsLaunchPct <= 300';
-const LATE_ARMS = ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂
+const LATE_ARMS = ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_post_gap_buy_thin']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂；PT334 末位追加既有臂 mm_reg_post_gap_buy_thin（10→11）
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
 let pass = 0, fail = 0;
@@ -312,7 +312,9 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
+    assert.strictEqual(LATE.policy.factorCheckArmActivate.length, 11, 'PT334：late_pit 11 臂');
+    assert.strictEqual(LATE.policy.factorCheckArmActivate.slice(-1)[0], 'mm_reg_post_gap_buy_thin', 'PT334：末位 mm_reg_post_gap_buy_thin');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -451,6 +453,13 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
     assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true]);
     const ex = evalDec({ exactRoundTripSellSharePct: 90, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);
+    // PT334 新增激活臂 mm_reg_post_gap_buy_thin：上涨腿断档后买盘薄 → 触发帧当场拒；证据门 maxGap=0 fail-open 放行
+    const gap = evalDec({ legPostGapBuyBnb: 0.4924, legMaxGapSec: 4 });
+    assert.deepStrictEqual([gap.fp.pass, gap.fp.reason, gap.dec.pass, gap.dec.primary], [false, 'mm_reg_post_gap_buy_thin', false, { gate: 'fp', code: 'factor_gate_mm_reg_post_gap_buy_thin' }]);
+    const noGap = evalDec({ legPostGapBuyBnb: 0.1, legMaxGapSec: 0 });
+    assert.deepStrictEqual([noGap.fp.pass, noGap.dec.pass], [true, true], 'maxGap=0 无空档证据 → fail-open');
+    const winGap = evalDec({ legPostGapBuyBnb: 0.6188, legMaxGapSec: 4 });
+    assert.deepStrictEqual([winGap.fp.pass, winGap.dec.pass], [true, true], '空档后买盘充足（0.6188 > 0.594）→ 放行');
     const fam = evalDec({ famousBuySharePct: 12 });
     assert.deepStrictEqual([fam.fp.pass, fam.dec.pass, fam.dec.primary], [true, true, null], 'T384 停用 famous 臂后命中只展示不拦');
     assert.ok(!act.fpActiveArms.includes('mm_famous_heavy'), 'famous 臂不在后段做市激活清单');
@@ -469,6 +478,22 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
         bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, tradesNetBuyRatioLongWin: 90 };
     const fpRegRaw = FP.evaluateFactorPreBuy(snap, { trendFactors: tfAll, armAllow: actReg.fpActiveArms });
     assert.strictEqual(fpRegRaw.pass, false, '对照：普通做市币激活臂对同一因子表命中');
+});
+
+check('B6 PT334 激活面与非目标不变：mm_reg_post_gap_buy_thin 激活方=regular_pit+late_pit；late_pit 11 臂末位；非目标类型 policy 逐位不变', () => {
+    const activators = (arm) => R.POINT_TYPES.filter((t) => ((t.policy && t.policy.factorCheckArmActivate) || []).includes(arm)).map((t) => t.id);
+    assert.deepStrictEqual(activators('mm_reg_post_gap_buy_thin'), ['market_maker_regular_pit', 'market_maker_late_pit'], '该臂激活方=普通做市币+后段做市');
+    assert.strictEqual(LATE.policy.factorCheckArmActivate.length, 11);
+    assert.strictEqual(LATE.policy.factorCheckArmActivate.slice(-1)[0], 'mm_reg_post_gap_buy_thin');
+    assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_reg_post_gap_buy_thin'), '既存显式激活臂登记不变');
+    // 非目标类型逐位不变：regular_pit 仍 28 臂、末位不变；mm_early_confirm 仍 35 臂
+    const reg = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
+    const early = R.POINT_TYPES.find((t) => t.id === 'mm_early_confirm');
+    assert.strictEqual(reg.policy.factorCheckArmActivate.length, 28);
+    assert.strictEqual(reg.policy.factorCheckArmActivate.slice(-1)[0], 'mm_reg_launch_bundle_cluster_dom', 'regular_pit 末位不变');
+    assert.strictEqual(early.policy.factorCheckArmActivate.length, 35);
+    const cand = R.POINT_TYPES.find((t) => t.id === 'late_pit_shakeout_reclaim');
+    assert.ok(!cand.policy.factorCheckArmActivate.includes('mm_reg_post_gap_buy_thin'), '非目标 sibling 候选不激活');
 });
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('C. 两层同文（注册表 ↔ 主包 P31）与 preFilter 红线 14');

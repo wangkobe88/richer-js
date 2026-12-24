@@ -98,7 +98,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
 check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
@@ -265,7 +265,12 @@ check('C1 ★激活面 = 做市系六类型（每类型本臂末位）；其余�
       assert.strictEqual(list[list.length - 3], 'mm_post_peak_small_buy_dominant', `${id} 倒数第三=post-peak`);
       assert.strictEqual(list[list.length - 4], ARM, `${id} 本臂倒数第四（P-20261224 追加）`);
     } else if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
-      assert.strictEqual(list[list.length - 1], ARM, `${id} 本臂末位（rhythm/low 已移除 post_peak）`);
+      assert.strictEqual(list[list.length - 1], ARM, `${id} 本臂末位（rhythm/low 已移除 post_peak；非目标不动）`);
+    } else if (id === 'market_maker_late_pit') {
+      // PT334：末位追加 mm_reg_post_gap_buy_thin（本臂退居倒数第三）
+      assert.strictEqual(list[list.length - 3], ARM, `${id} 本臂倒数第三（PT334 断档后买盘薄臂末位）`);
+      assert.strictEqual(list[list.length - 2], 'mm_post_peak_small_buy_dominant', `${id} 倒数第二=post-peak`);
+      assert.strictEqual(list[list.length - 1], 'mm_reg_post_gap_buy_thin', `${id} 末位=mm_reg_post_gap_buy_thin`);
     } else {
       assert.strictEqual(list[list.length - 2], ARM, `${id} 本臂 T448 前一 位`);
     }
@@ -362,7 +367,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fp.includes('mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, armMmSmallBundleShareHigh,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT333';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT334';/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_small_bundle_share_high'/g) || []).length, 8, '注册表做市系七类型各 1 处（含停用 low_pit；PT322 卖点早买空 FP 臂）');
 });
 
