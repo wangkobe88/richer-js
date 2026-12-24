@@ -14,6 +14,7 @@
 
 pub mod gate_orchestrator;
 pub mod hard_exit;
+pub mod live;
 pub mod premise;
 pub mod sell_gate_wrapper;
 pub mod status;

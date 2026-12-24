@@ -9,8 +9,14 @@
 //!   sell_gate_wrapper, status
 //! - `token_pool`, `entities`, `ledger`, `lock`, `tx_seen`, `latency`, `material_id`
 //!
+//! - `traders` — ITrader/TraderFactory, BaseTrader, FastLegacyNonceManager,
+//!   FourMemeDirectTrader, FlapPortalTrader, PancakeSwapV2Trader, assertMinOut,
+//!   gas/receipt/approve/ABI (traders-live §3–§4.7)
+//! - `support::{crypto,executors,telegram,event,observation}` (traders-live §4.10)
+//! - `abstract::live::adapters` — injected live execution traits (O-15)
+//!
 //! Not yet landed (later M5 slices): engine lifecycle / buy_path / sell_path / signals
-//! orchestration, scans/recovery/manual/live/external wiring, traders/, support/.
+//! orchestration, scans/recovery/manual/live/external wiring.
 //! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
 //! pure logic (O-15).
 
@@ -28,5 +34,6 @@ pub mod lock;
 pub mod material_id;
 pub mod support;
 pub mod token_pool;
+pub mod traders;
 pub mod traits;
 pub mod tx_seen;
