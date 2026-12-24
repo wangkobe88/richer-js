@@ -2,56 +2,189 @@
  "schemaVersion": 1,
  "baselineCommit": "093732b3",
  "baselineTag": "rust-migration-base-20261224",
- "updatedAt": "2026-12-24T08:36:10.514300+00:00",
+ "updatedAt": "2026-12-24T16:44:23+00:00",
  "owner": "rm-pm",
  "gates": {
   "M0": "approved-2026-12-24",
-  "M1": "in-progress-user-approved-2026-12-24",
-  "M2": "not-started",
-  "M3": "not-started",
-  "M4": "not-started",
-  "M5": "not-started",
-  "M6": "not-started",
+  "M1": "in-progress (all slices QA PASS; awaiting Gate 1 user approval)",
+  "M2": "in-progress (specs QA PASS; batch1 QA PASS; batch2 QA reverify 3 PASS; T2–T7/T9/DB adapter pending; awaiting Gate 2)",
+  "M3": "in-progress (7 specs QA PASS; point-type-routing PASS; TPA/sell-gate PASS; buy-point PASS; cheat-analysis QA FAIL B1–B4; factor-checks impl in progress unverified; wallet-profile-scoring/analysis-tools impl pending)",
+  "M4": "in-progress (collector-core QA PASS; external-market QA FAIL B1–B4 fix in progress; fixtures recorded; awaiting Gate 4)",
+  "M5": "in-progress (specs QA PASS; abstract impl in progress unverified; traders impl pending; awaiting Gate 5)",
+  "M6": "in-progress (specs QA PASS; DIV-M6-001..006 registered; implementation pending; awaiting Gate 6)",
   "M7": "not-started"
  },
  "crates": {
   "richer-core": {
-   "status": "M1 core leaves PASS",
-   "tests": "cargo test -p richer-core (108 unit + fixtures all green)"
+   "status": "M0/M1 done; core pure/leaves QA PASS; M4 Decimal 方案A QA FAIL B1/B2 (in progress)",
+   "tests": "cargo test -p richer-core --offline: M1 108 unit + 331 fixtures 0 diff; M4 snapshot 147 tests (but QA FAIL B1/B2 on Decimal semantics)",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m1-T3-verification.md",
+    "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
+    "docs/rust-migration/gates/qa-m4-external-market-verification.md"
+   ],
+   "commits": [
+    "c94bbb70",
+    "012b1740",
+    "3c47bad9",
+    "e41910d3",
+    "0b0ea7be",
+    "09fd1590",
+    "51c1c5e4"
+   ]
   },
   "richer-supabase": {
-   "status": "M0-done",
-   "tests": "cargo test -p richer-supabase (4 passed)"
+   "status": "M0 done; M4 collector-core integration (PostgREST pure logic + supabase dep edge)",
+   "tests": "cargo test -p richer-supabase",
+   "qaReports": [
+    "docs/rust-migration/gates/M0-report.md"
+   ],
+   "commits": [
+    "98e0adf9",
+    "51c1c5e4"
+   ]
   },
   "richer-cli": {
-   "status": "M1 parity CLI ready",
-   "tests": "cargo test -p richer-cli (6 passed)"
+   "status": "M2 batch1+batch2 PASS (incl B7 real PackRow/experiment_id); M3 analysis-tools/wallet-profile-scoring implementation pending",
+   "tests": "cargo test -p richer-cli --offline (M2 batch2 reverify 3: targeted 131 passed/0 failed)",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-analysis-tools.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-wallet-profile-scoring.md"
+   ],
+   "commits": [
+    "37efcf4f",
+    "075213c5",
+    "570672b8"
+   ]
   },
   "richer-config": {
-   "status": "M0-skeleton"
+   "status": "M0 skeleton; M2 config parsing implemented (part of batch2 QA PASS)",
+   "commit": "570672b8",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m2-second-batch-verification.md"
+   ]
   },
   "richer-strategy": {
-   "status": "M1-T1/T2 PASS",
-   "tests": "cargo test -p richer-strategy (82 passed) + -p richer-cli (6 passed)"
+   "status": "M1 T1/T2 PASS; M3 point-type-routing PASS (incl sell point types); M3 factor-checks spec PASS / impl in progress (module_registry fixture); T4i 149-key closure test",
+   "tests": "cargo test -p richer-strategy --offline: 82 tests M1; +105 at M3 buy-point snapshot; T4i key closure 2/2",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+    "docs/rust-migration/gates/qa-m3-point-type-routing-verification.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-factor-checks.md"
+   ],
+   "commits": [
+    "2215c157",
+    "cf7195ea",
+    "87e62291",
+    "269b3b42",
+    "6c6d6700",
+    "3356c2b4"
+   ]
   },
   "richer-fa": {
-   "status": "M1-T4a PASS; T4b-T4i in progress",
-   "tests": "cargo test -p richer-fa (27 fixtures/2964 ops 0 diff + 21 unit)"
+   "status": "M1 T4a–T4i ALL QA PASS (T4i reverify 2 PASS 3356c2b4 / report 1f315a97); 490 keys; 182 fixture files",
+   "tests": "cargo test -p richer-fa --offline: 172 passed/0 failed; T4a–T4i fixtures all PASS (T4g/T4h/T4i integration env)",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m1-T4a-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4b-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4c-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4d-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4e-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4f-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4g-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4h-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4i-verification.md"
+   ],
+   "commits": [
+    "beb0f0c6",
+    "a112478f",
+    "e073de03",
+    "235edb33",
+    "29cd1957",
+    "8fc920fc",
+    "19cc3625",
+    "8d09a2da",
+    "5dad7434",
+    "0d284d61",
+    "abc9f8d4",
+    "3356c2b4"
+   ]
   },
   "richer-analysis": {
-   "status": "M0-skeleton"
+   "status": "M3 buy-point PASS (f51047fa); TPA/sell-gate PASS (b53b1594); cheat-analysis FAIL B1–B4 (ec9ca530); factor-checks impl in progress (uncommitted, unverified); wallet-profile-scoring impl pending",
+   "tests": "M3 buy-point reverify 3: richer-analysis 117 tests green (BP 654, TPA 805, cheat 567); cheat QA still FAIL B1–B4; factor-checks untracked WIP",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m3-buy-point-verification.md",
+    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
+    "docs/rust-migration/gates/qa-m3-cheat-analysis-verification.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-factor-checks.md"
+   ],
+   "commits": [
+    "9a4c35c6",
+    "d889285a",
+    "1fd6582c",
+    "fc50c5c1",
+    "d2ac71ec",
+    "544d99eb"
+   ]
   },
   "richer-backtest": {
-   "status": "M0-skeleton"
+   "status": "M2 batch1 PASS (195b815a) + batch2 PASS reverify 3 (b851982a / commit 570672b8); M2-T2–T7/T9/DB adapter pending",
+   "tests": "M2 batch2 reverify 3: richer-backtest+richer-cli targeted 131 passed/0 failed/2 ignored; workspace 779 passed/0 failed/3 ignored",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m2-first-batch-verification.md",
+    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
+    "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
+    "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md"
+   ],
+   "commits": [
+    "0b1432e7",
+    "b8410a78",
+    "46cae129",
+    "b9c53255",
+    "37efcf4f",
+    "075213c5",
+    "570672b8"
+   ]
   },
   "richer-engine": {
-   "status": "M0-skeleton"
+   "status": "M5 specs QA PASS; abstract implementation in progress (working tree uncommitted, NOT QA); traders implementation pending; portfolio included in spec",
+   "tests": "未提交 WIP；暂无 QA 测试结论",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+    "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md"
+   ],
+   "commits": []
   },
   "richer-collector": {
-   "status": "M0-skeleton"
+   "status": "M4 collector-core QA PASS reverify 2 (5c6a3724 / 51c1c5e4; 167 fixtures/1998 ops); external-market QA FAIL B1–B4 (c4230a64; fix in progress uncommitted); real network adapter 未实现",
+   "tests": "collector-core 101 tests + 167 scenarios PASS; external-market 450 cases replay PASS but QA FAIL on Decimal/pool blockers",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m4-collector-core-verification.md",
+    "docs/rust-migration/gates/qa-m4-external-market-verification.md",
+    "docs/rust-migration/gates/qa-m4-spec-review-collector-core.md",
+    "docs/rust-migration/gates/qa-m4-spec-review-external-market.md"
+   ],
+   "commits": [
+    "03190d09",
+    "1fd8dc67",
+    "51c1c5e4",
+    "8a6a7bf2"
+   ]
   },
   "richer-web": {
-   "status": "M0-skeleton"
+   "status": "M6 specs QA PASS (web-server-core sha 50aab9aa… + ave-api-client rv1 sha de8942c1…; 8361b4b5); DIV-M6-001..006 registered; implementation pending",
+   "tests": "无实现/无实现测试",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md"
+   ],
+   "commits": [
+    "2ff15d4f",
+    "a66ffb89",
+    "8361b4b5"
+   ]
   }
  },
  "modules": [
@@ -62,9 +195,16 @@
     "src/strategies/ConditionEvaluator.js"
    ],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1-T1; QA d05bf52a; 1578 cases: 1552 passed/26 jsOnly/0 diff)",
    "spec": "docs/rust-migration/specs/richer-strategy/condition-evaluator.md",
-   "owner": "rm-rust-dev"
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+   "commits": [
+    "2215c157",
+    "cf7195ea",
+    "87e62291"
+   ],
+   "fixtures": "rust/fixtures/strategy/conditions/{real-conditions,edge-syntax-eval,fuzz-corpus}.json (99/979/500)"
   },
   {
    "id": "strategy.engine-legs",
@@ -73,9 +213,15 @@
     "src/strategies/StrategyEngine.js"
    ],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1-T2; QA d05bf52a; 564 cases; 82 tests incl T1)",
    "spec": "docs/rust-migration/specs/richer-strategy/strategy-engine-legs.md",
-   "owner": "rm-rust-dev"
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+   "commits": [
+    "2215c157",
+    "cf7195ea"
+   ],
+   "fixtures": "rust/fixtures/strategy/engine/{pack-v185-load,invalid-cases,eval-sort-cases}.json (16/463/85)"
   },
   {
    "id": "core.pure-modules",
@@ -86,9 +232,15 @@
     "src/trading-engine/core/replay-yield.js"
    ],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1-T3; QA 04c6d535; 8 modules; 331 cases/325 compared/6 jsOnly/0 diff)",
    "spec": "docs/rust-migration/specs/richer-core/core-pure-modules.md",
-   "owner": "rm-rust-dev"
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-T3-verification.md",
+   "commits": [
+    "c94bbb70",
+    "012b1740"
+   ],
+   "fixtures": "rust/fixtures/core/*.json 8 files (331 cases); t3-extra.json 87 cases recorded but not wired to Rust parity (待补)"
   },
   {
    "id": "fa.factor-aggregator",
@@ -97,22 +249,79 @@
     "src/services/FourMemeFactorAggregator.js"
    ],
    "milestone": "M1",
-   "status": "in-progress (T4a PASS QA 2026-12-24; T4b-T4i in progress)",
-   "spec": "docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md",
-   "owner": "rm-rust-dev"
+   "status": "PASS (M1-T4 T4a–T4i ALL QA PASS; T4i reverify 2 PASS 3356c2b4/1f315a97; 490 keys; 182 fixtures/34082 ops/5974 expects)",
+   "spec": [
+    "docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4a-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4b-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4c-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4e-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4f-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4g-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4h-spec.md",
+    "docs/rust-migration/specs/richer-fa/M1-T4i-spec.md"
+   ],
+   "owner": "rm-rust-dev",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m1-T4a-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4b-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4c-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4d-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4e-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4f-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4g-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4h-verification.md",
+    "docs/rust-migration/gates/qa-m1-T4i-verification.md"
+   ],
+   "commits": [
+    "beb0f0c6",
+    "a112478f",
+    "e073de03",
+    "235edb33",
+    "29cd1957",
+    "8fc920fc",
+    "19cc3625",
+    "8d09a2da",
+    "5dad7434",
+    "0d284d61",
+    "abc9f8d4",
+    "3356c2b4"
+   ],
+   "fixturesBySlice": {
+    "M1-T4a": 32,
+    "M1-T4b": 20,
+    "M1-T4c": 20,
+    "M1-T4d": 22,
+    "M1-T4e": 24,
+    "M1-T4f": 18,
+    "M1-T4g": 19,
+    "M1-T4h": 15,
+    "M1-T4i": 12
+   },
+   "keyCount": 490,
+   "q5": "full 2.24× / fast 3.68× / cheap 2.88× (≥2×); small(8) 1.29× reference; full/parse 1.00 <4 (Lead 74d5220d)"
   },
   {
    "id": "analysis.point-type-router",
-   "crate": "richer-analysis",
+   "crate": "richer-strategy",
    "js": [
     "src/market-analysis/point-type-router.js",
     "src/market-analysis/sell-point-type-router.js (meta/router主体归 strategy)",
     "src/market-analysis/market-maker-types.js"
    ],
    "milestone": "M3",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "PASS (M3 spec QA 431b5064; impl 269b3b42→6c6d6700; QA reverify 019681a7; 16 fixtures/1116 ops)",
+   "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "daa2b6f4b44cef92a3833cd18f762b312bdf72a71505e681f97dfad5ea540a36",
+   "qaReport": "docs/rust-migration/gates/qa-m3-point-type-routing-verification.md",
+   "commits": [
+    "269b3b42",
+    "6c6d6700",
+    "019681a7"
+   ],
+   "note": "原 ledger 记 crate richer-analysis；按 crate 依赖裁定 §3 实现主体归 richer-strategy（常量 market-maker-types/act-stage 在 richer-core；armed_regular_arm_block/gate_activation_matrix fixtures 归 richer-analysis gate_layer）。DIV-M3-002 accepted-lead。fixtures 记录 specSha256 ba4dd47b… 为 r2/r3 录制时值，当前 spec r4 sha daa2b6f4…（待重录或 note 同步）"
   },
   {
    "id": "analysis.factor-gates",
@@ -123,9 +332,14 @@
     "src/market-analysis/gate-layer.js"
    ],
    "milestone": "M3",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "spec PASS (M3 spec QA 91727f08; sha 7c487073…); implementation in progress (working tree uncommitted untracked rust/crates/richer-analysis/src/factor_checks/) — NOT QA",
+   "spec": "docs/rust-migration/specs/richer-analysis/factor-checks.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "7c487073fff4709470bb0efc96bd5550307ad6885f281270eb4498ad9711b269",
+   "qaReport": "docs/rust-migration/gates/qa-m3-spec-review-factor-checks.md",
+   "commits": [],
+   "fixtures": "rust/fixtures/analysis/factor-checks/ 11 files/47 fixtures/1947 ops (recorded, committed 409a23f9); implementation not committed/QA",
+   "note": "fixture module_registry.json 模块 richer-strategy::strategy::module_registry（跨 crate）；实现工作树与 cheat_service 收口有关联，待提交/QA"
   },
   {
    "id": "analysis.snapshots-tpa",
@@ -139,9 +353,78 @@
     "src/market-analysis/stall-restart.js"
    ],
    "milestone": "M3",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "partial: TPA/sell-gate PASS (d2ac71ec / b53b1594); buy-point PASS (544d99eb / f51047fa); cheat-analysis FAIL B1–B4 (544d99eb / ec9ca530); wallet-profile-scoring spec PASS (4565dcfa) impl pending",
+   "spec": [
+    "docs/rust-migration/specs/richer-analysis/cheat-analysis.md",
+    "docs/rust-migration/specs/richer-analysis/buy-point-analysis.md",
+    "docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md",
+    "docs/rust-migration/specs/richer-analysis/wallet-profile-scoring.md"
+   ],
+   "owner": "rm-rust-dev",
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
+    "docs/rust-migration/gates/qa-m3-buy-point-verification.md",
+    "docs/rust-migration/gates/qa-m3-cheat-analysis-verification.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-cheat-analysis.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-buy-point-analysis.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-tpa-sell-gate.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-wallet-profile-scoring.md"
+   ],
+   "commits": [
+    "9a4c35c6",
+    "d889285a",
+    "1fd6582c",
+    "fc50c5c1",
+    "d2ac71ec",
+    "544d99eb"
+   ],
+   "submodules": {
+    "tpa_sell_gate": {
+     "status": "PASS",
+     "commit": "d2ac71ec",
+     "qa": "b53b1594",
+     "fixtures": {
+      "files": 4,
+      "cases": 34,
+      "ops": 811,
+      "jsOnly": 6,
+      "runnable": 805
+     }
+    },
+    "buy_point": {
+     "status": "PASS",
+     "commit": "544d99eb",
+     "qa": "f51047fa",
+     "fixtures": {
+      "files": 24,
+      "cases": 170,
+      "ops": 666,
+      "jsOnly": 12,
+      "runnable": 654
+     }
+    },
+    "cheat_analysis": {
+     "status": "FAIL B1–B4 待修",
+     "commit": "544d99eb",
+     "qa": "ec9ca530",
+     "blockers": [
+      "B1 strongbackerShapeHit NaN/非数值",
+      "B2 state builder NaN holdSec",
+      "B3 fmt*/writeRow 非数值隐藏兜底",
+      "B4 跨 owner 副本且漂移(af_compat/judge_cheat_factor/fa_projection)"
+     ],
+     "fixtures": {
+      "files": 9,
+      "cases": 29,
+      "ops": 583,
+      "jsOnly": 16
+     }
+    },
+    "wallet_profile_scoring": {
+     "status": "spec PASS (4565dcfa); impl pending",
+     "specSha256": "04a3c46301d53f8d83d2942e686e73f2120b200ef8b392a22bb5db0db4f138d0"
+    }
+   }
   },
   {
    "id": "backtest.engine",
@@ -153,9 +436,39 @@
     "src/web/services/ExperimentStatsService.js"
    ],
    "milestone": "M2",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "in-progress: M2 batch1 PASS (b9c53255/195b815a); batch2 PASS reverify 3 (570672b8/b851982a); specs PASS; T2–T7/T9/DB adapter pending",
+   "spec": [
+    "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+    "docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md"
+   ],
+   "owner": "rm-rust-dev",
+   "specSha256": {
+    "backtest-engine.md": "65195d61590b41297778569fbf0d8d6cea29fe2d4025593c9d9e142980caa807",
+    "tick-cache-writebuffer-stats.md": "c2d59be406d272b8c1d32e9480fb338270d4e6efd9bfbe52460db2aea256dbba"
+   },
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m2-first-batch-verification.md",
+    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
+    "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
+    "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md"
+   ],
+   "commits": [
+    "0b1432e7",
+    "b8410a78",
+    "46cae129",
+    "b9c53255",
+    "37efcf4f",
+    "075213c5",
+    "570672b8"
+   ],
+   "pending": [
+    "T2–T7/T9",
+    "DB/TickQueryClient 生产 adapter",
+    "runner 生产入口/ENGINE 分发接线",
+    "factorSellFilter T6 接线",
+    "E1 token meta/case 平台并集",
+    "bt-t1-* / eng-gate0-* fixtures / T9 recorder"
+   ]
   },
   {
    "id": "collector.wss",
@@ -168,21 +481,60 @@
     "src/collectors/token-create-backfill.js"
    ],
    "milestone": "M4",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "PASS (M4 collector-core reverify 2 51c1c5e4 / 5c6a3724; 167 fixtures/1998 ops/479 expectIds/1 jsOnly)",
+   "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+   "qaReport": "docs/rust-migration/gates/qa-m4-collector-core-verification.md",
+   "commits": [
+    "03190d09",
+    "1fd8dc67",
+    "51c1c5e4"
+   ],
+   "fixtures": {
+    "files": 15,
+    "cases": 167,
+    "ops": 1998,
+    "expectIds": 479,
+    "jsOnly": 1
+   },
+   "note": "真实 ANKR WSS/HTTP adapter 属后续 slice；M4-T2S 在 51c1c5e4 已补"
   },
   {
    "id": "collector.external-market",
    "crate": "richer-collector",
    "js": [
     "src/collectors/external-market-watcher.js",
-    "src/collectors/external-market/*"
+    "src/collectors/external-market/*",
+    "src/trading-engine/core/external-trailing-exit.js"
    ],
    "milestone": "M4",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "in-progress/FAIL: spec PASS r4 (c8e653cd…; 5f06956f + a3342139); impl 51c1c5e4 QA FAIL c4230a64 B1–B4; fix in working tree uncommitted",
+   "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "c8e653cd2e4c95f5abb99dafa3a21577f9a525c0973811c547fbe29a3e225ecc",
+   "qaReport": "docs/rust-migration/gates/qa-m4-external-market-verification.md",
+   "commits": [
+    "8a6a7bf2",
+    "51c1c5e4"
+   ],
+   "fixtures": {
+    "files": 8,
+    "casesHead": 450,
+    "casesWorktree": 453,
+    "largeRegistered": "external-market-large-replay-1500 (182 remote, sha a8777e60…, 1,430,340 bytes, synthetic deterministic; N14 boundary)"
+   },
+   "blockers": [
+    "B1 Decimal plus/minus 零操作数未按 precision 舍入",
+    "B2 pow(-0,even) 符号 / NaN^0",
+    "B3 external-trailing-exit Decimal60 peak 翻转 shouldSell",
+    "B4 pool-discovery 缓存共享/调用次数不一致"
+   ],
+   "notes": [
+    "working tree modified (uncommitted B1–B4 fixes; fixtures 450→453 cases, specSha updated)",
+    "真实 ANKR WSS/HTTP/ethers adapter 未实现（spec 允许后续 slice；M5 接入前必须完成）",
+    "external-market-wiring 归属 richer-engine（fixture module richer-engine::external_market_wiring）"
+   ]
   },
   {
    "id": "engine.core",
@@ -193,9 +545,12 @@
     "src/trading-engine/implementations/FlapWssTradingEngine.js"
    ],
    "milestone": "M5",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "spec PASS (abstract-engine-mechanisms r5; QA a3342139); implementation in progress (working tree uncommitted, NOT QA)",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff",
+   "qaReport": "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+   "commits": []
   },
   {
    "id": "engine.traders",
@@ -206,9 +561,13 @@
     "src/trading-engine/traders/implementations/PancakeSwapV2Trader.js"
    ],
    "milestone": "M5",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "spec PASS (traders-live r3; QA a3342139); implementation pending",
+   "spec": "docs/rust-migration/specs/richer-engine/traders-live.md",
+   "owner": "rm-rust-dev",
+   "specSha256": "c3caf31b46be2fe19f08dd806876c0fc34804f1cbe88850dad8ad4b5928705d1",
+   "qaReport": "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+   "commits": [],
+   "note": "安全偏离 DIV-M5-LIVE-001（禁自动二次发单）/002（WSS 收据异常回落）/003（记账对账与交易成败隔离）；9 交易器 + live 执行/熔断/恢复/外盘接缝；M5 fixture 统一 eng-* + m5-engine-case/v1"
   },
   {
    "id": "web.backend",
@@ -219,9 +578,44 @@
     "src/web/services/*"
    ],
    "milestone": "M6",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "spec PASS (web-server-core sha 50aab9aa…; ave-api-client sha de8942c1…; QA report 8361b4b5 reverify 3 PASS); DIV-M6-001..006 registered; implementation pending",
+   "spec": [
+    "docs/rust-migration/specs/richer-web/web-server-core.md",
+    "docs/rust-migration/specs/richer-web/ave-api-client.md"
+   ],
+   "owner": "rm-rust-dev",
+   "specSha256": {
+    "web-server-core.md": "50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f",
+    "ave-api-client.md": "de8942c10a95cf07b8855a317ce0d86d00c736a7f306afce00c4ce44aa2f0afc"
+   },
+   "qaReport": "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md",
+   "commits": [
+    "2ff15d4f",
+    "a66ffb89",
+    "8361b4b5"
+   ],
+   "routeMatrix": {
+    "total": 204,
+    "W1": 5,
+    "W2": 43,
+    "W3": 11,
+    "W4": 20,
+    "W5": 29,
+    "W6": 13,
+    "W7": 12,
+    "W8": 30,
+    "U": 7,
+    "D": 1,
+    "X": 33
+   },
+   "divergences": [
+    "DIV-M6-001",
+    "DIV-M6-002",
+    "DIV-M6-003",
+    "DIV-M6-004",
+    "DIV-M6-005",
+    "DIV-M6-006"
+   ]
   },
   {
    "id": "tools.cli",
@@ -233,9 +627,29 @@
     "scripts/exp-cleanup.cjs"
    ],
    "milestone": "M2/M3",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "in-progress: M2 runner/CLI batch2 PASS (570672b8/b851982a); M3 analysis-tools spec PASS (r3 7e5dfa14) + wallet-profile-scoring spec PASS (r2 4565dcfa); CLI implementations pending",
+   "spec": [
+    "docs/rust-migration/specs/tools/analysis-tools.md",
+    "docs/rust-migration/specs/richer-analysis/wallet-profile-scoring.md"
+   ],
+   "owner": "rm-rust-dev",
+   "specSha256": {
+    "analysis-tools.md": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+    "wallet-profile-scoring.md": "04a3c46301d53f8d83d2942e686e73f2120b200ef8b392a22bb5db0db4f138d0"
+   },
+   "qaReports": [
+    "docs/rust-migration/gates/qa-m3-spec-review-analysis-tools.md",
+    "docs/rust-migration/gates/qa-m3-spec-review-wallet-profile-scoring.md",
+    "docs/rust-migration/gates/qa-m2-second-batch-verification.md"
+   ],
+   "commits": [
+    "570672b8"
+   ],
+   "pending": [
+    "build-token-profiles/wallet-profile builder/scorer 实现（O-2）",
+    "cheat-detection runner / buy-point / golden-dog-miss / exp-cleanup / clone-experiment / deploy 等 CLI 实现",
+    "DIV-M3-TOOLS-001/002 accepted-lead"
+   ]
   },
   {
    "id": "engine.portfolio",
@@ -247,20 +661,27 @@
     "src/portfolio/interfaces/IPortfolio.js"
    ],
    "milestone": "M5",
-   "status": "pending",
-   "spec": null,
-   "owner": null,
-   "note": "AbstractTradingEngine 硬依赖；非死代码"
+   "status": "spec covered by abstract-engine r5 (QA a3342139); implementation pending (M5)",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "owner": "rm-rust-dev",
+   "note": "AbstractTradingEngine 硬依赖；非死代码",
+   "qaReport": "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+   "commits": []
   },
   {
    "id": "core.jsnum",
    "crate": "richer-core",
    "js": [],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1 core leaves QA 33221b3f; impl 3c47bad9→0b0ea7be; 6008 fixtures; DIV-M1-CORE-001)",
    "note": "ECMAScript String(number)/toFixed/Math.round/parseFloat 语义根",
    "spec": "docs/rust-migration/specs/richer-core/js-numeric.md",
-   "owner": "rm-rust-dev"
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
+   "commits": [
+    "3c47bad9",
+    "0b0ea7be"
+   ]
   },
   {
    "id": "core.launch-price",
@@ -269,9 +690,13 @@
     "src/market-analysis/launch-price.js"
    ],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1 core leaves QA 33221b3f; impl 3c47bad9; 228 fixtures)",
    "spec": "docs/rust-migration/specs/richer-core/launch-price.md",
-   "owner": "rm-rust-dev"
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
+   "commits": [
+    "3c47bad9"
+   ]
   },
   {
    "id": "core.fa-shared-leaves",
@@ -288,10 +713,18 @@
     "src/market-analysis/buy-point-snapshot.js#detectSwings"
    ],
    "milestone": "M1",
-   "status": "PASS (QA 2026-12-24)",
+   "status": "PASS (M1 core leaves QA 33221b3f; impl e41910d3→09fd1590; 19+37 fixtures)",
    "note": "共享纯叶子下沉 core（按依赖裁定 §3）",
-   "spec": "docs/rust-migration/specs/richer-core/fa-shared-constants.md; fa-pure-monitors.md",
-   "owner": "rm-rust-dev"
+   "spec": [
+    "docs/rust-migration/specs/richer-core/fa-shared-constants.md",
+    "docs/rust-migration/specs/richer-core/fa-pure-monitors.md"
+   ],
+   "owner": "rm-rust-dev",
+   "qaReport": "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
+   "commits": [
+    "e41910d3",
+    "09fd1590"
+   ]
   },
   {
    "id": "strategy.sell-point-type-router",
@@ -300,8 +733,15 @@
     "src/market-analysis/sell-point-type-router.js"
    ],
    "milestone": "M1-T2/M3",
-   "status": "spec-pending",
-   "note": "原 analysis 归属修正为 strategy 消环（常量在 core）"
+   "status": "PASS (M3 point-type-routing spec 431b5064 + impl 269b3b42→6c6d6700; QA 019681a7)",
+   "note": "原 analysis 归属修正为 strategy 消环（常量在 core）",
+   "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+   "qaReport": "docs/rust-migration/gates/qa-m3-point-type-routing-verification.md",
+   "commits": [
+    "269b3b42",
+    "6c6d6700"
+   ],
+   "owner": "rm-rust-dev"
   }
  ],
  "excludedServicesPendingApproval": [
@@ -334,115 +774,188 @@
    "id": "M1-T1",
    "title": "richer-strategy ConditionEvaluator 完整迁移",
    "crate": "richer-strategy",
-   "status": "implemented-fixture-parity-0diff-pending-QA",
-   "owner": "rm-js-archaeologist"
+   "status": "PASS (QA d05bf52a; 1578 cases: 1552 passed/26 jsOnly/0 diff)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "2215c157",
+    "cf7195ea",
+    "87e62291"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+   "fixtures": "3 files / 1578 cases"
   },
   {
    "id": "M1-T2",
    "title": "richer-strategy StrategyEngine 加载/校验/腿组装",
    "crate": "richer-strategy",
-   "status": "implementation-in-progress-title-pending-fixtures",
-   "owner": null
+   "status": "PASS (QA d05bf52a; 564 cases; 82 tests incl T1)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "2215c157",
+    "cf7195ea"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+   "fixtures": "3 files / 564 cases"
   },
   {
    "id": "M1-T3",
-   "title": "richer-core 纯模块（Decimal/单位/时间/block-clock/去抖等）",
+   "title": "richer-core 纯模块（block-clock/sell-debounce/replay-yield/两个 debouncer/throttle/fp-retry/platforms）",
    "crate": "richer-core",
-   "status": "implementation-in-progress",
-   "owner": "rm-js-archaeologist"
+   "status": "PASS (QA 04c6d535; 331 cases/325 compared/6 jsOnly/0 diff; 108 unit)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "c94bbb70",
+    "012b1740"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T3-verification.md",
+   "fixtures": "8 files / 331 cases (+ t3-extra.json 87 cases recorded, not wired)"
   },
   {
    "id": "M1-T4",
-   "title": "richer-fa 全量因子键（按因子族切片，覆盖 pointtype-arm-matrix 490 键）",
+   "title": "richer-fa 全量因子键（490 键，T4a–T4i）",
    "crate": "richer-fa",
-   "status": "slice-spec-in-progress(T4a)",
-   "owner": null
+   "keys": 490,
+   "status": "PASS — T4a–T4i ALL QA PASS (T4i reverify 2 PASS 3356c2b4 / 1f315a97)",
+   "owner": "rm-rust-dev",
+   "fixtures": "182 files / 34082 ops / 5974 expects"
   },
   {
    "id": "M1-T4a",
    "title": "基础行情/身份/计数/骨架",
    "crate": "richer-fa",
    "keys": 38,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA 7548a55e; 32 fixtures/3065 ops/23 units)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "beb0f0c6",
+    "77bacfed",
+    "153a2266",
+    "a112478f"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4a-verification.md",
+   "fixtures": 32
   },
   {
    "id": "M1-T4b",
    "title": "活跃度/流量/静默/burst/块窗/动量",
    "crate": "richer-fa",
    "keys": 82,
-   "status": "spec-r2-fix-done-pending-qa-re-review",
-   "owner": "rm-js-archaeologist"
+   "status": "PASS (QA 800396d2; 20 fixtures/3121 ops; Lead signed cross-slice ownership 7bc8860c)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "e073de03"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4b-verification.md",
+   "fixtures": 20
   },
   {
    "id": "M1-T4c",
    "title": "趋势/价格锚/腿/RSI/holderTrend/history",
    "crate": "richer-fa",
    "keys": 80,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA 704ed07e; 20 fixtures/4173 ops)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "235edb33",
+    "25064d0c"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4c-verification.md",
+   "fixtures": 20
   },
   {
    "id": "M1-T4d",
    "title": "集中度/钱包聚合/名单族",
    "crate": "richer-fa",
    "keys": 75,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA ba7ed85d; 22 fixtures/8401 ops)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "29cd1957"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4d-verification.md",
+   "fixtures": 22
   },
   {
    "id": "M1-T4e",
    "title": "捆绑/launch/首块/块表/当前块",
    "crate": "richer-fa",
    "keys": 81,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA 044c147f; 24 fixtures/7187 ops)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "8fc920fc"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4e-verification.md",
+   "fixtures": 24
   },
   {
    "id": "M1-T4f",
    "title": "持仓/入场/离场状态/硬出口",
    "crate": "richer-fa",
    "keys": 36,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA 15fd2705; 18 fixtures/2966 ops/1651 expectIds)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "19cc3625"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4f-verification.md",
+   "fixtures": 18
   },
   {
    "id": "M1-T4g",
    "title": "状态机派生/市场截面",
    "crate": "richer-fa",
    "keys": 31,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA a59af981; 19/19 fixtures incl integration; 2503 ops/805 expects)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "8d09a2da",
+    "5dad7434"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4g-verification.md",
+   "fixtures": 19
   },
   {
    "id": "M1-T4h",
    "title": "注入投影/停用模块耦合",
    "crate": "richer-fa",
    "keys": 67,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (QA 836edea9; 15/15 fixtures incl integration; 1025 ops/739 expects)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "0d284d61"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4h-verification.md",
+   "fixtures": 15
   },
   {
    "id": "M1-T4i",
-   "title": "子集快路径/触发预筛/热路径（横切）",
+   "title": "子集快路径/触发预筛/热路径/490 键闭包（横切）",
    "crate": "richer-fa",
    "keys": 0,
-   "status": "pending",
-   "owner": null
+   "status": "PASS (reverify 2, commit 3356c2b4, QA 1f315a97; B1/B2 closed; 12 fixtures/1641 ops/425 expects; Q5 full 2.24×/fast 3.68×/cheap 2.88×; 149-key closure + production richer-strategy 49+3 ops)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "a14d4b10",
+    "abc9f8d4",
+    "3356c2b4"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-T4i-verification.md",
+   "fixtures": 12
   },
   {
    "id": "M1-CORE-LEAVES",
    "title": "richer-core 共享叶子：jsnum/launch-price/共享常量/纯监测（FA 前置）",
    "crate": "richer-core",
-   "status": "spec-in-progress",
-   "owner": "rm-js-archaeologist"
-  },
-  {
-   "id": "M1-T4a",
-   "title": "richer-fa 核心骨架+基础因子 38 键",
-   "crate": "richer-fa",
-   "status": "spec-done-qa-pre-review",
-   "owner": "rm-js-archaeologist"
+   "status": "PASS (QA 33221b3f; jsnum 6008/launch 228/shared 19/monitors 37 0 diff; DIV-M1-CORE-001)",
+   "owner": "rm-rust-dev",
+   "commits": [
+    "3c47bad9",
+    "e41910d3",
+    "0b0ea7be",
+    "09fd1590"
+   ],
+   "qaReport": "docs/rust-migration/gates/qa-m1-core-leaves-verification.md"
   }
  ],
  "mustKeepFromExcludedModules": [
@@ -470,16 +983,85 @@
   "OPB 在线服务与 legacy preBuy/GMGN/叙事直调链不迁（现役回测/实盘不用）；保留 aggregator-routers 常量与 token_profiles 读取",
   "T1 fixture 特殊值/错误编码采用 $jsNumber/$jsUndefined/$jsMap/$jsThrow，错误按 JS 精确 message 字符串；gate arms 不属 ConditionEvaluator 归 M3",
   "T3 TimeMs=f64、TimerScheduler 抽象、M1 仅纯状态机 real timer 归 M2/M5；T3 5 个纯模块纳入 M1；FA 依赖须先做无环归属裁定",
-  "T4b spec r2（QA 预审 NEEDS-FIX B1–B6）修订完成；跨切片写点归属待 Lead 签字：T4b 写 _relPriceTrend push/prune、max5s/max10s、动量纯函数、块收盘/涨跌链与 block gap；T4a 保留 _tradedBlockPrices 链与 _prune* 本体；T4c/T4e 只读（T4e 用独立 _blkCur 不碰 T4b 块链；T4e spec 落盘时签收）"
+  "T4b 跨切片归属 Lead 签字已落（7bc8860c；M1-T4b spec r3 QA 复验 PASS）：T4b 写 _relPriceTrend push/prune、max5s/max10s、动量纯函数、块收盘/涨跌链与 block gap；T4a 保留 _tradedBlockPrices 链与 _prune* 本体；T4c/T4e 只读（T4e 用独立 _blkCur 不碰 T4b 块链）",
+  "Q5 性能口径（74d5220d；T4i spec §8.2/§14）：≥2× 主目标同键集样本=full(490)/fast(176)/cheap(108)；极小键集 8 键同集 1.28–1.29× 为参考项不单独判 blocking（须报 vs JS full 27.8× 与 vs Rust full ≤0.25×）；A2 镜像明确为 full / 同 490-key JSON parse <4，full/clone 非有效镜像",
+  "O-15 依赖裁定 CLOSED（82e51811；a3342139 复验闭合）：方案A 自研 DecimalSpec{20|60} + 自研 U256；禁止 bigdecimal/num-bigint/ruint/alloy-primitives；外部依赖仅生产 adapter/support 层，alloy 仅 live adapter、axum/tower-http 仅 M6 web；无前置评审签字门",
+  "删除实验红线（Lead 2026-12-25，DIV-M6-001）：Rust Web 对 DELETE /api/experiment/:id 与 /api/experiments/clear-all fail-closed——14 表归属 count-head 探针；任何归属数据存在或实验 running→409 拒绝且零 DELETE；仅零数据且非 running 空实验可删；clear-all 任一有数据/running 整体 409；探针错误 500 零删除（用户红线①）",
+  "DIV-M6-002..006 登记（a66ffb89；8361b4b5 QA 复验 3 PASS）：X 33 条停用路由 + 不迁 U 路由统一 404 {success:false,error:'Not found'}；/api/events 去叙事 enrich；/token-detail 页面降级；platform=gang 创建 400 fail-fast；/api/experiment/:id/metrics 404；AVE 畸形响应文案不逐字（仅保证 500 与正常形状）；api-status providers 9→4 [apidance,ave,gmgn,ankr] 不读叙事配置",
+  "M4/M5 安全偏离 accepted-lead：DIV-M4-001（watcher init 失败 fail-closed 保留接管/重试，不回落旧内盘卖腿盲卖）、DIV-M4-002（重启恢复 DB 补全 grad info/quote/pool）、DIV-M4-003（Clock 注入 API 形状）；DIV-M5-LIVE-001（禁止自动二次发单）、DIV-M5-LIVE-002（WSS 收据快路径异常回落 waitForTransaction）、DIV-M5-LIVE-003（链上成功后记账/对账异常与交易成败隔离）",
+  "O-2 TPA 真实 wallet profile builder/scorer 纳入迁移（fc50c5c1；TPA/sell-gate reverify 2 PASS b53b1594）",
+  "M2 第一批 QA B1–B9 闭合（46cae129/b9c53255；复验 195b815a PASS）；M2 第二批 B1–B6 修复（075213c5）+ B7 真实 PackRow/experiment_id 透传（570672b8；复验 3 b851982a PASS）",
+  "T4i 键完整性闭包（3356c2b4；QA 1f315a97）：149 条件引用键 ⊆ 490（122 条件 0 缺失）；主包 85/53 走生产 richer-strategy（49+3 消费 op）；共享 age 谓词 state_age_minutes/state_token_age_sec 单一真相（NaN createdAtMs 与 JS 一致）",
+  "DIV-M3-002 accepted-lead（point-type-routing）：emoji 等非 BMP 参数 JS UTF-16 孤立代理项→Rust UTF-8 U+FFFD 有损替换（非生产畸形输入）；DIV-M1-CORE-001 accepted-lead：不复刻 V8 BigInt 关系比较方向 quirk",
+  "M1–M6 均未到用户 Gate 审批（仅 M0 approved-2026-12-24）；未 QA 实现不得标 PASS（factor-checks/M5 abstract 工作树 WIP、external-market 修复中）"
  ],
  "qaReports": [
+  "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
+  "docs/rust-migration/gates/qa-m1-T3-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4a-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4b-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4c-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4d-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4e-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4f-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4g-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4h-verification.md",
+  "docs/rust-migration/gates/qa-m1-T4i-verification.md",
+  "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
   "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md",
-  "docs/rust-migration/gates/qa-m1-spec-review-T4b.md"
+  "docs/rust-migration/gates/qa-m1-spec-review-T2.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4a.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4b.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4c.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4d.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4e.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4f.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4g.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4h.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4i.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md",
+  "docs/rust-migration/gates/qa-m2-first-batch-verification.md",
+  "docs/rust-migration/gates/qa-m2-m5-spec-reverify.md",
+  "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
+  "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
+  "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md",
+  "docs/rust-migration/gates/qa-m3-buy-point-verification.md",
+  "docs/rust-migration/gates/qa-m3-cheat-analysis-verification.md",
+  "docs/rust-migration/gates/qa-m3-point-type-routing-verification.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-analysis-tools.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-buy-point-analysis.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-cheat-analysis.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-factor-checks.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-tpa-sell-gate.md",
+  "docs/rust-migration/gates/qa-m3-spec-review-wallet-profile-scoring.md",
+  "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
+  "docs/rust-migration/gates/qa-m3-tpa-sell-gate-verification.md",
+  "docs/rust-migration/gates/qa-m4-collector-core-verification.md",
+  "docs/rust-migration/gates/qa-m4-external-market-verification.md",
+  "docs/rust-migration/gates/qa-m4-spec-review-collector-core.md",
+  "docs/rust-migration/gates/qa-m4-spec-review-external-market.md",
+  "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md",
+  "docs/rust-migration/gates/qa-m5-spec-review-traders-live.md",
+  "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+  "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md"
  ],
  "dependencyAdjudication": {
   "doc": "docs/rust-migration/design/crate-dependency-adjudication.md",
   "signedByLead": true,
-  "rule": "richer-fa 只依赖 richer-core；共享纯叶子下沉 core；sell-point-type-router 主体归 richer-strategy；无环依赖"
+  "rule": "richer-fa 只依赖 richer-core；共享纯叶子下沉 core；sell-point-type-router 主体归 richer-strategy；无环依赖；richer-backtest → richer-engine 单向",
+  "o15": {
+   "status": "CLOSED",
+   "commit": "82e51811",
+   "verifiedBy": "a3342139 / docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
+   "closedAt": "2026-12-24",
+   "summary": "方案A 自研 DecimalSpec{20|60} + 自研 U256；禁止 bigdecimal/num-bigint/ruint/alloy-primitives；外部依赖仅生产 adapter/support 层；alloy 仅 live adapter；axum/tower-http 仅 M6 web；无前置评审签字门"
+  },
+  "openItems": [
+   "O-15 已 CLOSED",
+   "M4 external-market 对 richer-core::decimal 方案A 的 B1/B2 修复待复验",
+   "M5 需复用 M4 external-market wiring 契约（避免另建第二份实现，QA N12）"
+  ]
  },
  "fixtures": {
   "strategy_conditions": {
@@ -493,9 +1075,28 @@
     979,
     500
    ],
+   "totalCases": 1578,
    "knownJsDivergence": "公开 evaluateTri 与内部 _evaluateNodeTri 在 knownKeys falsy 时不等价：以公开 API 为准",
    "parityTest": "rust/crates/richer-strategy/tests/condition_fixtures_parity.rs",
-   "result": "1578 cases: 1552 passed, 26 jsOnly skipped, 0 diff"
+   "result": "1578 cases: 1552 passed, 26 jsOnly skipped, 0 diff",
+   "recorded": true,
+   "qaPass": true
+  },
+  "strategy_engine": {
+   "files": [
+    "rust/fixtures/strategy/engine/pack-v185-load.json",
+    "rust/fixtures/strategy/engine/invalid-cases.json",
+    "rust/fixtures/strategy/engine/eval-sort-cases.json"
+   ],
+   "counts": [
+    16,
+    463,
+    85
+   ],
+   "totalCases": 564,
+   "recorded": true,
+   "qaPass": true,
+   "qaReport": "docs/rust-migration/gates/qa-m1-T1-T2-verification.md"
   },
   "core_pure": {
    "files": [
@@ -508,7 +1109,382 @@
     "rust/fixtures/core/fp-retry-tracker.json",
     "rust/fixtures/core/platforms.json"
    ],
-   "cases": 331
+   "cases": 331,
+   "compared": 325,
+   "jsOnly": 6,
+   "result": "0 diff",
+   "recorded": true,
+   "qaPass": true,
+   "qaReport": "docs/rust-migration/gates/qa-m1-T3-verification.md"
+  },
+  "core_leaves": {
+   "js_numeric": {
+    "file": "rust/fixtures/core/js-numeric.json",
+    "cases": 6008,
+    "qaPass": true
+   },
+   "launch_price": {
+    "file": "rust/fixtures/core/launch-price.json",
+    "cases": 228,
+    "qaPass": true
+   },
+   "fa_shared_constants": {
+    "file": "rust/fixtures/core/fa-shared-constants.json",
+    "cases": 19,
+    "qaPass": true
+   },
+   "fa_pure_monitors": {
+    "file": "rust/fixtures/core/fa-pure-monitors.json",
+    "cases": 37,
+    "qaPass": true
+   },
+   "t3_extra": {
+    "file": "rust/fixtures/core/t3-extra.json",
+    "cases": 87,
+    "recorded": true,
+    "wiredInRustParity": false,
+    "qaPass": false,
+    "note": "已录制但当前 Rust 测试未引用（待接线）"
+   },
+   "qaReport": "docs/rust-migration/gates/qa-m1-core-leaves-verification.md"
+  },
+  "fa": {
+   "totalFiles": 182,
+   "totalOps": 34082,
+   "totalExpects": 5974,
+   "events": 306,
+   "jsOnly": 52,
+   "bySlice": {
+    "M1-T4a": {
+     "files": 32,
+     "ops": 3065,
+     "expects": 564,
+     "events": 17,
+     "jsOnly": 0,
+     "qaPass": true
+    },
+    "M1-T4b": {
+     "files": 20,
+     "ops": 3121,
+     "expects": 317,
+     "events": 36,
+     "jsOnly": 0,
+     "qaPass": true
+    },
+    "M1-T4c": {
+     "files": 20,
+     "ops": 4173,
+     "expects": 459,
+     "events": 2,
+     "jsOnly": 0,
+     "qaPass": true
+    },
+    "M1-T4d": {
+     "files": 22,
+     "ops": 8401,
+     "expects": 557,
+     "events": 2,
+     "jsOnly": 0,
+     "qaPass": true
+    },
+    "M1-T4e": {
+     "files": 24,
+     "ops": 7187,
+     "expects": 457,
+     "events": 12,
+     "jsOnly": 1,
+     "qaPass": true
+    },
+    "M1-T4f": {
+     "files": 18,
+     "ops": 2966,
+     "expects": 1651,
+     "events": 6,
+     "jsOnly": 22,
+     "qaPass": true
+    },
+    "M1-T4g": {
+     "files": 19,
+     "ops": 2503,
+     "expects": 805,
+     "events": 227,
+     "jsOnly": 1,
+     "qaPass": true
+    },
+    "M1-T4h": {
+     "files": 15,
+     "ops": 1025,
+     "expects": 739,
+     "events": 2,
+     "jsOnly": 23,
+     "qaPass": true
+    },
+    "M1-T4i": {
+     "files": 12,
+     "ops": 1641,
+     "expects": 425,
+     "events": 2,
+     "jsOnly": 5,
+     "qaPass": true
+    }
+   },
+   "recorded": true,
+   "qaPass": true,
+   "note": "all 182 files recorded in git and QA-verified (T4a–T4i; T4i reverify 2 3356c2b4/1f315a97); large fa-large-* NOT recorded (182 optional)"
+  },
+  "backtest": {
+   "files": 6,
+   "fixtureCount": 35,
+   "largeFixtures": 1,
+   "recorded": true,
+   "qaPass": true,
+   "qaReport": "docs/rust-migration/gates/qa-m2-second-batch-verification.md (reverify 3 570672b8)",
+   "note": "files: tick-cache 11 / write-buffer 12 / stats 7 / hourly 2 / runner 2 / mem-pull 1; index specSha 663febc2…(v2.1) vs current spec 65195d61…(r5) — 待重录/note 同步"
+  },
+  "analysis_point_type": {
+   "files": 16,
+   "fixtures": 16,
+   "ops": 1116,
+   "expectIds": 1116,
+   "jsOnly": 0,
+   "recorded": true,
+   "qaPass": true,
+   "note": "impl 269b3b42→6c6d6700 QA 019681a7; index specSha ba4dd47b… vs current spec daa2b6f4…(r4) 待同步"
+  },
+  "analysis_tpa_sell": {
+   "files": 4,
+   "fixtures": 34,
+   "ops": 811,
+   "jsOnly": 6,
+   "runnable": 805,
+   "recorded": true,
+   "qaPass": true,
+   "note": "impl 1fd6582c→d2ac71ec; QA reverify 2 b53b1594; QA report run=805"
+  },
+  "analysis_buy_point": {
+   "files": 24,
+   "fixtures": 170,
+   "ops": 666,
+   "jsOnly": 12,
+   "runnable": 654,
+   "recorded": true,
+   "qaPass": true,
+   "note": "impl 9a4c35c6→544d99eb; QA reverify 3 f51047fa (B4/B5/N13 closed)"
+  },
+  "analysis_cheat": {
+   "files": 9,
+   "fixtures": 29,
+   "ops": 583,
+   "jsOnly": 16,
+   "recorded": true,
+   "qaPass": false,
+   "note": "impl 544d99eb QA FAIL ec9ca530 (B1–B4 待修); fixtures already committed; NOT PASS"
+  },
+  "analysis_factor_checks": {
+   "files": 11,
+   "fixtures": 47,
+   "ops": 1947,
+   "recorded": true,
+   "qaPass": false,
+   "implementationCommitted": false,
+   "note": "recorded in git (409a23f9); implementation working tree uncommitted (untracked factor_checks/); 未 QA"
+  },
+  "collector_core": {
+   "files": 15,
+   "fixtures": 167,
+   "ops": 1998,
+   "expectIds": 479,
+   "jsOnly": 1,
+   "recorded": true,
+   "qaPass": true,
+   "note": "impl 1fd8dc67→51c1c5e4; QA reverify 2 5c6a3724; real network adapter 未实现"
+  },
+  "external_market": {
+   "files": 8,
+   "casesAtHead": 450,
+   "casesWorkingTree": 453,
+   "recorded": true,
+   "qaPass": false,
+   "note": "records committed 8a6a7bf2 (QA metadata verified at 450 cases/51c1c5e4); impl 51c1c5e4 QA FAIL c4230a64 (B1–B4); working tree has uncommitted fix (453 cases, specSha updated r4); large replay manifest registered (synthetic deterministic 1500 lines; N14 boundary)"
+  },
+  "largeFixtures": [
+   {
+    "fixtureId": "external-market-large-replay-1500",
+    "path182": "/home/ubuntu/richer-js-fixtures/collector/external-market/external-market-large-replay-1500.jsonl",
+    "sha256": "a8777e600800a8bf6069c29f411bf34f11c3c8d79241b50a8e7d5c5f6f161b3d",
+    "bytes": 1430340,
+    "events": 1500,
+    "char": "synthetic-deterministic-long-sequence",
+    "inGit": false
+   },
+   {
+    "fixtureId": "bt.tick_cache.sample_js_base",
+    "path182": "<REMOTE_182_WT>/data/tick-cache/backtest/case-b052ea7e-7659-4600-967a-a69faa899e63/flap.jsonl.gz",
+    "sha256": "c5c915e1c999a1595c84c442ba8717fe9d64f96f1236a3e6267b443d37ce1276",
+    "bytes": 2994727,
+    "inGit": false
+   }
+  ],
+  "recordedVsQaPass": {
+   "recordedAndQaPass": [
+    "M1: strategy conditions 1578 / engine 564 / core pure 331 + leaves 6292 / FA 182 files",
+    "M2: backtest 35",
+    "M3: point-type 16 / tpa-sell 34 / buy-point 170",
+    "M4: collector-core 167"
+   ],
+   "recordedOnlyNotQaPass": [
+    "M3 cheat 29 fixtures (impl QA FAIL B1–B4)",
+    "M3 factor-checks 47 fixtures (impl in progress, uncommitted)",
+    "M4 external-market 450 cases at HEAD / 453 working tree (impl QA FAIL B1–B4)",
+    "M1 core t3-extra 87 cases (not wired into Rust parity)"
+   ]
   }
- }
+ },
+ "gatesDetail": {
+  "M0": {
+   "status": "approved-2026-12-24",
+   "userApproved": true,
+   "progress": "Gate 0 approved; baseline 093732b3; 11 crates skeleton; JS parity comparator; matrices",
+   "qaReports": [
+    "docs/rust-migration/gates/M0-approval.md",
+    "docs/rust-migration/gates/M0-report.md"
+   ]
+  },
+  "M1": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "T1/T2 PASS (d05bf52a); T3 PASS (04c6d535); core leaves PASS (33221b3f); FA T4a–T4i all PASS incl T4i reverify 2 (3356c2b4 / report 1f315a97); 490 keys; 182 FA fixture files",
+   "blockers": [],
+   "next": "Lead/用户 Gate 1 审批"
+  },
+  "M2": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "specs PASS (backtest-engine sha 65195d61…; tick-cache-writebuffer-stats sha c2d59be4…); batch1 PASS (b9c53255 / report 195b815a); batch2 PASS reverify 3 (570672b8 / report b851982a)",
+   "blockers": [
+    "M2-T2–T7/T9 未做",
+    "DB/TickQueryClient 生产 adapter 与 runner 生产入口/ENGINE 分发接线未做",
+    "factorSellFilter 校验 T6 接线未做",
+    "E1 token meta/case 平台并集（T2/T3）未接 Skeleton",
+    "T1 整套 bt-t1-*/bt-t1-gate0-* fixtures、T3 eng-gate0-*、T9 recorder 待补"
+   ],
+   "next": "继续 M2 剩余切片与 adapter；Gate 2 前补 E2E/全量覆盖"
+  },
+  "M3": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "7 specs QA PASS (point-type-routing 431b5064, tpa-sell ce54a2c8, buy-point ce7ca95f, cheat 3e9ff271, factor-checks 91727f08, wallet-profile-scoring 4565dcfa, analysis-tools 7e5dfa14); point-type-routing impl PASS (269b3b42→6c6d6700, report 019681a7); TPA/sell-gate PASS reverify 2 (d2ac71ec, report b53b1594); buy-point PASS reverify 3 (544d99eb, report f51047fa)",
+   "blockers": [
+    "cheat-analysis impl 544d99eb QA FAIL ec9ca530: B1 strongbackerShapeHit NaN/非数值、B2 state builder 持仓时长 NaN、B3 fmt*/writeRow 非数值隐藏兜底、B4 跨 owner 副本(af_compat/judge_cheat_factor/fa_projection)且已漂移 —— B1–B4 待修",
+    "factor-checks impl 进行中（工作树未跟踪 factor_checks/，未提交/未 QA）",
+    "wallet-profile-scoring 实现未开始（含 O-2 wallet builder/scorer 真实实现目标）",
+    "analysis-tools 实现未开始"
+   ],
+   "next": "修 cheat B1–B4 并提交复验；factor-checks 完成提交+QA；实现 wallet-profile-scoring 与 CLI tools"
+  },
+  "M4": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "collector-core spec PASS (70e75bed; sha 3a16e2b3…); impl QA reverify 2 PASS (51c1c5e4 / report 5c6a3724; 167 fixtures/1998 ops); external-market spec PASS r4 (c8e653cd…; 5f06956f + a3342139); external fixtures 8a6a7bf2 (HEAD 450 cases; working tree 453); large replay 182 manifest registered",
+   "blockers": [
+    "external-market impl 51c1c5e4 QA FAIL c4230a64: B1 Decimal plus/minus 零操作数未按 precision 舍入、B2 pow(-0,even) 符号与 NaN^0、B3 external-trailing-exit Decimal60 peak 翻转 shouldSell、B4 pool-discovery 缓存共享/调用次数不一致 —— 修复中（工作树未提交）",
+    "真实 ANKR WSS/HTTP/ethers 生产 adapter 未实现（spec 允许后续 slice；M5 接入前必须完成）",
+    "large replay 为合成确定性序列（非真实抓包，QA N14 边界待 Gate 确认）"
+   ],
+   "next": "修 external B1–B4 并提交复验；M4 Gate 前确认 N14 大样本边界与实际 adapter 计划"
+  },
+  "M5": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "specs QA PASS: abstract-engine-mechanisms r5 (fd138dc2…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…), closed by a3342139 / report qa-m5-traders-live-spec-review.md; abstract impl in progress (working tree uncommitted)",
+   "blockers": [
+    "M5 abstract-engine 实现未提交、未 QA（工作树未跟踪 src/abstract/* 等）",
+    "traders/live 实现未开始",
+    "依赖 M4 external 真实 adapter 与 M4 external B1–B4 修复"
+   ],
+   "next": "完成 abstract 实现并 QA；实现 traders；与 M4 adapter 接缝"
+  },
+  "M6": {
+   "status": "in-progress",
+   "userApproved": false,
+   "progress": "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; report 8361b4b5; B9–B11/N6/N11 closed); ave-api-client rv1 QA covered (sha de8942c1…); DIV-M6-001..006 registered (a66ffb89); route-matrix 204 (W 163/U 7/D 1/X 33)",
+   "blockers": [
+    "M6 实现未开始（W1–W8 切片）",
+    "N28–N32 非阻塞文档收尾（spec 内仍写 DIV 候选/待登记等）",
+    "实现依赖 M2/M3/M5 共享模块与 M4/M5 adapter"
+   ],
+   "next": "从 W1 核心服务器开始实现；按 W1–W8 切片逐片 QA"
+  },
+  "M7": {
+   "status": "not-started",
+   "userApproved": false,
+   "progress": "未开始",
+   "blockers": [],
+   "next": ""
+  }
+ },
+ "workingTreeWip": [
+  {
+   "area": "M3 factor-checks implementation",
+   "paths": [
+    "rust/crates/richer-analysis/src/factor_checks/ (untracked)",
+    "rust/crates/richer-analysis/tests/factor_fixtures_parity.rs (untracked)",
+    "rust/crates/richer-analysis/tests/support/factor_checks_ops.rs (untracked)",
+    "rust/crates/richer-analysis/tests/support/fp_export_keys.rs (untracked)",
+    "rust/crates/richer-analysis/src/cheat_service/{af_compat,contract,mod,types}.rs (modified)",
+    "rust/crates/richer-analysis/tests/cheat_service_units.rs (modified)"
+   ],
+   "status": "in progress, uncommitted, NOT QA",
+   "note": "cheat_service 收口与 factor_checks 实现同步进行；与 cheat QA B4 修复相关"
+  },
+  {
+   "area": "M4 external-market B1–B4 fix",
+   "paths": [
+    "rust/crates/richer-core/src/decimal.rs (modified)",
+    "rust/crates/richer-collector/src/external_market/pool_discovery.rs (modified)",
+    "rust/crates/richer-collector/src/external_trailing_exit.rs (modified)",
+    "rust/crates/richer-collector/tests/external_pool_fixture_parity.rs (modified)",
+    "rust/crates/richer-collector/tests/external_pure_fixture_parity.rs (modified)",
+    "rust/crates/richer-collector/tests/external_support/pool.rs (modified)",
+    "rust/fixtures/collector/external-market/* (8 json + index.json + large-manifest.json modified)"
+   ],
+   "status": "in progress, uncommitted, NOT QA; working tree external fixtures 450→453 cases",
+   "note": "committed HEAD state 51c1c5e4 failed QA c4230a64; fix not yet committed/verified"
+  },
+  {
+   "area": "M5 abstract-engine implementation",
+   "paths": [
+    "rust/crates/richer-engine/src/abstract/ (untracked)",
+    "rust/crates/richer-engine/src/config.rs (untracked)",
+    "rust/crates/richer-engine/src/entities/ (untracked)",
+    "rust/crates/richer-engine/src/factor_adapter.rs (untracked)",
+    "rust/crates/richer-engine/src/latency.rs (untracked)",
+    "rust/crates/richer-engine/src/ledger/ (untracked)",
+    "rust/crates/richer-engine/src/lock.rs (untracked)",
+    "rust/crates/richer-engine/src/material_id.rs (untracked)",
+    "rust/crates/richer-engine/src/traits.rs (untracked)",
+    "rust/crates/richer-engine/src/tx_seen.rs (untracked)",
+    "rust/crates/richer-engine/Cargo.toml (modified)",
+    "rust/crates/richer-engine/src/lib.rs (modified)"
+   ],
+   "status": "in progress, uncommitted, NOT QA",
+   "note": "specs r5/r3/external r4 already QA PASS; no commit/QA for impl yet"
+  }
+ ],
+ "blockers": [
+  "M3 cheat-analysis: 544d99eb QA FAIL B1–B4（B1 strongbackerShapeHit NaN、B2 state builder holdSec NaN、B3 fmt*/writeRow 非数值兜底、B4 af_compat/judge_cheat_factor/fa_projection 副本漂移）待修",
+  "M4 external-market: 51c1c5e4 QA FAIL B1–B4（Decimal plus/minus 零操作数舍入、pow(-0,even)/NaN^0、trailing-exit D60 peak、pool-discovery cache）修复中（工作树未提交）",
+  "M3 factor-checks 实现进行中未提交/未 QA；M3 wallet-profile-scoring / analysis-tools 实现待",
+  "M5 abstract 实现进行中未提交/未 QA；M5 traders 实现待",
+  "M2 T2–T7/T9/DB adapter/runner 生产接线待；M4 真实网络 adapter 待；M6 W1–W8 实现待",
+  "M1/M2/M3/M4/M5/M6 均未获用户 Gate 审批（仅 M0 approved）"
+ ],
+ "nextSteps": [
+  "修 M3 cheat B1–B4（收口 af_compat → factor_checks，fa_projection 去重/直测 richer-fa；fmt*/writeRow 按 JS 抛 TypeError 或登记 divergence）+ 提交后复验",
+  "修 M4 external B1–B4 并复验；确认 large replay 合成序列边界（N14）与实际 ANKR adapter 切片计划",
+  "完成 M3 factor-checks 提交与 QA；启动 wallet-profile-scoring 与 M3 CLI tools 实现",
+  "完成 M5 abstract 实现并 QA，随后 traders/live 实现",
+  "补齐 M2 剩余 T2–T7/T9/DB adapter；随后 M6 W1–W8 实现",
+  "M1 等待用户 Gate 1 审批；各 Gate 前清理非阻塞文档项（qaReports N/A 项、spec/index sha drift、N28–N32）"
+ ]
 }
