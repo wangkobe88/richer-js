@@ -56,8 +56,8 @@ const GOOD = {
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 23（Round0e 追加 2）；block(12) → famous(13) → peakcap(14) → confirm(15)；normal 末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -237,8 +237,8 @@ check('E2 分类阶梯：GOOD 帧 control→mm_early_sellpoint_block；famous→
     const rFam = R.classifyPointType(GOOD, ACTIVE_FAMOUS);
     assert.strictEqual(rCtl.type, BLOCK_ID);
     assert.strictEqual(rFam.type, ID);
-    assert.strictEqual(rCtl.version, 'PT333');
-    assert.strictEqual(rFam.version, 'PT333');
+    assert.strictEqual(rCtl.version, 'PT334');
+    assert.strictEqual(rFam.version, 'PT334');
     assert.deepStrictEqual(rFam.policy, EMPTY_POLICY);
     const over = { ...GOOD, recentFamousSellBnb: 0.8462 };
     assert.strictEqual(R.classifyPointType(over, ACTIVE_CONTROL).type, BLOCK_ID, 'control 块无 famous 过滤（留给其它路径）');
@@ -261,7 +261,7 @@ check('F1 POINT_TYPE_SHORT[famous] = 卖点派发（≤4 全角宽、无拉丁�
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.27'), '模板须 ?v=6.21');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.28'), '模板须 ?v=6.21');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.19'));
 });
 

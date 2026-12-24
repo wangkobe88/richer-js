@@ -68,8 +68,8 @@ const GOOD3 = {
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 21→23；block(12)→famous(13)→peakcap(14)→confirm(15)；early_pullback(20)→absorption(21)→normal(22)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -308,13 +308,13 @@ check('E1 23 键表写全且 resolvePointTypeOverride 通过；E1/E3 缺省 fals
 check('E2 分类阶梯：E1 臂 GOOD1→mm_early_sellpoint_peakcap（peakMcapBnb>50 不落）；E3 臂 GOOD3→early_sell_absorption_rebound（prevBlockChgPct>-5 不落）', () => {
     const r1 = R.classifyPointType(GOOD1, tableFrom(['normal', E1_ID]));
     assert.strictEqual(r1.type, E1_ID);
-    assert.strictEqual(r1.version, 'PT333');
+    assert.strictEqual(r1.version, 'PT334');
     assert.deepStrictEqual(r1.policy, EMPTY_POLICY);
     const r1Over = R.classifyPointType({ ...GOOD1, peakMcapBnb: 50.0001 }, tableFrom(['normal', E1_ID]));
     assert.strictEqual(r1Over.type, 'normal');
     const r3 = R.classifyPointType(GOOD3, tableFrom(['normal', E3_ID]));
     assert.strictEqual(r3.type, E3_ID);
-    assert.strictEqual(r3.version, 'PT333');
+    assert.strictEqual(r3.version, 'PT334');
     assert.deepStrictEqual(r3.policy, EMPTY_POLICY);
     const r3Over = R.classifyPointType({ ...GOOD3, prevBlockChgPct: -4.99 }, tableFrom(['normal', E3_ID]));
     assert.strictEqual(r3Over.type, 'normal');
@@ -342,7 +342,7 @@ check('F1 POINT_TYPE_SHORT：peakcap=卖点峰限 / absorption=承接反弹（�
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.27'), '模板须 ?v=6.21');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.28'), '模板须 ?v=6.21');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.20'));
 });
 

@@ -146,6 +146,8 @@ const FACTOR_GATE_CATEGORIES = [
 /* FACTOR_GATE_CATEGORIES:END */
 /* FACTOR_GATE_CATEGORY_BY_ID:BEGIN */
 const FACTOR_GATE_CATEGORY_BY_ID = {
+  // P-20261224-1510-early-sellpoint-launch-bundle-cluster-dom（实验 Case JACKY，移植 Round0h 6ba4b596；FP184 / PT334；显式激活，仅 mm_early_sellpoint）
+  mm_early_launch_bundle_cluster_dom: 'organized', // mm_early_sellpoint 显式激活臂·早买首买簇独占早期买盘（launchBundleClusterSharePct>=27.6；组织性协同；显式激活，仅 mm_early_sellpoint）
   // P-20261224-0440Z-r2a A1 refine R2-A quiet_hold_low_turnover 因子过滤单臂（FP183 / PT333；显式激活，仅 quiet_hold_low_turnover）
   quiet_hold_post_bigbuy_churn_high: 'liquidity', // quiet_hold_low_turnover 显式激活臂·首个大买单后换手仍高（tradesPerSecSinceFirstBigBuy05>=0.33；活跃度流动性；显式激活，仅 quiet_hold_low_turnover）
   // P-20261224-0440Z-sellside A1 Round2 quiet_hold_low_turnover 因子过滤三臂（FP182 / PT331；FP183 起 RH1/RH2/hhr_weak 留档 dormant 不激活）
