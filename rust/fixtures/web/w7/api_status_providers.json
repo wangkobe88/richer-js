@@ -1,0 +1,3563 @@
+{
+  "schema": "web-case/v1",
+  "id": "w7-api-status-providers",
+  "slice": "w7",
+  "description": "W7 /api/api-status 4-provider matrix (OQ-17/DIV-M6-006) with fake HttpFetch + cache",
+  "cases": [
+    {
+      "id": "w7-api-status-default-env",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "940"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "d77c8aaa22d75c07a4bbadc84b770b6312619a8fa84ab1bab0b9b7be26fb916c",
+        "body_length": 940,
+        "http_calls": []
+      },
+      "js_baseline": {
+        "status": 200,
+        "providerIds": [
+          "apidance",
+          "siliconflow",
+          "typesafe",
+          "ave",
+          "glm-news",
+          "news-watch",
+          "gmgn",
+          "justoneapi",
+          "ankr"
+        ],
+        "fresh": true,
+        "cachedAt": null
+      }
+    },
+    {
+      "id": "w7-api-status-all-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": "gmgnkey",
+        "ANKR_WS_URL": "wss://bsc-ws-node.nariox.org:443/ws"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "92651"
+          },
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":1,\"data\":{\"api_version\":\"v4.7.9-shared\"}}"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1136"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "ok",
+              "balanceValue": 92651,
+              "balanceText": "92,651 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "ok",
+              "balanceText": null,
+              "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "453dd1549aa87f0d83b613416d9d7af82d11bd2ab3f4f38f7d4671e8dfb406bf",
+        "body_length": 1136,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          },
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "providerIds": [
+          "apidance",
+          "siliconflow",
+          "typesafe",
+          "ave",
+          "glm-news",
+          "news-watch",
+          "gmgn",
+          "justoneapi",
+          "ankr"
+        ],
+        "fresh": true,
+        "cachedAt": null
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-5000",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "5000"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "925"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "low",
+              "balanceValue": 5000,
+              "balanceText": "5,000 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "7f2a0b520369407d0284ff81116cab66c15fc936550903481ededfc88e0ee5d9",
+        "body_length": 925,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-1000",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "1000"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "930"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "critical",
+              "balanceValue": 1000,
+              "balanceText": "1,000 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "9b3c97f626dbb3b71d1c35cd5f48da494341f4ecc10424f8f082fb275ddb19e4",
+        "body_length": 930,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-1001",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "1001"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "925"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "low",
+              "balanceValue": 1001,
+              "balanceText": "1,001 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "57b1f0ddc446b3b7551cb7320c15fb45dd76deae9dc4d4cc03509d6db89632fe",
+        "body_length": 925,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-5001",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "5001"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "924"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "ok",
+              "balanceValue": 5001,
+              "balanceText": "5,001 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "4026964cee4baf27c1eb258ca57b88c0ebd4f455a9cb364e5534fd46406a89fb",
+        "body_length": 924,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-4999",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "4999"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "925"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "low",
+              "balanceValue": 4999,
+              "balanceText": "4,999 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "df4e4ef8eb454740010d7c39ba0aec3880bea73d176efd8fe985a4ac9338c62a",
+        "body_length": 925,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-negative-1",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "-1"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "925"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "critical",
+              "balanceValue": -1,
+              "balanceText": "-1 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "a95cceb33213c3f1b08fb43cfce489224b9c5a50ceb6117ceb446d9d14a42c8c",
+        "body_length": 925,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-zero",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "0"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "923"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "critical",
+              "balanceValue": 0,
+              "balanceText": "0 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "39c410fac04c2ed14d0fb3afb7a269278faf6834a4b6e38cd382b892c78ae84e",
+        "body_length": 923,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-grouped-big",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "1234567"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "931"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "ok",
+              "balanceValue": 1234567,
+              "balanceText": "1,234,567 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "2f41b5c0d357bcecefd495ce535edba733c0bae8c972746d6d818d075dc308d1",
+        "body_length": 931,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-boundary-trim-whitespace",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "  4242  \n"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "925"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "low",
+              "balanceValue": 4242,
+              "balanceText": "4,242 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "985798ae0fa21ecd5c80dac129e6208aadd3e9aa0f67c446665bb2a32ea8011d",
+        "body_length": 925,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-nonnumeric",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "abc"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "898"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "响应非数字: abc",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "0f03fc171459a9cb456198befa65e4b279c74a226e8af9a7671fdb3fce065f6e",
+        "body_length": 898,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-nonnumeric-slice100",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "995"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "响应非数字: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "2d9775287dd7d4a2b654a97cc6b38d646dd2558995dc1b7c5ba658481cbad81e",
+        "body_length": 995,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-http500",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 500,
+            "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1088"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "HTTP 500: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "466a5793307c501c081c29101a4afe8fe59fa8f56c9ec4bf51015d51440a2b45",
+        "body_length": 1088,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-apidance-timeout",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "timeout": true
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "903"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "查询超时（>8000ms）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "ca8644de39db9bd1bee6be8ab6758f9c619057061b3623a7c7624de695e3eef8",
+        "body_length": 903,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-unconfigured",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "940"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "d77c8aaa22d75c07a4bbadc84b770b6312619a8fa84ab1bab0b9b7be26fb916c",
+        "body_length": 940,
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w7-api-status-ave-status0",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":0}"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "959"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "health status=0",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "6e55728c66b9c545f6d55c19eb4bc9cc451e4733b983b24b0b81c874fd37f5fa",
+        "body_length": 959,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-status-string1",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":\"1\"}"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "959"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "health status=1",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "415243a8ab60c6e1f8e0b7bf281eda91222900f5d96eab72c3fa3edafe2526ce",
+        "body_length": 959,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-json-string",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "\"hello\""
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "967"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "health status=undefined",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "16aac1059b551a94f52a7b995e18ca9abf0cb0904f16f73bd8755b318270c3bb",
+        "body_length": 967,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-http503",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 503,
+            "text": "service down"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "966"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "HTTP 503: service down",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "9d4b8dec048da641856e784f59dadd608a3d8c91cc8ea44c4ea6d7cb3191771f",
+        "body_length": 966,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-ok-no-data",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":1}"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1053"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "ok",
+              "balanceText": null,
+              "detail": "服务存活（api ?）——无余额查询 API，用量请在控制台查看",
+              "latencyMs": 0,
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "dacb1702620bb6b00993fc5208bea66e95f9fcb1b5e71dadbd58e59c8092c373",
+        "body_length": 1053,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-bad-json",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "not-json"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "$errorPresent",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "$errorPresent",
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ave-timeout",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "timeout": true
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "969"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "error",
+              "error": "查询超时（>8000ms）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "914cb982b283015013441c55af514f1d0309b35dce967a5d400fe20214d9bb4f",
+        "body_length": 969,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-api-status-ankr-invalid-url",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": "not a url"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {}
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8"
+        },
+        "json": {
+          "success": false,
+          "error": "$errorPresent"
+        },
+        "body_sha256": "$errorPresent",
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w7-api-status-ankr-https-port",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": "https://example.com:8545/x"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1020"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "已配置（example.com:8545）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "6dd7d99fd775d58801f6830b8c05481681d780cd236752d945887ff0217c6a99",
+        "body_length": 1020,
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w7-api-status-ankr-default-port-stripped",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null,
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": "wss://example.com:443/x"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1015"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "unconfigured",
+              "checkedAt": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "已配置（example.com）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "b30b65220435b8c82c196b9b3581a9ac751956b1badc0ae2c40c8050fce9b6c4",
+        "body_length": 1015,
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w7-api-status-cache-steps",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": "gmgnkey",
+        "ANKR_WS_URL": "wss://bsc-ws-node.nariox.org/ws"
+      },
+      "clock": {
+        "now_ms": 1795132800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {
+          "src/utils/twitter-validation/new-apis.js": {
+            "content": "module.exports = { apiKey: 'w7testkey' };\n"
+          }
+        }
+      },
+      "fake_http": {
+        "responses": {
+          "https://api.apidance.pro/key/w7testkey": {
+            "status": 200,
+            "text": "12345"
+          },
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":1,\"data\":{\"api_version\":\"v4.7.9-shared\"}}"
+          }
+        }
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {
+              "refresh": "1"
+            },
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132800000
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1136"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": null,
+              "fresh": true,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "ok",
+                  "balanceValue": 12345,
+                  "balanceText": "12,345 次",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:00.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:00.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "de7f76ef209600169105337ded6a53da14476feb864bd9125322ebdfadf8a049",
+            "body_length": 1136,
+            "http_calls": [
+              {
+                "url": "https://api.apidance.pro/key/w7testkey",
+                "headers": [
+                  [
+                    "apikey",
+                    "w7testkey"
+                  ]
+                ]
+              },
+              {
+                "url": "https://prod.ave-api.com/health",
+                "headers": [
+                  [
+                    "x-api-key",
+                    "avekey"
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {},
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132801000
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1159"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": "2026-11-20T00:00:00.000Z",
+              "fresh": false,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "ok",
+                  "balanceValue": 12345,
+                  "balanceText": "12,345 次",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:00.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:00.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "f26948cc999703609e127711919f04fc3dc0ffe66028fa690e516d190aa94053",
+            "body_length": 1159,
+            "http_calls": []
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {
+              "refresh": "true"
+            },
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132801000
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1136"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": null,
+              "fresh": true,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "ok",
+                  "balanceValue": 12345,
+                  "balanceText": "12,345 次",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:01.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:01.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "0347feadabfb0ce0c837df9d27640d122945c9eaa54d687162af5ecd9e8bc00c",
+            "body_length": 1136,
+            "http_calls": [
+              {
+                "url": "https://api.apidance.pro/key/w7testkey",
+                "headers": [
+                  [
+                    "apikey",
+                    "w7testkey"
+                  ]
+                ]
+              },
+              {
+                "url": "https://prod.ave-api.com/health",
+                "headers": [
+                  [
+                    "x-api-key",
+                    "avekey"
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {
+              "refresh": "0"
+            },
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132801500
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1159"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": "2026-11-20T00:00:01.000Z",
+              "fresh": false,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "ok",
+                  "balanceValue": 12345,
+                  "balanceText": "12,345 次",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:01.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:00:01.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": true,
+                  "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "13e4bc7fdaa0b875810cd417061044c80cb4bd837fe47167b964c351a5405e00",
+            "body_length": 1159,
+            "http_calls": []
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1136"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "ok",
+              "balanceValue": 12345,
+              "balanceText": "12,345 次",
+              "latencyMs": 0,
+              "checkedAt": "2026-11-20T00:00:00.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "ok",
+              "balanceText": null,
+              "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+              "latencyMs": 0,
+              "checkedAt": "2026-11-20T00:00:00.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": true,
+              "detail": "已配置（bsc-ws-node.nariox.org）——WSS 订阅无余额查询 API，用量请在 ANKR 控制台查看",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "de7f76ef209600169105337ded6a53da14476feb864bd9125322ebdfadf8a049",
+        "body_length": 1136,
+        "http_calls": [
+          {
+            "url": "https://api.apidance.pro/key/w7testkey",
+            "headers": [
+              [
+                "apikey",
+                "w7testkey"
+              ]
+            ]
+          },
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "providerIds": [
+          "apidance",
+          "siliconflow",
+          "typesafe",
+          "ave",
+          "glm-news",
+          "news-watch",
+          "gmgn",
+          "justoneapi",
+          "ankr"
+        ],
+        "fresh": true,
+        "cachedAt": null
+      }
+    },
+    {
+      "id": "w7-api-status-cache-expiry-boundary",
+      "request": {
+        "method": "GET",
+        "path": "/api/api-status",
+        "headers": {},
+        "query": {
+          "refresh": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "avekey",
+        "GMGN_API_KEY": null,
+        "ANKR_WS_URL": null
+      },
+      "clock": {
+        "now_ms": 1795132900000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w7",
+        "dirs": [],
+        "files": {}
+      },
+      "fake_http": {
+        "responses": {
+          "https://prod.ave-api.com/health": {
+            "status": 200,
+            "text": "{\"status\":1,\"data\":{\"api_version\":\"v4.7.9-shared\"}}"
+          }
+        }
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {
+              "refresh": "1"
+            },
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132900000
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1065"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": null,
+              "fresh": true,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "error",
+                  "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+                  "checkedAt": "2026-11-20T00:01:40.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:01:40.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": false,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": false,
+                  "detail": "ANKR_WS_URL 未配置",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "0433d69e4e8f79b8281276eecedcff092cb15866679f0cb8fc192b993d46023c",
+            "body_length": 1065,
+            "http_calls": [
+              {
+                "url": "https://prod.ave-api.com/health",
+                "headers": [
+                  [
+                    "x-api-key",
+                    "avekey"
+                  ]
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/api-status",
+            "headers": {},
+            "query": {},
+            "body": null
+          },
+          "clock": {
+            "now_ms": 1795132960000
+          },
+          "expect": {
+            "status": 200,
+            "headers_subset": {
+              "content-type": "application/json; charset=utf-8",
+              "vary": "Origin",
+              "access-control-allow-credentials": "true",
+              "content-length": "1065"
+            },
+            "json": {
+              "success": true,
+              "cachedAt": null,
+              "fresh": true,
+              "providers": [
+                {
+                  "id": "apidance",
+                  "name": "apidance",
+                  "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+                  "status": "error",
+                  "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+                  "checkedAt": "2026-11-20T00:02:40.000Z"
+                },
+                {
+                  "id": "ave",
+                  "name": "AVE",
+                  "description": "代币数据 / holder 预检（AVE_API_KEY）",
+                  "status": "ok",
+                  "balanceText": null,
+                  "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+                  "latencyMs": 0,
+                  "checkedAt": "2026-11-20T00:02:40.000Z"
+                },
+                {
+                  "id": "gmgn",
+                  "name": "GMGN 开放平台",
+                  "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+                  "status": "unsupported",
+                  "configured": false,
+                  "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+                  "checkedAt": null
+                },
+                {
+                  "id": "ankr",
+                  "name": "ANKR",
+                  "description": "BSC WSS 行情订阅（collector 直连数据源）",
+                  "status": "unsupported",
+                  "configured": false,
+                  "detail": "ANKR_WS_URL 未配置",
+                  "checkedAt": null
+                }
+              ]
+            },
+            "db_calls": [],
+            "body_sha256": "d97b0bc8645d02012b3cff3fe19478412e8d51894b403597653da2867b967464",
+            "body_length": 1065,
+            "http_calls": [
+              {
+                "url": "https://prod.ave-api.com/health",
+                "headers": [
+                  [
+                    "x-api-key",
+                    "avekey"
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-length": "1065"
+        },
+        "json": {
+          "success": true,
+          "cachedAt": null,
+          "fresh": true,
+          "providers": [
+            {
+              "id": "apidance",
+              "name": "apidance",
+              "description": "Twitter 数据（叙事引擎主源：用户/推文/社区/搜索）",
+              "status": "error",
+              "error": "未能从 new-apis.js 提取 apiKey（源码结构变更？）",
+              "checkedAt": "2026-11-20T00:01:40.000Z"
+            },
+            {
+              "id": "ave",
+              "name": "AVE",
+              "description": "代币数据 / holder 预检（AVE_API_KEY）",
+              "status": "ok",
+              "balanceText": null,
+              "detail": "服务存活（api v4.7.9-shared）——无余额查询 API，用量请在控制台查看",
+              "latencyMs": 0,
+              "checkedAt": "2026-11-20T00:01:40.000Z"
+            },
+            {
+              "id": "gmgn",
+              "name": "GMGN 开放平台",
+              "description": "风控数据 / 钱包画像（GmgnRiskCheckService 等）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "官方不提供余额/积分查询 API（openapi.gmgn.ai 实测 404），用量请在 GMGN 控制台查看",
+              "checkedAt": null
+            },
+            {
+              "id": "ankr",
+              "name": "ANKR",
+              "description": "BSC WSS 行情订阅（collector 直连数据源）",
+              "status": "unsupported",
+              "configured": false,
+              "detail": "ANKR_WS_URL 未配置",
+              "checkedAt": null
+            }
+          ]
+        },
+        "db_calls": [],
+        "body_sha256": "0433d69e4e8f79b8281276eecedcff092cb15866679f0cb8fc192b993d46023c",
+        "body_length": 1065,
+        "http_calls": [
+          {
+            "url": "https://prod.ave-api.com/health",
+            "headers": [
+              [
+                "x-api-key",
+                "avekey"
+              ]
+            ]
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "providerIds": [
+          "apidance",
+          "siliconflow",
+          "typesafe",
+          "ave",
+          "glm-news",
+          "news-watch",
+          "gmgn",
+          "justoneapi",
+          "ankr"
+        ],
+        "fresh": true,
+        "cachedAt": null
+      }
+    }
+  ]
+}

@@ -31,6 +31,8 @@ use crate::services::wallet_analysis::{ManualSpawner, NoopSleeper, Sleeper, Task
 use crate::w1::{self, CoreRoute};
 use crate::w4::sync::CaseCollectionRuntime;
 use crate::w6::rosters::SharedRosterCache;
+use crate::w7::api_status::{ApiStatusCache, HttpFetch, NoNetworkHttp};
+use crate::w7::hourly_stats::HourlyStatsCache;
 
 /// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
 #[derive(Clone)]
@@ -51,6 +53,13 @@ pub struct WebAppState {
     /// Process-wide W6 roster caches (famous mtime / smartmoney mtime /
     /// arb-bot 10min TTL).
     pub roster_cache: SharedRosterCache,
+    /// Injectible HTTP fetch used by `/api/api-status` probes (default
+    /// zero-network stub; the binary wires [`CurlHttpFetch`]).
+    pub http_client: Arc<dyn HttpFetch>,
+    /// Per-experiment 60s hourly-stats cache (JS module-level service cache).
+    pub hourly_stats_cache: HourlyStatsCache,
+    /// Process-wide 60s `/api/api-status` cache.
+    pub api_status_cache: ApiStatusCache,
     /// W8: injectable AVE HTTP surface (fake in fixtures/tests; production
     /// binary wires the curl adapter).
     pub ave_http: Arc<dyn AveHttp>,
@@ -90,6 +99,9 @@ impl WebAppState {
             ids: Arc::new(CounterIds::new()),
             case_collections,
             roster_cache: Arc::new(crate::w6::rosters::RosterCache::new()),
+            http_client: Arc::new(NoNetworkHttp),
+            hourly_stats_cache: HourlyStatsCache::new(),
+            api_status_cache: ApiStatusCache::new(),
             ave_http: Arc::new(UnavailableAveHttp),
             sleeper: Arc::new(NoopSleeper),
             task_spawner: Arc::new(ManualSpawner::new()),
@@ -129,6 +141,11 @@ impl WebAppState {
 
     pub fn with_ids(mut self, ids: Arc<dyn IdGenerator>) -> Self {
         self.ids = ids;
+        self
+    }
+
+    pub fn with_http_client(mut self, http_client: Arc<dyn HttpFetch>) -> Self {
+        self.http_client = http_client;
         self
     }
 
@@ -278,6 +295,9 @@ impl WebApp {
             return resp;
         }
         if let Some(resp) = crate::w6::dispatch(&self.state, req) {
+            return resp;
+        }
+        if let Some(resp) = crate::w7::dispatch(&self.state, req) {
             return resp;
         }
         if let Some(resp) = crate::w8::dispatch(&self.state, req) {

@@ -4,7 +4,7 @@
   "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "d088030d4a23b6e5a6a46b363ee984428aa91cc1a850764d9d912f5938c901e6",
+  "specSha256": "06b61de8c47028dcc3dc047ae058ce694859e77a09a868fdb2008acaa1f44ea5",
   "nodeVersion": "v23.4.0",
   "clock": 1767225600000,
   "encoding": "core-fixture-codec.cjs",

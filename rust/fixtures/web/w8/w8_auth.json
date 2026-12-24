@@ -251,7 +251,7 @@
         "errors": {},
         "calls": []
       },
-      "fake_http": {
+      "ave_http": {
         "stubs": [
           {
             "kind": "response",
@@ -347,7 +347,7 @@
         "errors": {},
         "calls": []
       },
-      "fake_http": {
+      "ave_http": {
         "stubs": [
           {
             "kind": "response",

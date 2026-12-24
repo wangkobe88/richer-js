@@ -21,6 +21,7 @@ use richer_web::server::Server;
 use richer_web::services::ave_client::CurlAveHttp;
 use richer_web::services::wallet_analysis::{SystemSleeper, ThreadSpawner};
 use richer_web::time_fmt::WebClock;
+use richer_web::w7::CurlHttpFetch;
 
 fn main() -> ExitCode {
     match run() {
@@ -77,6 +78,7 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
     .with_default_config(default_config)
     .with_crypto(crypto)
     .with_ids(ids)
+    .with_http_client(Arc::new(CurlHttpFetch))
     .with_ave_http(Arc::new(CurlAveHttp::new()))
     .with_sleeper(Arc::new(SystemSleeper))
     .with_task_spawner(Arc::new(ThreadSpawner));

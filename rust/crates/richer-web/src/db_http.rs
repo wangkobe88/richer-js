@@ -251,12 +251,15 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
                 if order_pos.is_none() {
                     order_pos = Some(params.len());
                 }
-                let dir = if matches!(val, Value::String(s) if s == "desc") {
-                    "desc"
-                } else {
-                    "asc"
+                let dir = match val {
+                    Value::String(s) if s == "desc" => "desc",
+                    Value::String(s) if s.starts_with("desc.") => s.as_str(),
+                    Value::String(s) if s == "asc" => "asc",
+                    Value::String(s) if s.starts_with("asc.") => s.as_str(),
+                    _ => "asc",
                 };
-                // supabase-js joins multiple .order() calls into one comma list.
+                // supabase-js joins multiple .order() calls into one comma list
+                // (including explicit `.nullsfirst` / `.nullslast` suffixes).
                 orders.push(format!("{}.{}", col, dir));
             }
             _ => {}

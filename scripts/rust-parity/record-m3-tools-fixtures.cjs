@@ -1035,6 +1035,7 @@ async function main() {
     { id: 'backtest_token_case', file: 'backtest_token_case.json', kind: 'cli-oracle', description: 'backtest-token-case create/run/report CLI JS oracle (sandbox exitCode/stdout/stderr/files)' },
     { id: 'roster_pure', file: 'roster_pure.json', kind: 'ops', description: 'sybil roster + copy-roster-build + machine wallet roster pure JS oracle' },
     { id: 'participant_profile', file: 'participant_profile.json', kind: 'ops', description: 'participant-profile select/aggregate pure JS oracle' },
+    { id: 'case_collection_sync_cli', file: 'case_collection_sync_cli.json', kind: 'cli-oracle', description: 'case-sync CLI JS oracle (real sync-case-collection.cjs under sandbox: exitCode/stdout/stderr/final state)' },
   ];
   const mergedSourceSha256 = { ...sourceSha256 };
   let totalCases = cliCases.length;

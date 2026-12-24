@@ -7,10 +7,12 @@ pub mod w8;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use richer_core::time::FixedClock;
 use richer_web::encode_uri_component;
+use richer_web::time_fmt::WebClock;
+use richer_web::w7::{FetchError, FetchResponse, HttpFetch};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -133,12 +135,43 @@ pub struct CaseSpec {
     pub fake_fs: Option<FakeFsSpec>,
     #[serde(default)]
     pub fake_http: Option<FakeHttpSpec>,
+    /// W8: AVE client stub queue (separate from W7's `fake_http` responses).
+    #[serde(default)]
+    pub ave_http: Option<AveHttpSpec>,
+    #[serde(default)]
+    pub steps: Option<Vec<StepSpec>>,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Clone, Default)]
 pub struct FakeHttpSpec {
     #[serde(default)]
+    pub responses: BTreeMap<String, FakeHttpReply>,
+}
+
+#[derive(Debug, Deserialize, Clone, Default)]
+pub struct AveHttpSpec {
+    #[serde(default)]
     pub stubs: Vec<Value>,
+}
+
+#[derive(Debug, Deserialize, Clone, Default)]
+pub struct FakeHttpReply {
+    #[serde(default)]
+    pub status: Option<u16>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub timeout: Option<bool>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StepSpec {
+    pub request: RequestSpec,
+    #[serde(default)]
+    pub clock: Option<ClockSpec>,
+    pub expect: ExpectSpec,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -255,7 +288,8 @@ pub fn load_spec(path: &Path) -> SpecFile {
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
         spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4"
-            || spec.slice == "w5" || spec.slice == "w6" || spec.slice == "w8",
+            || spec.slice == "w5" || spec.slice == "w6" || spec.slice == "w7"
+            || spec.slice == "w8",
         "fixture slice {}",
         path.display()
     );
@@ -409,14 +443,113 @@ pub struct CaseOutcome {
     pub http_calls: Vec<Value>,
 }
 
-/// Execute one fixture case through the pure `WebApp` pipeline (zero network).
-pub fn run_case(case: &CaseSpec) -> CaseOutcome {
+pub struct SharedClock {
+    ms: Mutex<f64>,
+}
+
+impl SharedClock {
+    pub fn new(ms: f64) -> Self {
+        Self { ms: Mutex::new(ms) }
+    }
+    pub fn set(&self, ms: f64) {
+        match self.ms.lock() {
+            Ok(mut g) => *g = ms,
+            Err(poisoned) => *poisoned.into_inner() = ms,
+        }
+    }
+}
+
+impl WebClock for SharedClock {
+    fn now_ms(&self) -> f64 {
+        match self.ms.lock() {
+            Ok(g) => *g,
+            Err(poisoned) => *poisoned.into_inner(),
+        }
+    }
+}
+
+pub struct FixtureHttp {
+    spec: FakeHttpSpec,
+    calls: Mutex<Vec<Value>>,
+}
+
+impl FixtureHttp {
+    pub fn new(spec: FakeHttpSpec) -> Self {
+        Self {
+            spec,
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+    pub fn calls_json(&self) -> Vec<Value> {
+        match self.calls.lock() {
+            Ok(g) => g.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+    fn push_call(&self, url: &str, headers: &[(String, String)]) {
+        let mut pairs: Vec<(String, String)> = headers
+            .iter()
+            .map(|(k, v)| (k.to_ascii_lowercase(), v.clone()))
+            .collect();
+        pairs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        let header_values: Vec<Value> = pairs
+            .into_iter()
+            .map(|(k, v)| Value::Array(vec![Value::String(k), Value::String(v)]))
+            .collect();
+        let mut obj = serde_json::Map::new();
+        obj.insert("url".to_string(), Value::String(url.to_string()));
+        obj.insert("headers".to_string(), Value::Array(header_values));
+        match self.calls.lock() {
+            Ok(mut g) => g.push(Value::Object(obj)),
+            Err(poisoned) => poisoned.into_inner().push(Value::Object(obj)),
+        }
+    }
+}
+
+impl HttpFetch for FixtureHttp {
+    fn get(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        _timeout_ms: u64,
+    ) -> Result<FetchResponse, FetchError> {
+        self.push_call(url, headers);
+        match self.spec.responses.get(url) {
+            None => Err(FetchError::Message(format!(
+                "w7 fake fetch unconfigured: {url}"
+            ))),
+            Some(reply) => {
+                if reply.timeout.unwrap_or(false) {
+                    return Err(FetchError::Timeout);
+                }
+                if let Some(err) = &reply.error {
+                    return Err(FetchError::Message(err.clone()));
+                }
+                let status = reply.status.unwrap_or(200);
+                Ok(FetchResponse {
+                    status,
+                    text: reply.text.clone().unwrap_or_default(),
+                })
+            }
+        }
+    }
+}
+
+fn build_case_app(
+    case: &CaseSpec,
+    clock: Arc<dyn WebClock>,
+    http: Option<Arc<FixtureHttp>>,
+    ave: Option<Arc<richer_web::services::ave_client::FakeAveHttp>>,
+) -> (
+    richer_web::WebApp,
+    Arc<richer_web::FakeDb>,
+    richer_web::WebAppState,
+) {
     let env = richer_web::WebEnv::from_pairs(
         case.env
             .iter()
             .map(|(k, v)| (k.clone(), v.clone())),
     );
-    let clock = Arc::new(FixedClock::from_i64(case.clock.now_ms));
     let db = Arc::new(
         richer_web::FakeDb::from_fixture_full(
             Some(&case.fake_db.state),
@@ -445,10 +578,7 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
                         mem.insert_mtime(full, ms);
                     }
                 }
-                (
-                    Arc::new(mem),
-                    richer_web::WebRoots::from_repo_root(root),
-                )
+                (Arc::new(mem), richer_web::WebRoots::from_repo_root(root))
             }
             None => (
                 Arc::new(richer_web::RealFs),
@@ -469,26 +599,16 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         Some(Arc::new(richer_web::crypto::DeterministicRandom::new())),
     ));
     let ids = Arc::new(richer_web::ids::CounterIds::new());
-    let mut state = richer_web::WebAppState::new(
-        clock,
-        env,
-        db.clone(),
-        fs,
-        logger,
-        roots,
-    )
-    .with_default_config(default_config)
-    .with_crypto(crypto)
-    .with_ids(ids);
-    let fake_http = match &case.fake_http {
-        Some(spec) => Some(Arc::new(
-            richer_web::services::ave_client::FakeAveHttp::new(spec.stubs.clone())
-                .expect("fake_http stubs"),
-        )),
-        None => None,
-    };
-    if let Some(http) = &fake_http {
-        state = state.with_ave_http(http.clone());
+    let mut state =
+        richer_web::WebAppState::new(clock, env, db.clone(), fs, logger, roots)
+            .with_default_config(default_config)
+            .with_crypto(crypto)
+            .with_ids(ids);
+    if let Some(http_client) = http {
+        state = state.with_http_client(http_client);
+    }
+    if let Some(ave_http) = ave {
+        state = state.with_ave_http(ave_http);
     }
     if let Some(boot_ms) = case.boot_at_ms {
         let iso = richer_web::time_fmt::iso_from_ms(boot_ms as f64)
@@ -497,14 +617,37 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     }
     let wait_state = state.clone();
     let app = richer_web::WebApp::new(state);
+    (app, db, wait_state)
+}
+
+/// Build the W8 AVE HTTP fake from `ave_http.stubs` (when present).
+fn build_ave_http(
+    case: &CaseSpec,
+) -> Option<Arc<richer_web::services::ave_client::FakeAveHttp>> {
+    let spec = case.ave_http.as_ref()?;
+    Some(Arc::new(
+        richer_web::services::ave_client::FakeAveHttp::new(spec.stubs.clone())
+            .expect("ave_http stubs"),
+    ))
+}
+
+/// Execute one fixture case through the pure `WebApp` pipeline (zero network).
+pub fn run_case(case: &CaseSpec) -> CaseOutcome {
+    let clock: Arc<dyn WebClock> = Arc::new(FixedClock::from_i64(case.clock.now_ms));
+    let http = case
+        .fake_http
+        .clone()
+        .map(|spec| Arc::new(FixtureHttp::new(spec)));
+    let ave = build_ave_http(case);
+    let (app, db, wait_state) = build_case_app(case, clock, http.clone(), ave.clone());
     let req = build_request(&case.request);
     let response = app.handle(req);
     richer_web::w4::sync::wait_idle(&wait_state.case_collections);
     let db_calls = db.calls_json();
-    let http_calls = fake_http
-        .as_ref()
-        .map(|h| h.calls_json())
-        .unwrap_or_default();
+    let mut http_calls = http.map(|h| h.calls_json()).unwrap_or_default();
+    if let Some(a) = &ave {
+        http_calls.extend(a.calls_json());
+    }
     CaseOutcome {
         response,
         db_calls,
@@ -512,20 +655,112 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     }
 }
 
+fn json_match_markers(actual: &Value, expected: &Value) -> bool {
+    match expected {
+        Value::String(s) if s == "$errorPresent" => {
+            matches!(actual, Value::String(a) if !a.is_empty())
+        }
+        Value::Object(me) => match actual {
+            Value::Object(ma) => {
+                me.len() == ma.len()
+                    && me.iter().all(|(k, ve)| {
+                        ma.get(k)
+                            .map(|va| json_match_markers(va, ve))
+                            .unwrap_or(false)
+                    })
+            }
+            _ => false,
+        },
+        Value::Array(le) => match actual {
+            Value::Array(la) => {
+                la.len() == le.len()
+                    && la
+                        .iter()
+                        .zip(le.iter())
+                        .all(|(a, e)| json_match_markers(a, e))
+            }
+            _ => false,
+        },
+        _ => json_equal_ignore_object_order(actual, expected),
+    }
+}
+
 /// Assert one fixture case; returns Err(description) on mismatch.
 pub fn assert_case(case: &CaseSpec) -> Result<(), String> {
+    if let Some(steps) = &case.steps {
+        if !steps.is_empty() {
+            return assert_steps_case(case, steps);
+        }
+    }
     let outcome = run_case(case);
-    let resp = &outcome.response;
-    if resp.status != case.expect.status {
+    assert_single_expect(
+        &case.id,
+        &outcome.response,
+        &outcome.db_calls,
+        &outcome.http_calls,
+        &case.expect,
+    )
+}
+
+fn assert_steps_case(case: &CaseSpec, steps: &[StepSpec]) -> Result<(), String> {
+    let clock = Arc::new(SharedClock::new(case.clock.now_ms as f64));
+    let clock_dyn: Arc<dyn WebClock> = clock.clone();
+    let http = case
+        .fake_http
+        .clone()
+        .map(|spec| Arc::new(FixtureHttp::new(spec)));
+    let ave = build_ave_http(case);
+    let (app, db, _wait_state) =
+        build_case_app(case, clock_dyn, http.clone(), ave.clone());
+    for (idx, step) in steps.iter().enumerate() {
+        let ms = step
+            .clock
+            .as_ref()
+            .map(|c| c.now_ms as f64)
+            .unwrap_or(case.clock.now_ms as f64);
+        clock.set(ms);
+        let before_db = db.calls_json().len();
+        let before_http = http.as_ref().map(|h| h.calls_json().len()).unwrap_or(0)
+            + ave.as_ref().map(|h| h.calls_json().len()).unwrap_or(0);
+        let req = build_request(&step.request);
+        let response = app.handle(req);
+        let all_db = db.calls_json();
+        let db_delta = if before_db <= all_db.len() {
+            all_db[before_db..].to_vec()
+        } else {
+            Vec::new()
+        };
+        let mut all_http = http.as_ref().map(|h| h.calls_json()).unwrap_or_default();
+        if let Some(a) = &ave {
+            all_http.extend(a.calls_json());
+        }
+        let http_delta = if before_http <= all_http.len() {
+            all_http[before_http..].to_vec()
+        } else {
+            Vec::new()
+        };
+        let id = format!("{}[{}]", case.id, idx);
+        assert_single_expect(&id, &response, &db_delta, &http_delta, &step.expect)?;
+    }
+    Ok(())
+}
+
+fn assert_single_expect(
+    case_id: &str,
+    resp: &richer_web::Response,
+    db_calls: &[Value],
+    http_calls: &[Value],
+    expect: &ExpectSpec,
+) -> Result<(), String> {
+    if resp.status != expect.status {
         return Err(format!(
-            "[{}] status {} != expected {}; body={}",
-            case.id,
+            "[{case_id}] status {} != expected {}; body={}",
             resp.status,
-            case.expect.status,
+            expect.status,
             String::from_utf8_lossy(&resp.body)
         ));
     }
-    for (name, expected) in &case.expect.headers_subset {
+    for (name, expected) in &expect.headers_subset {
         let actual: Vec<String> = resp
             .header_values(name)
             .into_iter()
@@ -540,139 +775,128 @@ pub fn assert_case(case: &CaseSpec) -> Result<(), String> {
                     .collect();
                 if actual != want {
                     return Err(format!(
-                        "[{}] header {name} array {actual:?} != expected {want:?}",
-                        case.id
+                        "[{case_id}] header {name} array {actual:?} != expected {want:?}"
                     ));
                 }
             }
             Value::String(want) => {
-                if actual.len() != 1 || actual.first().map(String::as_str) != Some(want.as_str()) {
+                if actual.len() != 1
+                    || actual.first().map(String::as_str) != Some(want.as_str())
+                {
                     return Err(format!(
-                        "[{}] header {name} {actual:?} != expected {want:?}",
-                        case.id
+                        "[{case_id}] header {name} {actual:?} != expected {want:?}"
                     ));
                 }
             }
             other => {
                 return Err(format!(
-                    "[{}] unsupported expected header type for {name}: {other}",
-                    case.id
+                    "[{case_id}] unsupported expected header type for {name}: {other}"
                 ));
             }
         }
     }
-    if let Some(raw) = &case.expect.raw_body {
+    if let Some(raw) = &expect.raw_body {
         if resp.body.as_slice() != raw.as_bytes() {
             return Err(format!(
-                "[{}] raw_body mismatch: got {:?} expected {:?}",
-                case.id,
+                "[{case_id}] raw_body mismatch: got {:?} expected {:?}",
                 String::from_utf8_lossy(&resp.body),
                 raw
             ));
         }
     }
-    if let Some(sha) = &case.expect.body_sha256 {
-        let got = sha256_hex(&resp.body);
-        if &got != sha {
-            return Err(format!(
-                "[{}] body sha256 {got} != expected {sha} (len {})",
-                case.id,
-                resp.body.len()
-            ));
-        }
-    }
-    if let Some(len) = case.expect.body_length {
-        if resp.body.len() != len {
-            return Err(format!(
-                "[{}] body length {} != expected {len}",
-                case.id,
-                resp.body.len()
-            ));
-        }
-    }
-    if case.expect.json.is_some() || case.expect.json_absent_keys.is_some() {
-        let parsed: Value = serde_json::from_slice(&resp.body)
-            .map_err(|e| format!("[{}] response is not JSON: {e}", case.id))?;
-        if let Some(expected) = &case.expect.json {
-            // Ordinary JSON comparison: response values are preserved verbatim,
-            // including objects shaped like legacy `$jsUndefined`/marker keys.
-            if !json_equal_ignore_object_order(&parsed, expected) {
+    if let Some(sha) = &expect.body_sha256 {
+        if sha != "$errorPresent" {
+            let got = sha256_hex(&resp.body);
+            if &got != sha {
                 return Err(format!(
-                    "[{}] json mismatch: got {parsed} expected {expected}",
-                    case.id
+                    "[{case_id}] body sha256 {got} != expected {sha} (len {})",
+                    resp.body.len()
                 ));
             }
         }
-        if let Some(absent) = &case.expect.json_absent_keys {
+    }
+    if let Some(len) = expect.body_length {
+        if resp.body.len() != len {
+            return Err(format!(
+                "[{case_id}] body length {} != expected {len}",
+                resp.body.len()
+            ));
+        }
+    }
+    if expect.json.is_some() || expect.json_absent_keys.is_some() {
+        let parsed: Value = serde_json::from_slice(&resp.body)
+            .map_err(|e| format!("[{case_id}] response is not JSON: {e}"))?;
+        if let Some(expected) = &expect.json {
+            if !json_match_markers(&parsed, expected) {
+                return Err(format!(
+                    "[{case_id}] json mismatch: got {parsed} expected {expected}"
+                ));
+            }
+        }
+        if let Some(absent) = &expect.json_absent_keys {
             if let Value::Object(map) = &parsed {
                 for key in absent {
                     if map.contains_key(key) {
                         return Err(format!(
-                            "[{}] json key {key} should be absent, got {parsed}",
-                            case.id
+                            "[{case_id}] json key {key} should be absent, got {parsed}"
                         ));
                     }
                 }
             } else {
                 return Err(format!(
-                    "[{}] json_absent_keys expects object, got {parsed}",
-                    case.id
+                    "[{case_id}] json_absent_keys expects object, got {parsed}"
                 ));
             }
         }
     }
-    if let Some(expected_calls) = &case.expect.db_calls {
-        let got = Value::Array(outcome.db_calls.clone());
+    if let Some(expected_calls) = &expect.db_calls {
+        let got = Value::Array(db_calls.to_vec());
         let want = Value::Array(expected_calls.clone());
         if !json_equal_ignore_object_order(&got, &want) {
             return Err(format!(
-                "[{}] db_calls {got} != expected {want}",
-                case.id
+                "[{case_id}] db_calls {got} != expected {want}"
             ));
         }
     }
-    if let Some(expected_http) = &case.expect.http_calls {
-        let got = Value::Array(outcome.http_calls.clone());
-        let want = Value::Array(expected_http.clone());
-        if !json_equal_ignore_object_order(&got, &want) {
+    if let Some(prefix) = &expect.db_calls_prefix {
+        if db_calls.len() < prefix.len() {
             return Err(format!(
-                "[{}] http_calls {got} != expected {want}",
-                case.id
-            ));
-        }
-    }
-    if let Some(prefix) = &case.expect.http_calls_prefix {
-        if outcome.http_calls.len() < prefix.len() {
-            return Err(format!(
-                "[{}] http_calls prefix expected {} calls, got {}",
-                case.id,
+                "[{case_id}] db_calls prefix expected {} calls, got {}",
                 prefix.len(),
-                outcome.http_calls.len()
+                db_calls.len()
             ));
         }
         for (i, want) in prefix.iter().enumerate() {
-            if !json_equal_ignore_object_order(&outcome.http_calls[i], want) {
+            if !json_equal_ignore_object_order(&db_calls[i], want) {
                 return Err(format!(
-                    "[{}] http_calls[{i}] {} != expected {}",
-                    case.id, outcome.http_calls[i], want
+                    "[{case_id}] db_calls[{i}] {} != expected {}",
+                    db_calls[i], want
                 ));
             }
         }
     }
-    if let Some(prefix) = &case.expect.db_calls_prefix {
-        if outcome.db_calls.len() < prefix.len() {
+    if let Some(expected_calls) = &expect.http_calls {
+        let got = Value::Array(http_calls.to_vec());
+        let want = Value::Array(expected_calls.clone());
+        if !json_equal_ignore_object_order(&got, &want) {
             return Err(format!(
-                "[{}] db_calls prefix expected {} calls, got {}",
-                case.id,
+                "[{case_id}] http_calls {got} != expected {want}"
+            ));
+        }
+    }
+    if let Some(prefix) = &expect.http_calls_prefix {
+        if http_calls.len() < prefix.len() {
+            return Err(format!(
+                "[{case_id}] http_calls prefix expected {} calls, got {}",
                 prefix.len(),
-                outcome.db_calls.len()
+                http_calls.len()
             ));
         }
         for (i, want) in prefix.iter().enumerate() {
-            if !json_equal_ignore_object_order(&outcome.db_calls[i], want) {
+            if !json_equal_ignore_object_order(&http_calls[i], want) {
                 return Err(format!(
-                    "[{}] db_calls[{i}] {} != expected {}",
-                    case.id, outcome.db_calls[i], want
+                    "[{case_id}] http_calls[{i}] {} != expected {}",
+                    http_calls[i], want
                 ));
             }
         }

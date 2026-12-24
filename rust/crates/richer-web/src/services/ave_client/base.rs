@@ -346,7 +346,7 @@ impl FakeAveHttp {
         for (i, raw) in stubs.iter().enumerate() {
             let obj = match raw.as_object() {
                 Some(m) => m,
-                None => return Err(format!("fake_http.stubs[{i}] 须为对象")),
+                None => return Err(format!("ave_http.stubs[{i}] 须为对象")),
             };
             let kind = obj
                 .get("kind")
@@ -448,7 +448,7 @@ impl AveHttp for FakeAveHttp {
             }
             None => {
                 return AveHttpOutcome::Config {
-                    message: "no fake_http stub".to_string(),
+                    message: "no ave_http stub".to_string(),
                 }
             }
         };

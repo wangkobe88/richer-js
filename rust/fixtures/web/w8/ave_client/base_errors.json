@@ -1344,7 +1344,7 @@
       },
       "expect_throw": {
         "name": "AveAPIError",
-        "message": "请求配置错误: no fake_http stub",
+        "message": "请求配置错误: no ave_http stub",
         "code": null
       }
     }

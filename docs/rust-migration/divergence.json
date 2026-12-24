@@ -311,6 +311,13 @@
       "commit": "baseline 093732b3",
       "summary": "BuyPointSetService.listSets 排序 JS `String(b.builtAt||'').localeCompare(String(a.builtAt||''))` 依赖 locale/ICU；Rust 按确定性 UTF-16 码元序降序实现（DIV-M1-T3-001/DIV-M6-010 先例），ISO builtAt 两语义等价；unit 锁定非 ISO 确定性序，spec §8.4 加注记",
       "status": "accepted-lead (Lead 2026-12-25, DIV-M1-T3-001/DIV-M6-010 precedent)"
+    },
+    {
+      "id": "DIV-M3-CASE-001",
+      "module": "richer-analysis/case_collection tag ordering",
+      "commit": "baseline 093732b3",
+      "summary": "CaseCollectionService listTags/getCollectionTags 标签排序 JS `localeCompare` → Rust 确定性 UTF-16 码元序（DIV-M1-T3-001/DIV-M6-010 先例）；W4 JS oracle 150 cases 全量对拍通过；跨 locale 差异非契约",
+      "status": "accepted-lead (Lead 2026-12-25, DIV-M6-010 precedent)"
     }
   ]
 }

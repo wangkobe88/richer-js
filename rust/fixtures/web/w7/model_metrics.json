@@ -1,0 +1,2132 @@
+{
+  "schema": "web-case/v1",
+  "id": "w7-model-metrics",
+  "slice": "w7",
+  "description": "W7 /api/model-metrics + /:id HTTP fixtures (iteration_no desc nulls last, pagination/caps/errors)",
+  "cases": [
+    {
+      "id": "w7-metrics-default-nulls-last",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "596"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "588410b86b0aa4a95cdc8e36c56ebbd77f5e833d77d45e2415c1416ee1a24f38",
+        "body_length": 596,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-status-filter",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "status": "ok"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "384"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 3,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "5d5855098d1852eab7cabf4e4e2df8f4e1f331afffbaae9c62a4b1b08c7371c8",
+        "body_length": 384,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ],
+              [
+                "eq",
+                "status",
+                "ok"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-status-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "status": ""
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "596"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "588410b86b0aa4a95cdc8e36c56ebbd77f5e833d77d45e2415c1416ee1a24f38",
+        "body_length": 596,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-limit-offset",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": "2",
+          "offset": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "283"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 2,
+            "offset": 1
+          }
+        },
+        "body_sha256": "502217ea86c0cb7aa373d066f60f0ab61ab386a4c96f230e1cade77ac706f2ab",
+        "body_length": 283,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              1,
+              2
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-limit-cap-500",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": "1000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "597"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 500,
+            "offset": 0
+          }
+        },
+        "body_sha256": "964a90baedc7f37eaed27e7575720a993b296479e0620e072d501077b7dd49af",
+        "body_length": 597,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              499
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-limit-zero-default",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": "0"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "596"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "588410b86b0aa4a95cdc8e36c56ebbd77f5e833d77d45e2415c1416ee1a24f38",
+        "body_length": 596,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-limit-negative",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": "-3"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              -4
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-limit-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": "abc"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "596"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "588410b86b0aa4a95cdc8e36c56ebbd77f5e833d77d45e2415c1416ee1a24f38",
+        "body_length": 596,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-offset-negative",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "offset": "-1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              -1,
+              48
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-offset-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "offset": "abc"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "596"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "588410b86b0aa4a95cdc8e36c56ebbd77f5e833d77d45e2415c1416ee1a24f38",
+        "body_length": 596,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-repeated-limit",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {
+          "limit": [
+            "2",
+            "9"
+          ]
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "279"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "pagination": {
+            "total": 5,
+            "limit": 2,
+            "offset": 0
+          }
+        },
+        "body_sha256": "7dbf51c3a33a9606b2f9f88a211391e973278419784ab116ad11c9339237b98b",
+        "body_length": 279,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              1
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "pagination": {
+            "total": 0,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "a149df6c68f759142c5a2286ca7cf1541f526c220f1037e9e2d92fccae2b5fa5",
+        "body_length": 73,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "model_iteration_metrics.select": {
+            "message": "metrics boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "40"
+        },
+        "json": {
+          "success": false,
+          "error": "metrics boom"
+        },
+        "body_sha256": "fdb4561f7f7e40c22b08b775c1fb4ce7381d652d3977db625ae57a3eff55fbf3",
+        "body_length": 40,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "iteration_no",
+                "desc.nullslast"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/m8",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "125"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "m8",
+            "iteration_no": 8,
+            "status": "ok",
+            "metric_value": 0.5,
+            "created_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "59acabd7ed621aed01fa95d7ce6ebb20fbe3d8dffc35b0c9460a5f6a3c68c6b6",
+        "body_length": 125,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "m8"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/nope",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "81"
+        },
+        "json": {
+          "success": false,
+          "error": "JSON object requested, multiple (or no) rows returned"
+        },
+        "body_sha256": "cadc1e41ceeb25ffd7bd6b79c9bc63388b5ad190549299f470af62c10b1f1758",
+        "body_length": 81,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "nope"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-multiple",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/dup",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "dup",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "dup",
+              "iteration_no": 2,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "81"
+        },
+        "json": {
+          "success": false,
+          "error": "JSON object requested, multiple (or no) rows returned"
+        },
+        "body_sha256": "cadc1e41ceeb25ffd7bd6b79c9bc63388b5ad190549299f470af62c10b1f1758",
+        "body_length": 81,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "dup"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/m8",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "model_iteration_metrics.select": {
+            "message": "detail boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "detail boom"
+        },
+        "body_sha256": "5db7fe50937bc1dde85e529d57cf19eb8e11ed52c9bc54b3e387d8d894d7af4a",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "m8"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-encoded-id",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/a%2Fb",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "a/b",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "126"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "a/b",
+            "iteration_no": 1,
+            "status": "ok",
+            "metric_value": 0.5,
+            "created_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "a4914eb3b0d77b8b3198b56468acb4a60e736abcd727c41b9b8f80182badbae9",
+        "body_length": 126,
+        "db_calls": [
+          {
+            "table": "model_iteration_metrics",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "a/b"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-metrics-get-bad-percent",
+      "request": {
+        "method": "GET",
+        "path": "/api/model-metrics/%E0%A4%A",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "model_iteration_metrics": [
+            {
+              "id": "m3",
+              "iteration_no": 3,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "mnull",
+              "iteration_no": null,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m1",
+              "iteration_no": 1,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m8",
+              "iteration_no": 8,
+              "status": "ok",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "m5",
+              "iteration_no": 5,
+              "status": "failed",
+              "metric_value": 0.5,
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "Failed to decode param '%E0%A4%A'"
+        },
+        "body_sha256": "cf8c8652f101b46c501c05fdd53fcb43da4c002ed1902ef1d7b006faaf6cd429",
+        "body_length": 61,
+        "db_calls": []
+      }
+    }
+  ]
+}
