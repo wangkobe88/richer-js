@@ -262,3 +262,63 @@
 | B7 | JS quirk 分歧（原型链 `in`、Map jsOnly、`effectivePolicyObject` string spread）未定版且 `divergence.json` 无登记；违反 Lead“默认逐位复刻，divergence 须明确” | spec L201、L860、L865；`divergence.json` |
 
 > 建议修正 B1–B7 并与 §3 勘误（至少 §3.1/§3.2/§3.3/§3.7）一并更新后，做一次针对性复审（重点核对 Q1/Q2/Q12 裁定文本、旧链范围、armed 语义、负例测试接口与 fixture 清单即可，无需重审已核对一致的注册表/附录数据）。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `2c50f542`）
+
+**复验对象**：`docs/rust-migration/specs/richer-analysis/point-type-routing.md`，commit `2c50f542`（`docs(rust-migration): M3 point-type-routing spec r2（B1-B7 闭合）`），1398 行；实测 sha256 = `3ccc327a86e0d39ff22357611f7f70e5e0533347a9f1f16f49de8374bd8c6c5c`（与协调者提供一致）。本轮只读核对 spec / 源码 / Rust 现态并重跑探针，未改 spec 或代码；仅更新本报告。
+
+### 7.1 r2 独立探针记录
+
+| 探针 | 实测结果 | 对照 spec r2 |
+|---|---|---|
+| 附录 A / B / C 与 JS `POINT_TYPES` / `SELL_POINT_TYPES` / `sellPointTypeConditionText` | 全部逐字相等（0 差异） | r2 未破坏数据面 |
+| §2.5 29 类型表 label / Exempt / Activate 与 JS 注册表 | 0 差异（顺序与集合全等） | 一致 |
+| §5.4 唯一测试文件数 | **61 个**（`test/_test_*.cjs` 全部存在；全 spec 唯一文件名也是 61） | 与 r2 L89 “61 个唯一测试文件”一致 |
+| B7 `effectivePolicyObject` spread 全例（Node） | `'ab',null → {"0":"a","1":"b"}`；`'ab',DEFAULTS → {"0":"a","1":"b","minActBnb30s":0.49,"maxLossPct":10}`；`5 → {}`；`[1,2] → {"0":1,"1":2}`；`{a:1}`+`{z:0} → {"z":0,"a":1}`；`null,DEFAULTS → defaults`；`true → {}`；`'😀' → {"0":"\ud83d","1":"\ude00"}`（UTF-16 code unit） | 与 §2.4 L425 逐项一致 |
+| B3 Case C（`normal.active='yes'`，`condition=null`） | JS 抛 `[pointType] 类型 normal 缺 active 布尔字段（2026-11-25 起必填）` | 与 §2.10 L725 一致（Case A/B 已在 §0.2/§2.10 锁定） |
+| B5 armed allow 常规臂全集探针（全部 armed 类型） | `REGULAR_ARM_CODES` 恰 3 码 `fam_holding_thin/fam_holding_dumping/holder_trend_loss`；仅 `suspected_weak_zhuang`(15 臂)/`smart_money_trend_climb`(15)/`steady_trend_climb`(16) 的 allow 含这 3 码；其余 18 个 armed 类型交集为 0（含 rhythm/low_pit/regular/organic/HMCT/organic_absorption/confirm/sellpoint/late_pit/shakeout/quiet_hold/high_hold_retail/epr/early_pullback） | 与 §2.4 L405 一致 |
+| B2 适配类型映射 | `richer-fa::types::FactorValue` 实测变体恰 5 个：`Number/Str/StrOwned/Null/Undefined`；`FactorMap { fields: IndexMap<String, FactorValue> }`；`richer-strategy::js_value::FactorResults` 有 `Object/Map/Null/Undefined/Other`；`richer-engine` crate 存在（M0 骨架） | 与 §7.4 映射表 / 伪码一致 |
+| B4 当前 Rust 实现现态 | `module_registry.rs:27-31` 变体表含 v1；`:76-83` 将 `cheatCheck:v1→CHEAT_QUESTIONS_VERSION(D3.81)`、`actFrontGate:v1→AF1`、`buyPointCheck:v1→BP69` **成功解析**，无 fail-fast；`strategy_engine_spec.rs:1737/2126` 等 T2 测试仍以 `cheatCheck:'v1'` / `{"cheatCheck":"v1","pointType":"v1"}` 可解析为期望 | **不与 r2 §0.4 L108 / §7.1 L959 “T2 已落 Jev 三键 v1 fail-fast” 一致** → 见 R1 |
+| `divergence.json` 现态 | 尚无 `DIV-M3-001` 条目；r2 §6.3 L937-949 给出待写入 JSON 并注明“由 Lead 写入” | 流程门项（非 spec 文本缺陷） |
+
+### 7.2 B1–B7 闭环核对
+
+| 项 | r2 状态 | 依据 / 说明 |
+|---|---|---|
+| B1 Lead Q1 归属 + 单一注册表 | **闭合（spec 层）** | §0.4 L102-123、§7.1 L953-966：全部 runtime/classify/refs/snapshot/常量/断言/`effectivePolicyObject` 归 `richer-strategy` 并**扩展既有** `point_type.rs`/`sell_point_type.rs`；显式禁止第二份注册表/JSON；`PointTypeRuntime<'a>` 只借用 `point_types()` 切片；`richer-analysis → richer-strategy` re-export；`richer-fa` 仅 core。ledger/active-surface/Cargo 同步项已列（待 Lead/PM 落地，属流程项） |
+| B2 Lead Q2 FA→strategy 适配 | **闭合** | §0.4 L111/120、§7.4 L1054-1104：唯一实现归 `richer-engine::factor_adapter`；类型映射表覆盖 `FactorValue` 全 5 变体；缺失键不插入；`EvalFrame` 每 fire/fpRetry/premise 帧一次转换并共享借用；`ConversionCounter` 断言=1；`richer-backtest` 经 `richer-engine` 复用；禁止 strategy/analysis 依赖 FA |
+| B3 Lead Q12 assert 顺序 | **闭合** | §2.10 L712-725 明确逐类型（含 normal）active→condition→premise→policy→normal 末位；指出当前 Rust 循环外 active 预检须删除；Case A/B/C 已由 Node 实测锁定并列入 `assert_validation_errors.json`；测试名 `point_type_assert_check_order` |
+| B4 旧 Jev 门链范围 | **部分闭合（剩 R1）** | §2.4 L410、§4 L777、§6.1 L918 已裁定旧 Jev/混代门链不迁、只迁移 unified v2；`cheatCheck|actFrontGate|buyPointCheck` 的 v1 fail-fast；旧链 fpRetry 口径已注明。**但 §0.4 L108 / §7.1 L959 误称 `module_registry.rs`（T2 已落）已 Jev v1 fail-fast，且 §7.3/§7.6 切片未列该修改、未列现有 T2 测试期望需更新 → 见 R1** |
+| B5 armed 常规臂 | **闭合** | §2.4 L401-405 已改“候选集=常规臂链命中 ∪ 显式臂命中，按 allow 过滤；allow 含常规臂码时 regularNeeded=true、常规臂链计算并参与拦截”；weak/steady/smart 三类型与其余 armed 类型集合经探针逐项验证；测试 `armed_allow_regular_arms_block` / `armed_regular_arm_block.json` |
+| B6 可注入注册表 / 负例 / 隔离表 | **闭合** | §7.2 L968-1044 给出 `PointTypeRuntime`/`SellPointTypeRuntime`、`classify_*_with`、`assert_*_valid_for`、本地条目构造、`parse_error` 处理；§5.1 `assert_validation_errors.json` / `classify_bad_ast.json` 定义 `mutations` ops；§5.2 L814-818 固定 29 键隔离表/阶梯表/部分表三组；静态 `point_types()` 不被修改 |
+| B7 quirk divergence / Map / spread | **闭合（spec 层；登记待 Lead 写入）** | §1.5 L222、§2.4 L425、§6.1 L917/919、§6.3 L937-949：正则怪癖复刻；`Map` 用 `$jsMap` 逐位实现（非 jsOnly）；`effectivePolicyObject` 按 JS spread 精确实现（不标 jsOnly）；原型链标 jsOnly + `DIV-M3-001`；`activeById` hasOwnProperty 无 divergence。**流程项：`divergence.json` 尚无 DIV-M3-001（spec 明确由 Lead/PM 写入；写入前按该文件规则 Gate 不得关闭相关 divergence）** |
+
+### 7.3 非阻断勘误核对
+
+- 已闭合：premise:null 口径（§0.1 L44 / §5.1 L792 录制约定）；61 个唯一测试文件（实测 61 全部存在）；`_test_entry_premise` 基线红原因（§5.4 L878-ish 已按实测改正）；`_test_mm_pull_speed_arms.cjs` 全名；§1.6 L237 交叉引用改 §2.4；§1.6 两处早退返回形状拆分（L249-251）；`_sellDebounceTypeKey` 非字符串回落（L257）；snapshot refs 0~29（§7.5 L1102/L1108）；`type_id`→`type` serde rename 映射（§7.2 L1044）；描述性子句计数加“近似、以附录 A 为准”（§2.5 L432/L474/L477/L480）。
+- 仅存轻量措辞残留（非阻断）：§5.2 L811 首句仍写 `JS oracle（classifyPointType(fx, {[id]:true})，其余类型按需置 false）`，而紧接着 L814 隔离表明确“不得只传 `{[id]:true}`”；建议首句同步改为引用隔离表，避免录制者误用旧写法。
+
+### 7.4 剩余阻断项
+
+#### R1（阻断，轻量文档/切片修正）：Jev v1 fail-fast 的“当前实现状态/切片归属/T2 测试影响”与仓库现态不符
+
+**位置**：spec §0.4 L108（`module_registry` 行称“T2 已落……Jev v1 三键 fail-fast（Gate 0）”）、§7.1 L959（同款表述）、§7.3 L1046-1052 与 §7.6 L1114-1118 切片清单（均未列 `module_registry` 改动）。
+
+**仓库实测反例**：
+- `rust/crates/richer-strategy/src/strategy/module_registry.rs:75-85`：`resolve_default` 对 `("cheatCheck","v1")`、`("actFrontGate","v1")`、`("buyPointCheck","v1")` 分别返回 `CHEAT_QUESTIONS_VERSION`（`D3.81`）、`ACT_FRONT_QUESTIONS_VERSION`（`AF1`）、`BUY_POINT_QUESTIONS_VERSION`（`BP69`），**没有 fail-fast / Unsupported 错误**；`assert_module_key`（L95-117）也接受 v1（因 `module_variants` 含 v1）。
+- `rust/crates/richer-strategy/tests/strategy_engine_spec.rs:1737`（`validatePack` 用 `modules:{"cheatCheck":"v1"}` 期望绑定错误而非模块错误）、`:2126`（`resolve_pack_point_types_card_quota_and_premise` 用 `{"cheatCheck":"v1","pointType":"v1"}` 期望解析成功）等现有 T2 测试以 **v1 成功解析**为期望；`test/_test_strategy_pack.cjs:130/139/167` 的 JS oracle 也录制 v1 解析成功。若按 Lead/B4 对 v1 实施 fail-fast，这些 T2 Rust 测试与 fixture 会失败，必须同步修订/标注 Gate 0 divergence。
+- `docs/rust-migration/specs/richer-analysis/factor-checks.md` §13 Q4 仍标为 OPEN（未随本次 commit 同步）；两 spec 对 v1 错误文案/是否保留 listModuleVersions 的口径尚未统一。
+
+**正确期望（修正后可 PASS）**：
+1. 删除/修正 §0.4 L108 与 §7.1 L959 的“T2 已落 Jev v1 fail-fast”表述，改为“**待 M3 实现（T2 现态：v1 解析为 D3.81/AF1/BP69，尚非 fail-fast）**”；把 `module_registry.rs` 的 v1 fail-fast 改动列入 M3 切片/实施清单（或明确由 `factor-checks` 切片承担并同步 Q4 裁定与文案），保证“unified v2 可达、v1 不可达”的 B4 结论可落地。
+2. 列出受影响的既有 T2 测试/fixture（`strategy_engine_spec.rs:1737/2126` 等、`test/_test_strategy_pack.cjs` 录制口径）与更新方式：即 `resolveModules`/`assertModuleKey` 对 `cheatCheck|actFrontGate|buyPointCheck` 的 v1 返回显式 Unsupported 错误（建议文案 `Jev v1 module excluded by Gate 0`），`listModuleVersions` 保留 `v1` 列表，同时把相关 Rust 测试的 v1 期望改为 fail-fast（对照 JS oracle 的 v1 成功解析行为按 Gate 0 豁免登记，不冒充逐位对拍）。
+3. 同步 `factor-checks.md` Q9/Q4 / `ledger.json` / `active-surface.md`；`divergence.json` 补 `DIV-M3-001`（两者均为 r2 已注明的 Lead/PM 流程项，不阻塞 spec 文本复核但阻塞 Gate 关闭）。
+
+### 7.5 r2 最终结论
+
+**FAIL（NEEDS-FIX；仅剩 R1 一项轻量阻断，B1–B7 语义口径已基本闭合）**
+
+- B1、B2、B3、B5、B6 的 spec 修订经源码/探针核对**闭合**；B7 的 spec 口径闭合（仅 `divergence.json` 登记与 Cargo/ledger/active-surface 同步为 r2 已明示的 Lead/PM 流程项）；B4 的范围矛盾已裁定消解，但“module_registry Jev v1 fail-fast 已落”的现态表述错误且未列入切片/未处理既有 T2 v1 测试期望，**R1 属放行前必须修正项**。
+- R1 修正（spec 两处表述 + 切片/测试影响清单）并同步 `factor-checks` Q4、`divergence.json`、ledger/active-surface 后，建议做一次轻量文本复核即可 **PASS**，无需重审注册表/附录/classify 主体数据。
