@@ -9,7 +9,9 @@
 - 复验 2 对象：commit `b02e7bd0`（父 `27ceeeec` factor-checks owner 收口），隔离快照 `/private/tmp/qa-m3-cheat-b02e7bd0`；cargo target `/private/tmp/qa-m3-cheat-b02-target`、探针 target `/private/tmp/qa-m3-cheat-b02-target-probe`；独立探针 `/private/tmp/qa-cheat-probe-b02`；同样只改本报告、未 commit。
 - 复验 2 结论：**FAIL（仅 1 项阻断项 B5：B4 收口遗留 owner 单一真相源重复常量；B1、B2 已闭合，B3 主路径已闭合，B4 三主件已闭合；另有 2 个非阻塞 state quirk 反例与文档/台账未同步）——详见 §7。**
 - 复验 3 对象：commit `0ae868f2`（`fix(rust-analysis): factor-checks QA B1-B3 (-Inf famous guard, actFront pull TypeError, constants owner)`，父 `64ebb057`；含 B5 常量 owner 收口），隔离快照 `/private/tmp/qa-m3-cheat-0ae868f2`；cargo target `/private/tmp/qa-m3-cheat-b02-target`；只读审查 + 定向/全量 `richer-analysis` 测试；只改本报告、未 commit。
-- **复验 3 结论（最新）：FAIL（B5 未完全闭合：版本常量本地字面量已清除，`types.rs:30` / `responders.rs:13` 统一从 `richer_strategy::strategy::constants` 再导出，`version_js`/`version_key_str` 与 owner 一致；但 `cheat_service/types.rs:32` 仍本地重复定义 `factor_model`，JS/Rust owner 为 `factor_responders`/`factor_checks::responders::factor_model`，且新增源码锁未覆盖它）——详见文末 §8。**
+- 复验 3 结论：**FAIL（B5 未完全闭合：版本常量本地字面量已清除，`types.rs:30` / `responders.rs:13` 统一从 `richer_strategy::strategy::constants` 再导出，`version_js`/`version_key_str` 与 owner 一致；但 `cheat_service/types.rs:32` 仍本地重复定义 `factor_model`，JS/Rust owner 为 `factor_responders`/`factor_checks::responders::factor_model`，且新增源码锁未覆盖它）——详见 §8。**
+- 复验 4 对象：commit `6d2a5129`（`fix(rust-analysis): cheat B5 factor_model re-export from factor-checks owner`，父 `fb364280`；3 文件 +24/-4），隔离快照 `/private/tmp/qa-m3-cheat-6d2a5129`；cargo target `/private/tmp/qa-m3-cheat-b02-target`；只读审查 + `richer-analysis` 全量测试；只改本报告、未 commit。
+- **复验 4 结论（最新）：PASS（B1–B5 全部闭合）——`cheat_service/types.rs` 本地 `factor_model` 已删除并改为 `pub use crate::factor_checks::responders::factor_model`，经 `types::*` 同符号导出；源码锁与单测补齐；`richer-analysis` 全量 143 passed / 0 failed / 0 ignored / 0 warning；无重复实现/无本地版本字面量；fixtures/JS 未改——详见文末 §9。**
 
 ---
 
@@ -386,7 +388,7 @@ NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node b1234_
 | cheat_service 其它本地版本字面量 | **PASS** | `grep -rn '"CF1"\|"AF3"\|"BPF3"' rust/crates/richer-analysis/src/cheat_service` 仅命中 `mod.rs:7` 注释，无代码字面量；`mod.rs:24/250/317` 使用 owner `factor_checks::act_judge::ACT_JUDGE_VERSION`（见 §8.3 注） |
 | **`factor_model` 归属/本地重复** | **FAIL（B5 残余阻断）** | JS owner：`src/market-analysis/factor-responders.js:52` 定义 `factorModel(version) { return \`factor@${version}\`; }`、`:160` 导出；`CheatCheckService.js:96` 只导入 `judgeCheatFactor/judgeActFrontFactor*/CHEAT_FACTOR_VERSION/ACT_FRONT_FACTOR_VERSION`，不导入 factorModel。Rust owner：`factor_checks/responders.rs:24-26` 同名函数 + `factor_checks/mod.rs:53`、`buy_point/responder.rs:4` 再导出。**但 `cheat_service/types.rs:32-34` 仍本地定义 `pub fn factor_model(version: &str) -> String { format!("factor@{}", version) }`**（重复 owner，且经 `mod.rs:30 pub use types::*` 对外导出于 `cheat_service::factor_model`）；该本地函数无消费方（src 内仅 responders 与 types 两个定义；tests 仅调用 `factor_checks` owner 的 `factor_model`） |
 | 新增源码锁检查 | **部分覆盖，未锁 factor_model** | `factor_checks_units.rs:1168-1230` `version_constants_reexport_richer_strategy_owner`：断言各常量值 == `richer_strategy::strategy::constants` owner；锁 `responders.rs`/`cheat_service/types.rs` 无 `pub const CHEAT_FACTOR_VERSION/ACT_FRONT_FACTOR_VERSION` 且含 `richer_strategy::strategy::constants`；锁 `registry.rs` 无 `pub const FACTOR_PREBUY_VERSION`、`eval.rs` 无 `"FP183"`。**未断言 `//! types.rs` 无 `pub fn factor_model`，也未断言 `version_js`/`version_key_str` 引用符号**；定向跑该测试退出 0（1 passed） |
-| `richer-analysis` 回归（0ae 快照） | **PASS** | `RUSTFLAGS="-D warnings" cargo test -p richer-analysis --offline -- --test-threads=2` → **exit 0**，143 passed / 0 failed / 0 ignored（24 result lines，22 test binaries，0 warning）；含 `cheat_service_and_fa_fixture_parity`（273+16 jsOnly）、`cheat_pure_modules_fixture_parity`（306）、`cheat_service_units`、`cheat_state_builder_units`、`factor_checks_units` 13 tests |
+| `richer-analysis` 回归（0ae 快照） | **PASS** | `RUSTFLAGS="-D warnings" cargo test -p richer-analysis --offline -- --test-threads=2` → **exit 0**，143 passed / 0 failed / 0 ignored（24 result lines，23 test binaries，0 warning）；含 `cheat_service_and_fa_fixture_parity`（273+16 jsOnly）、`cheat_pure_modules_fixture_parity`（306）、`cheat_service_units`、`cheat_state_builder_units`、`factor_checks_units` 13 tests |
 | 0ae 改动范围/无回归面 | **PASS（仅作弊侧检查）** | 相对 b02：`git diff --name-only` 对 `rust/fixtures/analysis/cheat`、`scripts/rust-parity/m3-cheat-*`、`src/market-analysis/cheat*`/`CheatCheckService.js`/`factor-responders.js`、cheat-analysis/factor-checks spec 均为空；0ae 自身仅 8 文件（含与 B5 无关的 factor-checks B1–B3 修复、`mod.rs` `pull_v` null 守卫）；fixtures 未改无需重录；未重跑 workspace（richer-analysis 全量已覆盖本片，b02 workspace 结果见 §7.7） |
 
 > 说明：`richer_strategy::strategy::constants` 被 `factor-checks.md:1049/1367/1386` 指定为版本常量权威（本 crate 不复制常量定义），`factor_checks::responders` 与 `cheat_service::types` 均仅 re-export，满足单一来源；但 cheat-analysis spec §14.1 L1091 仍写「跨 owner 归 factor-checks §3.5」——措辞应按实施现状同步为「权威 richer-strategy::strategy::constants，经 factor-checks 再导出」（文档同步项，非行为阻断）。JS 行为与当前值（CF1/AF3）仍逐字一致。
@@ -417,5 +419,57 @@ CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAG
 grep -rn 'pub const CHEAT_FACTOR_VERSION\|pub const ACT_FRONT_FACTOR_VERSION\|pub fn factor_model' \
   crates/richer-analysis/src crates/richer-strategy/src                 # 仅 richer-strategy 常量定义 + responders/types 两处 factor_model
 ```
+
+---
+
+## 9. 复验 4（commit `6d2a5129`）：B5 闭合复核与最终判定
+
+- 验证对象：`6d2a5129`（`fix(rust-analysis): cheat B5 factor_model re-export from factor-checks owner`，父 `fb364280`；仅 3 文件：`cheat_service/types.rs` 6 行、`tests/cheat_service_units.rs` 8 行、`tests/factor_checks_units.rs` 14 行；+24/-4）。隔离快照 `/private/tmp/qa-m3-cheat-6d2a5129`（`git archive 6d2a5129`）。
+- 验证环境：cargo target 复用 `/private/tmp/qa-m3-cheat-b02-target`（`CARGO_BUILD_JOBS=2`、`--offline`、`RUSTFLAGS="-D warnings"`）；只读审查 + `richer-analysis` 全量测试；只改本报告、未 commit。
+- **复验 4 结论（最新）：PASS（B1–B5 全部闭合）**。
+
+### 9.1 核对表
+
+| 核对项 | 结论 | 证据 |
+|---|---|---|
+| B5 `factor_model` 本地重复 | **PASS（闭合）** | `cheat_service/types.rs:31-32` 已删除本地 `pub fn factor_model`，改为 `/// factorModel(version): single owner is factor_checks::responders` + `pub use crate::factor_checks::responders::factor_model;`；全 workspace 扫描 `pub fn factor_model\|fn factor_model` 仅 `factor_checks/responders.rs:24`（另有源码锁中 `contains("pub fn factor_model")` 断言字符串）；`cheat_service`/`responders.rs` 内 `format!("factor@` 仅 owner `responders.rs:25` 一处 |
+| 同符号导出 / public 路径 | **PASS** | `cheat_service/mod.rs:30` `pub use types::*` 使 `richer_analysis::cheat_service::factor_model` 与 owner 同符号；`cheat_service_units.rs:190-198` 新增断言 `cheat_service::factor_model("CF1") == factor_checks::responders::factor_model("CF1")` 且 `== "factor@CF1"`；`factor_checks_units.rs:1237-1239` 新增 `cheat_service::factor_model("X") == factor_model("X") == "factor@X"` 并通过 |
+| 版本常量 / `version_js` / `version_key_str` | **PASS** | 常量仍单一定义于 `richer-strategy/src/strategy/constants.rs:25-27`，`types.rs:30` 与 `responders.rs:13-16` 仅 re-export；`types.rs:425-438` `version_js`/`version_key_str` 使用 `CHEAT_FACTOR_VERSION`（owner 符号，无本地字面量）；源码锁新增精确断言 `contains("JsVal::str(CHEAT_FACTOR_VERSION)")` / `contains("CHEAT_FACTOR_VERSION.to_string()")`；`cheat_service_units.rs:185-190` 补 `version_key_str()=="CF1"` 与 false 分支 `"null"` |
+| 源码锁补强 | **PASS** | `factor_checks_units.rs:1224-1246` 已加 `!cheat_types_src.contains("pub fn factor_model")`、`!cheat_types_src.contains("format!(\"factor@{}")`、`contains("crate::factor_checks::responders::factor_model")`、version_js/key_str 引用检查、`mod.rs` `pub use types::*` 检查及同符号/值断言；旧的本地实现文本会被 `contains("pub fn factor_model")` 与 `format!("factor@{}` 两条同时捕获 |
+| 重复实现 / 本地字面量扫描 | **PASS** | 全局扫描：`pub fn factor_model` 仅 `factor_checks/responders.rs:24`；`pub const CHEAT_FACTOR_VERSION/ACT_FRONT_FACTOR_VERSION`（src）仅 `richer-strategy::strategy::constants.rs:25-26`；`cheat_service` 无 `"CF1"/"AF3"/"BPF3"` 字面量（仅 `mod.rs:7` 注释）；`factor_checks/act_judge.rs` 的 `ACT_JUDGE_VERSION="AF3"` 与 `"factor@AF3"` 为 §8.2 已登记 owner 观察项（本次未改，非 cheat_service 重复） |
+| 回归（`richer-analysis` 全量） | **PASS** | `RUSTFLAGS="-D warnings" cargo test -p richer-analysis --offline -- --test-threads=2` → **exit 0**，**143 passed / 0 failed / 0 ignored**（24 result lines / 23 test binaries，0 rustc warning）；含 `cheat_fixtures_parity`（306+273+16 jsOnly）、`cheat_service_units`、`factor_checks_units`（13 tests，含 `version_constants_reexport_richer_strategy_owner`）与全部 cheat 单测 |
+| 改动范围/fixtures/JS | **PASS** | `6d2a5129` 仅 3 文件；`git diff --name-only b02e7bd0..6d2a5129` 对 cheat fixtures、rust-parity cheat harness/recorder、`src/market-analysis/cheat*`/`CheatCheckService.js`/`factor-responders.js`、cheat/factor-checks spec 均为 0；fixtures 595 ops 未变无需重录；JS 基线/语义 diff 仍 0 |
+
+### 9.2 B5 闭合说明
+
+- `0ae868f2` 已把 `CHEAT_FACTOR_VERSION`/`ACT_FRONT_FACTOR_VERSION` 统一到 `richer-strategy::strategy::constants`（经 `factor_checks::responders`、`cheat_service::types` 再导出），消除了本地常量字面量；本次 `6d2a5129` 进一步删除 `cheat_service/types.rs` 本地 `factor_model` 定义，改为 `pub use crate::factor_checks::responders::factor_model;`，与 JS `factor-responders.js:52/160`、Rust owner `factor_checks/responders.rs:24` 一致。
+- 源码锁与行为断言双覆盖：静态锁锁定「无本地 `pub fn factor_model`/无 `format!("factor@{}` 本地模板/含 re-export 路径/含 mod `pub use types::*`/version 两方法引用 `CHEAT_FACTOR_VERSION`」；运行时断言 `cheat_service::factor_model` 与 `factor_checks::responders::factor_model` 同符号输出与字面值 `factor@CF1`/`factor@X`；`version_js`/`version_key_str` 断言 CF1/null。
+- 本次不改变任何运行时输出：修复前本地 `factor_model` 与 owner 实现相同，且无业务调用点；fixtures/JS 无需重录或对拍重跑。
+
+### 9.3 最终判定与遗留
+
+| 阻断项 | 状态 |
+|---|---|
+| B1 strongbacker NaN/非数值 `>=` | 已闭合（复验 2，§7.2） |
+| B2 state holdSec NaN 保留 | 已闭合（复验 2，§7.3） |
+| B3 fmt*/buildCheatState/writeRow TypeError/落库失败 | 主路径闭合（复验 2，§7.4；手工 malformed-derived 3 类 quirk 为非阻塞） |
+| B4 af_compat/judge/fa_projection owner 收口 | 主件闭合（复验 2，§7.5；测试 oracle 仅测试） |
+| B5 常量/factor_model owner 单一真相源 | 已闭合（复验 3 常量 + 复验 4 `factor_model`） |
+
+- 最终结果：**PASS**（M3 cheat-analysis B1–B5 全部闭合；`richer-analysis` 143 passed / 0 failed / 0 warning；fixtures 29/595 ops/16 jsOnly 与 JS 基线保持）。
+- 仍为非阻塞遗留（不影响本片验收，建议后续随文档/运维批次收口）：§7.8/§9.1 所列 famous roster `include_str!`、布局差异、`compute_derived` 吞错、`options=null`、mapper 非 schema 边界、Gate0 合成返回、query plan seam、手工 malformed snapshot 3 类 quirk；文档/台账（`ledger.json`、`fixture-index.json`、`test-matrix.json`、`divergence.json`、README）与 cheat spec L1091 / `mod.rs:7` 注释中「版本常量归 richer-strategy::strategy::constants」的措辞同步；`factor_checks/act_judge.rs` 的 `ACT_JUDGE_VERSION`/`factor@AF3` owner 观察项。
+
+复现命令：
+
+```bash
+git archive 6d2a5129 | tar -x -C /private/tmp/qa-m3-cheat-6d2a5129
+source "$HOME/.cargo/env"; cd /private/tmp/qa-m3-cheat-6d2a5129/rust
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAGS="-D warnings" \
+  cargo test -p richer-analysis --offline -- --test-threads=2            # 143 passed / 0 failed / 0 warning
+grep -rn 'pub fn factor_model\|fn factor_model' crates --include='*.rs'   # 仅 responder owner + 源码锁断言
+grep -rn 'pub const CHEAT_FACTOR_VERSION\|pub const ACT_FRONT_FACTOR_VERSION' crates \
+  --include='*.rs' | grep -v tests                                         # 仅 richer-strategy constants
+```
+
 
 
