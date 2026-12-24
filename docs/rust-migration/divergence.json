@@ -122,6 +122,13 @@
    "commit": "baseline 093732b3",
    "summary": "JS 重启 _registerGraduatedHoldingsForExternalMarket 只传 quoteToken/platform 不传 dexPool，且 FA st.graduated 短路不查 DB quoteToken；Rust 恢复时优先从 DB payload(graduation dexPool/quoteToken/quote、token_quote_set.quoteToken)补全 grad info/quote/pool；数据不可用时保持 JS 原路径",
    "status": "accepted-lead (2026-12-24 EOQ-3 safety fix)"
+  },
+  {
+   "id": "DIV-M4-003",
+   "module": "richer-collector/external-market API",
+   "commit": "baseline 093732b3",
+   "summary": "JS `discoverMainPool` 等内部使用 Date.now 不可注入；Rust 增加 Clock 注入参数/API 形状（行为与 JS 相同），仅测试/确定性用途，不改变生产语义",
+   "status": "accepted-lead (2026-12-24 EOQ-10)"
   }
  ]
 }
