@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use richer_core::jsnum::{self, JsValue};
 use serde_json::Value;
 
@@ -507,6 +507,62 @@ pub const T4E_KEYS: [&str; 81] = [
     "blockLiquidityMedBnb",
 ];
 
+/// M1-T4f 36 factor keys (spec §1.1, fixed order).
+pub const T4F_KEYS: [&str; 36] = [
+    "buyPrice",
+    "buyPriceBnb",
+    "buySignalAt",
+    "buyExecutedAt",
+    "buyExecutedPriceBnb",
+    "holdDuration",
+    "realHoldDuration",
+    "profitPercent",
+    "highestPriceSinceLastBuy",
+    "drawdownFromHighestSinceLastBuy",
+    "peakMarketCapSinceLastBuy",
+    "entryMarketCap",
+    "highestHolderCountSinceLastBuy",
+    "holderDrawdownFromHighestSinceLastBuy",
+    "peakProfitPct",
+    "secSincePeak",
+    "mcapPeakBnb",
+    "secSinceMcapPeak",
+    "mcapRiseHalfSec",
+    "tokenAgeAtMcap40Sec",
+    "sinceEntryEqualBundleWallets",
+    "sinceEntryFamousLaunchZoneBuyBnb",
+    "sinceEntryFamousLaunchZoneNetBnb",
+    "sinceEntryFamousLaunchZoneSellBnb",
+    "sinceEntryFamousNearLaunchBuyBnb",
+    "sinceEntryFamousNearLaunchBuys",
+    "secSinceEntrySmallSellBundle",
+    "entrySmallSellBundleWallets",
+    "entryActTotalBnb30s",
+    "entryWeakZhuangShape",
+    "entryPremiseFailed",
+    "boughtByPointType",
+    "lastExitKind",
+    "secSinceLastExit",
+    "lastExitWeakZhuang",
+    "rebought",
+];
+
+/// sha256(sorted(T4F_KEYS).join("\n")) (spec §0.1).
+pub const T4F_KEY_HASH: &str = "212e9eda0ffb03fb51d73d9d29ae2d46f2303c06265c6fee52fb01edf4eb87e7";
+
+/// T4f keys present in JS `_SUBSET_FAST_KEY_LIST` (7 latch keys; T4i owns the
+/// full fast-list maintenance, the subset projection path uses this for the
+/// T4f surface so `build_trigger_factor_map` matches JS).
+pub const SUBSET_FAST_T4F_KEYS: [&str; 7] = [
+    "boughtByPointType",
+    "entryActTotalBnb30s",
+    "entryWeakZhuangShape",
+    "lastExitKind",
+    "lastExitWeakZhuang",
+    "rebought",
+    "secSinceLastExit",
+];
+
 pub const LAUNCH_BUNDLE_FACTOR_KEYS: [&str; 15] = [
     "launchBundleClusterSize",
     "launchBundleClusterSharePct",
@@ -808,11 +864,16 @@ pub enum FaError {
     BundleBlockMissing { token: String, block: i64 },
     UnsupportedNeededKeys,
     UnknownStateField(String),
+    /// JS `TypeError` equivalent (message verbatim from the JS throw).
+    JsTypeError { message: String },
 }
 
 impl FaError {
     pub fn name(&self) -> &'static str {
-        "Error"
+        match self {
+            FaError::JsTypeError { .. } => "TypeError",
+            _ => "Error",
+        }
     }
 
     pub fn message(&self) -> String {
@@ -829,6 +890,7 @@ impl FaError {
                 "buildTriggerFactorMap(neededKeys != null) is implemented in M1-T4i".to_string()
             }
             FaError::UnknownStateField(f) => format!("unknown state field: {}", f),
+            FaError::JsTypeError { message } => message.clone(),
         }
     }
 }
@@ -1027,6 +1089,17 @@ impl FactorValue {
 
     pub fn is_undefined(&self) -> bool {
         matches!(self, FactorValue::Undefined)
+    }
+
+    /// Encode for fixture parity output (same rules as `FactorMap::to_json`).
+    pub fn to_json(&self) -> Value {
+        match self {
+            FactorValue::Number(x) => jsnum::encode_number(*x),
+            FactorValue::Str(s) => Value::String((*s).to_string()),
+            FactorValue::StrOwned(s) => Value::String(s.clone()),
+            FactorValue::Null => Value::Null,
+            FactorValue::Undefined => jsnum::encode_value(&JsValue::Undefined),
+        }
     }
 }
 
@@ -1350,89 +1423,630 @@ impl Stats {
     }
 }
 
-/// T4b `TokenState._positions` value seed (JS `{buyTime, ...}`).
-/// Extra fields are preserved verbatim for T4f extension without changing the
-/// encoding shape (JS camelCase keys).
-#[derive(Debug, Clone, Default)]
-pub struct PositionSeed {
-    pub buy_time: Option<TimeMs>,
-    pub fields: IndexMap<String, Value>,
+// ───────────────────────── M1-T4f types ─────────────────────────
+
+/// Four-state JS property slot (missing key / present undefined / present null /
+/// value). `Missing` is never emitted by `getTokenState`; partial `_positions`
+/// seeds only encode non-Missing keys.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum JsField<T> {
+    Missing,
+    Undefined,
+    Null,
+    Value(T),
 }
 
-impl PositionSeed {
-    pub fn from_buy_time(ms: TimeMs) -> Self {
-        let mut fields = IndexMap::new();
-        fields.insert("buyTime".to_string(), jsnum::encode_number(ms));
+impl<T> Default for JsField<T> {
+    fn default() -> Self {
+        JsField::Missing
+    }
+}
+
+impl<T> JsField<T> {
+    pub fn is_missing(&self) -> bool {
+        matches!(self, JsField::Missing)
+    }
+    pub fn is_undefined(&self) -> bool {
+        matches!(self, JsField::Undefined)
+    }
+    pub fn is_null(&self) -> bool {
+        matches!(self, JsField::Null)
+    }
+    /// JS `x == null` (missing/undefined/null all nullish).
+    pub fn is_nullish(&self) -> bool {
+        matches!(
+            self,
+            JsField::Missing | JsField::Undefined | JsField::Null
+        )
+    }
+    pub fn value(&self) -> Option<&T> {
+        match self {
+            JsField::Value(v) => Some(v),
+            _ => None,
+        }
+    }
+    pub fn nullish_value(&self) -> Option<&T> {
+        match self {
+            JsField::Value(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
+impl JsField<f64> {
+    /// Arithmetic / relational read: undefined -> NaN, null -> +0.
+    pub fn cmp_num(&self) -> f64 {
+        match self {
+            JsField::Missing | JsField::Undefined => f64::NAN,
+            JsField::Null => 0.0,
+            JsField::Value(v) => *v,
+        }
+    }
+    /// JS truthiness (`0`, `-0`, `NaN`, nullish are falsy).
+    pub fn truthy(&self) -> bool {
+        match self {
+            JsField::Value(v) => crate::util::js_truthy_f64(*v),
+            _ => false,
+        }
+    }
+    /// JS `x || 0`.
+    pub fn or_zero(&self) -> f64 {
+        match self {
+            JsField::Value(v) => crate::util::js_or_zero(*v),
+            _ => 0.0,
+        }
+    }
+    /// JS `x || null` (falsy -> None).
+    pub fn or_null(&self) -> Option<f64> {
+        match self {
+            JsField::Value(v) if crate::util::js_truthy_f64(*v) => Some(*v),
+            _ => None,
+        }
+    }
+}
+
+impl JsField<i64> {
+    /// JS `x || 0`.
+    pub fn or_zero_i64(&self) -> i64 {
+        match self {
+            JsField::Value(v) if *v != 0 => *v,
+            _ => 0,
+        }
+    }
+    pub fn truthy_i64(&self) -> bool {
+        match self {
+            JsField::Value(v) => *v != 0,
+            _ => false,
+        }
+    }
+}
+
+impl JsField<String> {
+    /// Direct JS read of a string property (undefined/null preserved).
+    pub fn as_factor_value(&self) -> FactorValue {
+        match self {
+            JsField::Missing | JsField::Undefined => FactorValue::Undefined,
+            JsField::Null => FactorValue::Null,
+            JsField::Value(s) => FactorValue::StrOwned(s.clone()),
+        }
+    }
+}
+
+/// JS `BuyState` input (missing fields = `None`).
+#[derive(Debug, Clone, Default)]
+pub struct BuyState {
+    pub buy_price_bnb: Option<f64>,
+    pub buy_price_usd: Option<f64>,
+    pub buy_time: Option<TimeMs>,
+    pub buy_signal_at: Option<TimeMs>,
+    pub buy_executed_price_bnb: Option<f64>,
+}
+
+/// JS `state._entryPremise` object.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntryPremise {
+    pub confirm_type_id: String,
+    pub since_ms: TimeMs,
+    pub timeout_ms: f64,
+    pub confirm_gate: bool,
+    pub confirm_condition: Option<String>,
+    pub failed: bool,
+    pub confirmed: bool,
+    pub confirmed_at_ms: Option<TimeMs>,
+    pub checking: bool,
+}
+
+impl EntryPremise {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert(
+            "confirmTypeId".to_string(),
+            Value::String(self.confirm_type_id.clone()),
+        );
+        m.insert("sinceMs".to_string(), jsnum::encode_number(self.since_ms));
+        m.insert(
+            "timeoutMs".to_string(),
+            jsnum::encode_number(self.timeout_ms),
+        );
+        m.insert("confirmGate".to_string(), Value::Bool(self.confirm_gate));
+        m.insert(
+            "confirmCondition".to_string(),
+            match &self.confirm_condition {
+                Some(s) => Value::String(s.clone()),
+                None => Value::Null,
+            },
+        );
+        m.insert("failed".to_string(), Value::Bool(self.failed));
+        m.insert("confirmed".to_string(), Value::Bool(self.confirmed));
+        m.insert(
+            "confirmedAtMs".to_string(),
+            match self.confirmed_at_ms {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        m.insert("checking".to_string(), Value::Bool(self.checking));
+        Value::Object(m)
+    }
+}
+
+/// `setEntryPremise` input shape (Option = missing/invalid; validated in
+/// `set_entry_premise`). `confirm_condition_invalid` carries JS non-string
+/// non-nullish `confirmCondition` values which the typed API cannot express.
+#[derive(Debug, Clone, Default)]
+pub struct EntryPremiseInput {
+    pub confirm_type_id: Option<String>,
+    pub since_ms: Option<TimeMs>,
+    pub timeout_ms: Option<f64>,
+    pub confirm_gate: Option<bool>,
+    pub confirm_condition: Option<String>,
+    pub confirm_condition_invalid: bool,
+}
+
+/// JS `setEntryPremise(token, premise)` argument.
+#[derive(Debug, Clone)]
+pub enum PremiseArg {
+    Clear,
+    Set(EntryPremiseInput),
+}
+
+/// JS `state._pendingBuyFire`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingBuyFire {
+    pub peak_any_bnb: f64,
+    pub peak_any_at: Option<TimeMs>,
+    pub peak_rel_bnb: f64,
+}
+
+impl PendingBuyFire {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert(
+            "peakAnyBnb".to_string(),
+            jsnum::encode_number(self.peak_any_bnb),
+        );
+        m.insert(
+            "peakAnyAt".to_string(),
+            match self.peak_any_at {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        m.insert(
+            "peakRelBnb".to_string(),
+            jsnum::encode_number(self.peak_rel_bnb),
+        );
+        Value::Object(m)
+    }
+}
+
+/// JS `_slamRing` event entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlamEvent {
+    pub ts: TimeMs,
+    pub bn: Option<i64>,
+    pub li: Option<i64>,
+    pub buy: bool,
+    pub bnb: f64,
+    pub w: Option<String>,
+    pub p: Option<f64>,
+}
+
+impl SlamEvent {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("ts".to_string(), jsnum::encode_number(self.ts));
+        m.insert(
+            "bn".to_string(),
+            match self.bn {
+                Some(x) => Value::Number(x.into()),
+                None => Value::Null,
+            },
+        );
+        m.insert(
+            "li".to_string(),
+            match self.li {
+                Some(x) => Value::Number(x.into()),
+                None => Value::Null,
+            },
+        );
+        m.insert("buy".to_string(), Value::Bool(self.buy));
+        m.insert("bnb".to_string(), jsnum::encode_number(self.bnb));
+        m.insert(
+            "w".to_string(),
+            match &self.w {
+                Some(s) => Value::String(s.clone()),
+                None => Value::Null,
+            },
+        );
+        m.insert(
+            "p".to_string(),
+            match self.p {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        Value::Object(m)
+    }
+}
+
+/// `getSlamNoCoverExit` result shape.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlamHit {
+    pub hit_ms: TimeMs,
+    pub hit_bn: Option<i64>,
+    pub hit_li: Option<i64>,
+    pub price: f64,
+    pub sell_bnb: f64,
+    pub top_seller_bnb: f64,
+    pub drop_pct: f64,
+    pub vol_before: f64,
+    pub cum_buy_bnb: f64,
+    pub cover: f64,
+    pub delay_ms: TimeMs,
+    pub slam_block: Option<i64>,
+}
+
+impl SlamHit {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("hitMs".to_string(), jsnum::encode_number(self.hit_ms));
+        m.insert(
+            "hitBn".to_string(),
+            match self.hit_bn {
+                Some(x) => Value::Number(x.into()),
+                None => Value::Null,
+            },
+        );
+        m.insert(
+            "hitLi".to_string(),
+            match self.hit_li {
+                Some(x) => Value::Number(x.into()),
+                None => Value::Null,
+            },
+        );
+        m.insert("price".to_string(), jsnum::encode_number(self.price));
+        m.insert(
+            "sellBnb".to_string(),
+            jsnum::encode_number(self.sell_bnb),
+        );
+        m.insert(
+            "topSellerBnb".to_string(),
+            jsnum::encode_number(self.top_seller_bnb),
+        );
+        m.insert("dropPct".to_string(), jsnum::encode_number(self.drop_pct));
+        m.insert(
+            "volBefore".to_string(),
+            jsnum::encode_number(self.vol_before),
+        );
+        m.insert(
+            "cumBuyBnb".to_string(),
+            jsnum::encode_number(self.cum_buy_bnb),
+        );
+        m.insert("cover".to_string(), jsnum::encode_number(self.cover));
+        m.insert("delayMs".to_string(), jsnum::encode_number(self.delay_ms));
+        m.insert(
+            "slamBlock".to_string(),
+            match self.slam_block {
+                Some(x) => Value::Number(x.into()),
+                None => Value::Null,
+            },
+        );
+        Value::Object(m)
+    }
+}
+
+/// JS `_bcRing` entry (raw wallet case, `w` nullable). Fields use `JsField`
+/// so raw `patchTokenState` entries keep their original key set / null /
+/// undefined / value shape; runtime push writes all four as `Value`/`Null`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BcRingEntry {
+    pub ms: JsField<f64>,
+    pub side: JsField<String>,
+    pub w: JsField<String>,
+    pub bnb: JsField<f64>,
+}
+
+impl BcRingEntry {
+    pub fn runtime(ms: TimeMs, side: &str, w: Option<&str>, bnb: f64) -> Self {
         Self {
-            buy_time: Some(ms),
-            fields,
+            ms: JsField::Value(ms),
+            side: JsField::Value(side.to_string()),
+            w: match w {
+                Some(s) => JsField::Value(s.to_string()),
+                None => JsField::Null,
+            },
+            bnb: JsField::Value(bnb),
         }
     }
 
-    pub fn from_encoded(v: &Value) -> Self {
-        let mut fields = IndexMap::new();
-        if let Value::Object(obj) = v {
-            for (k, val) in obj {
-                fields.insert(k.clone(), val.clone());
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        let mut put = |name: &str, v: Option<Value>| {
+            if let Some(val) = v {
+                m.insert(name.to_string(), val);
             }
-        }
-        let buy_time = match fields.get("buyTime") {
-            None => None,
-            Some(x) => value_to_opt_f64(Some(x)),
         };
-        Self { buy_time, fields }
+        let num = |f: &JsField<f64>| -> Option<Value> {
+            match f {
+                JsField::Missing => None,
+                JsField::Undefined => Some(jsnum::encode_value(&JsValue::Undefined)),
+                JsField::Null => Some(Value::Null),
+                JsField::Value(x) => Some(jsnum::encode_number(*x)),
+            }
+        };
+        let st = |f: &JsField<String>| -> Option<Value> {
+            match f {
+                JsField::Missing => None,
+                JsField::Undefined => Some(jsnum::encode_value(&JsValue::Undefined)),
+                JsField::Null => Some(Value::Null),
+                JsField::Value(s) => Some(Value::String(s.clone())),
+            }
+        };
+        put("ms", num(&self.ms));
+        put("side", st(&self.side));
+        put("w", st(&self.w));
+        put("bnb", num(&self.bnb));
+        Value::Object(m)
     }
+}
 
-    /// `Number(pos?.buyTime) || 0` (missing/null/NaN/0 -> 0; negative kept).
-    pub fn buy_time_number(&self) -> f64 {
-        match self.fields.get("buyTime") {
-            None => 0.0,
-            Some(v) if value_is_nullish(v) => 0.0,
-            Some(v) => js_or_zero(crate::util::value_to_number(v)),
+/// JS `state._bcArm` object (`ownWallets` insertion-ordered Set).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BurstArmState {
+    pub t0_ms: TimeMs,
+    pub own_wallets: IndexSet<String>,
+    /// True when the arm's ownWallets is a JS Set (`armBurstCooldown`); a
+    /// raw-patched plain array stays an array in state snapshots.
+    pub own_wallets_as_set: bool,
+}
+
+impl BurstArmState {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("t0Ms".to_string(), jsnum::encode_number(self.t0_ms));
+        let arr: Vec<Value> = self
+            .own_wallets
+            .iter()
+            .map(|s| Value::String(s.clone()))
+            .collect();
+        if self.own_wallets_as_set {
+            let mut set = serde_json::Map::new();
+            set.insert("$jsSet".to_string(), Value::Array(arr));
+            m.insert("ownWallets".to_string(), Value::Object(set));
+        } else {
+            m.insert("ownWallets".to_string(), Value::Array(arr));
         }
+        Value::Object(m)
+    }
+}
+
+/// `getPostFillRtWaveStats` third argument three-state number.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum JsOptF64 {
+    Undefined,
+    Null,
+    Number(f64),
+}
+
+/// T4f `_positions` entry (JS `pos` literal; all 25 fields).
+#[derive(Debug, Clone, Default)]
+pub struct PositionState {
+    pub buy_price_bnb: JsField<f64>,
+    pub buy_price_usd: JsField<f64>,
+    pub buy_time: JsField<TimeMs>,
+    pub buy_signal_at: JsField<TimeMs>,
+    pub buy_executed_price_bnb: JsField<f64>,
+    pub entry_market_cap_bnb: JsField<f64>,
+    pub entry_famous_near_launch_buys: JsField<f64>,
+    pub entry_famous_near_launch_buy_bnb: JsField<f64>,
+    pub entry_famous_launch_zone_buy_bnb: JsField<f64>,
+    pub entry_famous_launch_zone_sell_bnb: JsField<f64>,
+    pub entry_max_equal_bundle_wallets: JsField<f64>,
+    pub highest_price_since_buy_bnb: JsField<f64>,
+    pub highest_price_since_buy_at: JsField<TimeMs>,
+    pub mcap40_token_age_sec: JsField<f64>,
+    pub highest_holders_since_buy: JsField<f64>,
+    pub highest_holders_since_buy_at: JsField<TimeMs>,
+    pub peak_profit_pct: JsField<f64>,
+    pub _fb_exit_watch: JsField<IndexSet<String>>,
+    pub _fb_exit_at: JsField<TimeMs>,
+    pub _fb_exit_wallet: JsField<String>,
+    pub _nb_anchor_ms: JsField<TimeMs>,
+    pub _nb_cum_bnb: JsField<f64>,
+    pub _pw_pair_count_at_fill: JsField<f64>,
+    pub _pw_rt_wave_groups: JsField<IndexMap<String, i64>>,
+    pub _pw_rt_wave_max: JsField<i64>,
+}
+
+impl PositionState {
+    pub fn from_buy_time(ms: TimeMs) -> Self {
+        let mut pos = Self::default();
+        pos.buy_time = JsField::Value(ms);
+        pos
     }
 
     pub fn to_encoded(&self) -> Value {
+        crate::encode::encode_position(self)
+    }
+
+    /// JS `Number(pos?.buyTime) || 0` (missing/null/NaN/0 -> 0; negative kept).
+    pub fn buy_time_number(&self) -> f64 {
+        match &self.buy_time {
+            JsField::Value(v) => crate::util::js_or_zero(*v),
+            _ => 0.0,
+        }
+    }
+
+    /// JS `pos.buySignalAt ?? pos.buyTime ?? null` (nullish coalescing; 0 is valid).
+    pub fn buy_at_nullish(&self) -> Option<f64> {
+        match &self.buy_signal_at {
+            JsField::Value(v) => return Some(*v),
+            _ => {}
+        }
+        match &self.buy_time {
+            JsField::Value(v) => Some(*v),
+            _ => None,
+        }
+    }
+
+    /// JS `typeof pos.buyPriceBnb === 'number' && Number.isFinite(pos.buyPriceBnb) && pos.buyPriceBnb > 0`.
+    pub fn buy_price_bnb_strict(&self) -> Option<f64> {
+        match &self.buy_price_bnb {
+            JsField::Value(x) if x.is_finite() && *x > 0.0 => Some(*x),
+            _ => None,
+        }
+    }
+}
+
+/// Compatibility alias for earlier slice tests/imports (now the full typed
+/// `PositionState`).
+pub type PositionSeed = PositionState;
+
+/// `_positionFactors` output (30 keys incl. `buyTime` + `highestPriceSinceLastBuyBnb`).
+#[derive(Debug, Clone, Default)]
+pub struct PositionFactors {
+    pub fields: IndexMap<String, FactorValue>,
+}
+
+impl PositionFactors {
+    pub fn new() -> Self {
+        Self {
+            fields: IndexMap::new(),
+        }
+    }
+    pub fn insert_number(&mut self, key: &str, value: f64) {
+        self.fields
+            .insert(key.to_string(), FactorValue::Number(value));
+    }
+    pub fn insert(&mut self, key: &str, value: FactorValue) {
+        self.fields.insert(key.to_string(), value);
+    }
+    pub fn get(&self, key: &str) -> Option<&FactorValue> {
+        self.fields.get(key)
+    }
+    pub fn to_json(&self) -> Value {
         let mut out = serde_json::Map::new();
-        if self.fields.is_empty() {
-            if let Some(t) = self.buy_time {
-                out.insert("buyTime".to_string(), jsnum::encode_number(t as f64));
-            }
-        } else {
-            for (k, v) in &self.fields {
-                out.insert(k.clone(), v.clone());
-            }
+        for (k, v) in &self.fields {
+            out.insert(k.clone(), v.to_json());
         }
         Value::Object(out)
     }
 }
 
-impl PositionSeed {
-    /// Raw encoded field value (JS camelCase key).
-    pub fn raw_field(&self, key: &str) -> Option<&Value> {
-        self.fields.get(key)
-    }
+/// `getOpenPositions` entry (`positionKey` + 30 position keys).
+#[derive(Debug, Clone)]
+pub struct OpenPosition {
+    pub position_key: String,
+    pub factors: PositionFactors,
+}
 
-    /// JS `pos.buySignalAt ?? pos.buyTime ?? null` (nullish coalescing; 0 is valid).
-    pub fn buy_at_nullish(&self) -> Option<f64> {
-        for key in ["buySignalAt", "buyTime"] {
-            if let Some(raw) = self.fields.get(key) {
-                let jv = jsnum::decode_value(raw);
-                if !jv.is_nullish() {
-                    return Some(jsnum::to_number_value(&jv));
-                }
-            }
+impl OpenPosition {
+    pub fn to_json(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert(
+            "positionKey".to_string(),
+            Value::String(self.position_key.clone()),
+        );
+        for (k, v) in &self.factors.fields {
+            out.insert(k.clone(), v.to_json());
         }
-        None
+        Value::Object(out)
     }
+}
 
-    /// JS `typeof pos.buyPriceBnb === 'number' && Number.isFinite(pos.buyPriceBnb) && pos.buyPriceBnb > 0`.
-    pub fn buy_price_bnb_strict(&self) -> Option<f64> {
-        let raw = self.fields.get("buyPriceBnb")?;
-        match jsnum::decode_value(raw) {
-            JsValue::Number(x) if x.is_finite() && x > 0.0 => Some(x),
-            _ => None,
-        }
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstBlockExit {
+    pub at_ms: TimeMs,
+    pub wallet: FactorValue,
+}
+
+impl FirstBlockExit {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("atMs".to_string(), jsnum::encode_number(self.at_ms));
+        m.insert("wallet".to_string(), self.wallet.to_json());
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostFillBuyStats {
+    pub anchor_ms: TimeMs,
+    pub cum_buy_bnb: f64,
+}
+
+impl PostFillBuyStats {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("anchorMs".to_string(), jsnum::encode_number(self.anchor_ms));
+        m.insert(
+            "cumBuyBnb".to_string(),
+            jsnum::encode_number(self.cum_buy_bnb),
+        );
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostFillWashStats {
+    pub anchor_ms: Option<TimeMs>,
+    pub pair_count_delta: f64,
+}
+
+impl PostFillWashStats {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert(
+            "anchorMs".to_string(),
+            match self.anchor_ms {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        m.insert(
+            "pairCountDelta".to_string(),
+            jsnum::encode_number(self.pair_count_delta),
+        );
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostFillRtWaveStats {
+    pub anchor_ms: TimeMs,
+    pub rt_wave_max: i64,
+}
+
+impl PostFillRtWaveStats {
+    pub fn to_json(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("anchorMs".to_string(), jsnum::encode_number(self.anchor_ms));
+        m.insert(
+            "rtWaveMax".to_string(),
+            jsnum::encode_number(self.rt_wave_max as f64),
+        );
+        Value::Object(m)
     }
 }
 

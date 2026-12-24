@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4E_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4E_KEYS, T4F_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -1360,7 +1360,7 @@ impl Harness {
                     None => return Err(HarnessError::error("[harness] processTick.tick 缺失")),
                 };
                 let opts = ProcessOptions::from_json(op.get("opts"));
-                match rec.fa.process_tick(&tick, opts) {
+                match rec.fa.process_tick(&tick, opts).map_err(HarnessError::from_fa)? {
                     None => Ok(Value::Null),
                     Some(res) => {
                         let mut m = Map::new();
@@ -1741,17 +1741,26 @@ impl Harness {
                         // T4d slice implements T4A+T4B+T4C+T4D only (252/243
                         // keys here), so add the documented out-of-slice key
                         // overhead when comparing against the JS oracle count.
-                        const JS_FULL_OVERHEAD: usize = 467 - 252;
-                        const JS_NEEDED_OVERHEAD: usize = 445 - 243;
+                        // T4e slice = T4A+T4B+T4C+T4D+T4E (333 literal keys);
+                        // JS oracle counts 467 full / 445 neededAge; T4f keys
+                        // present in the probe map are projected out first.
+                        const JS_FULL_OVERHEAD: usize = 467 - 333;
+                        const JS_NEEDED_OVERHEAD: usize = 445 - 312;
                         let overhead = if nk.is_none() {
                             JS_FULL_OVERHEAD
                         } else {
                             JS_NEEDED_OVERHEAD
                         };
                         let mut m = Map::new();
+                        let t4f_present = map
+                            .keys()
+                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .count();
                         m.insert(
                             "count".to_string(),
-                            Value::Number((map.len() + overhead).into()),
+                            Value::Number(
+                                (map.len() - t4f_present + overhead).into(),
+                            ),
                         );
                         Ok(Value::Object(m))
                     }

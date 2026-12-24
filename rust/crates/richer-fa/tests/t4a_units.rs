@@ -274,7 +274,7 @@ fn t4a_key_lists_hashes_and_probe() {
     let shared = Arc::new(Mutex::new(SharedFaState::default()));
     let mut fa = FactorAggregator::new_simple(richer_fa::FaConfig::default(), shared);
     let keys = fa.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36);
     for k in T4A_KEYS.iter().chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "probe key missing {}", k);
     }
@@ -296,7 +296,7 @@ fn t4a_key_lists_hashes_and_probe() {
         max_age_minutes: 10.0,
     }]));
     let keys_in = fa2.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75 + 81);
+    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36);
     assert_eq!(fa2.get_pre_filter_skipped(), 0);
 }
 
@@ -606,7 +606,7 @@ fn note_graduation_and_graduation_progress() {
     let mut tk = tick("0xflap", "buy", 2_000.0, 5e-9);
     tk.bnb_amount = 10.0;
     let res = fa
-        .process_tick(&tk, ProcessOptions::js_default())
+        .process_tick(&tk, ProcessOptions::js_default()).expect("tick")
         .expect("tick");
     assert!(res.price_accepted);
     assert_eq!(fa.get_token_state("0xflap").expect("state").pool_inflow_bnb, 9.8);
@@ -761,7 +761,7 @@ fn prune_stale_tokens_boundary_capacity_and_reflow() {
         1_000.0,
     );
     let t = tick("0xexact", "buy", 2_000.0, 1e-5);
-    fa2.process_tick(&t, ProcessOptions::js_default());
+    fa2.process_tick(&t, ProcessOptions::js_default()).expect("tick");
     // lastTickAt=2000, now=5000, maxAge=3000 => equal, not pruned.
     assert_eq!(fa2.prune_stale_tokens(3000.0, &IndexSet::new(), 5_000.0), 0);
     assert_eq!(fa2.prune_stale_tokens(3000.0, &IndexSet::new(), 5_001.0), 1);
@@ -793,8 +793,8 @@ fn prune_stale_tokens_boundary_capacity_and_reflow() {
     let t1 = tick("0xref", "buy", 2_000.0, 1e-5);
     let mut t2 = tick("0xref", "buy", 3_000.0, 1.1e-5);
     t2.block_number = Some(101);
-    fa3.process_tick(&t1, ProcessOptions::js_default());
-    fa3.process_tick(&t2, ProcessOptions::js_default());
+    fa3.process_tick(&t1, ProcessOptions::js_default()).expect("tick");
+    fa3.process_tick(&t2, ProcessOptions::js_default()).expect("tick");
     assert_eq!(
         fa3.get_token_state("0xref")
             .expect("state")
@@ -805,7 +805,7 @@ fn prune_stale_tokens_boundary_capacity_and_reflow() {
     assert_eq!(fa3.prune_stale_tokens(1.0, &IndexSet::new(), 1_000_000.0), 1);
     let mut t3 = tick("0xref", "buy", 5_000.0, 1.2e-5);
     t3.block_number = Some(200);
-    let res = fa3.process_tick(&t3, ProcessOptions::js_default()).expect("tick");
+    let res = fa3.process_tick(&t3, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(res.price_accepted);
     {
         let st = fa3.get_token_state("0xref").expect("state");
@@ -857,13 +857,13 @@ fn accept_price_outlier_boundaries_and_chainlate_flags() {
         let mut t = tick("0xa", "buy", *ts, 1e-5);
         t.block_number = Some(100 + i as i64);
         t.log_index = Some(1);
-        let r = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+        let r = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
         assert!(r.price_accepted && !r.price_outlier);
     }
     let mut exact = tick("0xa", "buy", 5_000.0, 1e-2);
     exact.block_number = Some(104);
     exact.log_index = Some(1);
-    let r = fa.process_tick(&exact, ProcessOptions::js_default()).expect("tick");
+    let r = fa.process_tick(&exact, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(r.price_accepted && !r.price_outlier);
 
     // Reject > 1000x and < mid/1000.
@@ -879,15 +879,15 @@ fn accept_price_outlier_boundaries_and_chainlate_flags() {
     for i in 0..3 {
         let mut t = tick("0xb", "buy", 2_000.0 + (i as f64) * 1000.0, 1e-5);
         t.block_number = Some(100 + i);
-        fa2.process_tick(&t, ProcessOptions::js_default());
+        fa2.process_tick(&t, ProcessOptions::js_default()).expect("tick");
     }
     let mut over = tick("0xb", "buy", 6_000.0, 0.01000001);
     over.block_number = Some(104);
-    let r = fa2.process_tick(&over, ProcessOptions::js_default()).expect("tick");
+    let r = fa2.process_tick(&over, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(!r.price_accepted && r.price_outlier);
     let mut under = tick("0xb", "buy", 7_000.0, 9e-9);
     under.block_number = Some(105);
-    let r = fa2.process_tick(&under, ProcessOptions::js_default()).expect("tick");
+    let r = fa2.process_tick(&under, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(!r.price_accepted && r.price_outlier);
     // Rejected prices are not pushed into _recentPrices (3 entries processed + none added).
     assert_eq!(
@@ -899,7 +899,7 @@ fn accept_price_outlier_boundaries_and_chainlate_flags() {
     let mut late = tick("0xb", "buy", 8_000.0, 2e-5);
     late.block_number = Some(101);
     late.log_index = Some(1);
-    let r = fa2.process_tick(&late, ProcessOptions::js_default()).expect("tick");
+    let r = fa2.process_tick(&late, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(!r.price_accepted && !r.price_outlier);
     let st = fa2.get_token_state("0xb").expect("state");
     assert_eq!(st.trade_count, 6);
@@ -1006,11 +1006,11 @@ fn prefilter_errors_and_emit_off() {
     let mut fa = make_fa(richter_default());
     // Invalid processTick does not count ticksProcessed.
     let mut bad_ts = tick("0xe", "buy", 0.0, 1e-5);
-    assert!(fa.process_tick(&bad_ts, ProcessOptions::js_default()).is_none());
+    assert!(fa.process_tick(&bad_ts, ProcessOptions::js_default()).expect("tick").is_none());
     bad_ts.timestamp = None;
-    assert!(fa.process_tick(&bad_ts, ProcessOptions::js_default()).is_none());
+    assert!(fa.process_tick(&bad_ts, ProcessOptions::js_default()).expect("tick").is_none());
     let bad_token = tick("", "buy", 2_000.0, 1e-5);
-    assert!(fa.process_tick(&bad_token, ProcessOptions::js_default()).is_none());
+    assert!(fa.process_tick(&bad_token, ProcessOptions::js_default()).expect("tick").is_none());
     assert_eq!(fa.stats_ref().ticks_processed, 0);
 
     // applyWalletTick invalid token/timestamp returns null before state check.
@@ -1062,7 +1062,7 @@ fn prefilter_errors_and_emit_off() {
         emit_factors: false,
         defer_wallet: false,
     };
-    let res = fa.process_tick(&t, opts).expect("tick");
+    let res = fa.process_tick(&t, opts).expect("tick").expect("tick");
     assert!(res.factors.is_none());
     assert!(res.price_accepted);
     assert_eq!(fa.stats_ref().factors_emitted, 0);
@@ -1070,7 +1070,7 @@ fn prefilter_errors_and_emit_off() {
 
     // emitFactors default emits event and increments factorsEmitted.
     let res2 = fa
-        .process_tick(&t, ProcessOptions::js_default())
+        .process_tick(&t, ProcessOptions::js_default()).expect("tick")
         .expect("tick");
     assert!(res2.factors.is_some());
     assert_eq!(fa.stats_ref().factors_emitted, 1);
@@ -1158,9 +1158,9 @@ fn fresh_profiles_and_sybil_roster() {
     t3.sender_address = Some("0xccc".to_string());
     t3.token_amount = 3000.0;
     t3.block_number = Some(102);
-    fa.process_tick(&t1, ProcessOptions::js_default());
-    fa.process_tick(&t2, ProcessOptions::js_default());
-    fa.process_tick(&t3, ProcessOptions::js_default());
+    fa.process_tick(&t1, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&t2, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&t3, ProcessOptions::js_default()).expect("tick");
     let f0 = fa.build_factor_map("0xsyb", 5_000.0).expect("f");
     assert_eq!(num(&f0, "holders"), 3.0);
     assert_eq!(num(&f0, "holdersExSybil"), 3.0);
@@ -1203,13 +1203,13 @@ fn event_shape_and_first_price_fallback() {
     t.tx_hash = Some("0xabc".to_string());
     t.log_index = Some(7);
     t.block_number = Some(105);
-    let res = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let res = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(res.price_accepted);
     // Drawdown/earlyReturn exact binary cases.
     let mut t_down = tick("0xev", "sell", 4_000.0, 1e-5);
     t_down.block_number = Some(106);
     t_down.tx_hash = Some("0xdef".to_string());
-    fa.process_tick(&t_down, ProcessOptions::js_default());
+    fa.process_tick(&t_down, ProcessOptions::js_default()).expect("tick");
     let f = fa.build_factor_map("0xev", 5_000.0).expect("f");
     assert_eq!(num(&f, "drawdownFromHighest"), -50.0);
     assert_eq!(num(&f, "earlyReturn"), -50.0);
@@ -1225,7 +1225,7 @@ fn event_shape_and_first_price_fallback() {
     assert_eq!(ev.timestamp, 3_000.0);
     assert_eq!(ev.tx_hash.as_deref(), Some("0xabc"));
     assert_eq!(ev.log_index, Some(7));
-    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75 + 81);
+    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75 + 81 + 36);
 }
 
 #[test]
@@ -1252,9 +1252,9 @@ fn rounding_keys_use_js_to_fixed_and_wash_edges() {
     s1.sender_address = Some("0xw1".to_string());
     s1.bnb_amount = 0.02;
     s1.block_number = Some(102);
-    fa.process_tick(&b1, ProcessOptions::js_default());
-    fa.process_tick(&b2, ProcessOptions::js_default());
-    fa.process_tick(&s1, ProcessOptions::js_default());
+    fa.process_tick(&b1, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&b2, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&s1, ProcessOptions::js_default()).expect("tick");
     let f = fa.build_factor_map("0xrnd", 5_000.0).expect("f");
     assert_eq!(num(&f, "buyCountRatioPct"), 66.67);
     assert_eq!(num(&f, "washWalletCount"), 1.0);
@@ -1270,7 +1270,7 @@ fn rounding_keys_use_js_to_fixed_and_wash_edges() {
     b3.sender_address = Some("0xw1".to_string());
     b3.token_amount = 1000.0;
     b3.block_number = Some(103);
-    fa.process_tick(&b3, ProcessOptions::js_default());
+    fa.process_tick(&b3, ProcessOptions::js_default()).expect("tick");
     let f = fa.build_factor_map("0xrnd", 5_000.0).expect("f");
     // allHold=2000 (net w1=2000), freshHold=1000 -> 50%
     assert_eq!(num(&f, "freshWalletHoldPct"), 50.0);
@@ -1310,10 +1310,10 @@ fn shared_instance_isolation_and_roster_defaults() {
         );
     }
     let ta = tick("0xiso", "buy", 2_000.0, 1e-5);
-    fa_a.process_tick(&ta, ProcessOptions::js_default());
+    fa_a.process_tick(&ta, ProcessOptions::js_default()).expect("tick");
     let mut tb = tick("0xiso", "buy", 2_000.0, 2e-5);
     tb.bnb_amount = 0.05;
-    fa_b.process_tick(&tb, ProcessOptions::js_default());
+    fa_b.process_tick(&tb, ProcessOptions::js_default()).expect("tick");
     let fa_map = fa_a.build_factor_map("0xiso", 3_000.0).expect("a");
     let fb_map = fa_b.build_factor_map("0xiso", 3_000.0).expect("b");
     assert_eq!(num(&fa_map, "lifetimeBuyVolumeBnb"), 0.01);
@@ -1590,7 +1590,7 @@ fn lifetime_volume_uses_state_token_address_after_patch() {
         )
         .expect("patch"));
     let t = tick("0xold", "buy", 2_000.0, 1e-5);
-    let res = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let res = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
     let f = res.factors.expect("factors");
     assert_eq!(num(&f, "lifetimeBuyVolumeBnb"), 0.01);
     assert_eq!(num(&f, "lifetimeTradeVolumeBnb"), 0.01);
@@ -1631,11 +1631,11 @@ fn event_tick_trade_type_null_vs_missing() {
     );
     let mut t_null = tick("0xnt", "buy", 2_000.0, 1e-5);
     t_null.trade_type = Some(JsValue::Null);
-    let r = fa.process_tick(&t_null, ProcessOptions::js_default()).expect("tick");
+    let r = fa.process_tick(&t_null, ProcessOptions::js_default()).expect("tick").expect("tick");
     assert!(r.price_accepted);
     let mut t_missing = tick("0xnt", "sell", 3_000.0, 1e-5);
     t_missing.trade_type = None;
-    fa.process_tick(&t_missing, ProcessOptions::js_default());
+    fa.process_tick(&t_missing, ProcessOptions::js_default()).expect("tick");
     let evs = fa.drain_events();
     assert_eq!(evs.len(), 2);
     let j0 = evs[0].tick.to_json();
@@ -1671,7 +1671,7 @@ fn lazy_holder_tokens_undefined_until_wallet_segment() {
         Some(json!({"$jsUndefined": true}))
     );
     let t = tick("0xht", "buy", 2_000.0, 1e-5);
-    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
     let st = fa.get_token_state("0xht").expect("state");
     assert_eq!(
         encode_state_field(st, "_allHoldTokens"),
@@ -1704,7 +1704,7 @@ fn lazy_holder_tokens_initialize_independently() {
     }
     let mut t = tick("0xht2", "buy", 2_000.0, 1e-5);
     t.sender_address = Some("0xtrader".to_string());
-    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
     let cur = fa.get_token_state("0xht2").expect("state");
     assert_eq!(encode_state_field(cur, "_allHoldTokens"), Some(json!(1000)));
     assert_eq!(encode_state_field(cur, "_freshHoldTokens"), Some(json!(50)));
@@ -1726,7 +1726,7 @@ fn lazy_holder_tokens_initialize_independently() {
     }
     let mut t = tick("0xht3", "buy", 2_000.0, 1e-5);
     t.sender_address = Some("0xtrader".to_string());
-    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick").expect("tick");
     let cur = fa.get_token_state("0xht3").expect("state");
     assert_eq!(encode_state_field(cur, "_allHoldTokens"), Some(json!(1000)));
     assert_eq!(encode_state_field(cur, "_freshHoldTokens"), Some(json!(0)));

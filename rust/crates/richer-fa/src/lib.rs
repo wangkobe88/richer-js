@@ -29,6 +29,7 @@ pub mod lifecycle;
 pub mod momentum;
 pub mod price_back;
 pub mod quiet_burst;
+pub mod position;
 pub mod prefilter;
 pub mod process_tick;
 pub mod rosters;
@@ -42,6 +43,7 @@ pub mod t4b_factors;
 pub mod t4c_factors;
 pub mod t4d_factors;
 pub mod t4e_factors;
+pub mod t4f_factors;
 pub mod trend_cognition;
 pub mod trend_detector;
 pub mod types;
@@ -62,7 +64,8 @@ pub use trend_detector::TrendDetector;
 pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TimeMs, TokenInfo, TradedBlockPrice,
-    WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
+    WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
+    T4F_KEY_HASH,
 };
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).

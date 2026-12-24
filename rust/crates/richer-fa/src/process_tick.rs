@@ -76,11 +76,14 @@ impl FactorAggregator {
         &mut self,
         tick: &crate::types::FaTick,
         opts: ProcessOptions,
-    ) -> Option<ProcessResult> {
+    ) -> Result<Option<ProcessResult>, crate::types::FaError> {
         let token_address = tick.token_address.clone();
-        let ts = tick.timestamp?;
+        let ts = match tick.timestamp {
+            Some(t) => t,
+            None => return Ok(None),
+        };
         if token_address.is_empty() || !js_truthy_f64(ts) {
-            return None;
+            return Ok(None);
         }
         let emit_factors = opts.emit_factors;
         let defer_wallet = opts.defer_wallet;
@@ -102,6 +105,7 @@ impl FactorAggregator {
             events,
             ignore_launch_price_bnb,
             substantial_tick_bnb,
+            bc_ring_enabled,
             trend_detector,
             holder_trend_detector,
             ..
@@ -119,7 +123,7 @@ impl FactorAggregator {
         }
         let state = match states.get_mut(&token_address) {
             Some(s) => s,
-            None => return None,
+            None => return Ok(None),
         };
         state.tick_count += 1;
         if state.first_tick_at.is_none() {
@@ -136,6 +140,9 @@ impl FactorAggregator {
         let price_bnb = tick.price_bnb;
         let token_amount = tick.token_amount;
         let block_number = tick.block_number;
+
+        // Step 9 (T4f, JS L2491-2497): `_nbCumBnb` accumulation (before T4e/T4b steps).
+        crate::position::nb_cum_bnb_tick(state, is_buy, bnb_amount, ts);
 
         // Step 10 (T4e, JS L2500): same-block equal-BNB pair (before gap ring / chainLate).
         if bnb_amount > 0.0 {
@@ -399,14 +406,13 @@ impl FactorAggregator {
                     block_number,
                     deferred: false,
                     smart_bot_eligible: false,
+                    bc_ring_enabled: *bc_ring_enabled,
                 },
                 fp,
                 &shared_guard,
                 *ignore_launch_price_bnb,
             );
-            if res.is_err() {
-                return None;
-            }
+            res?;
         }
 
         // Step 32: price tracking (any accepted price).
@@ -423,10 +429,27 @@ impl FactorAggregator {
                 state.highest_price_bnb = price_bnb;
                 state.highest_price_at = Some(ts);
             }
+            // T4f priceAccepted write point (JS L2748-2771): per-position peak /
+            // mcap40 / highestHolders / pending peakAny (before T4c series push).
+            crate::position::accepted_position_peaks(state, price_bnb, ts);
             // T4c priceAccepted write point: 10s price series bucket (JS L2772).
             crate::t4c_factors::push_price_series_point(state, ts);
         } else if price_outlier {
             stats.prices_rejected_outlier += 1;
+        }
+
+        // Step 33 (T4f, JS L2781-2783): early slam ring note (direct path only).
+        if !defer_wallet {
+            crate::position::note_slam_event(
+                state,
+                ts,
+                block_number,
+                log_idx,
+                is_buy,
+                bnb_amount,
+                wallet_addr.as_deref(),
+                if price_accepted { Some(price_bnb) } else { None },
+            );
         }
 
         // Step 34: reliable-price block.
@@ -623,6 +646,9 @@ impl FactorAggregator {
             let post_peak_reset =
                 crate::t4c_factors::update_rel_highest_peak(state, ts, price_bnb);
 
+            // Step 34.7 (T4f, JS L3025-3027): pending fire reliable-price peak.
+            crate::position::pending_fire_peak_rel(state, price_bnb);
+
             // Step 34.8: block closing-price / rise-drop chain (T4b, JS L3029–3087).
             crate::block_window::update_block_chain(state, ts, price_bnb, block_number);
 
@@ -725,10 +751,10 @@ impl FactorAggregator {
             }
         }
 
-        Some(ProcessResult {
+        Ok(Some(ProcessResult {
             factors,
             price_accepted,
             price_outlier,
-        })
+        }))
     }
 }

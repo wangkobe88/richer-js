@@ -12,7 +12,7 @@ use crate::state::TokenState;
 use crate::trend_detector::TrendDetector;
 use crate::types::{
     FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
-    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
+    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
 };
 use crate::util::{js_or, js_or_zero, js_truthy_f64};
 
@@ -87,6 +87,9 @@ pub fn build_factor_map_inner(
             return None;
         }
     }
+    // T4f: JS `_buildFactorMap` head advances `peakProfitPct` running max on all
+    // positions before constructing `positionFactors` (line 9803–9809).
+    crate::position::advance_peak_profit_pct(state);
 
     let early_return = if first_price_bnb > 0.0 && current_price_bnb > 0.0 {
         ((current_price_bnb - first_price_bnb) / first_price_bnb) * 100.0
@@ -335,12 +338,19 @@ pub fn build_factor_map_inner(
         factors.fields.insert(k, v);
     }
 
+    // T4f 36 keys (spec §4).
+    let t4f = crate::t4f_factors::build_t4f_factors(state, now_ms);
+    for (k, v) in t4f {
+        factors.fields.insert(k, v);
+    }
+
     let base_len = T4A_KEYS.len()
         + T4B_KEYS.len()
         + T4C_KEYS.len()
         - GRADUAL_KEYS.len()
         + T4D_KEYS.len()
-        + T4E_KEYS.len();
+        + T4E_KEYS.len()
+        + T4F_KEYS.len();
     // neededKeys slow path omits 9 conditional T4c keys (holderHistory 7 +
     // holderTrendDataPoints/ExSniper) and up to 12 T4e firstBigBuy keys.
     let min_len = if needed_keys.is_some() {

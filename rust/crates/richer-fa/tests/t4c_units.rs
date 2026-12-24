@@ -151,8 +151,8 @@ fn t4c_key_list_sha_and_probe() {
     );
     let mut fa = make_fa();
     let keys = fa.get_factor_keys(T0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81);
-    assert_eq!(keys.len(), 356);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36);
+    assert_eq!(keys.len(), 392);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(T4C_KEYS.iter()) {
         assert!(keys.contains(*k), "probe missing {}", k);
     }
@@ -383,7 +383,7 @@ fn t4c_mature_state_has_all_80_keys() {
         assert!(f.get(k).is_some(), "mature map missing {}", k);
     }
     // all 80 T4c keys present; total keys = 38+82+80 = 200
-    assert_eq!(f.len(), 356);
+    assert_eq!(f.len(), 392);
 }
 
 // ───────────────────────── anchors ─────────────────────────
@@ -522,8 +522,8 @@ fn price_series_bucket_and_pullback_write_points() {
     register(&mut fa, "0xps", "fourmeme");
     // same 10s bucket overwrites; new bucket appends
     let t1 = T0 + 1000.0;
-    fa.process_tick(&tick("0xps", t1, 100, 1.0e-6, true, "0xw1"), no_emit());
-    fa.process_tick(&tick("0xps", t1 + 2000.0, 101, 1.1e-6, true, "0xw2"), no_emit());
+    fa.process_tick(&tick("0xps", t1, 100, 1.0e-6, true, "0xw1"), no_emit()).expect("tick");
+    fa.process_tick(&tick("0xps", t1 + 2000.0, 101, 1.1e-6, true, "0xw2"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xps").expect("state");
         assert_eq!(st._price_series.len(), 1);
@@ -534,7 +534,7 @@ fn price_series_bucket_and_pullback_write_points() {
         fa.process_tick(
             &tick("0xps", t1 + (i as f64) * 10000.0, 101 + i, (1.0 + i as f64 * 0.1) * 1e-6, true, &format!("0xw{}", i + 5)),
             no_emit(),
-        );
+        ).expect("tick");
     }
     {
         let st = fa.get_token_state("0xps").expect("state");
@@ -557,7 +557,7 @@ fn price_series_bucket_and_pullback_write_points() {
         fa2.process_tick(
             &tick("0xpb", T0 + (i as f64) * 1000.0, 100 + i, p * 1e-6, true, "0xw"),
             no_emit(),
-        );
+        ).expect("tick");
     }
     let st = fa2.get_token_state("0xpb").expect("state");
     assert_eq!(st._trend_pullback_n, 2);
@@ -568,7 +568,7 @@ fn price_series_bucket_and_pullback_write_points() {
     register(&mut fa3, "0xdu", "fourmeme");
     let mut dust = tick("0xdu", T0 + 1000.0, 100, 1e-6, true, "0xw");
     dust.bnb_amount = 0.0001; // < minPriceUpdateBnb 0.002
-    fa3.process_tick(&dust, no_emit());
+    fa3.process_tick(&dust, no_emit()).expect("tick");
     let st3 = fa3.get_token_state("0xdu").expect("state");
     assert_eq!(st3._price_series.len(), 1);
     assert_eq!(st3._rel_price_trend.len(), 0);
@@ -579,8 +579,8 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
     let mut fa = make_fa();
     register(&mut fa, "0xrsi", "fourmeme");
     // same second overwrite then next second closes one bucket
-    fa.process_tick(&tick("0xrsi", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit());
-    fa.process_tick(&tick("0xrsi", T0 + 1500.0, 101, 2e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit()).expect("tick");
+    fa.process_tick(&tick("0xrsi", T0 + 1500.0, 101, 2e-6, true, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         let cur = st._sec_current.expect("secCurrent");
@@ -589,13 +589,13 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
         assert!(st._sec_closes.is_empty());
     }
     // next second closes previous close (2e-6)
-    fa.process_tick(&tick("0xrsi", T0 + 2000.0, 102, 3e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 2000.0, 102, 3e-6, true, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._sec_closes, vec![2e-6]);
     }
     // backward second ignored (no bucket change; current close stays 3e-6)
-    fa.process_tick(&tick("0xrsi", T0 + 1200.0, 103, 4e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 1200.0, 103, 4e-6, true, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         let cur = st._sec_current.expect("secCurrent");
@@ -604,7 +604,7 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
         assert_eq!(st._sec_closes, vec![2e-6]);
     }
     // empty seconds skipped: jump to T0+5000 closes only one close
-    fa.process_tick(&tick("0xrsi", T0 + 5000.0, 104, 5e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 5000.0, 104, 5e-6, true, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._sec_closes, vec![2e-6, 3e-6]);
@@ -619,14 +619,14 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
         st._post_peak_small_buy_bnb08 = 2.0;
         st._post_peak_small_buy_cnt10 = 1.0;
     }
-    fa.process_tick(&tick("0xrsi", T0 + 6000.0, 105, 8e-6, false, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 6000.0, 105, 8e-6, false, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._rel_highest_price_bnb, 10e-6);
         assert_eq!(st._rel_highest_at, T0);
         assert_eq!(st._post_peak_buy_bnb, 5.0);
     }
-    fa.process_tick(&tick("0xrsi", T0 + 7000.0, 106, 12e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 7000.0, 106, 12e-6, true, "0xw"), no_emit()).expect("tick");
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._rel_highest_price_bnb, 12e-6);
@@ -639,10 +639,10 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
     // chainLate / outlier do not advance reliable chain
     let mut fa2 = make_fa();
     register(&mut fa2, "0xcl", "fourmeme");
-    fa2.process_tick(&tick("0xcl", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit());
+    fa2.process_tick(&tick("0xcl", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit()).expect("tick");
     let mut late = tick("0xcl", T0 + 2000.0, 100, 2e-6, true, "0xw");
     late.log_index = Some(1); // same block same log idx -> chainLate
-    fa2.process_tick(&late, no_emit());
+    fa2.process_tick(&late, no_emit()).expect("tick");
     let st2 = fa2.get_token_state("0xcl").expect("state");
     assert_eq!(st2._rel_price_trend.len(), 1);
     assert_eq!(st2.current_price_bnb, 1e-6);
@@ -1249,9 +1249,9 @@ fn flex_fall_leg_scenarios_and_quirk() {
     ];
     st._last_position_key = Some("default".to_string());
     let mut pos = PositionSeed::default();
-    pos.fields.insert("buyTime".to_string(), json!(T0));
-    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 500.0));
-    pos.fields.insert("buyPriceBnb".to_string(), json!(1.5e-6));
+    pos.buy_time = richer_fa::types::JsField::Value(T0);
+    pos.buy_signal_at = richer_fa::types::JsField::Value(T0 + 500.0);
+    pos.buy_price_bnb = richer_fa::types::JsField::Value(1.5e-6);
     st._positions.insert("default".to_string(), pos);
     let f = flex_fall_leg_factors(&st, T0 + 15000.0, &fp);
     assert_eq!(f.fall_leg_sec_flex, Some(13.0));
@@ -1268,8 +1268,8 @@ fn flex_fall_leg_scenarios_and_quirk() {
     ];
     st2._last_position_key = Some("default".to_string());
     let mut pos2 = PositionSeed::default();
-    pos2.fields.insert("buySignalAt".to_string(), json!(T0 + 9500.0));
-    pos2.fields.insert("buyPriceBnb".to_string(), json!(1.6e-6));
+    pos2.buy_signal_at = richer_fa::types::JsField::Value(T0 + 9500.0);
+    pos2.buy_price_bnb = richer_fa::types::JsField::Value(1.6e-6);
     st2._positions.insert("default".to_string(), pos2);
     let f2 = flex_fall_leg_factors(&st2, T0 + 15000.0, &fp);
     assert_eq!(f2.fall_leg_sec_flex, Some(14.0));
@@ -1299,8 +1299,8 @@ fn flex_fall_leg_scenarios_and_quirk() {
     ];
     st4._last_position_key = Some("default".to_string());
     let mut pos4 = PositionSeed::default();
-    pos4.fields.insert("buySignalAt".to_string(), json!(T0 + 500.0));
-    pos4.fields.insert("buyPriceBnb".to_string(), json!(1.8e-6));
+    pos4.buy_signal_at = richer_fa::types::JsField::Value(T0 + 500.0);
+    pos4.buy_price_bnb = richer_fa::types::JsField::Value(1.8e-6);
     st4._positions.insert("default".to_string(), pos4);
     let f4 = flex_fall_leg_factors(&st4, T0 + 13000.0, &fp2);
     assert_eq!(f4.fall_leg_sec_flex, Some(12.0));
@@ -1317,9 +1317,9 @@ fn after_entry_cases() {
         rel_point(T0 + 5000.0, 108.0, Some(3)),
     ];
     let mut pos = PositionSeed::default();
-    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 5000.0));
-    pos.fields.insert("buyTime".to_string(), json!(T0 + 5000.0));
-    pos.fields.insert("buyPriceBnb".to_string(), json!(110.0));
+    pos.buy_signal_at = richer_fa::types::JsField::Value(T0 + 5000.0);
+    pos.buy_time = richer_fa::types::JsField::Value(T0 + 5000.0);
+    pos.buy_price_bnb = richer_fa::types::JsField::Value(110.0);
     st._last_position_key = Some("default".to_string());
     st._positions.insert("default".to_string(), pos);
     let m = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
@@ -1329,8 +1329,8 @@ fn after_entry_cases() {
     assert_eq!(num_i(&m, "fallLegDepthPctAfterEntry"), 1.67);
     // N2: buySignalAt missing -> fallback buyTime
     let mut pos2 = PositionSeed::default();
-    pos2.fields.insert("buyTime".to_string(), json!(T0 + 5000.0));
-    pos2.fields.insert("buyPriceBnb".to_string(), json!(110.0));
+    pos2.buy_time = richer_fa::types::JsField::Value(T0 + 5000.0);
+    pos2.buy_price_bnb = richer_fa::types::JsField::Value(110.0);
     st._positions.insert("default".to_string(), pos2);
     let m2 = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert_eq!(num_i(&m2, "fallLegSecAfterEntry"), 2.0);
@@ -1342,8 +1342,8 @@ fn after_entry_cases() {
     // buyPrice 0 -> SecAfterEntry still computed, DepthAfterEntry null
     st._last_position_key = Some("default".to_string());
     let mut pos3 = PositionSeed::default();
-    pos3.fields.insert("buySignalAt".to_string(), json!(T0 + 5000.0));
-    pos3.fields.insert("buyPriceBnb".to_string(), json!(0.0));
+    pos3.buy_signal_at = richer_fa::types::JsField::Value(T0 + 5000.0);
+    pos3.buy_price_bnb = richer_fa::types::JsField::Value(0.0);
     st._positions.insert("default".to_string(), pos3);
     let m3 = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert_eq!(num_i(&m3, "fallLegSecAfterEntry"), 2.0);
@@ -1742,7 +1742,7 @@ fn defer_wallet_two_stage_matches_direct_state() {
         tick("0xdf", T0 + 5000.0, 103, 1.25e-6, true, "0xd"),
     ];
     for t in &ticks {
-        direct.process_tick(t, no_emit());
+        direct.process_tick(t, no_emit()).expect("tick");
     }
     for t in &ticks {
         deferred.process_tick(
@@ -1751,7 +1751,7 @@ fn defer_wallet_two_stage_matches_direct_state() {
                 emit_factors: false,
                 defer_wallet: true,
             },
-        );
+        ).expect("tick");
     }
     // apply wallet ticks in reverse order (2nd stage)
     for t in ticks.iter().rev() {

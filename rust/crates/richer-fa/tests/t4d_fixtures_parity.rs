@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -1345,7 +1345,7 @@ impl Harness {
                     None => return Err(HarnessError::error("[harness] processTick.tick 缺失")),
                 };
                 let opts = ProcessOptions::from_json(op.get("opts"));
-                match rec.fa.process_tick(&tick, opts) {
+                match rec.fa.process_tick(&tick, opts).map_err(HarnessError::from_fa)? {
                     None => Ok(Value::Null),
                     Some(res) => {
                         let mut m = Map::new();
@@ -1462,9 +1462,15 @@ impl Harness {
                             .keys()
                             .filter(|k| T4E_KEYS.contains(&k.as_str()))
                             .count();
+                        let t4f_present = map
+                            .keys()
+                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .count();
                         m.insert(
                             "count".to_string(),
-                            Value::Number((map.len() - t4e_present + overhead).into()),
+                            Value::Number(
+                                (map.len() - t4e_present - t4f_present + overhead).into(),
+                            ),
                         );
                         Ok(Value::Object(m))
                     }

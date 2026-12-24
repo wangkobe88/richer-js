@@ -705,7 +705,7 @@ impl Harness {
                     None => return Err(HarnessError::error("[harness] processTick.tick 缺失")),
                 };
                 let opts = ProcessOptions::from_json(op.get("opts"));
-                match rec.fa.process_tick(&tick, opts) {
+                match rec.fa.process_tick(&tick, opts).map_err(HarnessError::from_fa)? {
                     None => Ok(Value::Null),
                     Some(res) => {
                         let mut m = Map::new();

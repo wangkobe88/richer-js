@@ -1,12 +1,9 @@
 //! T4e round-trip / same-block equal-BNB pair write points (spec §6.1/§6.2).
 
-use indexmap::IndexMap;
 use richer_core::jsnum::{self, to_precision, JsValue};
-use serde_json::{Map, Value};
 
 use crate::state::TokenState;
-use crate::types::{PositionSeed, RtAmountBucket, RtContrib, RtSell, SbEqSell};
-use crate::util::{decode_map_entries, value_strict_number_opt};
+use crate::types::{RtAmountBucket, RtContrib, RtSell, SbEqSell};
 
 pub const RT_WALLET_MATCH_REL_TOL: f64 = 1e-9;
 pub const RT_AMOUNT_KEY_PRECISION: i32 = 10;
@@ -96,111 +93,6 @@ pub fn rt_book_contribution(bk: &RtAmountBucket) -> RtContrib {
         }
     }
     RtContrib { same, cross, exact }
-}
-
-fn get_wave_groups(pos: &PositionSeed) -> Option<IndexMap<String, i64>> {
-    let v = pos.fields.get("_pwRtWaveGroups")?;
-    if !crate::util::value_truthy(v) {
-        return None;
-    }
-    let mut out = IndexMap::new();
-    if let Some(entries) = decode_map_entries(v) {
-        for (k, val) in entries {
-            let key = match k {
-                Value::String(s) => s,
-                other => jsnum::to_string_value(&jsnum::decode_value(&other)),
-            };
-            let n = value_strict_number_opt(Some(&val)).unwrap_or(0.0) as i64;
-            out.insert(key, n);
-        }
-    }
-    Some(out)
-}
-
-fn encode_wave_groups(groups: &IndexMap<String, i64>) -> Value {
-    let mut m = Map::new();
-    m.insert(
-        "$jsMap".to_string(),
-        Value::Array(
-            groups
-                .iter()
-                .map(|(k, v)| {
-                    Value::Array(vec![
-                        Value::String(k.clone()),
-                        jsnum::encode_number(*v as f64),
-                    ])
-                })
-                .collect(),
-        ),
-    );
-    Value::Object(m)
-}
-
-/// T4f `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` reference.
-/// Mutates only `_pwRtWaveGroups` / `_pwRtWaveMax` on each position; preserves all
-/// other patched fields (including the inert sentinel 4 keys) verbatim.
-pub fn note_post_fill_rt_wave(
-    state: &mut TokenState,
-    tick: &crate::types::FaTick,
-    wallet_addr: &str,
-    own_ord: f64,
-    ord: f64,
-    same: i64,
-) {
-    if !(same > 0) || state._positions.is_empty() {
-        return;
-    }
-    if !(own_ord >= 1e7 && ord >= 1e7) {
-        return;
-    }
-    let ev_ts = match tick.vt.filter(|x| x.is_finite()) {
-        Some(v) => Some(v),
-        None => tick.timestamp.filter(|x| x.is_finite()),
-    };
-    let ev_ts = match ev_ts {
-        Some(v) => v,
-        None => return,
-    };
-    let wk = format!(
-        "{}|{}",
-        jsnum::number_to_string(jsnum::floor(own_ord / 1e7)),
-        jsnum::number_to_string(jsnum::floor(ord / 1e7))
-    );
-    let _ = wallet_addr;
-    for pos in state._positions.values_mut() {
-        let mut groups = match get_wave_groups(pos) {
-            Some(g) => g,
-            None => continue,
-        };
-        let buy_time = match pos.buy_time {
-            Some(v) => v,
-            None => continue,
-        };
-        let elapsed = ev_ts - buy_time;
-        if !(elapsed >= 0.0 && elapsed <= POST_FILL_RT_WAVE_WINDOW_MS) {
-            continue;
-        }
-        let wc = groups.get(&wk).copied().unwrap_or(0) + 1;
-        groups.insert(wk.clone(), wc);
-        let prev_max = match pos.fields.get("_pwRtWaveMax") {
-            Some(v) => {
-                let x = value_strict_number_opt(Some(v)).unwrap_or(0.0);
-                if x != 0.0 && !x.is_nan() {
-                    x as i64
-                } else {
-                    0
-                }
-            }
-            None => 0,
-        };
-        let new_max = if wc > prev_max { wc } else { prev_max };
-        pos.fields
-            .insert("_pwRtWaveGroups".to_string(), encode_wave_groups(&groups));
-        pos.fields.insert(
-            "_pwRtWaveMax".to_string(),
-            jsnum::encode_number(new_max as f64),
-        );
-    }
 }
 
 /// JS `_roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick)`.
@@ -354,7 +246,7 @@ pub fn round_trip_note_tick(
         if same > 0 && !state._positions.is_empty() {
             if let Some(own_ord) = own_ord_wave {
                 if own_ord >= 1e7 && ord >= 1e7 {
-                    note_post_fill_rt_wave(state, tick, wallet_addr, own_ord, ord, same);
+                    crate::position::note_post_fill_rt_wave(state, tick, wallet_addr, own_ord, ord, same);
                 }
             }
         }

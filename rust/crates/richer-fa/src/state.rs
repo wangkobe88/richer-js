@@ -12,12 +12,13 @@ use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::types::{
-    Bar5mCurrent, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent, BuyBlockEntry,
-    DumpBest, EntrySmallSellBlock, FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent,
-    HolderHistoryBlockRec, HolderHistorySnap, HolderSeriesPoint, InflowEntity, LaunchFirstBuy,
-    LaunchFrozen, MachineFlowEv, PendingBundleBlock, PositionSeed, PrevBlockStat, PriceSeriesPoint,
-    QuietExitSnap, RtAmountBucket, SbEqSell, SecCurrent, SellBlockEntry, SellEvent, SlowDevBuyEv,
-    SmartPosPeak, TimeMs, TradedBlockPrice, WalletDumpRec, WalletEvent, WashDir,
+    Bar5mCurrent, BcRingEntry, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent,
+    BurstArmState, BuyBlockEntry, DumpBest, EntryPremise, EntrySmallSellBlock, FirstBigBuyer,
+    FlapFitTick, FollowAnchor, HolderEvent, HolderHistoryBlockRec, HolderHistorySnap,
+    HolderSeriesPoint, InflowEntity, LaunchFirstBuy, LaunchFrozen, MachineFlowEv,
+    PendingBundleBlock, PendingBuyFire, PositionState, PrevBlockStat, PriceSeriesPoint,
+    QuietExitSnap, RtAmountBucket, SbEqSell, SecCurrent, SellBlockEntry, SellEvent, SlamEvent,
+    SlowDevBuyEv, SmartPosPeak, TimeMs, TradedBlockPrice, WalletDumpRec, WalletEvent, WashDir,
 };
 use crate::util::{value_to_number, value_to_opt_f64};
 
@@ -37,6 +38,9 @@ macro_rules! define_token_state {
             pub created_at_ms: TimeMs,
             // Non-serialized bookkeeping for T4a / future slices
             pub(crate) traded_chain_attached: bool,
+            /// True when `createdAtMs` was patched to JS `null` (Number.isFinite
+            /// must be false; arithmetic sees +0 via `created_at_ms`).
+            pub created_at_ms_null: bool,
             $( pub $field: $ty, )*
         }
 
@@ -46,6 +50,7 @@ macro_rules! define_token_state {
                     token_address,
                     created_at_ms,
                     traded_chain_attached: false,
+                    created_at_ms_null: false,
                     $( $field: $default, )*
                 }
             }
@@ -91,7 +96,7 @@ define_token_state! {
     _bundle_blocks: Option<IndexMap<i64, BundleBlockEntry>> = None,
     _bundle_max_buy_block: Option<i64> = None,
     _entry_bundle_pair_min_gap_sec: Option<f64> = None,
-    _bundle_cluster_ts: Option<Vec<TimeMs>> = None,
+    _bundle_cluster_ts: Option<Value> = None,
     last_substantial_tick_at: Option<TimeMs> = None,
     tick_count: i64 = 0,
 
@@ -244,15 +249,15 @@ define_token_state! {
     _launch_block_sell_wallets: IndexMap<i64, IndexSet<String>> = IndexMap::new(),
     _launch_block_buys: IndexMap<i64, IndexMap<String, f64>> = IndexMap::new(),
 
-    _positions: IndexMap<String, PositionSeed> = IndexMap::new(),
+    _positions: IndexMap<String, PositionState> = IndexMap::new(),
     _last_position_key: Option<String> = None,
     _first_block_buyer_bnb: IndexMap<String, f64> = IndexMap::new(),
-    _slam_ring: Option<Value> = None,
-    _pending_buy_fire: Option<Value> = None,
+    _slam_ring: Option<Vec<SlamEvent>> = None,
+    _pending_buy_fire: Option<PendingBuyFire> = None,
     _bought_by_point_type: Option<String> = None,
     _entry_act_total_bnb30s: Option<f64> = None,
     _entry_weak_zhuang_shape: Option<i64> = None,
-    _entry_premise: Option<Value> = None,
+    _entry_premise: Option<EntryPremise> = None,
     _last_exit_kind: Option<String> = None,
     _last_exit_at: Option<TimeMs> = None,
     _rebought: Option<i64> = None,
@@ -264,8 +269,10 @@ define_token_state! {
     _recent_cum_bnb: Option<Option<f64>> = None,
     _recent_cum_start_ts: Option<Option<TimeMs>> = None,
     _rt_arrival_seq: Option<Option<i64>> = None,
-    _bc_ring: Option<Value> = None,
-    _bc_arm: Option<Value> = None,
+    // _bcRing: None = undefined (initial), Some(None) = null (patch), Some(Some(vec)) = array.
+    _bc_ring: Option<Option<Vec<BcRingEntry>>> = None,
+    // _bcArm: None = undefined (initial), Some(None) = null, Some(Some(v)) = object.
+    _bc_arm: Option<Option<BurstArmState>> = None,
 
     _first_buy_at: Option<TimeMs> = None,
     _first_block_buy_bnb: f64 = 0.0,

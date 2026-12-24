@@ -34,6 +34,7 @@ pub(crate) struct WalletVars {
     pub block_number: Option<i64>,
     pub deferred: bool,
     pub smart_bot_eligible: bool,
+    pub bc_ring_enabled: bool,
 }
 
 pub(crate) fn even_bucket_key(bnb_amount: f64) -> String {
@@ -93,6 +94,15 @@ pub(crate) fn apply_wallet_aggregation(
             );
         }
     }
+
+    // Slot 4 (T4f, JS L3696-3699): `_firstBlockBuyerBnb` accumulation (raw wallet).
+    crate::position::wallet_first_block_buyer_bnb(
+        state,
+        vars.is_buy,
+        vars.bnb_amount,
+        vars.block_number,
+        wallet_addr.as_deref(),
+    );
 
     // Step 5 (T4e, JS L3705–3712): `_sellBlockMap` (no walletAddr gate on map/amount).
     if !vars.is_buy && vars.bnb_amount > 0.0 {
@@ -179,6 +189,16 @@ pub(crate) fn apply_wallet_aggregation(
         }
     }
 
+    // Slot 11 (T4f, JS L3777-3781): `_bcRing` push (enabled only).
+    crate::position::wallet_bc_ring_push(
+        state,
+        vars.bc_ring_enabled,
+        ts,
+        vars.is_buy,
+        wallet_addr.as_deref(),
+        vars.bnb_amount,
+    );
+
     // Step 12 (T4e, JS L3786): equal-bundle window.
     crate::block_tables::track_equal_bundle_buy(
         state,
@@ -208,6 +228,15 @@ pub(crate) fn apply_wallet_aggregation(
                 vars.token_amount,
                 vars.block_number,
                 tick,
+            );
+
+            // Slot 13 (T4f, JS L3798-3815): first-block buyer exit latch
+            // (strictly after T4e `_roundTripNoteTick`).
+            crate::position::wallet_fb_exit_check(
+                state,
+                w,
+                vars.is_buy,
+                tick.timestamp,
             );
 
             // 13d: allHold / freshHold increments.
@@ -727,6 +756,7 @@ impl crate::FactorAggregator {
             logger: _,
             events,
             ignore_launch_price_bnb,
+            bc_ring_enabled,
             trend_detector,
             holder_trend_detector,
             ..
@@ -760,6 +790,7 @@ impl crate::FactorAggregator {
                 block_number,
                 deferred: true,
                 smart_bot_eligible,
+                bc_ring_enabled: *bc_ring_enabled,
             },
             fp,
             &shared_guard,
@@ -771,6 +802,26 @@ impl crate::FactorAggregator {
             }
             other => other,
         })?;
+
+        // T4f (JS L4414-4416): defer-path early slam note after wallet aggregation.
+        {
+            let slam_wallet = tick_wallet_addr(tick);
+            let price_acc = if matches!(tick.price_accepted, Some(true)) && price_bnb > 0.0 {
+                Some(price_bnb)
+            } else {
+                None
+            };
+            crate::position::note_slam_event(
+                state,
+                tick.timestamp.unwrap_or(f64::NAN),
+                block_number,
+                tick.log_index,
+                is_buy,
+                bnb_amount,
+                slam_wallet.as_deref(),
+                price_acc,
+            );
+        }
 
         let mut factors = None;
         if opts.emit_factors {

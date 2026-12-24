@@ -7,13 +7,14 @@ use serde_json::{Map, Value};
 
 use crate::state::TokenState;
 use crate::types::{
-    Bar5mCurrent, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent, BuyBlockEntry,
-    DumpBest, DumpSell, EntrySmallSellBlock, FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent,
-    HolderHistoryBlockRec, HolderHistorySnap, HolderSeriesPoint, InflowEntity, LaunchFirstBuy,
-    LaunchFrozen, MachineFlowEv, PendingBundleBlock, PositionSeed, PrevBlockStat, PriceSeriesPoint,
-    QuietExitSnap, RtAmountBucket, RtContrib, RtSell, SbEqSell, SecCurrent, SellBlockEntry,
-    SellEvent, SlowDevBuyEv, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs, TradedBlockPrice,
-    WalletDumpRec, WalletEvent, WashDir,
+    Bar5mCurrent, BcRingEntry, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent,
+    BurstArmState, BuyBlockEntry, DumpBest, DumpSell, EntryPremise, EntrySmallSellBlock,
+    FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent, HolderHistoryBlockRec,
+    HolderHistorySnap, HolderSeriesPoint, InflowEntity, JsField, LaunchFirstBuy, LaunchFrozen,
+    MachineFlowEv, PendingBundleBlock, PendingBuyFire, PositionState, PrevBlockStat,
+    PriceSeriesPoint, QuietExitSnap, RtAmountBucket, RtContrib, RtSell, SbEqSell, SecCurrent,
+    SellBlockEntry, SellEvent, SlamEvent, SlowDevBuyEv, SmartPosEv, SmartPosPeak, SmartPosState,
+    TimeMs, TradedBlockPrice, WalletDumpRec, WalletEvent, WashDir,
 };
 use crate::util::{
     decode_map_entries, decode_string_set, value_is_js_undefined, value_is_nullish, value_truthy,
@@ -270,6 +271,17 @@ pub const EXTRA_STATE_FIELDS: &[&str] = &[
     "_launchBlockSellWallets",
     "_launchBlockBuys",
     "_firstBlockBuyerBnb",
+    // T4f H group (spec §9.2.2)
+    "_slamRing",
+    "_pendingBuyFire",
+    "_boughtByPointType",
+    "_entryActTotalBnb30s",
+    "_entryWeakZhuangShape",
+    "_entryPremise",
+    "_lastExitKind",
+    "_lastExitAt",
+    "_rebought",
+    "_lastExitWeakZhuang",
 ];
 
 pub fn is_allowed_state_field(field: &str) -> bool {
@@ -435,19 +447,275 @@ fn f64_string_map_json(map: &IndexMap<String, TimeMs>) -> Value {
     Value::Object(m)
 }
 
-fn positions_json(map: &IndexMap<String, PositionSeed>) -> Value {
+fn positions_json(map: &IndexMap<String, PositionState>) -> Value {
     let mut m = Map::new();
     m.insert(
         "$jsMap".to_string(),
         Value::Array(
             map.iter()
                 .map(|(k, v)| {
-                    Value::Array(vec![Value::String(k.clone()), v.to_encoded()])
+                    Value::Array(vec![Value::String(k.clone()), encode_position(v)])
                 })
                 .collect(),
         ),
     );
     Value::Object(m)
+}
+
+fn jf_f64_to_json(v: &JsField<f64>) -> Option<Value> {
+    match v {
+        JsField::Missing => None,
+        JsField::Undefined => Some(js_undefined_json()),
+        JsField::Null => Some(Value::Null),
+        JsField::Value(x) => Some(encode_number(*x)),
+    }
+}
+
+fn jf_i64_to_json(v: &JsField<i64>) -> Option<Value> {
+    match v {
+        JsField::Missing => None,
+        JsField::Undefined => Some(js_undefined_json()),
+        JsField::Null => Some(Value::Null),
+        JsField::Value(x) => Some(encode_number(*x as f64)),
+    }
+}
+
+fn jf_string_to_json(v: &JsField<String>) -> Option<Value> {
+    match v {
+        JsField::Missing => None,
+        JsField::Undefined => Some(js_undefined_json()),
+        JsField::Null => Some(Value::Null),
+        JsField::Value(s) => Some(Value::String(s.clone())),
+    }
+}
+
+fn jf_set_to_json(v: &JsField<IndexSet<String>>) -> Option<Value> {
+    match v {
+        JsField::Missing => None,
+        JsField::Undefined => Some(js_undefined_json()),
+        JsField::Null => Some(Value::Null),
+        JsField::Value(s) => Some(set_json(s)),
+    }
+}
+
+fn jf_wave_groups_to_json(v: &JsField<IndexMap<String, i64>>) -> Option<Value> {
+    match v {
+        JsField::Missing => None,
+        JsField::Undefined => Some(js_undefined_json()),
+        JsField::Null => Some(Value::Null),
+        JsField::Value(map) => {
+            let mut m = Map::new();
+            m.insert(
+                "$jsMap".to_string(),
+                Value::Array(
+                    map.iter()
+                        .map(|(k, n)| {
+                            Value::Array(vec![
+                                Value::String(k.clone()),
+                                encode_number(*n as f64),
+                            ])
+                        })
+                        .collect(),
+                ),
+            );
+            Some(Value::Object(m))
+        }
+    }
+}
+
+/// Encode a `PositionState` to its JS camelCase object, emitting only
+/// non-Missing keys (partial `patchTokenState` seeds stay untouched).
+pub fn encode_position(pos: &PositionState) -> Value {
+    let mut out = Map::new();
+    let mut put = |name: &str, v: Option<Value>| {
+        if let Some(val) = v {
+            out.insert(name.to_string(), val);
+        }
+    };
+    put("buyPriceBnb", jf_f64_to_json(&pos.buy_price_bnb));
+    put("buyPriceUsd", jf_f64_to_json(&pos.buy_price_usd));
+    put("buyTime", jf_f64_to_json(&pos.buy_time));
+    put("buySignalAt", jf_f64_to_json(&pos.buy_signal_at));
+    put(
+        "buyExecutedPriceBnb",
+        jf_f64_to_json(&pos.buy_executed_price_bnb),
+    );
+    put(
+        "entryMarketCapBnb",
+        jf_f64_to_json(&pos.entry_market_cap_bnb),
+    );
+    put(
+        "entryFamousNearLaunchBuys",
+        jf_f64_to_json(&pos.entry_famous_near_launch_buys),
+    );
+    put(
+        "entryFamousNearLaunchBuyBnb",
+        jf_f64_to_json(&pos.entry_famous_near_launch_buy_bnb),
+    );
+    put(
+        "entryFamousLaunchZoneBuyBnb",
+        jf_f64_to_json(&pos.entry_famous_launch_zone_buy_bnb),
+    );
+    put(
+        "entryFamousLaunchZoneSellBnb",
+        jf_f64_to_json(&pos.entry_famous_launch_zone_sell_bnb),
+    );
+    put(
+        "entryMaxEqualBundleWallets",
+        jf_f64_to_json(&pos.entry_max_equal_bundle_wallets),
+    );
+    put(
+        "highestPriceSinceBuyBnb",
+        jf_f64_to_json(&pos.highest_price_since_buy_bnb),
+    );
+    put(
+        "highestPriceSinceBuyAt",
+        jf_f64_to_json(&pos.highest_price_since_buy_at),
+    );
+    put(
+        "mcap40TokenAgeSec",
+        jf_f64_to_json(&pos.mcap40_token_age_sec),
+    );
+    put(
+        "highestHoldersSinceBuy",
+        jf_f64_to_json(&pos.highest_holders_since_buy),
+    );
+    put(
+        "highestHoldersSinceBuyAt",
+        jf_f64_to_json(&pos.highest_holders_since_buy_at),
+    );
+    put("peakProfitPct", jf_f64_to_json(&pos.peak_profit_pct));
+    put("_fbExitWatch", jf_set_to_json(&pos._fb_exit_watch));
+    put("_fbExitAt", jf_f64_to_json(&pos._fb_exit_at));
+    put("_fbExitWallet", jf_string_to_json(&pos._fb_exit_wallet));
+    put("_nbAnchorMs", jf_f64_to_json(&pos._nb_anchor_ms));
+    put("_nbCumBnb", jf_f64_to_json(&pos._nb_cum_bnb));
+    put(
+        "_pwPairCountAtFill",
+        jf_f64_to_json(&pos._pw_pair_count_at_fill),
+    );
+    put(
+        "_pwRtWaveGroups",
+        jf_wave_groups_to_json(&pos._pw_rt_wave_groups),
+    );
+    put("_pwRtWaveMax", jf_i64_to_json(&pos._pw_rt_wave_max));
+    Value::Object(out)
+}
+
+fn decode_jf_f64(v: &Value) -> JsField<f64> {
+    if value_is_js_undefined(v) {
+        JsField::Undefined
+    } else if matches!(v, Value::Null) {
+        JsField::Null
+    } else {
+        JsField::Value(decode_f64(v))
+    }
+}
+
+fn decode_position(v: &Value) -> Option<PositionState> {
+    let obj = match v {
+        Value::Object(m) => m,
+        _ => return None,
+    };
+    let mut pos = PositionState::default();
+    for (k, raw) in obj {
+        match k.as_str() {
+            "buyPriceBnb" => pos.buy_price_bnb = decode_jf_f64(raw),
+            "buyPriceUsd" => pos.buy_price_usd = decode_jf_f64(raw),
+            "buyTime" => pos.buy_time = decode_jf_f64(raw),
+            "buySignalAt" => pos.buy_signal_at = decode_jf_f64(raw),
+            "buyExecutedPriceBnb" => pos.buy_executed_price_bnb = decode_jf_f64(raw),
+            "entryMarketCapBnb" => pos.entry_market_cap_bnb = decode_jf_f64(raw),
+            "entryFamousNearLaunchBuys" => {
+                pos.entry_famous_near_launch_buys = decode_jf_f64(raw)
+            }
+            "entryFamousNearLaunchBuyBnb" => {
+                pos.entry_famous_near_launch_buy_bnb = decode_jf_f64(raw)
+            }
+            "entryFamousLaunchZoneBuyBnb" => {
+                pos.entry_famous_launch_zone_buy_bnb = decode_jf_f64(raw)
+            }
+            "entryFamousLaunchZoneSellBnb" => {
+                pos.entry_famous_launch_zone_sell_bnb = decode_jf_f64(raw)
+            }
+            "entryMaxEqualBundleWallets" => {
+                pos.entry_max_equal_bundle_wallets = decode_jf_f64(raw)
+            }
+            "highestPriceSinceBuyBnb" => {
+                pos.highest_price_since_buy_bnb = decode_jf_f64(raw)
+            }
+            "highestPriceSinceBuyAt" => {
+                pos.highest_price_since_buy_at = decode_jf_f64(raw)
+            }
+            "mcap40TokenAgeSec" => pos.mcap40_token_age_sec = decode_jf_f64(raw),
+            "highestHoldersSinceBuy" => {
+                pos.highest_holders_since_buy = decode_jf_f64(raw)
+            }
+            "highestHoldersSinceBuyAt" => {
+                pos.highest_holders_since_buy_at = decode_jf_f64(raw)
+            }
+            "peakProfitPct" => pos.peak_profit_pct = decode_jf_f64(raw),
+            "_fbExitWatch" => {
+                pos._fb_exit_watch = if value_is_js_undefined(raw) {
+                    JsField::Undefined
+                } else if matches!(raw, Value::Null) {
+                    JsField::Null
+                } else {
+                    let set = decode_string_set(raw)?;
+                    JsField::Value(set.into_iter().collect())
+                }
+            }
+            "_fbExitAt" => pos._fb_exit_at = decode_jf_f64(raw),
+            "_fbExitWallet" => {
+                pos._fb_exit_wallet = if value_is_js_undefined(raw) {
+                    JsField::Undefined
+                } else if matches!(raw, Value::Null) {
+                    JsField::Null
+                } else {
+                    JsField::Value(match raw {
+                        Value::String(s) => s.clone(),
+                        other => {
+                            jsnum::to_string_value(&decode_value(other))
+                        }
+                    })
+                }
+            }
+            "_nbAnchorMs" => pos._nb_anchor_ms = decode_jf_f64(raw),
+            "_nbCumBnb" => pos._nb_cum_bnb = decode_jf_f64(raw),
+            "_pwPairCountAtFill" => pos._pw_pair_count_at_fill = decode_jf_f64(raw),
+            "_pwRtWaveGroups" => {
+                pos._pw_rt_wave_groups = if value_is_js_undefined(raw) {
+                    JsField::Undefined
+                } else if matches!(raw, Value::Null) {
+                    JsField::Null
+                } else {
+                    let entries = decode_map_entries(raw)?;
+                    let mut map = IndexMap::new();
+                    for (mk, mv) in entries {
+                        let key = match mk {
+                            Value::String(s) => s,
+                            other => jsnum::to_string_value(&decode_value(&other)),
+                        };
+                        let x = decode_f64(&mv);
+                        let n = if x.is_finite() { x as i64 } else { 0 };
+                        map.insert(key, n);
+                    }
+                    JsField::Value(map)
+                }
+            }
+            "_pwRtWaveMax" => {
+                pos._pw_rt_wave_max = if value_is_js_undefined(raw) {
+                    JsField::Undefined
+                } else if matches!(raw, Value::Null) {
+                    JsField::Null
+                } else {
+                    JsField::Value(decode_i64(raw))
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(pos)
 }
 
 fn price_series_json(arr: &[PriceSeriesPoint]) -> Value {
@@ -629,7 +897,7 @@ fn decode_blk_flow(v: &Value) -> Option<IndexMap<i64, BlockFlow>> {
     Some(out)
 }
 
-fn decode_positions(v: &Value) -> Option<IndexMap<String, PositionSeed>> {
+fn decode_positions(v: &Value) -> Option<IndexMap<String, PositionState>> {
     let entries = decode_map_entries(v)?;
     let mut out = IndexMap::new();
     for (k, val) in entries {
@@ -637,7 +905,7 @@ fn decode_positions(v: &Value) -> Option<IndexMap<String, PositionSeed>> {
             Value::String(s) => s,
             other => jsnum::to_string_value(&decode_value(&other)),
         };
-        out.insert(key, PositionSeed::from_encoded(&val));
+        out.insert(key, decode_position(&val)?);
     }
     Some(out)
 }
@@ -1436,7 +1704,13 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
     let v = match field {
         "tokenAddress" => Value::String(state.token_address.clone()),
         "registered" => Value::Bool(state.registered),
-        "createdAtMs" => encode_number(state.created_at_ms),
+        "createdAtMs" => {
+            if state.created_at_ms_null {
+                Value::Null
+            } else {
+                encode_number(state.created_at_ms)
+            }
+        }
         "totalSupply" => encode_number(state.total_supply),
         "name" => opt_str_json(&state.name),
         "symbol" => opt_str_json(&state.symbol),
@@ -1520,12 +1794,14 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
             Some(Some(x)) => Value::Number(x.into()),
         },
         "_bcRing" => match &state._bc_ring {
-            Some(v) => v.clone(),
             None => js_undefined_json(),
+            Some(None) => Value::Null,
+            Some(Some(ring)) => Value::Array(ring.iter().map(|e| e.to_json()).collect()),
         },
         "_bcArm" => match &state._bc_arm {
-            Some(v) => v.clone(),
             None => js_undefined_json(),
+            Some(None) => Value::Null,
+            Some(Some(arm)) => arm.to_json(),
         },
         "_lastChainBlock" => opt_i64_json(state._last_chain_block),
         "_lastChainLogIdx" => opt_i64_json(state._last_chain_log_idx),
@@ -1743,7 +2019,7 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_entryBundlePairMinGapSec" => opt_f64_json(state._entry_bundle_pair_min_gap_sec),
         "_bundleClusterTs" => match &state._bundle_cluster_ts {
             None => Value::Null,
-            Some(arr) => Value::Array(arr.iter().map(|v| encode_number(*v)).collect()),
+            Some(v) => v.clone(),
         },
         "_pendingBundleBlock" => pending_bundle_block_json(&state._pending_bundle_block),
         "_maxEqualBundleWallets" => Value::Number(state._max_equal_bundle_wallets.into()),
@@ -1757,6 +2033,26 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_launchBlockSellWallets" => map_i64_set_json(&state._launch_block_sell_wallets),
         "_launchBlockBuys" => launch_block_buys_json(&state._launch_block_buys),
         "_firstBlockBuyerBnb" => map_f64_json(&state._first_block_buyer_bnb),
+        // ── T4f H group ──
+        "_slamRing" => match &state._slam_ring {
+            None => Value::Null,
+            Some(ring) => Value::Array(ring.iter().map(|e| e.to_json()).collect()),
+        },
+        "_pendingBuyFire" => match &state._pending_buy_fire {
+            None => Value::Null,
+            Some(p) => p.to_json(),
+        },
+        "_boughtByPointType" => opt_str_json(&state._bought_by_point_type),
+        "_entryActTotalBnb30s" => opt_f64_json(state._entry_act_total_bnb30s),
+        "_entryWeakZhuangShape" => opt_i64_json(state._entry_weak_zhuang_shape),
+        "_entryPremise" => match &state._entry_premise {
+            None => Value::Null,
+            Some(p) => p.to_json(),
+        },
+        "_lastExitKind" => opt_str_json(&state._last_exit_kind),
+        "_lastExitAt" => opt_time_json(state._last_exit_at),
+        "_rebought" => opt_i64_json(state._rebought),
+        "_lastExitWeakZhuang" => opt_i64_json(state._last_exit_weak_zhuang),
         _ => return None,
     };
     Some(v)
@@ -2832,6 +3128,229 @@ fn decode_launch_frozen(v: &Value) -> Option<Option<LaunchFrozen>> {
 
 
 /// Apply a fixture `patchTokenState` field value (JS `state[k] = v`).
+fn decode_bc_ring(v: &Value) -> Option<Vec<BcRingEntry>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = match item {
+            Value::Object(m) => m,
+            _ => return None,
+        };
+        let num = |key: &str| -> JsField<f64> {
+            match obj.get(key) {
+                None => JsField::Missing,
+                Some(x) if value_is_js_undefined(x) => JsField::Undefined,
+                Some(Value::Null) => JsField::Null,
+                Some(x) => JsField::Value(decode_f64(x)),
+            }
+        };
+        let st = |key: &str| -> JsField<String> {
+            match obj.get(key) {
+                None => JsField::Missing,
+                Some(x) if value_is_js_undefined(x) => JsField::Undefined,
+                Some(Value::Null) => JsField::Null,
+                Some(Value::String(s)) => JsField::Value(s.clone()),
+                Some(other) => {
+                    JsField::Value(jsnum::to_string_value(&decode_value(other)))
+                }
+            }
+        };
+        out.push(BcRingEntry {
+            ms: num("ms"),
+            side: st("side"),
+            w: st("w"),
+            bnb: num("bnb"),
+        });
+    }
+    Some(out)
+}
+
+fn decode_bc_arm(v: &Value) -> Result<Option<Option<BurstArmState>>, String> {
+    if value_is_js_undefined(v) {
+        return Ok(None);
+    }
+    if matches!(v, Value::Null) {
+        return Ok(Some(None));
+    }
+    let obj = match v {
+        Value::Object(m) => m,
+        _ => return Err("bad _bcArm".to_string()),
+    };
+    let t0_ms = match obj.get("t0Ms") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let (own_wallets, as_set): (IndexSet<String>, bool) = match obj.get("ownWallets") {
+        None | Some(Value::Null) => (IndexSet::new(), false),
+        Some(x) if value_is_js_undefined(x) => (IndexSet::new(), false),
+        Some(x) => {
+            let is_set = matches!(x, Value::Object(m) if m.len() == 1 && m.contains_key("$jsSet"));
+            let set = decode_string_set(x)
+                .ok_or("bad _bcArm ownWallets")?
+                .into_iter()
+                .collect();
+            (set, is_set)
+        }
+    };
+    Ok(Some(Some(BurstArmState {
+        t0_ms,
+        own_wallets,
+        own_wallets_as_set: as_set,
+    })))
+}
+
+fn decode_slam_ring(v: &Value) -> Option<Vec<SlamEvent>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = match item {
+            Value::Object(m) => m,
+            _ => return None,
+        };
+        let ts = match obj.get("ts") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        let bn = match obj.get("bn") {
+            None | Some(Value::Null) => None,
+            Some(x) if value_is_js_undefined(x) => None,
+            Some(x) => {
+                let n = decode_f64(x);
+                if n.is_finite() {
+                    Some(n as i64)
+                } else {
+                    None
+                }
+            }
+        };
+        let li = match obj.get("li") {
+            None | Some(Value::Null) => None,
+            Some(x) if value_is_js_undefined(x) => None,
+            Some(x) => {
+                let n = decode_f64(x);
+                if n.is_finite() {
+                    Some(n as i64)
+                } else {
+                    None
+                }
+            }
+        };
+        let buy = match obj.get("buy") {
+            None => false,
+            Some(Value::Null) => false,
+            Some(x) if value_is_js_undefined(x) => false,
+            Some(x) => value_truthy(x),
+        };
+        let bnb = match obj.get("bnb") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        let w = match obj.get("w") {
+            None | Some(Value::Null) => None,
+            Some(x) if value_is_js_undefined(x) => None,
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(other) => Some(jsnum::to_string_value(&decode_value(other))),
+        };
+        let p = match obj.get("p") {
+            None | Some(Value::Null) => None,
+            Some(x) if value_is_js_undefined(x) => None,
+            Some(x) => Some(decode_f64(x)),
+        };
+        out.push(SlamEvent {
+            ts,
+            bn,
+            li,
+            buy,
+            bnb,
+            w,
+            p,
+        });
+    }
+    Some(out)
+}
+
+fn decode_pending_buy_fire(v: &Value) -> Option<PendingBuyFire> {
+    let obj = match v {
+        Value::Object(m) => m,
+        _ => return None,
+    };
+    let peak_any_bnb = match obj.get("peakAnyBnb") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let peak_any_at = match obj.get("peakAnyAt") {
+        None | Some(Value::Null) => None,
+        Some(x) if value_is_js_undefined(x) => None,
+        Some(x) => Some(decode_f64(x)),
+    };
+    let peak_rel_bnb = match obj.get("peakRelBnb") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    Some(PendingBuyFire {
+        peak_any_bnb,
+        peak_any_at,
+        peak_rel_bnb,
+    })
+}
+
+fn decode_entry_premise(v: &Value) -> Option<EntryPremise> {
+    let obj = match v {
+        Value::Object(m) => m,
+        _ => return None,
+    };
+    let confirm_type_id = match obj.get("confirmTypeId") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | None => String::new(),
+        Some(x) if value_is_js_undefined(x) => String::new(),
+        Some(other) => jsnum::to_string_value(&decode_value(other)),
+    };
+    let since_ms = match obj.get("sinceMs") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let timeout_ms = match obj.get("timeoutMs") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let confirm_gate = match obj.get("confirmGate") {
+        Some(Value::Bool(b)) => *b,
+        None | Some(Value::Null) => true,
+        Some(x) if value_is_js_undefined(x) => true,
+        Some(x) => value_truthy(x),
+    };
+    let confirm_condition = match obj.get("confirmCondition") {
+        None | Some(Value::Null) => None,
+        Some(x) if value_is_js_undefined(x) => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(other) => Some(jsnum::to_string_value(&decode_value(other))),
+    };
+    let flag = |key: &str| -> bool {
+        match obj.get(key) {
+            Some(Value::Bool(b)) => *b,
+            Some(Value::Null) | None => false,
+            Some(x) if value_is_js_undefined(x) => false,
+            Some(x) => value_truthy(x),
+        }
+    };
+    let confirmed_at_ms = match obj.get("confirmedAtMs") {
+        None | Some(Value::Null) => None,
+        Some(x) if value_is_js_undefined(x) => None,
+        Some(x) => Some(decode_f64(x)),
+    };
+    Some(EntryPremise {
+        confirm_type_id,
+        since_ms,
+        timeout_ms,
+        confirm_gate,
+        confirm_condition,
+        failed: flag("failed"),
+        confirmed: flag("confirmed"),
+        confirmed_at_ms,
+        checking: flag("checking"),
+    })
+}
+
 pub fn patch_state_field(
     state: &mut TokenState,
     field: &str,
@@ -2846,7 +3365,15 @@ pub fn patch_state_field(
             state.token_address = decode_opt_string(value).unwrap_or_default();
         }
         "registered" => state.registered = decode_bool(value),
-        "createdAtMs" => state.created_at_ms = decode_f64(value),
+        "createdAtMs" => {
+            if matches!(value, Value::Null) {
+                state.created_at_ms_null = true;
+                state.created_at_ms = 0.0;
+            } else {
+                state.created_at_ms_null = false;
+                state.created_at_ms = decode_f64(value);
+            }
+        }
         "totalSupply" => state.total_supply = decode_f64(value),
         "name" => state.name = decode_opt_string(value),
         "symbol" => state.symbol = decode_opt_string(value),
@@ -2946,16 +3473,14 @@ pub fn patch_state_field(
         "_bcRing" => {
             state._bc_ring = if value_is_js_undefined(value) {
                 None
+            } else if matches!(value, Value::Null) {
+                Some(None)
             } else {
-                Some(value.clone())
+                Some(Some(decode_bc_ring(value).ok_or("bad _bcRing")?))
             };
         }
         "_bcArm" => {
-            state._bc_arm = if value_is_js_undefined(value) {
-                None
-            } else {
-                Some(value.clone())
-            };
+            state._bc_arm = decode_bc_arm(value)?;
         }
         "_lastChainBlock" => state._last_chain_block = decode_opt_i64(value),
         "_lastChainLogIdx" => state._last_chain_log_idx = decode_opt_i64(value),
@@ -3383,7 +3908,7 @@ pub fn patch_state_field(
             state._bundle_cluster_ts = if value_is_nullish(value) {
                 None
             } else {
-                Some(decode_f64_vec(value).ok_or("bad _bundleClusterTs")?)
+                Some(value.clone())
             }
         }
         "_pendingBundleBlock" => {
@@ -3424,6 +3949,35 @@ pub fn patch_state_field(
             state._first_block_buyer_bnb =
                 decode_string_f64_map_entries(value).ok_or("bad _firstBlockBuyerBnb")?
         }
+        // ── T4f H group ──
+        "_slamRing" => {
+            state._slam_ring = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_slam_ring(value).ok_or("bad _slamRing")?)
+            };
+        }
+        "_pendingBuyFire" => {
+            state._pending_buy_fire = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_pending_buy_fire(value).ok_or("bad _pendingBuyFire")?)
+            };
+        }
+        "_boughtByPointType" => state._bought_by_point_type = decode_opt_string(value),
+        "_entryActTotalBnb30s" => state._entry_act_total_bnb30s = decode_opt_f64(value),
+        "_entryWeakZhuangShape" => state._entry_weak_zhuang_shape = decode_opt_i64(value),
+        "_entryPremise" => {
+            state._entry_premise = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_entry_premise(value).ok_or("bad _entryPremise")?)
+            };
+        }
+        "_lastExitKind" => state._last_exit_kind = decode_opt_string(value),
+        "_lastExitAt" => state._last_exit_at = decode_opt_f64(value),
+        "_rebought" => state._rebought = decode_opt_i64(value),
+        "_lastExitWeakZhuang" => state._last_exit_weak_zhuang = decode_opt_i64(value),
         _ => return Err(format!("[harness] patchTokenState 非白名单字段: {}", field)),
     }
     Ok(())

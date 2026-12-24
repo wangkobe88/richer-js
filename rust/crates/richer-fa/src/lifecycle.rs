@@ -413,6 +413,7 @@ impl FactorAggregator {
                 let is_fast = key_set.iter().all(|k| {
                     crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str())
                         || crate::types::SUBSET_FAST_T4E_KEYS.contains(&k.as_str())
+                        || crate::types::SUBSET_FAST_T4F_KEYS.contains(&k.as_str())
                 });
                 let no_positions = self
                     .states

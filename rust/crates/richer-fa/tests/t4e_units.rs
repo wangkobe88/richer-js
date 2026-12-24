@@ -192,7 +192,7 @@ fn t4e_keys_sha_and_empty_defaults() {
 
     // getFactorKeys probe: T4a∪T4b∪T4c∪T4e = 281 keys (plus T4d 75 = 356 in current slice).
     let keys = fa.get_factor_keys(T0 + 60000.0);
-    assert_eq!(keys.len(), 356);
+    assert_eq!(keys.len(), 392);
     for k in T4E_KEYS.iter() {
         assert!(keys.contains(*k), "probe missing T4e key {}", k);
     }
@@ -219,7 +219,7 @@ fn t4e_needed_keys_and_subset_projection() {
         fa.process_tick(
             &tick("0xnk", "buy", Some(w), *bnb, 1e7, Some(*blk), T0 + 1000.0 * (i as f64), Some((i + 1) as i64)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let age: IndexSet<String> = ["age".to_string()].into_iter().collect();
     let only_age = fa
@@ -296,7 +296,7 @@ fn t4e_bundle_cluster_math_and_quirks() {
         fa.process_tick(
             &tick("0xb", "buy", Some(w), bnb, 1e7, Some(blk), ts, Some(li)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xb", T0 + 2500.0);
     assert_eq!(num(&f, "bundleClusterSize"), 2.0);
@@ -397,7 +397,7 @@ fn t4e_bundled_avg_merge_and_dust() {
         fa.process_tick(
             &tick("0xba", "buy", Some(w), bnb, 1e7, Some(blk), ts, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xba", T0 + 5000.0);
     assert_eq!(num(&f, "bundledAvgTradeBnb300"), 0.0668);
@@ -414,7 +414,7 @@ fn t4e_bundled_avg_merge_and_dust() {
         fa2.process_tick(
             &tick("0xth", "buy", Some(w), bnb, 1e7, Some(blk), T0 + 1000.0, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let state = fa2.get_token_state("0xth").expect("state");
     let fp = fa2.factor_params().clone();
@@ -435,19 +435,19 @@ fn t4e_launch_freeze_boundaries_and_quirks() {
     fa.process_tick(
         &tick("0xl", "buy", Some("w1"), 0.02, 1e7, Some(100), T0 + 500.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     // At exactly firstTickAt + 5000: still open.
     fa.process_tick(
         &tick("0xl", "buy", Some("w2"), 0.02, 1e7, Some(101), T0 + 5500.0, Some(2)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st = fa.get_token_state("0xl").expect("state");
     assert!(!st._launch_window_closed);
     // +1ms triggers freeze and trigger row itself is not included.
     fa.process_tick(
         &tick("0xl", "buy", Some("w3"), 0.02, 1e7, Some(102), T0 + 5501.0, Some(3)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st = fa.get_token_state("0xl").expect("state");
     assert!(st._launch_window_closed);
     assert!(st._launch_frozen.is_some());
@@ -495,7 +495,7 @@ fn t4e_launch_bigbuy_eq_waves_and_firstsecond() {
         fa.process_tick(
             &tick("0xt172", "buy", Some(w), bnb, 1e7, Some(300), T0 + 1000.0, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xt172", T0 + 5000.0);
     assert_eq!(num(&f, "launchBigBuyBnb"), 1.1176);
@@ -509,7 +509,7 @@ fn t4e_launch_bigbuy_eq_waves_and_firstsecond() {
         fa2.process_tick(
             &tick("0xeq", "buy", Some(w), 0.01, 1e7, Some(100 + i as i64), T0 + 1000.0 + i as f64, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f2 = build(&mut fa2, "0xeq", T0 + 5000.0);
     assert_eq!(num(&f2, "launchEqualClusterWallets"), 3.0);
@@ -522,15 +522,15 @@ fn t4e_launch_bigbuy_eq_waves_and_firstsecond() {
     fa3.process_tick(
         &tick("0xwv", "buy", Some("w1"), 0.02, 1e7, Some(100), T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     fa3.process_tick(
         &tick("0xwv", "buy", Some("w2"), 0.02, 1e7, Some(101), T0 + 3000.0, Some(2)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     fa3.process_tick(
         &tick("0xwv", "sell", Some("w9"), 0.02, 1e7, Some(102), T0 + 3001.0, Some(3)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let f3 = build(&mut fa3, "0xwv", T0 + 4000.0);
     assert_eq!(num(&f3, "launchFirstBlockWallets"), 1.0);
     assert_eq!(num(&f3, "launchFirstWaveWallets"), 2.0);
@@ -554,7 +554,7 @@ fn t4e_first_big_buy_since_values() {
     for (blk, ts, w, trade, bnb, price) in seq {
         let mut t = tick("0xfbb", trade, Some(w), bnb, 1e7, Some(blk), ts, Some(1));
         t.price_bnb = price;
-        fa.process_tick(&t, ProcessOptions::js_default());
+        fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
     }
     let f = build(&mut fa, "0xfbb", T0 + 11000.0);
     assert_eq!(num(&f, "tokenAgeSecSinceFirstBigBuy05"), 7.0);
@@ -593,7 +593,7 @@ fn t4e_cur_block_rollover_streak_and_dump() {
         let mut t = tick("0xcb", trade, Some(w), bnb, 1e7, Some(blk), ts, Some(li));
         t.price_bnb = price;
         let _ = t;
-        fa.process_tick(&t, ProcessOptions::js_default());
+        fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
     }
     let f = build(&mut fa, "0xcb", T0 + 2500.0);
     assert_eq!(num(&f, "prevBlockSellSharePct"), 50.0);
@@ -603,7 +603,7 @@ fn t4e_cur_block_rollover_streak_and_dump() {
     // Late old block 99 ignored entirely.
     let mut old = tick("0xcb", "buy", Some("w1"), 5.0, 1e7, Some(99), T0 + 3000.0, Some(4));
     old.price_bnb = 5e-9;
-    fa.process_tick(&old, ProcessOptions::js_default());
+    fa.process_tick(&old, ProcessOptions::js_default()).expect("tick");
     let f_after = build(&mut fa, "0xcb", T0 + 3500.0);
     assert_eq!(num(&f_after, "curBlockTotalBnb"), 0.1);
     assert_eq!(num(&f_after, "curBlockBuyBnb"), 0.1);
@@ -619,12 +619,12 @@ fn t4e_entry_small_sell_write_state_and_dump() {
     fa.process_tick(
         &tick("0xes", "buy", Some("0xzbuy"), 0.05, 1e7, Some(399), T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     for i in 1..=10 {
         fa.process_tick(
             &tick("0xes", "sell", Some(&format!("0xs{}", i)), 0.02, 1e7, Some(400), T0 + 2000.0 + i as f64, Some(i + 1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xes", T0 + 3000.0);
     assert_eq!(num(&f, "curBlockSellBundleDump"), 1.0);
@@ -641,7 +641,7 @@ fn t4e_entry_small_sell_write_state_and_dump() {
         fa2.process_tick(
             &tick("0xlo", "sell", Some(&format!("ws{}", i)), 0.02, 1e7, Some(400), T0 + 2000.0 + i as f64, Some(i)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let state = fa2.get_token_state("0xlo").expect("state");
     assert_eq!(
@@ -655,7 +655,7 @@ fn t4e_entry_small_sell_write_state_and_dump() {
         fa3.process_tick(
             &tick("0xhi", "sell", Some(&format!("ws{}", i)), 0.06, 1e7, Some(400), T0 + 2000.0 + i as f64, Some(i)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let state3 = fa3.get_token_state("0xhi").expect("state");
     assert_eq!(
@@ -692,7 +692,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
         fa.process_tick(
             &tick("0xeq2", trade, Some(w), bnb, 1e7, Some(blk), T0 + 1000.0 + li as f64 * 100.0, Some(li)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xeq2", T0 + 4000.0);
     assert_eq!(num(&f, "sbEqBnbPairCount"), 2.0);
@@ -704,7 +704,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
         fa2.process_tick(
             &tick("0xrev", trade, Some("0xw"), bnb, 1e7, Some(300), T0 + 1000.0, Some(li)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f2 = build(&mut fa2, "0xrev", T0 + 2000.0);
     assert_eq!(num(&f2, "sbEqBnbPairCount"), 0.0);
@@ -715,7 +715,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
         fa3.process_tick(
             &tick("0xkeep", "sell", Some("0xw"), 0.1, 1e7, Some(blk), T0 + 1000.0 + blk as f64, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let st3 = fa3.get_token_state("0xkeep").expect("state");
     let keys: Vec<i64> = st3._sb_eq_bnb_block_sells.keys().copied().collect();
@@ -735,7 +735,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
         fa4.process_tick(
             &tick("0xrt", trade, Some(w), 0.1, tok, blk, ts, li),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f4 = build(&mut fa4, "0xrt", T0 + 2000.0);
     assert_eq!(num(&f4, "exactRoundTripWalletSharePct"), 100.0);
@@ -750,11 +750,11 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
     fa5.process_tick(
         &tick("0xrtb0", "buy", Some("w"), 0.1, 1000.0, Some(0), T0 + 1000.0, Some(2)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     fa5.process_tick(
         &tick("0xrtb0", "sell", Some("w"), 0.1, 1000.0, Some(0), T0 + 1100.0, Some(3)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let f5 = build(&mut fa5, "0xrtb0", T0 + 2000.0);
     assert_eq!(num(&f5, "exactRoundTripSellSharePct"), 100.0);
     // no block -> arrival seq starts at 1.
@@ -763,7 +763,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
     fa6.process_tick(
         &tick("0xrtnb", "buy", Some("w"), 0.1, 1000.0, None, T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st6 = fa6.get_token_state("0xrtnb").expect("state");
     assert_eq!(st6._rt_arrival_seq, Some(Some(1)));
     // tokenAmount 0 skipped (wallet still added as buyer, but no rt book entry).
@@ -772,7 +772,7 @@ fn t4e_sb_eq_bnb_pair_and_roundtrip_quirks() {
     fa7.process_tick(
         &tick("0xskip", "buy", Some("w"), 0.1, 0.0, Some(100), T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st7 = fa7.get_token_state("0xskip").expect("state");
     assert!(st7._rt_amt_book.is_empty());
     assert!(st7._buyer_addresses.contains("w"));
@@ -787,7 +787,7 @@ fn t4e_equal_bundle_block0_last_block_and_shuffle() {
         fa.process_tick(
             &tick("0xeb", "buy", Some(&format!("0xw{}", i)), 0.02, 1e7, Some(500), T0 + 1000.0 + i as f64, Some(i)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let st = fa.get_token_state("0xeb").expect("state");
     assert_eq!(st._max_equal_bundle_wallets, 0);
@@ -795,7 +795,7 @@ fn t4e_equal_bundle_block0_last_block_and_shuffle() {
     fa.process_tick(
         &tick("0xeb", "buy", Some("0xw9"), 0.05, 1e7, Some(501), T0 + 2000.0, Some(9)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st = fa.get_token_state("0xeb").expect("state");
     assert_eq!(st._max_equal_bundle_wallets, 8);
     // Block 0 falsy: skip entirely.
@@ -805,7 +805,7 @@ fn t4e_equal_bundle_block0_last_block_and_shuffle() {
         fa0.process_tick(
             &tick("0xeb0", "buy", Some(&format!("0xw{}", i)), 0.02, 1e7, Some(0), T0 + 1000.0, Some(i)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let st0 = fa0.get_token_state("0xeb0").expect("state");
     assert_eq!(st0._max_equal_bundle_wallets, 0);
@@ -825,7 +825,7 @@ fn t4e_equal_bundle_block0_last_block_and_shuffle() {
             Some(1),
         ),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st_r = fa_r.get_token_state("0xebr").expect("state");
     assert!(st_r._pending_bundle_block.is_none());
 
@@ -841,7 +841,7 @@ fn t4e_equal_bundle_block0_last_block_and_shuffle() {
         let mut d = t.clone();
         d.sender_address = None;
         d.trader_address = None;
-        fa_s.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true });
+        fa_s.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true }).expect("tick");
     }
     for t in ticks.iter().rev() {
         fa_s.apply_wallet_tick(t, ProcessOptions::js_default()).expect("apply");
@@ -859,7 +859,7 @@ fn t4e_small_bundle_micro_and_core() {
         fa.process_tick(
             &tick("0xsb", "buy", Some(&format!("w{}", i)), 0.2, 1e7, Some(10), T0 + 1000.0 + i as f64, Some(i + 1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let st = fa.get_token_state("0xsb").expect("state");
     assert!(st._small_bundle5_block_qualified.as_ref().unwrap().is_empty());
@@ -869,7 +869,7 @@ fn t4e_small_bundle_micro_and_core() {
         fa2.process_tick(
             &tick("0xsb2", "buy", Some(&format!("w{}", i)), 0.19, 1e7, Some(10), T0 + 1000.0 + i as f64, Some(i + 1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f2 = build(&mut fa2, "0xsb2", T0 + 2000.0);
     assert_eq!(num(&f2, "smallBundle5WalletBuyerSharePct"), 100.0);
@@ -882,7 +882,7 @@ fn t4e_small_bundle_micro_and_core() {
             fa3.process_tick(
                 &tick("0xmi", "buy", Some(&format!("w{}_{}", blk, i)), 0.05, 1e7, Some(blk), T0 + 1000.0 + blk as f64 * 10.0 + i as f64, Some(1)),
                 ProcessOptions::js_default(),
-            );
+            ).expect("tick");
         }
     }
     let f3 = build(&mut fa3, "0xmi", T0 + 10000.0);
@@ -899,7 +899,7 @@ fn t4e_small_bundle_micro_and_core() {
         fa4.process_tick(
             &tick("0xco", "buy", Some(&format!("w{}", i)), bnb, 1e7, Some(100 + i as i64), T0 + 1000.0 + i as f64, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f4 = build(&mut fa4, "0xco", T0 + 2000.0);
     // vals sorted 0.05..0.5, median = (0.25+0.30)/2 = 0.275, coreLo=0.1375, >=: 0.15..0.5 = 8
@@ -928,7 +928,7 @@ fn t4e_block_liq_single_seller_and_gap() {
         fa.process_tick(
             &tick("0xliq", trade, w, bnb, 1e7, Some(blk), T0 + ts, Some(i as i64 + 1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f = build(&mut fa, "0xliq", T0 + 5500.0);
     assert_eq!(num(&f, "blockLiquidityMedBnb"), 0.75);
@@ -960,7 +960,7 @@ fn t4e_block_liq_single_seller_and_gap() {
         fa2.process_tick(
             &tick("0xgap", "buy", Some("0xw"), 0.05, 1e7, Some(*b), T0 + 1000.0 * i as f64 + 1000.0, Some(1)),
             ProcessOptions::js_default(),
-        );
+        ).expect("tick");
     }
     let f2 = build(&mut fa2, "0xgap", T0 + 20000.0);
     assert_eq!(num(&f2, "blockGapLe1Pct16"), 37.5);
@@ -982,7 +982,7 @@ fn t4e_entry_bundle_clusters_throw_and_prune() {
             fa.process_tick(
                 &tick("0xebun", "buy", Some(&format!("w{}_{}", blk, i)), 0.05, 1e7, Some(blk), T0 + 1000.0 + blk as f64 * 100.0 + i as f64, Some(i + 1)),
                 ProcessOptions::js_default(),
-            );
+            ).expect("tick");
         }
     }
     let f = build(&mut fa, "0xebun", T0 + 2000.0);
@@ -1048,7 +1048,7 @@ fn t4e_cross_path_direct_ordered_and_unordered_quirks() {
     register(&mut fa_direct, "0xcp", 1e9, "fourmeme");
     fa_direct.patch_state_encoded("0xcp", &[("_bundleCountingSince".to_string(), json!(T0 + 500.0))]).unwrap();
     for t in make_ticks() {
-        fa_direct.process_tick(&t, ProcessOptions::js_default());
+        fa_direct.process_tick(&t, ProcessOptions::js_default()).expect("tick");
     }
     let fd = build(&mut fa_direct, "0xcp", T0 + 7000.0);
 
@@ -1060,7 +1060,7 @@ fn t4e_cross_path_direct_ordered_and_unordered_quirks() {
         let mut d = t.clone();
         d.sender_address = None;
         d.trader_address = None;
-        fa_ordered.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true });
+        fa_ordered.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true }).expect("tick");
     }
     for t in &ts {
         fa_ordered.apply_wallet_tick(t, ProcessOptions { emit_factors: false, defer_wallet: true }).unwrap();
@@ -1100,7 +1100,7 @@ fn t4e_cross_path_direct_ordered_and_unordered_quirks() {
     let mut direct = make_fa();
     register(&mut direct, "0xbg", 1e9, "fourmeme");
     for t in &ticks {
-        direct.process_tick(t, ProcessOptions::js_default());
+        direct.process_tick(t, ProcessOptions::js_default()).expect("tick");
     }
     let fdir = build(&mut direct, "0xbg", T0 + 12000.0);
     assert_eq!(num(&fdir, "bundleClusterSize"), 0.0);
@@ -1110,7 +1110,7 @@ fn t4e_cross_path_direct_ordered_and_unordered_quirks() {
         let mut d = t.clone();
         d.sender_address = None;
         d.trader_address = None;
-        rev.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true });
+        rev.process_tick(&d, ProcessOptions { emit_factors: false, defer_wallet: true }).expect("tick");
     }
     for t in ticks.iter().rev() {
         rev.apply_wallet_tick(t, ProcessOptions { emit_factors: false, defer_wallet: true }).unwrap();
@@ -1152,10 +1152,10 @@ fn t4e_pos_rt_wave_order_and_sentinel_preservation() {
     .expect("patch");
     let mut buy = tick("0xrtw", "buy", Some("0xw1"), 0.1, 1000.0, Some(300), T0 + 1500.0, Some(1));
     buy.vt = None;
-    fa.process_tick(&buy, ProcessOptions::js_default());
+    fa.process_tick(&buy, ProcessOptions::js_default()).expect("tick");
     let mut sell = tick("0xrtw", "sell", Some("0xw1"), 0.1, 1000.0, Some(300), T0 + 2000.0, Some(2));
     sell.vt = Some(T0 + 2000.0);
-    fa.process_tick(&sell, ProcessOptions::js_default());
+    fa.process_tick(&sell, ProcessOptions::js_default()).expect("tick");
     let st = fa.get_token_state("0xrtw").expect("state");
     let p1 = st._positions.get("p1").expect("pos");
     let snap = p1.to_encoded();
@@ -1184,8 +1184,8 @@ fn t4e_pos_rt_wave_order_and_sentinel_preservation() {
     s2.vt = Some(T0 + 2000.0);
     s2.sender_address = None;
     s2.trader_address = None;
-    fa2.process_tick(&b2, ProcessOptions { emit_factors: false, defer_wallet: true });
-    fa2.process_tick(&s2, ProcessOptions { emit_factors: false, defer_wallet: true });
+    fa2.process_tick(&b2, ProcessOptions { emit_factors: false, defer_wallet: true }).expect("tick");
+    fa2.process_tick(&s2, ProcessOptions { emit_factors: false, defer_wallet: true }).expect("tick");
     let mut s_args = s2.clone();
     s_args.sender_address = Some("0xw1".to_string());
     s_args.trader_address = Some("0xw1".to_string());
@@ -1208,11 +1208,11 @@ fn t4e_max_buy_block_wallets_shared_handle_and_launch_cap() {
     fa.process_tick(
         &tick("0xsh", "buy", Some("0xw1"), 0.1, 10.0, Some(10), T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     fa.process_tick(
         &tick("0xsh", "buy", Some("0xw2"), 0.1, 5.0, Some(10), T0 + 1100.0, Some(2)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st = fa.get_token_state("0xsh").expect("state");
     let max_set = st._max_buy_block_wallets.as_ref().expect("max set");
     let agg_set = &st._block_buy_agg.get(&10).expect("agg").wallets;
@@ -1239,7 +1239,7 @@ fn t4e_max_buy_block_wallets_shared_handle_and_launch_cap() {
     fa_again.process_tick(
         &tick("0xsh2", "buy", Some("w1"), 0.1, 1.0, Some(5), T0 + 1000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st2 = fa_again.get_token_state("0xsh2").expect("state");
     let h = st2._max_buy_block_wallets.as_ref().expect("max");
     assert!(std::rc::Rc::ptr_eq(h, &st2._block_buy_agg.get(&5).unwrap().wallets));
@@ -1268,11 +1268,11 @@ fn t4e_max_buy_block_wallets_shared_handle_and_launch_cap() {
     fa3.process_tick(
         &tick("0xcap", "buy", Some("newbie"), 0.02, 1e7, Some(2), T0 + 2000.0, Some(1)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     fa3.process_tick(
         &tick("0xcap", "buy", Some("w0"), 0.03, 1e7, Some(2), T0 + 10.0, Some(2)),
         ProcessOptions::js_default(),
-    );
+    ).expect("tick");
     let st3 = fa3.get_token_state("0xcap").expect("state");
     assert_eq!(st3._launch_first_buys.len(), 5000);
     assert!(!st3._launch_first_buys.contains_key("newbie"));
@@ -1286,7 +1286,7 @@ fn t4e_emit_off_and_first_block_patch_read() {
     fa.process_tick(
         &tick("0xem", "buy", Some("w1"), 0.1, 1e7, Some(100), T0 + 1000.0, Some(1)),
         ProcessOptions { emit_factors: false, defer_wallet: false },
-    );
+    ).expect("tick");
     assert!(fa.drain_events().is_empty());
     let st = fa.get_token_state("0xem").expect("state");
     assert!(st._bundle_events.len() == 1);
@@ -1336,10 +1336,10 @@ fn t4e_harness_missing_errors_and_plumbing() {
     register(&mut fa, "0xh", 1e9, "fourmeme");
     // processTick invalid inputs return null.
     let mut bad = tick("", "buy", Some("w"), 0.1, 1e7, Some(100), T0 + 1000.0, Some(1));
-    assert!(fa.process_tick(&bad, ProcessOptions::js_default()).is_none());
+    assert!(fa.process_tick(&bad, ProcessOptions::js_default()).expect("tick").is_none());
     bad.token_address = "0xh".into();
     bad.timestamp = Some(0.0);
-    assert!(fa.process_tick(&bad, ProcessOptions::js_default()).is_none());
+    assert!(fa.process_tick(&bad, ProcessOptions::js_default()).expect("tick").is_none());
     // applyWalletTick invalid token/timestamp return Ok(None).
     let mut bad2 = tick("", "buy", Some("w"), 0.1, 1e7, Some(100), T0 + 1000.0, Some(1));
     assert!(fa

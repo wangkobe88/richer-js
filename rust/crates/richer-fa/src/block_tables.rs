@@ -141,16 +141,16 @@ pub(crate) fn bundle_eval_block(state: &mut TokenState, bn: i64, fp: &FactorPara
     }
     state._entry_bundle_buy_clusters = state._entry_bundle_buy_clusters + 1;
     if state._bundle_cluster_ts.is_none() {
-        state._bundle_cluster_ts = Some(Vec::new());
+        state._bundle_cluster_ts = Some(serde_json::Value::Array(Vec::new()));
     }
-    if let Some(arr) = state._bundle_cluster_ts.as_mut() {
+    if let Some(serde_json::Value::Array(arr)) = state._bundle_cluster_ts.as_mut() {
         let mut i = arr.len();
-        while i > 0 && arr[i - 1] > first_ts {
+        while i > 0 && crate::util::value_to_number(&arr[i - 1]) > first_ts {
             i -= 1;
         }
-        arr.insert(i, first_ts);
+        arr.insert(i, jsnum::encode_number(first_ts));
         if i >= 1 {
-            let gap = jsnum::abs(arr[i - 1] - first_ts) / 1000.0;
+            let gap = jsnum::abs(crate::util::value_to_number(&arr[i - 1]) - first_ts) / 1000.0;
             if state
                 ._entry_bundle_pair_min_gap_sec
                 .map_or(true, |m| gap < m)
@@ -159,7 +159,7 @@ pub(crate) fn bundle_eval_block(state: &mut TokenState, bn: i64, fp: &FactorPara
             }
         }
         if i + 1 < arr.len() {
-            let gap = jsnum::abs(arr[i + 1] - first_ts) / 1000.0;
+            let gap = jsnum::abs(crate::util::value_to_number(&arr[i + 1]) - first_ts) / 1000.0;
             if state
                 ._entry_bundle_pair_min_gap_sec
                 .map_or(true, |m| gap < m)
