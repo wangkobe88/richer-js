@@ -277,6 +277,7 @@ dependencies = [
  "richer-analysis",
  "richer-backtest",
  "richer-core",
+ "richer-fa",
  "richer-strategy",
  "serde",
  "serde_json",
@@ -360,7 +361,9 @@ dependencies = [
 name = "richer-web"
 version = "0.1.0"
 dependencies = [
+ "richer-analysis",
  "richer-core",
+ "richer-strategy",
  "serde",
  "serde_json",
 ]

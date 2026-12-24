@@ -10,5 +10,7 @@ path = "src/bin/richer_web.rs"
 
 [dependencies]
 richer-core = { path = "../richer-core" }
+richer-strategy = { path = "../richer-strategy" }
+richer-analysis = { path = "../richer-analysis" }
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }

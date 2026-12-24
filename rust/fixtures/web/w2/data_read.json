@@ -1,0 +1,5972 @@
+{
+  "schema": "web-case/v1",
+  "id": "w2-data_read",
+  "slice": "w2",
+  "description": "W2 data_read",
+  "cases": [
+    {
+      "id": "w2-signals-basic",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            },
+            {
+              "id": "s2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "SELL",
+              "action": "sell",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:06.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1201"
+        },
+        "json": {
+          "success": true,
+          "signals": [
+            {
+              "id": "s2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "SELL",
+              "action": "sell",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "execution_reason": "negative_dev",
+              "execution_status": "failed",
+              "executed_at": "2026-12-25T00:00:12.000Z",
+              "created_at": "2026-12-25T00:00:06.000Z",
+              "timestamp": "2026-12-25T00:00:06.000Z"
+            },
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "execution_reason": "negative_dev",
+              "execution_status": "failed",
+              "executed_at": "2026-12-25T00:00:12.000Z",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "timestamp": "2026-12-25T00:00:05.000Z"
+            }
+          ],
+          "count": 2,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 100,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-signals-filters",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals",
+        "headers": {},
+        "query": {
+          "action": "buy",
+          "signalType": "BUY",
+          "excludeSignalType": "OBSERVE",
+          "tokenAddress": "0xtokenA",
+          "limit": "1",
+          "offset": "0"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "777"
+        },
+        "json": {
+          "success": true,
+          "signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "execution_reason": "negative_dev",
+              "execution_status": "failed",
+              "executed_at": "2026-12-25T00:00:12.000Z",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "timestamp": "2026-12-25T00:00:05.000Z"
+            }
+          ],
+          "count": 1,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "action": "buy",
+              "signalType": "BUY",
+              "excludeSignalType": "OBSERVE",
+              "tokenAddress": "0xtokenA",
+              "limit": 1,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xtokenA"
+              ],
+              [
+                "eq",
+                "action",
+                "buy"
+              ],
+              [
+                "eq",
+                "signal_type",
+                "BUY"
+              ],
+              [
+                "neq",
+                "signal_type",
+                "OBSERVE"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              0
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-signals-db-error-200",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "strategy_signals.select": {
+            "message": "sig-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "180"
+        },
+        "json": {
+          "success": true,
+          "signals": [],
+          "count": 0,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 100,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-trades-b3-four-keys-omitted",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "failed",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": null,
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": null
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2301"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "failed",
+              "status": "failed",
+              "direction": "sell",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "metadata": {},
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": null,
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "failed",
+              "status": "failed",
+              "direction": "sell",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "metadata": {},
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": null,
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "count": 2,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 100,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-trades-filters",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/trades",
+        "headers": {},
+        "query": {
+          "success": "true",
+          "direction": "buy",
+          "tokenAddress": "0xtokenA",
+          "limit": "2",
+          "offset": "0"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xother",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1334"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "count": 1,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "success": "true",
+              "direction": "buy",
+              "tokenAddress": "0xtokenA",
+              "limit": 2,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "success",
+                true
+              ],
+              [
+                "eq",
+                "trade_direction",
+                "buy"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xtokenA"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              1
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-trades-success-TRUE-false-filter",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/trades",
+        "headers": {},
+        "query": {
+          "success": "TRUE"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1294"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "status": "success",
+              "direction": "buy",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z",
+              "timestamp": "2026-12-25T00:00:10.000Z"
+            }
+          ],
+          "count": 1,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "success": "TRUE",
+              "limit": 100,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "success",
+                false
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-trades-db-error-200",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "trades.select": {
+            "message": "tr-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "189"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "trades": [],
+          "count": 0,
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 100,
+              "offset": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-point-types-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals/point-types",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "signalIds": [
+            "11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222",
+            "11111111-1111-4111-8111-111111111111"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_signals": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xA",
+              "metadata": {
+                "pointType": {
+                  "type": "normal",
+                  "label": "常规",
+                  "policy": {},
+                  "version": "PT1"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xB",
+              "metadata": {}
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "279"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "signal_id": "11111111-1111-4111-8111-111111111111",
+              "token_address": "0xA",
+              "point_type": {
+                "type": "normal",
+                "label": "常规",
+                "policy": {},
+                "version": "PT1"
+              }
+            },
+            {
+              "signal_id": "22222222-2222-4222-8222-222222222222",
+              "token_address": "0xB",
+              "point_type": null
+            }
+          ],
+          "count": 2
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "id, token_address, metadata->pointType",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "in",
+                "id",
+                [
+                  "11111111-1111-4111-8111-111111111111",
+                  "22222222-2222-4222-8222-222222222222"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-point-types-invalid",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals/point-types",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "signalIds": [
+            "not-a-uuid"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "79"
+        },
+        "json": {
+          "success": false,
+          "error": "signalIds 须为信号 ID（uuid）数组",
+          "data": []
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-point-types-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals/point-types",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "signalIds": []
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "count": 0
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-point-types-missing-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals/point-types",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "79"
+        },
+        "json": {
+          "success": false,
+          "error": "signalIds 须为信号 ID（uuid）数组",
+          "data": []
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-point-types-db-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signals/point-types",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "signalIds": [
+            "11111111-1111-4111-8111-111111111111"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "strategy_signals.select": {
+            "message": "pt-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "45"
+        },
+        "json": {
+          "success": false,
+          "error": "pt-boom",
+          "data": []
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "id, token_address, metadata->pointType",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "in",
+                "id",
+                [
+                  "11111111-1111-4111-8111-111111111111"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-cheat-detections-basic",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cheat-detections",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "cheat_detection": [
+            {
+              "token_address": "0xA",
+              "source_experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "platform": "fourmeme",
+              "verdict": "cheat",
+              "fail_reason": "fr",
+              "analyzed_at": "2026-12-25T00:00:05.000Z",
+              "snapshot_digest": {
+                "grade": "cheat",
+                "gradeReasons": [
+                  "x"
+                ],
+                "gradeVersion": "G1",
+                "tickCount": 12,
+                "capped": true,
+                "buyBnb": 1.2,
+                "sellBnb": 3,
+                "phenomena": {
+                  "a": 1
+                },
+                "extLevels": {
+                  "b": 2
+                },
+                "activityLevel": "high",
+                "bundledDominance": 0.5,
+                "abnormalBehavior": true,
+                "participation": "p",
+                "anchors": {
+                  "c": 3
+                },
+                "activity": {
+                  "d": 4
+                },
+                "famous": [
+                  "f"
+                ],
+                "anchorSellCount": 2
+              }
+            },
+            {
+              "token_address": "0xB",
+              "source_experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "platform": null,
+              "verdict": "observed",
+              "fail_reason": null,
+              "analyzed_at": "2026-12-25T00:00:04.000Z",
+              "snapshot_digest": {
+                "capped": "true"
+              }
+            },
+            {
+              "token_address": "0xC",
+              "source_experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "analyzed_at": "2026-12-25T00:00:03.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1353"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "token_address": "0xA",
+              "platform": "fourmeme",
+              "verdict": "cheat",
+              "fail_reason": "fr",
+              "analyzed_at": "2026-12-25T00:00:05.000Z",
+              "grade": "cheat",
+              "grade_reasons": [
+                "x"
+              ],
+              "grade_version": "G1",
+              "tick_count": 12,
+              "capped": true,
+              "buy_bnb": 1.2,
+              "sell_bnb": 3,
+              "phenomena": {
+                "a": 1
+              },
+              "ext_levels": {
+                "b": 2
+              },
+              "activity_level": "high",
+              "bundled_dominance": 0.5,
+              "abnormal_behavior": true,
+              "participation": "p",
+              "anchors": {
+                "c": 3
+              },
+              "activity": {
+                "d": 4
+              },
+              "famous": [
+                "f"
+              ],
+              "anchor_sell_count": 2
+            },
+            {
+              "token_address": "0xB",
+              "platform": null,
+              "verdict": "observed",
+              "fail_reason": null,
+              "analyzed_at": "2026-12-25T00:00:04.000Z",
+              "grade": null,
+              "grade_reasons": null,
+              "grade_version": null,
+              "tick_count": null,
+              "capped": false,
+              "buy_bnb": null,
+              "sell_bnb": null,
+              "phenomena": null,
+              "ext_levels": null,
+              "activity_level": null,
+              "bundled_dominance": null,
+              "abnormal_behavior": null,
+              "participation": null,
+              "anchors": null,
+              "activity": null,
+              "famous": null,
+              "anchor_sell_count": null
+            },
+            {
+              "token_address": "0xC",
+              "platform": null,
+              "verdict": null,
+              "fail_reason": null,
+              "analyzed_at": "2026-12-25T00:00:03.000Z",
+              "grade": null,
+              "grade_reasons": null,
+              "grade_version": null,
+              "tick_count": null,
+              "capped": false,
+              "buy_bnb": null,
+              "sell_bnb": null,
+              "phenomena": null,
+              "ext_levels": null,
+              "activity_level": null,
+              "bundled_dominance": null,
+              "abnormal_behavior": null,
+              "participation": null,
+              "anchors": null,
+              "activity": null,
+              "famous": null,
+              "anchor_sell_count": null
+            }
+          ],
+          "count": 3
+        },
+        "db_calls": [
+          {
+            "table": "cheat_detection",
+            "op": "select",
+            "columns": "token_address,platform,verdict,fail_reason,analyzed_at,snapshot_digest",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "analyzed_at",
+                "desc"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-cheat-detections-token-filter",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cheat-detections",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0xA"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "cheat_detection": [
+            {
+              "token_address": "0xA",
+              "source_experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "analyzed_at": "2026-12-25T00:00:05.000Z",
+              "snapshot_digest": null
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "467"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "token_address": "0xA",
+              "platform": null,
+              "verdict": null,
+              "fail_reason": null,
+              "analyzed_at": "2026-12-25T00:00:05.000Z",
+              "grade": null,
+              "grade_reasons": null,
+              "grade_version": null,
+              "tick_count": null,
+              "capped": false,
+              "buy_bnb": null,
+              "sell_bnb": null,
+              "phenomena": null,
+              "ext_levels": null,
+              "activity_level": null,
+              "bundled_dominance": null,
+              "abnormal_behavior": null,
+              "participation": null,
+              "anchors": null,
+              "activity": null,
+              "famous": null,
+              "anchor_sell_count": null
+            }
+          ],
+          "count": 1
+        },
+        "db_calls": [
+          {
+            "table": "cheat_detection",
+            "op": "select",
+            "columns": "token_address,platform,verdict,fail_reason,analyzed_at,snapshot_digest",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "analyzed_at",
+                "desc"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xA"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-cheat-detections-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cheat-detections",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "cheat_detection.select": {
+            "message": "cd-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "45"
+        },
+        "json": {
+          "success": false,
+          "error": "cd-boom",
+          "data": []
+        },
+        "db_calls": [
+          {
+            "table": "cheat_detection",
+            "op": "select",
+            "columns": "token_address,platform,verdict,fail_reason,analyzed_at,snapshot_digest",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "analyzed_at",
+                "desc"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-rejection-stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rejection-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "neg",
+              "metadata": {
+                "execution_status": "failed",
+                "execution_reason": "negative_dev_hit"
+              }
+            },
+            {
+              "id": "s2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "x",
+              "metadata": {
+                "execution_status": "failed",
+                "execution_reason": "钱包黑名单拦截"
+              }
+            },
+            {
+              "id": "s3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "早期参与者 pretrader 不足",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s4",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "dev持仓过高",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s5",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "大额持仓超标",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s6",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "预检查失败: x",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s7",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "short reason",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s8",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "this is a very long rejection reason over thirty chars",
+              "metadata": {
+                "execution_status": "failed"
+              }
+            },
+            {
+              "id": "s9",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "reason": "ignored",
+              "metadata": {
+                "execution_status": "success"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "223"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalRejected": 8,
+            "byReason": {
+              "Dev钱包负面": 1,
+              "黑/白名单检查": 1,
+              "早期参与者指标": 1,
+              "Dev持仓超标": 1,
+              "大额持仓超标": 1,
+              "预检查失败": 1,
+              "short reason": 1,
+              "其他原因": 1
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "id, metadata, reason",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-rejection-stats-db-error-200",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rejection-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "strategy_signals.select": {
+            "message": "rej-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "57"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalRejected": 0,
+            "byReason": {}
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "id, metadata, reason",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": false,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:12.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            },
+            {
+              "id": "s2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "SELL",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "228"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "trades": {
+              "total": 2,
+              "successful": 1,
+              "failed": 1,
+              "successRate": 50,
+              "buy": 0,
+              "sell": 0,
+              "virtual": 0,
+              "live": 0
+            },
+            "signals": {
+              "total": 2,
+              "buy": 1,
+              "sell": 1
+            },
+            "summary": {
+              "totalTrades": 2,
+              "totalSignals": 2,
+              "successRate": 50
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-stats-mixed-errors",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "trades.select": {
+            "message": "x",
+            "code": "XX000"
+          },
+          "strategy_signals.select": {
+            "message": "y",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "226"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "trades": {
+              "total": 0,
+              "successful": 0,
+              "failed": 0,
+              "successRate": 0,
+              "buy": 0,
+              "sell": 0,
+              "virtual": 0,
+              "live": 0
+            },
+            "signals": {
+              "total": 0,
+              "buy": 0,
+              "sell": 0
+            },
+            "summary": {
+              "totalTrades": 0,
+              "totalSignals": 0,
+              "successRate": 0
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-portfolio-basic",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/portfolio",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "portfolio_snapshots": [
+            {
+              "id": "p2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "snapshot_time": "2026-12-25T00:02:00Z",
+              "total_value": "2"
+            },
+            {
+              "id": "p1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "snapshot_time": "2026-12-25T00:01:00Z",
+              "total_value": "1"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "288"
+        },
+        "json": {
+          "success": true,
+          "snapshots": [
+            {
+              "id": "p1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "snapshot_time": "2026-12-25T00:01:00Z",
+              "total_value": "1"
+            },
+            {
+              "id": "p2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "snapshot_time": "2026-12-25T00:02:00Z",
+              "total_value": "2"
+            }
+          ],
+          "count": 2
+        },
+        "db_calls": [
+          {
+            "table": "portfolio_snapshots",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "snapshot_time",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-portfolio-42p01",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/portfolio",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "portfolio_snapshots.select": {
+            "message": "relation does not exist",
+            "code": "42P01"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "41"
+        },
+        "json": {
+          "success": true,
+          "snapshots": [],
+          "count": 0
+        },
+        "db_calls": [
+          {
+            "table": "portfolio_snapshots",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "snapshot_time",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-portfolio-other-error-200",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/portfolio",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "portfolio_snapshots.select": {
+            "message": "pf-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "60"
+        },
+        "json": {
+          "success": false,
+          "error": "pf-boom",
+          "snapshots": [],
+          "count": 0
+        },
+        "db_calls": [
+          {
+            "table": "portfolio_snapshots",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "snapshot_time",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-with-signals-n17",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens-with-signals",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "raw_api_data": {
+                "symbol": "RA"
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb",
+              "token_symbol": "",
+              "status": "monitoring",
+              "discovered_at": null,
+              "raw_api_data": {
+                "symbol": "RB"
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xc",
+              "token_symbol": "C",
+              "status": "exited",
+              "discovered_at": "2026-01-03T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xd",
+              "status": "monitoring",
+              "discovered_at": "2026-01-02T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xe",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            },
+            {
+              "id": "s2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "SELL",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            },
+            {
+              "id": "s3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xc",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1298"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "token_address": "0xc",
+              "token_symbol": "C",
+              "address": "0xc",
+              "symbol": "C",
+              "status": "exited",
+              "discovered_at": "2026-01-03T00:00:00Z",
+              "discoveredAt": "2026-01-03T00:00:00Z",
+              "hasSignals": true,
+              "signalCount": 1,
+              "buySignalCount": 1,
+              "sellSignalCount": 0
+            },
+            {
+              "token_address": "0xd",
+              "token_symbol": "Unknown",
+              "address": "0xd",
+              "symbol": "Unknown",
+              "status": "monitoring",
+              "discovered_at": "2026-01-02T00:00:00Z",
+              "discoveredAt": "2026-01-02T00:00:00Z",
+              "hasSignals": false,
+              "signalCount": 0,
+              "buySignalCount": 0,
+              "sellSignalCount": 0
+            },
+            {
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "address": "0xa",
+              "symbol": "A",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "discoveredAt": "2026-01-01T00:00:00Z",
+              "hasSignals": true,
+              "signalCount": 2,
+              "buySignalCount": 1,
+              "sellSignalCount": 1,
+              "raw_api_data": {
+                "symbol": "RA"
+              }
+            },
+            {
+              "token_address": "0xe",
+              "token_symbol": "Unknown",
+              "address": "0xe",
+              "symbol": "Unknown",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "discoveredAt": "2026-01-01T00:00:00Z",
+              "hasSignals": false,
+              "signalCount": 0,
+              "buySignalCount": 0,
+              "sellSignalCount": 0
+            },
+            {
+              "token_address": "0xb",
+              "token_symbol": "RB",
+              "address": "0xb",
+              "symbol": "RB",
+              "status": "monitoring",
+              "discovered_at": null,
+              "discoveredAt": null,
+              "hasSignals": false,
+              "signalCount": 0,
+              "buySignalCount": 0,
+              "sellSignalCount": 0,
+              "raw_api_data": {
+                "symbol": "RB"
+              }
+            }
+          ],
+          "count": 5
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              1000,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              2000,
+              2999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              3000,
+              3999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              4000,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              5000,
+              5999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              6000,
+              6999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              7000,
+              7999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-with-signals-redirect",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens-with-signals",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "sourceExperimentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "token_address": "0xs",
+              "token_symbol": "S",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xt",
+              "token_symbol": "T"
+            }
+          ],
+          "strategy_signals": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "276"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "token_address": "0xs",
+              "token_symbol": "S",
+              "address": "0xs",
+              "symbol": "S",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "discoveredAt": "2026-01-01T00:00:00Z",
+              "hasSignals": false,
+              "signalCount": 0,
+              "buySignalCount": 0,
+              "sellSignalCount": 0
+            }
+          ],
+          "count": 1
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              1000,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              2000,
+              2999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              3000,
+              3999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              4000,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              5000,
+              5999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              6000,
+              6999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              7000,
+              7999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-light",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens",
+        "headers": {},
+        "query": {
+          "view": "light",
+          "status": "bought",
+          "limit": "2",
+          "offset": "0"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "platform": "fourmeme",
+              "data_source": null,
+              "human_judges": null,
+              "status": "bought",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false,
+              "raw_api_data": {
+                "big": 1
+              },
+              "discovered_at": "2026-01-01T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb",
+              "token_symbol": "B",
+              "status": "monitoring",
+              "discovered_at": "2026-01-02T00:00:00Z"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0xa",
+              "category": "high_mcap",
+              "peak_mcap_usd": 1000,
+              "max_change_percent": 50,
+              "final_change_percent": 20,
+              "classifier_version": "v3"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "539"
+        },
+        "json": {
+          "success": true,
+          "tokens": [
+            {
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "platform": "fourmeme",
+              "data_source": null,
+              "human_judges": null,
+              "status": "bought",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false,
+              "token_category": "high_mcap",
+              "peak_mcap_usd": 1000,
+              "max_change_percent": 50,
+              "final_change_percent": 20
+            }
+          ],
+          "count": 1,
+          "stats": {
+            "total": 1,
+            "monitoring": 0,
+            "bought": 1,
+            "exited": 0
+          },
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "status": "bought",
+              "limit": 2,
+              "offset": 0,
+              "light": true
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, platform, data_source, human_judges, status, manual_sell_locked, manual_buy_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "status",
+                "bought"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              1
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address, category, peak_mcap_usd, max_change_percent, final_change_percent, classifier_version",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0xa"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-full-profiles",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens",
+        "headers": {},
+        "query": {
+          "limit": "1500"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "raw_api_data": {
+                "x": 1
+              }
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0xa",
+              "category": "wash",
+              "peak_mcap_usd": null,
+              "max_change_percent": null,
+              "final_change_percent": 5
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "524"
+        },
+        "json": {
+          "success": true,
+          "tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z",
+              "raw_api_data": {
+                "x": 1
+              },
+              "token_category": "wash",
+              "peak_mcap_usd": null,
+              "max_change_percent": null,
+              "final_change_percent": 5
+            }
+          ],
+          "count": 1,
+          "stats": {
+            "total": 1,
+            "monitoring": 0,
+            "bought": 1,
+            "exited": 0
+          },
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 1500,
+              "offset": 0,
+              "light": false
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              1000,
+              1499
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address, category, peak_mcap_usd, max_change_percent, final_change_percent, classifier_version",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0xa"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-db-error-tokens-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "tk-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "250"
+        },
+        "json": {
+          "success": true,
+          "tokens": [],
+          "count": 0,
+          "stats": {
+            "total": 0,
+            "monitoring": 0,
+            "bought": 0,
+            "exited": 0
+          },
+          "metadata": {
+            "experimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "timestamp": "2026-12-25T00:00:00.000Z",
+            "filters": {
+              "limit": 100,
+              "offset": 0,
+              "light": false
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-metadata-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/metadata",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": [
+            "0xa",
+            "0xb"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "platform": "fourmeme",
+              "data_source": "wss",
+              "raw_api_data": {
+                "s": 1
+              },
+              "human_judges": null
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0xa",
+              "category": "high_mcap",
+              "peak_mcap_usd": 100,
+              "max_change_percent": 10,
+              "final_change_percent": 5
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "232"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "token_address": "0xa",
+              "platform": "fourmeme",
+              "data_source": "wss",
+              "raw_api_data": {
+                "s": 1
+              },
+              "human_judges": null,
+              "token_category": "high_mcap",
+              "peak_mcap_usd": 100,
+              "max_change_percent": 10,
+              "final_change_percent": 5
+            }
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, platform, data_source, raw_api_data, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "in",
+                "token_address",
+                [
+                  "0xa",
+                  "0xb"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address, category, peak_mcap_usd, max_change_percent, final_change_percent, classifier_version",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0xa",
+                  "0xb"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-metadata-db-error-200-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/metadata",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": [
+            "0xa"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "meta-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, platform, data_source, raw_api_data, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "in",
+                "token_address",
+                [
+                  "0xa"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-tokens-metadata-empty-addresses",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/metadata",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": []
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-tokens-metadata-bad-type",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/metadata",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": "0xa"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-tokens-metadata-missing-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/metadata",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "111"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'addresses' of 'req.body' as it is undefined.",
+          "data": []
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-token-stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "status": "bought",
+              "discovered_at": "2026-01-01T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb",
+              "token_symbol": "B",
+              "status": "monitoring",
+              "discovered_at": "2026-01-02T00:00:00Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xa",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1.5",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "executed_at": "2026-12-25T00:00:11.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "498"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 2,
+            "monitoring": 1,
+            "bought": 1,
+            "exited": 0,
+            "buyRate": "50.0",
+            "tokens": [
+              {
+                "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "token_address": "0xb",
+                "token_symbol": "B",
+                "status": "monitoring",
+                "discovered_at": "2026-01-02T00:00:00Z",
+                "tradeCount": 0,
+                "buyCount": 0,
+                "sellCount": 0
+              },
+              {
+                "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "token_address": "0xa",
+                "token_symbol": "A",
+                "status": "bought",
+                "discovered_at": "2026-01-01T00:00:00Z",
+                "tradeCount": 0,
+                "buyCount": 0,
+                "sellCount": 0
+              }
+            ]
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              1000,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              2000,
+              2999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              3000,
+              3999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              4000,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              5000,
+              5999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              6000,
+              6999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              7000,
+              7999
+            ],
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-stats-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "98"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 0,
+            "monitoring": 0,
+            "bought": 0,
+            "exited": 0,
+            "buyRate": "0",
+            "tokens": []
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              1000,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              2000,
+              2999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              3000,
+              3999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              4000,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              5000,
+              5999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              6000,
+              6999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              7000,
+              7999
+            ],
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-get-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "A",
+              "status": "bought"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "139"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "token_address": "0xa",
+            "token_symbol": "A",
+            "status": "bought"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-get-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xz",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "代币不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xz"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-get-db-error-swallowed-404",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "tk-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "代币不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-put-status-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "bought"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "status": "bought",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-token-put-status-invalid",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "bad"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "无效的状态"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-token-put-status-missing-body",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "98"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'status' of 'req.body' as it is undefined."
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-token-put-status-db-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "exited"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "upd-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "40"
+        },
+        "json": {
+          "success": false,
+          "error": "更新失败"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "status": "exited",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-post-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "category": "high_quality",
+          "note": "good"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "142"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0xa",
+            "human_judges": {
+              "category": "high_quality",
+              "note": "good",
+              "judge_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "human_judges": {
+                "category": "high_quality",
+                "note": "good",
+                "judge_at": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-post-note-falsy",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "category": "no_user",
+          "note": ""
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "135"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0xa",
+            "human_judges": {
+              "category": "no_user",
+              "note": null,
+              "judge_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "human_judges": {
+                "category": "no_user",
+                "note": null,
+                "judge_at": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-post-invalid-category",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "category": "bad"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "无效的类别"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-judge-post-missing-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "100"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'category' of 'req.body' as it is undefined."
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-judge-post-db-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "category": "fake_pump"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "judge-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "judge-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "human_judges": {
+                "category": "fake_pump",
+                "note": null,
+                "judge_at": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-delete-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "human_judges": {
+                "category": "fake_pump"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "44"
+        },
+        "json": {
+          "success": true,
+          "message": "标注已删除"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "human_judges": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-delete-db-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "del-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "success": false,
+          "error": "del-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "human_judges": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-get-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": null
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "60"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "category": "fake_pump",
+            "note": null
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-get-pgrst116-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "data": null
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-judge-get-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/0xa/judge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "jget-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "jget-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

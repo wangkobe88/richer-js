@@ -167,6 +167,8 @@ pub struct FakeDbSpec {
     #[serde(default)]
     pub errors: Value,
     #[serde(default)]
+    pub responses: Value,
+    #[serde(default)]
     pub calls: Vec<Value>,
 }
 
@@ -200,13 +202,26 @@ pub fn fixtures_dir() -> PathBuf {
         .join("w1")
 }
 
+pub fn fixtures_dir_slice(slice: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("fixtures")
+        .join("web")
+        .join(slice)
+}
+
 pub fn load_spec(path: &Path) -> SpecFile {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|e| panic!("read fixture {}: {e}", path.display()));
     let spec: SpecFile = serde_json::from_str(&text)
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
-    assert_eq!(spec.slice, "w1", "fixture slice {}", path.display());
+    assert!(
+        spec.slice == "w1" || spec.slice == "w2",
+        "fixture slice {}",
+        path.display()
+    );
     spec
 }
 
@@ -387,14 +402,29 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     );
     let clock = Arc::new(FixedClock::from_i64(case.clock.now_ms));
     let db = Arc::new(
-        richer_web::FakeDb::from_fixture(
+        richer_web::FakeDb::from_fixture_full(
             Some(&case.fake_db.state),
             Some(&case.fake_db.errors),
+            Some(&case.fake_db.responses),
         )
         .expect("fake db"),
     );
     let logger = Arc::new(richer_web::MemoryLogger::new());
     let roots = richer_web::WebRoots::default_repo_root();
+    let default_config = env
+        .load_default_config(&roots.repo_root)
+        .unwrap_or(serde_json::Value::Null);
+    let enc_key = case
+        .env
+        .get("ENCRYPTION_KEY")
+        .and_then(|v| v.as_ref())
+        .filter(|s| !s.is_empty())
+        .cloned();
+    let crypto = Arc::new(richer_web::crypto::WebCrypto::new(
+        enc_key,
+        Some(Arc::new(richer_web::crypto::DeterministicRandom::new())),
+    ));
+    let ids = Arc::new(richer_web::ids::CounterIds::new());
     let state = richer_web::WebAppState::new(
         clock,
         env,
@@ -402,7 +432,10 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         Arc::new(richer_web::RealFs),
         logger,
         roots,
-    );
+    )
+    .with_default_config(default_config)
+    .with_crypto(crypto)
+    .with_ids(ids);
     let app = richer_web::WebApp::new(state);
     let req = build_request(&case.request);
     let response = app.handle(req);

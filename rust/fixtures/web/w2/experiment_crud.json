@@ -1,0 +1,5461 @@
+{
+  "schema": "web-case/v1",
+  "id": "w2-experiment_crud",
+  "slice": "w2",
+  "description": "W2 experiment_crud",
+  "cases": [
+    {
+      "id": "w2-experiments-list-basic",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-b",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "975"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experimentName": "exp-a",
+              "experimentDescription": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "tradingMode": "virtual",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-25T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": false,
+              "isCompleted": true
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experimentName": "exp-b",
+              "experimentDescription": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "tradingMode": "virtual",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-24T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": true,
+              "isCompleted": false
+            }
+          ],
+          "count": 2,
+          "total": 2,
+          "limit": 50,
+          "offset": 0
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiments-list-filters",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {
+          "status": "stopped",
+          "mode": "virtual",
+          "blockchain": "bsc",
+          "limit": "1",
+          "offset": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "67"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "count": 0,
+          "total": 1,
+          "limit": 1,
+          "offset": 1
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "status",
+                "stopped"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "virtual"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              1,
+              1
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiments-list-tradingMode-alias",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {
+          "tradingMode": "live"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "live",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "518"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experimentName": "exp-a",
+              "experimentDescription": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "tradingMode": "live",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-25T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": false,
+              "isCompleted": true
+            }
+          ],
+          "count": 1,
+          "total": 1,
+          "limit": 50,
+          "offset": 0
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiments-list-virtual-id",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {
+          "virtualExpId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "sourceExperimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+                }
+              },
+              "stats": null,
+              "trading_mode": "backtest",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1012"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experimentName": "exp-a",
+              "experimentDescription": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "tradingMode": "virtual",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-25T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": false,
+              "isCompleted": true
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experimentName": "exp-a",
+              "experimentDescription": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "sourceExperimentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+                }
+              },
+              "stats": null,
+              "tradingMode": "backtest",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-25T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": false,
+              "isCompleted": true
+            }
+          ],
+          "count": 2,
+          "total": 2,
+          "limit": 50,
+          "offset": 0
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "or",
+                "",
+                "id.eq.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,and(trading_mode.eq.backtest,config->backtest->>sourceExperimentId.eq.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiments-list-limit-quirks",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {
+          "limit": "0",
+          "offset": "-5"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "521"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experimentName": "exp-a",
+              "experimentDescription": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "tradingMode": "virtual",
+              "strategyType": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "klineType": "1m",
+              "startedAt": "2026-12-25T00:00:00.000Z",
+              "stoppedAt": "2026-12-25T00:05:00.000Z",
+              "createdAt": "2026-12-25T00:00:00.000Z",
+              "duration": 300000,
+              "isRunning": false,
+              "isCompleted": true
+            }
+          ],
+          "count": 1,
+          "total": 1,
+          "limit": 50,
+          "offset": 0
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiments-list-virtual-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {
+          "virtualExpId": "bad id"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "57"
+        },
+        "json": {
+          "success": false,
+          "error": "非法的 virtualExpId 参数"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-experiments-list-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiments",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "boom-list",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "boom-list"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "wallet": {
+                  "address": "0xabc",
+                  "privateKey": "secret"
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "505"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "experimentName": "exp-a",
+            "experimentDescription": "desc-a",
+            "status": "stopped",
+            "config": {
+              "name": "exp-a",
+              "wallet": {
+                "address": "0xabc",
+                "hasPrivateKey": true
+              }
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "stoppedAt": "2026-12-25T00:05:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 300000,
+            "isRunning": false,
+            "isCompleted": true
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-no-stopped",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": null,
+              "status": "stopped",
+              "config": null,
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": null,
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "410"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "experimentName": "exp-a",
+            "experimentDescription": null,
+            "status": "stopped",
+            "config": {},
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "stoppedAt": null,
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": true
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/missing",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "missing"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/x",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "boom-get",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "success": false,
+          "error": "boom-get"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "x"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-experiment-ok-no-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "renamed",
+          "experiment_description": "nd"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "config": null,
+              "updated_at": "2026-12-25T00:00:00.000Z",
+              "experiment_name": "renamed",
+              "experiment_description": "nd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-experiment-config-null-db-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "renamed",
+          "experiment_description": "nd"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.update": {
+            "message": "null value in column \"config\" of relation \"experiments\" violates not-null constraint",
+            "code": "23502"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "116"
+        },
+        "json": {
+          "success": false,
+          "error": "null value in column \"config\" of relation \"experiments\" violates not-null constraint"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "config": null,
+              "updated_at": "2026-12-25T00:00:00.000Z",
+              "experiment_name": "renamed",
+              "experiment_description": "nd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-experiment-not-found",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/missing",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "missing"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-experiment-missing-body",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "107"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'experiment_name' of 'req.body' as it is undefined."
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-experiment-exists-db-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exists-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-name-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": "  trimmed  "
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "experiment_name": "trimmed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-name-not-found",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/missing/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": "ok"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "missing"
+              ]
+            ],
+            "body": {
+              "experiment_name": "ok"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-name-invalid-type",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": 5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "49"
+        },
+        "json": {
+          "success": false,
+          "error": "无效的实验名字"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-name-empty",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": "   "
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "实验名字不能为空"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-name-too-long",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": false,
+          "error": "实验名字不能超过100个字符"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-name-missing-body",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "106"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'experimentName' of 'req.body' as it is undefined."
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-name-db-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experimentName": "ok"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.update": {
+            "message": "name-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "name-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "experiment_name": "ok"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-status-running",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "running"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "status": "running",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-status-stopped",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "stopped"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "status": "stopped",
+              "stopped_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-status-other",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "weird"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "status": "weird"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-status-missing-key",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-status-missing-body",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "98"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'status' of 'req.body' as it is undefined."
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-put-status-db-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "status": "stopped"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.update": {
+            "message": "st-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "更新状态失败"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "status": "stopped",
+              "stopped_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-system-stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "live",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "350"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 2,
+            "by_status": {
+              "stopped": 1,
+              "running": 1
+            },
+            "by_mode": {
+              "virtual": 1,
+              "live": 1
+            },
+            "by_blockchain": {
+              "bsc": 2
+            },
+            "recent": [
+              {
+                "status": "stopped",
+                "trading_mode": "virtual",
+                "blockchain": "bsc",
+                "created_at": "2026-12-25T00:00:00.000Z"
+              },
+              {
+                "status": "running",
+                "trading_mode": "live",
+                "blockchain": "bsc",
+                "created_at": "2026-12-25T00:00:00.000Z"
+              }
+            ]
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "status, trading_mode, blockchain, created_at",
+            "filters": [],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-system-stats-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "stats-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "94"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 0,
+            "by_status": {},
+            "by_mode": {},
+            "by_blockchain": {},
+            "recent": []
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "status, trading_mode, blockchain, created_at",
+            "filters": [],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-analyze-all-mixed",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments/analyze-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": {
+                "tokenCount": 2
+              },
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "experiment_name": "exp-c",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "executed_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "50",
+              "output_amount": "2",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "executed_at": "2026-12-25T00:00:02.000Z"
+            },
+            {
+              "id": "t3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xB",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "2",
+              "output_amount": "200",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "executed_at": "2026-12-25T00:00:03.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "553"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 3,
+            "processed": 1,
+            "failed": 0,
+            "skipped": 2,
+            "details": [
+              {
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "name": "exp-a",
+                "status": "skipped",
+                "reason": "已有统计数据"
+              },
+              {
+                "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "name": "exp-a",
+                "status": "skipped",
+                "reason": "实验未完成"
+              },
+              {
+                "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                "name": "exp-c",
+                "status": "success",
+                "stats": {
+                  "tokenCount": 0,
+                  "profitCount": 0,
+                  "lossCount": 0,
+                  "winRate": 0,
+                  "totalReturn": 0,
+                  "bnbChange": 0,
+                  "totalSpent": 0,
+                  "totalReceived": 0,
+                  "calculatedAt": "2026-12-25T00:00:00.000Z"
+                }
+              }
+            ]
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+              ]
+            ],
+            "body": {
+              "stats": {
+                "tokenCount": 0,
+                "profitCount": 0,
+                "lossCount": 0,
+                "winRate": 0,
+                "totalReturn": 0,
+                "bnbChange": 0,
+                "totalSpent": 0,
+                "totalReceived": 0,
+                "calculatedAt": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-analyze-all-update-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments/analyze-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "executed_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "50",
+              "output_amount": "2",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "executed_at": "2026-12-25T00:00:02.000Z"
+            },
+            {
+              "id": "t3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xB",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "2",
+              "output_amount": "200",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "executed_at": "2026-12-25T00:00:03.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.update": {
+            "message": "upd-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "208"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 1,
+            "processed": 0,
+            "failed": 1,
+            "skipped": 0,
+            "details": [
+              {
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "name": "exp-a",
+                "status": "failed",
+                "error": "保存统计数据失败: upd-boom"
+              }
+            ]
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "stats": {
+                "tokenCount": 2,
+                "profitCount": 1,
+                "lossCount": 0,
+                "winRate": 50,
+                "totalReturn": 50,
+                "bnbChange": 1.5,
+                "totalSpent": 3,
+                "totalReceived": 4.5,
+                "calculatedAt": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-analyze-all-list-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments/analyze-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "list-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "85"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "total": 0,
+            "processed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "details": []
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-stats-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "executed_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "50",
+              "output_amount": "2",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "executed_at": "2026-12-25T00:00:02.000Z"
+            },
+            {
+              "id": "t3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xB",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "2",
+              "output_amount": "200",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "executed_at": "2026-12-25T00:00:03.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "193"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "tokenCount": 2,
+            "profitCount": 1,
+            "lossCount": 0,
+            "winRate": 50,
+            "totalReturn": 50,
+            "bnbChange": 1.5,
+            "totalSpent": 3,
+            "totalReceived": 4.5,
+            "calculatedAt": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "stats": {
+                "tokenCount": 2,
+                "profitCount": 1,
+                "lossCount": 0,
+                "winRate": 50,
+                "totalReturn": 50,
+                "bnbChange": 1.5,
+                "totalSpent": 3,
+                "totalReceived": 4.5,
+                "calculatedAt": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-stats-empty",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "187"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "tokenCount": 0,
+            "profitCount": 0,
+            "lossCount": 0,
+            "winRate": 0,
+            "totalReturn": 0,
+            "bnbChange": 0,
+            "totalSpent": 0,
+            "totalReceived": 0,
+            "calculatedAt": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "stats": {
+                "tokenCount": 0,
+                "profitCount": 0,
+                "lossCount": 0,
+                "winRate": 0,
+                "totalReturn": 0,
+                "bnbChange": 0,
+                "totalSpent": 0,
+                "totalReceived": 0,
+                "calculatedAt": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-stats-trades-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "trades.select": {
+            "message": "tr-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "查询交易数据失败: tr-boom"
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-stats-update-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "1",
+              "output_amount": "100",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "executed_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "t2",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xA",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "sell",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "50",
+              "output_amount": "2",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "executed_at": "2026-12-25T00:00:02.000Z"
+            },
+            {
+              "id": "t3",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "signal_id": "s1",
+              "token_address": "0xB",
+              "token_symbol": "TKA",
+              "token_id": "tid1",
+              "chain": "bsc",
+              "trade_direction": "buy",
+              "trade_status": "success",
+              "input_currency": "BNB",
+              "output_currency": "TKA",
+              "input_amount": "2",
+              "output_amount": "200",
+              "unit_price": "0.015",
+              "success": true,
+              "is_virtual_trade": true,
+              "error_message": "SHOULD_DROP",
+              "tx_hash": "0xSHOULD_DROP",
+              "gas_used": 123,
+              "gas_price": "456",
+              "metadata": {
+                "note": "m"
+              },
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "executed_at": "2026-12-25T00:00:03.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.update": {
+            "message": "stats-save-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "69"
+        },
+        "json": {
+          "success": false,
+          "error": "保存统计数据失败: stats-save-boom"
+        },
+        "db_calls": [
+          {
+            "table": "trades",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "stats": {
+                "tokenCount": 2,
+                "profitCount": 1,
+                "lossCount": 0,
+                "winRate": 50,
+                "totalReturn": 50,
+                "bnbChange": 1.5,
+                "totalSpent": 3,
+                "totalReceived": 4.5,
+                "calculatedAt": "2026-12-25T00:00:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-holder-blacklist-stats",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/holder-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "token_holders": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xbbb"
+                  },
+                  {
+                    "address": "0xccc"
+                  },
+                  {
+                    "address": "0xeee"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xBBB"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok2",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x999"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "395"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 2,
+            "blacklistedTokens": 1,
+            "blacklistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 1,
+            "whitelistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address, holder_data",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-holder-blacklist-stats-all-chain",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/holder-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "all",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "token_holders": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xbbb"
+                  },
+                  {
+                    "address": "0xccc"
+                  },
+                  {
+                    "address": "0xeee"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xBBB"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok2",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x999"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "395"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 2,
+            "blacklistedTokens": 1,
+            "blacklistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "blacklistWalletCount": 3,
+            "whitelistedTokens": 1,
+            "whitelistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address, holder_data",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-holder-blacklist-stats-redirect",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/holder-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "sourceExperimentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "token_holders": [
+            {
+              "token_address": "0xx",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xeee"
+                  }
+                ]
+              }
+            },
+            {
+              "token_address": "0xs",
+              "experiment_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xbbb"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "289"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 1,
+            "blacklistedTokens": 1,
+            "blacklistedTokenList": [
+              {
+                "token": "0xs",
+                "hasBlacklist": true,
+                "blacklistedHolders": 1,
+                "hasWhitelist": false,
+                "whitelistedHolders": 0
+              }
+            ],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 0,
+            "whitelistedTokenList": [],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address, holder_data",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-holder-blacklist-stats-experiment-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/holder-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "token_holders": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xbbb"
+                  },
+                  {
+                    "address": "0xccc"
+                  },
+                  {
+                    "address": "0xeee"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok1",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0xBBB"
+                  }
+                ]
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtok2",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x999"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exp-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "395"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 2,
+            "blacklistedTokens": 1,
+            "blacklistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 1,
+            "whitelistedTokenList": [
+              {
+                "token": "0xtok1",
+                "hasBlacklist": true,
+                "blacklistedHolders": 2,
+                "hasWhitelist": true,
+                "whitelistedHolders": 1
+              }
+            ],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address, holder_data",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-early-trader-blacklist-b4",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/early-trader-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 5,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 1
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 9,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 0
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 3,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 2
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 7,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 3
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT3",
+              "action": "buy",
+              "metadata": {}
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT4",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderBlacklistCount": 0
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "689"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 3,
+            "blacklistedTokens": 2,
+            "blacklistedTokenList": [
+              {
+                "token": "0xT1",
+                "hasBlacklist": true,
+                "blacklistedTraders": 5,
+                "hasWhitelist": true,
+                "whitelistedTraders": 1,
+                "uniqueParticipants": 5
+              },
+              {
+                "token": "0xT2",
+                "hasBlacklist": true,
+                "blacklistedTraders": 5,
+                "hasWhitelist": true,
+                "whitelistedTraders": 3,
+                "uniqueParticipants": 3
+              }
+            ],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 2,
+            "whitelistedTokenList": [
+              {
+                "token": "0xT1",
+                "hasBlacklist": true,
+                "blacklistedTraders": 5,
+                "hasWhitelist": true,
+                "whitelistedTraders": 1,
+                "uniqueParticipants": 5
+              },
+              {
+                "token": "0xT2",
+                "hasBlacklist": true,
+                "blacklistedTraders": 5,
+                "hasWhitelist": true,
+                "whitelistedTraders": 3,
+                "uniqueParticipants": 3
+              }
+            ],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "token_address, metadata, action",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "action",
+                "buy"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-early-trader-blacklist-redirect",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/early-trader-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "sourceExperimentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 5,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 1
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 9,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 0
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 3,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 2
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 7,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 3
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT3",
+              "action": "buy",
+              "metadata": {}
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT4",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderBlacklistCount": 0
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "187"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 0,
+            "blacklistedTokens": 0,
+            "blacklistedTokenList": [],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 0,
+            "whitelistedTokenList": [],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "token_address, metadata, action",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ],
+              [
+                "eq",
+                "action",
+                "buy"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-early-trader-blacklist-query-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/early-trader-blacklist-stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0xBBB",
+              "category": "dev",
+              "chain": "bsc"
+            },
+            {
+              "id": "w2",
+              "address": "0xccc",
+              "category": "pump_group",
+              "chain": "bsc"
+            },
+            {
+              "id": "w3",
+              "address": "0xddd",
+              "category": "negative_holder",
+              "chain": "eth"
+            },
+            {
+              "id": "w4",
+              "address": "0xEEE",
+              "category": "good_holder",
+              "chain": "bsc"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 5,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 1
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT1",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 9,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 0
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 3,
+                  "earlyTraderBlacklistCount": 5,
+                  "earlyTraderWhitelistCount": 2
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT2",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderUniqueParticipants": 7,
+                  "earlyTraderBlacklistCount": 2,
+                  "earlyTraderWhitelistCount": 3
+                }
+              }
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT3",
+              "action": "buy",
+              "metadata": {}
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xT4",
+              "action": "buy",
+              "metadata": {
+                "preBuyCheckFactors": {
+                  "earlyTraderBlacklistCount": 0
+                }
+              }
+            }
+          ]
+        },
+        "errors": {
+          "strategy_signals.select": {
+            "message": "sig-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "187"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalTokens": 0,
+            "blacklistedTokens": 0,
+            "blacklistedTokenList": [],
+            "blacklistWalletCount": 2,
+            "whitelistedTokens": 0,
+            "whitelistedTokenList": [],
+            "whitelistWalletCount": 1
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config, blockchain",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "token_address, metadata, action",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "action",
+                "buy"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "in",
+                "category",
+                [
+                  "dev",
+                  "pump_group",
+                  "negative_holder"
+                ]
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "category",
+                "good_holder"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-missing-keys",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "316"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "status": "initializing",
+            "config": {},
+            "stats": null,
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "stoppedAt": null,
+            "createdAt": null,
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-experiment-get-created-at-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "created_at": null,
+              "started_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "338"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "status": "initializing",
+            "config": {},
+            "stats": null,
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "stoppedAt": null,
+            "createdAt": "1970-01-01T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -12,7 +12,9 @@ use richer_web::app::{WebApp, WebAppState};
 use richer_web::config::{
     default_repo_root, parse_cli_args, resolve_env_file, CliArgs, WebEnv,
 };
-use richer_web::db::UnavailableDb;
+use richer_web::crypto::{OsRandom, WebCrypto};
+use richer_web::db_http::PostgrestCurlDb;
+use richer_web::ids::RandomIds;
 use richer_web::fs::{RealFs, WebRoots};
 use richer_web::logger::{Log, StdLogger};
 use richer_web::server::Server;
@@ -55,15 +57,23 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
     let port = env.web_port()?;
     let roots = WebRoots::from_repo_root(&repo_root);
 
+    let crypto = Arc::new(WebCrypto::from_env_value(
+        env.encryption_key(),
+        Some(Arc::new(OsRandom)),
+    ));
+    let ids = Arc::new(RandomIds::new(Arc::new(OsRandom)));
+    let db = Arc::new(PostgrestCurlDb::new(db_config.clone()));
     let state = WebAppState::new(
         clock,
         env,
-        Arc::new(UnavailableDb),
+        db,
         Arc::new(RealFs),
         logger.clone(),
         roots,
     )
-    .with_default_config(default_config);
+    .with_default_config(default_config)
+    .with_crypto(crypto)
+    .with_ids(ids);
     let app = Arc::new(WebApp::new(state));
     let server = Server::bind(&parsed.host, port, app)
         .map_err(|err| format!("监听 {}:{} 失败: {}", parsed.host, port, err))?;

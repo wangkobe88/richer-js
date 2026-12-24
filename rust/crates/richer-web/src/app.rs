@@ -11,7 +11,9 @@ use crate::auth::{self, AuthDecision};
 use crate::body::{self, DEFAULT_BODY_LIMIT_BYTES};
 use crate::config::WebEnv;
 use crate::cors;
+use crate::crypto::{CryptoService, WebCrypto};
 use crate::db::WebDb;
+use crate::ids::{CounterIds, IdGenerator};
 use crate::error::{error_json_bytes, not_found_response};
 use crate::fs::{WebFs, WebRoots};
 use crate::http::{Request, Response};
@@ -36,6 +38,12 @@ pub struct WebAppState {
     pub roots: WebRoots,
     pub body_limit_bytes: usize,
     pub default_config: Value,
+    pub crypto: Arc<dyn CryptoService>,
+    pub ids: Arc<dyn IdGenerator>,
+    /// CaseCollectionService one-shot restart sweep flag (`_ensureSweep`).
+    pub case_collections_swept: Arc<std::sync::atomic::AtomicBool>,
+    /// `_bootAt` captured when the service instance was constructed.
+    pub case_collections_boot_at: String,
 }
 
 impl WebAppState {
@@ -47,6 +55,7 @@ impl WebAppState {
         logger: Arc<dyn Log>,
         roots: WebRoots,
     ) -> Self {
+        let clock_ref = clock.clone();
         Self {
             clock,
             env,
@@ -56,6 +65,12 @@ impl WebAppState {
             roots,
             body_limit_bytes: DEFAULT_BODY_LIMIT_BYTES,
             default_config: Value::Null,
+            crypto: Arc::new(WebCrypto::new(None, None)),
+            ids: Arc::new(CounterIds::new()),
+            case_collections_swept: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            case_collections_boot_at: iso_now(clock_ref.as_ref()).unwrap_or_else(|_| {
+                "1970-01-01T00:00:00.000Z".to_string()
+            }),
         }
     }
 
@@ -66,6 +81,16 @@ impl WebAppState {
 
     pub fn with_default_config(mut self, config: Value) -> Self {
         self.default_config = config;
+        self
+    }
+
+    pub fn with_crypto(mut self, crypto: Arc<dyn CryptoService>) -> Self {
+        self.crypto = crypto;
+        self
+    }
+
+    pub fn with_ids(mut self, ids: Arc<dyn IdGenerator>) -> Self {
+        self.ids = ids;
         self
     }
 
@@ -189,6 +214,9 @@ impl WebApp {
                 CoreRoute::ApiIndex => w1::api_index_response(),
                 CoreRoute::SupabaseConfig => w1::supabase_config_response(&self.state.env),
             };
+        }
+        if let Some(resp) = crate::w2::dispatch(&self.state, req) {
+            return resp;
         }
         if let Some(page) = pages::match_page(req) {
             return match self.serve_page(req, page) {

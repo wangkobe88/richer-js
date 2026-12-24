@@ -1,0 +1,2597 @@
+{
+  "schema": "web-case/v1",
+  "id": "w2-kline_refresh",
+  "slice": "w2",
+  "description": "W2 kline_refresh",
+  "cases": [
+    {
+      "id": "w2-refresh-prices-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.001",
+              "block_time": "2026-12-25T00:00:02Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.002",
+              "block_time": "2026-12-25T00:00:01Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xb",
+              "price_usd": "0.1",
+              "block_time": "2026-12-25T00:00:03Z",
+              "price_outlier": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": true,
+          "updated": 2,
+          "failed": 0,
+          "duration": 0,
+          "message": "成功更新 2 个代币价格"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xb"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "current_price_usd": 0.001,
+              "price_updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xb"
+              ]
+            ],
+            "body": {
+              "current_price_usd": 0.1,
+              "price_updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-refresh-prices-no-tokens",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "92"
+        },
+        "json": {
+          "success": true,
+          "updated": 0,
+          "failed": 0,
+          "duration": 0,
+          "message": "没有需要更新的代币"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-refresh-prices-no-ticks",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "110"
+        },
+        "json": {
+          "success": true,
+          "updated": 0,
+          "failed": 0,
+          "duration": 0,
+          "message": "无 tick 数据（代币尚无成交记录）"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-refresh-prices-tokens-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "tokens-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "65"
+        },
+        "json": {
+          "success": false,
+          "error": "获取代币列表失败: tokens-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-refresh-prices-update-failed-count",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.001",
+              "block_time": "2026-12-25T00:00:02Z"
+            },
+            {
+              "token_address": "0xb",
+              "price_usd": "0.1",
+              "block_time": "2026-12-25T00:00:03Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "u-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "110"
+        },
+        "json": {
+          "success": true,
+          "updated": 0,
+          "failed": 0,
+          "duration": 0,
+          "message": "无 tick 数据（代币尚无成交记录）"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xb"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-refresh-prices-nan-price-skips",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tokens/refresh-prices",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "abc",
+              "block_time": "2026-12-25T00:00:02Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "110"
+        },
+        "json": {
+          "success": true,
+          "updated": 0,
+          "failed": 0,
+          "duration": 0,
+          "message": "无 tick 数据（代币尚无成交记录）"
+        },
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-token-id",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xa",
+          "startTime": "1798156800000",
+          "endTime": "1798156980000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.1",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:00:05.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.2",
+              "bnb_amount": "2",
+              "block_time": "2026-12-25T00:00:35.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.15",
+              "bnb_amount": "0.5",
+              "block_time": "2026-12-25T00:01:10.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "abc",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:01:20.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.3",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:02:00.000Z",
+              "price_outlier": true
+            }
+          ],
+          "strategy_signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "created_at": "2026-12-25T00:00:05.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1146"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [
+            {
+              "timestamp": 1798156800,
+              "datetime": "2026-12-25T00:00:00.000Z",
+              "open_price": "0.1",
+              "high_price": "0.2",
+              "low_price": "0.1",
+              "close_price": "0.2",
+              "volume": "3"
+            },
+            {
+              "timestamp": 1798156860,
+              "datetime": "2026-12-25T00:01:00.000Z",
+              "open_price": "0.15",
+              "high_price": "0.15",
+              "low_price": "0.15",
+              "close_price": "0.15",
+              "volume": "0.5"
+            }
+          ],
+          "signals": [
+            {
+              "id": "s1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xtokenA",
+              "token_symbol": "TKA",
+              "chain": "bsc",
+              "signal_type": "BUY",
+              "action": "buy",
+              "confidence": "0.8",
+              "reason": "r",
+              "metadata": {
+                "execution_reason": "negative_dev",
+                "execution_status": "failed",
+                "executed_at": "2026-12-25T00:00:12.000Z"
+              },
+              "executed": true,
+              "execution_reason": "negative_dev",
+              "execution_status": "failed",
+              "executed_at": "2026-12-25T00:00:12.000Z",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "timestamp": "2026-12-25T00:00:05.000Z"
+            }
+          ],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "TKA",
+            "address": "0xa",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798156980,
+            "data_start_date": "2026-12-25",
+            "data_end_date": "2026-12-25"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-first-token-backtest",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "source": "trades"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "backtest": {
+                  "startTime": "2026-12-25T00:00:00.000Z",
+                  "endTime": "2026-12-25T00:03:00.000Z"
+                }
+              },
+              "stats": null,
+              "trading_mode": "backtest",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xb",
+              "token_symbol": "TKB",
+              "discovered_at": "2026-12-24T00:00:00Z"
+            },
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA",
+              "discovered_at": "2026-12-23T00:00:00Z"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.1",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:00:05.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.2",
+              "bnb_amount": "2",
+              "block_time": "2026-12-25T00:00:35.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.15",
+              "bnb_amount": "0.5",
+              "block_time": "2026-12-25T00:01:10.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "abc",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:01:20.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.3",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:02:00.000Z",
+              "price_outlier": true
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "637"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [
+            {
+              "timestamp": 1798156800,
+              "datetime": "2026-12-25T00:00:00.000Z",
+              "open_price": "0.1",
+              "high_price": "0.2",
+              "low_price": "0.1",
+              "close_price": "0.2",
+              "volume": "3"
+            },
+            {
+              "timestamp": 1798156860,
+              "datetime": "2026-12-25T00:01:00.000Z",
+              "open_price": "0.15",
+              "high_price": "0.15",
+              "low_price": "0.15",
+              "close_price": "0.15",
+              "volume": "0.5"
+            }
+          ],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "TKA",
+            "address": "0xa",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798156980,
+            "data_start_date": "2026-12-25",
+            "data_end_date": "2026-12-25"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              0
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-empty-tokens",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "174"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "N/A",
+            "address": null
+          },
+          "time_range": {
+            "start_date": "-",
+            "end_date": "-"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              0
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-experiment-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/missing/kline",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "missing"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-invalid-time",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xa",
+          "startTime": "abc",
+          "endTime": "123"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "Invalid time value"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-started-stopped",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.1",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:00:05.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.2",
+              "bnb_amount": "2",
+              "block_time": "2026-12-25T00:00:35.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.15",
+              "bnb_amount": "0.5",
+              "block_time": "2026-12-25T00:01:10.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "abc",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:01:20.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.3",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:02:00.000Z",
+              "price_outlier": true
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "637"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [
+            {
+              "timestamp": 1798156800,
+              "datetime": "2026-12-25T00:00:00.000Z",
+              "open_price": "0.1",
+              "high_price": "0.2",
+              "low_price": "0.1",
+              "close_price": "0.2",
+              "volume": "3"
+            },
+            {
+              "timestamp": 1798156860,
+              "datetime": "2026-12-25T00:01:00.000Z",
+              "open_price": "0.15",
+              "high_price": "0.15",
+              "low_price": "0.15",
+              "close_price": "0.15",
+              "volume": "0.5"
+            }
+          ],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "TKA",
+            "address": "0xa",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798157100,
+            "data_start_date": "2026-12-25",
+            "data_end_date": "2026-12-25"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:05:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-ticks-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xa",
+          "startTime": "1798156800000",
+          "endTime": "1798156980000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA"
+            }
+          ]
+        },
+        "errors": {
+          "wss_price_ticks.select": {
+            "message": "tick-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "查询 wss_price_ticks 失败: tick-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-signals-error-swallowed",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xa",
+          "startTime": "1798156800000",
+          "endTime": "1798156980000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "token_symbol": "TKA"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "token_address": "0xa",
+              "price_usd": "0.1",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:00:05.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.2",
+              "bnb_amount": "2",
+              "block_time": "2026-12-25T00:00:35.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.15",
+              "bnb_amount": "0.5",
+              "block_time": "2026-12-25T00:01:10.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "abc",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:01:20.000Z",
+              "price_outlier": false
+            },
+            {
+              "token_address": "0xa",
+              "price_usd": "0.3",
+              "bnb_amount": "1",
+              "block_time": "2026-12-25T00:02:00.000Z",
+              "price_outlier": true
+            }
+          ]
+        },
+        "errors": {
+          "strategy_signals.select": {
+            "message": "sig-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "637"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [
+            {
+              "timestamp": 1798156800,
+              "datetime": "2026-12-25T00:00:00.000Z",
+              "open_price": "0.1",
+              "high_price": "0.2",
+              "low_price": "0.1",
+              "close_price": "0.2",
+              "volume": "3"
+            },
+            {
+              "timestamp": 1798156860,
+              "datetime": "2026-12-25T00:01:00.000Z",
+              "open_price": "0.15",
+              "high_price": "0.15",
+              "low_price": "0.15",
+              "close_price": "0.15",
+              "volume": "0.5"
+            }
+          ],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "TKA",
+            "address": "0xa",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798156980,
+            "data_start_date": "2026-12-25",
+            "data_end_date": "2026-12-25"
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-token-symbol-missing",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "startTime": "1798156800000",
+          "endTime": "1798156980000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "token_address": "0xa",
+              "discovered_at": "2026-01-01T00:00:00Z"
+            }
+          ],
+          "wss_price_ticks": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "253"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "address": "0xa",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798156980
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "discovered_at",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              0
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-kline-tokenid-unknown",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/kline",
+        "headers": {},
+        "query": {
+          "tokenId": "0xunknown",
+          "startTime": "1798156800000",
+          "endTime": "1798156980000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [],
+          "wss_price_ticks": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "278"
+        },
+        "json": {
+          "success": true,
+          "kline_data": [],
+          "signals": [],
+          "trades_on_chart": [],
+          "interval_minutes": 1,
+          "token": {
+            "symbol": "Unknown",
+            "address": "0xunknown",
+            "blockchain": "bsc"
+          },
+          "time_range": {
+            "start_date": "2026-12-25",
+            "end_date": "2026-12-25",
+            "start_timestamp": 1798156800,
+            "end_timestamp": 1798156980
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "config",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xunknown"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "price_usd, bnb_amount, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xunknown"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "gte",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "lte",
+                "block_time",
+                "2026-12-25T00:03:00.000Z"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "order",
+                "action",
+                "desc"
+              ],
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}
