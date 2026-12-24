@@ -1,6 +1,12 @@
 //! TPA gate wiring / gate-layer consumption contract (spec §3.2.5):
 //! `resolveGateActivation` (via richer-strategy), TPA section projection in
 //! `decideGateLayer`, and `buildGateLayerRows` TPA row.
+//!
+//! NOTE (M3 scope): `tpa_decide_gate_layer_projection` / `tpa_gate_layer_rows_value`
+//! intentionally implement only the TPA row slice of `gate-layer.js` (FP/TPA; AF/cheat/BP
+//! rows are empty placeholders) — they are fixture-contract helpers, NOT the general
+//! gate-layer core. When the full `factor-checks` crate/module lands, replace with the
+//! complete implementation (TPA row via injected builder) and delete this subset.
 
 use richer_strategy::resolve_gate_activation;
 use richer_strategy::JsVal;

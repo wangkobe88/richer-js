@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use richer_analysis::jsutil::{decode_fixture, jval, num_or_zero, prop, to_num, str_of};
-use richer_analysis::tpa_io::{Logger, WalletProfileBuilder, WalletScorer};
+use richer_analysis::tpa_io::{Logger, WalletProfileBuilder};
 use richer_core::Clock;
 use richer_strategy::JsVal;
 use serde_json::Value;
@@ -126,52 +126,6 @@ impl Logger for SharedLogger {
     }
 }
 
-/// Placeholder O-2 scorer stub for parity runs (wallet-scorer公式未迁，O-2 seam).
-pub struct StubScorer;
-
-impl WalletScorer for StubScorer {
-    fn score_token_from_holders(
-        &mut self,
-        wallet_profiles: &mut Vec<JsVal>,
-        _wallet_holding_pct: &JsVal,
-        _wallet_score: &JsVal,
-        _params_override: &JsVal,
-    ) -> Result<JsVal, String> {
-        for p in wallet_profiles.iter_mut() {
-            richer_analysis::jsutil::obj_set(p, "score", JsVal::Number(0.0));
-        }
-        Ok(JsVal::object_pairs([
-            ("totalScore", JsVal::Number(0.0)),
-            ("totalScoreAll", JsVal::Number(0.0)),
-            ("totalScoreTopN", JsVal::Number(0.0)),
-            ("penalized", JsVal::Bool(false)),
-            ("penaltyReason", JsVal::Null),
-            ("holderCount", JsVal::Number(wallet_profiles.len() as f64)),
-            ("scoredHolderCount", JsVal::Number(wallet_profiles.len() as f64)),
-            ("sampleApproxCount", JsVal::Number(0.0)),
-            ("fallbackCount", JsVal::Number(wallet_profiles.len() as f64)),
-        ]))
-    }
-    fn compute_zhuang_retail(&mut self, _wallet_profiles: &[JsVal]) -> JsVal {
-        JsVal::object_pairs([
-            ("retailPct", JsVal::Number(0.0)),
-            ("newWalletPct", JsVal::Number(0.0)),
-            ("zhuangPct", JsVal::Number(0.0)),
-            ("neutralPct", JsVal::Number(0.0)),
-            ("holderCount", JsVal::Number(0.0)),
-            ("zhuangScore", JsVal::Null),
-            ("retailScore", JsVal::Null),
-            ("newWalletScore", JsVal::Null),
-            ("neutralScore", JsVal::Null),
-            ("minZR", JsVal::Null),
-            ("gapZR", JsVal::Null),
-        ])
-    }
-    fn compute_zhuang_retail_ratio(&mut self, _zhuang_retail: &JsVal) -> JsVal {
-        JsVal::Null
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct BuilderCall {
     pub ticks: Vec<JsVal>,
@@ -230,72 +184,6 @@ pub fn encode_map(entries: Vec<(String, Value)>) -> Value {
 
 pub fn encode_map_js(entries: Vec<(String, JsVal)>) -> Value {
     encode_map(entries.into_iter().map(|(k, v)| (k, jval(&v))).collect())
-}
-
-/// Used by evaluate ops to filter O-2 scorer-derived paths (documented seam).
-pub fn strip_o2_fields(v: &Value, op: &str, expect_id: &str) -> Value {
-    let mut out = v.clone();
-    if !op.contains("evaluate") && op != "tpaGate.service" {
-        return out;
-    }
-    // Only strip for service evaluate steps.
-    fn strip_eval_result(v: &mut Value) {
-        if let Value::Object(m) = v {
-            if m.contains_key("status") && m.contains_key("asOfMs") {
-                for k in [
-                    "score",
-                    "ratio",
-                    "ratioInfinite",
-                    "legacyHit",
-                    "legacyCode",
-                    "zhuangScore",
-                    "retailScore",
-                    "newWalletScore",
-                    "neutralScore",
-                    "minZR",
-                    "gapZR",
-                    "zhuangPct",
-                    "newWalletPct",
-                    "retailPct",
-                    "neutralPct",
-                    "zhuangHolderCount",
-                ] {
-                    m.remove(k);
-                }
-                // hit/pass/code may depend on legacy score when conviction disabled
-                m.remove("hit");
-                m.remove("pass");
-                m.remove("code");
-                if let Some(Value::Array(items)) = m.get_mut("topHoldersSummary") {
-                    for it in items.iter_mut() {
-                        if let Value::Object(im) = it {
-                            im.remove("score");
-                        }
-                    }
-                }
-            }
-        }
-    }
-    fn walk(v: &mut Value) {
-        match v {
-            Value::Object(m) => {
-                for (_, val) in m.iter_mut() {
-                    strip_eval_result(val);
-                    walk(val);
-                }
-            }
-            Value::Array(a) => {
-                for val in a.iter_mut() {
-                    strip_eval_result(val);
-                    walk(val);
-                }
-            }
-            _ => {}
-        }
-    }
-    walk(&mut out);
-    let _ = expect_id;
-    out
 }
 
 pub fn unused_helpers() {

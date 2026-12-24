@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use crate::jsutil::*;
 use crate::tpa_conviction::{
-    evaluate_conviction_gate, ConvictionLines, DEFAULT_CONVICTION_LINES, TPA_CONVICTION_MODEL,
+    evaluate_conviction_gate, ConvictionConfig, ConvictionLines, DEFAULT_CONVICTION_LINES,
+    TPA_CONVICTION_MODEL,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -245,7 +246,7 @@ pub fn build_tpa_gate_row_val(activation: &JsVal, tpa: &JsVal) -> Result<JsVal, 
     let tpa_truthy = tpa.js_truthy();
     let status = if tpa_truthy { prop(tpa, "status") } else { JsVal::Undefined };
     let assessed = matches!(&status, JsVal::String(s) if s == "assessed");
-    let hit = assessed && matches!(prop(tpa, "hit"), JsVal::Bool(true));
+    let hit = assessed && prop(tpa, "hit").js_truthy();
     let is_conviction = tpa_truthy
         && matches!(prop(tpa, "model"), JsVal::String(s) if s == TPA_CONVICTION_MODEL);
     let lines_raw = if tpa_truthy { prop(tpa, "lines") } else { JsVal::Undefined };
@@ -480,32 +481,33 @@ pub fn build_tpa_factors_snapshot(tpa: &JsVal) -> Value {
 
 // ───────────────────────── config ─────────────────────────
 
-fn default_wallet_history_config() -> JsVal {
+fn default_conviction_config() -> JsVal {
+    let c = ConvictionConfig::default();
     JsVal::object_pairs([
-        ("enabled", JsVal::Bool(true)),
+        ("enabled", JsVal::Bool(c.enabled)),
+        ("zhuangTopN", JsVal::Number(c.zhuang_top_n)),
+        ("bigSharePct", JsVal::Number(c.big_share_pct)),
+        ("retailCountRef", JsVal::Number(c.retail_count_ref)),
+        ("top3BuyBnbRef", JsVal::Number(c.top3_buy_bnb_ref)),
+        ("recentWindowSec", JsVal::Number(c.recent_window_sec)),
+        ("minTickBnb", JsVal::Number(c.min_tick_bnb)),
+        ("lines", default_conviction_lines_jsval()),
         (
-            "excludeCategories",
-            JsVal::array(vec![
-                JsVal::str("wash"),
-                JsVal::str("high_mcap_wash"),
-                JsVal::str("pump_dump"),
+            "walletHistory",
+            JsVal::object_pairs([
+                ("enabled", JsVal::Bool(c.wallet_history.enabled)),
+                (
+                    "excludeCategories",
+                    JsVal::array(
+                        c.wallet_history
+                            .exclude_categories
+                            .iter()
+                            .map(|s| JsVal::String(s.clone()))
+                            .collect(),
+                    ),
+                ),
             ]),
         ),
-    ])
-}
-
-fn default_conviction_config() -> JsVal {
-    let lines = default_conviction_lines_jsval();
-    JsVal::object_pairs([
-        ("enabled", JsVal::Bool(true)),
-        ("zhuangTopN", JsVal::Number(3.0)),
-        ("bigSharePct", JsVal::Number(5.0)),
-        ("retailCountRef", JsVal::Number(15.0)),
-        ("top3BuyBnbRef", JsVal::Number(2.0)),
-        ("recentWindowSec", JsVal::Number(30.0)),
-        ("minTickBnb", JsVal::Number(0.001)),
-        ("lines", lines),
-        ("walletHistory", default_wallet_history_config()),
     ])
 }
 

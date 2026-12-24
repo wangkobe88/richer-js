@@ -466,3 +466,37 @@ fn sell_gate_ids_and_shared_consts() {
     // weak_zhuang row line keeps heat line literal.
     let _ = str_of;
 }
+
+#[test]
+fn judge_sell_gate_layer_policy_only_spike_exempt_b3() {
+    // QA B3: 5th positional param policyById must receive the policy override
+    // (4th activeById explicitly null). spikeExempt='active' exempts famous/smart/machine
+    // with exemption code `spike_trim`; pointType high_cap; blocked=false.
+    let cfg = norm(json!({"enabled": true}));
+    let factors = j(json!({
+        "marketCap": 20,
+        "sinceLastFamousBigBuySec": 5, "recentFamousSellBnb": 0,
+        "sinceLastSmartBigBuySec": 5, "recentSmartSellBnb": 0,
+        "machineNetBuy180": 0.5, "chg30Pct": -2,
+        "profitPercent": 105, "currentVsLaunchPct": 15, "chg5Pct": 35
+    }));
+    let leg = j(json!({"id": "sp", "conditionText": "chg5Pct\u{00a0}>= 30 AND profitPercent >= 20"}));
+    let policy = j(json!({"high_cap": {"spikeExempt": "active"}}));
+    let r = judge_sell_gate_layer(Some(&cfg), Some(&factors), Some(&leg), Some(&j(json!(null))), Some(&policy));
+    assert!(!r.blocked, "spikeExempt active must exempt the gates");
+    assert_eq!(r.rule, None);
+    let out = r.to_value();
+    assert_eq!(out["pointType"]["type"], json!("high_cap"));
+    let rows = out["gateLayer"]["rows"].as_array().expect("rows");
+    for id in ["famous_hold", "smart_hold", "machine_hold"] {
+        let row = rows.iter().find(|x| x["id"] == json!(id)).expect("row present");
+        assert_eq!(row["exempt"], json!("spike_trim"), "{}", id);
+        assert_eq!(row["hit"], json!(false), "{}", id);
+        assert_eq!(row["blocked"], json!(false), "{}", id);
+    }
+    // Without the policy override (legacy-style call), famous_hold blocks.
+    let r2 = judge_sell_gate_layer(Some(&cfg), Some(&factors), Some(&leg), Some(&j(json!(null))), Some(&j(json!(null))));
+    assert!(r2.blocked);
+    assert_eq!(r2.rule, Some("famous_hold"));
+    assert_eq!(r2.to_value()["pointType"]["type"], json!("high_cap"));
+}

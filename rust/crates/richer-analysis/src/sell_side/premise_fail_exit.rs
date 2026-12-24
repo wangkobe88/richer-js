@@ -2,10 +2,9 @@
 
 use serde_json::{json, Value};
 
-/// `PREMISE_FAIL_FACTOR` from `entry-premise.js` L29.
-/// NOTE (spec N3): not yet exported by richer-core/richer-strategy; kept as the
-/// single analysis-side constant until the owning crate publishes it.
-pub const PREMISE_FAIL_FACTOR: &str = "entryPremiseFailed";
+/// `PREMISE_FAIL_FACTOR` re-exported from the single core source of truth
+/// (`richer_core::wallet_profile::PREMISE_FAIL_FACTOR`).
+pub use richer_core::wallet_profile::PREMISE_FAIL_FACTOR;
 
 pub const PREMISE_FAIL_EXIT_CONDITION: &str = "entryPremiseFailed == 1";
 

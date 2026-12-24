@@ -142,6 +142,11 @@ fn engine_persist_signal_shape_and_stall_context() {
     // stallTriggerContext: basic 55 → tier null, effective 55; almost tier (>=90 + curVs<=10) → 90; sparse → 120.
     let ctx = stall_trigger_context(Some(&j(json!({"idleSecSinceLastSubstantialTick": 55}))), Some(&stall_leg)).unwrap();
     assert_eq!(ctx.js_json_stringify(), "{\"stalledSec\":55,\"tier\":null,\"effectiveSec\":55}");
+    // Empty condition string: JS `!condText` truthy → hasAlmostTier true.
+    let empty_leg = j(json!({"condition": ""}));
+    let ctx = stall_trigger_context(Some(&j(json!({"idleSecSinceLastSubstantialTick": 60, "currentVsLaunchPct": 5}))), Some(&empty_leg)).unwrap();
+    assert_eq!(jval(&ctx)["tier"], json!("almost"));
+    assert_eq!(jval(&ctx)["effectiveSec"], json!(90));
     let almost_leg = j(json!({"condition": "idleSecSinceLastSubstantialTick >= 90 AND currentVsLaunchPct <= 10"}));
     let ctx = stall_trigger_context(Some(&j(json!({"idleSecSinceLastSubstantialTick": 90, "currentVsLaunchPct": 10}))), Some(&almost_leg)).unwrap();
     assert_eq!(jval(&ctx)["tier"], json!("almost"));

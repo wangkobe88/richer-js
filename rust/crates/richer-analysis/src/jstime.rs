@@ -231,8 +231,15 @@ pub fn date_ms_of(v: &JsVal) -> f64 {
         JsVal::Number(n) => {
             if !n.is_finite() {
                 f64::NAN
+            } else if *n == 0.0 {
+                0.0
             } else {
-                n.trunc()
+                let t = n.trunc();
+                if t.abs() > 8_640_000_000_000_000.0 {
+                    f64::NAN
+                } else {
+                    t
+                }
             }
         }
         JsVal::Null => 0.0,

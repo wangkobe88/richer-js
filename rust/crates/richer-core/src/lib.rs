@@ -23,6 +23,7 @@ pub mod tick_debouncer;
 pub mod time;
 pub mod timer;
 pub mod types;
+pub mod wallet_profile;
 
 pub use error::{RicherError, RicherResult};
 pub use time::{Clock, FixedClock, ManualClock, SystemClock, TimeMs};

@@ -64,11 +64,60 @@ pub trait TickStore {
 
 /// DB adapter contract for token_profiles chunk queries.
 /// `Err(message)` models a PostgREST `{ error: { message } }` response (JS returns null after warn).
-pub trait TokenProfileRepo {
+///
+/// The adapter must be `Sync` + take `&self` so the bounded worker pool below can issue
+/// overlapping requests (JS `preloadTokenProfiles` uses `Math.min(8, chunks.length)`
+/// concurrent workers). Interior mutability belongs in the adapter.
+pub trait TokenProfileRepo: Sync {
     fn query_token_profile_chunk(
-        &mut self,
+        &self,
         batch: &[String],
     ) -> Result<Vec<JsVal>, String>;
+
+    /// Query multiple token-profile chunks with a real bounded worker pool
+    /// (`min(max_workers, chunks.len())` worker threads in flight, JS
+    /// `Math.min(8, chunks.length)`). Results preserve input batch order (failures stay
+    /// at their chunk index so cache writes/log order are deterministic).
+    fn query_token_profile_chunks(
+        &self,
+        batches: &[Vec<String>],
+        max_workers: usize,
+    ) -> Vec<Result<Vec<JsVal>, String>> {
+        let n = batches.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let workers = max_workers.max(1).min(n);
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let slots: Vec<std::sync::Mutex<Option<Result<Vec<JsVal>, String>>>> =
+            (0..n).map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if i >= n {
+                        break;
+                    }
+                    let r = self.query_token_profile_chunk(&batches[i]);
+                    match slots[i].lock() {
+                        Ok(mut g) => *g = Some(r),
+                        Err(p) => *p.into_inner() = Some(r),
+                    }
+                });
+            }
+        });
+        slots
+            .into_iter()
+            .map(|m| match m.into_inner() {
+                Ok(Some(r)) => r,
+                Ok(None) => Err("token_profiles chunk worker did not produce a result".to_string()),
+                Err(p) => match p.into_inner() {
+                    Some(r) => r,
+                    None => Err("token_profiles chunk worker panicked".to_string()),
+                },
+            })
+            .collect()
+    }
 }
 
 /// O-2 seam: `wallet-profile-builder.js` `buildProfileFromTicks`.
@@ -80,20 +129,6 @@ pub trait WalletProfileBuilder {
         large_trade_bnb: f64,
         as_of_ms: f64,
     ) -> Result<JsVal, String>;
-}
-
-pub struct UnavailableProfileBuilder;
-
-impl WalletProfileBuilder for UnavailableProfileBuilder {
-    fn build_profile_from_ticks(
-        &mut self,
-        _ticks: &[JsVal],
-        _token_profiles: &[(String, JsVal)],
-        _large_trade_bnb: f64,
-        _as_of_ms: f64,
-    ) -> Result<JsVal, String> {
-        Err("wallet-profile-builder (O-2) not migrated: inject WalletProfileBuilder".to_string())
-    }
 }
 
 /// O-2 seam: `wallet-scorer.js` `scoreTokenFromHolders` / `computeZhuangRetail` /
@@ -110,26 +145,6 @@ pub trait WalletScorer {
     fn compute_zhuang_retail_ratio(&mut self, zhuang_retail: &JsVal) -> JsVal;
 }
 
-pub struct UnavailableScorer;
-
-impl WalletScorer for UnavailableScorer {
-    fn score_token_from_holders(
-        &mut self,
-        _wallet_profiles: &mut Vec<JsVal>,
-        _wallet_holding_pct: &JsVal,
-        _wallet_score: &JsVal,
-        _params_override: &JsVal,
-    ) -> Result<JsVal, String> {
-        Err("wallet-scorer (O-2) not migrated: inject WalletScorer".to_string())
-    }
-    fn compute_zhuang_retail(&mut self, _wallet_profiles: &[JsVal]) -> JsVal {
-        JsVal::Null
-    }
-    fn compute_zhuang_retail_ratio(&mut self, _zhuang_retail: &JsVal) -> JsVal {
-        JsVal::Null
-    }
-}
-
 pub struct TpaDeps {
     pub clock: Box<dyn Clock>,
     pub logger: Box<dyn Logger>,
@@ -143,8 +158,8 @@ impl Default for TpaDeps {
         Self {
             clock: Box::new(richer_core::FixedClock::new(0.0)),
             logger: Box::new(NoopLogger),
-            profile_builder: Box::new(UnavailableProfileBuilder),
-            scorer: Box::new(UnavailableScorer),
+            profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
+            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer),
             align_classified_as_of: false,
         }
     }

@@ -22,3 +22,4 @@ pub mod tpa_gate;
 pub mod tpa_gate_layer;
 pub mod tpa_io;
 pub mod tpa_service;
+pub mod wallet;

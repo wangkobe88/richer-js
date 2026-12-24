@@ -18,7 +18,6 @@ use crate::tpa_gate::{
 };
 use crate::tpa_io::*;
 
-pub const HIGH_FREQ_THRESHOLD: f64 = 200.0;
 
 #[derive(Debug, Clone)]
 pub struct GmgnFilter {
@@ -124,7 +123,7 @@ pub struct TpaGateService {
     _conviction_config_jsval: JsVal,
     profile_lookback_days: f64,
     cache_ttl_ms: f64,
-    max_holders: f64,
+    max_holders: JsVal,
     wallet_score: JsVal,
     wallet_score_params: JsVal,
     pub gmgn_filter: Option<GmgnFilter>,
@@ -200,7 +199,7 @@ impl TpaGateService {
         let conviction_config = resolve_conviction_config(&conviction_cfg_raw)?;
         let profile_lookback_days = to_num(&prop(&config, "profileLookbackDays"));
         let cache_ttl_ms = to_num(&prop(&config, "walletProfileCacheTtlMs"));
-        let max_holders = to_num(&prop(&config, "maxHoldersToAnalyze"));
+        let max_holders = prop(&config, "maxHoldersToAnalyze");
         let wallet_score = prop(&config, "walletScore");
         let wallet_score_enabled = wallet_score.js_truthy()
             && prop(&wallet_score, "enabled").js_truthy();
@@ -644,11 +643,38 @@ impl TpaGateService {
             chunks.push(missing[i..end].to_vec());
             i = end;
         }
-        for batch in chunks.iter() {
-            let resolved = self.query_token_profile_chunk(batch, repo);
-            let Some(resolved) = resolved else {
-                continue;
+        // Bounded 8-worker pool equivalent: up to `min(8, chunks.len())` batches in flight
+        // (JS `preloadTokenProfiles` worker pool; failed batch → warn + skip cache write).
+        let results = repo.query_token_profile_chunks(&chunks, 8);
+        for (batch, result) in chunks.iter().zip(results.into_iter()) {
+            let rows = match result {
+                Ok(rows) => rows,
+                Err(msg) => {
+                    self.log(
+                        "warn",
+                        &format!(
+                            "token_profiles 批量查询失败（{} token）: {}",
+                            batch.len(),
+                            msg
+                        ),
+                    );
+                    continue;
+                }
             };
+            let mut resolved: IndexMap<String, JsVal> = IndexMap::new();
+            for r in rows.into_iter() {
+                if !r.js_truthy() {
+                    continue;
+                }
+                let addr = prop(&r, "token_address");
+                let key = match addr {
+                    JsVal::String(s) => s,
+                    other => other.js_to_string(),
+                };
+                if !resolved.contains_key(&key) {
+                    resolved.insert(key, r);
+                }
+            }
             for a in batch {
                 let row = resolved
                     .get(a)
@@ -984,7 +1010,10 @@ impl TpaGateService {
             }
         };
         let token_count = nn(prop(b, "tokenCount"), nn(prop(b, "rawTotal"), JsVal::Number(0.0)));
-        let is_high_freq = js_gte(&token_count, &JsVal::Number(HIGH_FREQ_THRESHOLD));
+        let is_high_freq = js_gte(
+            &token_count,
+            &JsVal::Number(richer_core::wallet_profile::HIGH_FREQ_THRESHOLD as f64),
+        );
         let raw_total = nn(prop(b, "rawTotal"), token_count.clone());
         let buckets = if is_high_freq {
             JsVal::Null
@@ -1073,6 +1102,20 @@ impl TpaGateService {
             ("source", src),
             ("dataThroughMs", JsVal::Null),
         ])
+    }
+
+    /// `_packProfile(built, runtime = {})` with JS default-param semantics
+    /// (only `undefined` defaults; explicit `null` throws reading `source`).
+    pub fn pack_profile_with_runtime(built: &JsVal, runtime: &JsVal) -> Result<JsVal, String> {
+        let runtime_v = match runtime {
+            JsVal::Undefined => JsVal::object(),
+            JsVal::Null => {
+                return Err("Cannot read properties of null (reading 'source')".to_string())
+            }
+            other => other.clone(),
+        };
+        let src = prop(&runtime_v, "source");
+        Ok(Self::pack_profile(built, Some(&src)))
     }
 
     /// `_computeFloatStats(holders)` — JS `+` accumulation.
@@ -1180,20 +1223,7 @@ impl TpaGateService {
             let bv = to_num(&b.1);
             bv.partial_cmp(&av).unwrap_or(std::cmp::Ordering::Equal)
         });
-        let max = to_num(&JsVal::Number(self.max_holders));
-        let take: usize = if max.is_nan() || max == 0.0 {
-            0
-        } else if max > 0.0 {
-            let m = max.trunc();
-            if m >= holders.len() as f64 {
-                holders.len()
-            } else {
-                m as usize
-            }
-        } else {
-            let from_end = (holders.len() as f64 + max.trunc()).max(0.0);
-            from_end as usize
-        };
+        let take = crate::wallet::scorer::slice_end(&self.max_holders, holders.len());
         holders.into_iter().take(take).collect()
     }
 
@@ -1228,7 +1258,18 @@ impl TpaGateService {
     ) -> Result<JsVal, String> {
         let mut tokens: Vec<String> = Vec::new();
         for t in ticks {
-            let tok = prop(t, "token_address");
+            // JS `(ticks || []).map(t => t.token_address)` throws on null/undefined rows.
+            let tok = match t {
+                JsVal::Null => {
+                    return Err("Cannot read properties of null (reading 'token_address')".to_string())
+                }
+                JsVal::Undefined => {
+                    return Err(
+                        "Cannot read properties of undefined (reading 'token_address')".to_string(),
+                    )
+                }
+                _ => prop(t, "token_address"),
+            };
             if tok.js_truthy() {
                 let key = match tok {
                     JsVal::String(s) => s,
@@ -1290,7 +1331,7 @@ impl TpaGateService {
         holders: &[(String, JsVal)],
         as_of_time: f64,
     ) -> Result<Vec<JsVal>, String> {
-        self.compute_wallet_profiles_batch(holders, as_of_time, false)
+        self.compute_wallet_profiles_batch(holders, as_of_time, false, None, None)
     }
 
     fn compute_wallet_profiles_batch(
@@ -1298,6 +1339,8 @@ impl TpaGateService {
         holders: &[(String, JsVal)],
         as_of_time: f64,
         allow_db: bool,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
     ) -> Result<Vec<JsVal>, String> {
         let mut results: Vec<Option<JsVal>> = vec![None; holders.len()];
         let mut uncached_idx: Vec<usize> = Vec::new();
@@ -1325,7 +1368,15 @@ impl TpaGateService {
         let ticks_map = if self.wallet_ticks_preloaded.is_some() {
             self.fetch_wallet_ticks_batch(None, &uncached_addrs, &lookback_iso, &as_of_iso)?
         } else if allow_db {
-            return Err("DB tick store unavailable (memory path)".to_string());
+            match tick_store {
+                Some(store) => self.fetch_wallet_ticks_batch(
+                    Some(store),
+                    &uncached_addrs,
+                    &lookback_iso,
+                    &as_of_iso,
+                )?,
+                None => return Err("DB tick store unavailable (memory path)".to_string()),
+            }
         } else {
             return Err("DB tick store unavailable (memory path)".to_string());
         };
@@ -1350,10 +1401,21 @@ impl TpaGateService {
                 .any(|a| !self.token_profile_cache.contains_key(a.as_str()));
             if missing {
                 if allow_db {
+                    match profile_repo {
+                        Some(repo) => {
+                            // JS `await _fetchTokenProfiles([...allTickTokens], supabase)`
+                            self.fetch_token_profiles(&all_tick_tokens, repo);
+                        }
+                        None => {
+                            return Err(
+                                "DB token_profiles repo unavailable (memory path)".to_string()
+                            )
+                        }
+                    }
+                } else {
+                    // JS would query DB; memory path without cache prefill fails the pipeline.
                     return Err("DB token_profiles repo unavailable (memory path)".to_string());
                 }
-                // JS would query DB; memory path without cache prefill fails the pipeline.
-                return Err("DB token_profiles repo unavailable (memory path)".to_string());
             }
         }
         for i in uncached_idx {
@@ -1379,8 +1441,17 @@ impl TpaGateService {
         top_holders: &[(String, JsVal)],
         fa_state: &FaStateView,
         as_of: f64,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
     ) -> Result<Metrics, String> {
-        let mut wallet_profiles = self.compute_wallet_profiles_batch(top_holders, as_of, false)?;
+        let allow_db = tick_store.is_some() || profile_repo.is_some();
+        let mut wallet_profiles = self.compute_wallet_profiles_batch(
+            top_holders,
+            as_of,
+            allow_db,
+            tick_store,
+            profile_repo,
+        )?;
         let float_total = Self::compute_float_stats(top_holders);
         let holding_factors = Self::build_holding_factors(fa_state);
         let wallet_holding_pct = prop(&holding_factors, "TPAPre_walletHoldingPct");
@@ -1432,13 +1503,34 @@ impl TpaGateService {
         fa_state: &FaStateView,
         as_of_ms: Option<f64>,
     ) -> Value {
+        self.evaluate_memory_with_sources(token_address, fa_state, as_of_ms, None, None)
+    }
+
+    /// `evaluate` with optional DB adapters for cache misses (`_computeWalletProfilesBatch`
+    /// tick fetch / `_fetchTokenProfiles` prewarm). Mirrors JS when `_walletTicksPreloaded`
+    /// is absent and a Supabase client is available; `None` keeps the memory-only contract.
+    pub fn evaluate_memory_with_sources(
+        &mut self,
+        token_address: &str,
+        fa_state: &FaStateView,
+        as_of_ms: Option<f64>,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
+    ) -> Value {
         let t0 = self.clock.now_ms();
         let as_of = match as_of_ms {
             Some(v) if v.is_finite() && v > 0.0 => v,
             _ => self.clock.now_ms(),
         };
         let lines_js = self._lines_jsval.clone();
-        let res = self.evaluate_memory_inner(token_address, fa_state, as_of, t0);
+        let res = self.evaluate_memory_inner(
+            token_address,
+            fa_state,
+            as_of,
+            t0,
+            tick_store,
+            profile_repo,
+        );
         match res {
             Ok(v) => v,
             Err(reason) => {
@@ -1459,6 +1551,8 @@ impl TpaGateService {
         fa_state: &FaStateView,
         as_of: f64,
         t0: f64,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
     ) -> Result<Value, String> {
         let top_holders = self.collect_top_holders(fa_state);
         if top_holders.is_empty() {
@@ -1469,7 +1563,13 @@ impl TpaGateService {
                 ("durationMs", jnum(self.clock.now_ms() - t0)),
             ]));
         }
-        let metrics = self.compute_holder_metrics(&top_holders, fa_state, as_of)?;
+        let metrics = self.compute_holder_metrics(
+            &top_holders,
+            fa_state,
+            as_of,
+            tick_store,
+            profile_repo,
+        )?;
         let wallet_profiles = metrics.wallet_profiles;
 
         // gmgn
@@ -1601,14 +1701,7 @@ impl TpaGateService {
                     }
                 }
                 all_h.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-                let max = self.max_holders;
-                let take = if max.is_nan() || max <= 0.0 {
-                    0usize
-                } else if max >= all_h.len() as f64 {
-                    all_h.len()
-                } else {
-                    max.trunc() as usize
-                };
+                let take = crate::wallet::scorer::slice_end(&self.max_holders, all_h.len());
                 let wh_cfg_js = JsVal::object_pairs([
                     ("enabled", JsVal::Bool(wh_cfg.enabled)),
                     (
@@ -1936,7 +2029,7 @@ impl TpaGateService {
             _conviction_config_jsval: conviction_config_to_jsval(&ConvictionConfig::default()),
             profile_lookback_days: 14.0,
             cache_ttl_ms: 600000.0,
-            max_holders: to_num(max_holders),
+            max_holders: max_holders.clone(),
             wallet_score: JsVal::Null,
             wallet_score_params: JsVal::Null,
             gmgn_filter: gf,
@@ -1953,8 +2046,8 @@ impl TpaGateService {
             align_classified_as_of: false,
             clock: Box::new(richer_core::FixedClock::new(0.0)),
             logger: Box::new(NoopLogger),
-            profile_builder: Box::new(UnavailableProfileBuilder),
-            scorer: Box::new(UnavailableScorer),
+            profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
+            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer),
         }
     }
 }

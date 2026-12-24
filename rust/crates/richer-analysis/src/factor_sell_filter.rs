@@ -6,9 +6,9 @@ use serde_json::Value;
 
 use crate::jsutil::*;
 
-/// `STALL_SIGNATURE_FACTOR` from `stall-sell-leg.js` L27.
-/// NOTE (spec N3): stall-sell-leg ownership is pending; single analysis-side source for now.
-pub const STALL_SIGNATURE_FACTOR: &str = "idleSecSinceLastSubstantialTick";
+/// `STALL_SIGNATURE_FACTOR` re-exported from the single core source of truth
+/// (`richer_core::wallet_profile::STALL_SIGNATURE_FACTOR`).
+pub use richer_core::wallet_profile::STALL_SIGNATURE_FACTOR;
 
 pub const MM_LOSS_BROKEN_GAP64_PCT: f64 = 75.0;
 pub const MM_LOSS_BROKEN_IDLE_SEC: f64 = 55.0;
@@ -457,7 +457,7 @@ pub fn judge_factor_sell_filter(
 
     let bought_ptype = fget("boughtByPointType");
     let gap64 = fget("blockGapLe1Pct64");
-    let idle_sub = fget("idleSecSinceLastSubstantialTick");
+    let idle_sub = fget(STALL_SIGNATURE_FACTOR);
 
     let mm_loss_broken_exempt = matches!(&bought_ptype, JsVal::String(s) if is_market_maker_buy_type(s))
         && matches!(&pp, JsVal::Number(n) if n.is_finite() && *n < 0.0)
@@ -560,7 +560,7 @@ pub fn judge_factor_sell_filter(
         ("boughtByPointType".to_string(), nn(bought_ptype.clone())),
         ("blockGapLe1Pct64".to_string(), nn(gap64.clone())),
         (
-            "idleSecSinceLastSubstantialTick".to_string(),
+            STALL_SIGNATURE_FACTOR.to_string(),
             nn(idle_sub.clone()),
         ),
         (

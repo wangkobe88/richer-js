@@ -32909,50 +32909,46 @@
             "pointType",
             "gateLayer"
           ],
-          "blocked": true,
-          "rule": "famous_hold",
+          "blocked": false,
+          "rule": null,
           "infoIsNull": false,
           "infoKeyCount": 43,
           "pointType": {
-            "type": "mid_cap",
-            "label": "中等市值（小涨幅）",
+            "type": "high_cap",
+            "label": "高市值（已经大涨）",
             "version": "SPT8",
             "snapshot": {
               "marketCap": 20
             },
             "policy": {
-              "smartHold": "skip",
-              "machineHold": "skip"
+              "spikeExempt": "active"
             },
-            "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+            "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
           },
           "gateLayer": {
             "v": "SG8",
-            "pass": false,
+            "pass": true,
             "sellPointType": {
-              "type": "mid_cap",
-              "label": "中等市值（小涨幅）",
+              "type": "high_cap",
+              "label": "高市值（已经大涨）",
               "version": "SPT8"
             },
             "activation": {
               "famousHold": "active",
-              "smartHold": "skip",
-              "machineHold": "skip",
+              "smartHold": "active",
+              "machineHold": "active",
               "recoveryHold": "active",
               "stallQuietHold": "skip",
               "activityHold": "skip"
             },
             "summary": {
               "total": 7,
-              "activated": 2,
-              "hit": 3,
-              "exempt": 0,
-              "blocked": 1
+              "activated": 3,
+              "hit": 0,
+              "exempt": 3,
+              "blocked": 0
             },
-            "primary": {
-              "gate": "famous_hold",
-              "code": "famous_hold"
-            },
+            "primary": null,
             "rows": [
               {
                 "id": "weak_zhuang",
@@ -32976,13 +32972,13 @@
                 "group": "sell",
                 "source": "gate",
                 "kind": "filter",
-                "hit": true,
+                "hit": false,
                 "activated": true,
-                "blocked": true,
+                "blocked": false,
                 "offBy": [],
-                "exempt": null,
+                "exempt": "spike_trim",
                 "triggerRule": null,
-                "code": "famous_hold"
+                "code": null
               },
               {
                 "id": "smart_hold",
@@ -32990,13 +32986,11 @@
                 "group": "sell",
                 "source": "gate",
                 "kind": "filter",
-                "hit": true,
-                "activated": false,
+                "hit": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
+                "offBy": [],
+                "exempt": "spike_trim",
                 "triggerRule": null,
                 "code": null
               },
@@ -33006,14 +33000,13 @@
                 "group": "sell",
                 "source": "gate",
                 "kind": "filter",
-                "hit": true,
+                "hit": false,
                 "activated": false,
                 "blocked": false,
                 "offBy": [
-                  "policy_skip",
                   "config_off"
                 ],
-                "exempt": null,
+                "exempt": "spike_trim",
                 "triggerRule": null,
                 "code": null
               },
@@ -34333,28 +34326,33 @@
             "pointType",
             "gateLayer"
           ],
-          "blocked": false,
-          "rule": null,
+          "blocked": true,
+          "rule": "stall_quiet_hold",
           "infoIsNull": false,
           "infoKeyCount": 37,
           "pointType": {
-            "type": "normal",
-            "label": "地板市值（接近发行价）",
+            "type": "low_cap",
+            "label": "低市值（尚未脱离地面）",
             "version": "SPT8",
-            "snapshot": {},
+            "snapshot": {
+              "marketCap": 7
+            },
             "policy": {
               "famousHold": "skip",
               "smartHold": "skip",
-              "machineHold": "skip"
+              "machineHold": "skip",
+              "stallQuietHold": {
+                "mode": "filter"
+              }
             },
-            "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+            "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
           },
           "gateLayer": {
             "v": "SG8",
-            "pass": true,
+            "pass": false,
             "sellPointType": {
-              "type": "normal",
-              "label": "地板市值（接近发行价）",
+              "type": "low_cap",
+              "label": "低市值（尚未脱离地面）",
               "version": "SPT8"
             },
             "activation": {
@@ -34362,17 +34360,20 @@
               "smartHold": "skip",
               "machineHold": "skip",
               "recoveryHold": "active",
-              "stallQuietHold": "skip",
+              "stallQuietHold": "active",
               "activityHold": "skip"
             },
             "summary": {
               "total": 7,
-              "activated": 1,
+              "activated": 2,
               "hit": 1,
               "exempt": 0,
-              "blocked": 0
+              "blocked": 1
             },
-            "primary": null,
+            "primary": {
+              "gate": "stall_quiet_hold",
+              "code": "stall_quiet_hold"
+            },
             "rows": [
               {
                 "id": "weak_zhuang",
@@ -34460,14 +34461,12 @@
                 "source": "gate",
                 "kind": "filter",
                 "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "activated": true,
+                "blocked": true,
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
-                "code": null
+                "code": "stall_quiet_hold"
               },
               {
                 "id": "activity_hold",
@@ -34496,48 +34495,51 @@
             "pointType",
             "gateLayer"
           ],
-          "blocked": false,
-          "rule": null,
+          "blocked": true,
+          "rule": "activity_hold",
           "infoIsNull": false,
           "infoKeyCount": 37,
           "pointType": {
-            "type": "low_cap",
-            "label": "低市值（尚未脱离地面）",
+            "type": "mid_cap",
+            "label": "中等市值（小涨幅）",
             "version": "SPT8",
             "snapshot": {
               "marketCap": 10
             },
             "policy": {
-              "famousHold": "skip",
               "smartHold": "skip",
-              "machineHold": "skip"
+              "machineHold": "skip",
+              "activityHold": {}
             },
-            "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+            "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
           },
           "gateLayer": {
             "v": "SG8",
-            "pass": true,
+            "pass": false,
             "sellPointType": {
-              "type": "low_cap",
-              "label": "低市值（尚未脱离地面）",
+              "type": "mid_cap",
+              "label": "中等市值（小涨幅）",
               "version": "SPT8"
             },
             "activation": {
-              "famousHold": "skip",
+              "famousHold": "active",
               "smartHold": "skip",
               "machineHold": "skip",
               "recoveryHold": "active",
               "stallQuietHold": "skip",
-              "activityHold": "skip"
+              "activityHold": "active"
             },
             "summary": {
               "total": 7,
-              "activated": 1,
+              "activated": 3,
               "hit": 1,
               "exempt": 0,
-              "blocked": 0
+              "blocked": 1
             },
-            "primary": null,
+            "primary": {
+              "gate": "activity_hold",
+              "code": "activity_hold"
+            },
             "rows": [
               {
                 "id": "weak_zhuang",
@@ -34562,11 +34564,9 @@
                 "source": "gate",
                 "kind": "filter",
                 "hit": false,
-                "activated": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": "T257 下跌趋势确认腿：不受本门管",
                 "code": null
@@ -34641,14 +34641,12 @@
                 "source": "gate",
                 "kind": "filter",
                 "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "activated": true,
+                "blocked": true,
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
-                "code": null
+                "code": "activity_hold"
               }
             ]
           }
@@ -39398,8 +39396,8 @@
           ]
         },
         "spike_judge_exempt_active_nbsp": {
-          "blocked": true,
-          "rule": "famous_hold",
+          "blocked": false,
+          "rule": null,
           "info": {
             "profitPercent": 105,
             "sinceLastFamousBigBuySec": 5,
@@ -39446,45 +39444,41 @@
             "smartReleaseNoBuySec": 180
           },
           "pointType": {
-            "type": "mid_cap",
-            "label": "中等市值（小涨幅）",
+            "type": "high_cap",
+            "label": "高市值（已经大涨）",
             "policy": {
-              "smartHold": "skip",
-              "machineHold": "skip"
+              "spikeExempt": "active"
             },
             "version": "SPT8",
             "snapshot": {
               "marketCap": 20
             },
-            "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+            "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
           },
           "gateLayer": {
             "v": "SG8",
-            "pass": false,
+            "pass": true,
             "sellPointType": {
-              "type": "mid_cap",
-              "label": "中等市值（小涨幅）",
+              "type": "high_cap",
+              "label": "高市值（已经大涨）",
               "version": "SPT8"
             },
             "activation": {
               "famousHold": "active",
-              "smartHold": "skip",
-              "machineHold": "skip",
+              "smartHold": "active",
+              "machineHold": "active",
               "recoveryHold": "active",
               "stallQuietHold": "skip",
               "activityHold": "skip"
             },
             "summary": {
               "total": 7,
-              "activated": 2,
-              "hit": 3,
-              "exempt": 0,
-              "blocked": 1
+              "activated": 3,
+              "hit": 0,
+              "exempt": 3,
+              "blocked": 0
             },
-            "primary": {
-              "gate": "famous_hold",
-              "code": "famous_hold"
-            },
+            "primary": null,
             "rows": [
               {
                 "id": "weak_zhuang",
@@ -39512,13 +39506,13 @@
                 "kind": "filter",
                 "value": "浮盈=105% · 现价较发行价=15% · 大买距今=5s · 60s卖出=0B · 持仓占比=—% · 任意买距今=—s",
                 "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场",
-                "hit": true,
+                "hit": false,
                 "activated": true,
-                "blocked": true,
+                "blocked": false,
                 "offBy": [],
-                "exempt": null,
+                "exempt": "spike_trim",
                 "triggerRule": null,
-                "code": "famous_hold"
+                "code": null
               },
               {
                 "id": "smart_hold",
@@ -39528,13 +39522,11 @@
                 "kind": "filter",
                 "value": "大买距今=5s · 60s卖出=0B · 持仓占比=—% · 任意买距今=—s · 大持仓剩余=—%",
                 "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场；大持仓剩余 ≤20% 时放行（T318）",
-                "hit": true,
-                "activated": false,
+                "hit": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
+                "offBy": [],
+                "exempt": "spike_trim",
                 "triggerRule": null,
                 "code": null
               },
@@ -39546,14 +39538,13 @@
                 "kind": "filter",
                 "value": "180s机器净买=0.5B · chg30=-2%",
                 "line": "180s 机器净买 ≥0.2 ∧ chg30 ≤0",
-                "hit": true,
+                "hit": false,
                 "activated": false,
                 "blocked": false,
                 "offBy": [
-                  "policy_skip",
                   "config_off"
                 ],
-                "exempt": null,
+                "exempt": "spike_trim",
                 "triggerRule": null,
                 "code": null
               },
@@ -39661,40 +39652,39 @@
             "smartReleaseNoBuySec": 180
           },
           "pointType": {
-            "type": "mid_cap",
-            "label": "中等市值（小涨幅）",
+            "type": "high_cap",
+            "label": "高市值（已经大涨）",
             "policy": {
-              "smartHold": "skip",
-              "machineHold": "skip"
+              "spikeExempt": "active"
             },
             "version": "SPT8",
             "snapshot": {
               "marketCap": 20
             },
-            "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+            "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
           },
           "gateLayer": {
             "v": "SG8",
             "pass": false,
             "sellPointType": {
-              "type": "mid_cap",
-              "label": "中等市值（小涨幅）",
+              "type": "high_cap",
+              "label": "高市值（已经大涨）",
               "version": "SPT8"
             },
             "activation": {
               "famousHold": "active",
-              "smartHold": "skip",
-              "machineHold": "skip",
+              "smartHold": "active",
+              "machineHold": "active",
               "recoveryHold": "active",
               "stallQuietHold": "skip",
               "activityHold": "skip"
             },
             "summary": {
               "total": 7,
-              "activated": 2,
+              "activated": 3,
               "hit": 3,
               "exempt": 0,
-              "blocked": 1
+              "blocked": 2
             },
             "primary": {
               "gate": "famous_hold",
@@ -39744,14 +39734,12 @@
                 "value": "大买距今=5s · 60s卖出=0B · 持仓占比=—% · 任意买距今=—s · 大持仓剩余=—%",
                 "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场；大持仓剩余 ≤20% 时放行（T318）",
                 "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "activated": true,
+                "blocked": true,
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
-                "code": null
+                "code": "smart_hold"
               },
               {
                 "id": "machine_hold",
@@ -39765,7 +39753,6 @@
                 "activated": false,
                 "blocked": false,
                 "offBy": [
-                  "policy_skip",
                   "config_off"
                 ],
                 "exempt": null,
@@ -39876,40 +39863,39 @@
             "smartReleaseNoBuySec": 180
           },
           "pointType": {
-            "type": "mid_cap",
-            "label": "中等市值（小涨幅）",
+            "type": "high_cap",
+            "label": "高市值（已经大涨）",
             "policy": {
-              "smartHold": "skip",
-              "machineHold": "skip"
+              "spikeExempt": "active"
             },
             "version": "SPT8",
             "snapshot": {
               "marketCap": 20
             },
-            "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+            "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
           },
           "gateLayer": {
             "v": "SG8",
             "pass": false,
             "sellPointType": {
-              "type": "mid_cap",
-              "label": "中等市值（小涨幅）",
+              "type": "high_cap",
+              "label": "高市值（已经大涨）",
               "version": "SPT8"
             },
             "activation": {
               "famousHold": "active",
-              "smartHold": "skip",
-              "machineHold": "skip",
+              "smartHold": "active",
+              "machineHold": "active",
               "recoveryHold": "active",
               "stallQuietHold": "skip",
               "activityHold": "skip"
             },
             "summary": {
               "total": 7,
-              "activated": 2,
+              "activated": 3,
               "hit": 3,
               "exempt": 0,
-              "blocked": 1
+              "blocked": 2
             },
             "primary": {
               "gate": "famous_hold",
@@ -39959,14 +39945,12 @@
                 "value": "大买距今=5s · 60s卖出=0B · 持仓占比=—% · 任意买距今=—s · 大持仓剩余=—%",
                 "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场；大持仓剩余 ≤20% 时放行（T318）",
                 "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "activated": true,
+                "blocked": true,
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
-                "code": null
+                "code": "smart_hold"
               },
               {
                 "id": "machine_hold",
@@ -39980,7 +39964,6 @@
                 "activated": false,
                 "blocked": false,
                 "offBy": [
-                  "policy_skip",
                   "config_off"
                 ],
                 "exempt": null,

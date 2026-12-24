@@ -1204,7 +1204,11 @@ async function executeOp(op, input) {
         Object.prototype.hasOwnProperty.call(I, 'factors') ? I.factors : undefined,
         Object.prototype.hasOwnProperty.call(I, 'leg') ? I.leg : undefined,
       ];
-      if (Object.prototype.hasOwnProperty.call(I, 'activeById')) args.push(I.activeById);
+      if (Object.prototype.hasOwnProperty.call(I, 'activeById')) {
+        args.push(I.activeById);
+      } else if (Object.prototype.hasOwnProperty.call(I, 'policyById')) {
+        args.push(null);
+      }
       if (Object.prototype.hasOwnProperty.call(I, 'policyById')) args.push(I.policyById);
       return SGL.judgeSellGateLayer(...args);
     }
@@ -1215,7 +1219,11 @@ async function executeOp(op, input) {
         Object.prototype.hasOwnProperty.call(I, 'factors') ? I.factors : undefined,
         Object.prototype.hasOwnProperty.call(I, 'leg') ? I.leg : undefined,
       ];
-      if (Object.prototype.hasOwnProperty.call(I, 'activeById')) args.push(I.activeById);
+      if (Object.prototype.hasOwnProperty.call(I, 'activeById')) {
+        args.push(I.activeById);
+      } else if (Object.prototype.hasOwnProperty.call(I, 'policyById')) {
+        args.push(null);
+      }
       if (Object.prototype.hasOwnProperty.call(I, 'policyById')) args.push(I.policyById);
       const r = SGL.judgeSellGateLayer(...args);
       return {

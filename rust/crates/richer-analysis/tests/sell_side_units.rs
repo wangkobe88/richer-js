@@ -54,6 +54,19 @@ fn sell_side_profit_lock() {
     assert!(!is_profit_lock_exit_condition("boughtByPointType == 'market_maker_regular_pit' AND mmShapeBrokenStrictSec >= 5"));
     assert!(!is_profit_lock_exit_condition("profitPercent <= -30"));
 
+    // Value-level non-string receivers replicate JS TypeError text (QA §6.3).
+    assert_eq!(
+        is_profit_lock_exit_condition_value(&j(json!(5))).unwrap_err(),
+        "condText.includes is not a function"
+    );
+    assert_eq!(
+        build_profit_lock_condition_value(Some(&j(json!(5)))).unwrap_err(),
+        "tiers.map is not a function"
+    );
+    assert_eq!(
+        profit_lock_tier_basis_value(&j(json!(5))).unwrap_err(),
+        "condText.includes is not a function"
+    );
     let tiers_json = profit_lock_mcap_tiers_json();
     assert_eq!(tiers_json.as_array().unwrap().len(), 5);
     assert_eq!(tiers_json[4]["nameLabel"], json!("低市值10以下"));

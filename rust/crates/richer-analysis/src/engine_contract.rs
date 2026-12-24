@@ -91,10 +91,11 @@ pub fn stall_sparse_shape_holds(factors: Option<&JsVal>) -> bool {
 /// `stallTriggerContext(factors, leg)`.
 pub fn stall_trigger_context(factors: Option<&JsVal>, leg: Option<&JsVal>) -> Option<JsVal> {
     let f = factors.filter(|v| v.js_truthy())?;
-    let idle = finite_num(&prop(f, "idleSecSinceLastSubstantialTick"))?;
+    let idle = finite_num(&prop(f, STALL_SIGNATURE_FACTOR))?;
     let cond_text = leg_condition_text(leg);
     let has_almost_tier = match &cond_text {
         None => true,
+        Some(t) if t.is_empty() => true,
         Some(t) => t.contains(&format!(
             "{} >= {}",
             STALL_SIGNATURE_FACTOR,
