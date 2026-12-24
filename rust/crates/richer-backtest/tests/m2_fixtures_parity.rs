@@ -16,6 +16,23 @@ use richer_backtest::logging::RecordingLogger;
 use richer_backtest::sha::sha256_hex;
 use serde_json::{json, Map, Number, Value};
 
+
+fn is_dataless_file(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        const SF_DATALESS: u32 = 0x4000_0000;
+        return std::fs::metadata(path)
+            .map(|m| (m.st_flags() & SF_DATALESS) != 0)
+            .unwrap_or(false);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 fn fixtures_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/backtest")
 }
@@ -2535,8 +2552,9 @@ fn fixtures_tick_cache_sample_and_json_serialization() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let rel_path = fx["input"]["path"].as_str().unwrap();
     let abs = root.join(rel_path);
-    if !abs.exists() {
-        eprintln!("sample_js_base large sample missing ({}): skip large-sample assertions", abs.display());
+    let sample_meta_path = PathBuf::from(abs.to_string_lossy().replace(".jsonl.gz", ".meta.json"));
+    if !abs.exists() || is_dataless_file(&abs) || is_dataless_file(&sample_meta_path) {
+        eprintln!("sample_js_base large sample missing/dataless ({}): skip large-sample assertions", abs.display());
     } else {
         let buf = fs::read(&abs).unwrap();
         let payload = richer_backtest::gzip::gunzip(&buf).unwrap();
@@ -2558,7 +2576,7 @@ fn fixtures_tick_cache_sample_and_json_serialization() {
                 strictly = false;
             }
         }
-        let meta_path = PathBuf::from(abs.to_string_lossy().replace(".jsonl.gz", ".meta.json"));
+        let meta_path = sample_meta_path.clone();
         let meta_raw = fs::read_to_string(&meta_path).ok();
         let n_head = fx["input"]["nHead"].as_u64().unwrap_or(10) as usize;
         let n_tail = fx["input"]["nTail"].as_u64().unwrap_or(10) as usize;

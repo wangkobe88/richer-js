@@ -7,11 +7,18 @@
 //! (v2.1, authoritative). Zero DB / zero network bindings: all I/O is injected
 //! via traits and temporary directories in tests.
 
+pub mod config;
+pub mod coverage;
+pub mod determinism;
+pub mod engine;
 pub mod engine_load;
+pub mod gate0;
 pub mod gzip;
 pub mod js_json;
 pub mod logging;
 pub mod parallel_plan;
+pub mod prebuy;
+pub mod pure;
 pub mod runtime;
 pub mod sha;
 pub mod stats;
@@ -23,4 +30,4 @@ pub mod write_buffer;
 pub mod write_disabled;
 
 pub const CRATE_NAME: &str = "richer-backtest";
-pub const MIGRATION_STATUS: &str = "M2-batch1";
+pub const MIGRATION_STATUS: &str = "M2-batch2";
