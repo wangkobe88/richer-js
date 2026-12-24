@@ -14,6 +14,7 @@ use crate::repo::{self, Query};
 use crate::services::series::{holder_series, price_series};
 use crate::services::js_trim;
 use crate::w2::{error_json, qv};
+use richer_strategy::strategy::value::JsVal;
 
 use super::obj_req;
 
@@ -297,9 +298,13 @@ pub fn token_ticks_info(state: &WebAppState, req: &Request) -> Response {
 
 /// `POST /api/tokens/profiles` (web-server.js:3009-3030).
 pub fn token_profiles(state: &WebAppState, req: &Request) -> Response {
-    let raw: Vec<Value> = match &req.parsed_body {
-        Some(Value::Object(map)) => match map.get("addresses") {
-            Some(Value::Array(items)) => items.clone(),
+    let raw: Vec<JsVal> = match &req.parsed_body {
+        Some(JsVal::Object(entries)) => match entries
+            .iter()
+            .find(|(k, _)| k == "addresses")
+            .map(|(_, v)| v)
+        {
+            Some(JsVal::Array(items)) => items.to_vec(),
             _ => Vec::new(),
         },
         _ => Vec::new(),
@@ -307,7 +312,7 @@ pub fn token_profiles(state: &WebAppState, req: &Request) -> Response {
     let mut seen: HashSet<String> = HashSet::new();
     let mut deduped: Vec<String> = Vec::new();
     for item in raw {
-        if let Value::String(s) = item {
+        if let JsVal::String(s) = item {
             if !s.is_empty() && seen.insert(s.clone()) {
                 deduped.push(s);
             }

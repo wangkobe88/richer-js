@@ -46,9 +46,6 @@ fn number_or_zero(v: Option<&Value>) -> f64 {
 
 /// Key preserving JS `Map` SameValueZero identity for JSON values.
 fn js_map_key(v: &Value) -> String {
-    if let Some(n) = richer_strategy::strategy::value::runtime_nonfinite_number(v) {
-        return format!("n:{}", richer_core::jsnum::number_to_string(n));
-    }
     match v {
         Value::String(s) => format!("s:{s}"),
         Value::Number(_) => format!("n:{}", js::to_string_js(v)),
