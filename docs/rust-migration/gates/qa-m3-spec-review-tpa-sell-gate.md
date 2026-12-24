@@ -283,3 +283,52 @@
 > 非阻断项 N1-N13（键数笔误、常量路径、未迁依赖常量、`_initFactorSellFilter` quirk、`_isTpaGateActiveForLoad` 模块门、`description` 全文、错误消息 `${keys}` 展开、行号等）建议同轮修订，避免 fixture/实现阶段返工。
 
 **放行建议**：修正 B1-B10 并核对上述非阻断项后，由 Lead 确认 O-1/O-2 归属与 O-5 Clock 协议、O-8~O-12 默认严格复刻，即可进入 `richer-analysis` M3 实现与 fixture 录制；本报告未修改任何其它文件，未 commit。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `2a4ddf62`）
+
+- 复验对象：`docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md`（1420 行；sha256 `d3a211e031f1f00addd6ea3545414adfcc24bd3a80556f78293b6688f0c5dbd5`，与协调消息一致；提交 `2a4ddf62` 仅改动该 spec 一文件）
+- 语义基线/JS 未变：`git diff 093732b3..HEAD -- <15 个目标 JS 文件>` 仍为空；上一轮 13 个目标 JS 单测及 O-2 两个依赖测试基线结果沿用（本轮未改 JS/Rust，只新增独立 Node 探针复核 r2 新增断言）
+- 方法：读取 `5744dfdc..2a4ddf62` 全量 diff 与 r2 全文；独立 Node 探针复测 B1/B2/B3/B4/B5/B8/N11/N12/N13/O-13 及 r2 新数值例；逐字比对 `PROFIT_LOCK_SELL_LEGS` 五条 description 模板；只修改本报告，未改 spec/其它文件，未 commit。
+
+### 7.1 B1–B10 / N1–N13 逐项闭合判定
+
+| 项 | 复核结果 | r2 证据与独立实测 |
+|---|---|---|
+| B1 info 37/43 两形状 | **闭合** | §3.3.3 L656-706 已改写为「基础 37 键 + 管辖内追加 6 键（共 43）」；探针：`{profitPercent:20,currentVsLaunchPct:9}`→37 键、`{...,currentVsLaunchPct:10}`→43 键、非管辖 recovery 命中→37 键、`judgeSellGateLayer` 非管辖 famous 拦截→37 键，全部与 r2 一致 |
+| B2 judge 早退 5 键 | **闭合** | §3.4.4 L924 明确 `judgeSellGateLayer` 恒 5 键（早退 `pointType:null,gateLayer:null` 在场）；仅 `_factorSellFilterEvaluate` 无配置非检测腿早退 3 键；探针 `Object.keys(judgeSellGateLayer(null,{},null))` 为 `['blocked','rule','info','pointType','gateLayer']` |
+| B3 profitLock tiers/腿名 | **闭合** | §3.6.1 L1056-1075 给出 5 档完整 `id,key,minMcap,maxMcap,drawdownPct,label,nameLabel`（含 Low `nameLabel='低市值10以下'` 的 label≠nameLabel 注记）、5 条腿名与 description 模板；探针实测 `PROFIT_LOCK_SELL_LEGS[4].name='高点回撤锁利-低市值10以下-即刻全清'`；用 r2 L1075 模板代入五档后与 JS 五条 description 逐字符全等 |
+| B4 evaluateTpaGate throw | **闭合** | §2.2 L83、§3.2.1 L330 已改为「convictionEnabled 时透传 convictionLines 校验异常」；探针复现 `[TpaConviction] … 非法（=NaN，须有限数值 ≥0 ≤100）` |
+| B5 selectTopBuyers/opts 边界 | **闭合** | §3.6.6 L1140-1153 已列 falsy→[]、`{}`/`5`→TypeError、`'abc'` 字符迭代、`opts=null` 抛错（含 aggregate）；探针八种 `tickRows` 与 opts 行为逐项一致 |
+| B6 execution_reason/信号字段 | **闭合** | §3.4.5 L953-981 区分局部 `reason` 无盾牌、`signal.reason='🛡 …'`、`metadata.execution_reason=reason`；补齐 `experimentId/tokenAddress/tokenSymbol/chain` 与 metadata 全键；与 JS L2993-3026 逐键一致，§3.7 L1181 同步 |
+| B7 SPIKE 正则 JS 语义 | **闭合** | §3.4.1 L757 已给 ASCII `\b`、JS `\s` 精确字符集（含不含 U+0085）、两条实现路径、反例表与 `spike_leg_signature` fixture；§3.4.3 L782 引用；探针反例逐项一致 |
+| B8 stall-restart falsy d + 九键口径 | **闭合** | §3.6.5 L1115-1121 逐值列 `d=null/0/false/''/NaN/undefined/{}/5/'abc'/true`，并给出 `d=0` fail 恰 6 项；探针逐值一致（含 `d=0` 6 项、其余 9 项）；L1134 改为 9 个 `stallRestart*` + `burstLastGapSec` + `athVsLaunchPct`（共 11 输入键） |
+| B9 trim token 删行不计 rows | **闭合** | §3.2.2 L444 明确 token 删行/清空不计 `removedRows`/`removedWallets`，返回仅钱包统计（附 `{rows:1,wallets:0}` 与 token-only `{rows:0,wallets:0}`） |
+| B10 测试锚/基线红 | **闭合** | §3.6.2 L1092 纠错 dipBounce 无 E/L 段；§3.6.3 L1099/§4.1 L1207 标注 `_test_entry_premise` 48/1 基线红及原因；§4.1 L1205-1206 补 wallet_scorer 214/0、wallet_profile_builder 103/0；L1209 列明未覆盖面与新增 fixture 清单 |
+| N1 `_packProfile` 键数 | **闭合** | L516 改 30 键；L587 明确 builder 29 键、`_packProfile` 读 28（未读 `effectiveTokenCount`）产 30 键 |
+| N2 核心路径/模块名 | **闭合** | L748/L1360-1365 改 `richer-core/src/fa_shared_constants.rs`（L273/L277）与 `fa_pure_monitors.rs`（L1402/1541/1632）；O-14 登记 |
+| N3 未迁常量归属 | **闭合（登记为待办）** | L52-53、L1367-1368 明确 `STALL_SIGNATURE_FACTOR`/`PREMISE_FAIL_FACTOR` 尚未入 core，要求单点提供后引用、不得复制；归属仍待 Lead（不阻塞） |
+| N4 `_initFactorSellFilter` quirk | **闭合（新增 O-13）** | L986 已写 JS 实测 `{enabled:false}` 抛 `TypeError: Cannot read properties of null (reading 'smartHold')`、仅 `rawCfg==null` 早退、错误包装文案；独立裸对象调用原型复现同一 TypeError；O-13 交 Lead 裁定 |
+| N5 `_isTpaGateActiveForLoad` 前置 | **闭合** | §3.2.5 L574 补 `modules.pointType` 前置与 `_pointTypeActiveById` 有效激活判定；另 L564 补 TPA 不消费 `prepareGateLayer`/行环负极约束 |
+| N6 stall legs 对象键存在性 | **闭合** | L1117-1120 区分 11 键存在值为 null/falsy/undefined 与 JSON 序列化省略 |
+| N7 pack/normalize 字段与公式 | **闭合（O-2 归口）** | L516/L537-541/L587 细化 30/29/28 键与 `_normalizeTokenProfile` 分支；完整 builder/scorer 仍按 Lead 裁定 O-2 另立 spec |
+| N8 description 全文 | **闭合** | §3.6 L1051 通用约定 + L1074-1075 profitLock 全文模板；fixture 要求从 JS 逐字录制，禁省略号 |
+| N9 归一化错误消息 `${keys}` | **闭合** | L642-649 已展开 famousHold/smartHold/recoveryHold/machineHold 的完整允许键序；探针三组非对象文案逐字一致 |
+| N10 行号/路径 | **闭合** | §1.1 L40/L42、§3.1.5 行号、§3.4.5 L947/L953、§3.2.5 L560/L573 已改实际路径/行号（`src/trading-engine/core/...`、L2932-2984、L2993-3026 等） |
+| N11 对象维度脏字符串展开 | **闭合** | L767 记录字符串 spread 产生字符索引键与默认参数；探针 `{stallQuietHold:'active'}`/`{activityHold:'active'}` 输出一致 |
+| N12 `convictionLines:{}` | **闭合** | L331 记录输出 `{}`、内部 `_resolveLines({})` 按默认、row.line 阈值 `undefined` 全文；探针 line 逐字一致 |
+| N13 `ratioInfinite` null quirk | **闭合** | L487 记录 `Number.isFinite(null)===false` → `ratioInfinite=true`、`ratio` null；Infinity 同理 |
+
+### 7.2 复核中未发现新阻断问题
+
+- r2 新增的 O-13/O-14、§6.2 测试建议与 §6.3 fixture 需求（B1/B2/B3/B5/B7/B8/N8、`tpa_gate_db`/`tpa_gate_clock`）与源码/实测一致，未引入新的语义错误。
+- 测试基线说明（13 个目标测试 + `_test_wallet_scorer` 214/0 + `_test_wallet_profile_builder` 103/0 + `_test_entry_premise` 48/1 基线红）均已按 §0.2/§4.1 标注，无重放口径歧义。
+- 残余非阻断观察（不影响 PASS）：
+  1. §9 修订记录仍只有初稿一行，未追加 r2 修订条目（纯文档记录）。
+  2. O-13 为 r2 新增 OPEN-QUESTION：`factorSellFilter:{enabled:false}` 在 JS 启动路径抛 TypeError。按 Lead 总原则（严格逐位复刻）不阻塞 spec，但需 Lead 确认初版复刻该抛错还是另案修正并登记 `divergence.json`。
+  3. O-1（ledger 7 文件缺条目 + `test-matrix` pending-triage）、O-2（wallet-profile-builder/scorer 另立 spec）、O-3/O-4/O-5/O-6/O-7 与 O-8~O-12 仍按 Lead 既有裁定/O-14 记录执行；不阻塞本 spec 验收。
+
+### 7.3 r2 最终结论
+
+**PASS**。B1–B10 与 N1–N13 全部闭合，独立探针复核通过，未发现新的契约级/阻断级问题；无剩余阻断项。建议 Lead 按既有裁定/O-13 确认后，进入 `richer-analysis` M3 实现与 fixture 录制。
