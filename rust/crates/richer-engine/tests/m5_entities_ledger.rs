@@ -65,11 +65,11 @@ fn trade_entity_row_shape_truthy_zero_and_timestamps() {
     assert_eq!(trade.chain, json!("bsc"));
     assert_eq!(trade.trade_direction, json!("buy"));
     assert_eq!(trade.trade_status, json!("pending"));
-    assert!(!trade.success);
-    assert!(trade.is_virtual_trade);
+    assert_eq!(trade.success, json!(false));
+    assert_eq!(trade.is_virtual_trade, json!(true));
     assert_eq!(trade.created_at_ms, 1_700_000_000_000.0);
     assert_eq!(trade.executed_at_ms, None);
-    let row = trade.to_database_format();
+    let row = trade.to_database_format().unwrap();
     let keys: Vec<&String> = row.as_object().unwrap().keys().collect();
     assert_eq!(
         keys,
@@ -90,13 +90,13 @@ fn trade_entity_row_shape_truthy_zero_and_timestamps() {
     // markAsSuccess sets executedAt only once; markAsFailed
     trade.mark_as_success(&FixedClock(1_700_000_005_000.0));
     assert_eq!(trade.trade_status, json!("success"));
-    assert!(trade.success);
+    assert_eq!(trade.success, json!(true));
     assert_eq!(trade.executed_at_ms, Some(1_700_000_005_000.0));
     trade.mark_as_success(&FixedClock(1_700_000_009_000.0));
     assert_eq!(trade.executed_at_ms, Some(1_700_000_005_000.0));
     trade.mark_as_failed("boom");
     assert_eq!(trade.trade_status, json!("failed"));
-    assert!(!trade.success);
+    assert_eq!(trade.success, json!(false));
     assert_eq!(trade.error_message, json!("boom"));
 
     // non-finite/absent createdAt → clock now
@@ -104,8 +104,8 @@ fn trade_entity_row_shape_truthy_zero_and_timestamps() {
     let trade = Trade::from_js(&data, &ids, &FixedClock(42.0));
     assert_eq!(trade.id, "uuid-2");
     assert_eq!(trade.created_at_ms, 42.0);
-    assert!(!trade.success); // null ?? false
-    assert!(!trade.is_virtual_trade);
+    assert_eq!(trade.success, json!(false)); // null ?? false
+    assert_eq!(trade.is_virtual_trade, json!(false));
     assert_eq!(trade.trade_direction, json!("sell"));
 }
 
@@ -124,15 +124,15 @@ fn trade_signal_entity_row_shape() {
         "metadata": {"observation": {"index": 1}},
         "createdAt": "1970-01-01T00:00:05.000Z"
     });
-    let mut sig = TradeSignal::from_js(&data, &ids, &clock);
+    let mut sig = TradeSignal::from_js(&data, &ids, &clock).unwrap();
     assert_eq!(sig.id, "uuid-1");
     assert_eq!(sig.chain, json!("bsc"));
     assert_eq!(sig.action, json!("observe")); // action "" falsy → signalType.toLowerCase()
     assert_eq!(sig.confidence, Value::Null);
-    assert!(!sig.executed);
+    assert_eq!(sig.executed, json!(false));
     assert_eq!(sig.created_at_ms, 5000.0);
     assert_eq!(sig.gmgn_security_raw_data, Value::Null);
-    let row = sig.to_database_format();
+    let row = sig.to_database_format().unwrap();
     let keys: Vec<&String> = row.as_object().unwrap().keys().collect();
     assert_eq!(
         keys,
@@ -146,7 +146,7 @@ fn trade_signal_entity_row_shape() {
     assert_eq!(row["metadata"]["observation"]["index"], json!(1));
 
     sig.mark_as_executed(Some(&json!({"success": true, "trade": {"id": "t1"}})));
-    assert!(sig.executed);
+    assert_eq!(sig.executed, json!(true));
     assert_eq!(sig.metadata["tradeResult"]["success"], json!(true));
     assert_eq!(sig.metadata["tradeResult"]["trade"]["id"], json!("t1"));
     assert_eq!(sig.get_unique_key(), "exp-1_0xt_OBSERVE_5000");
@@ -205,7 +205,7 @@ fn experiment_entity_db_shape_redaction_and_updates() {
     assert!(exp.is_completed());
     assert_eq!(exp.duration(&FixedClock(0.0)), 1000.0);
 
-    let db = exp.to_database_format();
+    let db = exp.to_database_format().unwrap();
     let keys: Vec<&String> = db.as_object().unwrap().keys().collect();
     assert_eq!(
         keys,
@@ -222,13 +222,24 @@ fn experiment_entity_db_shape_redaction_and_updates() {
 #[test]
 fn round_summary_has_no_stats_properties() {
     let mut rs = RoundSummary::new("exp-1", "bsc");
-    rs.start_round(1000.0);
-    rs.record_signal(&json!({"a": 1}));
-    rs.record_signal_execution(&json!({"b": 2}));
+    rs.start_round(2.0, 1000.0);
+    rs.record_token_indicators(
+        "0xa",
+        "TOK",
+        &json!({"type": "factor-based"}),
+        &json!(0.5),
+        &json!({}),
+        1200.0,
+    );
+    rs.record_signal("0xa", &json!({"a": 1}));
+    rs.record_signal_execution("0xa", &json!(true), None);
     let data = rs.get_round_data();
-    assert_eq!(data["startedAt"], json!(1000.0));
-    assert_eq!(data["signals"].as_array().unwrap().len(), 1);
-    assert_eq!(data["executions"].as_array().unwrap().len(), 1);
+    assert_eq!(data["timestamp"], json!("1970-01-01T00:00:01.000Z"));
+    assert_eq!(data["loopCount"], json!(2));
+    assert_eq!(data["tokens"].as_array().unwrap().len(), 1);
+    assert_eq!(data["tokens"][0]["signal"], json!({"a": 1}));
+    assert_eq!(data["tokens"][0]["signalExecuted"], json!(true));
+    assert_eq!(data["signalCount"], json!(1));
     // No totalSignals/buySignals/sellSignals/executedTrades fields (quirk parity)
     for k in ["totalSignals", "buySignals", "sellSignals", "executedTrades"] {
         assert!(data.get(k).is_none());
@@ -265,8 +276,10 @@ fn portfolio_manager_create_validate_events() {
     for k in ["availableBalance", "totalInvested", "totalPnL", "totalPnLPercentage"] {
         assert!(j.get(k).is_none());
     }
-    assert_eq!(pm.events().len(), 1); // portfolio_created (+ tracker snapshot_created is separate)
-    assert_eq!(pm.events()[0].0, "portfolio_created");
+    // JS: createSnapshot first → tracker snapshot_created forwarded, then portfolio_created
+    assert_eq!(pm.events().len(), 2);
+    assert_eq!(pm.events()[0].0, "snapshot_created");
+    assert_eq!(pm.events()[1].0, "portfolio_created");
     // second id increments
     let id2 = pm
         .create_portfolio(&dec("50"), &json!({"blockchain": "bsc", "stopLoss": 5}), &ids, &clock)
@@ -331,6 +344,7 @@ fn portfolio_manager_execute_trade_buy_sell_fees_errors() {
     assert_eq!(pf.trades[2].status, "failed");
     assert_eq!(pf.trades[2].error.as_deref(), Some("Insufficient token balance. Required: 7, Available: 6"));
     let events = pm.events();
+    // failed trade: recordTrade (lastUpdated) then tradeFailed event, no snapshot
     assert_eq!(events.last().unwrap().0, "tradeFailed");
 
     // buy existing position: average price weighted
@@ -412,12 +426,12 @@ fn portfolio_set_initial_positions_update_price_events_and_symbol_lookup() {
     assert_eq!(pf.total_value.value_of(), "20");
 
     // snapshot events from tracker (create_portfolio = 1; get_snapshot = 2)
-    assert_eq!(pm.tracker().get_snapshots(&id).len(), 1);
-    let snap = pm.get_snapshot(&id, &FixedClock(900.0)).unwrap();
+    assert_eq!(pm.tracker().get_snapshots(&id, None, None, None).len(), 1);
+    let snap = pm.get_snapshot(&id, &ids, &FixedClock(900.0)).unwrap();
     assert_eq!(snap.total_value.value_of(), "20");
     assert_eq!(snap.timestamp_ms, 900.0);
     assert_eq!(snap.to_json()["cashBalance"], json!("10"));
-    assert_eq!(pm.tracker().get_snapshots(&id).len(), 2);
+    assert_eq!(pm.tracker().get_snapshots(&id, None, None, None).len(), 2);
 
     // token symbol fallback: 8 chars + "..." for untracked address
     assert_eq!(PortfolioManager::token_symbol_from(&[], "0xabcdef0123"), "0xabcdef...");
@@ -531,4 +545,585 @@ fn round_ledger_leg_proceeds_decimal_and_clamp() {
     assert_eq!(update_cum_loss_total(0.0, None, 0.9, Some(1.0), 1.0), (0.9_f64 - 1.0) / 1.0 * 100.0);
     assert_eq!(update_cum_loss_total(0.0, None, 0.0, Some(1.0), 1.0), 0.0);
     let _ = DECIMAL20;
+}
+
+// ───────────────────────────── B5 QA fixes ─────────────────────────────
+
+struct MutClock(std::cell::Cell<f64>);
+impl MutClock {
+    fn new(v: f64) -> Self {
+        Self(std::cell::Cell::new(v))
+    }
+    fn set(&self, v: f64) {
+        self.0.set(v);
+    }
+}
+impl Clock for MutClock {
+    fn now_ms(&self) -> f64 {
+        self.0.get()
+    }
+}
+
+#[test]
+fn b5_execute_trade_two_snapshots_events_forwarded_and_last_updated() {
+    let mut pm = PortfolioManager::new();
+    let ids = SeqIds::new();
+    let clock = MutClock::new(1000.0);
+    let id = pm
+        .create_portfolio(&dec("100"), &json!({"blockchain": "bsc"}), &ids, &clock)
+        .unwrap();
+    assert_eq!(pm.tracker().get_snapshots(&id, None, None, None).len(), 1);
+    // create: tracker snapshot_created forwarded before portfolio_created
+    assert_eq!(pm.events()[0].0, "snapshot_created");
+    assert_eq!(pm.events()[1].0, "portfolio_created");
+
+    clock.set(2000.0);
+    // fee 0.01 → 0.2% drop → value_changed (>0.1%) fires
+    let out = pm
+        .execute_trade(&id, "0xAbC", "buy", &dec("10"), &dec("2"), Some(0.01), &clock, &ids)
+        .unwrap();
+    assert_eq!(out.trade.timestamp_ms, 2000.0);
+    assert_eq!(pm.get_portfolio(&id).unwrap().last_updated_ms, 2000.0);
+    // two getSnapshot() calls → 2 new snapshots (total 3)
+    let snaps = pm.tracker().get_snapshots(&id, None, None, None);
+    assert_eq!(snaps.len(), 3);
+    assert_eq!(out.portfolio.total_value.value_of(), "99.8");
+    assert_eq!(out.portfolio.cash_balance.value_of(), "79.8");
+    assert_ne!(snaps[1].id, snaps[2].id);
+    assert_eq!(snaps[1].total_value_change.value_of(), "-0.2");
+    assert_eq!(snaps[1].total_value_change_percent.value_of(), "-0.2");
+    assert_eq!(snaps[2].total_value_change.value_of(), "0");
+    // events: initial snapshot_created, portfolio_created, snapshot_created,
+    // value_changed, tradeExecuted, snapshot_created
+    let names: Vec<&str> = pm.events().iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        vec![
+            "snapshot_created",
+            "portfolio_created",
+            "snapshot_created",
+            "value_changed",
+            "tradeExecuted",
+            "snapshot_created",
+        ]
+    );
+    // tradeExecuted event payload has the event snapshot
+    let te = &pm.events()[4].1;
+    assert_eq!(te["portfolio"]["cashBalance"], json!("79.8"));
+    assert_eq!(te["portfolio"]["totalValue"], json!("99.8"));
+
+    // failed trade: recordTrade updates lastUpdated but creates no snapshot
+    clock.set(3000.0);
+    let before_snaps = pm.tracker().get_snapshots(&id, None, None, None).len();
+    let _ = pm
+        .execute_trade(&id, "0xabc", "sell", &dec("999"), &dec("2"), None, &clock, &ids)
+        .unwrap_err();
+    assert_eq!(pm.get_portfolio(&id).unwrap().last_updated_ms, 3000.0);
+    assert_eq!(pm.tracker().get_snapshots(&id, None, None, None).len(), before_snaps);
+    let last_event = &pm.events().last().unwrap().0;
+    assert_eq!(last_event, "tradeFailed");
+}
+
+#[test]
+fn b5_tracker_backtest_timestamp_truthy_metadata_and_snapshot_shape() {
+    let mut tracker = PortfolioTracker::for_portfolio_manager();
+    let ids = SeqIds::new();
+    let clock = FixedClock(3000.0);
+    let mut positions = indexmap::IndexMap::new();
+    positions.insert(
+        "0xabc".to_string(),
+        Position {
+            token_address: "0xabc".into(),
+            token_symbol: "TOK".into(),
+            blockchain: "bnb".into(),
+            amount: dec("5"),
+            average_price: dec("1"),
+            current_price: dec("2"),
+            value: dec("5"),
+            win_rate: 0.0,
+            trades: 1.0,
+            last_updated_ms: 100.0,
+            total_cost: None,
+            total_buy_amount: None,
+            total_buy_value: None,
+            initial_amount: None,
+            initial_value: None,
+            pnl: Value::Null,
+        },
+    );
+    let s1 = tracker.create_snapshot(
+        "p1",
+        &positions,
+        &dec("10"),
+        &json!({"backtestTime": 555, "blockchain": "bsc", "walletAddress": "0xW"}),
+        &clock,
+        &ids,
+    );
+    assert_eq!(s1.timestamp_ms, 555.0);
+    assert_eq!(s1.total_value.value_of(), "20");
+    let j = s1.to_json();
+    for k in [
+        "id", "portfolioId", "timestamp", "totalValue", "totalValueChange",
+        "totalValueChangePercent", "positions", "cashBalance", "blockchain",
+        "performance", "metadata",
+    ] {
+        assert!(j.get(k).is_some(), "missing key {}", k);
+    }
+    assert!(j["positions"].is_array());
+    assert_eq!(j["positions"][0]["currentPrice"], json!("2"));
+    assert_eq!(j["positions"][0]["value"], json!("10"));
+    assert_eq!(j["blockchain"], json!("bsc"));
+    assert_eq!(j["metadata"]["walletAddress"], json!("0xW"));
+    assert_eq!(j["metadata"]["blockchain"], json!("bsc"));
+    assert_eq!(j["metadata"]["version"], json!("1.0.0"));
+    assert_eq!(j["metadata"]["createdAt"], json!(555.0));
+    assert_eq!(j["performance"]["winRate"], json!(0));
+
+    // historicalTime fallback; backtestTime 0 is falsy
+    let s2 = tracker.create_snapshot(
+        "p1",
+        &positions,
+        &dec("10"),
+        &json!({"backtestTime": 0, "historicalTime": 777}),
+        &clock,
+        &ids,
+    );
+    assert_eq!(s2.timestamp_ms, 777.0);
+    assert_eq!(s2.total_value_change.value_of(), "0");
+    // no historical → clock
+    let s3 = tracker.create_snapshot("p1", &positions, &dec("10"), &json!({}), &clock, &ids);
+    assert_eq!(s3.timestamp_ms, 3000.0);
+    assert_eq!(s3.blockchain, "bnb");
+
+    // maxSnapshots trim
+    let mut small = PortfolioTracker::with_config(&json!({"maxSnapshots": 2, "persistenceEnabled": false}));
+    for _ in 0..3 {
+        small.create_snapshot("p", &positions, &dec("10"), &json!({}), &clock, &ids);
+    }
+    assert_eq!(small.get_snapshots("p", None, None, None).len(), 2);
+    assert_eq!(small.get_snapshot_stats("p")["totalSnapshots"], json!(2));
+    // filters / limit / sort
+    assert_eq!(small.get_snapshots("p", Some(1), None, None).len(), 1);
+    assert_eq!(small.get_snapshots("p", None, Some(3000.0), Some(3000.0)).len(), 2);
+    let latest = small.get_latest_snapshot("p").unwrap();
+    assert_eq!(latest.timestamp_ms, 3000.0);
+}
+
+#[test]
+fn b5_update_positions_value_zero_price_not_overwritten_and_pnl_truthy() {
+    let mut pm = PortfolioManager::new();
+    let ids = SeqIds::new();
+    let clock = FixedClock(500.0);
+    let id = pm
+        .create_portfolio(&dec("10"), &json!({"blockchain": "bsc"}), &ids, &clock)
+        .unwrap();
+    pm.set_initial_positions(
+        &id,
+        &[
+            InitialPosition { token_address: "0xA".into(), amount: dec("2"), price: dec("1"), pnl: Some(json!(0)) },
+            InitialPosition { token_address: "0xB".into(), amount: dec("1"), price: dec("1"), pnl: Some(json!("")) },
+            InitialPosition { token_address: "0xC".into(), amount: dec("1"), price: dec("1"), pnl: Some(json!(false)) },
+            InitialPosition { token_address: "0xD".into(), amount: dec("1"), price: dec("1"), pnl: Some(json!({"v": 1})) },
+        ],
+        &clock,
+    )
+    .unwrap();
+    let pf = pm.get_portfolio(&id).unwrap();
+    assert_eq!(pf.positions["0xa"].pnl, Value::Null); // pnl || null
+    assert_eq!(pf.positions["0xb"].pnl, Value::Null);
+    assert_eq!(pf.positions["0xc"].pnl, Value::Null);
+    assert_eq!(pf.positions["0xd"].pnl, json!({"v": 1}));
+    // price 0 / NaN must not overwrite currentPrice
+    let mut prices = indexmap::IndexMap::new();
+    prices.insert("0xa".to_string(), dec("0"));
+    pm.update_positions_value(&id, Some(&prices));
+    assert_eq!(pm.get_portfolio(&id).unwrap().positions["0xa"].current_price.value_of(), "1");
+    // positive price overwrites
+    let mut prices = indexmap::IndexMap::new();
+    prices.insert("0xa".to_string(), dec("3"));
+    pm.update_positions_value(&id, Some(&prices));
+    assert_eq!(pm.get_portfolio(&id).unwrap().positions["0xa"].current_price.value_of(), "3");
+    // Portfolio::to_json includes trades and status
+    let j = pm.get_portfolio(&id).unwrap().to_json();
+    assert!(j.get("trades").unwrap().is_array());
+    assert_eq!(j["status"], json!("active"));
+}
+
+#[test]
+fn b5_calculator_and_tracker_full_surface() {
+    let calc = PortfolioCalculator::new();
+    // price cache ttl
+    calc.update_price_cache("0xa", &dec("2.5"), Some(100.0), 1000.0);
+    assert_eq!(calc.get_price_from_cache("0xa", 1050.0).unwrap().value_of(), "2.5");
+    assert!(calc.get_price_from_cache("0xa", 1200.0).is_none());
+    // asset allocation
+    let mut positions = indexmap::IndexMap::new();
+    positions.insert(
+        "0xa".to_string(),
+        Position {
+            token_address: "0xa".into(),
+            token_symbol: "A".into(),
+            blockchain: "bnb".into(),
+            amount: dec("8"),
+            average_price: dec("1"),
+            current_price: dec("1"),
+            value: dec("8"),
+            win_rate: 0.0,
+            trades: 1.0,
+            last_updated_ms: 0.0,
+            total_cost: None,
+            total_buy_amount: None,
+            total_buy_value: None,
+            initial_amount: None,
+            initial_value: None,
+            pnl: Value::Null,
+        },
+    );
+    positions.insert(
+        "0xb".to_string(),
+        Position {
+            token_address: "0xb".into(),
+            token_symbol: "B".into(),
+            blockchain: "bnb".into(),
+            amount: dec("2"),
+            average_price: dec("1"),
+            current_price: dec("1"),
+            value: dec("2"),
+            win_rate: 0.0,
+            trades: 1.0,
+            last_updated_ms: 0.0,
+            total_cost: None,
+            total_buy_amount: None,
+            total_buy_value: None,
+            initial_amount: None,
+            initial_value: None,
+            pnl: Value::Null,
+        },
+    );
+    let alloc = calc.calculate_asset_allocation(&positions, &dec("10"), &json!({"0xa": 50}));
+    assert_eq!(alloc.len(), 2);
+    assert_eq!(alloc[0]["tokenAddress"], json!("0xa"));
+    assert_eq!(alloc[0]["currentPercentage"], json!("80"));
+    assert_eq!(alloc[0]["deviation"], json!("30"));
+    assert_eq!(alloc[0]["action"], json!("sell"));
+    assert_eq!(alloc[1]["action"], json!("sell"));
+    // risk metrics variance / concentration / diversification
+    let risk = calc.calculate_risk_metrics(&positions.values().cloned().collect::<Vec<_>>(), &[], &[]);
+    assert_eq!(risk["positionCount"], json!(2));
+    assert_eq!(risk["maxPositionSize"], json!("8"));
+    // HHI = 0.8^2 + 0.2^2 = 0.68
+    assert_eq!(risk["concentrationRisk"], json!("0.68"));
+    // sharpe / sortino basics
+    assert_eq!(calc.calculate_sharpe_ratio(&dec("10"), &dec("0"), None).value_of(), "0");
+    assert_eq!(calc.calculate_sharpe_ratio(&dec("12"), &dec("2"), None).value_of(), "5");
+    assert_eq!(
+        calc.calculate_sortino_ratio(&[dec("0.1")], &dec("5"), None).value_of(),
+        "999"
+    );
+    // immutable tracker methods + cleanup
+    let mut tracker = PortfolioTracker::new();
+    let ids = SeqIds::new();
+    let clock = FixedClock(1000.0);
+    for _ in 0..3 {
+        tracker.create_snapshot("p", &positions, &dec("0"), &json!({}), &clock, &ids);
+    }
+    let list = tracker.get_snapshots("p", None, None, None);
+    assert_eq!(list.len(), 3);
+    let first_id = list[0].id.clone();
+    assert!(tracker.delete_snapshot("p", &first_id));
+    assert_eq!(tracker.get_snapshots("p", None, None, None).len(), 2);
+    // cleanup cutoff = now - 1 day; snapshots at 1000 are older than 2 days before 5000? no: cutoff 1000 - 0 = 1000; use now=200000000
+    assert_eq!(tracker.cleanup_snapshots("p", 1.0, 1000.0 + 2.0 * 86_400_000.0), 2);
+    assert!(tracker.get_snapshots_in_range("p", 0.0, 9999.0).is_empty());
+    assert_eq!(tracker.events().iter().filter(|(n, _)| n == "snapshot_created").count(), 3);
+}
+
+#[test]
+fn b5_pm_management_surface_smoke() {
+    use richer_engine::ledger::IPortfolioManager;
+    let mut pm = PortfolioManager::new();
+    let ids = SeqIds::new();
+    let clock = FixedClock(1000.0);
+    let id = pm
+        .create_portfolio(&dec("100"), &json!({"blockchain": "bsc", "targetAllocation": {"0xa": 50}}), &ids, &clock)
+        .unwrap();
+    let _ = pm
+        .execute_trade(&id, "0xa", "buy", &dec("5"), &dec("10"), None, &clock, &ids)
+        .unwrap();
+    // trait object dispatch works
+    let dyn_pm: &mut dyn IPortfolioManager = &mut pm;
+    assert_eq!(dyn_pm.get_positions(&id).len(), 1);
+    let alloc = dyn_pm.get_asset_allocation(&id);
+    assert_eq!(alloc.len(), 1);
+    let metrics = dyn_pm.get_performance_metrics(&id, Some("allTime"), &clock);
+    assert!(metrics.get("totalReturn").is_some());
+    let risk = dyn_pm.get_risk_metrics(&id, &clock);
+    assert_eq!(risk["positionCount"], json!(1));
+    let stats = dyn_pm.get_portfolio_stats(&id, &clock).unwrap();
+    assert_eq!(stats["positionCount"], json!(1));
+    let report = dyn_pm.generate_report(&id, Some("monthly"), &clock).unwrap();
+    assert_eq!(report["summary"]["portfolioId"], json!(id));
+    assert!(dyn_pm.check_risk_limits(&id, &clock).get("withinLimits").is_some());
+    let exported = dyn_pm.export_portfolio(&id, &clock).unwrap();
+    let imported_id = dyn_pm.import_portfolio(&exported, &ids, &clock).unwrap();
+    assert_ne!(imported_id, id);
+    let backup = dyn_pm.backup(&clock);
+    let restored = dyn_pm.restore(&backup, &ids, &clock).unwrap();
+    assert!(restored >= 1);
+    assert!(dyn_pm.get_portfolios().len() >= 2);
+    // duplicate + archive + delete
+    let dup = dyn_pm.duplicate_portfolio(&id, None, &ids, &clock).unwrap();
+    assert!(dyn_pm.archive_portfolio(&dup, &clock));
+    assert_eq!(dyn_pm.get_portfolio(&dup).unwrap().status, "archived");
+    assert!(dyn_pm.delete_portfolio(&dup, 1000.0));
+    // rebalance
+    let recs = vec![json!({
+        "tokenAddress": "0xa", "tokenSymbol": "A", "action": "buy",
+        "currentPercentage": "45.5", "targetPercentage": "50",
+        "deviation": "-4.5", "suggestedAmount": "1", "suggestedValue": "10", "priority": 4.5,
+    })];
+    let trade_ids = dyn_pm.execute_rebalance(&id, &recs, &ids, &clock);
+    assert_eq!(trade_ids.len(), 1);
+    // updatePosition separate 0.1% fee path
+    let before_cash = dyn_pm.get_portfolio(&id).unwrap().cash_balance.value_of();
+    dyn_pm.update_position(&id, "0xb", &dec("5"), &dec("2"), "buy", &ids, &clock).unwrap();
+    let after_cash = dyn_pm.get_portfolio(&id).unwrap().cash_balance.value_of();
+    assert_ne!(before_cash, after_cash);
+    // delete missing / set current missing
+    assert!(!dyn_pm.delete_portfolio("missing", 1000.0));
+    assert_eq!(
+        dyn_pm.set_current_portfolio("missing").unwrap_err(),
+        "投资组合不存在: missing"
+    );
+}
+
+// ───────────────────────────── B6 QA fixes ─────────────────────────────
+
+#[test]
+fn b6_experiment_dates_iso_stats_truthy_undefined() {
+    let ids = SeqIds::new();
+    let clock = FixedClock(1000.0);
+    let exp = Experiment::from_js(&json!({"experimentName": "E"}), &ids, &clock);
+    let j = exp.to_json(&clock);
+    assert_eq!(j["startedAt"], json!("1970-01-01T00:00:01.000Z"));
+    assert_eq!(j["createdAt"], json!("1970-01-01T00:00:01.000Z"));
+    assert!(j.get("stoppedAt").is_none()); // undefined omitted
+    assert!(j.get("tradingMode").is_none());
+    assert!(j.get("experimentDescription").is_none());
+    assert_eq!(j["stats"], Value::Null);
+
+    // stats || null: 0/false/"" → null, truthy preserved
+    let exp = Experiment::from_js(&json!({"experimentName": "E", "stats": 0}), &ids, &clock);
+    assert_eq!(exp.to_json(&clock)["stats"], Value::Null);
+    let exp = Experiment::from_js(&json!({"experimentName": "E", "stats": false}), &ids, &clock);
+    assert_eq!(exp.to_json(&clock)["stats"], Value::Null);
+    let exp = Experiment::from_js(&json!({"experimentName": "E", "stats": ""}), &ids, &clock);
+    assert_eq!(exp.to_json(&clock)["stats"], Value::Null);
+    let exp = Experiment::from_js(&json!({"experimentName": "E", "stats": {"a": 1}}), &ids, &clock);
+    assert_eq!(exp.to_json(&clock)["stats"], json!({"a": 1}));
+
+    // fromDatabaseFormat created_at null → epoch 0; stopped_at null → null
+    let exp = Experiment::from_database_format(
+        &json!({"id": "e", "experiment_name": "E", "created_at": null, "updated_at": null}),
+        &ids,
+        &FixedClock(777.0),
+    );
+    assert_eq!(exp.created_at_ms, 0.0);
+    let j = exp.to_json(&FixedClock(777.0));
+    assert_eq!(j["createdAt"], json!("1970-01-01T00:00:00.000Z"));
+    assert_eq!(j["stoppedAt"], Value::Null);
+    assert_eq!(j["startedAt"], json!("1970-01-01T00:00:00.777Z"));
+    // undefined tradingMode/experimentDescription omitted from DB row too
+    let db = exp.to_database_format().unwrap();
+    assert!(db.get("trading_mode").is_none());
+    assert!(db.get("experiment_description").is_none());
+    assert_eq!(db["stopped_at"], Value::Null);
+    // invalid date → RangeError on to_database_format
+    let exp_bad = Experiment::from_js(&json!({"experimentName": "E", "createdAt": "bad"}), &ids, &clock);
+    assert!(exp_bad.to_database_format().unwrap_err().contains("RangeError"));
+    // validate
+    let v = exp.validate();
+    assert_eq!(v["valid"], json!(false));
+    assert!(v["errors"].as_array().unwrap().iter().any(|e| e == "tradingMode is required"));
+}
+
+#[test]
+fn b6_trade_truthy_undefined_dates() {
+    let ids = SeqIds::new();
+    let clock = FixedClock(1000.0);
+    // success ?? false preserves raw 0/1/"yes"; isVirtualTrade preserves null/0/""
+    let t = Trade::from_js(&json!({"success": 1, "isVirtualTrade": null}), &ids, &clock);
+    assert_eq!(t.success, json!(1));
+    assert_eq!(t.is_virtual_trade, Value::Null);
+    let t = Trade::from_js(&json!({"success": "yes", "isVirtualTrade": 0}), &ids, &clock);
+    assert_eq!(t.success, json!("yes"));
+    assert_eq!(t.is_virtual_trade, json!(0));
+    // metadata truthy non-object preserved
+    let t = Trade::from_js(&json!({"metadata": [1, 2]}), &ids, &clock);
+    assert_eq!(t.metadata, json!([1, 2]));
+    // missing raw fields are undefined → omitted keys in to_database_format
+    let t = Trade::from_js(&json!({"id": "t1"}), &ids, &clock);
+    let row = t.to_database_format().unwrap();
+    for k in ["experiment_id", "token_address", "token_symbol", "trade_direction", "input_currency", "output_currency"] {
+        assert!(row.get(k).is_none(), "expected {} omitted", k);
+    }
+    assert_eq!(row["signal_id"], Value::Null);
+    assert_eq!(row["token_id"], Value::Null);
+    assert_eq!(row["created_at"], json!("1970-01-01T00:00:01.000Z"));
+    // explicit null is kept (not undefined)
+    let t = Trade::from_js(&json!({"id": "t1", "experimentId": null}), &ids, &clock);
+    assert_eq!(t.to_database_format().unwrap()["experiment_id"], Value::Null);
+
+    // fromDatabaseFormat created_at null → epoch 0; missing signal_type-like keys omitted
+    let t = Trade::from_database_format(&json!({"id": "t2", "created_at": null}), &ids, &clock);
+    assert_eq!(t.created_at_ms, 0.0);
+    let row = t.to_database_format().unwrap();
+    assert_eq!(row["created_at"], json!("1970-01-01T00:00:00.000Z"));
+    assert!(row.get("experiment_id").is_none());
+    assert_eq!(row["success"], json!(false));
+    assert_eq!(row["is_virtual_trade"], json!(true));
+    // invalid created_at / executed_at → RangeError
+    let t = Trade::from_database_format(&json!({"id": "t3", "created_at": "bad"}), &ids, &clock);
+    assert!(t.to_database_format().unwrap_err().contains("RangeError"));
+    let t = Trade::from_database_format(
+        &json!({"id": "t4", "created_at": "2020-01-01T00:00:00Z", "executed_at": "bad"}),
+        &ids,
+        &clock,
+    );
+    assert!(t.to_database_format().unwrap_err().contains("RangeError"));
+
+    // toJSON includes aliases + date strings, validate errors
+    let t = Trade::from_js(
+        &json!({"id": "t5", "experimentId": "e", "tokenAddress": "a", "tokenSymbol": "s",
+                "direction": "buy", "inputCurrency": "BNB", "outputCurrency": "s",
+                "inputAmount": 1, "createdAt": "2020-01-01T00:00:00Z"}),
+        &ids,
+        &clock,
+    );
+    let j = t.to_json();
+    assert_eq!(j["status"], json!("pending"));
+    assert_eq!(j["direction"], json!("buy"));
+    assert_eq!(j["timestamp"], json!("2020-01-01T00:00:00.000Z"));
+    assert_eq!(t.validate()["valid"], json!(true));
+}
+
+#[test]
+fn b6_trade_signal_executed_action_typeerror_and_mark_executed() {
+    let ids = SeqIds::new();
+    let clock = FixedClock(1000.0);
+    // executed || false preserves raw truthy
+    let sig = TradeSignal::from_js(&json!({"signalType": "BUY", "executed": 1}), &ids, &clock).unwrap();
+    assert_eq!(sig.executed, json!(1));
+    let sig = TradeSignal::from_js(&json!({"signalType": "BUY", "executed": "x"}), &ids, &clock).unwrap();
+    assert_eq!(sig.executed, json!("x"));
+
+    // non-string signalType with falsy action → TypeError
+    let err = TradeSignal::from_js(&json!({"signalType": 123}), &ids, &clock).unwrap_err();
+    assert_eq!(err, "TypeError: signalData.signalType?.toLowerCase is not a function");
+    // null signalType → action undefined (omitted)
+    let sig = TradeSignal::from_js(&json!({"signalType": null}), &ids, &clock).unwrap();
+    assert!(sig.to_database_format().unwrap().get("action").is_none());
+    // non-string signalType ignored when action truthy
+    let sig = TradeSignal::from_js(&json!({"signalType": 123, "action": "hold"}), &ids, &clock).unwrap();
+    assert_eq!(sig.action, json!("hold"));
+
+    // metadata truthy non-object preserved
+    let sig = TradeSignal::from_js(&json!({"signalType": "BUY", "metadata": [1]}), &ids, &clock).unwrap();
+    assert_eq!(sig.metadata, json!([1]));
+
+    // markAsExecuted: Some(null) is falsy → no metadata write
+    let mut sig = TradeSignal::from_js(
+        &json!({"experimentId": "e", "tokenAddress": "a", "tokenSymbol": "s", "signalType": "BUY"}),
+        &ids,
+        &clock,
+    )
+    .unwrap();
+    sig.mark_as_executed(Some(&Value::Null));
+    assert_eq!(sig.executed, json!(true));
+    assert!(sig.metadata.get("tradeResult").is_none());
+    // trade:0 → null (|| null)
+    sig.mark_as_executed(Some(&json!({"success": true, "trade": 0})));
+    assert_eq!(sig.metadata["tradeResult"], json!({"success": true, "trade": null}));
+    // trade truthy preserved
+    sig.mark_as_executed(Some(&json!({"success": 1, "trade": {"id": "t1"}})));
+    assert_eq!(sig.metadata["tradeResult"], json!({"success": 1, "trade": {"id": "t1"}}));
+
+    // fromDatabaseFormat created_at null → epoch 0; missing keys omitted
+    let sig = TradeSignal::from_database_format(
+        &json!({"id": "s", "created_at": null, "signal_type": "SELL"}),
+        &ids,
+        &clock,
+    )
+    .unwrap();
+    assert_eq!(sig.created_at_ms, 0.0);
+    assert_eq!(sig.action, json!("sell"));
+    let row = sig.to_database_format().unwrap();
+    assert_eq!(row["created_at"], json!("1970-01-01T00:00:00.000Z"));
+    assert!(row.get("experiment_id").is_none());
+    assert!(row.get("token_address").is_none());
+    // invalid date → RangeError
+    let sig = TradeSignal::from_js(&json!({"signalType": "BUY", "createdAt": "bad"}), &ids, &clock).unwrap();
+    assert!(sig.to_database_format().unwrap_err().contains("RangeError"));
+}
+
+#[test]
+fn b6_round_summary_initial_shape_methods() {
+    let mut rs = RoundSummary::new("exp-1", "bsc");
+    // initial roundData exact keys/order
+    let keys: Vec<&String> = rs.round_data.keys().collect();
+    assert_eq!(keys, vec!["timestamp", "loopCount", "tokens", "portfolio", "signals", "collectorStats"]);
+    let init = rs.get_round_data();
+    let ikeys: Vec<&String> = init.as_object().unwrap().keys().collect();
+    assert_eq!(ikeys, vec!["timestamp", "loopCount", "tokens", "portfolio", "signalCount", "collectorStats"]);
+    assert_eq!(init["timestamp"], Value::Null);
+    assert_eq!(init["loopCount"], json!(0));
+    assert_eq!(init["tokens"], json!([]));
+    assert_eq!(init["portfolio"], Value::Null);
+    assert_eq!(init["signalCount"], json!(0));
+    assert_eq!(init["collectorStats"], Value::Null);
+
+    rs.start_round(3.0, 1000.0);
+    rs.record_collector_stats(&json!({"poolSize": 5}));
+    rs.record_token_indicators(
+        "0xa",
+        "TOK",
+        &json!({"type": "factor-based"}),
+        &json!(0.5),
+        &json!({"createdAt": 100, "firstPrice": 0.1}),
+        2000.0,
+    );
+    rs.record_signal("0xa", &json!({"direction": "buy"}));
+    rs.record_signal_execution("0xa", &json!(false), Some(&json!("rejected")));
+    rs.record_position("0xa", &json!({"amount": 10}));
+    rs.record_portfolio(&json!({"totalValue": 99}));
+    let data = rs.get_round_data();
+    let tok = &data["tokens"][0];
+    let tkeys: Vec<&String> = tok.as_object().unwrap().keys().collect();
+    assert_eq!(
+        tkeys,
+        vec![
+            "address", "symbol", "platform", "indicators", "currentPrice", "firstPrice",
+            "signal", "signalExecuted", "executionReason", "position", "createdAt",
+            "addedAt", "status"
+        ]
+    );
+    assert_eq!(tok["platform"], json!("fourmeme"));
+    assert_eq!(tok["addedAt"], json!(2000.0));
+    assert_eq!(tok["status"], json!("monitoring"));
+    assert_eq!(tok["signal"], json!({"direction": "buy"}));
+    assert_eq!(tok["signalExecuted"], json!(false));
+    assert_eq!(tok["executionReason"], json!("rejected"));
+    assert_eq!(tok["position"], json!({"amount": 10}));
+    assert_eq!(data["loopCount"], json!(3));
+    assert_eq!(data["signalCount"], json!(1));
+    assert_eq!(data["portfolio"], json!({"totalValue": 99}));
+    // record_token_indicators defaults: tokenInfo missing → platform fourmeme, firstPrice null, addedAt now, status monitoring
+    rs.record_token_indicators("0xb", "B", &json!({}), &json!(1), &json!({}), 3000.0);
+    let data = rs.get_round_data();
+    let tok_b = &data["tokens"][1];
+    assert_eq!(tok_b["platform"], json!("fourmeme"));
+    assert_eq!(tok_b["firstPrice"], Value::Null);
+    assert_eq!(tok_b["createdAt"], Value::Null);
+    assert_eq!(tok_b["addedAt"], json!(3000.0));
+    assert!(!rs.format_for_log().is_empty());
 }

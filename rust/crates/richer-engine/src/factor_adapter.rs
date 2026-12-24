@@ -125,6 +125,15 @@ impl ConversionCounter {
                 ));
             }
         }
+        // Also validate the currently open frame (not yet `end_frame`d).
+        if let Some(slots) = &self.current_frame {
+            let count: u64 = slots.iter().sum();
+            if count != 1 {
+                return Err(format!(
+                    "open frame converted {count} times (expected exactly 1)"
+                ));
+            }
+        }
         Ok(())
     }
 }

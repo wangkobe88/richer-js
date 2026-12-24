@@ -357,3 +357,46 @@ fn stats_and_monitoring_tokens() {
     assert_eq!(pool.get_all_tokens().len(), 6);
     assert_eq!(pool.get_tokens_by_status("inactive").len(), 1);
 }
+
+#[test]
+fn b4_fixed1_uses_js_tofixed_rounding() {
+    let cfg = TokenPoolConfig::from_value(Some(&json!({"observationWindowMinutes": 2})));
+    let mut pool = TokenPool::new(cfg);
+    pool.add_token(&json!({"token": "0xT", "created_at": 0}), &clock(0.0));
+    // age = 2.25 min > 2 min window; (2.25).toFixed(1) = "2.3" (Rust {:.1} gave "2.2")
+    let removed = pool.get_tokens_to_remove(&clock(135_000.0));
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0].reason, "监控超时(2.3分钟)");
+    // sold stagnation string boundary: 2.25 min elapsed
+    let cfg = TokenPoolConfig::from_value(Some(&json!({
+        "observationWindowMinutes": 1,
+        "stagnationCheck": {"minDurationMinutes": 2}
+    })));
+    let mut pool = TokenPool::new(cfg);
+    pool.add_token(&json!({"token": "0xS", "created_at": 0}), &clock(0.0));
+    pool.mark_as_sold("0xS", None, &clock(1000.0));
+    let r = pool.get_tokens_to_remove(&clock(136_000.0));
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0].reason, "交易后观察结束(2.3分钟)");
+}
+
+#[test]
+fn nonblocking_pool_json_keys_and_raw_chain() {
+    let mut pool = TokenPool::default();
+    let c = clock(10_000.0);
+    assert!(pool.add_token(&json!({"token": "0x1"}), &c));
+    let t = pool.get_token("0x1", None).unwrap();
+    let j = t.to_json();
+    assert!(j.get("chain").is_none()); // undefined omitted
+    assert_eq!(j["klineData"], json!([]));
+    assert_eq!(j["buyDecision"], serde_json::Value::Null);
+    pool.mark_as_bought("0x1", None, &BuyDecision { buy_price: Some(0.4), buy_time: Some(500.0) }, &c);
+    let j = pool.get_token("0x1", None).unwrap().to_json();
+    assert_eq!(j["buyDecision"], json!({"buyPrice": 0.4, "buyTime": 500.0}));
+    // non-string truthy chain → `${token}-${chain}` key
+    let mut pool = TokenPool::default();
+    assert!(pool.add_token(&json!({"token": "0x2", "chain": 56}), &c));
+    assert!(pool.get_token("0x2", Some("56")).is_some());
+    let j = pool.get_token("0x2", Some("56")).unwrap().to_json();
+    assert_eq!(j["chain"], json!(56));
+}

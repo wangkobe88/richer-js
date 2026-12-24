@@ -1,7 +1,7 @@
 //! M5 factor_adapter: unique FA FactorMap → FactorResults adapter (zero DB/clock).
 
 use richer_engine::factor_adapter::*;
-use richer_fa::types::{FactorMap, FactorValue};
+use richer_fa::types::FactorMap;
 use richer_strategy::{FactorResults, JsValue};
 
 fn sample_map() -> FactorMap {
@@ -130,4 +130,15 @@ fn eval_frame_borrows_single_shared_factor_results() {
         factor_results_get(&factors, "symbol"),
         Some(JsValue::String(s)) if s == "TEST"
     ));
+}
+
+#[test]
+fn nonblocking_open_frame_validated() {
+    let mut counter = ConversionCounter::new();
+    let map = sample_map();
+    counter.begin_frame();
+    let _ = adapter_for_frame_counted(&map, &mut counter);
+    let _ = adapter_for_frame_counted(&map, &mut counter);
+    // without end_frame the open frame is still validated
+    assert!(counter.assert_one_per_frame().is_err());
 }

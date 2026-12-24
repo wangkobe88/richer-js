@@ -1,7 +1,11 @@
 //! `Experiment` entity (`src/trading-engine/entities/Experiment.js`).
 
-use crate::entities::{js_or, js_truthy, ordered_map, parse_date_ms, prop, js_to_string};
-use crate::traits::{iso_from_ms, Clock, IdGenerator};
+use std::collections::BTreeSet;
+
+use crate::entities::{
+    date_json_value, iso_checked, js_new_date_ms, js_or, js_to_string, js_truthy, prop,
+};
+use crate::traits::{Clock, IdGenerator};
 use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,41 +20,68 @@ pub struct Experiment {
     pub strategy_type: String,
     pub blockchain: String,
     pub kline_type: String,
+    /// epoch ms; `NaN` = Invalid Date.
     pub started_at_ms: f64,
+    /// `Some(NaN)` = Invalid Date; `None` = null/undefined (see `undefined`).
     pub stopped_at_ms: Option<f64>,
+    /// epoch ms; `NaN` = Invalid Date.
     pub created_at_ms: f64,
     pub updated_at_ms: f64,
+    /// JS properties whose value is `undefined`.
+    pub undefined: BTreeSet<String>,
+}
+
+fn date_or_now(v: Option<&Value>, _clock: &dyn Clock, fallback: f64) -> f64 {
+    match v {
+        Some(x) if js_truthy(x) => js_new_date_ms(x),
+        _ => fallback,
+    }
 }
 
 impl Experiment {
     pub fn from_js(data: &Value, ids: &dyn IdGenerator, clock: &dyn Clock) -> Self {
         let now = clock.now_ms();
+        let mut undefined = BTreeSet::new();
         let id = match prop(data, "id") {
             Some(v) if js_truthy(v) => js_to_string(v),
             _ => ids.uuid_v4(),
         };
-        let created_at_ms = match prop(data, "createdAt").and_then(parse_date_ms) {
-            Some(ms) => ms,
-            None => now,
-        };
-        let updated_at_ms = match prop(data, "updatedAt").and_then(parse_date_ms) {
-            Some(ms) => ms,
-            None => created_at_ms,
-        };
-        let started_at_ms = match prop(data, "startedAt") {
-            Some(v) if js_truthy(v) => parse_date_ms(v).unwrap_or(now),
-            _ => now,
-        };
+        let created_at_ms = date_or_now(prop(data, "createdAt"), clock, now);
+        let updated_at_ms = date_or_now(prop(data, "updatedAt"), clock, created_at_ms);
+        let started_at_ms = date_or_now(prop(data, "startedAt"), clock, now);
         let stopped_at_ms = match prop(data, "stoppedAt") {
-            Some(v) if js_truthy(v) => parse_date_ms(v),
-            _ => None,
+            None => {
+                undefined.insert("stoppedAt".to_string());
+                None
+            }
+            Some(v) if js_truthy(v) => Some(js_new_date_ms(v)),
+            Some(_) => None,
+        };
+        let name = match prop(data, "experimentName") {
+            Some(v) => v.clone(),
+            None => {
+                undefined.insert("experimentName".to_string());
+                Value::Null
+            }
+        };
+        let desc = match prop(data, "experimentDescription") {
+            Some(v) => v.clone(),
+            None => {
+                undefined.insert("experimentDescription".to_string());
+                Value::Null
+            }
+        };
+        let trading_mode = match prop(data, "tradingMode") {
+            Some(v) => v.clone(),
+            None => {
+                undefined.insert("tradingMode".to_string());
+                Value::Null
+            }
         };
         Self {
             id,
-            experiment_name: prop(data, "experimentName").cloned().unwrap_or(Value::Null),
-            experiment_description: prop(data, "experimentDescription")
-                .cloned()
-                .unwrap_or(Value::Null),
+            experiment_name: name,
+            experiment_description: desc,
             status: match prop(data, "status") {
                 Some(v) if js_truthy(v) => js_to_string(v),
                 _ => "initializing".to_string(),
@@ -59,8 +90,12 @@ impl Experiment {
                 Some(v) if js_truthy(v) => v.clone(),
                 _ => Value::Object(Map::new()),
             },
-            stats: prop(data, "stats").cloned().unwrap_or(Value::Null),
-            trading_mode: prop(data, "tradingMode").cloned().unwrap_or(Value::Null),
+            // `experimentData.stats || null`
+            stats: match prop(data, "stats") {
+                Some(v) if js_truthy(v) => v.clone(),
+                _ => Value::Null,
+            },
+            trading_mode,
             strategy_type: match prop(data, "strategyType") {
                 Some(v) if js_truthy(v) => js_to_string(v),
                 _ => "fourmeme_earlyreturn".to_string(),
@@ -77,58 +112,119 @@ impl Experiment {
             stopped_at_ms,
             created_at_ms,
             updated_at_ms,
+            undefined,
         }
     }
 
+    /// `Experiment.fromDatabaseFormat(dbRow)`.
     pub fn from_database_format(row: &Value, ids: &dyn IdGenerator, clock: &dyn Clock) -> Self {
-        let data = serde_json::json!({
-            "id": prop(row, "id").cloned().unwrap_or(Value::Null),
-            "experimentName": prop(row, "experiment_name").cloned().unwrap_or(Value::Null),
-            "experimentDescription": prop(row, "experiment_description").cloned().unwrap_or(Value::Null),
-            "status": prop(row, "status").cloned().unwrap_or(Value::Null),
-            "config": prop(row, "config").cloned().unwrap_or(Value::Null),
-            "stats": prop(row, "stats").cloned().unwrap_or(Value::Null),
-            "tradingMode": prop(row, "trading_mode").cloned().unwrap_or(Value::Null),
-            "strategyType": prop(row, "strategy_type").cloned().unwrap_or(Value::Null),
-            "blockchain": prop(row, "blockchain").cloned().unwrap_or(Value::Null),
-            "klineType": prop(row, "kline_type").cloned().unwrap_or(Value::Null),
-            "startedAt": prop(row, "started_at").cloned().unwrap_or(Value::Null),
-            "stoppedAt": prop(row, "stopped_at").cloned().unwrap_or(Value::Null),
-            "createdAt": prop(row, "created_at").cloned().unwrap_or(Value::Null),
-            "updatedAt": prop(row, "updated_at").cloned().unwrap_or(Value::Null),
-        });
-        Self::from_js(&data, ids, clock)
+        let now = clock.now_ms();
+        let mut undefined = BTreeSet::new();
+        let id = match prop(row, "id") {
+            Some(v) if js_truthy(v) => js_to_string(v),
+            _ => ids.uuid_v4(),
+        };
+        let started_at_ms = match prop(row, "started_at") {
+            Some(v) if js_truthy(v) => js_new_date_ms(v),
+            _ => now, // dbRow.started_at null → constructor `null || new Date()`
+        };
+        let stopped_at_ms = match prop(row, "stopped_at") {
+            Some(v) if js_truthy(v) => Some(js_new_date_ms(v)),
+            _ => None,
+        };
+        let created_at_ms = match prop(row, "created_at") {
+            Some(v) => js_new_date_ms(v),
+            None => f64::NAN, // new Date(undefined)
+        };
+        let updated_at_ms = match prop(row, "updated_at") {
+            Some(v) if js_truthy(v) => js_new_date_ms(v),
+            _ => match prop(row, "created_at") {
+                Some(v) => js_new_date_ms(v),
+                None => f64::NAN,
+            },
+        };
+        let raw = |col: &str, undef_name: &str, undef: &mut BTreeSet<String>| -> Value {
+            match prop(row, col) {
+                Some(v) => v.clone(),
+                None => {
+                    undef.insert(undef_name.to_string());
+                    Value::Null
+                }
+            }
+        };
+        let name = raw("experiment_name", "experimentName", &mut undefined);
+        let desc = raw("experiment_description", "experimentDescription", &mut undefined);
+        let trading_mode = raw("trading_mode", "tradingMode", &mut undefined);
+        Self {
+            id,
+            experiment_name: name,
+            experiment_description: desc,
+            status: match prop(row, "status") {
+                Some(v) if js_truthy(v) => js_to_string(v),
+                _ => "initializing".to_string(),
+            },
+            config: match prop(row, "config") {
+                Some(v) if js_truthy(v) => v.clone(),
+                _ => Value::Object(Map::new()),
+            },
+            stats: match prop(row, "stats") {
+                Some(v) if js_truthy(v) => v.clone(),
+                _ => Value::Null,
+            },
+            trading_mode,
+            strategy_type: match prop(row, "strategy_type") {
+                Some(v) if js_truthy(v) => js_to_string(v),
+                _ => "fourmeme_earlyreturn".to_string(),
+            },
+            blockchain: match prop(row, "blockchain") {
+                Some(v) if js_truthy(v) => js_to_string(v),
+                _ => "bsc".to_string(),
+            },
+            kline_type: match prop(row, "kline_type") {
+                Some(v) if js_truthy(v) => js_to_string(v),
+                _ => "1m".to_string(),
+            },
+            started_at_ms,
+            stopped_at_ms,
+            created_at_ms,
+            updated_at_ms,
+            undefined,
+        }
     }
 
-    pub fn to_database_format(&self) -> Value {
-        Value::Object(ordered_map(vec![
-            ("id", Value::String(self.id.clone())),
-            ("experiment_name", self.experiment_name.clone()),
-            ("experiment_description", self.experiment_description.clone()),
-            ("status", Value::String(self.status.clone())),
-            ("config", self.config.clone()),
-            ("stats", self.stats.clone()),
-            ("trading_mode", self.trading_mode.clone()),
-            ("strategy_type", Value::String(self.strategy_type.clone())),
-            ("blockchain", Value::String(self.blockchain.clone())),
-            ("kline_type", Value::String(self.kline_type.clone())),
-            (
-                "started_at",
-                match self.started_at_ms {
-                    ms if ms.is_finite() => Value::String(iso_from_ms(ms)),
-                    _ => Value::Null,
-                },
-            ),
-            (
-                "stopped_at",
-                match self.stopped_at_ms {
-                    Some(ms) => Value::String(iso_from_ms(ms)),
-                    None => Value::Null,
-                },
-            ),
-            ("created_at", Value::String(iso_from_ms(self.created_at_ms))),
-            ("updated_at", Value::String(iso_from_ms(self.updated_at_ms))),
-        ]))
+    /// `toDatabaseFormat()` — invalid Date → RangeError Err.
+    pub fn to_database_format(&self) -> Result<Value, String> {
+        let mut m = Map::new();
+        let mut put = |k: &str, v: Value| {
+            m.insert(k.to_string(), v);
+        };
+        put("id", Value::String(self.id.clone()));
+        if !self.undefined.contains("experimentName") {
+            put("experiment_name", self.experiment_name.clone());
+        }
+        if !self.undefined.contains("experimentDescription") {
+            put("experiment_description", self.experiment_description.clone());
+        }
+        put("status", Value::String(self.status.clone()));
+        put("config", self.config.clone());
+        put("stats", self.stats.clone());
+        if !self.undefined.contains("tradingMode") {
+            put("trading_mode", self.trading_mode.clone());
+        }
+        put("strategy_type", Value::String(self.strategy_type.clone()));
+        put("blockchain", Value::String(self.blockchain.clone()));
+        put("kline_type", Value::String(self.kline_type.clone()));
+        put("started_at", Value::String(iso_checked(self.started_at_ms)?));
+        put(
+            "stopped_at",
+            match self.stopped_at_ms {
+                Some(ms) => Value::String(iso_checked(ms)?),
+                None => Value::Null,
+            },
+        );
+        put("created_at", Value::String(iso_checked(self.created_at_ms)?));
+        put("updated_at", Value::String(iso_checked(self.updated_at_ms)?));
+        Ok(Value::Object(m))
     }
 
     /// `updateStatus(newStatus)`: completed/stopped set stoppedAt to clock now.
@@ -136,6 +232,7 @@ impl Experiment {
         self.status = new_status.to_string();
         if matches!(new_status, "completed" | "stopped") {
             self.stopped_at_ms = Some(clock.now_ms());
+            self.undefined.remove("stoppedAt");
         }
     }
 
@@ -158,11 +255,13 @@ impl Experiment {
         self.status = "running".to_string();
         self.started_at_ms = clock.now_ms();
         self.stopped_at_ms = None;
+        self.undefined.remove("stoppedAt");
     }
 
     pub fn stop(&mut self, final_status: &str, clock: &dyn Clock) {
         self.status = final_status.to_string();
         self.stopped_at_ms = Some(clock.now_ms());
+        self.undefined.remove("stoppedAt");
     }
 
     pub fn is_running(&self) -> bool {
@@ -174,62 +273,137 @@ impl Experiment {
     }
 
     pub fn duration(&self, clock: &dyn Clock) -> f64 {
-        if !self.started_at_ms.is_finite() {
-            return 0.0;
-        }
         let end = match self.stopped_at_ms {
             Some(ms) => ms,
             None => clock.now_ms(),
         };
+        if self.started_at_ms.is_nan() || end.is_nan() {
+            return f64::NAN;
+        }
         end - self.started_at_ms
     }
 
-    /// `toJSON()` — redacts `config.wallet.privateKey` → `hasPrivateKey: true`.
+    /// `validate()`.
+    pub fn validate(&self) -> Value {
+        let mut errors: Vec<Value> = Vec::new();
+        if !js_truthy(&self.experiment_name) || self.undefined.contains("experimentName") {
+            errors.push(Value::String("experimentName is required".into()));
+        }
+        if !js_truthy(&self.trading_mode) || self.undefined.contains("tradingMode") {
+            errors.push(Value::String("tradingMode is required".into()));
+        }
+        if self.strategy_type.is_empty() {
+            errors.push(Value::String("strategyType is required".into()));
+        }
+        if self.blockchain.is_empty() {
+            errors.push(Value::String("blockchain is required".into()));
+        }
+        if self.kline_type.is_empty() {
+            errors.push(Value::String("klineType is required".into()));
+        }
+        let tm = if self.undefined.contains("tradingMode") {
+            None
+        } else {
+            self.trading_mode.as_str()
+        };
+        if !matches!(tm, Some("virtual") | Some("live") | Some("backtest")) {
+            errors.push(Value::String(
+                "tradingMode must be one of: virtual, live, backtest".into(),
+            ));
+        }
+        if !matches!(
+            self.status.as_str(),
+            "initializing" | "running" | "completed" | "failed" | "stopped"
+        ) {
+            errors.push(Value::String(
+                "status must be one of: initializing, running, completed, failed, stopped".into(),
+            ));
+        }
+        let valid_kline = ["1m", "5m", "15m", "30m", "1h", "4h", "1d"];
+        if !valid_kline.contains(&self.kline_type.as_str()) {
+            errors.push(Value::String(format!(
+                "klineType must be one of: {}",
+                valid_kline.join(", ")
+            )));
+        }
+        serde_json::json!({"valid": errors.is_empty(), "errors": errors})
+    }
+
+    /// `getSummary()`.
+    pub fn get_summary(&self, clock: &dyn Clock) -> Value {
+        let mut m = Map::new();
+        m.insert("id".into(), Value::String(self.id.clone()));
+        if !self.undefined.contains("experimentName") {
+            m.insert("name".into(), self.experiment_name.clone());
+        }
+        m.insert("status".into(), Value::String(self.status.clone()));
+        if !self.undefined.contains("tradingMode") {
+            m.insert("tradingMode".into(), self.trading_mode.clone());
+        }
+        m.insert("strategyType".into(), Value::String(self.strategy_type.clone()));
+        m.insert("blockchain".into(), Value::String(self.blockchain.clone()));
+        m.insert("klineType".into(), Value::String(self.kline_type.clone()));
+        m.insert("duration".into(), Value::from(self.duration(clock)));
+        m.insert("startedAt".into(), date_json_value(self.started_at_ms));
+        let stopped = if self.undefined.contains("stoppedAt") {
+            None
+        } else {
+            Some(match self.stopped_at_ms {
+                Some(ms) => date_json_value(ms),
+                None => Value::Null,
+            })
+        };
+        if let Some(v) = stopped {
+            m.insert("stoppedAt".into(), v);
+        }
+        Value::Object(m)
+    }
+
+    /// `toJSON()` — Date fields serialize to ISO strings (invalid Date → null);
+    /// undefined properties are omitted; `config.wallet.privateKey` redacted.
     pub fn to_json(&self, clock: &dyn Clock) -> Value {
         let mut config = self.config.clone();
         if let Some(cfg) = config.as_object_mut() {
             if let Some(wallet) = cfg.get_mut("wallet").and_then(|w| w.as_object_mut()) {
-                let has_pk = wallet
-                    .get("privateKey")
-                    .map(js_truthy)
-                    .unwrap_or(false);
+                let has_pk = wallet.get("privateKey").map(js_truthy).unwrap_or(false);
                 if has_pk {
                     wallet.remove("privateKey");
                     wallet.insert("hasPrivateKey".to_string(), Value::Bool(true));
                 }
             }
         }
-        let mut out = ordered_map(vec![
-            ("id", Value::String(self.id.clone())),
-            ("experimentName", self.experiment_name.clone()),
-            ("experimentDescription", self.experiment_description.clone()),
-            ("status", Value::String(self.status.clone())),
-            ("config", config),
-            ("stats", self.stats.clone()),
-            ("tradingMode", self.trading_mode.clone()),
-            ("strategyType", Value::String(self.strategy_type.clone())),
-            ("blockchain", Value::String(self.blockchain.clone())),
-            ("klineType", Value::String(self.kline_type.clone())),
-        ]);
-        out.insert("startedAt".to_string(), Value::from(self.started_at_ms));
-        out.insert(
-            "stoppedAt".to_string(),
-            match self.stopped_at_ms {
-                Some(ms) => Value::from(ms),
-                None => Value::Null,
-            },
-        );
-        out.insert(
-            "createdAt".to_string(),
-            Value::from(self.created_at_ms),
-        );
-        out.insert(
-            "duration".to_string(),
-            Value::from(self.duration(clock)),
-        );
-        out.insert("isRunning".to_string(), Value::Bool(self.is_running()));
-        out.insert("isCompleted".to_string(), Value::Bool(self.is_completed()));
-        Value::Object(out)
+        let mut m = Map::new();
+        m.insert("id".into(), Value::String(self.id.clone()));
+        if !self.undefined.contains("experimentName") {
+            m.insert("experimentName".into(), self.experiment_name.clone());
+        }
+        if !self.undefined.contains("experimentDescription") {
+            m.insert("experimentDescription".into(), self.experiment_description.clone());
+        }
+        m.insert("status".into(), Value::String(self.status.clone()));
+        m.insert("config".into(), config);
+        m.insert("stats".into(), self.stats.clone());
+        if !self.undefined.contains("tradingMode") {
+            m.insert("tradingMode".into(), self.trading_mode.clone());
+        }
+        m.insert("strategyType".into(), Value::String(self.strategy_type.clone()));
+        m.insert("blockchain".into(), Value::String(self.blockchain.clone()));
+        m.insert("klineType".into(), Value::String(self.kline_type.clone()));
+        m.insert("startedAt".into(), date_json_value(self.started_at_ms));
+        if !self.undefined.contains("stoppedAt") {
+            m.insert(
+                "stoppedAt".into(),
+                match self.stopped_at_ms {
+                    Some(ms) => date_json_value(ms),
+                    None => Value::Null,
+                },
+            );
+        }
+        m.insert("createdAt".into(), date_json_value(self.created_at_ms));
+        m.insert("duration".into(), Value::from(self.duration(clock)));
+        m.insert("isRunning".into(), Value::Bool(self.is_running()));
+        m.insert("isCompleted".into(), Value::Bool(self.is_completed()));
+        Value::Object(m)
     }
 }
 
@@ -237,6 +411,3 @@ impl Experiment {
 fn _use_helpers(v: Option<&Value>) -> Value {
     js_or(v, Value::String("bsc".to_string()))
 }
-
-#[allow(dead_code)]
-fn _unused(_m: &Map<String, Value>) {}

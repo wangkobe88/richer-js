@@ -294,6 +294,7 @@ pub struct PoolToken {
     pub token_address: String,
     pub chain: String,
     pub raw_chain: Option<String>,
+    pub raw_chain_value: Option<Value>,
     pub name: Option<String>,
     pub symbol: Option<String>,
     pub platform: String,
@@ -301,6 +302,7 @@ pub struct PoolToken {
     pub pair_address: Option<String>,
     pub created_at: f64,
     pub added_at: f64,
+    pub kline_data: Vec<Value>,
     pub status: String,
     pub buy_decision: Option<BuyDecision>,
     pub buy_price: Option<f64>,
@@ -345,13 +347,9 @@ impl PoolToken {
             "tokenAddress".to_string(),
             Value::String(self.token_address.clone()),
         );
-        m.insert(
-            "chain".to_string(),
-            self.raw_chain
-                .clone()
-                .map(Value::String)
-                .unwrap_or(Value::Null),
-        );
+        if let Some(raw) = &self.raw_chain_value {
+            m.insert("chain".to_string(), raw.clone());
+        }
         m.insert(
             "name".to_string(),
             self.name.clone().map(Value::String).unwrap_or(Value::Null),
@@ -377,7 +375,28 @@ impl PoolToken {
         );
         m.insert("createdAt".to_string(), Value::from(self.created_at));
         m.insert("addedAt".to_string(), Value::from(self.added_at));
+        m.insert(
+            "klineData".to_string(),
+            Value::Array(self.kline_data.clone()),
+        );
         m.insert("status".to_string(), Value::String(self.status.clone()));
+        m.insert(
+            "buyDecision".to_string(),
+            match &self.buy_decision {
+                Some(bd) => {
+                    let mut d = Map::new();
+                    d.insert(
+                        "buyPrice".to_string(),
+                        bd.buy_price.map(Value::from).unwrap_or(Value::Null),
+                    );
+                    if let Some(t) = bd.buy_time {
+                        d.insert("buyTime".to_string(), Value::from(t));
+                    }
+                    Value::Object(d)
+                }
+                None => Value::Null,
+            },
+        );
         m.insert(
             "buyPrice".to_string(),
             Self::opt_num(self.buy_price),
@@ -598,7 +617,7 @@ impl TokenPool {
                 })
             });
         let chain_for_key = match &chain_val {
-            Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+            Some(v) if crate::entities::js_truthy(v) => Some(crate::entities::js_to_string(v)),
             _ => None,
         };
         let key = Self::token_key(&token, chain_for_key.as_deref());
@@ -645,6 +664,7 @@ impl TokenPool {
                 None => "bsc".to_string(),
             },
             raw_chain: if chain_val.is_some() { raw_chain } else { None },
+            raw_chain_value: chain_val.clone(),
             name: match token_data.get("name") {
                 Some(v) if crate::entities::js_truthy(v) => Some(crate::entities::js_to_string(v)),
                 _ => None,
@@ -658,6 +678,7 @@ impl TokenPool {
             pair_address: opt_string("pairAddress"),
             created_at,
             added_at: collection_time,
+            kline_data: Vec::new(),
             status,
             buy_decision: None,
             buy_price: None,
@@ -1181,10 +1202,8 @@ impl TokenPool {
 
 fn fixed1(x: f64) -> String {
     if !x.is_finite() {
-        return "Infinity".to_string();
+        // JS: (Infinity).toFixed(1) === "Infinity"; (-Infinity) === "-Infinity"; NaN === "NaN"
+        return crate::js_format::js_to_fixed(x, 1);
     }
-    // JS Number.prototype.toFixed(1): round-half-away-from-zero on decimal representation;
-    // values in this module are minute magnitudes where format!("{:.1}") matches IEEE round-to-even
-    // ties rarely occur; keep standard formatting.
-    format!("{:.1}", x)
+    crate::js_format::js_to_fixed(x, 1)
 }

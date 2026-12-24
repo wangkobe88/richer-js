@@ -308,6 +308,24 @@ pub fn clamp_sell_to_held(held: &Decimal, sell: &Decimal) -> Option<Decimal> {
     }
 }
 
+/// `_loadHoldings` clamp variant (JS `(sell - held) <= held * 1e-9`, not the
+/// division form used by live/backtest record paths).
+pub fn clamp_sell_to_held_load_holdings(held: &Decimal, sell: &Decimal) -> Option<Decimal> {
+    if !held.gt(&zero()) {
+        return None;
+    }
+    if !sell.gt(held) {
+        return None;
+    }
+    let diff = sell.minus(held);
+    let tol = held.times(&Decimal::from_f64_with(DECIMAL20, 1e-9));
+    if diff.lte(&tol) {
+        Some(Decimal::from_decimal_with(DECIMAL20, held))
+    } else {
+        None
+    }
+}
+
 /// `_cumLossTotals` update: `_pct = profitPercent` (or computed from
 /// latest/buyPrice when non-finite); multiplied by `sellPercentage ?? 1`
 /// (here `sell_pct`); added to current total; returns new total.

@@ -228,3 +228,25 @@ fn token_create_time_sec_matches_js_floor() {
     assert_eq!(token_create_time_sec(&json!({})), None);
     assert_eq!(token_create_time_sec(&json!({ "createdAt": 1700000000.9 })), Some(1700000000));
 }
+
+#[test]
+fn nonblocking_strict_number_config_edges() {
+    let cfg = BuyAmountConfig {
+        cards_enabled: true,
+        per_card_bnb: Some(0.05),
+        trade_amount: 1.0,
+        point_type_card_quota: serde_json::Map::new(),
+    };
+    // manualAmountBnb number-only (Number.isFinite)
+    assert_eq!(buy_amount_for(&cfg, &json!({"manualAmountBnb": "0.3", "cards": 4})), 0.2);
+    assert_eq!(buy_amount_for(&cfg, &json!({"manualAmountBnb": true, "cards": 4})), 0.2);
+    assert_eq!(buy_amount_for(&cfg, &json!({"manualAmountBnb": 0.3, "cards": 4})), 0.3);
+    // retryIntervalMs number-only
+    let ext = parse_external_market_config(&json!({"externalMarket": {"retryIntervalMs": "5000"}})).unwrap();
+    assert_eq!(ext.retry_interval_ms, 15000.0);
+    let ext = parse_external_market_config(&json!({"externalMarket": {"retryIntervalMs": 5000}})).unwrap();
+    assert_eq!(ext.retry_interval_ms, 5000.0);
+    // drawdownSellPct Number([25]) = 25 (JS Number coercion)
+    let ext = parse_external_market_config(&json!({"externalMarket": {"drawdownSellPct": [25]}})).unwrap();
+    assert_eq!(ext.drawdown_sell_pct, 25.0);
+}

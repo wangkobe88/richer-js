@@ -298,7 +298,7 @@ fn evaluate_mutates_state_and_builds_observe_row_shape() {
     assert_eq!(sig.metadata["trendFactors"], trend);
     // never writes execution_status
     assert!(sig.metadata.get("execution_status").is_none());
-    let row = sig.to_database_format();
+    let row = sig.to_database_format().unwrap();
     assert!(row.get("execution_status").is_none());
     assert!(row["metadata"].get("execution_status").is_none());
     assert_eq!(row["signal_type"], json!("OBSERVE"));

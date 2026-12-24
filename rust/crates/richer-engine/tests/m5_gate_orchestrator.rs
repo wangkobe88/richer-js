@@ -120,6 +120,11 @@ struct FakeServices {
     prep_ok: bool,
     cheat_err: Option<String>,
     tpa_err: Option<String>,
+    fp_err: Option<String>,
+    tpa_present: bool,
+    meta_calls: RefCell<Vec<JsVal>>,
+    fp_response: Option<JsVal>,
+    tpa_response: Option<JsVal>,
 }
 
 impl Default for FakeServices {
@@ -129,18 +134,27 @@ impl Default for FakeServices {
             prep_ok: true,
             cheat_err: None,
             tpa_err: None,
+            fp_err: None,
+            tpa_present: true,
+            meta_calls: RefCell::new(Vec::new()),
+            fp_response: None,
+            tpa_response: None,
         }
     }
 }
 
 impl GateServices for FakeServices {
-    fn prepare_gate_layer(&mut self, _t: &str, _m: &JsVal, _c: &JsVal, opts: &JsVal) -> JsVal {
+    fn prepare_gate_layer(&mut self, _t: &str, m: &JsVal, _c: &JsVal, opts: &JsVal) -> JsVal {
         self.calls.borrow_mut().push(("prepare".into(), opts.clone()));
+        self.meta_calls.borrow_mut().push(m.clone());
         jsv(json!({"ok": self.prep_ok, "pull": {"anchorTickCount": 12}}))
     }
-    fn evaluate_factor_pre_buy(&mut self, _t: &str, _m: &JsVal, _c: &JsVal, opts: &JsVal) -> JsVal {
+    fn evaluate_factor_pre_buy(&mut self, _t: &str, _m: &JsVal, _c: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
         self.calls.borrow_mut().push(("fp".into(), opts.clone()));
-        jsv(json!({"status": "assessed", "pass": true, "version": "FP183"}))
+        if let Some(e) = &self.fp_err {
+            return Err(e.clone());
+        }
+        Ok(self.fp_response.clone().unwrap_or_else(|| jsv(json!({"status": "assessed", "pass": true, "version": "FP183"}))))
     }
     fn evaluate_act_front(&mut self, _t: &str, _m: &JsVal, _c: &JsVal, opts: &JsVal) -> JsVal {
         self.calls.borrow_mut().push(("af".into(), opts.clone()));
@@ -163,12 +177,15 @@ impl GateServices for FakeServices {
         self.calls.borrow_mut().push(("tpa".into(), input.clone()));
         match &self.tpa_err {
             Some(e) => Err(e.clone()),
-            None => Ok(jsv(json!({"status": "assessed", "pass": true}))),
+            None => Ok(self.tpa_response.clone().unwrap_or_else(|| jsv(json!({"status": "assessed", "pass": true})))),
         }
     }
-    fn evaluate_factor_bp(&mut self, _prep: &JsVal, _c: &JsVal, opts: &JsVal) -> JsVal {
+    fn evaluate_factor_bp(&mut self, _prep: &JsVal, _c: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
         self.calls.borrow_mut().push(("bp".into(), opts.clone()));
-        jsv(json!({"status": "assessed", "assessment": {"bucket": "neutral"}}))
+        Ok(jsv(json!({"status": "assessed", "assessment": {"bucket": "neutral"}})))
+    }
+    fn has_tpa_service(&self) -> bool {
+        self.tpa_present
     }
 }
 
@@ -214,6 +231,7 @@ fn full_unified_flow_call_order_options_and_metadata() {
         "exp-1",
         true,
         false,
+        None,
     )
     .unwrap();
     assert!(out.pass);
@@ -258,15 +276,16 @@ fn full_unified_flow_call_order_options_and_metadata() {
     assert!(kernel.decide_calls.borrow()[0].7.contains("good"));
 
     // metaUpdate: five sections + gateLayer + tpaFactors
-    let keys = out.meta_update.keys();
+    let meta = out.meta_update.as_ref().expect("signal_id present → metaUpdate");
+    let keys = meta.keys();
     assert_eq!(
         keys,
         vec![
             "factorCheck", "actFrontGate", "cheatCheck", "buyPoint", "tpaGate", "gateLayer", "tpaFactors"
         ]
     );
-    assert_eq!(out.meta_update.prop("gateLayer").prop("v").as_str(), Some("GL2"));
-    assert_eq!(out.meta_update.prop("tpaFactors").prop("tokenScore").js_to_number(), 5.0);
+    assert_eq!(meta.prop("gateLayer").prop("v").as_str(), Some("GL2"));
+    assert_eq!(meta.prop("tpaFactors").prop("tokenScore").js_to_number(), 5.0);
 }
 
 #[test]
@@ -285,6 +304,7 @@ fn live_adds_defer_write_row() {
         "exp-1",
         true,
         true,
+        None,
     )
     .unwrap();
     let calls = services.calls.borrow();
@@ -313,6 +333,7 @@ fn usage_pruning_skips_unused_gates_and_lazy_tpa() {
         "exp-1",
         true,
         false,
+        None,
     )
     .unwrap();
     let names: Vec<String> = services
@@ -344,6 +365,7 @@ fn af_flag_off_skips_af_only() {
         "exp-1",
         false, // act_front_gate_enabled false
         false,
+        None,
     )
     .unwrap();
     let names: Vec<String> = services
@@ -373,6 +395,7 @@ fn prep_failure_skips_fp_af_bp_but_still_calls_cheat() {
         "exp-1",
         true,
         false,
+        None,
     )
     .unwrap();
     let names: Vec<String> = services
@@ -403,6 +426,7 @@ fn fp_skip_armed_arm_allow_and_cheat_only_arm_class() {
         "exp-1",
         false,
         false,
+        None,
     )
     .unwrap();
     let calls = services.calls.borrow();
@@ -429,6 +453,7 @@ fn fp_skip_armed_arm_allow_and_cheat_only_arm_class() {
         "exp-1",
         false,
         false,
+        None,
     )
     .unwrap();
     let calls = services.calls.borrow();
@@ -461,6 +486,7 @@ fn cheat_and_tpa_errors_map_to_fail_objects() {
         "exp-1",
         false,
         false,
+        None,
     );
     let calls = services.calls.borrow();
     // tpa error replacement is passed to bp plan (kernel) — verify via decide? Our fake kernel doesn't record inputs,
@@ -536,6 +562,7 @@ fn cheat_error_shape_reaches_decide() {
         "exp-1",
         false,
         false,
+        None,
     )
     .unwrap();
     assert!(!out.pass);
@@ -546,9 +573,10 @@ fn cheat_error_shape_reaches_decide() {
     assert!(tpa.contains("tpa_service") || tpa.contains("tpa exploded"));
     assert!(tpa.contains("tpa exploded"));
     assert!(tpa.contains("\"lines\":null"));
-    // metaUpdate without tpaFactors key (snapshot None) and without absent sections
-    let keys = out.meta_update.keys();
-    assert_eq!(keys, vec!["factorCheck", "gateLayer"]);
+    // metaUpdate has no signal_id (None) → no metadata payload; tpaFactors None too
+    assert!(out.meta_update.is_none());
+    assert!(out.status_update.is_none());
+    assert!(out.fa_projection.is_none());
 }
 
 #[test]
@@ -571,6 +599,7 @@ fn decision_failure_propagates_and_anchor_zero_is_null() {
             "exp-1",
             false,
             false,
+            None,
         );
         let calls = services.calls.borrow();
         assert!(calls[0].1.prop("anchorMs") == JsVal::Undefined, "anchor {anchor:?}");
@@ -611,6 +640,7 @@ fn decision_failure_propagates_and_anchor_zero_is_null() {
         "exp-1",
         false,
         false,
+        None,
     )
     .unwrap_err();
     assert_eq!(err, "decide failed");
@@ -674,4 +704,605 @@ fn per_tick_excluded_ids_rules() {
     assert_eq!(signal_gate_per_tick_excluded_ids(&mixed), Some(vec!["b2".to_string()]));
     let none_sg = vec![jsv(json!({"id": "b1", "action": "buy"}))];
     assert_eq!(signal_gate_per_tick_excluded_ids(&none_sg), None);
+}
+
+// ───────────────────────────── B2 QA fixes ─────────────────────────────
+
+#[test]
+fn b2_fp_opts_include_prebuilt_first_and_exact_key_order() {
+    let mut services = FakeServices::default();
+    let kernel = FakeKernel::all_active();
+    let _ = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        Some("sig-1"),
+        &base_strategy(),
+        &ctx(),
+        "exp-1",
+        true,
+        false,
+        None,
+    )
+    .unwrap();
+    let calls = services.calls.borrow();
+    let fp_opts = &calls.iter().find(|(n, _)| n == "fp").unwrap().1;
+    assert_eq!(
+        fp_opts.keys(),
+        vec![
+            "prebuilt",
+            "armExempt",
+            "armAdd",
+            "pruneInactiveArms",
+            "trendFactors"
+        ]
+    );
+    // prebuilt is the exact prep object returned by prepare_gate_layer (ok:true)
+    assert_eq!(fp_opts.prop("prebuilt").prop("ok"), JsVal::Bool(true));
+    assert_eq!(
+        fp_opts.prop("prebuilt").prop("pull").prop("anchorTickCount").js_to_number(),
+        12.0
+    );
+}
+
+struct RecordingEffects {
+    events: Vec<(String, String)>,
+    meta_keys: Vec<Vec<String>>,
+    projection: Option<String>,
+}
+
+impl GateLayerEffects for RecordingEffects {
+    fn queue_signal_metadata_write(&mut self, signal_id: &str, metadata: &JsVal) {
+        self.events.push(("meta".into(), signal_id.to_string()));
+        self.meta_keys.push(metadata.keys());
+    }
+    fn update_signal_status_failed(&mut self, signal_id: Option<&str>, _status_update: &JsVal) {
+        self.events
+            .push(("status".into(), signal_id.unwrap_or("<none>").to_string()));
+    }
+    fn set_factor_pre_buy_factors(&mut self, token_address: &str, projection: &JsVal) {
+        self.events.push(("fa".into(), token_address.to_string()));
+        self.projection = Some(projection.js_json_stringify());
+    }
+}
+
+#[test]
+fn b2_status_update_and_fa_projection_surface_and_effects() {
+    let mut kernel = FakeKernel::all_active();
+    kernel.usage = jsv(json!({"fp": true, "af": false, "cheat": false, "bp": false}));
+    kernel.decide_result = jsv(json!({
+        "pass": false,
+        "reason": "因子门拒买（retail_pvp）",
+        "primary": {"gate": "fp", "code": "factor_gate_retail_pvp"},
+        "t189SbwBurst": false,
+        "statusUpdate": {"message": "因子门拒买: retail_pvp", "reason": "factor_gate_retail_pvp"},
+        "faProjection": {"blocked": 1, "reason": "retail_pvp"},
+        "sections": {
+            "factorCheck": {"status": "assessed", "gates": []},
+            "tpaGate": {"status": "not_reached"},
+            "actFrontGate": {"status": "not_reached"},
+            "cheatCheck": {"status": "not_reached"},
+            "buyPoint": {"status": "not_reached"}
+        }
+    }));
+    // Wait: activation tpa active + fp_effective_pass true triggers tpa; keep tpa skip for this test
+    kernel.activation = jsv(json!({"fp": "active", "fpExempt": [], "fpActiveArms": [], "tpa": "skip"}));
+    kernel.tpa_snapshot = None;
+    let mut services = FakeServices::default();
+    let mut effects = RecordingEffects { events: Vec::new(), meta_keys: Vec::new(), projection: None };
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        Some("sig-9"),
+        &base_strategy(),
+        &ctx(),
+        "exp-1",
+        false,
+        false,
+        Some(&mut effects),
+    )
+    .unwrap();
+    assert!(!out.pass);
+    assert_eq!(out.reason.as_str(), Some("因子门拒买（retail_pvp）"));
+    assert!(out.status_update.is_some());
+    assert_eq!(
+        out.status_update.as_ref().unwrap().prop("reason").as_str(),
+        Some("factor_gate_retail_pvp")
+    );
+    assert!(out.fa_projection.is_some());
+    assert_eq!(
+        out.fa_projection.as_ref().unwrap().prop("blocked").js_to_number(),
+        1.0
+    );
+    // JS order: metadata queue → status failed → FA projection
+    assert_eq!(
+        effects.events,
+        vec![
+            ("meta".to_string(), "sig-9".to_string()),
+            ("status".to_string(), "sig-9".to_string()),
+            ("fa".to_string(), "0xtoken".to_string()),
+        ]
+    );
+    let proj = effects.projection.unwrap();
+    assert!(proj.contains("\"blocked\":1"));
+    assert!(proj.contains("retail_pvp"));
+
+    // signalId None: no metadata payload/queue, but statusUpdate/faProjection still surface & fire
+    let mut effects = RecordingEffects { events: Vec::new(), meta_keys: Vec::new(), projection: None };
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        None,
+        &base_strategy(),
+        &ctx(),
+        "exp-1",
+        false,
+        false,
+        Some(&mut effects),
+    )
+    .unwrap();
+    assert!(out.meta_update.is_none());
+    assert!(out.status_update.is_some());
+    assert!(out.fa_projection.is_some());
+    assert_eq!(
+        effects.events,
+        vec![
+            ("status".to_string(), "<none>".to_string()),
+            ("fa".to_string(), "0xtoken".to_string()),
+        ]
+    );
+}
+
+#[test]
+fn b2_created_at_ms_truthiness_and_meta_truthy_fields() {
+    let run = |token_json: serde_json::Value| -> JsVal {
+        let mut services = FakeServices::default();
+        let kernel = FakeKernel::all_active();
+        let _ = evaluate_gate_layer(
+            &mut services,
+            &kernel,
+            "0xtoken",
+            &jsv(token_json),
+            &base_fa_state(),
+            None,
+            &base_strategy(),
+            &ctx(),
+            "exp-1",
+            false,
+            false,
+            None,
+        );
+        let out = services.meta_calls.borrow()[0].clone();
+        out
+    };
+    let meta = run(json!({"token": "0xtoken", "symbol": "T", "createdAt": 0}));
+    assert_eq!(meta.prop("createdAtMs"), JsVal::Null);
+    let meta = run(json!({"token": "0xtoken", "symbol": "T", "createdAt": "1700000000"}));
+    assert_eq!(meta.prop("createdAtMs").js_to_number(), 1700000000000.0);
+    let meta = run(json!({"token": "0xtoken", "symbol": "", "createdAt": 1760000000}));
+    assert_eq!(meta.prop("symbol"), JsVal::Null);
+    assert_eq!(meta.prop("createdAtMs").js_to_number(), 1760000000000.0);
+    // totalSupply nullish → null; 0 → 0 (?? not truthy)
+    let meta = run(json!({"token": "0xtoken", "platform": ""}));
+    assert_eq!(meta.prop("platform").as_str(), Some("fourmeme"));
+    assert_eq!(meta.prop("totalSupply").js_to_number(), 1000000000.0);
+}
+
+#[test]
+fn b2_tpa_service_absent_emits_fail_shape_without_call() {
+    struct Capture {
+        tpa_seen: RefCell<String>,
+    }
+    impl GateDecisionKernel for Capture {
+        fn resolve_activation(&self, _p: &JsVal) -> JsVal {
+            jsv(json!({"fp": "skip", "fpExempt": [], "fpActiveArms": [], "tpa": "active"}))
+        }
+        fn gate_usage(&self, _a: &JsVal) -> JsVal {
+            jsv(json!({"fp": false, "af": false, "cheat": false, "bp": false}))
+        }
+        fn fp_effective_pass(&self, _a: &JsVal, _p: &JsVal, _f: &JsVal) -> bool {
+            true
+        }
+        fn bp_plan(&self, _a: &JsVal, _p: &JsVal, _f: &JsVal, _t: &JsVal, _af: &JsVal, _c: &JsVal) -> JsVal {
+            jsv(json!({"stuffingOnly": false, "writeBpRow": false}))
+        }
+        fn decide(&self, _a: &JsVal, _p: &JsVal, _f: &JsVal, tpa: &JsVal, _af: &JsVal, _c: &JsVal, _b: &JsVal, _l: &JsVal) -> Result<JsVal, String> {
+            *self.tpa_seen.borrow_mut() = tpa.js_json_stringify();
+            Ok(jsv(json!({"pass": true, "reason": null, "primary": null, "t189SbwBurst": false, "sections": {"factorCheck": {"gates": []}}})))
+        }
+        fn build_section(&self, _a: &JsVal, _p: &JsVal, _r: &JsVal, _pr: &JsVal, _pass: bool, _i: &JsVal) -> JsVal {
+            jsv(json!({"v": "GL2"}))
+        }
+    }
+    let kernel = Capture { tpa_seen: RefCell::new(String::new()) };
+    let mut services = FakeServices::default();
+    services.tpa_present = false;
+    let _ = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        None,
+        &base_strategy(),
+        &ctx(),
+        "exp-1",
+        false,
+        false,
+        None,
+    )
+    .unwrap();
+    assert!(services.calls.borrow().iter().all(|(n, _)| n != "tpa"));
+    let seen = kernel.tpa_seen.borrow();
+    assert!(seen.contains("tpa_service_absent"));
+    assert!(seen.contains("\"lines\":null"));
+}
+
+#[test]
+fn b2_fp_error_propagates() {
+    let mut services = FakeServices::default();
+    services.fp_err = Some("factor_prebuy_judge_unavailable".into());
+    let kernel = FakeKernel::all_active();
+    let err = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        None,
+        &base_strategy(),
+        &ctx(),
+        "exp-1",
+        false,
+        false,
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err, "factor_prebuy_judge_unavailable");
+}
+
+#[test]
+fn b2_real_factor_checks_kernel_skip_all_policy_payloads() {
+    use richer_engine::r#abstract::gate_orchestrator::FactorChecksGateKernel;
+    let kernel = FactorChecksGateKernel;
+    let mut services = FakeServices::default();
+    let mut context = ctx();
+    context.point_type_policy = jsv(json!({
+        "factorCheckArms": "skip",
+        "tpaCheck": "skip",
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "skip"
+    }));
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        Some("sig-real"),
+        &base_strategy(),
+        &context,
+        "exp-1",
+        true,
+        false,
+        None,
+    )
+    .unwrap();
+    // usage pruning: only prepare called
+    let names: Vec<String> = services.calls.borrow().iter().map(|(n, _)| n.clone()).collect();
+    assert_eq!(names, vec!["prepare"]);
+    assert!(out.pass);
+    assert!(out.status_update.is_none());
+    assert!(out.fa_projection.is_none());
+    // buildGateLayerSection real output
+    assert_eq!(out.gate_layer.prop("v").as_str(), Some("GL2"));
+    assert_eq!(out.gate_layer.prop("pass"), JsVal::Bool(true));
+    let summary = out.gate_layer.prop("summary");
+    assert!(summary.is_plain_object());
+    let meta = out.meta_update.as_ref().unwrap();
+    assert_eq!(
+        meta.keys(),
+        vec!["factorCheck", "tpaGate", "actFrontGate", "cheatCheck", "buyPoint", "gateLayer"]
+    );
+    let fc = meta.prop("factorCheck");
+    assert_eq!(fc.prop("status").as_str(), Some("policy_pass"));
+    assert_eq!(fc.prop("pass"), JsVal::Bool(true));
+    assert!(matches!(fc.prop("gates"), JsVal::Array(_)));
+    assert!(meta.prop("tpaGate").is_plain_object());
+    assert!(meta.prop("actFrontGate").is_plain_object());
+    assert!(meta.prop("cheatCheck").is_plain_object());
+    assert!(meta.prop("buyPoint").is_plain_object());
+}
+
+#[test]
+fn b2_real_factor_checks_kernel_fp_reject_status_projection() {
+    use richer_engine::r#abstract::gate_orchestrator::FactorChecksGateKernel;
+    let kernel = FactorChecksGateKernel;
+    let mut services = FakeServices::default();
+    services.fp_response = Some(jsv(json!({
+        "status": "assessed", "pass": false, "reason": "retail_pvp", "version": "FP183",
+        "pvp": null, "arms": [], "trace": null, "gates": [], "observe": null
+    })));
+    let mut context = ctx();
+    context.point_type_policy = jsv(json!({
+        "buyPoint": "full", "tpaCheck": "skip", "actFront": "pass", "cheatCheck": "skip"
+    }));
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        Some("sig-fp"),
+        &base_strategy(),
+        &context,
+        "exp-1",
+        false,
+        false,
+        None,
+    )
+    .unwrap();
+    assert!(!out.pass);
+    assert_eq!(out.primary.prop("gate").as_str(), Some("fp"));
+    assert_eq!(
+        out.primary.prop("code").as_str(),
+        Some("factor_gate_retail_pvp")
+    );
+    assert_eq!(
+        out.status_update.as_ref().unwrap().prop("message").as_str(),
+        Some("因子门拒买: retail_pvp")
+    );
+    assert_eq!(
+        out.status_update.as_ref().unwrap().prop("reason").as_str(),
+        Some("factor_gate_retail_pvp")
+    );
+    assert_eq!(
+        out.fa_projection.as_ref().unwrap().prop("blocked").js_to_number(),
+        1.0
+    );
+    // fp opts had prebuilt; fake returns assessed without re-pull
+    let calls = services.calls.borrow();
+    let names: Vec<&str> = calls.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(names, vec!["prepare", "fp", "bp"]);
+    assert!(calls[1].1.prop("prebuilt").prop("ok") == JsVal::Bool(true));
+    // BP plan on fp reject: writeRow false
+    assert_eq!(calls[2].1.prop("writeRow"), JsVal::Bool(false));
+    let meta = out.meta_update.as_ref().unwrap();
+    assert_eq!(meta.prop("factorCheck").prop("status").as_str(), Some("assessed"));
+    assert_eq!(meta.prop("factorCheck").prop("pass"), JsVal::Bool(false));
+    assert_eq!(meta.prop("factorCheck").prop("reason").as_str(), Some("retail_pvp"));
+}
+
+#[test]
+fn b2_real_factor_checks_kernel_tpa_hit_reject() {
+    use richer_engine::r#abstract::gate_orchestrator::FactorChecksGateKernel;
+    let kernel = FactorChecksGateKernel;
+    let mut services = FakeServices::default();
+    services.tpa_response = Some(jsv(json!({
+        "status": "assessed", "pass": false, "hit": true, "code": "weak_zhuang",
+        "score": 5, "ratio": 0.5, "holdersAnalyzed": 5
+    })));
+    let mut context = ctx();
+    context.point_type_policy = jsv(json!({
+        "factorCheckArms": "skip", "tpaCheck": "active", "actFront": "pass",
+        "cheatCheck": "skip", "buyPoint": "skip"
+    }));
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        "0xtoken",
+        &base_token(),
+        &base_fa_state(),
+        Some("sig-tpa"),
+        &base_strategy(),
+        &context,
+        "exp-1",
+        false,
+        false,
+        None,
+    )
+    .unwrap();
+    // TPA lazily evaluated: fp skipped, tpa called; no af/cheat/bp
+    let names: Vec<String> = services.calls.borrow().iter().map(|(n, _)| n.clone()).collect();
+    assert_eq!(names, vec!["prepare", "tpa"]);
+    assert!(!out.pass);
+    assert_eq!(out.primary.prop("gate").as_str(), Some("tpa"));
+    let meta = out.meta_update.as_ref().unwrap();
+    assert_eq!(meta.prop("tpaGate").prop("status").as_str(), Some("assessed"));
+    assert_eq!(meta.prop("tpaGate").prop("hit"), JsVal::Bool(true));
+    // tpaFactors snapshot present for assessed TPA (real build_tpa_factors_snapshot)
+    assert!(meta.prop("tpaFactors").is_plain_object());
+}
+
+// ───────────────────────────── B2 real-services integration ─────────────────────────────
+
+struct FixturePull {
+    rows: JsVal,
+}
+
+impl richer_analysis::buy_point::service::PullTicks for FixturePull {
+    fn pull(&mut self, _token: &str, _anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        Ok(JsVal::object_pairs([
+            ("rows", self.rows.clone()),
+            ("anchorTickCount", JsVal::Number(8.0)),
+            ("capped", JsVal::Bool(false)),
+            ("partial", JsVal::Bool(false)),
+        ]))
+    }
+}
+
+#[test]
+fn b2_real_analysis_gate_services_prepare_and_bp_integration() {
+    use richer_analysis::buy_point::service::{BuyPointCheckService, ServiceDeps as BpDeps};
+    use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+    use richer_engine::r#abstract::gate_orchestrator::{
+        AnalysisGateServices, FactorChecksGateKernel, FactorChecksPreBuyJudge,
+    };
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/analysis/buy-point/service_prepare_gate_layer.json"
+    ))
+    .unwrap();
+    let input = &fixture["fixtures"][0]["ops"][0]["input"];
+    let rows = jsv(input["pullSpec"]["rows"].clone());
+    let token_addr = "0xABABABABABABABABABABABABABABABABABABABAB";
+    let _meta = jsv(json!({
+        "symbol": "BP24",
+        "name": "Canonical BP24",
+        "platform": "flap",
+        "createdAtMs": 1795600800000u64,
+        "creatorAddress": "0x1241241241241241241241241241241241241241",
+        "totalSupply": 1000000000u64
+    }));
+    let bp_deps = BpDeps {
+        pull_ticks: Some(Box::new(FixturePull { rows: rows.clone() })),
+        factor_mode: true,
+        prebuy_judge: Some(Box::new(FactorChecksPreBuyJudge)),
+        arb_bot_wallets: Some(vec![]),
+        ..Default::default()
+    };
+    let bp = BuyPointCheckService::new(
+        &jsv(json!({
+            "enabled": true,
+            "minTicks": 6,
+            "factorCheck": {"enabled": true},
+            "persist": false,
+            "memSource": {"enabled": true, "auditShadow": false}
+        })),
+        bp_deps,
+    );
+    let cheat = CheatCheckService::new(
+        &jsv(json!({"enabled": true, "persist": false})),
+        CheatDeps {
+            factor_mode: true,
+            factor_judge: Some(Box::new(|| {
+                Ok(jsv(json!({"grade": "healthy", "version": "CF1", "config": {}})))
+            })),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut services = AnalysisGateServices {
+        buy_point: bp,
+        cheat,
+        tpa: None,
+    };
+    let kernel = FactorChecksGateKernel;
+    let token = jsv(json!({
+        "token": token_addr,
+        "symbol": "BP24",
+        "name": "Canonical BP24",
+        "platform": "flap",
+        "createdAt": 1795600800u64,
+        "creatorAddress": "0x1241241241241241241241241241241241241241"
+    }));
+    let fa_state = jsv(json!({"totalSupply": 1000000000u64, "platform": "flap"}));
+    let strategy = jsv(json!({"id": "buy_0_1", "signalGate": {"bpPassLevels": ["good", "neutral"]}}));
+
+    // 1) all gates skipped: real prepare succeeds on fixture rows, policy_pass payload
+    let mut c = GateLayerContext::new(
+        jsv(json!({
+            "factorCheckArms": "skip", "tpaCheck": "skip", "actFront": "pass",
+            "cheatCheck": "skip", "buyPoint": "skip"
+        })),
+        jsv(json!({"tokenAgeSec": 20})),
+    );
+    c.fire_price_bnb = Some(0.5);
+    c.strategy_name = Some("P1".into());
+    c.signal_created_at = Some(1795600900000u64 as f64);
+    let out = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        token_addr,
+        &token,
+        &fa_state,
+        Some("sig-1"),
+        &strategy,
+        &c,
+        "exp-1",
+        true,
+        false,
+        None,
+    )
+    .unwrap();
+    assert!(out.pass);
+    let meta_out = out.meta_update.as_ref().unwrap();
+    assert_eq!(meta_out.prop("factorCheck").prop("status").as_str(), Some("policy_pass"));
+    assert!(meta_out.prop("factorCheck").prop("pass").js_truthy());
+    assert!(services.buy_point.stats.gate_layer_prepared >= 1);
+
+    // 2) real FP (factor mode) evaluated via FactorChecksPreBuyJudge on the real snapshot
+    let mut c2 = GateLayerContext::new(
+        jsv(json!({
+            "factorCheckArms": "all", "tpaCheck": "skip", "actFront": "pass",
+            "cheatCheck": "skip", "buyPoint": "skip"
+        })),
+        jsv(json!({"tokenAgeSec": 20})),
+    );
+    c2.fire_price_bnb = Some(0.5);
+    c2.strategy_name = Some("P1".into());
+    c2.signal_created_at = Some(1795600900000u64 as f64);
+    let out2 = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        token_addr,
+        &token,
+        &fa_state,
+        Some("sig-2"),
+        &strategy,
+        &c2,
+        "exp-1",
+        true,
+        false,
+        None,
+    )
+    .unwrap();
+    let fc = out2.meta_update.as_ref().unwrap().prop("factorCheck");
+    assert_eq!(fc.prop("status").as_str(), Some("assessed"));
+    assert!(fc.prop("pass").is_plain_object() || matches!(fc.prop("pass"), JsVal::Bool(_)));
+    assert!(services.buy_point.stats.factor_noted >= 1);
+
+    // 3) real BP gate evaluated from prebuilt snapshot
+    let mut c3 = GateLayerContext::new(
+        jsv(json!({
+            "factorCheckArms": "skip", "tpaCheck": "skip", "actFront": "pass",
+            "cheatCheck": "skip", "buyPoint": "full"
+        })),
+        jsv(json!({"tokenAgeSec": 20})),
+    );
+    c3.fire_price_bnb = Some(0.5);
+    c3.strategy_name = Some("P1".into());
+    c3.signal_created_at = Some(1795600900000u64 as f64);
+    let out3 = evaluate_gate_layer(
+        &mut services,
+        &kernel,
+        token_addr,
+        &token,
+        &fa_state,
+        Some("sig-3"),
+        &strategy,
+        &c3,
+        "exp-1",
+        true,
+        false,
+        None,
+    )
+    .unwrap();
+    let bp = out3.meta_update.as_ref().unwrap().prop("buyPoint");
+    assert!(bp.is_plain_object());
+    assert_ne!(bp.prop("status").as_str(), Some("policy_pass"));
+    // metadata has all five sections + gateLayer
+    let meta3 = out3.meta_update.as_ref().unwrap();
+    assert_eq!(
+        meta3.keys(),
+        vec!["factorCheck", "tpaGate", "actFrontGate", "cheatCheck", "buyPoint", "gateLayer"]
+    );
 }

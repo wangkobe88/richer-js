@@ -451,10 +451,12 @@ fn decimal_mul_to_number(a: f64, b: f64) -> f64 {
 
 /// `_buyAmountFor(signal)` (§7.1).
 pub fn buy_amount_for(cfg: &BuyAmountConfig, signal: &Value) -> f64 {
-    if let Some(v) = prop(signal, "manualAmountBnb") {
-        let n = to_js_number(v);
-        if n.is_finite() && n > 0.0 {
-            return n;
+    if let Some(Value::Number(v)) = prop(signal, "manualAmountBnb") {
+        // JS `Number.isFinite(signal.manualAmountBnb) && > 0` — number only.
+        if let Some(n) = v.as_f64() {
+            if n.is_finite() && n > 0.0 {
+                return n;
+            }
         }
     }
     let quota = point_type_card_quota_for(&cfg.point_type_card_quota, signal);
@@ -536,7 +538,7 @@ pub fn parse_external_market_config(
     let dd = match cfg.get("drawdownSellPct") {
         None | Some(Value::Null) => 25.0,
         Some(raw) => {
-            let n = to_js_number(raw);
+            let n = richer_core::js::js_number_parse(raw);
             if !n.is_finite() || n <= 0.0 || n >= 100.0 {
                 return Err(format!(
                     "externalMarket.drawdownSellPct 非法: {}",
@@ -548,14 +550,14 @@ pub fn parse_external_market_config(
     };
     let retry = match cfg.get("retryIntervalMs") {
         None | Some(Value::Null) => 15000.0,
-        Some(raw) => {
-            let n = to_js_number(raw);
-            if n.is_finite() && n >= 1000.0 {
-                n
-            } else {
-                15000.0
+        Some(Value::Number(v)) => {
+            // JS `Number.isFinite(cfg.retryIntervalMs) && >= 1000` — number only.
+            match v.as_f64() {
+                Some(n) if n.is_finite() && n >= 1000.0 => n,
+                _ => 15000.0,
             }
         }
+        Some(_) => 15000.0,
     };
     Ok(ExternalMarketConfig {
         enabled,

@@ -367,7 +367,11 @@ fn portfolio_snapshot_row_shape_and_stats_due() {
 
     assert!(stats_check_due(true, 1000.0, None, 0.0));
     assert!(!stats_check_due(false, 1000.0, None, 0.0));
-    assert!(!stats_check_due(true, 0.0, None, 0.0));
+    assert!(stats_check_due(true, 0.0, None, 0.0)); // !last → due (JS); last=0 falsy
+    assert!(stats_check_due(true, 1000.0, Some(0.0), 0.0));
+    assert!(stats_check_due(true, 1000.0, Some(f64::NAN), 5000.0)); // NaN falsy → due
+    assert!(stats_check_due(true, f64::INFINITY, None, 0.0));
+    assert!(!stats_check_due(true, f64::INFINITY, Some(100.0), 5000.0));
     assert!(!stats_check_due(true, 1000.0, Some(100.0), 1099.0));
     assert!(stats_check_due(true, 1000.0, Some(100.0), 1100.0));
 }

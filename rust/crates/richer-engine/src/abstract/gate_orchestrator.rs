@@ -2,12 +2,13 @@
 //!
 //! Shared with M2 (frozen path `richer-engine::abstract::gate_orchestrator`).
 //!
-//! M3 factor-checks gate-layer kernel (`richer-analysis::factor_checks::gate_layer`)
-//! is still in flight (uncommitted WIP while this slice landed); the orchestration
-//! therefore consumes the pure kernel through the `GateDecisionKernel` port and
-//! the four services through `GateServices`. The production adapter delegates
-//! `GateDecisionKernel` to `richer_analysis::factor_checks::gate_layer::*` and
-//! `GateServices` to the analysis services; tests script both (zero DB/clock).
+//! Production adapters (landed after M3 factor-checks owner):
+//! - [`FactorChecksGateKernel`] delegates `GateDecisionKernel` to
+//!   `richer_analysis::factor_checks::gate_layer::*` + `tpa_gate::build_tpa_factors_snapshot_val`.
+//! - [`AnalysisGateServices`] wraps the landed M3 `BuyPointCheckService` /
+//!   `CheatCheckService` / optional `TpaGateService`.
+//! Tests script the ports for service-side edge cases and also exercise the real
+//! kernel + real services (zero DB/network/clock).
 //!
 //! Locks: service call order/counts, usage pruning (unused gates are never
 //! called), TPA laziness, FP arm options, cheat `{}` args, BP plan flags,
@@ -31,7 +32,7 @@ pub trait GateServices {
         meta: &JsVal,
         context: &JsVal,
         opts: &JsVal,
-    ) -> JsVal;
+    ) -> Result<JsVal, String>;
 
     fn evaluate_act_front(
         &mut self,
@@ -56,7 +57,34 @@ pub trait GateServices {
         prep: &JsVal,
         context: &JsVal,
         opts: &JsVal,
-    ) -> JsVal;
+    ) -> Result<JsVal, String>;
+
+    /// Whether a TPA service instance is wired (JS `_tpaGateService` present).
+    /// When false the orchestrator emits `{status:'fail',reason:'tpa_service_absent',lines:null}`
+    /// without calling `tpa_evaluate`.
+    fn has_tpa_service(&self) -> bool {
+        true
+    }
+}
+
+/// Side-effect sink for the gate layer's coupled writes/projections (§5.3 step 13).
+pub trait GateLayerEffects {
+    fn queue_signal_metadata_write(&mut self, signal_id: &str, metadata: &JsVal);
+    fn update_signal_status_failed(
+        &mut self,
+        signal_id: Option<&str>,
+        status_update: &JsVal,
+    );
+    fn set_factor_pre_buy_factors(&mut self, token_address: &str, projection: &JsVal);
+}
+
+/// No-op effects sink.
+pub struct NoopGateLayerEffects;
+
+impl GateLayerEffects for NoopGateLayerEffects {
+    fn queue_signal_metadata_write(&mut self, _signal_id: &str, _metadata: &JsVal) {}
+    fn update_signal_status_failed(&mut self, _signal_id: Option<&str>, _update: &JsVal) {}
+    fn set_factor_pre_buy_factors(&mut self, _token_address: &str, _projection: &JsVal) {}
 }
 
 /// Pure decision kernel port (to be backed by `richer-analysis::factor_checks::gate_layer`).
@@ -134,9 +162,15 @@ pub struct GateLayerOutcome {
     pub activation: JsVal,
     pub gate_layer: JsVal,
     pub sections: JsVal,
+    /// `dec.statusUpdate` (present only when the decision produced one, e.g. FP
+    /// reject / AF reject / BP fail) — caller/effects must write signal failed.
+    pub status_update: Option<JsVal>,
+    /// `dec.faProjection` (present only when FP was assessed) — FA projection
+    /// `{blocked:0|1, reason}`; must reach FA `setFactorPreBuyFactors`.
+    pub fa_projection: Option<JsVal>,
     /// five sections + `gateLayer` (+ optional `tpaFactors`) combined metadata
-    /// payload for `_queueSignalMetadataWrite`.
-    pub meta_update: JsVal,
+    /// payload, gated by `if (signalId)` (JS): `None` when `signal_id` is None.
+    pub meta_update: Option<JsVal>,
 }
 
 fn object_pairs(mut entries: Vec<(String, JsVal)>) -> JsVal {
@@ -171,6 +205,7 @@ pub fn evaluate_gate_layer(
     experiment_id: &str,
     act_front_gate_enabled: bool,
     is_live: bool,
+    effects: Option<&mut dyn GateLayerEffects>,
 ) -> Result<GateLayerOutcome, String> {
     // 2. activation + usage
     let activation = kernel.resolve_activation(&ctx.point_type_policy);
@@ -204,9 +239,12 @@ pub fn evaluate_gate_layer(
     } else {
         JsVal::Null
     };
-    let created_at_ms = match token.prop("createdAt") {
-        JsVal::Number(n) if n.is_finite() => JsVal::Number(n * 1000.0),
-        _ => JsVal::Null,
+    // JS `token.createdAt ? token.createdAt * 1000 : null` (truthiness, not just Number)
+    let created_raw = token.prop("createdAt");
+    let created_at_ms = if created_raw.js_truthy() {
+        JsVal::Number(created_raw.js_to_number() * 1000.0)
+    } else {
+        JsVal::Null
     };
     let total_supply = match fa_state.prop("totalSupply") {
         JsVal::Null | JsVal::Undefined => JsVal::Null,
@@ -271,6 +309,7 @@ pub fn evaluate_gate_layer(
         let fp_exempt = activation.prop("fpExempt");
         let fp_active_arms = activation.prop("fpActiveArms");
         let mut opts = Vec::new();
+        opts.push(("prebuilt".to_string(), prep.clone()));
         if fp_mode == "cheatOnly" {
             opts.push(("armClass".to_string(), JsVal::String("cheat".to_string())));
         }
@@ -287,7 +326,7 @@ pub fn evaluate_gate_layer(
         opts.push(("pruneInactiveArms".to_string(), JsVal::Bool(true)));
         opts.push(("trendFactors".to_string(), ctx.fire_factors.clone()));
         let opts = object_pairs(opts);
-        services.evaluate_factor_pre_buy(token_address, &meta, &context, &opts)
+        services.evaluate_factor_pre_buy(token_address, &meta, &context, &opts)?
     } else {
         JsVal::Undefined
     };
@@ -331,21 +370,29 @@ pub fn evaluate_gate_layer(
     // 10. TPA lazy
     let tpa_active = matches!(activation.prop("tpa"), JsVal::String(ref s) if s == "active");
     let tpa = if tpa_active && kernel.fp_effective_pass(&activation, &prep, &fp) {
-        let input = object_pairs(vec![
-            ("tokenAddress".into(), JsVal::String(token_address.to_string())),
-            ("faState".into(), fa_state.clone()),
-            (
-                "asOfMs".into(),
-                anchor_ms.map(JsVal::Number).unwrap_or(JsVal::Null),
-            ),
-        ]);
-        match services.tpa_evaluate(&input) {
-            Ok(v) => v,
-            Err(e) => object_pairs(vec![
+        if !services.has_tpa_service() {
+            object_pairs(vec![
                 ("status".into(), JsVal::String("fail".into())),
-                ("reason".into(), JsVal::String(e)),
+                ("reason".into(), JsVal::String("tpa_service_absent".into())),
                 ("lines".into(), JsVal::Null),
-            ]),
+            ])
+        } else {
+            let input = object_pairs(vec![
+                ("tokenAddress".into(), JsVal::String(token_address.to_string())),
+                ("faState".into(), fa_state.clone()),
+                (
+                    "asOfMs".into(),
+                    anchor_ms.map(JsVal::Number).unwrap_or(JsVal::Null),
+                ),
+            ]);
+            match services.tpa_evaluate(&input) {
+                Ok(v) => v,
+                Err(e) => object_pairs(vec![
+                    ("status".into(), JsVal::String("fail".into())),
+                    ("reason".into(), JsVal::String(e)),
+                    ("lines".into(), JsVal::Null),
+                ]),
+            }
         }
     } else {
         JsVal::Undefined
@@ -362,7 +409,7 @@ pub fn evaluate_gate_layer(
             opts.push(("deferWriteRow".to_string(), JsVal::Bool(true)));
         }
         let opts = object_pairs(opts);
-        services.evaluate_factor_bp(&prep, &context, &opts)
+        services.evaluate_factor_bp(&prep, &context, &opts)?
     } else {
         JsVal::Undefined
     };
@@ -408,17 +455,45 @@ pub fn evaluate_gate_layer(
         pass,
         &ctx.point_type_info,
     );
-    let mut meta_entries: Vec<(String, JsVal)> = Vec::new();
-    if let Some(entries) = sections.as_object() {
-        for (k, v) in entries {
-            meta_entries.push((k.clone(), v.clone()));
+    let meta_update = if signal_id.is_some() {
+        let mut meta_entries: Vec<(String, JsVal)> = Vec::new();
+        if let Some(entries) = sections.as_object() {
+            for (k, v) in entries {
+                meta_entries.push((k.clone(), v.clone()));
+            }
+        }
+        meta_entries.push(("gateLayer".to_string(), gate_layer.clone()));
+        if let Some(snap) = kernel.tpa_factors_snapshot(&tpa) {
+            meta_entries.push(("tpaFactors".to_string(), snap));
+        }
+        Some(object_pairs(meta_entries))
+    } else {
+        None
+    };
+
+    let status_update = match dec.prop("statusUpdate") {
+        JsVal::Null | JsVal::Undefined => None,
+        other if other.js_truthy() => Some(other),
+        _ => None,
+    };
+    let fa_projection = match dec.prop("faProjection") {
+        JsVal::Null | JsVal::Undefined => None,
+        other if other.js_truthy() => Some(other),
+        _ => None,
+    };
+
+    // Execute the coupled side effects in JS order: metadata queue → status failed → FA projection.
+    if let Some(effects) = effects {
+        if let (Some(sid), Some(meta)) = (signal_id, meta_update.as_ref()) {
+            effects.queue_signal_metadata_write(sid, meta);
+        }
+        if let Some(su) = status_update.as_ref() {
+            effects.update_signal_status_failed(signal_id, su);
+        }
+        if let Some(proj) = fa_projection.as_ref() {
+            effects.set_factor_pre_buy_factors(token_address, proj);
         }
     }
-    meta_entries.push(("gateLayer".to_string(), gate_layer.clone()));
-    if let Some(snap) = kernel.tpa_factors_snapshot(&tpa) {
-        meta_entries.push(("tpaFactors".to_string(), snap));
-    }
-    let meta_update = object_pairs(meta_entries);
 
     let t189 = matches!(dec.prop("t189SbwBurst"), JsVal::Bool(true));
     Ok(GateLayerOutcome {
@@ -429,6 +504,8 @@ pub fn evaluate_gate_layer(
         activation,
         gate_layer,
         sections,
+        status_update,
+        fa_projection,
         meta_update,
     })
 }
@@ -521,5 +598,213 @@ pub fn signal_gate_per_tick_excluded_ids(strategies: &[JsVal]) -> Option<Vec<Str
         Some(ids)
     } else {
         None
+    }
+}
+
+// ───────────────────────────── production adapters (M3 factor-checks owner) ─────────────────────────────
+
+use richer_analysis::buy_point::service::{BuyPointCheckService, FactorPreBuyJudge, PrepareOpts};
+use richer_analysis::cheat_service::CheatCheckService;
+use richer_analysis::factor_checks::gate_layer as gl;
+use richer_analysis::tpa_service::{FaStateView, TpaGateService};
+
+/// Production `GateDecisionKernel` backed by the landed M3 factor-checks
+/// gate-layer pure core (`richer_analysis::factor_checks::gate_layer`) and
+/// `tpa_gate::build_tpa_factors_snapshot_val`.
+pub struct FactorChecksGateKernel;
+
+impl GateDecisionKernel for FactorChecksGateKernel {
+    fn resolve_activation(&self, policy: &JsVal) -> JsVal {
+        gl::resolve_activation_val(policy)
+    }
+
+    fn gate_usage(&self, activation: &JsVal) -> JsVal {
+        gl::gate_usage_val(activation)
+    }
+
+    fn fp_effective_pass(&self, activation: &JsVal, prep: &JsVal, fp: &JsVal) -> bool {
+        let input = JsVal::object_from(vec![
+            ("activation".to_string(), activation.clone()),
+            ("prep".to_string(), prep.clone()),
+            ("fp".to_string(), fp.clone()),
+        ]);
+        gl::fp_effective_pass_input(&input)
+    }
+
+    fn bp_plan(
+        &self,
+        activation: &JsVal,
+        prep: &JsVal,
+        fp: &JsVal,
+        tpa: &JsVal,
+        af: &JsVal,
+        cheat: &JsVal,
+    ) -> JsVal {
+        let input = JsVal::object_from(vec![
+            ("activation".to_string(), activation.clone()),
+            ("prep".to_string(), prep.clone()),
+            ("fp".to_string(), fp.clone()),
+            ("tpa".to_string(), tpa.clone()),
+            ("af".to_string(), af.clone()),
+            ("cheat".to_string(), cheat.clone()),
+        ]);
+        gl::gate_layer_bp_plan(&input)
+    }
+
+    fn decide(
+        &self,
+        activation: &JsVal,
+        prep: &JsVal,
+        fp: &JsVal,
+        tpa: &JsVal,
+        af: &JsVal,
+        cheat: &JsVal,
+        bp: &JsVal,
+        pass_levels: &JsVal,
+    ) -> Result<JsVal, String> {
+        let input = JsVal::object_from(vec![
+            ("activation".to_string(), activation.clone()),
+            ("prep".to_string(), prep.clone()),
+            ("fp".to_string(), fp.clone()),
+            ("tpa".to_string(), tpa.clone()),
+            ("af".to_string(), af.clone()),
+            ("cheat".to_string(), cheat.clone()),
+            ("bp".to_string(), bp.clone()),
+            ("passLevels".to_string(), pass_levels.clone()),
+        ]);
+        gl::decide_gate_layer(&input).map_err(|e| e.message)
+    }
+
+    fn build_section(
+        &self,
+        activation: &JsVal,
+        prep: &JsVal,
+        rows: &JsVal,
+        primary: &JsVal,
+        pass: bool,
+        point_type_info: &JsVal,
+    ) -> JsVal {
+        let input = JsVal::object_from(vec![
+            ("activation".to_string(), activation.clone()),
+            ("prep".to_string(), prep.clone()),
+            ("rows".to_string(), rows.clone()),
+            ("primary".to_string(), primary.clone()),
+            ("pass".to_string(), JsVal::Bool(pass)),
+            ("pointTypeInfo".to_string(), point_type_info.clone()),
+        ]);
+        gl::build_gate_layer_section(&input)
+    }
+
+    fn tpa_factors_snapshot(&self, tpa: &JsVal) -> Option<JsVal> {
+        let snap = richer_analysis::tpa_gate::build_tpa_factors_snapshot_val(tpa);
+        if snap.is_nullish() {
+            None
+        } else {
+            Some(snap)
+        }
+    }
+}
+
+/// FP judge adapter: delegates M3 `BuyPointCheckService` prebuilt judge to the
+/// factor-checks owner `evaluate_factor_pre_buy`.
+pub struct FactorChecksPreBuyJudge;
+
+impl FactorPreBuyJudge for FactorChecksPreBuyJudge {
+    fn judge(&mut self, snapshot: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
+        richer_analysis::factor_checks::evaluate_factor_pre_buy(snapshot, opts)
+            .map_err(|e| e.message)
+    }
+}
+
+/// Production `GateServices` wrapping landed M3 `BuyPointCheckService`,
+/// `CheatCheckService` and optional `TpaGateService`.
+///
+/// `pullTicks` is captured by `BuyPointCheckService` at construction
+/// (`set_pull_ticks`/ServiceDeps); the per-call opts carry only `anchorMs`
+/// (spec §5.3 literal `pullTicks` is bound to the service instance).
+pub struct AnalysisGateServices {
+    pub buy_point: BuyPointCheckService,
+    pub cheat: CheatCheckService,
+    pub tpa: Option<TpaGateService>,
+}
+
+impl GateServices for AnalysisGateServices {
+    fn prepare_gate_layer(
+        &mut self,
+        token_address: &str,
+        meta: &JsVal,
+        context: &JsVal,
+        opts: &JsVal,
+    ) -> JsVal {
+        let token = JsVal::String(token_address.to_string());
+        let prepare_opts = PrepareOpts::from_jsval(opts);
+        self.buy_point
+            .prepare_gate_layer(&token, meta, context, &prepare_opts)
+    }
+
+    fn evaluate_factor_pre_buy(
+        &mut self,
+        token_address: &str,
+        meta: &JsVal,
+        context: &JsVal,
+        opts: &JsVal,
+    ) -> Result<JsVal, String> {
+        let token = JsVal::String(token_address.to_string());
+        self.buy_point
+            .evaluate_factor_pre_buy(&token, meta, context, opts)
+            .map_err(|e| e.message)
+    }
+
+    fn evaluate_act_front(
+        &mut self,
+        token_address: &str,
+        meta: &JsVal,
+        context: &JsVal,
+        opts: &JsVal,
+    ) -> JsVal {
+        let token = JsVal::String(token_address.to_string());
+        self.cheat.evaluate_act_front(&token, meta, context, opts)
+    }
+
+    fn gate_buy_point(
+        &mut self,
+        token_address: &str,
+        arg1: &JsVal,
+        arg2: &JsVal,
+        arg3: &JsVal,
+    ) -> Result<JsVal, String> {
+        let token = JsVal::String(token_address.to_string());
+        Ok(self.cheat.gate_buy_point(&token, arg1, arg2, arg3))
+    }
+
+    fn tpa_evaluate(&mut self, input: &JsVal) -> Result<JsVal, String> {
+        let tpa = match self.tpa.as_mut() {
+            Some(t) => t,
+            None => return Err("tpa_service_absent".to_string()),
+        };
+        let token = input.prop("tokenAddress").js_to_string();
+        let fa_state_v = input.prop("faState");
+        let fa_view = FaStateView::from_jsval(&fa_state_v);
+        let as_of_ms = match input.prop("asOfMs") {
+            JsVal::Number(n) if n.is_finite() && n > 0.0 => Some(n),
+            _ => None,
+        };
+        let out: serde_json::Value = tpa.evaluate_memory(&token, &fa_view, as_of_ms);
+        Ok(JsVal::from_json_value(&out))
+    }
+
+    fn evaluate_factor_bp(
+        &mut self,
+        prep: &JsVal,
+        context: &JsVal,
+        opts: &JsVal,
+    ) -> Result<JsVal, String> {
+        self.buy_point
+            .evaluate_factor_bp(prep, context, opts)
+            .map_err(|e| e.message)
+    }
+
+    fn has_tpa_service(&self) -> bool {
+        self.tpa.is_some()
     }
 }

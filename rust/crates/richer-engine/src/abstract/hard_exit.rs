@@ -7,6 +7,7 @@
 //! tests). Constants are single-source-of-truth mirrors of
 //! `FourMemeFactorAggregator.js` static properties — never hardcode inline.
 
+use crate::js_format::{js_or_zero_number, js_to_fixed};
 use richer_analysis::jsutil::leg_condition_text;
 use richer_analysis::sell_side::profit_lock_exit::is_profit_lock_exit_condition;
 use richer_core::fa_shared_constants::{is_market_maker_buy_type, MARKET_MAKER_BUY_TYPES};
@@ -35,7 +36,8 @@ pub const MM_NO_BUY_EXIT_MIN_WAIT_MS: f64 = 5000.0;
 pub const MM_NO_BUY_EXIT_WINDOW_MS: f64 = 8000.0;
 pub const MM_NO_BUY_EXIT_MAX_BUY_BNB: f64 = 0.02;
 
-pub const SLAM_NO_COVER_MAX_TOKEN_AGE_SEC: f64 = 30.0;
+/// Reuse FA owner constant (single source in `richer-fa::position`).
+pub const SLAM_NO_COVER_MAX_TOKEN_AGE_SEC: f64 = richer_fa::position::SLAM_MAX_TOKEN_AGE_SEC;
 
 /// 10-entry slam exit type list (B6 exact; includes legacy `market_maker_low_pit`
 /// and the 4 `mm_early_sellpoint_*` variants).
@@ -52,11 +54,17 @@ pub const SLAM_NO_COVER_TYPES: [&str; 10] = [
     "mm_early_sellpoint",
 ];
 
+// NOTE (owner coordination B7): the following mirrors of FA static constants
+// (`FourMemeFactorAggregator.{FIRST_BLOCK_BUYER_EXIT_DOWNTREND,MM_NO_BUY_EXIT,
+// SLAM_NO_COVER_TYPES,POST_FILL_WASH_EXIT,POST_FILL_RT_WAVE_EXIT}`) are not yet
+// exported by `richer-fa`; they are kept in this single engine location and
+// registered for M1/FA owner export (then replaced by direct references).
 pub const POST_FILL_WASH_MIN_PAIRS: f64 = 3.0;
 pub const POST_FILL_WASH_MAX_PROFIT_PCT: f64 = 5.0;
 pub const POST_FILL_RT_WAVE_MIN_COUNT: f64 = 4.0;
 pub const POST_FILL_RT_WAVE_MAX_PROFIT_PCT: f64 = 5.0;
-pub const POST_FILL_RT_WAVE_WINDOW_MS: f64 = 10000.0;
+/// Reuse FA owner constant (`richer-fa::roundtrip`).
+pub const POST_FILL_RT_WAVE_WINDOW_MS: f64 = richer_fa::roundtrip::POST_FILL_RT_WAVE_WINDOW_MS;
 
 pub const STALL_SIGNATURE_FACTOR: &str = "idleSecSinceLastSubstantialTick";
 
@@ -450,19 +458,23 @@ pub fn first_block_exit_strategy() -> HardExitStrategy {
     HardExitStrategy::base("firstBlockExit", "首块买入钱包清仓离场".to_string())
 }
 
+fn no_buy_desc(elapsed_ms: f64, cum_buy_bnb: f64) -> String {
+    format!(
+        "成交后 {}s 累计外部买 {}B",
+        js_to_fixed(elapsed_ms / 1000.0, 1),
+        // JS `Number(h.cumBuyBnb || 0).toFixed(3)` — NaN/0 falsy → 0.000
+        js_to_fixed(js_or_zero_number(cum_buy_bnb), 3)
+    )
+}
+
 pub fn no_buy_exit_strategy(hit: Option<&NoBuyExitHit>, stats_elapsed: Option<f64>, stats_cum: Option<f64>) -> HardExitStrategy {
     let desc = match hit {
-        Some(h) => format!(
-            "成交后 {:.1}s 累计外部买 {:.3}B",
-            h.elapsed_ms / 1000.0,
-            h.cum_buy_bnb
-        ),
+        Some(h) if h.elapsed_ms.is_finite() => no_buy_desc(h.elapsed_ms, h.cum_buy_bnb),
+        Some(_) => "成交后无新买盘".to_string(),
         None => match stats_elapsed {
-            Some(elapsed) if elapsed.is_finite() => format!(
-                "成交后 {:.1}s 累计外部买 {:.3}B",
-                elapsed / 1000.0,
-                stats_cum.unwrap_or(0.0)
-            ),
+            Some(elapsed) if elapsed.is_finite() => {
+                no_buy_desc(elapsed, stats_cum.unwrap_or(0.0))
+            }
             _ => "成交后无新买盘".to_string(),
         },
     };
@@ -472,10 +484,10 @@ pub fn no_buy_exit_strategy(hit: Option<&NoBuyExitHit>, stats_elapsed: Option<f6
 pub fn slam_no_cover_exit_strategy(hit: Option<&SlamHit>) -> HardExitStrategy {
     let desc = match hit {
         Some(h) if h.sell_bnb.is_finite() => format!(
-            "砸{:.2}B/跌{:.1}%/承接{:.0}%",
-            h.sell_bnb,
-            h.drop_pct.abs(),
-            h.cover * 100.0
+            "砸{}B/跌{}%/承接{}%",
+            js_to_fixed(h.sell_bnb, 2),
+            js_to_fixed(h.drop_pct.abs(), 1),
+            js_to_fixed(h.cover * 100.0, 0)
         ),
         _ => "单块砸盘无承接".to_string(),
     };

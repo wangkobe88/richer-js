@@ -185,7 +185,7 @@ fn no_buy_exit_window_bounds_premise_and_cum_strict() {
 
 #[test]
 fn slam_no_cover_types_age_and_view_now() {
-    let mut view = FakeView { slam: Some(slam()), ..Default::default() };
+    let view = FakeView { slam: Some(slam()), ..Default::default() };
     let f = jsv(json!({"boughtByPointType": "market_maker_low_pit", "tokenAgeSec": 30.0}));
     let hit = slam_no_cover_exit_hit(&view, "t", Some(&f), 5000.0, true).unwrap();
     assert_eq!(hit.sell_bnb, 0.95);
@@ -346,4 +346,42 @@ fn premise_fail_and_stall_leg_signatures() {
     assert!(is_stall_sell_leg(Some(&jsv(json!({"condition": "idleSecSinceLastSubstantialTick >= 55"})))));
     assert!(!is_stall_sell_leg(Some(&jsv(json!({"condition": "profitPercent >= 20"})))));
     let _ = JsOptF64::Null;
+}
+
+#[test]
+fn b4_strategy_names_use_js_tofixed_and_nan_cum_zero() {
+    let h = no_buy_exit_strategy(
+        Some(&NoBuyExitHit { elapsed_ms: 2250.0, cum_buy_bnb: 0.01, anchor_ms: 0.0 }),
+        None,
+        None,
+    );
+    assert_eq!(h.name, "做市币无新买盘离场(成交后 2.3s 累计外部买 0.010B)");
+    // NaN cumBuyBnb → JS Number(NaN || 0).toFixed(3) = "0.000"
+    let h = no_buy_exit_strategy(
+        Some(&NoBuyExitHit { elapsed_ms: 2250.0, cum_buy_bnb: f64::NAN, anchor_ms: 0.0 }),
+        None,
+        None,
+    );
+    assert_eq!(h.name, "做市币无新买盘离场(成交后 2.3s 累计外部买 0.000B)");
+    // non-finite elapsed → fallback text (even when stats supplied)
+    let h = no_buy_exit_strategy(
+        Some(&NoBuyExitHit { elapsed_ms: f64::NAN, cum_buy_bnb: 0.01, anchor_ms: 0.0 }),
+        Some(5000.0),
+        Some(0.0),
+    );
+    assert_eq!(h.name, "做市币无新买盘离场(成交后无新买盘)");
+    // stats path uses same toFixed / ||0 semantics
+    let h = no_buy_exit_strategy(None, Some(5500.0), Some(f64::NAN));
+    assert_eq!(h.name, "做市币无新买盘离场(成交后 5.5s 累计外部买 0.000B)");
+
+    let mut hit = slam();
+    hit.sell_bnb = 0.125;
+    hit.drop_pct = -15.25;
+    hit.cover = 0.125;
+    let s = slam_no_cover_exit_strategy(Some(&hit));
+    assert_eq!(s.name, "早期做市单块砸盘无承接离场(砸0.13B/跌15.3%/承接13%)");
+
+    // FA constants reused from richer-fa (no double literal drift)
+    assert_eq!(SLAM_NO_COVER_MAX_TOKEN_AGE_SEC, richer_fa::position::SLAM_MAX_TOKEN_AGE_SEC);
+    assert_eq!(POST_FILL_RT_WAVE_WINDOW_MS, richer_fa::roundtrip::POST_FILL_RT_WAVE_WINDOW_MS);
 }

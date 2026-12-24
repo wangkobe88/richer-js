@@ -64,7 +64,26 @@ struct ClassifiedItem {
 // ───────────────────────────── URL scanning helpers ─────────────────────────────
 
 fn is_url_ws(ch: char) -> bool {
-    matches!(ch, ' ' | '\t' | '\r' | '\n' | '<' | '>' | '"')
+    // JS regex `[^\s<>"]` whitespace class `\s`.
+    matches!(
+        ch,
+        ' ' | '\t'
+            | '\r'
+            | '\n'
+            | '\u{0b}'
+            | '\u{0c}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    ) || ch == '<'
+        || ch == '>'
+        || ch == '"'
 }
 
 /// `extractAllUrls(data)`: traverse up to depth 20; find `https?://[^\s<>"]+`
@@ -106,26 +125,30 @@ fn find_urls_in_string(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0usize;
     while i + 7 <= bytes.len() {
-        let rest = &lower[i..];
-        let starts = rest.starts_with("http://") || rest.starts_with("https://");
-        if starts {
-            // Find end at whitespace / < > "
-            let mut end = i;
-            for (off, ch) in s[i..].char_indices() {
-                if is_url_ws(ch) {
-                    break;
+        if bytes[i].is_ascii() {
+            let rest = &lower[i..];
+            let starts = rest.starts_with("http://") || rest.starts_with("https://");
+            if starts {
+                // Find end at whitespace / < > "
+                let mut end = i;
+                for (off, ch) in s[i..].char_indices() {
+                    if is_url_ws(ch) {
+                        break;
+                    }
+                    end = i + off + ch.len_utf8();
                 }
-                end = i + off + ch.len_utf8();
+                let raw = &s[i..end];
+                let cleaned = raw
+                    .trim_end_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | '>'));
+                if !cleaned.is_empty() {
+                    out.push(cleaned.to_string());
+                }
+                i = if end > i { end } else { i + 1 };
+                continue;
             }
-            let raw = &s[i..end];
-            let cleaned = raw.trim_end_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | '>'));
-            if !cleaned.is_empty() {
-                out.push(cleaned.to_string());
-            }
-            i = if end > i { end } else { i + 1 };
-        } else {
-            i += 1;
         }
+        // Advance by one UTF-8 char (or one ASCII byte) without slicing mid-char.
+        i += s[i..].chars().next().map(|c| c.len_utf8()).unwrap_or(1);
     }
     out
 }
@@ -145,7 +168,15 @@ fn parse_url(url: &str) -> Option<ParsedUrl> {
     } else {
         return None;
     };
-    let rest = &url[scheme_end..];
+    let rest_raw = &url[scheme_end..];
+    // WHATWG special http(s) schemes treat `\` as `/`.
+    let rest_norm;
+    let rest: &str = if rest_raw.contains('\\') {
+        rest_norm = rest_raw.replace('\\', "/");
+        rest_norm.as_str()
+    } else {
+        rest_raw
+    };
     let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let auth = &rest[..auth_end];
     let mut hostport = auth.rsplit('@').next().unwrap_or(auth);
@@ -161,15 +192,46 @@ fn parse_url(url: &str) -> Option<ParsedUrl> {
     }
     let after_auth = &rest[auth_end..];
     let path_start = after_auth.starts_with('/');
-    let path_segment = if path_start {
+    let raw_path = if path_start {
         &after_auth[..after_auth.find(['?', '#']).unwrap_or(after_auth.len())]
     } else {
         "/"
     };
-    Some(ParsedUrl {
-        host,
-        path: path_segment.to_string(),
-    })
+    let path = normalize_dot_segments(raw_path);
+    Some(ParsedUrl { host, path })
+}
+
+/// WHATWG URL path dot-segment resolution (`.` / `..`, incl. `%2e` forms).
+fn normalize_dot_segments(path: &str) -> String {
+    if !path.starts_with('/') {
+        return path.to_string();
+    }
+    let mut trailing_slash = false;
+    if path.ends_with('/') && path.len() > 1 {
+        trailing_slash = true;
+    }
+    let mut segs: Vec<&str> = Vec::new();
+    for seg in path[1..].split('/') {
+        let lo = seg.to_ascii_lowercase();
+        let is_single = lo == "." || lo == "%2e";
+        let is_double =
+            lo == ".." || lo == ".%2e" || lo == "%2e." || lo == "%2e%2e";
+        if is_double {
+            segs.pop();
+            trailing_slash = true;
+        } else if is_single {
+            trailing_slash = true;
+        } else {
+            segs.push(seg);
+            trailing_slash = false;
+        }
+    }
+    let mut out = String::from("/");
+    out.push_str(&segs.join("/"));
+    if trailing_slash && !out.ends_with('/') {
+        out.push('/');
+    }
+    out
 }
 
 fn host_is_twitter_like(host: &str) -> bool {
@@ -195,6 +257,18 @@ fn is_word_dash(ch: char) -> bool {
 
 fn digits_len_after(s: &str, start: usize) -> usize {
     s[start..].chars().take_while(|c| c.is_ascii_digit()).count()
+}
+
+fn word_prefix_len(s: &str, start: usize) -> usize {
+    let mut bytes = 0;
+    for ch in s[start..].chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            bytes += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    bytes
 }
 
 fn word_dash_prefix_len(s: &str, start: usize) -> usize {
@@ -319,21 +393,23 @@ fn is_weibo(url: &str) -> bool {
     if ci_contains(url, "weibo.com") {
         return true;
     }
-    // vveib[o0].com | vveibo\d*.com
+    // vveib[o0]\.com | vveibo\d*\.com  (second arm requires literal `o` before digits)
     let lower = url.to_ascii_lowercase();
     let mut idx = 0usize;
     while let Some(pos) = lower[idx..].find("vveib") {
         let start = idx + pos;
         let after = &lower[start + 5..];
-        let mut consumed = 0usize;
-        if after.starts_with('o') || after.starts_with('0') {
-            consumed = 1;
-        }
-        let after2 = &after[consumed..];
-        let digits: usize = after2.chars().take_while(|c| c.is_ascii_digit()).count();
-        let after3 = &after2[digits..];
-        if after3.starts_with(".com") {
+        if after.starts_with("o.com") || after.starts_with("0.com") {
             return true;
+        }
+        if let Some(after_o) = after.strip_prefix('o') {
+            let digits: usize = after_o
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .count();
+            if after_o[digits..].starts_with(".com") {
+                return true;
+            }
         }
         idx = start + 5;
         if idx >= lower.len() {
@@ -616,14 +692,14 @@ fn classify_url(url: &str) -> Option<ClassifiedItem> {
 // ───────────────────────────── pattern extractors ─────────────────────────────
 
 fn extract_status_id(url: &str) -> Option<String> {
-    // /(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/i
+    // /(?:x\.com|twitter\.com)\/[^/]+\/status\/(\d+)/i — earliest match across domains.
     let lower = url.to_ascii_lowercase();
+    let mut best: Option<(usize, String)> = None;
     for dom in ["x.com/", "twitter.com/"] {
         let mut idx = 0usize;
         while let Some(pos) = lower[idx..].find(dom) {
-            let after_start = idx + pos + dom.len();
-            // exclude 'www.'? `x.com` also matches inside "www.x.com"; okay either way.
-            // [^/]+ then /status/
+            let abs = idx + pos;
+            let after_start = abs + dom.len();
             if let Some(slash) = lower[after_start..].find('/') {
                 let seg = &lower[after_start..after_start + slash];
                 if !seg.is_empty() {
@@ -632,7 +708,10 @@ fn extract_status_id(url: &str) -> Option<String> {
                         let num_start = rest_start + "status/".len();
                         let cnt = digits_len_after(&lower, num_start);
                         if cnt > 0 {
-                            return Some(lower[num_start..num_start + cnt].to_string());
+                            let hit = (abs, lower[num_start..num_start + cnt].to_string());
+                            if best.as_ref().map(|(p, _)| *p > hit.0).unwrap_or(true) {
+                                best = Some(hit);
+                            }
                         }
                     }
                 }
@@ -643,7 +722,7 @@ fn extract_status_id(url: &str) -> Option<String> {
             }
         }
     }
-    None
+    best.map(|(_, id)| id)
 }
 
 fn extract_community_id(url: &str) -> Option<String> {
@@ -696,107 +775,28 @@ fn extract_twitter_account(url: &str) -> Option<String> {
     None
 }
 
-fn find_group_number(url: &str, marker: &str, case_insensitive: bool) -> Option<String> {
-    if case_insensitive {
-        let lower = url.to_ascii_lowercase();
-        let m = marker.to_ascii_lowercase();
-        let pos = lower.find(&m)?;
-        let start = pos + m.len();
-        let cnt = digits_len_after(&lower, start);
-        if cnt > 0 {
-            Some(lower[start..start + cnt].to_string())
-        } else {
-            None
-        }
-    } else {
-        let pos = url.find(marker)?;
-        let start = pos + marker.len();
-        let cnt = digits_len_after(url, start);
-        if cnt > 0 {
-            Some(url[start..start + cnt].to_string())
-        } else {
-            None
-        }
-    }
-}
-
 /// Find `prefix<charset>suffix` returning captured group bytes (charset length ≥1).
-fn find_prefix_suffix_capture(
-    url: &str,
-    prefix_variants: &[&str],
-    charset: &dyn Fn(char) -> bool,
-    max_len: Option<usize>,
-    case_insensitive: bool,
-    exclude_chars: &str,
-) -> Option<String> {
-    let hay = if case_insensitive {
-        url.to_ascii_lowercase()
-    } else {
-        url.to_string()
-    };
-    for prefix_v in prefix_variants {
-        let prefix = if case_insensitive {
-            prefix_v.to_ascii_lowercase()
-        } else {
-            prefix_v.to_string()
-        };
-        let mut idx = 0usize;
-        while let Some(pos) = hay[idx..].find(&prefix) {
-            let start = idx + pos + prefix.len();
-            let mut end = start;
-            for ch in hay[start..].chars() {
-                if exclude_chars.contains(ch) || !charset(ch) {
-                    break;
-                }
-                end += ch.len_utf8();
-                if let Some(max) = max_len {
-                    if hay[start..end].chars().count() >= max {
-                        break;
-                    }
-                }
-            }
-            if end > start {
-                return Some(hay[start..end].to_string());
-            }
-            idx = start;
-            if idx >= hay.len() {
-                break;
-            }
-        }
-    }
-    None
-}
-
-fn is_extractor_charset(ch: char) -> bool {
-    is_word_dash(ch)
-}
-
 fn extract_videos(classified: &[ClassifiedItem]) -> Option<String> {
-    // Helper to fetch URLs by platform in order
     let urls_of = |platform: &str| -> Vec<&ClassifiedItem> {
         classified
             .iter()
             .filter(|it| it.platform == platform)
             .collect()
     };
-    // youtube
+    // youtube (all extraction regexes are case-sensitive; channel kind handled first)
     for it in urls_of("youtube") {
         if it.kind == ItemType::Channel {
-            if let Some(id) = find_prefix_suffix_capture(
-                &it.url,
-                &["youtube.com/channel/"],
-                &is_extractor_charset,
-                None,
-                false,
-                "?&#",
-            ) {
-                // channel id must start with UC + [\w-]+
-                if let Some(rest) = id.strip_prefix("UC") {
-                    if !rest.is_empty() {
-                        return Some(format!("yt:ch:{}", id));
+            // youtube\.com\/channel\/(UC[\w-]+)
+            if let Some(pos) = it.url.find("youtube.com/channel/") {
+                let after = &it.url[pos + "youtube.com/channel/".len()..];
+                if let Some(rest) = after.strip_prefix("UC") {
+                    let n = word_dash_prefix_len(rest, 0);
+                    if n > 0 {
+                        return Some(format!("yt:ch:UC{}", &rest[..n]));
                     }
                 }
             }
+            // youtube\.com\/@([\w.-]+)
             if let Some(pos) = it.url.find("youtube.com/@") {
                 let rest = &it.url[pos + "youtube.com/@".len()..];
                 let mut end = 0usize;
@@ -812,16 +812,21 @@ fn extract_videos(classified: &[ClassifiedItem]) -> Option<String> {
                 }
             }
         }
-        let patterns: [&str; 4] = [
-            "youtube.com/watch?v=",
+        // youtube\.com\/watch\?v=([^&]+)
+        if let Some(pos) = it.url.find("youtube.com/watch?v=") {
+            let rest = &it.url[pos + "youtube.com/watch?v=".len()..];
+            let end = rest.find('&').unwrap_or(rest.len());
+            if end > 0 {
+                return Some(format!("video:yt:{}", &rest[..end]));
+            }
+        }
+        for p in [
             "youtu.be/",
             "youtube.com/embed/",
             "youtube.com/shorts/",
-        ];
-        for p in patterns {
+        ] {
             if let Some(pos) = it.url.find(p) {
-                let start = pos + p.len();
-                let rest = &it.url[start..];
+                let rest = &it.url[pos + p.len()..];
                 let end = rest.find('?').unwrap_or(rest.len());
                 if end > 0 {
                     return Some(format!("video:yt:{}", &rest[..end]));
@@ -832,30 +837,36 @@ fn extract_videos(classified: &[ClassifiedItem]) -> Option<String> {
     // douyin
     for it in urls_of("douyin") {
         if it.kind == ItemType::UserProfile {
-            if let Some(pos) = ci_find(&it.url, "douyin.com/user/") {
-                let start = pos + "douyin.com/user/".len();
-                let rest = &it.url[start..];
-                let mut end = 0usize;
-                for ch in rest.chars() {
-                    if is_word_dash(ch) {
-                        end += ch.len_utf8();
-                    } else {
-                        break;
-                    }
-                }
+            // douyin\.com\/user\/([\w-]+)
+            if let Some(pos) = it.url.find("douyin.com/user/") {
+                let rest = &it.url[pos + "douyin.com/user/".len()..];
+                let end = word_dash_prefix_len(rest, 0);
                 if end > 0 {
                     return Some(format!("dy:user:{}", &rest[..end]));
                 }
             }
         }
-        if let Some(id) = find_group_number(&it.url, "douyin.com/video/", false) {
-            return Some(format!("video:dy:{}", id));
+        // douyin\.com\/video\/(\d+)
+        if let Some(pos) = it.url.find("douyin.com/video/") {
+            let after = &it.url[pos + "douyin.com/video/".len()..];
+            let cnt = digits_len_after(after, 0);
+            if cnt > 0 {
+                return Some(format!("video:dy:{}", &after[..cnt]));
+            }
         }
-        // douyin.com/.*/(\d+)
+        // douyin\.com\/.*\/(\d+) — `.*` crosses segments; take the last `/` that is
+        // followed by at least one digit (greedy backtracking).
         if let Some(pos) = it.url.find("douyin.com/") {
             let rest = &it.url[pos + "douyin.com/".len()..];
-            if let Some(slash) = rest.rfind('/') {
-                let after = &rest[slash + 1..];
+            let mut found: Option<&str> = None;
+            let bytes = rest.as_bytes();
+            for idx in (0..bytes.len()).rev() {
+                if bytes[idx] == b'/' && idx + 1 < bytes.len() && bytes[idx + 1].is_ascii_digit() {
+                    found = Some(&rest[idx + 1..]);
+                    break;
+                }
+            }
+            if let Some(after) = found {
                 let cnt = digits_len_after(after, 0);
                 if cnt > 0 {
                     return Some(format!("video:dy:{}", &after[..cnt]));
@@ -866,6 +877,7 @@ fn extract_videos(classified: &[ClassifiedItem]) -> Option<String> {
     // tiktok
     for it in urls_of("tiktok") {
         if it.kind == ItemType::UserProfile {
+            // tiktok\.com\/@([\w.-]+)
             if let Some(pos) = it.url.find("tiktok.com/@") {
                 let rest = &it.url[pos + "tiktok.com/@".len()..];
                 let mut end = 0usize;
@@ -881,44 +893,66 @@ fn extract_videos(classified: &[ClassifiedItem]) -> Option<String> {
                 }
             }
         }
-        // tiktok.com/@.../video/(\d+) or tiktok.com/.*/video/(\d+)
-        if let Some(pos) = it.url.find("/video/") {
-            let after = &it.url[pos + "/video/".len()..];
-            let cnt = digits_len_after(after, 0);
-            if cnt > 0 {
-                return Some(format!("video:tt:{}", &after[..cnt]));
+        // tiktok\.com\/@[^/]+\/video\/(\d+)
+        if let Some(pos) = it.url.find("tiktok.com/@") {
+            let rest = &it.url[pos + "tiktok.com/@".len()..];
+            if let Some(slash) = rest.find('/') {
+                if slash > 0 {
+                    let after = &rest[slash + 1..];
+                    if let Some(vrest) = after.strip_prefix("video/") {
+                        let cnt = digits_len_after(vrest, 0);
+                        if cnt > 0 {
+                            return Some(format!("video:tt:{}", &vrest[..cnt]));
+                        }
+                    }
+                }
+            }
+        }
+        // tiktok\.com\/.*\/video\/(\d+) — `.*` crosses segments and can be empty,
+        // but a `/video/` preceded by `/` after `tiktok.com/` is required.
+        if let Some(pos) = it.url.find("tiktok.com/") {
+            let rest = &it.url[pos + "tiktok.com/".len()..];
+            // find last occurrence of `/video/` whose following chars start with a digit
+            let mut found: Option<&str> = None;
+            let mut scan = 0usize;
+            while let Some(rel) = rest[scan..].find("/video/") {
+                let after_idx = scan + rel + "/video/".len();
+                if after_idx < rest.len() && rest.as_bytes()[after_idx].is_ascii_digit() {
+                    found = Some(&rest[after_idx..]);
+                }
+                scan = after_idx;
+            }
+            if let Some(after) = found {
+                let cnt = digits_len_after(after, 0);
+                if cnt > 0 {
+                    return Some(format!("video:tt:{}", &after[..cnt]));
+                }
             }
         }
     }
     // bilibili
     for it in urls_of("bilibili") {
+        // bilibili\.com\/video\/(BV[\w]+)
         if let Some(pos) = it.url.find("bilibili.com/video/") {
             let after = &it.url[pos + "bilibili.com/video/".len()..];
             if let Some(rest) = after.strip_prefix("BV") {
-                let cnt = word_dash_prefix_len(after, 2);
-                if cnt > 0 {
-                    return Some(format!("video:bili:{}", &after[..2 + cnt]));
+                let n = word_prefix_len(rest, 0);
+                if n > 0 {
+                    return Some(format!("video:bili:BV{}", &rest[..n]));
                 }
-                let _ = rest;
-            } else if let Some(rest) = after.strip_prefix("av") {
-                let cnt = digits_len_after(after, 2);
+            }
+            // bilibili\.com\/video\/(av\d+)
+            if let Some(rest) = after.strip_prefix("av") {
+                let cnt = digits_len_after(rest, 0);
                 if cnt > 0 {
-                    return Some(format!("video:bili:{}", &after[..2 + cnt]));
+                    return Some(format!("video:bili:av{}", &rest[..cnt]));
                 }
-                let _ = rest;
             }
         }
-        if let Some(pos) = ci_find(&it.url, "b23.tv/") {
-            let start = pos + "b23.tv/".len();
-            let rest = &it.url[start..];
-            let mut end = 0usize;
-            for ch in rest.chars() {
-                if is_word_dash(ch) {
-                    end += ch.len_utf8();
-                } else {
-                    break;
-                }
-            }
+        // b23\.tv\/([\w-]+)
+        if let Some(pos) = it.url.find("b23.tv/") {
+            let rest = &it.url[pos + "b23.tv/".len()..];
+            let end = word_dash_prefix_len(rest, 0);
             if end > 0 {
                 return Some(format!("video:bili:{}", &rest[..end]));
             }
@@ -975,10 +1009,11 @@ fn extract_websites(classified: &[ClassifiedItem]) -> Option<String> {
 }
 
 fn extract_other(classified: &[ClassifiedItem]) -> Option<String> {
-    // weibo
+    // weibo (all regexes case-sensitive)
     for it in classified.iter().filter(|i| i.platform == "weibo") {
         if it.kind == ItemType::UserProfile {
-            if let Some(pos) = ci_find(&it.url, "weibo.com/u/") {
+            // weibo\.com\/u\/(\d+)
+            if let Some(pos) = it.url.find("weibo.com/u/") {
                 let start = pos + "weibo.com/u/".len();
                 let cnt = digits_len_after(&it.url, start);
                 if cnt > 0 {
@@ -986,74 +1021,89 @@ fn extract_other(classified: &[ClassifiedItem]) -> Option<String> {
                 }
             }
         }
-        // weibo.com/\d+/(\w+)
-        if let Some(pos) = ci_find(&it.url, "weibo.com/") {
+        // weibo\.com\/\d+\/(\w+)
+        if let Some(pos) = it.url.find("weibo.com/") {
             let start = pos + "weibo.com/".len();
             let cnt = digits_len_after(&it.url, start);
             if cnt > 0 && it.url[start + cnt..].starts_with('/') {
                 let after = &it.url[start + cnt + 1..];
-                let wl = word_dash_prefix_len(after, 0);
+                let wl = word_prefix_len(after, 0);
                 if wl > 0 {
                     return Some(format!("wb:{}", &after[..wl]));
                 }
             }
         }
-        if let Some(id) = find_group_number(&it.url, "weibo.com/detail/", false) {
-            return Some(format!("wb:{}", id));
+        if let Some(pos) = it.url.find("weibo.com/detail/") {
+            let start = pos + "weibo.com/detail/".len();
+            let cnt = digits_len_after(&it.url, start);
+            if cnt > 0 {
+                return Some(format!("wb:{}", &it.url[start..start + cnt]));
+            }
         }
-        if let Some(id) = find_group_number(&it.url, "weibo.com/status/", false) {
-            return Some(format!("wb:{}", id));
+        if let Some(pos) = it.url.find("weibo.com/status/") {
+            let start = pos + "weibo.com/status/".len();
+            let cnt = digits_len_after(&it.url, start);
+            if cnt > 0 {
+                return Some(format!("wb:{}", &it.url[start..start + cnt]));
+            }
         }
     }
-    // xiaohongshu
+    // xiaohongshu (case-sensitive, \w+ no dash)
     for it in classified.iter().filter(|i| i.platform == "xiaohongshu") {
         for marker in [
             "xiaohongshu.com/explore/",
             "xiaohongshu.com/discovery/item/",
             "xhslink.com/",
         ] {
-            if let Some(pos) = ci_find(&it.url, marker) {
-                let start = pos + marker.len();
-                let rest = &it.url[start..];
-                let mut end = 0usize;
-                for ch in rest.chars() {
-                    if is_word_dash(ch) {
-                        end += ch.len_utf8();
-                    } else {
-                        break;
-                    }
-                }
+            if let Some(pos) = it.url.find(marker) {
+                let rest = &it.url[pos + marker.len()..];
+                let end = word_prefix_len(rest, 0);
                 if end > 0 {
                     return Some(format!("xhs:{}", &rest[..end]));
                 }
             }
         }
     }
-    // instagram
+    // instagram (post regex has i flag; match earliest domain occurrence in string)
     for it in classified.iter().filter(|i| i.platform == "instagram") {
         if matches!(it.kind, ItemType::Post | ItemType::Reel) {
             // /(?:instagram\.com|instagr\.am)\/(?:p|reel|reels)\/([\w-]+)/i
             let lower = it.url.to_ascii_lowercase();
+            let mut best: Option<(usize, String)> = None;
             for dom in ["instagram.com/", "instagr.am/"] {
-                if let Some(pos) = lower.find(dom) {
-                    // /i regex captures from the original URL (case preserved)
-                    let after = &it.url[pos + dom.len()..];
-                    let after_lower = &lower[pos + dom.len()..];
+                let mut idx = 0usize;
+                while let Some(rel) = lower[idx..].find(dom) {
+                    let abs = idx + rel;
+                    let after_lower = &lower[abs + dom.len()..];
                     for pre in ["p/", "reel/", "reels/"] {
                         if after_lower.starts_with(pre) {
-                            let rest = &after[pre.len()..];
+                            let start = abs + dom.len() + pre.len();
+                            let rest = &it.url[start..];
                             let end = word_dash_prefix_len(rest, 0);
                             if end > 0 {
-                                return Some(format!("ig:{}", &rest[..end]));
+                                let cand = (abs, rest[..end].to_string());
+                                if best.as_ref().map(|(p, _)| *p > abs).unwrap_or(true) {
+                                    best = Some(cand);
+                                }
                             }
                         }
                     }
+                    idx = abs + dom.len();
+                    if idx >= lower.len() {
+                        break;
+                    }
                 }
+            }
+            if let Some((_, id)) = best {
+                return Some(format!("ig:{}", id));
             }
         }
         if it.kind == ItemType::UserProfile {
             // /instagram\.com\/([\w.]+)\/?$/i
             let lower = it.url.to_ascii_lowercase();
+            if lower.ends_with('/') {
+                // trailing slash allowed by `\/?$`
+            }
             if let Some(pos) = lower.rfind("instagram.com/") {
                 let mut rest = &lower[pos + "instagram.com/".len()..];
                 if let Some(stripped) = rest.strip_suffix('/') {
@@ -1069,19 +1119,11 @@ fn extract_other(classified: &[ClassifiedItem]) -> Option<String> {
             }
         }
     }
-    // weixin
+    // weixin (case-sensitive, [\w-]+)
     for it in classified.iter().filter(|i| i.platform == "weixin") {
-        if let Some(pos) = ci_find(&it.url, "mp.weixin.qq.com/s/") {
-            let start = pos + "mp.weixin.qq.com/s/".len();
-            let rest = &it.url[start..];
-            let mut end = 0usize;
-            for ch in rest.chars() {
-                if is_word_dash(ch) {
-                    end += ch.len_utf8();
-                } else {
-                    break;
-                }
-            }
+        if let Some(pos) = it.url.find("mp.weixin.qq.com/s/") {
+            let rest = &it.url[pos + "mp.weixin.qq.com/s/".len()..];
+            let end = word_dash_prefix_len(rest, 0);
             if end > 0 {
                 return Some(format!("wx:{}", &rest[..end]));
             }

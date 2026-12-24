@@ -34,7 +34,8 @@ impl LatencyTrace {
     }
 
     fn key(token: &str, op: &str) -> String {
-        format!("{}|{}", token, op)
+        // JS `keyOf(token)` lowercases the token key.
+        format!("{}|{}", token.to_lowercase(), op)
     }
 
     pub fn begin(&mut self, token: &str, op: &str, at_ms: f64, platform: Option<&str>) {
@@ -55,7 +56,8 @@ impl LatencyTrace {
 
     pub fn mark(&mut self, token: &str, op: &str, name: &str, at_ms: f64) {
         if let Some(e) = self.entries.get_mut(&Self::key(token, op)) {
-            e.marks.insert(name.to_string(), at_ms);
+            // JS `if (handle.marks[name] == null) handle.marks[name] = at` (keep-first)
+            e.marks.entry(name.to_string()).or_insert(at_ms);
         }
     }
 

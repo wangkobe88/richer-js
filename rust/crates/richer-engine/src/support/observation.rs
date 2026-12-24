@@ -441,10 +441,9 @@ pub fn validate_observation_row(signal: &TradeSignal) -> Result<(), String> {
     if !matches!(&signal.signal_type, Value::String(s) if matches!(s.as_str(), "BUY" | "SELL" | "OBSERVE")) {
         errors.push("signalType must be BUY, SELL, or OBSERVE");
     }
-    if !crate::entities::js_truthy(&signal.action) {
-        errors.push("action must be buy, sell, or hold");
-    }
-    if !matches!(&signal.action, Value::String(s) if matches!(s.as_str(), "buy" | "sell" | "hold")) {
+    if !crate::entities::js_truthy(&signal.action)
+        || !matches!(&signal.action, Value::String(s) if matches!(s.as_str(), "buy" | "sell" | "hold"))
+    {
         errors.push("action must be buy, sell, or hold");
     }
     if errors.is_empty() {

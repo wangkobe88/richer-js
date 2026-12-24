@@ -129,9 +129,10 @@ fn config_checks_e1_e5_e6_e7_e8_exact_messages() {
         resolved_platforms: Some(vec!["fourmeme".into(), "flap".into()]),
         token_meta_platforms: &[],
     };
+    // E8 sections follow config.platform (M2 parity): no platform field → fourmeme only
     let both = messages(&collect_config_gate0_violations(&input_both));
-    assert_eq!(both.len(), 5);
-    assert!(both.iter().any(|m| m.contains("config.flapWs.gmgnPreBuy.enabled=true")));
+    assert_eq!(both.len(), 4);
+    assert!(both.iter().all(|m| m.contains("config.fourmemeWs.")));
 
     // observationSignals.enabled true is NOT E8 (Lead B3 exception)
     let cfg = jsv(json!({
@@ -537,4 +538,199 @@ fn base_prebuycheck_root_config_does_not_trigger() {
     assert!(base.get("preBuyCheck").is_some());
     let exp_cfg = jsv(json!({ "platform": "fourmeme" }));
     assert!(collect_config_gate0_violations(&cfg_input(&exp_cfg)).is_empty());
+}
+
+#[test]
+fn b1_e3_e4_per_leg_scan_order() {
+    // QA B1 counterexample: legs scanned in order, fields fixed inside each leg.
+    let def = jsv(json!({
+        "buyLegs": [
+            { "id": "b0", "narrativeCallCondition": "n" },
+            { "id": "b1", "preBuyCheckCondition": "p", "narrativeTriggerCondition": "t" }
+        ],
+        "sellLegs": [
+            { "id": "s0", "narrativePrefetchCondition": "np", "gmgnCheckCondition": "g" }
+        ]
+    }));
+    let v = collect_leg_gate0_violations(&def);
+    let got: Vec<(String, String, usize)> = v
+        .iter()
+        .map(|x| {
+            (
+                x.leg_id.clone().unwrap_or_default(),
+                x.field.clone().unwrap_or_default(),
+                x.leg_index.unwrap_or_default(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("b0".to_string(), "narrativeCallCondition".to_string(), 0),
+            ("b1".to_string(), "preBuyCheckCondition".to_string(), 1),
+            ("b1".to_string(), "narrativeTriggerCondition".to_string(), 1),
+            ("s0".to_string(), "gmgnCheckCondition".to_string(), 0),
+            ("s0".to_string(), "narrativePrefetchCondition".to_string(), 0),
+        ]
+    );
+    // Structured fields for leg violations
+    assert_eq!(v[0].kind.name(), "leg_field");
+    assert_eq!(v[0].leg_kind.as_deref(), Some("buy"));
+    assert_eq!(v[0].value.as_deref(), Some("\"n\""));
+    let j = v[0].to_json();
+    assert_eq!(j["kind"], json!("leg_field"));
+    assert_eq!(j["legKind"], json!("buy"));
+    assert_eq!(j["legIndex"], json!(0));
+    assert_eq!(j["legId"], json!("b0"));
+    assert_eq!(j["field"], json!("narrativeCallCondition"));
+    assert_eq!(j["value"], json!("\"n\""));
+    assert_eq!(j["leg_kind"], Value::Null); // camelCase only
+}
+
+#[test]
+fn b1_e5_aggregates_both_violations_no_short_circuit() {
+    let cfg = jsv(json!({ "preBuyCheck": { "knownFactorShortCircuit": 1 } }));
+    let v = collect_config_gate0_violations(&cfg_input(&cfg));
+    assert_eq!(messages(&v), vec![
+        "实验配置 config.preBuyCheck 在场（={\"knownFactorShortCircuit\":1}）—— legacy preBuy 链不迁移",
+        "实验配置 config.preBuyCheck.knownFactorShortCircuit 在场（=1）—— legacy preBuy 链不迁移",
+    ]);
+    assert_eq!(v[0].kind.name(), "config");
+    assert_eq!(v[0].path.as_deref(), Some("config.preBuyCheck"));
+    assert_eq!(v[0].value.as_deref(), Some("{\"knownFactorShortCircuit\":1}"));
+    assert_eq!(v[0].key, None);
+    assert_eq!(v[1].path.as_deref(), Some("config.preBuyCheck.knownFactorShortCircuit"));
+    assert_eq!(v[1].value.as_deref(), Some("1"));
+}
+
+#[test]
+fn b1_e8_section_major_order_root_last() {
+    let cfg = jsv(json!({
+        "platform": "both",
+        "gmgnEntryCheck": { "enabled": true },
+        "fourmemeWs": {
+            "gmgnPreBuy": { "enabled": true },
+            "gmgnWalletStats": { "enabled": true }
+        },
+        "flapWs": {
+            "gmgnPreBuy": { "enabled": true },
+            "gmgnWalletStats": { "enabled": true }
+        }
+    }));
+    let v = collect_config_gate0_violations(&cfg_input(&cfg));
+    let paths: Vec<&str> = v.iter().map(|x| x.path.as_deref().unwrap_or("")).collect();
+    assert_eq!(
+        paths,
+        vec![
+            "config.fourmemeWs.gmgnPreBuy.enabled",
+            "config.fourmemeWs.gmgnWalletStats.enabled",
+            "config.flapWs.gmgnPreBuy.enabled",
+            "config.flapWs.gmgnWalletStats.enabled",
+            "config.gmgnEntryCheck.enabled",
+        ]
+    );
+    assert_eq!(v[0].kind.name(), "service_enabled");
+    assert_eq!(v[0].value.as_deref(), Some("true"));
+    // single platform flap → only flapWs + root
+    let cfg = jsv(json!({
+        "platform": "flap",
+        "fourmemeWs": { "gmgnPreBuy": { "enabled": true } },
+        "flapWs": { "accountHealthCheck": { "enabled": true } },
+        "gmgnPreBuy": { "enabled": true }
+    }));
+    let paths: Vec<String> = collect_config_gate0_violations(&cfg_input(&cfg))
+        .into_iter()
+        .map(|x| x.path.unwrap_or_default())
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            "config.flapWs.accountHealthCheck.enabled",
+            "config.gmgnPreBuy.enabled",
+        ]
+    );
+}
+
+#[test]
+fn b1_e1_and_e2_structured_fields_and_gate0_error_json() {
+    let cfg = jsv(json!({ "platform": "gang" }));
+    let v = collect_e1_violations(&cfg_input(&cfg));
+    assert_eq!(v[0].kind.name(), "gang");
+    assert_eq!(v[0].key.as_deref(), Some("config.platform"));
+    assert_eq!(v[0].path, None);
+    assert_eq!(v[0].value, None);
+
+    let modules = jsv(json!({"cheatCheck": "v1", "buyPointCheck": "v3"}));
+    let e2 = collect_e2_violations(&modules);
+    assert_eq!(e2[0].kind.name(), "jev_module");
+    assert_eq!(e2[0].module.as_deref(), Some("cheatCheck"));
+    assert_eq!(e2[0].value.as_deref(), Some("\"v1\""));
+    assert_eq!(e2[1].module.as_deref(), Some("buyPointCheck"));
+    assert_eq!(e2[1].value.as_deref(), Some("\"v3\""));
+
+    let buys_sg = jsv(json!([{ "signalGate": {"maxTriggers": 1} }]));
+    let v = classify_unified_v2(&jsv(json!({})), &buys_sg).unwrap_err();
+    let fc = v.iter().find(|x| x.module.as_deref() == Some("factorCheck")).unwrap();
+    assert_eq!(fc.kind.name(), "unified_module");
+    let sg = v.iter().find(|x| x.module.is_none()).unwrap();
+    assert_eq!(sg.kind.name(), "unified_module");
+
+    let err = Gate0Error::new(v.clone());
+    let j = err.to_json();
+    assert_eq!(j["code"], json!("BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY"));
+    assert_eq!(j["violations"].as_array().unwrap().len(), v.len());
+    assert_eq!(j["violations"][3]["kind"], json!("unified_module"));
+}
+
+#[test]
+fn b1_into_strategy_error_preserves_code_and_violations() {
+    let modules = jsv(json!({"cheatCheck": "v1"}));
+    let v = collect_e2_violations(&modules);
+    let err = Gate0Error::new(v);
+    let converted = err.clone().into_strategy_error();
+    assert_eq!(converted.code(), Some("BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY"));
+    assert_eq!(converted.violations().unwrap().len(), 1);
+    assert!(converted.message().starts_with(HEADER));
+    assert!(converted.message().contains("modules.cheatCheck"));
+    assert_eq!(converted.gate0_error().unwrap().code, "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY");
+    // JSON keeps structured payload
+    assert_eq!(converted.to_json()["code"], json!("BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY"));
+    // Non-gate0 resolver error has no code/violations
+    let pure = PackResolveError::from_strategy(richer_strategy::StrategyError::error("boom"));
+    assert_eq!(pure.code(), None);
+    assert!(pure.violations().is_none());
+    assert_eq!(pure.to_json()["message"], json!("boom"));
+}
+
+#[test]
+fn b1_assert_startup_gate0_u2_fail_loud_no_permissive_fallback() {
+    // U2 (signalGate leg without unified modules) must return Err, never
+    // fall back to PureCondition.
+    let cfg = jsv(json!({ "platform": "fourmeme" }));
+    let def = jsv(json!({
+        "buyLegs": [{ "condition": "x > 1", "signalGate": { "maxTriggers": 1 } }],
+        "sellLegs": [{ "condition": "y > 1", "cards": 1, "bypassDebounce": true }]
+    }));
+    let err = assert_startup_gate0(&cfg_input(&cfg), Some(&def)).unwrap_err();
+    assert_eq!(err.code, "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY");
+    assert_eq!(err.violations.len(), 5);
+    // Valid U1 still returns Unified
+    let def_u1 = jsv(json!({
+        "modules": {"cheatCheck": "v2", "actFrontGate": "v2", "buyPointCheck": "v2", "factorCheck": "v1"},
+        "buyLegs": [{ "condition": "x > 1" }],
+        "sellLegs": [{ "condition": "y > 1", "cards": 1, "bypassDebounce": true }]
+    }));
+    assert_eq!(
+        assert_startup_gate0(&cfg_input(&cfg), Some(&def_u1)),
+        Ok(UnifiedV2Mode::Unified)
+    );
+    // Valid U3 returns PureCondition
+    let def_u3 = jsv(json!({
+        "buyLegs": [{ "condition": "x > 1" }],
+        "sellLegs": [{ "condition": "y > 1", "cards": 1, "bypassDebounce": true }]
+    }));
+    assert_eq!(
+        assert_startup_gate0(&cfg_input(&cfg), Some(&def_u3)),
+        Ok(UnifiedV2Mode::PureCondition)
+    );
 }

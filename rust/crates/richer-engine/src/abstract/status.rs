@@ -634,21 +634,19 @@ fn js_string_or_zero(v: &Value) -> String {
     if !truthy(Some(v)) {
         return "0".to_string();
     }
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => n.to_string(),
-        Value::Bool(b) => b.to_string(),
-        other => serde_json::to_string(other).unwrap_or_else(|_| "0".to_string()),
-    }
+    crate::entities::js_to_string(v)
 }
 
 /// `_checkAndCalculateStats` gate: returns true when due (`!last || now - last >= interval`).
 pub fn stats_check_due(stats_enabled: bool, interval: f64, last_stats_time: Option<f64>, now: f64) -> bool {
-    if !stats_enabled || interval == 0.0 || !interval.is_finite() {
+    if !stats_enabled {
         return false;
     }
-    match last_stats_time {
-        None => true,
-        Some(last) => now - last >= interval,
-    }
+    // JS `if (!this._lastStatsTime || now - this._lastStatsTime >= this._statsInterval)`
+    // — falsy last (null/undefined/0/NaN) means uninitialized → due.
+    let last = match last_stats_time {
+        Some(l) if l != 0.0 && !l.is_nan() => l,
+        _ => return true,
+    };
+    now - last >= interval
 }

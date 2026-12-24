@@ -196,3 +196,53 @@ fn url_extraction_traversal_dedupes_and_cleans() {
     assert_eq!(mid(json!({"logo": "https://example.com/logo.png"})), None);
     assert_eq!(mid(json!({"pic": "https://static.four.meme/img/x"})), None);
 }
+
+#[test]
+fn b3_qa_counterexamples() {
+    let cases: &[(&str, Option<&str>)] = &[
+        // youtube query/param capture semantics
+        ("https://www.youtube.com/watch?v=abc&t=1", Some("video:yt:abc")),
+        ("https://www.youtube.com/watch?v=abc?x=1", Some("video:yt:abc?x=1")),
+        // vveib domain variants
+        ("https://vveib.com/x", Some("web:vveib.com/x")),
+        ("https://vveib0123.com/x", Some("web:vveib0123.com/x")),
+        ("https://vveibo0123.com/x", None),
+        // douyin generic cross-segment
+        ("https://www.douyin.com/foo/123/bar", Some("video:dy:123")),
+        ("https://www.douyin.com/foo/123/?x", Some("video:dy:123")),
+        ("https://www.douyin.com/foo/123/bar/", Some("video:dy:123")),
+        // tiktok prefix constraint
+        ("https://www.tiktok.com/video/123", None),
+        ("https://www.tiktok.com/foo/video/123", Some("video:tt:123")),
+        ("https://www.tiktok.com/@user/video/123", Some("video:tt:123")),
+        // BV / weibo / xhs \w without dash; weixin keeps dash
+        ("https://www.bilibili.com/video/BVabc-def", Some("video:bili:BVabc")),
+        ("https://weibo.com/123/abc-def", Some("wb:abc")),
+        ("https://www.xiaohongshu.com/explore/abc-def", Some("xhs:abc")),
+        ("https://mp.weixin.qq.com/s/abc-def", Some("wx:abc-def")),
+        // URL dot-segment normalization
+        ("https://example.com/a/../b", Some("web:example.com/b")),
+        ("https://example.com/a/./b/", Some("web:example.com/a/b")),
+        ("https://example.com/a/../../b", Some("web:example.com/b")),
+        // whitespace truncation (NBSP / FF)
+        ("https://a.com/x\u{00A0}y", Some("web:a.com/x")),
+        ("https://a.com/x\u{000C}y", Some("web:a.com/x")),
+        // instagram earliest match across domains
+        ("https://instagr.am/p/aaa?u=https://instagram.com/p/bbb", Some("ig:aaa")),
+        ("https://instagram.com/p/bbb?u=https://instagr.am/p/aaa", Some("ig:bbb")),
+        // case sensitivity in extraction regexes (no i flag)
+        ("https://Weibo.com/123/abc", None),
+        ("https://WEIBO.com/123/abc", None),
+        ("https://www.XIAOHONGSHU.com/explore/abc", None),
+        ("https://MP.WEIXIN.QQ.COM/s/abc", None),
+        ("https://www.bilibili.com/video/BVabc-def", Some("video:bili:BVabc")),
+        ("https://B23.tv/abc", None),
+        ("https://www.DOUYIN.com/user/abc", None),
+        // instagram post is /i
+        ("https://instagram.com/P/AbC", Some("ig:AbC")),
+    ];
+    for (url, expect) in cases {
+        let got = extract_narrative_material_id(&serde_json::json!({ "t": url }));
+        assert_eq!(got.as_deref(), *expect, "url={}", url);
+    }
+}

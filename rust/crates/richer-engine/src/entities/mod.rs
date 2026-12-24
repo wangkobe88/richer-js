@@ -17,6 +17,8 @@ pub use trade_signal::TradeSignal;
 
 use serde_json::{Map, Value};
 
+use crate::traits::iso_from_ms;
+
 /// JS truthiness for JSON values.
 pub fn js_truthy(v: &Value) -> bool {
     match v {
@@ -78,6 +80,49 @@ pub fn truthy_to_string_or_null(v: Option<&Value>) -> Value {
     match v {
         Some(x) if js_truthy(x) => Value::String(js_to_string(x)),
         _ => Value::Null,
+    }
+}
+
+/// JS `new Date(x).getTime()`: NaN denotes Invalid Date; `Value::Null` → 0.
+pub fn js_new_date_ms(v: &Value) -> f64 {
+    let ms = match v {
+        Value::Null => 0.0,
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN).trunc(),
+        Value::String(s) => match parse_iso_ms(s) {
+            Some(ms) => ms,
+            None => f64::NAN,
+        },
+        Value::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        _ => f64::NAN,
+    };
+    if ms.is_finite() && ms.abs() <= 8.64e15 {
+        ms
+    } else {
+        f64::NAN
+    }
+}
+
+/// JS `date.toISOString()` — throws RangeError for Invalid Date.
+pub fn iso_checked(ms: f64) -> Result<String, String> {
+    if !ms.is_finite() || ms.abs() > 8.64e15 {
+        Err("RangeError: Invalid time value".to_string())
+    } else {
+        Ok(iso_from_ms(ms))
+    }
+}
+
+/// `Date.prototype.toJSON()` — invalid Date serializes as `null`.
+pub fn date_json_value(ms: f64) -> Value {
+    if !ms.is_finite() || ms.abs() > 8.64e15 {
+        Value::Null
+    } else {
+        Value::String(iso_from_ms(ms))
     }
 }
 

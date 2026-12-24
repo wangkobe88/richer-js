@@ -21,6 +21,7 @@ pub mod r#abstract;
 pub mod config;
 pub mod entities;
 pub mod factor_adapter;
+pub mod js_format;
 pub mod latency;
 pub mod ledger;
 pub mod lock;

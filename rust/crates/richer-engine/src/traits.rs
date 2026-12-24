@@ -111,6 +111,11 @@ pub trait IdGenerator {
     fn portfolio_id(&self, next_n: u64, now_ms: TimeMs) -> String;
     fn trade_id(&self, now_ms: TimeMs) -> String;
     fn engine_id(&self, class: &str, now_ms: TimeMs) -> String;
+
+    /// Deterministic replacement for `snapshot_${Date.now()}_${random}`.
+    fn snapshot_id(&self, now_ms: TimeMs, seq: u64) -> String {
+        format!("{}_{}", self.engine_id("snapshot", now_ms), seq)
+    }
 }
 
 /// `Math.random().toString(36).substr(2, 9)` replacement for in-memory ids.
