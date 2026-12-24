@@ -7,6 +7,9 @@
 //! (v2.1, authoritative). Zero DB / zero network bindings: all I/O is injected
 //! via traits and temporary directories in tests.
 
+pub mod backtest_exec;
+pub mod backtest_runtime;
+pub mod backtest_io;
 pub mod config;
 pub mod coverage;
 pub mod data_sources;

@@ -80,6 +80,10 @@ pub struct BacktestConfig {
     pub platforms: Vec<String>,
     pub ws_section: String,
     pub ws_config: JsonValue,
+    /// Raw experiment-owned `fourmemeWs` section (Q-WS-CFG: gate services read
+    /// ONLY this, never base merge / flapWs).
+    pub ws_cfg_raw: JsonValue,
+    pub experiment_config: JsonValue,
     pub source_experiment_id: Option<String>,
     pub case_collection_id: Option<String>,
     pub allow_partial_case_sync: bool,
@@ -442,12 +446,18 @@ pub fn parse_backtest_config(
         .map(|s| s.to_string())
         .collect();
 
+    let ws_cfg_raw = match experiment_config.get("fourmemeWs") {
+        Some(v) if v.truthy() => v.clone(),
+        _ => JsonValue::Object(Vec::new()),
+    };
     Ok(BacktestConfig {
         experiment_id: None,
         platform,
         platforms,
         ws_section,
         ws_config,
+        ws_cfg_raw,
+        experiment_config: experiment_config.clone(),
         source_experiment_id,
         case_collection_id,
         allow_partial_case_sync: strict_true(bt.get("allowPartialCaseSync")),

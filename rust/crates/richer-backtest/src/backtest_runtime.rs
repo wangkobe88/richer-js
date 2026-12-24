@@ -1,0 +1,1850 @@
+//! M2-T5/T6/T7 production loop runtime: real buy path (T110, pointType, unified
+//! v2 gate layer via M3 services, signal rows/metadata, execution), real sell
+//! execution core (`_emitSellSignal`/`_forceSellAllRemaining`), and integration
+//! with `BacktestExecution` + `ReplaySink` (WriteBuffer seam).
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use richer_engine::factor_adapter::adapter_for_frame;
+use richer_engine::ledger::sell_card_sizing;
+use richer_engine::token_pool::PoolToken;
+use richer_strategy::condition_evaluator::KnownKeys;
+use richer_strategy::strategy::value::{JsVal, OrderedMap};
+use richer_strategy::strategy::{
+    classify_point_type, EvalOptions, Strategy, StrategyEngine,
+};
+use richer_strategy::FactorKeySet;
+use serde_json::{json, Map, Value};
+
+use crate::backtest_exec::{
+    build_signal_row, BacktestExecution, ExecutionConfig, PointTypeCardQuota,
+};
+use crate::backtest_io::{build_signal_status_update, decimal_from_f64};
+use crate::config::{BacktestConfig, ParsedStopLoss};
+use crate::determinism::{Clock, ClockSite, IdGenerator};
+use crate::init::BacktestStrategyBundle;
+use crate::js_json::{self, JsonValue};
+use crate::logging::LogLevel;
+use crate::prebuy::{
+    build_pre_buy_check_factor_values, default_pre_buy_check_metadata,
+    default_pre_buy_check_projection,
+};
+use crate::pure::{mem_pull_ticks_from_index, MemPullResult, StopLossKind, stop_loss_hit};
+use crate::replay::{
+    ForceSellOutcome, ForceSellRequest, HardExitKind, LoopRuntime, PremiseConfirmGate,
+    PremiseVerdict, ReplayCtx, ReplayState,
+};
+use crate::engine_load::ReplayTick;
+use crate::write_disabled::js_truthy_pub;
+use richer_engine::r#abstract::buy_path::evaluate_gate_layer_pure;
+use richer_engine::r#abstract::gate_orchestrator::{AnalysisGateServices, GateLayerContext};
+use richer_engine::r#abstract::lifecycle::{
+    build_factor_values_for_time_series, factor_results_to_jsval, jsval_to_json,
+    pool_token_to_jsval,
+};
+use richer_engine::r#abstract::signals::TradeOutcome;
+use richer_engine::r#abstract::hard_exit::{
+    first_block_exit_strategy, stop_loss_price_strategy, stop_loss_time_strategy,
+};
+use richer_fa::types::FactorMap;
+use richer_analysis::buy_point::service::{BuyPointCheckService, PullTicks, ServiceDeps as BpDeps};
+use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_engine::r#abstract::gate_orchestrator::FactorChecksPreBuyJudge;
+
+struct CtxClock<'a> {
+    clock: &'a dyn Clock,
+    site: ClockSite,
+}
+impl richer_engine::traits::Clock for CtxClock<'_> {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms(self.site).map(|v| v as f64).unwrap_or(0.0)
+    }
+}
+
+fn jsval_to_serde(v: &JsVal) -> Value {
+    jsval_to_json(v)
+}
+
+pub struct RuntimeInit {
+    pub experiment_id: String,
+    pub initial_balance: f64,
+    pub trade_amount: f64,
+    pub per_card_bnb: Option<f64>,
+    pub write_normal_signals: bool,
+    pub signal_gate_real: bool,
+    pub unified_gate_layer: bool,
+    pub pack_cheat_check: bool,
+    pub pack_act_front: bool,
+    pub pack_buy_point: bool,
+    pub pack_factor_check: bool,
+    pub pack_point_type: bool,
+    pub ws_cfg_raw: Value,
+    pub tpa_gate: Value,
+    pub tpa_load_active: bool,
+    pub factor_sell_filter: Option<Value>,
+    pub stop_loss: ParsedStopLoss,
+    pub sell_hard_exits_enabled: bool,
+    pub burst_cooldown: bool,
+    pub premise_enabled: bool,
+    pub cum_loss_lock_pct: Option<f64>,
+    pub strategy_engine: StrategyEngine,
+    pub buy_trigger_keys: Option<Vec<String>>,
+    pub trigger_cheap_keys: Option<Vec<String>>,
+    pub sg_excluded_ids: Option<Vec<String>>,
+    pub point_type_active_by_id: Option<OrderedMap>,
+    pub point_type_card_quota: Option<OrderedMap>,
+    pub sell_point_type_active_by_id: OrderedMap,
+    pub sell_point_type_policy_by_id: Option<OrderedMap>,
+    pub premise_by_type: Vec<(String, richer_strategy::strategy::NormalizedPremise)>,
+}
+
+impl RuntimeInit {
+    pub fn from_backtest(base: &BacktestConfig, bundle: &BacktestStrategyBundle) -> Result<Self, String> {
+        let cards_enabled = base.per_card_bnb.is_some();
+        let _ = cards_enabled;
+        let init_bal = base.initial_balance.js_to_number();
+        let initial_balance = if init_bal.is_finite() { init_bal } else { 100.0 };
+        let ws_cfg_raw = jsval_to_serde(&JsVal::from_json_value(&{
+            let s = base.ws_cfg_raw.stringify();
+            serde_json::from_str(&s).unwrap_or(Value::Object(Map::new()))
+        }));
+        Ok(Self {
+            experiment_id: base.experiment_id.clone().unwrap_or_default(),
+            initial_balance,
+            trade_amount: base.trade_amount,
+            per_card_bnb: base.per_card_bnb,
+            write_normal_signals: base.write_normal_signals,
+            signal_gate_real: base.signal_gate_real,
+            unified_gate_layer: bundle.unified_gate_layer,
+            pack_cheat_check: bundle.pack_cheat_check,
+            pack_act_front: bundle.pack_act_front,
+            pack_buy_point: bundle.pack_buy_point,
+            pack_factor_check: bundle.pack_factor_check,
+            pack_point_type: bundle.pack_point_type,
+            ws_cfg_raw,
+            tpa_gate: jsval_to_serde(&JsVal::from_json_value(&{
+                let s = base.tpa_gate.stringify();
+                serde_json::from_str(&s).unwrap_or(Value::Object(Map::new()))
+            })),
+            tpa_load_active: bundle.tpa_load_active,
+            factor_sell_filter: base.factor_sell_filter.as_ref().map(|v| {
+                serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+            }),
+            stop_loss: base.stop_loss.clone(),
+            sell_hard_exits_enabled: base.sell_hard_exits_enabled,
+            burst_cooldown: bundle.burst_cooldown.is_some(),
+            premise_enabled: bundle.premise_enabled,
+            cum_loss_lock_pct: bundle.cum_loss_lock_pct,
+            strategy_engine: clone_strategy_engine(&bundle.strategy_engine)?,
+            buy_trigger_keys: bundle.buy_trigger_keys.clone(),
+            trigger_cheap_keys: bundle.trigger_cheap_keys.clone(),
+            sg_excluded_ids: bundle.sg_excluded_ids.clone(),
+            point_type_active_by_id: bundle.point_type_active_by_id.clone(),
+            point_type_card_quota: bundle.point_type_card_quota.clone(),
+            sell_point_type_active_by_id: bundle.sell_point_type_active_by_id.clone(),
+            sell_point_type_policy_by_id: bundle.sell_point_type_policy_by_id.clone(),
+            premise_by_type: bundle.premise_by_type.clone(),
+        })
+    }
+}
+
+/// StrategyEngine has no Clone; rebuild an equivalent engine from fixture legs.
+fn clone_strategy_engine(src: &StrategyEngine) -> Result<StrategyEngine, String> {
+    let legs: Vec<JsVal> = src
+        .strategies()
+        .iter()
+        .map(|s| JsVal::from_json_value(&s.to_fixture_json()))
+        .collect();
+    let mut eng = StrategyEngine::new();
+    eng.load_strategies(&legs, None, None, None)
+        .map_err(|e| e.message().to_string())?;
+    Ok(eng)
+}
+
+// ───────────────────────────── memory pull ticks ─────────────────────────────
+
+struct MemPullTicks {
+    index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
+}
+
+impl PullTicks for MemPullTicks {
+    fn pull(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        let mut g = self
+            .index
+            .lock()
+            .map_err(|_| "tick index poisoned".to_string())?;
+        let token_v = JsonValue::String(token.to_string());
+        let res: MemPullResult =
+            mem_pull_ticks_from_index(Some(g.as_mut_slice()), Some(&token_v), anchor_ms)?;
+        let rows: Vec<JsVal> = res
+            .rows
+            .iter()
+            .map(js_json_to_jsval)
+            .collect();
+        Ok(JsVal::object_pairs([
+            ("rows", JsVal::array(rows)),
+            (
+                "anchorTickCount",
+                JsVal::Number(res.anchor_tick_count as f64),
+            ),
+            ("capped", JsVal::Bool(res.capped)),
+            ("partial", JsVal::Bool(false)),
+        ]))
+    }
+}
+
+impl richer_analysis::cheat_service::types::PullTicksSource for MemPullTicks {
+    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        PullTicks::pull(self, token, anchor_ms)
+    }
+}
+
+pub fn js_json_to_jsval(v: &JsonValue) -> JsVal {
+    match v {
+        JsonValue::Null => JsVal::Null,
+        JsonValue::Bool(b) => JsVal::Bool(*b),
+        JsonValue::Number(n) => JsVal::Number(*n),
+        JsonValue::String(s) => JsVal::String(s.clone()),
+        JsonValue::Array(items) => JsVal::array(items.iter().map(js_json_to_jsval).collect()),
+        JsonValue::Object(entries) => JsVal::object_from(
+            entries
+                .iter()
+                .map(|(k, v)| (k.clone(), js_json_to_jsval(v)))
+                .collect(),
+        ),
+        JsonValue::Raw(raw) => js_json::parse_json(raw)
+            .map(|x| js_json_to_jsval(&x))
+            .unwrap_or(JsVal::Undefined),
+    }
+}
+
+fn build_pull_index(ticks: &[ReplayTick]) -> Vec<(String, Vec<JsonValue>)> {
+    let mut out: Vec<(String, Vec<JsonValue>)> = Vec::new();
+    for t in ticks {
+        let mut v = t.to_json();
+        if let Some(vt) = t.vt {
+            if let Some(m) = v.as_object_mut() {
+                m.insert(
+                    "vt".into(),
+                    if vt.is_finite() {
+                        serde_json::Number::from_f64(vt)
+                            .map(Value::Number)
+                            .unwrap_or(Value::Null)
+                    } else {
+                        Value::Null
+                    },
+                );
+            }
+        }
+        if let Some(bt) = &t.block_time {
+            if let Some(m) = v.as_object_mut() {
+                m.insert("block_time".into(), Value::String(bt.clone()));
+            }
+        }
+        let jv = js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null);
+        let key = t.token_address.to_lowercase();
+        if let Some((_, rows)) = out.iter_mut().find(|(k, _)| *k == key) {
+            rows.push(jv);
+        } else {
+            out.push((key, vec![jv]));
+        }
+    }
+    out
+}
+
+// ───────────────────────────── runtime ─────────────────────────────
+
+pub struct BacktestRuntime {
+    pub init: RuntimeInit,
+    pub exec: BacktestExecution,
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn IdGenerator>,
+    pub cards_enabled: bool,
+    pub per_card_bnb: f64,
+    gate_services: Option<AnalysisGateServices>,
+    pull_index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
+    pull_ready: bool,
+    trigger_counts: HashMap<String, HashMap<String, u64>>,
+    trigger_last_at: HashMap<String, HashMap<String, f64>>,
+    pub buy_eval_count: u64,
+    pub buy_skipped_cheap: u64,
+    pub buy_signal_rows: u64,
+    pub gate_calls: u64,
+    pub gate_skips: u64,
+}
+
+impl BacktestRuntime {
+    pub fn new(
+        init: RuntimeInit,
+        clock: Arc<dyn Clock>,
+        ids: Arc<dyn IdGenerator>,
+    ) -> Result<Self, String> {
+        let cards_enabled = init.per_card_bnb.is_some();
+        let per_card_bnb = init.per_card_bnb.unwrap_or(0.0);
+        let exec = BacktestExecution::new(
+            ExecutionConfig {
+                experiment_id: init.experiment_id.clone(),
+                initial_balance: decimal_from_f64(init.initial_balance),
+                cards_enabled,
+                per_card_bnb,
+                trade_amount: init.trade_amount,
+            },
+            clock.clone(),
+            ids.clone(),
+        )?;
+        let pull_index = Arc::new(Mutex::new(Vec::new()));
+        let gate_services = if init.signal_gate_real
+            && init.unified_gate_layer
+            && (init.pack_cheat_check || init.pack_act_front || init.pack_buy_point)
+        {
+            Some(build_gate_services(&init, pull_index.clone())?)
+        } else {
+            None
+        };
+        Ok(Self {
+            init,
+            exec,
+            clock,
+            ids,
+            cards_enabled,
+            per_card_bnb,
+            gate_services,
+            pull_index,
+            pull_ready: false,
+            trigger_counts: HashMap::new(),
+            trigger_last_at: HashMap::new(),
+            buy_eval_count: 0,
+            buy_skipped_cheap: 0,
+            buy_signal_rows: 0,
+            gate_calls: 0,
+            gate_skips: 0,
+        })
+    }
+
+    pub fn has_gate_services(&self) -> bool {
+        self.gate_services.is_some()
+    }
+
+    fn ensure_pull_index(&mut self, ctx: &ReplayCtx) {
+        if self.pull_ready {
+            return;
+        }
+        let idx = build_pull_index(ctx.ticks);
+        if let Ok(mut g) = self.pull_index.lock() {
+            *g = idx;
+        }
+        self.pull_ready = true;
+    }
+
+    fn all_strategies_jsval(&self) -> Vec<JsVal> {
+        self.init
+            .strategy_engine
+            .strategies()
+            .iter()
+            .map(|s| JsVal::from_json_value(&s.to_fixture_json()))
+            .collect()
+    }
+
+    fn signal_gate_excluded_ids(&self, token_address: &str, now_ms: f64) -> Option<Vec<String>> {
+        let strategies = self.all_strategies_jsval();
+        let counts = self.trigger_counts.get(token_address)?;
+        if counts.is_empty() {
+            return None;
+        }
+        let last_at = self.trigger_last_at.get(token_address);
+        let mut out = Vec::new();
+        for s in &strategies {
+            let sg = s.prop("signalGate");
+            if !sg.is_plain_object() {
+                continue;
+            }
+            let id = match s.prop("id") {
+                JsVal::String(id) => id,
+                _ => continue,
+            };
+            let max_triggers = match sg.prop("maxTriggers") {
+                JsVal::Null | JsVal::Undefined => 1.0,
+                JsVal::Number(n) => n,
+                _ => 1.0,
+            };
+            let count = counts.get(&id).copied().unwrap_or(0) as f64;
+            if count >= max_triggers {
+                out.push(id);
+                continue;
+            }
+            let cd_sec = sg.prop("triggerCooldownSec").js_to_number();
+            if cd_sec.is_finite() && cd_sec > 0.0 && now_ms.is_finite() {
+                if let Some(last) = last_at.and_then(|m| m.get(&id)) {
+                    if now_ms - *last < cd_sec * 1000.0 {
+                        out.push(id);
+                    }
+                }
+            }
+        }
+        if out.is_empty() {
+            None
+        } else {
+            Some(out)
+        }
+    }
+
+    fn trigger_count(&self, token: &str, leg_id: &str) -> u64 {
+        self.trigger_counts
+            .get(token)
+            .and_then(|m| m.get(leg_id))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    fn record_trigger(&mut self, token: &str, leg_id: &str, now_ms: f64) {
+        let c = self
+            .trigger_counts
+            .entry(token.to_string())
+            .or_default()
+            .entry(leg_id.to_string())
+            .or_insert(0);
+        *c += 1;
+        self.trigger_last_at
+            .entry(token.to_string())
+            .or_default()
+            .insert(leg_id.to_string(), now_ms);
+    }
+
+    fn point_type_card_quota(&self, pt_type: Option<&str>) -> PointTypeCardQuota {
+        let Some(t) = pt_type else {
+            return PointTypeCardQuota::default();
+        };
+        let ratio = self
+            .init
+            .point_type_card_quota
+            .as_ref()
+            .and_then(|m| m.get(t))
+            .map(|v| v.js_to_number())
+            .filter(|n| n.is_finite() && *n > 0.0 && *n <= 1.0);
+        match ratio {
+            Some(r) => PointTypeCardQuota {
+                quota_type: Some(t.to_string()),
+                ratio: r,
+                configured: true,
+            },
+            None => PointTypeCardQuota::default(),
+        }
+    }
+
+    fn sync_state_from_exec(&self, state: &mut ReplayState) {
+        state.cash = self.exec.current_balance().to_number();
+        let positions = self.exec.positions();
+        let mut new_holdings = indexmap::IndexMap::new();
+        for (addr, amount, avg_price) in positions {
+            let token = state.get_pool_token(&addr, Some("bsc")).cloned();
+            let symbol = token
+                .as_ref()
+                .and_then(|t| t.symbol.clone())
+                .unwrap_or_default();
+            let buy_time = token.as_ref().and_then(|t| t.buy_time);
+            new_holdings.insert(
+                addr.clone(),
+                crate::replay::Holding {
+                    token_address: addr,
+                    token_symbol: symbol,
+                    amount: amount.to_number(),
+                    entry_price: avg_price.to_number(),
+                    buy_time,
+                },
+            );
+        }
+        state.holdings = new_holdings;
+    }
+
+    /// `_evaluateBuyPath` implementation (non-resume path + core resume).
+    fn evaluate_buy_path(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        tick: Option<&Value>,
+        now_ts: f64,
+        trigger_only: bool,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) {
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return;
+        };
+        if state.buying_tokens.contains(token_address) {
+            return;
+        }
+        if state.token_blacklist.contains(token_address)
+            || state.token_locks.contains(token_address)
+        {
+            return;
+        }
+        if let Some(lock) = self.init.cum_loss_lock_pct {
+            let total = state.cum_loss_totals.get(token_address).copied().unwrap_or(0.0);
+            if total <= lock {
+                return;
+            }
+        }
+        state.buying_tokens.insert(token_address.to_string());
+        let _ = self.do_evaluate_buy_path(token_address, &token, factors, tick, now_ts, trigger_only, ctx, state);
+        state.buying_tokens.shift_remove(token_address);
+        ctx.fa.clear_buy_fire(token_address);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn do_evaluate_buy_path(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick: Option<&Value>,
+        now_ts: f64,
+        trigger_only: bool,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> Result<(), String> {
+        // 1. init strategy executions when empty
+        if state
+            .get_pool_token(token_address, Some("bsc"))
+            .map(|t| t.strategy_executions.is_empty())
+            .unwrap_or(false)
+        {
+            let ids: Vec<String> = self
+                .init
+                .strategy_engine
+                .strategies()
+                .iter()
+                .map(|s| s.id.js_to_string())
+                .collect();
+            let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
+            state
+                .token_pool
+                .init_strategy_executions(token_address, Some("bsc"), &ids);
+            let _ = clk;
+        }
+        // 2. exclude ids
+        let mut excl: Vec<String> = Vec::new();
+        if self.init.signal_gate_real {
+            if let Some(ids) = self.signal_gate_excluded_ids(token_address, now_ts) {
+                excl.extend(ids);
+            }
+        } else if let Some(ids) = &self.init.sg_excluded_ids {
+            excl.extend(ids.iter().cloned());
+        }
+        let opts = if excl.is_empty() {
+            None
+        } else {
+            Some(EvalOptions::with_exclude_ids(excl.clone()))
+        };
+
+        // 3. strategy eval (fresh adapter frame)
+        let factor_results = adapter_for_frame(factors);
+        let strategy: Strategy = {
+            let token_js = pool_token_to_jsval(token);
+            match self.init.strategy_engine.evaluate(
+                &factor_results,
+                now_ts,
+                Some(&token_js),
+                Some("buy"),
+                opts.as_ref(),
+            ) {
+                Ok(Some(s)) => s.clone(),
+                Ok(None) => return Ok(()),
+                Err(e) => {
+                    ctx.logger.log(
+                        LogLevel::Error,
+                        Some(&self.init.experiment_id),
+                        "BuyEval",
+                        &format!("买入策略评估失败: {}", e.message()),
+                    );
+                    return Ok(());
+                }
+            }
+        };
+
+        // 4. triggerOnly full rebuild
+        let mut factor_results_current = factor_results;
+        let mut factors_current_owned: Option<FactorMap> = None;
+        if trigger_only {
+            if let Some(full) = ctx.fa.build_factor_map(token_address, now_ts) {
+                factor_results_current = adapter_for_frame(&full);
+                factors_current_owned = Some(full);
+            }
+        }
+        let factors_ref: &FactorMap = factors_current_owned.as_ref().unwrap_or(factors);
+
+        // 6. log
+        let price = factor_field_number(factors_ref, "currentPrice").unwrap_or(0.0);
+        let strat_name = strategy.name.js_to_string();
+        ctx.logger.log(
+            LogLevel::Info,
+            Some(&self.init.experiment_id),
+            "BuyEval",
+            &format!("触发买入策略(回放): {} | price={:.4e}", strat_name, price),
+        );
+
+        // 8. T110 throttle
+        let trade_count = factor_field_number(factors_ref, "tradeCount");
+        let admission = ctx.buy_signal_throttle.admit(token_address, now_ts, trade_count);
+        if !admission.ok {
+            return Ok(());
+        }
+
+        // 9. price
+        let latest_price = price;
+        if !(latest_price > 0.0) {
+            return Ok(());
+        }
+        // 10. mark buy fire
+        let fire_price_bnb = factor_field_number(factors_ref, "currentPriceBnb").unwrap_or(0.0);
+        ctx.fa.mark_buy_fire(token_address, fire_price_bnb);
+
+        // 11. pointType pre-classification
+        let sg_leg_real = strategy.signal_gate.is_some() && self.init.signal_gate_real;
+        let pt_info = if sg_leg_real && self.init.pack_point_type {
+            classify_point_type(&factor_results_current, self.init.point_type_active_by_id.as_ref())
+        } else {
+            None
+        };
+        let skip_normal_signal_write = pt_info
+            .as_ref()
+            .map(|p| p.type_id == "normal")
+            .unwrap_or(false)
+            && !self.init.write_normal_signals;
+
+        // 12. signal construction / insert
+        let factors_val = factor_results_to_jsval(&factor_results_current);
+        let trend_factors = build_factor_values_for_time_series(&factors_val);
+        let mut metadata = Map::new();
+        metadata.insert("price".into(), Value::from(latest_price));
+        metadata.insert(
+            "strategyId".into(),
+            jsval_to_serde(&strategy.id),
+        );
+        metadata.insert(
+            "strategyName".into(),
+            Value::String(strat_name.clone()),
+        );
+        let mut signal_gate_obj: Option<Value> = None;
+        if let Some(sg) = &strategy.signal_gate {
+            if self.init.signal_gate_real {
+                let trigger_no = self.trigger_count(token_address, &strategy.id.js_to_string()) + 1;
+                let sg_val = json!({
+                    "legId": strategy.id.js_to_string(),
+                    "triggerNo": trigger_no,
+                    "maxTriggers": sg.max_triggers,
+                    "cheatRecheck": sg.cheat_recheck,
+                    "recheckCondition": sg.recheck_condition,
+                    "bpPassLevels": sg.bp_pass_levels,
+                });
+                metadata.insert("signalGate".into(), sg_val.clone());
+                signal_gate_obj = Some(sg_val);
+            }
+        }
+        metadata.insert("trendFactors".into(), trend_factors.clone());
+
+        let mut signal_id: Option<String> = None;
+        if skip_normal_signal_write {
+            state.metrics.total_signals += 1;
+        } else {
+            let signal_type = "BUY";
+            let row = build_signal_row(
+                &*self.ids,
+                &self.init.experiment_id,
+                token_address,
+                token
+                    .symbol
+                    .as_deref()
+                    .unwrap_or_default(),
+                signal_type,
+                "buy",
+                80.0,
+                &strat_name,
+                Value::Object(metadata.clone()),
+                now_ts,
+            )?;
+            let id = row
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            signal_id = Some(id.clone());
+            ctx.sink.add_signal_insert(row);
+            state.metrics.total_signals += 1;
+            self.buy_signal_rows += 1;
+        }
+
+        // 13. gate section
+        let mut t189_sbw_burst = false;
+        if let Some(_sg) = &strategy.signal_gate {
+            if self.init.signal_gate_real {
+                // pointType stamp
+                if let Some(pt) = &pt_info {
+                    if let Some(sid) = &signal_id {
+                        ctx.sink.add_signal_update(
+                            Value::String(sid.clone()),
+                            json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
+                        );
+                    }
+                }
+                if pt_info.as_ref().map(|p| p.type_id == "normal").unwrap_or(false) {
+                    self.record_trigger(token_address, &strategy.id.js_to_string(), now_ts);
+                    if let Some(sid) = &signal_id {
+                        ctx.sink.add_signal_update(
+                            Value::String(sid.clone()),
+                            build_signal_status_update(
+                                "blocked",
+                                Some(&json!({"reason": "未归入任何点位类型（丢弃不交易）"})),
+                            ),
+                        );
+                    }
+                    ctx.logger.log(
+                        LogLevel::Info,
+                        Some(&self.init.experiment_id),
+                        "SignalGate",
+                        &format!("🚫 点位类型未捕捉，丢弃不交易 | {}", token.symbol.clone().unwrap_or_default()),
+                    );
+                    return Ok(());
+                }
+                self.record_trigger(token_address, &strategy.id.js_to_string(), now_ts);
+                if self.gate_services.is_some() {
+                    self.ensure_pull_index(ctx);
+                }
+                let strategy_js = JsVal::from_json_value(&Value::Object({
+                    let mut m = Map::new();
+                    m.insert(
+                        "id".into(),
+                        jsval_to_serde(&strategy.id),
+                    );
+                    m.insert("name".into(), Value::String(strat_name.clone()));
+                    m.insert("action".into(), Value::String("buy".into()));
+                    if let Some(sg_o) = &signal_gate_obj {
+                        m.insert("signalGate".into(), sg_o.clone());
+                    }
+                    m
+                }));
+                let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
+                let fa_state = ctx
+                    .fa
+                    .fa_state_jsval(token_address)
+                    .unwrap_or(JsVal::Null);
+                let policy = pt_info
+                    .as_ref()
+                    .map(|p| p.policy.clone())
+                    .unwrap_or(JsVal::Null);
+                let gl_ctx = GateLayerContext {
+                    anchor_ms: Some(now_ts),
+                    fire_price_bnb: Some(fire_price_bnb),
+                    strategy_name: Some(strat_name.clone()),
+                    signal_created_at: Some(now_ts),
+                    point_type_policy: policy,
+                    fire_factors: factors_val.clone(),
+                    point_type_info: pt_info
+                        .as_ref()
+                        .map(|p| p.to_js_val())
+                        .unwrap_or(JsVal::Null),
+                };
+                let outcome_res = match self.gate_services.as_mut() {
+                    Some(svc) => {
+                        self.gate_calls += 1;
+                        evaluate_gate_layer_pure(
+                            svc,
+                            token_address,
+                            &token_js,
+                            &fa_state,
+                            signal_id.as_deref(),
+                            &strategy_js,
+                            &gl_ctx,
+                            &self.init.experiment_id,
+                            self.init.pack_act_front,
+                            false,
+                        )
+                    }
+                    None => Err("门层服务未构造".to_string()),
+                };
+                let outcome = match outcome_res {
+                    Ok(o) => o,
+                    Err(e) => {
+                        ctx.logger.log(
+                            LogLevel::Warn,
+                            Some(&self.init.experiment_id),
+                            "GateLayer",
+                            &format!("因子门异常: {}", e),
+                        );
+                        // fail-open on evaluation exception (spec gate layer catch)
+                        if let Some(sid) = &signal_id {
+                            ctx.sink.add_signal_update(
+                                Value::String(sid.clone()),
+                                build_signal_status_update(
+                                    "failed",
+                                    Some(&json!({"reason": format!("因子门异常: {}", e)})),
+                                ),
+                            );
+                        }
+                        return Ok(());
+                    }
+                };
+                // effects: metadata → status failed → FA projection
+                if let (Some(sid), Some(meta)) = (&signal_id, outcome.meta_update.as_ref()) {
+                    ctx.sink.add_signal_update(
+                        Value::String(sid.clone()),
+                        json!({"metadata": jsval_to_serde(meta)}),
+                    );
+                }
+                if let (Some(sid), Some(su)) = (&signal_id, outcome.status_update.as_ref()) {
+                    let su_json = jsval_to_serde(su);
+                    ctx.sink.add_signal_update(
+                        Value::String(sid.clone()),
+                        build_signal_status_update("failed", Some(&su_json)),
+                    );
+                }
+                if let Some(proj) = outcome.fa_projection.as_ref() {
+                    if !ctx
+                        .fa
+                        .set_factor_pre_buy_factors(token_address, &jsval_to_serde(proj))
+                    {
+                        ctx.logger.log(
+                            LogLevel::Warn,
+                            Some(&self.init.experiment_id),
+                            "GateLayer",
+                            &format!("FA setFactorPreBuyFactors 失败 | {}", token.symbol.clone().unwrap_or_default()),
+                        );
+                    }
+                }
+                t189_sbw_burst = outcome.t189_sbw_burst;
+                if !outcome.pass {
+                    return Ok(());
+                }
+            }
+        }
+
+        // 16. pass metadata default projection
+        let prebuy_proj = default_pre_buy_check_projection();
+        let prebuy_meta = default_pre_buy_check_metadata();
+        let prebuy_factors_js = build_pre_buy_check_factor_values(Some(
+            &js_json::parse_json(&prebuy_proj.to_json().stringify()).unwrap_or(JsonValue::Null),
+        ));
+        let prebuy_factors_val =
+            serde_json::from_str(&prebuy_factors_js.stringify()).unwrap_or(Value::Object(Map::new()));
+        let token_create_time = token.created_at * 1000.0;
+        if let Some(sid) = &signal_id {
+            let md = json!({
+                "tokenCreateTime": token_create_time,
+                "trendFactors": trend_factors,
+                "narrativeCall": Value::Null,
+                "narrativeLeaderCheck": Value::Null,
+                "gmgnCheck": Value::Null,
+                "preBuyCheckFactors": prebuy_factors_val,
+                "preBuyCheckResult": json!({"canBuy": prebuy_meta.can_buy, "reason": prebuy_meta.reason}),
+            });
+            ctx.sink.add_signal_update(
+                Value::String(sid.clone()),
+                json!({"metadata": md}),
+            );
+        }
+
+        // 17. execute buy
+        let timestamp_str = crate::time_iso::to_iso_string(now_ts).unwrap_or_default();
+        let mut trade_meta = Map::new();
+        trade_meta.insert(
+            "signalId".into(),
+            signal_id
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        trade_meta.insert("loopCount".into(), json!(ctx.loop_count));
+        trade_meta.insert("timestamp".into(), Value::String(timestamp_str));
+        trade_meta.insert("factors".into(), json!({"trendFactors": trend_factors}));
+        let quota = self.point_type_card_quota(
+            pt_info.as_ref().map(|p| p.type_id.as_str()),
+        );
+        let signal_cards = strategy.to_fixture_json().get("cards").cloned();
+        let result = self.exec.execute_buy(
+            token_address,
+            token.symbol.as_deref().unwrap_or_default(),
+            latest_price,
+            signal_id.as_deref(),
+            signal_cards.as_ref(),
+            &quota,
+            Value::Object(trade_meta),
+            Some(now_ts),
+            ctx.sink,
+        );
+        state.metrics.total_trades += 1;
+        if result.success {
+            state.metrics.successful_trades += 1;
+            // 18. success side effects
+            state.mark_token_bought(
+                token_address,
+                Some("bsc"),
+                Some(latest_price),
+                Some(now_ts),
+            );
+            sync_token_cards(state, token_address, self.exec.cards.get(token_address), self.cards_enabled);
+            self.sync_state_from_exec(state);
+            let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
+            state
+                .token_pool
+                .record_strategy_execution(
+                    token_address,
+                    Some("bsc"),
+                    &strategy.id.js_to_string(),
+                    Some(now_ts),
+                    &clk,
+                );
+            ctx.sink
+                .add_token_status_update_direct(token_address, "bought");
+            let fa_state = ctx.fa.get_state(token_address);
+            let buy_price_bnb = fa_state
+                .as_ref()
+                .map(|s| s.current_price_bnb)
+                .unwrap_or(0.0);
+            ctx.fa
+                .set_buy_state_default(token_address, buy_price_bnb, latest_price, now_ts, now_ts, now_ts);
+            let pt_type = pt_info.as_ref().map(|p| p.type_id.clone());
+            ctx.fa
+                .mark_bought_by_point_type(token_address, pt_type.as_deref());
+            ctx.fa.mark_entry_activity(token_address, now_ts);
+            ctx.fa.mark_entry_weak_zhuang(
+                token_address,
+                pt_type.as_deref() == Some("suspected_weak_zhuang"),
+            );
+            if strategy.buy_phase.as_str() == Some("repeat") {
+                ctx.fa.mark_rebought(token_address);
+            }
+            if self.init.burst_cooldown {
+                if t189_sbw_burst {
+                    ctx.fa.arm_burst_cooldown(token_address, now_ts, &[]);
+                } else {
+                    ctx.logger.log(
+                        LogLevel::Info,
+                        Some(&self.init.experiment_id),
+                        "BurstCooldown",
+                        &format!(
+                            "⏭️ sbw 未确认 burst → 不 arm 承接冷盘 | {}",
+                            token.symbol.clone().unwrap_or_default()
+                        ),
+                    );
+                }
+                if let Some(sid) = &signal_id {
+                    ctx.sink.add_signal_update(
+                        Value::String(sid.clone()),
+                        json!({"metadata": {"burstCooldownArm": {"armed": t189_sbw_burst}}}),
+                    );
+                }
+            }
+            if let Some(sid) = &signal_id {
+                ctx.sink.add_signal_update(
+                    Value::String(sid.clone()),
+                    build_signal_status_update("executed", None),
+                );
+            }
+            state.metrics.executed_signals += 1;
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "BacktestEngine",
+                &format!(
+                    "✅ 买入成功(回放) | {} price={} amount={}",
+                    token.symbol.clone().unwrap_or_default(),
+                    latest_price,
+                    result.amount_in_bnb.unwrap_or(0.0)
+                ),
+            );
+        } else {
+            state.metrics.failed_trades += 1;
+            let trade_result_json = result.to_signal_trade_result();
+            if let Some(sid) = &signal_id {
+                ctx.sink.add_signal_update(
+                    Value::String(sid.clone()),
+                    build_signal_status_update("failed", Some(&trade_result_json)),
+                );
+            }
+            ctx.logger.log(
+                LogLevel::Error,
+                Some(&self.init.experiment_id),
+                "BacktestEngine",
+                &format!(
+                    "买入失败(回放) | {} reason={}",
+                    token.symbol.clone().unwrap_or_default(),
+                    result.reason.clone().unwrap_or_default()
+                ),
+            );
+        }
+        let _ = tick;
+        Ok(())
+    }
+
+    // ── sell signal / execution core (T6 base + T7 rows) ──
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_sell_signal_inner(
+        &mut self,
+        token: &PoolToken,
+        strategy_val: &Value,
+        strategy: Option<&Strategy>,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        sell_gate_layers: Option<(&Value, &Value)>,
+        debounce_trace: Option<Value>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        let addr = token.token.clone();
+        if state.selling_tokens.contains(&addr) {
+            return TradeOutcome::fail("卖出执行中");
+        }
+        state.selling_tokens.insert(addr.clone());
+        let res = self.emit_sell_signal_body(
+            token,
+            strategy_val,
+            strategy,
+            factors,
+            now_ts,
+            tick,
+            sell_gate_layers,
+            debounce_trace,
+            ctx,
+            state,
+        );
+        state.selling_tokens.shift_remove(&addr);
+        res
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_sell_signal_body(
+        &mut self,
+        token: &PoolToken,
+        strategy_val: &Value,
+        strategy: Option<&Strategy>,
+        factors: &FactorMap,
+        now_ts: f64,
+        _tick: Option<&ReplayTick>,
+        sell_gate_layers: Option<(&Value, &Value)>,
+        debounce_trace: Option<Value>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        let addr = token.token.clone();
+        let strat_name = strategy_val
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let strat_id = strategy_val.get("id").cloned().unwrap_or(Value::Null);
+        let latest_price = factor_field_number(factors, "currentPrice").unwrap_or(0.0);
+        if !(latest_price > 0.0) {
+            return TradeOutcome::fail("无有效价格");
+        }
+        ctx.logger.log(
+            LogLevel::Info,
+            Some(&self.init.experiment_id),
+            "SellEval",
+            &format!("触发卖出策略(回放): {}", strat_name),
+        );
+        let buy_price = token.buy_price;
+        let profit_percent = match (buy_price, latest_price) {
+            (Some(bp), p) if bp != 0.0 && js_truthy_f64(p) => Some((p - bp) / bp * 100.0),
+            _ => None,
+        };
+        let hold_duration = token.buy_time.map(|bt| (now_ts - bt) / 1000.0);
+        let cards_val = strategy_val.get("cards").cloned();
+        let token_cards = state.token_cards.get(&addr).copied().unwrap_or(0.0);
+        let (sell_pct, card_trade) =
+            sell_card_sizing(self.cards_enabled, cards_val.as_ref(), token_cards);
+
+        let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
+        let trend_factors = build_factor_values_for_time_series(&factors_val);
+        let mut metadata = Map::new();
+        metadata.insert("price".into(), Value::from(latest_price));
+        metadata.insert("strategyId".into(), strat_id.clone());
+        metadata.insert("strategyName".into(), Value::String(strat_name.clone()));
+        metadata.insert(
+            "buyPrice".into(),
+            buy_price.map(Value::from).unwrap_or(Value::Null),
+        );
+        metadata.insert(
+            "profitPercent".into(),
+            profit_percent.map(Value::from).unwrap_or(Value::Null),
+        );
+        metadata.insert(
+            "holdDuration".into(),
+            hold_duration.map(Value::from).unwrap_or(Value::Null),
+        );
+        metadata.insert("trendFactors".into(), trend_factors);
+        if let Some((pt, gl)) = sell_gate_layers {
+            metadata.insert("sellPointType".into(), pt.clone());
+            metadata.insert("sellGateLayer".into(), gl.clone());
+        }
+        if let Some(trace) = &debounce_trace {
+            metadata.insert("sellDebounce".into(), trace.clone());
+        }
+        let row = match build_signal_row(
+            &*self.ids,
+            &self.init.experiment_id,
+            &addr,
+            token.symbol.as_deref().unwrap_or_default(),
+            "SELL",
+            "sell",
+            80.0,
+            &strat_name,
+            Value::Object(metadata),
+            now_ts,
+        ) {
+            Ok(r) => r,
+            Err(e) => {
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!("信号保存失败 | {} {}", token.symbol.clone().unwrap_or_default(), e),
+                );
+                return TradeOutcome::fail(format!("信号保存失败: {}", e));
+            }
+        };
+        let signal_id = row
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        ctx.sink.add_signal_insert(row);
+        state.metrics.total_signals += 1;
+
+        let timestamp_str = crate::time_iso::to_iso_string(now_ts).unwrap_or_default();
+        let mut tmeta = Map::new();
+        tmeta.insert("signalId".into(), Value::String(signal_id.clone()));
+        tmeta.insert("loopCount".into(), json!(ctx.loop_count));
+        tmeta.insert("timestamp".into(), Value::String(timestamp_str));
+        tmeta.insert(
+            "buyPrice".into(),
+            buy_price.map(Value::from).unwrap_or(Value::Null),
+        );
+        tmeta.insert(
+            "profitPercent".into(),
+            profit_percent.map(Value::from).unwrap_or(Value::Null),
+        );
+        tmeta.insert(
+            "holdDuration".into(),
+            hold_duration.map(Value::from).unwrap_or(Value::Null),
+        );
+        tmeta.insert("sellPercentage".into(), Value::from(sell_pct));
+        if let Some(ct) = card_trade.as_ref() {
+            tmeta.insert("cardTrade".into(), ct.to_json());
+        }
+        let result = self.exec.execute_sell(
+            &addr,
+            token.symbol.as_deref().unwrap_or_default(),
+            latest_price,
+            sell_pct,
+            Some(&signal_id),
+            card_trade,
+            Value::Object(tmeta),
+            Some(now_ts),
+            ctx.sink,
+        );
+        state.metrics.total_trades += 1;
+        if result.success {
+            state.metrics.successful_trades += 1;
+            // success side effects
+            let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
+            state.token_pool.record_strategy_execution(
+                &addr,
+                Some("bsc"),
+                &strategy_val
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(""),
+                Some(now_ts),
+                &clk,
+            );
+            ctx.sell_confirm_debouncer.clear(&addr);
+            let exit_kind = strategy
+                .map(|s| {
+                    richer_engine::r#abstract::hard_exit::classify_exit_kind(&JsVal::from_json_value(
+                        &s.to_fixture_json(),
+                    ))
+                })
+                .unwrap_or("unknown");
+            ctx.fa.mark_last_exit_kind(&addr, exit_kind, Some(now_ts));
+            // cumulative loss lock
+            if let Some(lock) = self.init.cum_loss_lock_pct {
+                let cur = state.cum_loss_totals.get(&addr).copied().unwrap_or(0.0);
+                let pct = profit_percent.unwrap_or(f64::NAN);
+                let new_total = if pct.is_finite() {
+                    cur + pct * sell_pct
+                } else {
+                    cur
+                };
+                state.cum_loss_totals.insert(addr.clone(), new_total);
+                if new_total <= lock {
+                    ctx.logger.log(
+                        LogLevel::Info,
+                        Some(&self.init.experiment_id),
+                        "cumLossLock",
+                        &format!("累计亏损达到锁定线，禁止买入 | {}", addr),
+                    );
+                }
+            }
+            if strategy.map(|s| s.lock_token_after_sell).unwrap_or(false) {
+                state.token_locks.insert(addr.clone());
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "stopLossLock",
+                    &format!("卖出后锁定代币禁止买入 | {}", addr),
+                );
+            }
+            sync_token_cards(
+                state,
+                &addr,
+                self.exec.cards.get(&addr),
+                self.cards_enabled,
+            );
+            self.sync_state_from_exec(state);
+            if result.fully_closed {
+                let chain = Some(token.chain.as_str());
+                if let Some(bt) = token.buy_time {
+                    let (ret, pnl) = result.close_return.unwrap_or((0.0, 0.0));
+                    state.token_pool.add_completed_pair(
+                        &addr,
+                        chain,
+                        richer_engine::token_pool::CompletedPair {
+                            buy_time: Some(bt),
+                            sell_time: Some(now_ts),
+                            return_rate: Some(ret),
+                            pnl: Some(pnl),
+                        },
+                    );
+                    ctx.logger.log(
+                        LogLevel::Info,
+                        Some(&self.init.experiment_id),
+                        "BacktestEngine",
+                        &format!(
+                            "已完成交易对(回放，全清归并) | {} returnRate={}%",
+                            token.symbol.clone().unwrap_or_default(),
+                            ret
+                        ),
+                    );
+                }
+                let clk2 = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolSoldAt };
+                state.token_pool.mark_as_sold(&addr, chain, &clk2);
+                state.holdings.shift_remove(&addr);
+                ctx.sink.add_token_status_update_direct(&addr, "sold");
+                ctx.fa.clear_buy_state(&addr, "default");
+            } else {
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!(
+                        "部分卖出(回放) {}% | {} 腿所得={} 余仓={}{}",
+                        sell_pct * 100.0,
+                        token.symbol.clone().unwrap_or_default(),
+                        result.proceeds_usd,
+                        self.exec.holding_amount(&addr).to_number(),
+                        card_trade
+                            .map(|c| format!(" [余卡={}]", c.after))
+                            .unwrap_or_default()
+                    ),
+                );
+            }
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                build_signal_status_update("executed", None),
+            );
+            state.metrics.executed_signals += 1;
+            TradeOutcome::ok()
+        } else {
+            state.metrics.failed_trades += 1;
+            let tr_json = result.to_signal_trade_result();
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                build_signal_status_update("failed", Some(&tr_json)),
+            );
+            TradeOutcome::fail(result.reason.clone().unwrap_or_else(|| "卖出执行失败".to_string()))
+        }
+    }
+}
+
+fn sync_token_cards(state: &mut ReplayState, addr: &str, cards: f64, enabled: bool) {
+    if !enabled {
+        return;
+    }
+    if cards > 0.0 {
+        state.token_cards.insert(addr.to_string(), cards);
+    } else {
+        state.token_cards.remove(addr);
+    }
+}
+
+fn js_truthy_f64(x: f64) -> bool {
+    x.is_finite() && x != 0.0
+}
+
+fn factor_field_number(map: &FactorMap, key: &str) -> Option<f64> {
+    match map.get(key) {
+        Some(richer_fa::types::FactorValue::Number(n)) => Some(*n),
+        _ => None,
+    }
+}
+
+fn gate_token_jsval(
+    token: &PoolToken,
+    meta: &crate::data_sources::TokenMetaMap,
+    token_address: &str,
+) -> JsVal {
+    let base = pool_token_to_jsval(token);
+    let Some(m) = meta.get(token_address) else {
+        return base;
+    };
+    let mut entries: Vec<(String, JsVal)> = match &base {
+        JsVal::Object(e) => (**e).clone(),
+        _ => Vec::new(),
+    };
+    if matches!(base.prop("symbol"), JsVal::Null | JsVal::Undefined) {
+        if let Some(s) = m.get("symbol").filter(|v| js_truthy_pub(&serde_value(v))) {
+            set_js_prop(&mut entries, "symbol", JsVal::String(v_to_string(s)));
+        }
+    }
+    if matches!(base.prop("name"), JsVal::Null | JsVal::Undefined) {
+        if let Some(n) = m.get("name").filter(|v| js_truthy_pub(&serde_value(v))) {
+            set_js_prop(&mut entries, "name", JsVal::String(v_to_string(n)));
+        }
+    }
+    let platform_missing = match base.prop("platform") {
+        JsVal::Null | JsVal::Undefined => true,
+        JsVal::String(s) => s.is_empty(),
+        _ => false,
+    };
+    if platform_missing {
+        if let Some(p) = m.get("platform").filter(|v| js_truthy_pub(&serde_value(v))) {
+            set_js_prop(&mut entries, "platform", JsVal::String(v_to_string(p)));
+        }
+    }
+    if matches!(base.prop("creatorAddress"), JsVal::Null | JsVal::Undefined) {
+        if let Some(c) = m.get("creator").filter(|v| js_truthy_pub(&serde_value(v))) {
+            set_js_prop(&mut entries, "creatorAddress", JsVal::String(v_to_string(c)));
+        }
+    }
+    JsVal::object_from(entries)
+}
+
+fn serde_value(v: &JsonValue) -> Value {
+    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+}
+
+fn v_to_string(v: &JsonValue) -> String {
+    v.js_to_string()
+}
+
+fn set_js_prop(entries: &mut Vec<(String, JsVal)>, key: &str, val: JsVal) {
+    if let Some(slot) = entries.iter_mut().find(|(k, _)| k == key) {
+        slot.1 = val;
+    } else {
+        entries.push((key.to_string(), val));
+    }
+}
+
+// ───────────────────────────── gate services construction ─────────────────────────────
+
+fn build_gate_services(
+    init: &RuntimeInit,
+    pull_index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
+) -> Result<AnalysisGateServices, String> {
+    let ws = &init.ws_cfg_raw;
+    // cheatCheck config: {...ws.cheatCheck, persist:false, settleDelayMs:0, enabled: packMod}
+    let mut cheat_cfg = ws
+        .get("cheatCheck")
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default();
+    cheat_cfg.insert("persist".into(), Value::Bool(false));
+    cheat_cfg.insert("settleDelayMs".into(), json!(0));
+    cheat_cfg.insert("enabled".into(), Value::Bool(init.pack_cheat_check));
+    let cheat_cfg_js = JsVal::from_json_value(&Value::Object(cheat_cfg));
+    let cheat = CheatCheckService::new(
+        &cheat_cfg_js,
+        CheatDeps {
+            factor_mode: init.pack_cheat_check,
+            factor_judge: None,
+            pull_ticks: Some(Box::new(MemPullTicks {
+                index: pull_index.clone(),
+            })),
+            ..Default::default()
+        },
+    )
+    .map_err(|e| format!("CheatCheckService 构造失败: {}", e.message))?;
+
+    let mut bp_cfg = ws
+        .get("buyPointCheck")
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default();
+    bp_cfg.insert("persist".into(), Value::Bool(false));
+    bp_cfg.insert("settleDelayMs".into(), json!(0));
+    bp_cfg.insert("enabled".into(), Value::Bool(init.pack_buy_point));
+    let mut fc_cfg = bp_cfg
+        .get("factorCheck")
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default();
+    fc_cfg.insert("enabled".into(), Value::Bool(init.pack_factor_check));
+    bp_cfg.insert("factorCheck".into(), Value::Object(fc_cfg));
+    let bp_cfg_js = JsVal::from_json_value(&Value::Object(bp_cfg));
+    let bp = BuyPointCheckService::new(
+        &bp_cfg_js,
+        BpDeps {
+            pull_ticks: Some(Box::new(MemPullTicks {
+                index: pull_index.clone(),
+            })),
+            factor_mode: init.pack_buy_point,
+            prebuy_judge: Some(Box::new(FactorChecksPreBuyJudge)),
+            arb_bot_wallets: Some(vec![]),
+            ..Default::default()
+        },
+    );
+    let services = AnalysisGateServices {
+        buy_point: bp,
+        cheat,
+        tpa: None,
+    };
+    Ok(services)
+}
+
+// ───────────────────────────── LoopRuntime impl ─────────────────────────────
+
+impl LoopRuntime for BacktestRuntime {
+    fn run_buy_evaluation(
+        &mut self,
+        token_address: &str,
+        tick: Option<&Value>,
+        fire_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) {
+        self.buy_eval_count += 1;
+        // early exits
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return;
+        };
+        if state.buying_tokens.contains(token_address)
+            || state.token_blacklist.contains(token_address)
+            || state.token_locks.contains(token_address)
+        {
+            return;
+        }
+        if let Some(lock) = self.init.cum_loss_lock_pct {
+            let total = state.cum_loss_totals.get(token_address).copied().unwrap_or(0.0);
+            if total <= lock {
+                return;
+            }
+        }
+        let use_trigger_map = self
+            .init
+            .buy_trigger_keys
+            .as_ref()
+            .map(|k| !k.is_empty())
+            .unwrap_or(false)
+            && token.status != "bought";
+        // cheap pre-screen
+        if use_trigger_map {
+            if let Some(cheap) = self.init.trigger_cheap_keys.as_ref() {
+                let cheap_factors = ctx.fa.build_trigger_factor_map(
+                    token_address,
+                    fire_ts,
+                    Some(cheap.as_slice()),
+                );
+                let Some(cf) = cheap_factors else {
+                    return;
+                };
+                let fr = adapter_for_frame(&cf);
+                let excl = if self.init.signal_gate_real {
+                    self.signal_gate_excluded_ids(token_address, fire_ts)
+                } else {
+                    self.init.sg_excluded_ids.clone()
+                };
+                let key_set = FactorKeySet::from_strings(cheap.iter().cloned());
+                let opts = excl.as_ref().filter(|v| !v.is_empty()).map(|v| {
+                    EvalOptions::with_exclude_ids(v.clone())
+                });
+                let token_js = pool_token_to_jsval(&token);
+                let possible = self.init.strategy_engine.may_trigger(
+                    &fr,
+                    fire_ts,
+                    Some(&token_js),
+                    Some("buy"),
+                    opts.as_ref(),
+                    KnownKeys::Set(&key_set),
+                );
+                if !possible {
+                    self.buy_skipped_cheap += 1;
+                    return;
+                }
+            }
+        }
+        // full / trigger factor build
+        let factors = if use_trigger_map {
+            ctx.fa
+                .build_trigger_factor_map(token_address, fire_ts, self.init.buy_trigger_keys.as_deref())
+        } else {
+            ctx.fa.build_factor_map(token_address, fire_ts)
+        };
+        let Some(factors) = factors else {
+            return;
+        };
+        if token.status == "bought" {
+            return;
+        }
+        self.evaluate_buy_path(
+            token_address,
+            &factors,
+            tick,
+            fire_ts,
+            use_trigger_map,
+            ctx,
+            state,
+        );
+    }
+
+    fn fp_retry_due(
+        &mut self,
+        _token_address: &str,
+        _tick_now: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> bool {
+        false
+    }
+
+    fn try_fp_retry(
+        &mut self,
+        _token_address: &str,
+        _token: &PoolToken,
+        _factors: Option<&FactorMap>,
+        _tick: &ReplayTick,
+        _tick_now: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> bool {
+        false
+    }
+
+    fn premise_observe(
+        &mut self,
+        _token_address: &str,
+        _factors: &FactorMap,
+        _tick_ts: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> PremiseVerdict {
+        PremiseVerdict::None
+    }
+
+    fn premise_confirm_gate(
+        &mut self,
+        _token: &PoolToken,
+        _factors: &FactorMap,
+        _tick_ts: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> PremiseConfirmGate {
+        PremiseConfirmGate::Pass
+    }
+
+    fn hard_exit_hit(
+        &mut self,
+        kind: HardExitKind,
+        token_address: &str,
+        factors: &FactorMap,
+        _tick_ts: f64,
+        _tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool {
+        match kind {
+            HardExitKind::StopLoss => {
+                if !(self.init.stop_loss.price_pct.is_some() || self.init.stop_loss.time_sec.is_some()) {
+                    return false;
+                }
+                let cfg = self.init.stop_loss.hit_config();
+                let profit = factor_field_number(factors, "profitPercent");
+                let real_hold = factor_field_number(factors, "realHoldDuration");
+                if stop_loss_hit(&cfg, profit, real_hold).is_some() {
+                    return true;
+                }
+                false
+            }
+            HardExitKind::FirstBlock => {
+                if !self.init.sell_hard_exits_enabled {
+                    return false;
+                }
+                let _ = ctx.fa.get_first_block_buyer_exit(token_address);
+                false
+            }
+            _ => {
+                let _ = state;
+                false
+            }
+        }
+    }
+
+    fn emit_hard_exit_sell(
+        &mut self,
+        kind: HardExitKind,
+        token: &PoolToken,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        let strategy = match kind {
+            HardExitKind::StopLoss => {
+                let profit = factor_field_number(factors, "profitPercent").unwrap_or(f64::NAN);
+                let cfg = self.init.stop_loss.hit_config();
+                let hit = stop_loss_hit(&cfg, Some(profit), factor_field_number(factors, "realHoldDuration"));
+                match hit.map(|h| h.kind) {
+                    Some(StopLossKind::Price) => stop_loss_price_strategy(cfg.price_pct.unwrap_or(0.0)),
+                    Some(StopLossKind::Time) => {
+                        let mins = self.init.stop_loss.time_sec.unwrap_or(0.0) / 60.0;
+                        stop_loss_time_strategy(mins)
+                    }
+                    None => return TradeOutcome::fail("止损条件不满足"),
+                }
+            }
+            HardExitKind::FirstBlock => first_block_exit_strategy(),
+            _ => return TradeOutcome::fail(format!("硬出口{}未实现", kind.name())),
+        };
+        let sv = strategy.to_jsval();
+        let val = jsval_to_serde(&sv);
+        self.emit_sell_signal_inner(token, &val, None, factors, now_ts, tick, None, None, ctx, state)
+    }
+
+    fn evaluate_sell_path(
+        &mut self,
+        _token: &PoolToken,
+        _factors: &FactorMap,
+        _tick: &ReplayTick,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> TradeOutcome {
+        TradeOutcome::fail("卖出策略评估未接线")
+    }
+
+    fn on_sell_debounce_fire(
+        &mut self,
+        _token_address: &str,
+        _tick: Option<&Value>,
+        _fire_ts: f64,
+        _info: Option<&richer_core::sell_debounce::FireInfo>,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) {
+    }
+
+    fn scan_stalled_sell_legs(&mut self, _tick_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
+    fn scan_burst_cooldown(&mut self, _now_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
+    fn scan_premise_exit(&mut self, _now_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
+
+    fn scan_holdings_stop_loss(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
+        if !(self.init.stop_loss.price_pct.is_some() || self.init.stop_loss.time_sec.is_some()) {
+            return;
+        }
+        let holdings: Vec<String> = state
+            .holdings
+            .keys()
+            .cloned()
+            .collect();
+        for addr in holdings {
+            if state.selling_tokens.contains(&addr) || state.buying_tokens.contains(&addr) {
+                continue;
+            }
+            let Some(token) = state.get_pool_token(&addr, Some("bsc")).cloned() else {
+                continue;
+            };
+            if token.status != "bought" {
+                continue;
+            }
+            let Some(factors) = ctx.fa.build_factor_map(&addr, now_ts) else {
+                continue;
+            };
+            if self.hard_exit_hit(
+                HardExitKind::StopLoss,
+                &addr,
+                &factors,
+                now_ts,
+                now_ts,
+                ctx,
+                state,
+            ) {
+                let _ = self.emit_hard_exit_sell(
+                    HardExitKind::StopLoss,
+                    &token,
+                    &factors,
+                    now_ts,
+                    None,
+                    ctx,
+                    state,
+                );
+            }
+        }
+    }
+
+    fn emit_sell_signal(
+        &mut self,
+        token: &PoolToken,
+        strategy: &Value,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        self.emit_sell_signal_inner(token, strategy, None, factors, now_ts, tick, None, None, ctx, state)
+    }
+
+    fn force_sell_one(
+        &mut self,
+        request: &ForceSellRequest,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> ForceSellOutcome {
+        let addr = request.token_address.clone();
+        let mut metadata = Map::new();
+        metadata.insert("price".into(), Value::from(request.price));
+        metadata.insert("reason".into(), Value::String("回放结束强平".into()));
+        metadata.insert("strategyId".into(), Value::String("force_sell".into()));
+        metadata.insert("strategyName".into(), Value::String("回放结束强平".into()));
+        let factors_val = request
+            .factors
+            .as_ref()
+            .map(|f| factor_results_to_jsval(&adapter_for_frame(f)))
+            .unwrap_or(JsVal::Object(Arc::new(Vec::new())));
+        let trend = build_factor_values_for_time_series(&factors_val);
+        if let Some(t) = trend.as_object() {
+            for (k, v) in t {
+                metadata.insert(k.clone(), v.clone());
+            }
+        }
+        let symbol = if request.symbol.is_empty() {
+            addr.clone()
+        } else {
+            request.symbol.clone()
+        };
+        let row = match build_signal_row(
+            &*self.ids,
+            &self.init.experiment_id,
+            &addr,
+            &symbol,
+            "SELL",
+            "sell",
+            80.0,
+            "回放结束强平",
+            Value::Object(metadata),
+            request.last_ts,
+        ) {
+            Ok(r) => r,
+            Err(e) => {
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!("强平信号保存失败 | {} {}", symbol, e),
+                );
+                return ForceSellOutcome::default();
+            }
+        };
+        let signal_id = row
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        ctx.sink.add_signal_insert(row);
+        let timestamp_str = crate::time_iso::to_iso_string(request.last_ts).unwrap_or_default();
+        let mut tmeta = Map::new();
+        tmeta.insert("signalId".into(), Value::String(signal_id.clone()));
+        tmeta.insert("loopCount".into(), json!(ctx.loop_count));
+        tmeta.insert("timestamp".into(), Value::String(timestamp_str));
+        tmeta.insert(
+            "buyPrice".into(),
+            request
+                .buy_price
+                .map(Value::from)
+                .unwrap_or(Value::Null),
+        );
+        tmeta.insert(
+            "profitPercent".into(),
+            request
+                .profit_percent
+                .map(Value::from)
+                .unwrap_or(Value::Null),
+        );
+        tmeta.insert(
+            "holdDuration".into(),
+            request
+                .hold_duration
+                .map(Value::from)
+                .unwrap_or(Value::Null),
+        );
+        tmeta.insert("sellPercentage".into(), Value::from(request.sell_percentage));
+        let result = self.exec.execute_sell(
+            &addr,
+            &symbol,
+            request.price,
+            request.sell_percentage,
+            Some(&signal_id),
+            None,
+            Value::Object(tmeta),
+            Some(request.last_ts),
+            ctx.sink,
+        );
+        state.metrics.total_trades += 1;
+        if result.success {
+            state.metrics.successful_trades += 1;
+            sync_token_cards(state, &addr, 0.0, self.cards_enabled);
+            self.sync_state_from_exec(state);
+            if result.fully_closed {
+                let chain = Some("bsc");
+                if let Some(bt) = state
+                    .get_pool_token(&addr, Some("bsc"))
+                    .and_then(|t| t.buy_time)
+                {
+                    let (ret, pnl) = result.close_return.unwrap_or((0.0, 0.0));
+                    state.token_pool.add_completed_pair(
+                        &addr,
+                        chain,
+                        richer_engine::token_pool::CompletedPair {
+                            buy_time: Some(bt),
+                            sell_time: Some(request.last_ts),
+                            return_rate: Some(ret),
+                            pnl: Some(pnl),
+                        },
+                    );
+                }
+                let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolSoldAt };
+                state.token_pool.mark_as_sold(&addr, chain, &clk);
+                state.holdings.shift_remove(&addr);
+                ctx.sink.add_token_status_update_direct(&addr, "sold");
+                ctx.fa.clear_buy_state(&addr, "default");
+            }
+            ctx.sink.add_signal_update(
+                Value::String(signal_id),
+                build_signal_status_update("executed", None),
+            );
+            ForceSellOutcome {
+                signal_saved: true,
+                executed: true,
+            }
+        } else {
+            state.metrics.failed_trades += 1;
+            ForceSellOutcome {
+                signal_saved: true,
+                executed: false,
+            }
+        }
+    }
+
+    fn drain_inflight(&mut self, _state: &mut ReplayState) {}
+}

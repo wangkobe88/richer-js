@@ -8,6 +8,8 @@ use serde_json::{json, Map, Value};
 
 use richer_core::jsnum;
 
+pub fn js_truthy_pub(v: &Value) -> bool { js_truthy(v) }
+
 fn js_truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,

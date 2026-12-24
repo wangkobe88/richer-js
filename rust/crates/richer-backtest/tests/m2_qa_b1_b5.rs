@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use richer_backtest::config::parse_backtest_config;
 use richer_backtest::data_sources::*;
-use richer_backtest::determinism::{Clock, ClockError, ClockSite};
+use richer_backtest::determinism::{Clock, ClockError, ClockSite, IdGenerator, IdKind};
 use richer_backtest::engine_load::{load_wss_ticks, EngineLoadConfig};
 use richer_backtest::init::*;
 use richer_backtest::js_json::{self, JsonValue};
@@ -501,4 +501,82 @@ fn n1_max_tick_rows_raw_preserved_through_load_config() {
     let lc_str = engine_load_config_from_backtest(&cfg_str, vec![], Some("exp".into()));
     assert!(resolve_max_tick_rows(lc_str.max_tick_rows.as_ref()).is_nan());
     let _ = HashMap::<String, String>::new();
+}
+
+struct RowChunkClient {
+    next_id: std::cell::Cell<i64>,
+}
+impl TickQueryClient for RowChunkClient {
+    fn head_id(&mut self, _: Option<&str>) -> Result<Option<f64>, TickCacheError> {
+        Ok(Some(1000.0))
+    }
+    fn probe_chunk(&mut self, _: Option<&str>, _: &str, _: &ProbeQuery) -> Result<Vec<f64>, TickCacheError> {
+        Ok(vec![])
+    }
+    fn anchor_exists(&mut self, _: Option<&str>, _: f64) -> Result<bool, TickCacheError> {
+        Ok(true)
+    }
+    fn count_fetch_chunk(&mut self, _: Option<&str>, _q: &CountFetchQuery) -> Result<CountFetchPage, TickCacheError> {
+        let id = self.next_id.get();
+        self.next_id.set(id + 1);
+        Ok(CountFetchPage {
+            count: Some(1.0),
+            data: vec![tick_row(id, "0xt", id, "2026-12-05T00:00:00.000Z")],
+        })
+    }
+    fn keyset_page(&mut self, _: Option<&str>, _: &KeysetQuery) -> Result<Vec<TickRow>, TickCacheError> {
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn b2_chunk_cumulative_max_tick_rows_guard() {
+    use richer_backtest::tick_source::DbTickSource;
+    let sleeper = RecordingSleeper::new();
+    let tokens: Vec<String> = (0..251).map(|i| format!("0x{}", i)).collect();
+    let mut client = RowChunkClient { next_id: std::cell::Cell::new(1) };
+    let mut src = DbTickSource::new(&mut client, tokens.clone(), "fourmeme", None, 0, 2.0, &sleeper);
+    let err = src.fetch_rows_with_head(0.0, 1000.0).unwrap_err();
+    assert!(err.0.contains("分页保护上限"), "got {}", err.0);
+
+    // boundary: exactly maxTickRows allowed, > rejected
+    let mut c_ok = RowChunkClient { next_id: std::cell::Cell::new(1) };
+    let mut ok = DbTickSource::new(&mut c_ok, tokens[..100].to_vec(), "fourmeme", None, 0, 2.0, &sleeper);
+    assert_eq!(ok.fetch_rows_with_head(0.0, 1000.0).unwrap().len(), 2);
+    let mut c_bad = RowChunkClient { next_id: std::cell::Cell::new(1) };
+    let mut bad = DbTickSource::new(&mut c_bad, tokens[..150].to_vec(), "fourmeme", None, 0, 2.0, &sleeper);
+    assert!(bad.fetch_rows_with_head(0.0, 1000.0).is_err());
+}
+
+#[test]
+fn n1_engine_build_load_config_preserves_raw_max_tick_rows() {
+    use richer_backtest::engine::{BacktestEngine, BacktestEngineOptions};
+    struct DummyIds;
+    impl IdGenerator for DummyIds {
+        fn next_id(&self, kind: IdKind) -> Result<String, ClockError> {
+            Ok(format!("{}", kind.name()))
+        }
+        fn next_u64(&self, _kind: IdKind) -> Result<u64, ClockError> {
+            Ok(1)
+        }
+    }
+    let engine = BacktestEngine::new(BacktestEngineOptions {
+        clock: std::sync::Arc::new(FixedClock(1_700_000_000_000)),
+        ids: std::sync::Arc::new(DummyIds),
+        base_config: None,
+        env_frozen: false,
+        cache_dir: std::path::PathBuf::from("."),
+    });
+    for (raw, want_zero, want_nan) in [(json!([]), true, false), (json!("abc"), false, true)] {
+        let cfg = parse_backtest_config(
+            &jv(&json!({"platform":"fourmeme","backtest":{"sourceExperimentId":"s1","maxTickRows":raw}}).to_string()),
+            None,
+            false,
+        )
+        .unwrap();
+        let lc = engine.build_load_config(&cfg, vec![], Some("exp".into()));
+        let r = resolve_max_tick_rows(lc.max_tick_rows.as_ref());
+        if want_zero { assert_eq!(r, 0.0); }
+        if want_nan { assert!(r.is_nan()); }
+    }
 }

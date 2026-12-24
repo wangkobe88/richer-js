@@ -249,10 +249,11 @@ impl BacktestEngine {
             strip_sender_address: cfg.strip_sender_address,
             start_time_filter: cfg.start_time_ms,
             end_time_filter: cfg.end_time_ms,
-            max_tick_rows: None, // resolved from BacktestConfig below
+            // Preserve raw JS value ([] -> 0 / "abc" -> NaN): same seam as
+            // init::engine_load_config_from_backtest (N1).
+            max_tick_rows: Some(cfg.max_tick_rows_raw.clone()),
             experiment_id: experiment_id.or_else(|| cfg.experiment_id.clone()),
         }
-        .with_max_tick_rows(cfg.max_tick_rows)
     }
 
     /// Delegate to the first-batch tick loading seam (S4).
