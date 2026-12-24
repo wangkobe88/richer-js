@@ -3086,10 +3086,6 @@ function factorGateCategory(gateId) {
  */
 const GATE_ARM_CODES = Object.freeze({
   // P-20261224-0009Z mm_early_organic_momentum 显式激活臂（FP179：仅 policy factorCheckArmActivate 激活才拦；激活方=mm_early_organic_momentum）
-  confirm_age_stale: ['confirm_age_stale'],
-  epr_rebound_chase_5s_high: ['epr_rebound_chase_5s_high'],
-  mm_late_shape_broken: ['mm_late_shape_broken'],
-  mm_late_no_pit_drop: ['mm_late_no_pit_drop'],
   organic_max_block_buy_wallets_low: ['organic_max_block_buy_wallets_low'],
   // P-20261223-1340 high_hold_retail 显式激活臂（FP178：仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）
   hhr_price_vs_mean180_low: ['hhr_price_vs_mean180_low'],
@@ -3097,6 +3093,11 @@ const GATE_ARM_CODES = Object.freeze({
   hmct_holders_ex_dust_low: ['hmct_holders_ex_dust_low'],
   // P-20261223-1340 mm_early_organic_momentum 显式激活臂（FP176：仅 policy factorCheckArmActivate 激活才拦；激活方=mm_early_organic_momentum）
   organic_dev_selfbuy_high: ['organic_dev_selfbuy_high'],
+  // P-20261224-0009Z-wp-combo-k 四臂（FP180：仅 policy factorCheckArmActivate 激活才拦）
+  confirm_age_stale: ['confirm_age_stale'],
+  epr_rebound_chase_5s_high: ['epr_rebound_chase_5s_high'],
+  mm_late_shape_broken: ['mm_late_shape_broken'],
+  mm_late_no_pit_drop: ['mm_late_no_pit_drop'],
   // P-20261223-0157 epr_absorption 优化臂 epr_abs_max_block_buy_wallets_low（FP175：显式激活臂（combo）——仅 policy factorCheckArmActivate 激活才拦；激活方=epr_absorption）
   epr_abs_max_block_buy_wallets_low: ['epr_abs_max_block_buy_wallets_low'],
   // P-20261223-0157 epr_absorption 显式激活臂·距峰值回撤过深（FP175：仅 policy（combo） factorCheckArmActivate 激活才拦；激活方=epr_absorption）
@@ -3297,7 +3298,7 @@ const GATE_ARM_CODES = Object.freeze({
  *  激活=真可拦）。当前唯一成员=wash_wallet_cluster。 */
 const _ACTIVATION_ONLY_ARM_CODES_BASE = new Set(['wash_wallet_cluster', 'split_buy_mid', 'gap_split_shape', 'late_reheat', 'crowd_buy_in', 'rise_leg_absent', 'spike_end_entry', 'rise_leg_too_short', 'rise_leg_start_high', 'tiny_buy_crowd', 'dust_padded_crowd', 'launch_bundle_dom', 'dev_unwound', 'mm_heavy_sell_pressure', 'mm_notorious_holder', 'mm_giant_buy_block', 'mm_double_giant_block', 'mm_big_buyer_dumping', 'prior_buyers_gone', 'mm_pure_pair_share', 'mm_fast_block_pull', 'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap', 'mm_multi_wallet_bundle', 'high_hold_60s_band', 'mm_exact_roundtrip', 'mm_big_block_buy', 'high_hold_mean180_premium', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'high_hold_machine_net_buy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_recent_block_rise', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'mm_holder_recent4_weak', 'mm_top2_bundle_hold_low', 'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit', 'high_hold_net_buy_negative', 'mm_early_post_peak_liq_high', 'mm_early_micro_bundle_single', 'mm_reg_effective_buyers_thin', 'mm_early_block_liq_uniform', 'mm_early_first_block_share_high', 'high_hold_sybil_cluster_overhang', 'high_hold_block_liquidity_heavy', 'high_hold_burst_wave_sell_heavy', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);
 // P-20261222-0625 Round0g 显式激活臂前置（保留旧字面量尾部顺序锁；新增臂仅 armed allow 生效）
-const ACTIVATION_ONLY_ARM_CODES = new Set(['confirm_age_stale', 'epr_rebound_chase_5s_high', 'mm_late_shape_broken', 'mm_late_no_pit_drop', 'organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', 'epr_abs_max_block_buy_wallets_low', 'epr_abs_mcap_from_peak_high', 'epr_abs_fall_stale', 'mm_early_fall_leg_stale', 'mm_early_sellpoint_famous_sell_high', ..._ACTIVATION_ONLY_ARM_CODES_BASE]);
+const ACTIVATION_ONLY_ARM_CODES = new Set(['organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', 'confirm_age_stale', 'epr_rebound_chase_5s_high', 'mm_late_shape_broken', 'mm_late_no_pit_drop', 'epr_abs_max_block_buy_wallets_low', 'epr_abs_mcap_from_peak_high', 'epr_abs_fall_stale', 'mm_early_fall_leg_stale', 'mm_early_sellpoint_famous_sell_high', ..._ACTIVATION_ONLY_ARM_CODES_BASE]);
 /** T325/T326/T329 前提确认帧补门跳过的臂码：mm_early_confirm 的确认帧补门按普通做市币 policy 过门，
  *  但这些臂只约束普通做市币自己的买点帧——早买确认帧上的同一形状是早买赢家（T325 多钱包捆绑：三窗确认
  *  持仓 7 笔 +1.955B；T326 原数往返：早买帧命中 2 回合 0 胜仅小样本；T329 单块大买单：早买帧命中 14 回合
@@ -3382,62 +3383,6 @@ function finalizeGateRows(rows, gatePolicy) {
 function buildFactorGates(parts) {
   const d = (v, unit = '') => (v === null || v === undefined ? '-' : `${v}${unit}`);
   const g = [];
-  // P-20261224-0009Z-wp-combo-k 显式激活臂 confirm_age_stale（tokenAgeSec >= 8）
-  {
-    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
-      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'tokenAgeSec')
-      ? parts.trendFactors.tokenAgeSec : null;
-    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    const hit = num !== null && num >= CONFIRM_AGE_STALE_MIN_SEC;
-    g.push({
-      id: 'confirm_age_stale', label: '点位形态·早买确认票龄过老',
-      value: `票龄${num !== null ? ` ${num}s` : ' —'}`,
-      line: `tokenAgeSec >= ${CONFIRM_AGE_STALE_MIN_SEC}（早买待确认应为启动早窗；已 ≥8s 仍未形成普通做市币形态=3s 前提确认大概率失败/买入实为慢爬高段；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 mm_early_confirm）`,
-      hit,
-    });
-  }
-  // P-20261224-0009Z-wp-combo-k 显式激活臂 epr_rebound_chase_5s_high（chg5Pct >= 20）
-  {
-    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
-      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'chg5Pct')
-      ? parts.trendFactors.chg5Pct : null;
-    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    const hit = num !== null && num >= EP_REBOUND_CHASE_5S_HIGH_MIN_PCT;
-    g.push({
-      id: 'epr_rebound_chase_5s_high', label: '点位形态·买前5s垂直脉冲追高',
-      value: `5s涨幅${num !== null ? ` ${num}%` : ' —'}`,
-      line: `chg5Pct >= ${EP_REBOUND_CHASE_5S_HIGH_MIN_PCT}（回踩站住再启类型买在 5s 垂直脉冲尖顶而非回踩站稳；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 early_pullback_hold_refined）`,
-      hit,
-    });
-  }
-  // P-20261224-0009Z-wp-combo-k 显式激活臂 mm_late_shape_broken（mmShapeBrokenStrictSec >= 5）
-  {
-    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
-      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'mmShapeBrokenStrictSec')
-      ? parts.trendFactors.mmShapeBrokenStrictSec : null;
-    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    const hit = num !== null && num >= MM_LATE_SHAPE_BROKEN_MIN_SEC;
-    g.push({
-      id: 'mm_late_shape_broken', label: '点位形态·严格做市形态连续破位',
-      value: `形态破位${num !== null ? ` ${num}s` : ' —'}`,
-      line: `mmShapeBrokenStrictSec >= ${MM_LATE_SHAPE_BROKEN_MIN_SEC}（做市严格形态连续破位 ≥5s=每块有交易/配对买入/台阶拉盘前提已破坏；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 market_maker_late_pit）`,
-      hit,
-    });
-  }
-  // P-20261224-0009Z-wp-combo-k 显式激活臂 mm_late_no_pit_drop（maxBlockDropPct <= 5）
-  {
-    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
-      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'maxBlockDropPct')
-      ? parts.trendFactors.maxBlockDropPct : null;
-    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-    const hit = num !== null && num <= MM_LATE_NO_PIT_DROP_MAX_PCT;
-    g.push({
-      id: 'mm_late_no_pit_drop', label: '点位形态·全程无回调坑',
-      value: `最大单块跌幅${num !== null ? ` ${num}%` : ' —'}`,
-      line: `maxBlockDropPct <= ${MM_LATE_NO_PIT_DROP_MAX_PCT}（全程无 ≥5% 单块回调=所谓回踩坑不存在、买在无回调拉升顶部；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 market_maker_late_pit）`,
-      hit,
-    });
-  }
   // P-20261224-0009Z mm_early_organic_momentum 显式激活臂 organic_max_block_buy_wallets_low（finite maxBlockBuyWallets <= 4）
   {
     const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
@@ -3491,6 +3436,62 @@ function buildFactorGates(parts) {
       id: 'organic_dev_selfbuy_high', label: '参与结构·dev开盘自买仓过重',
       value: `dev自买占总供应${num !== null ? ` ${num}%` : ' —'}`,
       line: `devSelfBuySupplyPct >= ${ORGANIC_DEV_SELFBUY_HIGH_MIN_PCT}（创建交易内 dev 自买 >= 总供应 7.5%=头顶抛压重、拉盘后 dev 派发无人承接；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 mm_early_organic_momentum）`,
+      hit,
+    });
+  }
+  // P-20261224-0009Z-wp-combo-k 显式激活臂 confirm_age_stale（tokenAgeSec >= 8）
+  {
+    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
+      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'tokenAgeSec')
+      ? parts.trendFactors.tokenAgeSec : null;
+    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const hit = num !== null && num >= CONFIRM_AGE_STALE_MIN_SEC;
+    g.push({
+      id: 'confirm_age_stale', label: '点位形态·早买确认票龄过老',
+      value: `票龄${num !== null ? ` ${num}s` : ' —'}`,
+      line: `tokenAgeSec >= ${CONFIRM_AGE_STALE_MIN_SEC}（早买待确认应为启动早窗；已 ≥8s 仍未形成普通做市币形态=3s 前提确认大概率失败/买入实为慢爬高段；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 mm_early_confirm）`,
+      hit,
+    });
+  }
+  // P-20261224-0009Z-wp-combo-k 显式激活臂 epr_rebound_chase_5s_high（chg5Pct >= 20）
+  {
+    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
+      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'chg5Pct')
+      ? parts.trendFactors.chg5Pct : null;
+    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const hit = num !== null && num >= EP_REBOUND_CHASE_5S_HIGH_MIN_PCT;
+    g.push({
+      id: 'epr_rebound_chase_5s_high', label: '点位形态·买前5s垂直脉冲追高',
+      value: `5s涨幅${num !== null ? ` ${num}%` : ' —'}`,
+      line: `chg5Pct >= ${EP_REBOUND_CHASE_5S_HIGH_MIN_PCT}（回踩站住再启类型买在 5s 垂直脉冲尖顶而非回踩站稳；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 early_pullback_hold_refined）`,
+      hit,
+    });
+  }
+  // P-20261224-0009Z-wp-combo-k 显式激活臂 mm_late_shape_broken（mmShapeBrokenStrictSec >= 5）
+  {
+    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
+      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'mmShapeBrokenStrictSec')
+      ? parts.trendFactors.mmShapeBrokenStrictSec : null;
+    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const hit = num !== null && num >= MM_LATE_SHAPE_BROKEN_MIN_SEC;
+    g.push({
+      id: 'mm_late_shape_broken', label: '点位形态·严格做市形态连续破位',
+      value: `形态破位${num !== null ? ` ${num}s` : ' —'}`,
+      line: `mmShapeBrokenStrictSec >= ${MM_LATE_SHAPE_BROKEN_MIN_SEC}（做市严格形态连续破位 ≥5s=每块有交易/配对买入/台阶拉盘前提已破坏；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 market_maker_late_pit）`,
+      hit,
+    });
+  }
+  // P-20261224-0009Z-wp-combo-k 显式激活臂 mm_late_no_pit_drop（maxBlockDropPct <= 5）
+  {
+    const raw = parts.trendFactors && typeof parts.trendFactors === 'object'
+      && Object.prototype.hasOwnProperty.call(parts.trendFactors, 'maxBlockDropPct')
+      ? parts.trendFactors.maxBlockDropPct : null;
+    const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const hit = num !== null && num <= MM_LATE_NO_PIT_DROP_MAX_PCT;
+    g.push({
+      id: 'mm_late_no_pit_drop', label: '点位形态·全程无回调坑',
+      value: `最大单块跌幅${num !== null ? ` ${num}%` : ' —'}`,
+      line: `maxBlockDropPct <= ${MM_LATE_NO_PIT_DROP_MAX_PCT}（全程无 ≥5% 单块回调=所谓回踩坑不存在、买在无回调拉升顶部；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 market_maker_late_pit）`,
       hit,
     });
   }
@@ -4451,7 +4452,7 @@ function buildFactorGates(parts) {
     g.push({
       id: 'high_hold_net_buy_negative', label: '卖压出货·高点净买比转负',
       value: `主趋势净买比${hasNb ? ` ${nb.tradesNetBuyRatioLongWin}%` : ' —'}`,
-      line: `tradesNetBuyRatioLongWin <= ${HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT}%（最近100笔主趋势(Σ买−Σ卖)÷Σ买×100 <=0=卖额≥买额净卖压压倒买盘；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）`,
+      line: `tradesNetBuyRatioLongWin <= ${HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT}%（最近100笔主趋势(Σ买−Σ卖)÷Σ买×100 <=15=卖额约为买额85%以上净卖压压倒买盘；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）`,
       hit: !!(nb && nb.hit),
     });
   }

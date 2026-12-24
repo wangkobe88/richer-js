@@ -8,7 +8,7 @@
  *   A. 版本/注册表：PT322 / FP178 / SPT8 / 27 类型 / 顺序 / active:false / 无 premise / 不入 MM 清单 / policy 逐字
  *   B. trigger 14 子句不变：两层同文（注册表 === 导出常量 === PACK P30）；不含 maxBlockBuyWallets；
  *      mcapFromPeakPct 仅原 >=20 子句（不含臂阈值 >=40）；两新增臂仅 policy 项、可单独开关/拆除
- *   C. 三臂边界真值表：fall 9；wallets 0/6 拒、7 放；peak 0/39.99 放、40/60 拒；null/缺键/NaN/Infinity/字符串 fail-open；atomic
+ *   C. 三臂边界真值表：fall 9；wallets 0/5 拒、6 放；peak 0/39.99 放、40/60 拒；null/缺键/NaN/Infinity/字符串 fail-open；atomic
  *   D. 组合门行为：任一臂命中即拒；三臂同中/两两组合；policy 移除任一臂不影响 trigger 与其它臂
  *   E. 门行/ACTIVATION_ONLY 计数：107 / 105；前端 mirror
  *   F. 临时包：22 买 / 40 卖 / P30 同文 / validatePack / validateLegs
@@ -112,7 +112,7 @@ check('B1 14 纯 AND / 0 OR；注册表 === 导出常量 === PACK P30；常量�
     const p30 = PACK_DEFINITION.buyLegs.find((l) => l.pointType === ID);
     assert.ok(p30 && p30.condition === COND && p30.condition === T.condition);
 });
-check('B2 trigger 不含 maxBlockBuyWallets；不含臂阈值（mcap>=40 / maxBlock<=6）；mcapFromPeakPct 仅原 >=20 子句', () => {
+check('B2 trigger 不含 maxBlockBuyWallets；不含臂阈值（mcap>=40 / maxBlock<=5）；mcapFromPeakPct 仅原 >=20 子句', () => {
     assert.ok(!/maxBlockBuyWallets/.test(COND));
     assert.ok(!/mcapFromPeakPct\s*>=\s*40/.test(COND));
     assert.ok(!/maxBlockBuyWallets\s*<=/.test(COND));
@@ -129,7 +129,7 @@ check('B3 两新臂仅以 policy.factorCheckArmActivate 项存在（无其它类
         assert.strictEqual(T.condition, COND);
         assert.strictEqual(R.EPR_ABSORPTION_CONDITION, COND);
         // 其它两臂仍各自生效
-        const tf = { fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 40 };
+        const tf = { fallLegSec: 9, maxBlockBuyWallets: 5, mcapFromPeakPct: 40 };
         const r = FP.evaluateFactorPreBuy(cleanSnap(), { armAllow: act.fpActiveArms, trendFactors: tf, pruneInactiveArms: true });
         assert.strictEqual(r.pass, false);
         assert.ok(!r.gates.some((g) => g.id === arm), `removed=${arm} 不应出现该门行`);
@@ -141,15 +141,15 @@ check('B4 三臂均 atomic 单因子单阈值（源码判据单一比较；无 A
     assert.ok(/function armEprAbsMaxBlockBuyWalletsLow\(tf\) \{\s*[\s\S]*?return \{ hit: has && v <= EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX/.test(fsrc));
     assert.ok(/function armEprAbsMcapFromPeakHigh\(tf\) \{\s*[\s\S]*?return \{ hit: has && v >= EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT/.test(fsrc));
     assert.ok(fsrc.includes('const EPR_ABS_FALL_LEG_STALE_MIN_SEC = 9;'));
-    assert.ok(fsrc.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;'));
+    assert.ok(fsrc.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 5;'));
     assert.ok(fsrc.includes('const EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT = 40;'));
 });
 
 console.log('C. 两新增臂边界真值表');
-check('C1 epr_abs_max_block_buy_wallets_low：0 拒 / 6 拒 / 6.01 放 / 7 放；null·缺键·NaN·Infinity·string fail-open', () => {
+check('C1 epr_abs_max_block_buy_wallets_low：0 拒 / 5 拒 / 5.01 放 / 6 放；null·缺键·NaN·Infinity·string fail-open', () => {
     const f = (tf) => FP.armEprAbsMaxBlockBuyWalletsLow(tf);
-    for (const v of [0, 5.99, 6]) assert.deepStrictEqual(f({ maxBlockBuyWallets: v }), { hit: true, maxBlockBuyWallets: v });
-    for (const v of [6.01, 7, 100]) assert.deepStrictEqual(f({ maxBlockBuyWallets: v }), { hit: false, maxBlockBuyWallets: v });
+    for (const v of [0, 4.99, 5]) assert.deepStrictEqual(f({ maxBlockBuyWallets: v }), { hit: true, maxBlockBuyWallets: v });
+    for (const v of [5.01, 6, 100]) assert.deepStrictEqual(f({ maxBlockBuyWallets: v }), { hit: false, maxBlockBuyWallets: v });
     for (const tf of [{ maxBlockBuyWallets: null }, {}, { maxBlockBuyWallets: NaN }, { maxBlockBuyWallets: Infinity }, { maxBlockBuyWallets: -Infinity }, { maxBlockBuyWallets: '6' }, { maxBlockBuyWallets: '0' }, null, undefined]) {
         const r = f(tf);
         assert.strictEqual(r.hit, false, `fail-open: ${JSON.stringify(tf)}`);
@@ -183,7 +183,7 @@ console.log('D. 三臂组合门行为');
 check('D1 各臂单命中 → 拒且 reason/arms 本臂；门行 hit/activated/blocked 全真', () => {
     const cases = [
         [ARM_FALL, { fallLegSec: 9 }],
-        [ARM_WALLETS, { maxBlockBuyWallets: 6 }],
+        [ARM_WALLETS, { maxBlockBuyWallets: 5 }],
         [ARM_WALLETS, { maxBlockBuyWallets: 0 }],
         [ARM_PEAK, { mcapFromPeakPct: 40 }],
     ];
@@ -196,7 +196,7 @@ check('D1 各臂单命中 → 拒且 reason/arms 本臂；门行 hit/activated/b
 });
 check('D2 放行边界：wallets 7 / peak 39.99 / peak 0 / fall 0 / null·空 → pass=true reason=null arms=[]', () => {
     for (const tf of [
-        { maxBlockBuyWallets: 6.01 }, { maxBlockBuyWallets: 7 }, { maxBlockBuyWallets: null }, {},
+        { maxBlockBuyWallets: 5.01 }, { maxBlockBuyWallets: 6 }, { maxBlockBuyWallets: null }, {},
         { mcapFromPeakPct: 39.99 }, { mcapFromPeakPct: 0 }, { mcapFromPeakPct: null },
         { fallLegSec: 8.99 }, { fallLegSec: 0 }, { fallLegSec: null },
     ]) {
@@ -207,18 +207,18 @@ check('D2 放行边界：wallets 7 / peak 39.99 / peak 0 / fall 0 / null·空 �
     }
 });
 check('D3 三臂组合命中：任一命中即拒；三臂同中 → reason=policy 首臂（fall）arms=[fall,wallets,peak]；两两同中同理', () => {
-    const all = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 40 });
+    const all = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 5, mcapFromPeakPct: 40 });
     assert.deepStrictEqual([all.pass, all.reason, all.arms], [false, ARM_FALL, [ARM_FALL, ARM_WALLETS, ARM_PEAK]]);
     for (const arm of [ARM_FALL, ARM_WALLETS, ARM_PEAK]) assert.deepStrictEqual(triple(all, arm), [true, true, true]);
     const wp = viaPolicy({ fallLegSec: 0, maxBlockBuyWallets: 0, mcapFromPeakPct: 60 });
     assert.deepStrictEqual([wp.pass, wp.reason, wp.arms], [false, ARM_WALLETS, [ARM_WALLETS, ARM_PEAK]]);
-    const fp = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 7, mcapFromPeakPct: 40 });
+    const fp = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 40 });
     assert.deepStrictEqual([fp.pass, fp.reason, fp.arms], [false, ARM_FALL, [ARM_FALL, ARM_PEAK]]);
-    const fw = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 39.99 });
+    const fw = viaPolicy({ fallLegSec: 9, maxBlockBuyWallets: 5, mcapFromPeakPct: 39.99 });
     assert.deepStrictEqual([fw.pass, fw.reason, fw.arms], [false, ARM_FALL, [ARM_FALL, ARM_WALLETS]]);
     // 每臂单独激活仅拦本臂
     for (const arm of [ARM_FALL, ARM_WALLETS, ARM_PEAK]) {
-        const r = evalWith([arm], { fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 40 });
+        const r = evalWith([arm], { fallLegSec: 9, maxBlockBuyWallets: 5, mcapFromPeakPct: 40 });
         assert.deepStrictEqual([r.pass, r.reason, r.arms], [false, arm, [arm]]);
         for (const other of [ARM_FALL, ARM_WALLETS, ARM_PEAK].filter((a) => a !== arm)) {
             assert.ok(!r.gates.some((g) => g.id === other), `只激活 ${arm} 不应有 ${other} 门行`);
@@ -231,9 +231,9 @@ check('D4 allow-only：无 armAllow 原始 hit 只展示不拦；blocked-but-exe
     for (const arm of [ARM_FALL, ARM_WALLETS, ARM_PEAK]) assert.deepStrictEqual(triple(raw, arm), [true, false, false]);
     let blockedSeen = 0;
     for (const tf of [
-        {}, { fallLegSec: 0 }, { fallLegSec: 9 }, { maxBlockBuyWallets: 0 }, { maxBlockBuyWallets: 6 }, { maxBlockBuyWallets: 7 },
+        {}, { fallLegSec: 0 }, { fallLegSec: 9 }, { maxBlockBuyWallets: 0 }, { maxBlockBuyWallets: 5 }, { maxBlockBuyWallets: 5 },
         { mcapFromPeakPct: 0 }, { mcapFromPeakPct: 39.99 }, { mcapFromPeakPct: 40 },
-        { fallLegSec: 9, maxBlockBuyWallets: 6, mcapFromPeakPct: 40 }, { fallLegSec: null, maxBlockBuyWallets: null, mcapFromPeakPct: null },
+        { fallLegSec: 9, maxBlockBuyWallets: 5, mcapFromPeakPct: 40 }, { fallLegSec: null, maxBlockBuyWallets: null, mcapFromPeakPct: null },
     ]) {
         const r = viaPolicy(tf);
         assert.strictEqual(r.pass, !r.gates.some((g) => g.blocked), JSON.stringify(tf));
@@ -244,7 +244,7 @@ check('D4 allow-only：无 armAllow 原始 hit 只展示不拦；blocked-but-exe
 
 console.log('E. 门行 / 计数 / mirror');
 check('E1 GATE_ARM_CODES 键数 107；ACTIVATION_ONLY size 105；三臂单码且顶部顺序 wallets→peak→fall；类别 participation/entry/entry', () => {
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
     assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_FALL], [ARM_FALL]);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_WALLETS], [ARM_WALLETS]);
@@ -253,10 +253,10 @@ check('E1 GATE_ARM_CODES 键数 107；ACTIVATION_ONLY size 105；三臂单码且
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'hhr_price_vs_mean180_low');
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], 'hmct_holders_ex_dust_low');
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], 'organic_dev_selfbuy_high');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[4], ARM_WALLETS);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[5], ARM_PEAK);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], ARM_FALL);
-    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 7), ['organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', ARM_WALLETS, ARM_PEAK, ARM_FALL]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[8], ARM_WALLETS);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[9], ARM_PEAK);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[10], ARM_FALL);
+    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 7), ['organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', 'confirm_age_stale', 'epr_rebound_chase_5s_high', 'mm_late_shape_broken']);
     assert.strictEqual(FP.factorGateCategory(ARM_WALLETS), 'participation');
     assert.strictEqual(FP.factorGateCategory(ARM_PEAK), 'entry');
     assert.strictEqual(FP.factorGateCategory(ARM_FALL), 'entry');
@@ -267,7 +267,7 @@ check('E2 门行 107 行；三臂行 label/value/line/category 形状正确；�
     const gw = rowOf(r, ARM_WALLETS);
     const gp = rowOf(r, ARM_PEAK);
     const gf = rowOf(r, ARM_FALL);
-    assert.strictEqual(gw.hit, false); assert.strictEqual(gw.category, 'participation'); assert.ok(gw.line.includes('maxBlockBuyWallets <= 6'));
+    assert.strictEqual(gw.hit, false); assert.strictEqual(gw.category, 'participation'); assert.ok(gw.line.includes('maxBlockBuyWallets <= 5'));
     assert.strictEqual(gp.hit, false); assert.strictEqual(gp.category, 'entry'); assert.ok(gp.line.includes('mcapFromPeakPct >= 40'));
     assert.strictEqual(gf.hit, false); assert.strictEqual(gf.category, 'entry'); assert.ok(gf.line.includes('fallLegSec >= 9'));
     for (const g of [gw, gp, gf]) { assert.strictEqual(typeof g.value, 'string'); assert.strictEqual(typeof g.line, 'string'); }

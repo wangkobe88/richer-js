@@ -105,7 +105,7 @@ check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(12))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
@@ -264,6 +264,8 @@ check('C1 ★激活面 = 做市系六类型（每类型本臂末位）；其余�
       assert.strictEqual(list[list.length - 2], 'organic_dev_selfbuy_high', `${id} 倒数第二=organic-dev-selfbuy-high`);
       assert.strictEqual(list[list.length - 3], 'mm_post_peak_small_buy_dominant', `${id} 倒数第三=post-peak`);
       assert.strictEqual(list[list.length - 4], ARM, `${id} 本臂倒数第四（P-20261224 追加）`);
+    } else if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
+      assert.strictEqual(list[list.length - 1], ARM, `${id} 本臂末位（rhythm/low 已移除 post_peak）`);
     } else {
       assert.strictEqual(list[list.length - 2], ARM, `${id} 本臂 T448 前一 位`);
     }

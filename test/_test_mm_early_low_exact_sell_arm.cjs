@@ -112,7 +112,7 @@ check('B1 版本 FP100 / PT188；常量 20；注册：显式激活臂集末位�
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(56))[0], 'mm_low_block_liquidity');
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(66))[0], 'mm_early_high_ath');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(56))[0], 'mm_low_block_liquidity');
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
@@ -122,7 +122,7 @@ check('B2 激活面：早买确认（13 条末位）+ T429 新两类型保护臂
     assert.deepStrictEqual(on, ['high_momentum_cool_turnover', EARLY_ID], 'PT322：卖点早买空 FP 臂不激活本臂');
     assert.deepStrictEqual(R.POINT_TYPES.find((t) => t.id === 'mm_early_sellpoint_block').policy.factorCheckArmActivate, [], '卖点早买 policy 空 FP 臂');
     assert.ok(!((R.POINT_TYPES.find((t) => t.id === 'mm_early_organic_momentum').policy || {}).factorCheckArmActivate || []).includes(ARM), 'PT287：organic 已移除本臂（松绑）');
-    assert.strictEqual(EARLY_POLICY().length, 34);
+    assert.strictEqual(EARLY_POLICY().length, 35);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 25], ARM);
     assert.strictEqual(MM_POLICY().length, 28);
     assert.ok(!MM_POLICY().includes(ARM), '普通做市币不激活');

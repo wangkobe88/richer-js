@@ -101,9 +101,8 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
   for (const id of MM_TYPES) {
     if (id === 'mm_early_sellpoint_block') continue;
-    if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
-      // T399：强势做市币末位追加 mm_thin_main_blocks（T409 低位做市币同组臂）
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-5)[0], ARM, `${id} 清单倒数第四`);
+    if (id === 'market_maker_low_pit' || id === 'market_maker_rhythm_pit') {
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-4)[0], ARM, `${id} 清单倒数第三（已移除 post_peak）`);
     } else if (id === 'market_maker_regular_pit') {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-11)[0], ARM, `${id} 清单倒数第九`);
     } else if (id === 'mm_early_confirm') {
@@ -117,9 +116,9 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
     }
   }
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 28);
-  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 34);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', ARM, 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
-  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', ARM, 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 35);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_shape_broken', 'mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', ARM, 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', ARM, 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);

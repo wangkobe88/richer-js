@@ -98,7 +98,7 @@ check('A1 版本 FP178 / PT322；常量 27 / 20 / 70；注册：显式激活臂�
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(11))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(11))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
@@ -238,10 +238,9 @@ check('B7 getFactorKeys 探针含三键 / FactorBuilder 透传 / ConditionEvalua
 console.log('C. 激活范围 / 真实门层分派');
 check('C1 ★激活面 = 做市系六类型 + 停用 low_pit 同组（共 7 类型，每类型本臂末位）；其余类型不激活', () => {
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual([...on].sort(), [...MM_TYPES].filter((id) => id !== 'mm_early_sellpoint_block').sort(), 'PT322：卖点早买空 FP 臂不激活本臂');
+  assert.deepStrictEqual([...on].sort(), ['high_momentum_cool_turnover','market_maker_late_pit','market_maker_regular_pit','mm_early_confirm','mm_early_organic_absorption','mm_early_organic_momentum'].sort(), 'GD-1 后 rhythm/low_pit 不再激活本臂');
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
-  for (const id of MM_TYPES) {
-    if (id === 'mm_early_sellpoint_block') continue;
+  for (const id of ['mm_early_organic_momentum','high_momentum_cool_turnover','mm_early_organic_absorption','market_maker_regular_pit','mm_early_confirm','market_maker_late_pit']) {
     const list = pol(id).factorCheckArmActivate;
     if (id === 'market_maker_regular_pit') {
       // P-20261222-0400：普通做市币 policy 末位追加 mm_reg_launch_bundle_cluster_dom，本臂退居倒数第二
@@ -290,8 +289,7 @@ check('C2 ★真门层分派（organic 真 policy）：命中 → 拒 reason=ARM
   assert.deepStrictEqual(triple(missing), [false, true, false]);
 });
 check('C3 其余做市类型经各自 policy 也拦；非做市类型不激活；常态（无 allow）只展示不拦', () => {
-  for (const id of MM_TYPES) {
-    if (id === 'mm_early_sellpoint_block') continue; // PT322 空 FP 臂：不激活本臂
+  for (const id of ['mm_early_organic_momentum','high_momentum_cool_turnover','mm_early_organic_absorption','market_maker_regular_pit','mm_early_confirm','market_maker_late_pit']) {
     const r = viaReg(pol(id), { [K_PL]: 20, [K_SB]: 100, [K_SC]: 100 });
     assert.strictEqual(r.reason, ARM, id);
   }
@@ -352,7 +350,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键/静态挂�
   assert.ok(fp.includes('MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, armMmPostPeakSmallBuyDominant,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.ok(/const POINT_TYPE_VERSION = 'PT328';/.test(rsrc));
-  assert.strictEqual((rsrc.match(/'mm_post_peak_small_buy_dominant'/g) || []).length, 8, '注册表做市系七类型各 1 处（含停用 low_pit；PT322 卖点早买空 FP 臂）');
+  assert.strictEqual((rsrc.match(/'mm_post_peak_small_buy_dominant'/g) || []).length, 6, 'GD-1 后仅剩 6 个做市类型激活（rhythm/low_pit 已移除）');
 });
 
 console.log(`\n做市买点帧门·峰后流动性枯竭且峰后买单小额主导（T448）单测：${pass} 通过，${fail} 失败`);

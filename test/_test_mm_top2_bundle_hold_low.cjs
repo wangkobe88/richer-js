@@ -73,7 +73,7 @@ check('B1 激活面=仅后段做市（late_pit_shakeout_reclaim + market_maker_l
   assert.strictEqual(pol('late_pit_shakeout_reclaim').factorCheckArmActivate.slice(-1)[0], ARM, 'late_pit_shakeout_reclaim 清单末位');
   assert.strictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(-4)[0], ARM, 'market_maker_late_pit 清单倒数第二');
   assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate,
-    ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', ARM, 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+    ['mm_late_shape_broken', 'mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', ARM, 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_LATE.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);

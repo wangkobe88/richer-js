@@ -73,7 +73,7 @@ check('A1 版本 FP178 / PT322 / SPT8；阈值常量 25.2；臂函数导出；�
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], 'high_hold_rise_concentration_low');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_chg30_overextended');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'organized');
 });

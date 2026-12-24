@@ -83,7 +83,7 @@ check('B1 激活面=仅 mm_early_confirm（早买待确认清单末位本臂，�
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [EARLY_ID], 'PT322：卖点早买空 FP 臂不激活本臂');
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
-  assert.strictEqual(EARLY_POLICY().length, 34);
+  assert.strictEqual(EARLY_POLICY().length, 35);
   assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 18], ARM, '早买待确认清单倒数第三');
   assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 19], 'mm_post_peak_dry', '倒数第四=续三峰后流动性枯竭');
   assert.ok(!pol(MM_ID).factorCheckArmActivate.includes(ARM), '普通做市币不激活');

@@ -116,7 +116,7 @@ check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 
       assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-6), [ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'], `${id} 清单倒数第四`);
     } else if (id === 'market_maker_low_pit' || id === 'market_maker_rhythm_pit') {
       // T446 起强势做市币末位追加 mm_small_bundle_share_high
-      assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-4), [ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'], `${id} 清单倒数第三`);
+      if (id === 'market_maker_low_pit' || id === 'market_maker_rhythm_pit') assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-3), [ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high'], `${id} 清单倒数第三（已移除 post_peak）`); else assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-4), [ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'], `${id} 清单倒数第三`);
     } else if (id === 'market_maker_regular_pit') {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-10)[0], ARM, `${id} 清单倒数第八（P-20261222-0400 末位追加新臂）`);
     } else {
@@ -125,9 +125,9 @@ check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 
   }
   for (const id of T429_ON) assert.ok(pol(id).factorCheckArmActivate.includes(ARM), `${id} 共用九条保护臂含本臂`);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 28);
-  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 34);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
-  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 35);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_shape_broken', 'mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high']);
   for (const t of PTR.POINT_TYPES) {
     if (ON.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -193,7 +193,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   assert.ok(fp.includes('MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, MM_DEV_PARTIAL_SELL_EPS_PCT, armMmDevPartialSell,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 9, '注册表带引号臂码恰 9 处（做市系 + T429 新两类型 + 新类型继承 organic 11 臂；卖点早买空 FP 臂）');
-  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));
+  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high'],"));
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));
 });

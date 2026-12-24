@@ -87,12 +87,12 @@ check('B1 激活面=做市系四类型（rhythm / regular / early / late）；�
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, MM_TYPES.filter((id) => id !== 'mm_early_sellpoint_block'), 'PT322：卖点早买空 FP 臂不激活本臂');
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
-  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate.slice(-7), [ARM, 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate.slice(-6), [ARM, 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high']);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 28);
   assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.slice(-12)[0], ARM);
   assert.ok(pol('mm_early_confirm').factorCheckArmActivate.includes(ARM));
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.slice(-23)[0], ARM);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_exact_roundtrip', ARM, 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_shape_broken', 'mm_late_no_pit_drop', 'mm_exact_roundtrip', ARM, 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_TYPES.includes(t.id) && t.id !== 'mm_early_sellpoint_block') continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);

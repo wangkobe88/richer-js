@@ -68,7 +68,7 @@ check('A2 condition 逐字 = 12 子句纯 AND（含 anchorTickIsBuy == 1）且�
 check('A3 policy = 全豁 + 塞单门 + C1/band/vol 四显式激活臂（其余维度不变）', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
-    factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],
+    factorCheckArmActivate: ['epr_rebound_chase_5s_high', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],
   });
   assert.ok(!('factorCheckArmExempt' in TYPE.policy));
 });

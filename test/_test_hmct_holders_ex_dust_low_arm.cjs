@@ -51,7 +51,7 @@ check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
 });
 check('A3 真值表：<=21 命中（含恰线 21/21.0/0）；>21 放过；null/缺键/NaN/Infinity/字符串 fail-open', () => {

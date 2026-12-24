@@ -94,7 +94,7 @@ check('A3 policy = Round0b 空 FP 臂诊断臂（factorCheckArmActivate=[] ∧ s
     assert.strictEqual(TYPE.policy.cheatCheck, 'skip');
     assert.strictEqual(TYPE.policy.buyPoint, 'stuffingOnly');
     // 其余 target 其它维度不变：mm_early_confirm 仍带 34 臂、四维逐字相同（只有 factorCheckArmActivate 清空）
-    assert.strictEqual(EC_TYPE.policy.factorCheckArmActivate.length, 34);
+    assert.strictEqual(EC_TYPE.policy.factorCheckArmActivate.length, 35);
     assert.strictEqual(TYPE.policy.factorCheckArms, EC_TYPE.policy.factorCheckArms);
     assert.strictEqual(TYPE.policy.actFront, EC_TYPE.policy.actFront);
     assert.strictEqual(TYPE.policy.cheatCheck, EC_TYPE.policy.cheatCheck);

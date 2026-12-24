@@ -53,7 +53,7 @@ console.log('\nA. 老门清理回归（28 门不在 GATE_ARM_CODES / 新信号�
     'armHolderScatter', 'armEvenSplitCrew', 'armTailDipKnife', 'tailDipOrganicExempt'];
   check('A1 28 个已删门不在 GATE_ARM_CODES，键数 = 78 + 8 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 = 97', () => {
     for (const id of RETIRED_GATES) assert.strictEqual(M.GATE_ARM_CODES[id], undefined, id);
-    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 111);
+    assert.strictEqual(Object.keys(M.GATE_ARM_CODES).length, 115);
   });
   check('A2 新信号 gates 输出不含已删 28 门，总数 97 且与 GATE_ARM_CODES 键集一致', () => {
     const r = M.evaluateFactorPreBuy(baseSnap());

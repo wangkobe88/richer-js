@@ -65,7 +65,7 @@ check('A2 真值表：≤2 命中（2/1/0）；2.01/3/9 放行；缺席/非有�
 console.log('B. 注册与激活面');
 check('B1 仅 mm_early_confirm 激活（末位）；普通做市/强势/低位/后段/新类型不激活', () => {
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.slice(-13)[0], ARM);
-  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 34);
+  assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 35);
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.filter((a) => a === ARM).length, 1);
   for (const t of PTR.POINT_TYPES) {
     if (t.id === EARLY_ID) continue;

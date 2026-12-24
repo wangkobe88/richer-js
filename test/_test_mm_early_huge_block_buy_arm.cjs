@@ -144,7 +144,7 @@ check('B1 版本 FP178 / PT322；常量 2.42；显式激活臂第 90 位、门�
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
     assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(13))[0], ARM);
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], ARM);
@@ -161,7 +161,7 @@ check('B2 激活面：仅 mm_early_organic_momentum 激活（policy 13 条、第
     assert.strictEqual(organic.factorCheckArmActivate[8], ARM);
     assert.deepStrictEqual(absorp.factorCheckArmActivate, organic.factorCheckArmActivate, '新类型逐字继承 organic 13 臂');
     assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'market_maker_regular_pit').policy.factorCheckArmActivate.length, 28);
-    assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy.factorCheckArmActivate.length, 34);
+    assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy.factorCheckArmActivate.length, 35);
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: organic.factorCheckArmActivate, trendFactors: { [KEY]: 2.6247 } });
     assert.deepStrictEqual([r.pass, r.reason], [false, ARM]);
     assert.deepStrictEqual(triple(r), [true, true, true]);

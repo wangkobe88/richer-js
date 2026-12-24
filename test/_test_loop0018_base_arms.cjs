@@ -56,13 +56,13 @@ check('A1 版本 FP150 / PT287；4 臂登记（显式激活/门码/类别/常量
     assert.strictEqual(FP.factorGateCategory(a), CATS[a], a + ' 类别');
     assert.strictEqual(typeof ARM_FNS[a], 'function', a + ' 导出函数');
   }
-  assert.strictEqual(FP.HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT, 0);
+  assert.strictEqual(FP.HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT, 15);
   assert.strictEqual(FP.MM_EARLY_POST_PEAK_LIQ_HIGH_MIN_PCT, 56.8);
   assert.strictEqual(FP.MM_EARLY_MICRO_BUNDLE_SINGLE_MIN_STREAK, 1);
   assert.strictEqual(FP.MM_REG_EFFECTIVE_BUYERS_THIN_MAX, 14);
   assert.strictEqual(FP.MM_REG_EFFECTIVE_BUYERS_THIN_MIN_BUY_COUNT_60S, 1);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
 });
 
 check('A2 G1 激活面：三臂各仅目标类型激活；mm_early_micro_bundle_single 仍未进任何 policy（单变量对照）', () => {
@@ -81,13 +81,13 @@ check('A2 G1 激活面：三臂各仅目标类型激活；mm_early_micro_bundle_
   }
 });
 
-check('B1 high_hold_net_buy_negative：tradesNetBuyRatioLongWin <= 0（恰线 0 命中；正数略过；fail-open）', () => {
+check('B1 high_hold_net_buy_negative：tradesNetBuyRatioLongWin <= 15（恰线 15 命中；正数略过；fail-open）', () => {
   const fn = FP.armHighHoldNetBuyNegative;
-  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 0 }).hit, true, '恰线 0 命中');
+  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 15 }).hit, true, '恰线 15 命中');
   assert.strictEqual(fn({ tradesNetBuyRatioLongWin: -0.01 }).hit, true);
   assert.strictEqual(fn({ tradesNetBuyRatioLongWin: -100 }).hit, true);
-  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 0.01 }).hit, false);
-  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 2.86 }).hit, false);
+  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 15.01 }).hit, false);
+  assert.strictEqual(fn({ tradesNetBuyRatioLongWin: 16 }).hit, false);
   assert.strictEqual(fn(null).hit, false);
   for (const v of BI) {
     const r = fn(bad({}, 'tradesNetBuyRatioLongWin', v));
@@ -190,7 +190,7 @@ check('C2 门行 label / value / line / hit / category（键缺席值如实 —�
   assert.strictEqual(nb.category, 'dumping');
   assert.strictEqual(nb.label, '卖压出货·高点净买比转负');
   assert.ok(nb.value.includes('-5%'), nb.value);
-  assert.ok(nb.line.includes('tradesNetBuyRatioLongWin <= 0'), nb.line);
+  assert.ok(nb.line.includes('tradesNetBuyRatioLongWin <= 15'), nb.line);
   const pl = row(r, 'mm_early_post_peak_liq_high');
   assert.strictEqual(pl.category, 'entry');
   assert.strictEqual(pl.label, '点位形态·早买无主导启动峰');
@@ -241,7 +241,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   for (const a of ARMS) assert.ok(new RegExp(`${a}:\\s*'${CATS[a]}'`).test(js), 'js 镜像 ' + a);
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=529'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
   for (const fnName of ['armHighHoldNetBuyNegative', 'armMmEarlyPostPeakLiqHigh', 'armMmEarlyMicroBundleSingle', 'armMmRegEffectiveBuyersThin']) {
@@ -255,7 +255,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('MM_REG_EFFECTIVE_BUYERS_THIN_MAX, MM_REG_EFFECTIVE_BUYERS_THIN_MIN_BUY_COUNT_60S, armMmRegEffectiveBuyersThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   assert.ok(/const POINT_TYPE_VERSION = 'PT328';/.test(rsrc));
-  assert.ok(rsrc.includes("'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));  assert.ok(rsrc.includes("'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_rise_concentration_low'],"));
+  assert.ok(rsrc.includes("'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));  assert.ok(rsrc.includes("'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],"));
   assert.ok(rsrc.includes("'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
 });
 

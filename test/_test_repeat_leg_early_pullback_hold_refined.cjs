@@ -61,7 +61,7 @@ check('A1 early_pullback_hold_refined active:true；PT322/FP178/SPT8；23 类型
 check('A2 target policy 仍精确四臂；其它 18 类型 policy 零变化（无 target 四臂）', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
-    factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],
+    factorCheckArmActivate: ['epr_rebound_chase_5s_high', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],
   });
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
@@ -70,7 +70,7 @@ check('A2 target policy 仍精确四臂；其它 18 类型 policy 零变化（�
     }
   }
   const act = GL.resolveGateActivation(TYPE.policy);
-  assert.deepStrictEqual(act.fpActiveArms, ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump']);
+  assert.deepStrictEqual(act.fpActiveArms, ['epr_rebound_chase_5s_high', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump']);
 });
 check('A3 registry active 缺省表：target 激活；P22/P23 回补类型仍 inactive；其它主要缺省激活保持', () => {
   const byId = Object.fromEntries(R.POINT_TYPES.map((t) => [t.id, t.active]));
@@ -223,7 +223,7 @@ check('D2 四臂 target policy / fireFactors 回归（FP evaluateFactorPreBuy）
   });
   assert.strictEqual(r.pass, true);
   assert.deepStrictEqual(r.gates.map((g) => g.id), act.fpActiveArms);
-  assert.deepStrictEqual(r.gates.map((g) => g.blocked), [false, false, false, false, false]);
+  assert.deepStrictEqual(r.gates.map((g) => g.blocked), [false, false, false, false, false, false]);
 });
 
 console.log(`\n_test_repeat_leg_early_pullback_hold_refined: ${pass} passed, ${fail} failed`);

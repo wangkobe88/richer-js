@@ -48,7 +48,7 @@ check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'organic_max_block_buy_wallets_low');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
 });
 check('A3 真值表：<=1.56 命中（含恰线 1.56 / 0 / 负值）；>1.56 放过；null/缺键/NaN/非有限 fail-open', () => {

@@ -113,7 +113,7 @@ check('B1 版本 FP94 / PT183；常量 150；注册：显式激活臂集末位�
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(66))[0], ARM);
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(67))[0], 'high_hold_machine_net_buy');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(56))[0], 'mm_low_block_liquidity');
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(66))[0], ARM);
     assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
@@ -123,7 +123,7 @@ check('B2 激活面：仅早买确认一个类型（12 条末位）；普通做�
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
     assert.deepStrictEqual(on, [EARLY_ID], 'PT322：卖点早买空 FP 臂不激活本臂；仅早买确认');
     assert.deepStrictEqual(R.POINT_TYPES.find((t) => t.id === 'mm_early_sellpoint_block').policy.factorCheckArmActivate, [], '卖点早买 policy 空 FP 臂');
-    assert.strictEqual(EARLY_POLICY().length, 34);
+    assert.strictEqual(EARLY_POLICY().length, 35);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 26], ARM);
     assert.strictEqual(EARLY_POLICY()[EARLY_POLICY().length - 25], 'mm_early_low_exact_sell');
     assert.strictEqual(MM_POLICY().length, 28);

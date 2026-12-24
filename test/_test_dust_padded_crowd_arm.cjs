@@ -344,7 +344,7 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
             assert.strictEqual(ids[ids.length - (78)], 'mm_burst_then_dry');
             assert.strictEqual(ids[ids.length - (77)], 'mm_holder_stall');
             assert.strictEqual(ids[ids.length - (74)], 'mm_multi_wallet_bundle');
-            assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+            assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
             for (const id of Object.keys(FP.GATE_ARM_CODES)) assert.ok(FP.factorGateCategory(id), `门 ${id} 无类别`);
         });
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');

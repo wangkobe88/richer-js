@@ -63,7 +63,7 @@ check('A2 注册位置：ACTIVATION_ONLY 末位 / GATE_ARM_CODES 末位 / 键值
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_chg30_overextended');
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_chg30_overextended');

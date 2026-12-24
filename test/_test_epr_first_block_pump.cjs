@@ -40,6 +40,7 @@ const ARM_LOW = 'epr_launch_below_140';
 const ARM_HIGH = 'epr_launch_above_240';
 const ARM_VOL = 'epr_lifetime_volume_high';
 const ARMS5 = [ARM_C1, ARM_LOW, ARM_HIGH, ARM_VOL, ARM];
+const ARMS6 = ['epr_rebound_chase_5s_high', ...ARMS5];
 const KEY = 'firstBlockRiseFromLaunchPct';
 const ID = 'early_pullback_hold_refined';
 const TYPE = R.POINT_TYPES.find((t) => t.id === ID);
@@ -69,7 +70,7 @@ check('A2 注册末位：ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES 末�
   assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10), [...ARMS5, 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-6)[0], ARM);
   assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-10), [...ARMS5, 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
@@ -148,22 +149,22 @@ console.log('C. 激活范围（仅 target policy）');
 check('C1 仅 early_pullback_hold_refined 激活精确五臂顺序；target policy 其它维度原样；其余 18 类型零变化', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
-    factorCheckArmActivate: ARMS5,
+    factorCheckArmActivate: ARMS6,
   });
-  for (const arm of ARMS5) {
+  for (const arm of ARMS6) {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(arm)).map((t) => t.id);
     assert.deepStrictEqual(on, [ID], `arm ${arm} 仅 target 激活`);
   }
   assert.strictEqual(R.POINT_TYPES.length, 28);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
-    for (const arm of ARMS5) {
+    for (const arm of ARMS6) {
       assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(arm), `${t.id} 不应激活 ${arm}`);
     }
   }
   const act = GL.resolveGateActivation(TYPE.policy);
   assert.strictEqual(act.fp, 'skip');
-  assert.deepStrictEqual(act.fpActiveArms, ARMS5);
+  assert.deepStrictEqual(act.fpActiveArms, ARMS6);
   assert.strictEqual(act.af, 'pass');
   assert.strictEqual(act.cheat, 'skip');
   assert.strictEqual(act.bp, 'stuffingOnly');
@@ -187,19 +188,19 @@ check('D1 armed allow + pruneInactiveArms：150/203.21 拒 reason=ARM；仅本�
   for (const v of [150, 203.21]) {
     const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: v } });
     assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]], `v=${v}`);
-    assert.strictEqual(hit.gates.length, 5);
-    assert.deepStrictEqual(hit.gates.map((g) => g.id), ARMS5);
-    assert.deepStrictEqual(hit.gates.map((g) => g.blocked), [false, false, false, false, true]);
+    assert.strictEqual(hit.gates.length, 6);
+    assert.deepStrictEqual(hit.gates.map((g) => g.id), ARMS6);
+    assert.deepStrictEqual(hit.gates.map((g) => g.blocked), [false, false, false, false, false, true]);
     assert.deepStrictEqual(hit.rawHits, [ARM]);
   }
   const passEv = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 149.99 } });
   assert.deepStrictEqual([passEv.pass, passEv.reason], [true, null]);
-  assert.strictEqual(passEv.gates.length, 5);
-  assert.deepStrictEqual(passEv.gates.map((g) => g.blocked), [false, false, false, false, false]);
+  assert.strictEqual(passEv.gates.length, 6);
+  assert.deepStrictEqual(passEv.gates.map((g) => g.blocked), [false, false, false, false, false, false]);
   const missing = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: {} });
   assert.deepStrictEqual([missing.pass, missing.reason], [true, null]);
-  assert.strictEqual(missing.gates.length, 5);
-  assert.deepStrictEqual(missing.gates.map((g) => g.value), [null, null, null, null, null]);
+  assert.strictEqual(missing.gates.length, 6);
+  assert.deepStrictEqual(missing.gates.map((g) => g.value), ['5s涨幅 —', null, null, null, null, null]);
 });
 check('D2 未激活类型（含 armed 但 allow 不含本臂）：150/500 不拦且不因 prune 出错；unknown/null 安全', () => {
   for (const id of ['high_hold_retail', 'market_maker_regular_pit', 'normal']) {
@@ -211,7 +212,7 @@ check('D2 未激活类型（含 armed 但 allow 不含本臂）：150/500 不拦
   assert.strictEqual(other.pass, true);
   assert.ok(!other.gates.some((g) => g.id === ARM));
   for (const tf of [{}, { [KEY]: null }, { [KEY]: 'x' }, { [KEY]: NaN }, { [KEY]: Infinity }, { [KEY]: -Infinity }, { unknownKey: 1 }]) {
-    const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: ARMS5, trendFactors: tf, pruneInactiveArms: true });
+    const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: ARMS6, trendFactors: tf, pruneInactiveArms: true });
     assert.strictEqual(r.pass, true);
   }
 });
@@ -239,7 +240,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT328';"));
-  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
+  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_rebound_chase_5s_high', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_first_block_pump'/g) || []).length, 1, '注册表代码仅 target 1 处');
 });
@@ -313,8 +314,8 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     assert.strictEqual(calls.fireFactors[KEY], 100, 'fireFactors 含完整 firstBlockRiseFromLaunchPct 且非空');
     assert.strictEqual(calls.fpResult.pass, true);
     assert.strictEqual(calls.fpResult.reason, null);
-    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS5);
-    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, false]);
+    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS6);
+    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, false, false]);
   });
   await checkAsync('F2 triggerOnly fireFactors 含 firstBlockRiseFromLaunchPct=150/203.21/1000：epr_first_block_pump 拒；149.99 放行', async () => {
     for (const [v, passExp] of [[150, false], [203.21, false], [1000, false], [149.99, true]]) {
@@ -328,8 +329,8 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
       assert.strictEqual(calls.fireFactors[KEY], v, `fireFactors KEY v=${v}`);
       assert.strictEqual(calls.fpResult.pass, passExp, `pass v=${v}`);
       assert.strictEqual(calls.fpResult.reason, passExp ? null : ARM, `reason v=${v}`);
-      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS5);
-      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, !passExp]);
+      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS6);
+      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, false, !passExp]);
     }
   });
   console.log(`\n_test_epr_first_block_pump: ${pass} passed, ${fail} failed`);
