@@ -185,16 +185,8 @@ pub(crate) fn build_subset_factor_map_inner(
     } else {
         0.0
     };
-    let age = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 60000.0
-    } else {
-        0.0
-    };
-    let token_age_sec = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 1000.0
-    } else {
-        0.0
-    };
+    let age = crate::util::state_age_minutes(state.created_at_ms, now_ms);
+    let token_age_sec = crate::util::state_token_age_sec(state.created_at_ms, now_ms);
     let since_first_trade_sec = if state._first_trade_at_ms > 0.0 {
         Some((now_ms - state._first_trade_at_ms) / 1000.0)
     } else {

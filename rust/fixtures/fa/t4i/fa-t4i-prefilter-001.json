@@ -66,7 +66,14 @@
       "clearedHeldSk",
       "pf2SkBefore",
       "pf2Trig",
-      "pf2SkAfter"
+      "pf2SkAfter",
+      "nanCreatedSkip",
+      "nanCreatedBuild",
+      "nanCreatedTrig",
+      "nanCreatedSk",
+      "nanInSkip",
+      "nanInSk",
+      "nanInSk2"
     ],
     "integration": []
   },
@@ -84,7 +91,7 @@
     "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
     "scripts/deploy-trading-strategy.cjs": "32272ff4d15143b7db05a3d7e12a983bf55ffe8d826dd02c57de01bc386ef673"
   },
-  "description": "setPreFilter 归一化（null/[]/单对象/缺省 -Inf/0 保留/NaN/字符串界/多区间/清除）；[2,10] 边界 1.999/2/10/10.001 三路同结果同计数；NaN 界永不跳；字符串界 ToNumber；负 age 缺省下界 -∞；清除恢复且计数不清零；持仓豁免（T4f setBuyState 全键 PositionState）与清仓恢复；subset 出窗单计",
+  "description": "setPreFilter 归一化（null/[]/单对象/缺省 -Inf/0 保留/NaN/字符串界/多区间/清除）；[2,10] 边界 1.999/2/10/10.001 三路同结果同计数；NaN 界永不跳；字符串界 ToNumber；负 age 缺省下界 -∞；清除恢复且计数不清零；持仓豁免（T4f setBuyState 全键 PositionState）与清仓恢复；subset 出窗单计；createdAtMs=NaN falsy age=0 在窗/出窗一致",
   "projection": {
     "slice": "M1-T4i",
     "mode": "cross-slice",
@@ -648,7 +655,14 @@
       "clearedHeldSk",
       "pf2SkBefore",
       "pf2Trig",
-      "pf2SkAfter"
+      "pf2SkAfter",
+      "nanCreatedSkip",
+      "nanCreatedBuild",
+      "nanCreatedTrig",
+      "nanCreatedSk",
+      "nanInSkip",
+      "nanInSk",
+      "nanInSk2"
     ]
   },
   "expectIds": [
@@ -709,7 +723,14 @@
     "clearedHeldSk",
     "pf2SkBefore",
     "pf2Trig",
-    "pf2SkAfter"
+    "pf2SkAfter",
+    "nanCreatedSkip",
+    "nanCreatedBuild",
+    "nanCreatedTrig",
+    "nanCreatedSk",
+    "nanInSkip",
+    "nanInSk",
+    "nanInSk2"
   ],
   "eventsExpectCount": 0,
   "config": {
@@ -1250,6 +1271,90 @@
     {
       "op": "getPreFilterSkipped",
       "expectId": "pf2SkAfter"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xnan",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "NAN"
+      }
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xnan",
+      "fields": {
+        "createdAtMs": {
+          "$jsNumber": "NaN"
+        }
+      }
+    },
+    {
+      "op": "setPreFilter",
+      "ranges": [
+        {
+          "minAgeMinutes": 2,
+          "maxAgeMinutes": 10
+        }
+      ]
+    },
+    {
+      "op": "shouldSkipTickBuild",
+      "token": "0xnan",
+      "now": 1700000060000,
+      "expectId": "nanCreatedSkip"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xnan",
+      "now": 1700000060000,
+      "expectId": "nanCreatedBuild"
+    },
+    {
+      "op": "buildTriggerFactorMap",
+      "token": "0xnan",
+      "now": 1700000060000,
+      "neededKeys": [
+        "age"
+      ],
+      "expectId": "nanCreatedTrig"
+    },
+    {
+      "op": "getPreFilterSkipped",
+      "expectId": "nanCreatedSk"
+    },
+    {
+      "op": "setPreFilter",
+      "ranges": [
+        {
+          "minAgeMinutes": -1,
+          "maxAgeMinutes": 1
+        }
+      ]
+    },
+    {
+      "op": "shouldSkipTickBuild",
+      "token": "0xnan",
+      "now": 1700000060000,
+      "expectId": "nanInSkip"
+    },
+    {
+      "op": "getPreFilterSkipped",
+      "expectId": "nanInSk"
+    },
+    {
+      "op": "buildTriggerFactorMap",
+      "token": "0xnan",
+      "now": 1700000060000,
+      "neededKeys": [
+        "age"
+      ]
+    },
+    {
+      "op": "getPreFilterSkipped",
+      "expectId": "nanInSk2"
     }
   ],
   "expect": {
@@ -4203,8 +4308,15 @@
     "clearedHeldSk": 11,
     "pf2SkBefore": 11,
     "pf2Trig": null,
-    "pf2SkAfter": 12
+    "pf2SkAfter": 12,
+    "nanCreatedSkip": true,
+    "nanCreatedBuild": null,
+    "nanCreatedTrig": null,
+    "nanCreatedSk": 15,
+    "nanInSkip": false,
+    "nanInSk": 15,
+    "nanInSk2": 15
   },
   "events": [],
-  "fixtureSha256": "1e279476c0134848afb5a7ea2ec67f7b73aaf79875cc9805444f0e775bc1c91c"
+  "fixtureSha256": "d5f811542d705c2ced31cd0c8af2f1944105bd0f52de5af3c211dfcf8172288c"
 }

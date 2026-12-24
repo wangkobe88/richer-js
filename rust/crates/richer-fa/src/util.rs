@@ -511,3 +511,22 @@ impl std::hash::Hasher for FnvHasher {
 }
 
 pub type FnvBuildHasher = std::hash::BuildHasherDefault<FnvHasher>;
+
+/// Shared JS `state.createdAtMs ? (now - createdAtMs) / 60000 : 0` age
+/// predicate used by full build, subset build, and preFilter skip checks.
+pub(crate) fn state_age_minutes(created_at_ms: f64, now_ms: f64) -> f64 {
+    if js_truthy_f64(created_at_ms) {
+        (now_ms - created_at_ms) / 60000.0
+    } else {
+        0.0
+    }
+}
+
+/// Shared JS `state.createdAtMs ? (now - createdAtMs) / 1000 : 0`.
+pub(crate) fn state_token_age_sec(created_at_ms: f64, now_ms: f64) -> f64 {
+    if js_truthy_f64(created_at_ms) {
+        (now_ms - created_at_ms) / 1000.0
+    } else {
+        0.0
+    }
+}

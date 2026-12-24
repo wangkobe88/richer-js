@@ -334,6 +334,7 @@ name = "richer-strategy"
 version = "0.1.0"
 dependencies = [
  "richer-core",
+ "richer-fa",
  "serde",
  "serde_json",
  "zmij",

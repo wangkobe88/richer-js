@@ -1490,10 +1490,25 @@ function buildPrefilter001() {
     buildTrig(ops, '0xpf2', bNow(1), ['age'], 'pf2Trig');
     call(ops, 'getPreFilterSkipped', {}, 'pf2SkAfter');
 
+    // createdAtMs=NaN（JS falsy → age=0）：preFilter [2,10] 出窗 skip/build/trigger 三路一致；
+    // 换成 [-1,1] 后 age=0 在窗，不跳过（计数不变）。
+    reg(ops, '0xnan', { createdAtMs: T0, totalSupply: 1e9, platform: 'fourmeme', symbol: 'NAN' });
+    patch(ops, '0xnan', { createdAtMs: NaN });
+    call(ops, 'setPreFilter', { ranges: [{ minAgeMinutes: 2, maxAgeMinutes: 10 }] });
+    call(ops, 'shouldSkipTickBuild', { token: '0xnan', now: bNow(1) }, 'nanCreatedSkip');
+    build(ops, '0xnan', bNow(1), 'nanCreatedBuild');
+    buildTrig(ops, '0xnan', bNow(1), ['age'], 'nanCreatedTrig');
+    call(ops, 'getPreFilterSkipped', {}, 'nanCreatedSk');
+    call(ops, 'setPreFilter', { ranges: [{ minAgeMinutes: -1, maxAgeMinutes: 1 }] });
+    call(ops, 'shouldSkipTickBuild', { token: '0xnan', now: bNow(1) }, 'nanInSkip');
+    call(ops, 'getPreFilterSkipped', {}, 'nanInSk');
+    buildTrig(ops, '0xnan', bNow(1), ['age']);
+    call(ops, 'getPreFilterSkipped', {}, 'nanInSk2');
+
     return mkDef('fa-t4i-prefilter-001', {
         scope: 'independent',
         requires: ['T4a', 'T4f'],
-        description: 'setPreFilter 归一化（null/[]/单对象/缺省 -Inf/0 保留/NaN/字符串界/多区间/清除）；[2,10] 边界 1.999/2/10/10.001 三路同结果同计数；NaN 界永不跳；字符串界 ToNumber；负 age 缺省下界 -∞；清除恢复且计数不清零；持仓豁免（T4f setBuyState 全键 PositionState）与清仓恢复；subset 出窗单计',
+        description: 'setPreFilter 归一化（null/[]/单对象/缺省 -Inf/0 保留/NaN/字符串界/多区间/清除）；[2,10] 边界 1.999/2/10/10.001 三路同结果同计数；NaN 界永不跳；字符串界 ToNumber；负 age 缺省下界 -∞；清除恢复且计数不清零；持仓豁免（T4f setBuyState 全键 PositionState）与清仓恢复；subset 出窗单计；createdAtMs=NaN falsy age=0 在窗/出窗一致',
         ops,
         notes: 'preFilter [null] TypeError 属 jsOnly（QA N11）公共 fixture 不收录；getPreFilter 保留原值（字符串界原样、缺省 ±Infinity 编码 $jsNumber）；计数逐次真实累加。',
     });
@@ -1567,6 +1582,15 @@ function checkPrefilter001(fx) {
     assertEq(dec(fx, 'pf2SkBefore'), 11, 'pf2SkBefore');
     assertEq(dec(fx, 'pf2Trig'), null, 'pf2Trig null');
     assertEq(dec(fx, 'pf2SkAfter'), 12, 'pf2SkAfter single count');
+
+    // createdAtMs=NaN (falsy -> age=0): out-of-window [2,10] + in-window [-1,1].
+    assertEq(dec(fx, 'nanCreatedSkip'), true, 'nanCreatedSkip');
+    assertEq(dec(fx, 'nanCreatedBuild'), null, 'nanCreatedBuild null');
+    assertEq(dec(fx, 'nanCreatedTrig'), null, 'nanCreatedTrig null');
+    assertEq(dec(fx, 'nanCreatedSk'), 15, 'nanCreatedSk +3');
+    assertEq(dec(fx, 'nanInSkip'), false, 'nanInSkip false');
+    assertEq(dec(fx, 'nanInSk'), 15, 'nanInSk unchanged');
+    assertEq(dec(fx, 'nanInSk2'), 15, 'nanInSk2 unchanged');
 }
 
 // ───────────────────────── 5. fa-t4i-subset-001 ─────────────────────────

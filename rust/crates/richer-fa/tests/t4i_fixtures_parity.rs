@@ -3,8 +3,11 @@
 //! Runs every `rust/fixtures/fa/t4i/*.json` through a harness mirroring
 //! `scripts/rust-parity/fa-t4i-fixture-harness.cjs`: all-own-keys +
 //! `keySetSorted` projection, metadata/sections/requires/jsOnly checks,
-//! jsOracle key-set audit, and consumer-side ConditionEvaluator ops using a
-//! test-local parser/evaluator (richer-fa must not depend on richer-strategy).
+//! jsOracle key-set audit. Consumer-side ConditionEvaluator ops (49 on
+//! fa-t4i-cheap-001) are explicitly skipped here and executed against the
+//! production `richer-strategy` crate in
+//! `richer-strategy/tests/t4i_key_closure.rs` (richer-fa must not depend on
+//! richer-strategy).
 
 use std::cell::RefCell;
 use std::fs;
@@ -70,6 +73,15 @@ const EXPECTED_SOURCE_SHA256: [(&str, &str); 7] = [
     ),
 ];
 const KNOWN_PREREQS: [&str; 9] = ["T4a", "T4b", "T4c", "T4d", "T4e", "T4f", "T4g", "T4h", "T4i"];
+/// Consumer-side condition ops are verified against production `richer-strategy`
+/// in `richer-strategy/tests/t4i_key_closure.rs` (Q6: richer-fa must not depend
+/// on richer-strategy). Here they are skipped explicitly and counted.
+const CONSUMER_OPS: [&str; 4] = [
+    "collectFactorKeys",
+    "extractBuyRangeFromCondition",
+    "evaluateTri",
+    "deriveTriggerKeys",
+];
 
 fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
@@ -642,6 +654,9 @@ impl Harness {
             if matches!(op.get("jsOnly"), Some(Value::Bool(true))) {
                 continue;
             }
+            if CONSUMER_OPS.contains(&kind) {
+                continue;
+            }
             let result = self.run_op(op);
             self.drain_all_events();
             if let Some(expect_id) = op.get("expectId").and_then(|v| v.as_str()) {
@@ -764,93 +779,6 @@ impl Harness {
                 let fm = parse_factors_map_opt(op.get("factors"));
                 return Ok(Value::Bool(is_organic_shape_matched(fm.as_ref())));
             }
-            "collectFactorKeys" => {
-                let cond = cond_str_arg(op)?;
-                let mut keys = collect_factor_keys(&cond)
-                    .map_err(|e| HarnessError::error(format!("[harness] parse: {}", e)))?;
-                keys.sort();
-                return Ok(Value::Array(keys.into_iter().map(Value::String).collect()));
-            }
-            "extractBuyRangeFromCondition" => {
-                let cond = cond_str_arg(op)?;
-                return Ok(extract_buy_range(&cond));
-            }
-            "evaluateTri" => {
-                let cond = cond_str_arg(op)?;
-                let ast = parse_condition(&cond)
-                    .map_err(|e| HarnessError::error(format!("[harness] parse: {}", e)))?;
-                let factors = match op.get("factors") {
-                    Some(Value::Object(m)) => m.clone(),
-                    _ => Map::new(),
-                };
-                let known: Option<IndexSet<String>> = match op.get("knownKeys") {
-                    None | Some(Value::Null) => None,
-                    Some(Value::Array(a)) => {
-                        let mut s = IndexSet::new();
-                        for x in a {
-                            if let Some(st) = x.as_str() {
-                                s.insert(st.to_string());
-                            }
-                        }
-                        Some(s)
-                    }
-                    Some(_) => {
-                        return Err(HarnessError::error(
-                            "[harness] evaluateTri.knownKeys 须为数组/Set/null",
-                        ))
-                    }
-                };
-                return Ok(match evaluate_tri(&ast, &factors, known.as_ref()) {
-                    Tri::True => Value::Bool(true),
-                    Tri::False => Value::Bool(false),
-                    Tri::Unknown => Value::Null,
-                });
-            }
-            "deriveTriggerKeys" => {
-                let legs = op
-                    .get("legs")
-                    .and_then(|v| v.as_array())
-                    .cloned()
-                    .unwrap_or_default();
-                let mut buy_keys: IndexSet<String> = IndexSet::new();
-                for leg in legs {
-                    let action = leg.get("action").and_then(|v| v.as_str()).unwrap_or("");
-                    let cond = match leg.get("condition") {
-                        Some(Value::String(s)) if !s.is_empty() => s,
-                        _ => continue,
-                    };
-                    if action != "buy" {
-                        continue;
-                    }
-                    if let Ok(keys) = collect_factor_keys(cond) {
-                        for k in keys {
-                            buy_keys.insert(k);
-                        }
-                    }
-                }
-                let buy_trigger_keys = if buy_keys.is_empty() {
-                    Value::Null
-                } else {
-                    let mut v: Vec<String> = buy_keys.iter().cloned().collect();
-                    v.sort();
-                    Value::Array(v.into_iter().map(Value::String).collect())
-                };
-                let mut cheap: Vec<String> = TRIGGER_CHEAP_KEYS
-                    .iter()
-                    .filter(|k| buy_keys.contains(**k))
-                    .map(|k| (*k).to_string())
-                    .collect();
-                cheap.sort();
-                let trigger_cheap_keys = if cheap.is_empty() {
-                    Value::Null
-                } else {
-                    Value::Array(cheap.into_iter().map(Value::String).collect())
-                };
-                let mut out = Map::new();
-                out.insert("buyTriggerKeys".to_string(), buy_trigger_keys);
-                out.insert("triggerCheapKeys".to_string(), trigger_cheap_keys);
-                return Ok(Value::Object(out));
-            }
             _ => {}
         }
         let name = self.target_name(op);
@@ -883,6 +811,31 @@ impl Harness {
         };
 
         match kind {
+            "patchTokenState" => {
+                let token = match op.get("token") {
+                    Some(Value::String(s)) => s.clone(),
+                    _ => return Ok(js_undefined()),
+                };
+                let fields: Vec<(String, Value)> = match op.get("fields").and_then(|v| v.as_object()) {
+                    Some(m) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+                    None => {
+                        return Err(HarnessError::error(
+                            "[harness] patchTokenState.fields 须为对象",
+                        ))
+                    }
+                };
+                match rec.fa.patch_state_encoded(&token, &fields) {
+                    Ok(true) => Ok(js_undefined()),
+                    Ok(false) => Err(HarnessError::error(format!(
+                        "[harness] patchTokenState: token {} 无 state",
+                        token
+                    ))),
+                    Err(e) => Err(HarnessError::error(format!(
+                        "[harness] patchTokenState: {}",
+                        e
+                    ))),
+                }
+            }
             "registerToken" => {
                 let token = match op.get("token") {
                     Some(Value::String(s)) => s.clone(),
@@ -1189,614 +1142,6 @@ impl Harness {
             ))),
         }
     }
-}
-
-// ──────────────────────── test-local ConditionEvaluator ────────────────────────
-
-#[derive(Clone, Debug)]
-enum Ast {
-    And(Box<Ast>, Box<Ast>),
-    Or(Box<Ast>, Box<Ast>),
-    IsNull(String),
-    IsNotNull(String),
-    Cmp {
-        operator: String,
-        left: String,
-        right: String,
-        right_string: bool,
-    },
-}
-
-fn cond_str_arg(op: &Value) -> Result<String, HarnessError> {
-    match op.get("cond") {
-        Some(Value::String(s)) => Ok(s.clone()),
-        _ => Err(HarnessError::error("[harness] cond 须为字符串")),
-    }
-}
-
-fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_' || c == '.'
-}
-
-fn parse_condition(input: &str) -> Result<Ast, String> {
-    if input.is_empty() {
-        return Err("条件表达式必须是字符串".to_string());
-    }
-    let chars: Vec<char> = input.trim().chars().collect();
-    let mut pos = 0usize;
-    fn skip_ws(chars: &[char], pos: &mut usize) {
-        while *pos < chars.len() && chars[*pos].is_whitespace() {
-            *pos += 1;
-        }
-    }
-    fn parse_or(chars: &[char], pos: &mut usize) -> Result<Ast, String> {
-        let mut left = parse_and(chars, pos)?;
-        loop {
-            skip_ws(chars, pos);
-            if *pos + 2 <= chars.len()
-                && chars[*pos].to_ascii_uppercase() == 'O'
-                && chars[*pos + 1].to_ascii_uppercase() == 'R'
-            {
-                *pos += 2;
-                skip_ws(chars, pos);
-                let right = parse_and(chars, pos)?;
-                left = Ast::Or(Box::new(left), Box::new(right));
-            } else {
-                break;
-            }
-        }
-        Ok(left)
-    }
-    fn parse_and(chars: &[char], pos: &mut usize) -> Result<Ast, String> {
-        let mut left = parse_primary(chars, pos)?;
-        loop {
-            skip_ws(chars, pos);
-            if *pos + 3 <= chars.len()
-                && chars[*pos].to_ascii_uppercase() == 'A'
-                && chars[*pos + 1].to_ascii_uppercase() == 'N'
-                && chars[*pos + 2].to_ascii_uppercase() == 'D'
-            {
-                *pos += 3;
-                skip_ws(chars, pos);
-                let right = parse_primary(chars, pos)?;
-                left = Ast::And(Box::new(left), Box::new(right));
-            } else {
-                break;
-            }
-        }
-        Ok(left)
-    }
-    fn parse_primary(chars: &[char], pos: &mut usize) -> Result<Ast, String> {
-        skip_ws(chars, pos);
-        if *pos < chars.len() && chars[*pos] == '(' {
-            *pos += 1;
-            let expr = parse_or(chars, pos)?;
-            skip_ws(chars, pos);
-            if *pos < chars.len() && chars[*pos] == ')' {
-                *pos += 1;
-                return Ok(expr);
-            }
-            return Err("括号不匹配".to_string());
-        }
-        parse_comparison(chars, pos)
-    }
-    fn parse_comparison(chars: &[char], pos: &mut usize) -> Result<Ast, String> {
-        skip_ws(chars, pos);
-        let start = *pos;
-        while *pos < chars.len() && is_word_char(chars[*pos]) {
-            *pos += 1;
-        }
-        let left: String = chars[start..*pos].iter().collect::<String>().trim().to_string();
-        if left.is_empty() {
-            return Err("期望操作数".to_string());
-        }
-        skip_ws(chars, pos);
-        let rest_upper: Vec<char> = chars[*pos..].iter().map(|c| c.to_ascii_uppercase()).collect();
-        if rest_upper.len() >= 6 && rest_upper[..6] == ['I', 'S', ' ', 'N', 'O', 'T'] {
-            *pos += 6;
-            skip_ws(chars, pos);
-            let rest: Vec<char> = chars[*pos..].iter().map(|c| c.to_ascii_uppercase()).collect();
-            if rest.len() >= 4 && rest[..4] == ['N', 'U', 'L', 'L'] {
-                *pos += 4;
-                return Ok(Ast::IsNotNull(left));
-            }
-            return Err("IS NOT 后期望 NULL".to_string());
-        }
-        if rest_upper.len() >= 2 && rest_upper[..2] == ['I', 'S'] {
-            *pos += 2;
-            skip_ws(chars, pos);
-            let rest: Vec<char> = chars[*pos..].iter().map(|c| c.to_ascii_uppercase()).collect();
-            if rest.len() >= 4 && rest[..4] == ['N', 'U', 'L', 'L'] {
-                *pos += 4;
-                return Ok(Ast::IsNull(left));
-            }
-            return Err("IS 后期望 NULL".to_string());
-        }
-        let mut operator: Option<String> = None;
-        if *pos + 2 <= chars.len() {
-            let two: String = chars[*pos..*pos + 2].iter().collect();
-            if matches!(two.as_str(), ">=" | "<=" | "==" | "!=") {
-                operator = Some(two);
-                *pos += 2;
-            }
-        }
-        if operator.is_none() && *pos < chars.len() {
-            let c = chars[*pos];
-            if matches!(c, '>' | '<' | '=') {
-                operator = Some(c.to_string());
-                *pos += 1;
-            }
-        }
-        let operator = match operator {
-            Some(o) => o,
-            None => return Err("期望比较运算符".to_string()),
-        };
-        skip_ws(chars, pos);
-        if *pos < chars.len() && chars[*pos] == '\'' {
-            let close = chars[*pos + 1..].iter().position(|c| *c == '\'');
-            match close {
-                Some(rel) => {
-                    let s: String = chars[*pos + 1..*pos + 1 + rel].iter().collect();
-                    *pos = *pos + 1 + rel + 1;
-                    return Ok(Ast::Cmp {
-                        operator,
-                        left,
-                        right: s,
-                        right_string: true,
-                    });
-                }
-                None => return Err("字符串字面量未闭合（缺右单引号）".to_string()),
-            }
-        }
-        let right_start = *pos;
-        while *pos < chars.len() && (chars[*pos] == '-' || is_word_char(chars[*pos])) {
-            *pos += 1;
-        }
-        let right: String = chars[right_start..*pos]
-            .iter()
-            .collect::<String>()
-            .trim()
-            .to_string();
-        if right.is_empty() {
-            return Err("期望右操作数".to_string());
-        }
-        Ok(Ast::Cmp {
-            operator,
-            left,
-            right,
-            right_string: false,
-        })
-    }
-    parse_or(&chars, &mut pos)
-}
-
-fn is_numeric_literal(s: &str) -> bool {
-    let t = s.trim();
-    if t.is_empty() {
-        return false;
-    }
-    let bytes: Vec<char> = t.chars().collect();
-    let mut i = 0;
-    if i < bytes.len() && (bytes[i] == '+' || bytes[i] == '-') {
-        i += 1;
-    }
-    let mut digits_before = 0;
-    while i < bytes.len() && bytes[i].is_ascii_digit() {
-        digits_before += 1;
-        i += 1;
-    }
-    let mut digits_after = 0;
-    let mut has_dot = false;
-    if i < bytes.len() && bytes[i] == '.' {
-        has_dot = true;
-        i += 1;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            digits_after += 1;
-            i += 1;
-        }
-    }
-    if digits_before == 0 && digits_after == 0 {
-        return false;
-    }
-    let _ = has_dot;
-    if i < bytes.len() && (bytes[i] == 'e' || bytes[i] == 'E') {
-        i += 1;
-        if i < bytes.len() && (bytes[i] == '+' || bytes[i] == '-') {
-            i += 1;
-        }
-        let mut exp_digits = 0;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            exp_digits += 1;
-            i += 1;
-        }
-        if exp_digits == 0 {
-            return false;
-        }
-    }
-    i == bytes.len()
-}
-
-fn collect_walk(ast: &Ast, out: &mut IndexSet<String>) {
-    match ast {
-        Ast::And(l, r) | Ast::Or(l, r) => {
-            collect_walk(l, out);
-            collect_walk(r, out);
-        }
-        Ast::IsNull(op) | Ast::IsNotNull(op) => {
-            out.insert(op.clone());
-        }
-        Ast::Cmp {
-            left,
-            right,
-            right_string,
-            ..
-        } => {
-            out.insert(left.clone());
-            if !*right_string && !right.is_empty() && !is_numeric_literal(right) {
-                out.insert(right.clone());
-            }
-        }
-    }
-}
-
-fn collect_factor_keys(cond: &str) -> Result<Vec<String>, String> {
-    if cond.is_empty() {
-        return Err("条件表达式必须是字符串".to_string());
-    }
-    let ast = parse_condition(cond)?;
-    let mut out = IndexSet::new();
-    collect_walk(&ast, &mut out);
-    Ok(out.into_iter().collect())
-}
-
-#[derive(Clone, Copy, Debug)]
-struct RangeOpt {
-    min: Option<f64>,
-    max: Option<f64>,
-}
-
-fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b || (a == 0.0 && b == 0.0 && a.is_sign_negative()) {
-        a
-    } else {
-        b
-    }
-}
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b || (a == 0.0 && b == 0.0 && a.is_sign_positive()) {
-        a
-    } else {
-        b
-    }
-}
-
-fn walk_buy_range(node: &Ast) -> Option<RangeOpt> {
-    match node {
-        Ast::And(l, r) => match (walk_buy_range(l), walk_buy_range(r)) {
-            (None, None) => None,
-            (None, Some(r)) => Some(r),
-            (Some(l), None) => Some(l),
-            (Some(l), Some(r)) => Some(RangeOpt {
-                min: match (l.min, r.min) {
-                    (None, None) => None,
-                    (Some(a), None) => Some(a),
-                    (None, Some(b)) => Some(b),
-                    (Some(a), Some(b)) => Some(js_max(a, b)),
-                },
-                max: match (l.max, r.max) {
-                    (None, None) => None,
-                    (Some(a), None) => Some(a),
-                    (None, Some(b)) => Some(b),
-                    (Some(a), Some(b)) => Some(js_min(a, b)),
-                },
-            }),
-        },
-        Ast::Or(l, r) => {
-            let lv = walk_buy_range(l)?;
-            let rv = walk_buy_range(r)?;
-            let lo = js_min(
-                lv.min.unwrap_or(f64::NEG_INFINITY),
-                rv.min.unwrap_or(f64::NEG_INFINITY),
-            );
-            let hi = js_max(
-                lv.max.unwrap_or(f64::INFINITY),
-                rv.max.unwrap_or(f64::INFINITY),
-            );
-            Some(RangeOpt {
-                min: if lo.is_finite() { Some(lo) } else { None },
-                max: if hi.is_finite() { Some(hi) } else { None },
-            })
-        }
-        Ast::Cmp {
-            operator,
-            left,
-            right,
-            ..
-        } => {
-            let num = value_to_number(&Value::String(right.clone()));
-            if !num.is_finite() {
-                return None;
-            }
-            if left == "age" {
-                if operator == "<" || operator == "<=" {
-                    return Some(RangeOpt {
-                        min: None,
-                        max: Some(num),
-                    });
-                }
-                if operator == ">" || operator == ">=" {
-                    return Some(RangeOpt {
-                        min: Some(num),
-                        max: None,
-                    });
-                }
-            }
-            if left == "tokenAgeSec" {
-                if operator == "<" || operator == "<=" {
-                    return Some(RangeOpt {
-                        min: None,
-                        max: Some(num / 60.0),
-                    });
-                }
-                if operator == ">" || operator == ">=" {
-                    return Some(RangeOpt {
-                        min: Some(num / 60.0),
-                        max: None,
-                    });
-                }
-            }
-            None
-        }
-        _ => None,
-    }
-}
-
-fn extract_buy_range(cond: &str) -> Value {
-    if cond.is_empty() {
-        return Value::Null;
-    }
-    let ast = match parse_condition(cond) {
-        Ok(a) => a,
-        Err(_) => return Value::Null,
-    };
-    match walk_buy_range(&ast) {
-        None => Value::Null,
-        Some(r) => {
-            let mut m = Map::new();
-            if let Some(v) = r.min {
-                m.insert("minAgeMinutes".to_string(), jsnum::encode_number(v));
-            }
-            if let Some(v) = r.max {
-                m.insert("maxAgeMinutes".to_string(), jsnum::encode_number(v));
-            }
-            Value::Object(m)
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-enum JsVal {
-    Number(f64),
-    Str(String),
-    Bool(bool),
-    Null,
-    Undefined,
-}
-
-impl JsVal {
-    fn is_nullish(&self) -> bool {
-        matches!(self, JsVal::Null | JsVal::Undefined)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Tri {
-    True,
-    False,
-    Unknown,
-}
-
-// JS parseFloat prefix behavior (null if NaN).
-fn js_parse_float(s: &str) -> Option<f64> {
-    let t = s.trim_start();
-    let chars: Vec<char> = t.chars().collect();
-    let mut i = 0usize;
-    if i < chars.len() && (chars[i] == '+' || chars[i] == '-') {
-        i += 1;
-    }
-    let mut digits = 0usize;
-    while i < chars.len() && chars[i].is_ascii_digit() {
-        digits += 1;
-        i += 1;
-    }
-    if i < chars.len() && chars[i] == '.' {
-        i += 1;
-        while i < chars.len() && chars[i].is_ascii_digit() {
-            digits += 1;
-            i += 1;
-        }
-    }
-    if digits == 0 {
-        return None;
-    }
-    let mut end = i;
-    if i < chars.len() && (chars[i] == 'e' || chars[i] == 'E') {
-        let mut j = i + 1;
-        if j < chars.len() && (chars[j] == '+' || chars[j] == '-') {
-            j += 1;
-        }
-        let mut exp_digits = 0;
-        while j < chars.len() && chars[j].is_ascii_digit() {
-            exp_digits += 1;
-            j += 1;
-        }
-        if exp_digits > 0 {
-            end = j;
-        }
-    }
-    let sub: String = chars[..end].iter().collect();
-    match value_to_number(&Value::String(sub)) {
-        x if x.is_nan() => None,
-        x => Some(x),
-    }
-}
-
-fn tri_operand(name: &str, factors: &Map<String, Value>, known: Option<&IndexSet<String>>) -> Result<JsVal, ()> {
-    if let Some(lit) = js_parse_float(name) {
-        return Ok(JsVal::Number(lit));
-    }
-    if let Some(k) = known {
-        if !k.contains(name) {
-            return Err(());
-        }
-    }
-    Ok(match factors.get(name) {
-        None => JsVal::Undefined,
-        Some(Value::Null) => JsVal::Null,
-        Some(Value::Number(n)) => JsVal::Number(n.as_f64().unwrap_or(f64::NAN)),
-        Some(Value::String(s)) => JsVal::Str(s.clone()),
-        Some(Value::Bool(b)) => JsVal::Bool(*b),
-        Some(v) if value_is_js_undefined(v) => JsVal::Undefined,
-        Some(v) => {
-            if let Some(x) = strict_number_value(v) {
-                JsVal::Number(x)
-            } else {
-                JsVal::Undefined
-            }
-        }
-    })
-}
-
-fn strict_equal(a: &JsVal, b: &JsVal) -> bool {
-    match (a, b) {
-        (JsVal::Number(x), JsVal::Number(y)) => x == y,
-        (JsVal::Str(x), JsVal::Str(y)) => x == y,
-        (JsVal::Bool(x), JsVal::Bool(y)) => x == y,
-        (JsVal::Null, JsVal::Null) => true,
-        (JsVal::Undefined, JsVal::Undefined) => true,
-        _ => false,
-    }
-}
-
-fn tri_eval(node: &Ast, factors: &Map<String, Value>, known: Option<&IndexSet<String>>) -> Tri {
-    match node {
-        Ast::And(l, r) => {
-            let lv = tri_eval(l, factors, known);
-            if lv == Tri::False {
-                return Tri::False;
-            }
-            let rv = tri_eval(r, factors, known);
-            if rv == Tri::False {
-                return Tri::False;
-            }
-            if lv == Tri::True && rv == Tri::True {
-                Tri::True
-            } else {
-                Tri::Unknown
-            }
-        }
-        Ast::Or(l, r) => {
-            let lv = tri_eval(l, factors, known);
-            if lv == Tri::True {
-                return Tri::True;
-            }
-            let rv = tri_eval(r, factors, known);
-            if rv == Tri::True {
-                return Tri::True;
-            }
-            if lv == Tri::False && rv == Tri::False {
-                Tri::False
-            } else {
-                Tri::Unknown
-            }
-        }
-        Ast::IsNull(op) => match tri_operand(op, factors, known) {
-            Err(()) => Tri::Unknown,
-            Ok(v) => {
-                if v.is_nullish() {
-                    Tri::True
-                } else {
-                    Tri::False
-                }
-            }
-        },
-        Ast::IsNotNull(op) => match tri_operand(op, factors, known) {
-            Err(()) => Tri::Unknown,
-            Ok(v) => {
-                if v.is_nullish() {
-                    Tri::False
-                } else {
-                    Tri::True
-                }
-            }
-        },
-        Ast::Cmp {
-            operator,
-            left,
-            right,
-            right_string,
-        } => {
-            let lv = match tri_operand(left, factors, known) {
-                Err(()) => return Tri::Unknown,
-                Ok(v) => v,
-            };
-            let rv = if *right_string {
-                JsVal::Str(right.clone())
-            } else {
-                match tri_operand(right, factors, known) {
-                    Err(()) => return Tri::Unknown,
-                    Ok(v) => v,
-                }
-            };
-            if lv.is_nullish() || rv.is_nullish() {
-                return Tri::False;
-            }
-            let is_eq_op = matches!(operator.as_str(), "==" | "=" | "!=");
-            if !is_eq_op
-                && (matches!(lv, JsVal::Str(_)) || matches!(rv, JsVal::Str(_)))
-            {
-                return Tri::False;
-            }
-            let res = match operator.as_str() {
-                ">" => match (&lv, &rv) {
-                    (JsVal::Number(a), JsVal::Number(b)) => a > b,
-                    (JsVal::Str(a), JsVal::Str(b)) => a > b,
-                    _ => false,
-                },
-                "<" => match (&lv, &rv) {
-                    (JsVal::Number(a), JsVal::Number(b)) => a < b,
-                    (JsVal::Str(a), JsVal::Str(b)) => a < b,
-                    _ => false,
-                },
-                ">=" => match (&lv, &rv) {
-                    (JsVal::Number(a), JsVal::Number(b)) => a >= b,
-                    (JsVal::Str(a), JsVal::Str(b)) => a >= b,
-                    _ => false,
-                },
-                "<=" => match (&lv, &rv) {
-                    (JsVal::Number(a), JsVal::Number(b)) => a <= b,
-                    (JsVal::Str(a), JsVal::Str(b)) => a <= b,
-                    _ => false,
-                },
-                "==" | "=" => strict_equal(&lv, &rv),
-                "!=" => !strict_equal(&lv, &rv),
-                _ => false,
-            };
-            if res {
-                Tri::True
-            } else {
-                Tri::False
-            }
-        }
-    }
-}
-
-fn evaluate_tri(node: &Ast, factors: &Map<String, Value>, known: Option<&IndexSet<String>>) -> Tri {
-    tri_eval(node, factors, known)
 }
 
 // ─────────────────────── metadata validation ───────────────────────
@@ -2259,15 +1604,49 @@ fn run_fixture_file(path: &Path, integration: bool) -> Result<(usize, usize), St
         .run(&def)
         .map_err(|e| format!("{}: run: {}", file_name, e.message))?;
 
-    // Compare expect (jsOnly skipped on both sides).
+    // Consumer-side condition ops are verified in richer-strategy tests; skip
+    // them explicitly here (49 on fa-t4i-cheap-001 only) so nothing is silently
+    // dropped or mirrored by a test-local parser/evaluator.
+    let consumer_ids: IndexSet<String> = def
+        .get("ops")
+        .and_then(|v| v.as_array())
+        .map(|ops| {
+            ops.iter()
+                .filter(|op| {
+                    let kind = op.get("op").and_then(|v| v.as_str()).unwrap_or("");
+                    CONSUMER_OPS.contains(&kind)
+                        && !matches!(op.get("jsOnly"), Some(Value::Bool(true)))
+                })
+                .filter_map(|op| op.get("expectId").and_then(|v| v.as_str()))
+                .map(|s| s.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    if !consumer_ids.is_empty() {
+        if stem != "fa-t4i-cheap-001" || consumer_ids.len() != 49 {
+            return Err(format!(
+                "{}: unexpected consumer-side op set ({} ids); expected only 49 on fa-t4i-cheap-001",
+                file_name,
+                consumer_ids.len()
+            ));
+        }
+    }
+
+    // Compare expect (jsOnly and consumer-side ops skipped on both sides).
     let mut expect_js = def.get("expect").cloned().unwrap_or(Value::Null);
     let mut expect_rust = expect_actual;
     if let Some(map) = expect_js.as_object_mut() {
         for id in &meta.js_only_ids {
             map.remove(id);
         }
+        for id in &consumer_ids {
+            map.remove(id);
+        }
     }
     for id in &meta.js_only_ids {
+        expect_rust.remove(id);
+    }
+    for id in &consumer_ids {
         expect_rust.remove(id);
     }
     let actual_val = Value::Object(expect_rust);

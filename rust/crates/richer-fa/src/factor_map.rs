@@ -13,7 +13,7 @@ use crate::types::{
     FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
     T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4H_KEYS,
 };
-use crate::util::{js_or, js_or_zero, js_truthy_f64, round_fixed};
+use crate::util::{js_or, js_or_zero, round_fixed};
 
 fn opt_number(x: Option<f64>) -> FactorValue {
     match x {
@@ -56,16 +56,8 @@ pub fn build_factor_map_inner(
     } else {
         0.0
     };
-    let age = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 60000.0
-    } else {
-        0.0
-    };
-    let token_age_sec = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 1000.0
-    } else {
-        0.0
-    };
+    let age = crate::util::state_age_minutes(state.created_at_ms, now_ms);
+    let token_age_sec = crate::util::state_token_age_sec(state.created_at_ms, now_ms);
     let since_first_trade_sec = if state._first_trade_at_ms > 0.0 {
         Some((now_ms - state._first_trade_at_ms) / 1000.0)
     } else {

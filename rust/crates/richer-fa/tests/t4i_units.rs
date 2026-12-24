@@ -1376,3 +1376,53 @@ fn t4i_crowd_grouping_fast_matches_reference() {
     assert_eq!(actual, expect);
     assert_eq!(actual, Some(7));
 }
+
+#[test]
+fn t4i_prefilter_nan_created_at_matches_build_and_skip() {
+    // JS `state.createdAtMs ? ... : 0` treats NaN as falsy: age=0.
+    // preFilter [2,10] => out-of-window => skip=true and build=None (+1 each).
+    let mut fa = make_fa();
+    register(&mut fa, "0xn", T0);
+    fa.patch_state_encoded(
+        "0xn",
+        &[(
+            "createdAtMs".to_string(),
+            json!({"$jsNumber": "NaN"}),
+        )],
+    )
+    .expect("patch");
+    fa.set_pre_filter(Some(vec![AgeRange::from_number_bounds(2.0, 10.0)]));
+    let now = T0 + 5000.0;
+    for pass in 0..2 {
+        let before = fa.get_pre_filter_skipped();
+        let skip = fa.should_skip_tick_build("0xn", now);
+        assert!(skip, "pass {} shouldSkip must be true for NaN createdAtMs", pass);
+        assert_eq!(fa.get_pre_filter_skipped(), before + 1);
+        let built = fa.build_factor_map("0xn", now);
+        assert!(built.is_none(), "pass {} build must be None", pass);
+        assert_eq!(fa.get_pre_filter_skipped(), before + 2);
+        let req = vec!["age".to_string(), "actTotalBnb30s".to_string()];
+        let sub = fa
+            .build_trigger_factor_map("0xn", now, Some(&req))
+            .expect("call");
+        assert!(sub.is_none(), "pass {} subset must be None", pass);
+        assert_eq!(fa.get_pre_filter_skipped(), before + 3);
+    }
+
+    // In-window comparison: age=0 falls in [-1,1] => skip=false / build=Some.
+    let mut fa = make_fa();
+    register(&mut fa, "0xni", T0);
+    fa.patch_state_encoded(
+        "0xni",
+        &[("createdAtMs".to_string(), json!({"$jsNumber": "NaN"}))],
+    )
+    .expect("patch");
+    fa.set_pre_filter(Some(vec![AgeRange::from_number_bounds(-1.0, 1.0)]));
+    let before = fa.get_pre_filter_skipped();
+    assert!(!fa.should_skip_tick_build("0xni", now));
+    assert_eq!(fa.get_pre_filter_skipped(), before);
+    let built = fa.build_factor_map("0xni", now);
+    assert!(built.is_some());
+    assert_eq!(fa.get_pre_filter_skipped(), before);
+    assert_eq!(built.unwrap().get("age"), Some(&FactorValue::Number(0.0)));
+}

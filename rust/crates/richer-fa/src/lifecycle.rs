@@ -330,11 +330,7 @@ impl FactorAggregator {
         let (age, positions) = match self.states.get(token) {
             None => return false,
             Some(state) => {
-                let age = if state.created_at_ms != 0.0 {
-                    (now_ms - state.created_at_ms) / 60000.0
-                } else {
-                    0.0
-                };
+                let age = crate::util::state_age_minutes(state.created_at_ms, now_ms);
                 (age, state.position_count())
             }
         };
