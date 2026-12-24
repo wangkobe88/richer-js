@@ -41,6 +41,17 @@ fn log_error(state: &WebAppState, msg: &str) {
     state.logger.error("WebServer", msg);
 }
 
+/// Propagate a checked JS ToPrimitive failure as the route outer-catch 500
+/// (`Cannot convert object to primitive value`) before any further work.
+macro_rules! w2_checked {
+    ($expr:expr) => {
+        match $expr {
+            Ok(v) => v,
+            Err(msg) => return super::error_json(500, &msg),
+        }
+    };
+}
+
 // ───────────────────────── ExperimentFactory ─────────────────────────
 
 pub fn load_experiment(
@@ -48,6 +59,31 @@ pub fn load_experiment(
     id: &str,
 ) -> Result<Option<Experiment>, DbError> {
     let q = Query::select("experiments", "*").eq_str("id", id).single();
+    match repo::exec(state.db.as_ref(), q) {
+        Ok(mut resp) => match resp.rows.pop() {
+            Some(row) => Ok(Some(Experiment::from_db_row(&row, state.clock.now_ms()))),
+            None => Ok(None),
+        },
+        Err(err) => {
+            if err.code.as_deref() == Some("PGRST116") {
+                Ok(None)
+            } else {
+                Err(err)
+            }
+        }
+    }
+}
+
+/// `ExperimentFactory.load(id)` with a raw JSON value filter (JS `.eq` wire
+/// semantics: object / non-string values are passed through as recorded, not
+/// string-coerced before the query).
+fn load_experiment_by_value(
+    state: &WebAppState,
+    id_value: &Value,
+) -> Result<Option<Experiment>, DbError> {
+    let q = Query::select("experiments", "*")
+        .eq("id", id_value.clone())
+        .single();
     match repo::exec(state.db.as_ref(), q) {
         Ok(mut resp) => match resp.rows.pop() {
             Some(row) => Ok(Some(Experiment::from_db_row(&row, state.clock.now_ms()))),
@@ -403,11 +439,12 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     let platform_ok = matches!(&resolved_platform, JsVal::String(s)
         if s == "fourmeme" || s == "flap" || s == "both");
     if !platform_ok {
+        let platform_disp = w2_checked!(resolved_platform.js_to_string_checked());
         return super::error_json(
             400,
             &format!(
                 "不支持的 platform: {}（可选 fourmeme / flap / both）",
-                js::to_string_js_val(&resolved_platform)
+                platform_disp
             ),
         );
     }
@@ -437,43 +474,41 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     };
     config.insert("kline_type".to_string(), kline_cfg);
 
-    let strategy_trade_amount = |strategy: &Option<JsVal>| -> Value {
+    let strategy_trade_amount = |strategy: &Option<JsVal>| -> Result<Value, String> {
         match js::prop_js(strategy.as_ref(), "tradeAmount") {
-            Some(v) => js::js_num_value(js::js_parse_float_js(Some(v))),
-            None => Value::from(0.1),
+            Some(v) => Ok(js::js_num_value(js::js_parse_float_js_checked(Some(v))?)),
+            None => Ok(Value::from(0.1)),
         }
     };
-    let virtual_initial = |virtual_obj: &Option<JsVal>, initial_balance: &Option<JsVal>| -> Value {
-        if let Some(v) = js::prop_js(virtual_obj.as_ref(), "initialBalance") {
-            if js::truthy_js(v) {
-                return js::jsval_to_value(v).unwrap_or(Value::Null);
+    let virtual_initial =
+        |virtual_obj: &Option<JsVal>, initial_balance: &Option<JsVal>| -> Result<Value, String> {
+            if let Some(v) = js::prop_js(virtual_obj.as_ref(), "initialBalance") {
+                if js::truthy_js(v) {
+                    return Ok(js::jsval_to_value(v).unwrap_or(Value::Null));
+                }
             }
-        }
-        let parsed = js::js_parse_float_js(initial_balance.as_ref());
-        if parsed.is_nan() || parsed == 0.0 {
-            Value::from(100)
-        } else {
-            js::js_num_value(parsed)
-        }
-    };
+            let parsed = js::js_parse_float_js_checked(initial_balance.as_ref())?;
+            if parsed.is_nan() || parsed == 0.0 {
+                Ok(Value::from(100))
+            } else {
+                Ok(js::js_num_value(parsed))
+            }
+        };
 
     let tm_is = |name: &str| matches!(&trading_mode, Some(JsVal::String(s)) if s == name);
 
     if tm_is("virtual") {
+        let init = w2_checked!(virtual_initial(&virtual_obj, &initial_balance));
+        let trade = w2_checked!(strategy_trade_amount(&strategy));
         let virt = super::obj_req(vec![
-            (
-                "initialBalance",
-                virtual_initial(&virtual_obj, &initial_balance),
-            ),
-            ("tradeAmount", strategy_trade_amount(&strategy)),
+            ("initialBalance", init),
+            ("tradeAmount", trade),
         ]);
         config.insert("virtual".to_string(), virt);
     } else if tm_is("backtest") {
+        let bt_initial = w2_checked!(virtual_initial(&backtest, &initial_balance));
         let mut backtest_config = Map::new();
-        backtest_config.insert(
-            "initialBalance".to_string(),
-            virtual_initial(&backtest, &initial_balance),
-        );
+        backtest_config.insert("initialBalance".to_string(), bt_initial);
         let bt = &backtest;
         let source_id = js::prop_js(bt.as_ref(), "sourceExperimentId").cloned();
         let case_id = js::prop_js(bt.as_ref(), "caseCollectionId").cloned();
@@ -486,11 +521,11 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     .unwrap_or(Value::Null),
             );
         } else if case_id.as_ref().map(js::truthy_js).unwrap_or(false) {
-            let cid = case_id
-                .as_ref()
-                .and_then(js::jsval_to_value)
-                .unwrap_or(Value::Null);
-            let detail = match crate::w4::service::get_detail_compat(state, &cid) {
+            let case_id_js = match case_id.as_ref() {
+                Some(v) => v,
+                None => &JsVal::Null,
+            };
+            let detail = match crate::w4::service::get_detail_compat_js(state, case_id_js) {
                 Ok(d) => d,
                 Err(msg) => {
                     return super::error_json(400, &format!("Case 集合不可用: {msg}"));
@@ -532,7 +567,13 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     ),
                 );
             }
-            backtest_config.insert("caseCollectionId".to_string(), cid);
+            backtest_config.insert(
+                "caseCollectionId".to_string(),
+                case_id
+                    .as_ref()
+                    .and_then(js::jsval_to_value)
+                    .unwrap_or(Value::Null),
+            );
             if matches!(
                 js::prop_js(bt.as_ref(), "ignoreLaunchPriceBnb"),
                 Some(JsVal::Bool(true))
@@ -542,11 +583,11 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             let start_raw = js::prop_js(bt.as_ref(), "startTime").cloned();
             let end_raw = js::prop_js(bt.as_ref(), "endTime").cloned();
             let start_ms = match &start_raw {
-                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
+                Some(v) if js::truthy_js(v) => w2_checked!(js::date_get_time_js_checked(Some(v))),
                 _ => f64::NAN,
             };
             let end_ms = match &end_raw {
-                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
+                Some(v) if js::truthy_js(v) => w2_checked!(js::date_get_time_js_checked(Some(v))),
                 _ => f64::NAN,
             };
             let mut case_start: Option<f64> = if start_ms.is_finite() { Some(start_ms) } else { None };
@@ -592,11 +633,11 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             let start_raw = js::prop_js(bt.as_ref(), "startTime").cloned();
             let end_raw = js::prop_js(bt.as_ref(), "endTime").cloned();
             let start_ms = match &start_raw {
-                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
+                Some(v) if js::truthy_js(v) => w2_checked!(js::date_get_time_js_checked(Some(v))),
                 _ => f64::NAN,
             };
             let end_ms = match &end_raw {
-                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
+                Some(v) if js::truthy_js(v) => w2_checked!(js::date_get_time_js_checked(Some(v))),
                 _ => f64::NAN,
             };
             if !start_ms.is_finite() || !end_ms.is_finite() {
@@ -620,7 +661,6 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
         let wallet_address = js::prop_js(wallet_ref, "address").cloned();
         if executor_id.as_ref().map(js::truthy_js).unwrap_or(false) {
             let eid_val = executor_id.unwrap_or(JsVal::Null);
-            let eid_str = js::to_string_js_val(&eid_val);
             let eid = js::jsval_to_value(&eid_val).unwrap_or(Value::Null);
             let q = Query::select("executors", "name, address, blockchain, reserve_native")
                 .eq("id", eid.clone())
@@ -632,6 +672,9 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             let executor = match row {
                 Some(r) if js::truthy(&r) => r,
                 _ => {
+                    // JS error template `${wallet.executorId}` invokes ToPrimitive
+                    // after the (object-filtered) executors select returned no row.
+                    let eid_str = w2_checked!(eid_val.js_to_string_checked());
                     return super::error_json(400, &format!("执行器不存在: {eid_str}"));
                 }
             };
@@ -673,12 +716,16 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                         }
                     };
                     if sub != exec_lower {
+                        let wa_str = match wa {
+                            JsVal::String(s) => s.clone(),
+                            _ => String::new(),
+                        };
                         return super::error_json(
                             400,
                             &format!(
                                 "执行器地址不匹配: 表 {} ≠ 提交 {}",
                                 js::to_string_js(&exec_addr),
-                                js::to_string_js_val(wa)
+                                wa_str
                             ),
                         );
                     }
@@ -696,7 +743,8 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             );
         } else if reuse_id.as_ref().map(js::truthy_js).unwrap_or(false) {
             let rid = reuse_id.unwrap_or(JsVal::Null);
-            let source_exp = match load_experiment(state, &js::to_string_js_val(&rid)) {
+            let rid_value = js::jsval_to_value(&rid).unwrap_or(Value::Null);
+            let source_exp = match load_experiment_by_value(state, &rid_value) {
                 Ok(x) => x,
                 Err(err) => return super::error_json(500, &err.message),
             };
@@ -709,12 +757,10 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             if !sw_pk.as_ref().map(js::truthy).unwrap_or(false)
                 || !sw_addr.as_ref().map(js::truthy).unwrap_or(false)
             {
+                let rid_str = w2_checked!(rid.js_to_string_checked());
                 return super::error_json(
                     400,
-                    &format!(
-                        "源实验 {} 无钱包配置，无法复用",
-                        js::to_string_js_val(&rid)
-                    ),
+                    &format!("源实验 {} 无钱包配置，无法复用", rid_str),
                 );
             }
             let sw_addr_val = sw_addr.unwrap_or(Value::Null);
@@ -739,12 +785,16 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                         }
                     };
                     if sub != src_lower {
+                        let wa_str = match wa {
+                            JsVal::String(s) => s.clone(),
+                            _ => String::new(),
+                        };
                         return super::error_json(
                             400,
                             &format!(
                                 "复用钱包地址不匹配：源实验 {} ≠ 提交 {}",
                                 js::to_string_js(&sw_addr_val),
-                                js::to_string_js_val(wa)
+                                wa_str
                             ),
                         );
                     }
@@ -801,7 +851,10 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             }
         };
         let reserve_native_val = match &reserve_native {
-            Some(v) => js::js_num_value(js::js_parse_float_js(Some(v))),
+            Some(v) => {
+                let parsed = w2_checked!(js::js_parse_float_js_checked(Some(v)));
+                js::js_num_value(parsed)
+            }
             None => default_or("reserveNative", Value::from(0.01)),
         };
         let strategy_live = js::prop_js(strategy.as_ref(), "live");
@@ -819,7 +872,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
         };
         let max_pos = match &max_position_tokens {
             Some(v) => {
-                let parsed = js::js_parse_int_js(Some(v), Some(10.0));
+                let parsed = w2_checked!(js::js_parse_int_js_checked(Some(v), Some(10.0)));
                 if parsed.is_nan() || parsed == 0.0 {
                     Value::from(0)
                 } else {
@@ -839,15 +892,16 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             super::obj_req(vec![("live", live_params)]),
         );
     } else {
-        let parsed = js::js_parse_float_js(initial_balance.as_ref());
+        let parsed = w2_checked!(js::js_parse_float_js_checked(initial_balance.as_ref()));
         let init = if parsed.is_nan() || parsed == 0.0 {
             Value::from(100)
         } else {
             js::js_num_value(parsed)
         };
+        let trade = w2_checked!(strategy_trade_amount(&strategy));
         let virt = super::obj_req(vec![
             ("initialBalance", init),
-            ("tradeAmount", strategy_trade_amount(&strategy)),
+            ("tradeAmount", trade),
         ]);
         config.insert("virtual".to_string(), virt);
     }
@@ -1241,7 +1295,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     if let Some(pm) = js::prop_js(strategy.as_ref(), "positionManagement") {
         if js::truthy_js(pm) {
             let per_card_val = js::prop_js(Some(pm), "perCardBNB");
-            let per_card = js::js_parse_float_js(per_card_val);
+            let per_card = w2_checked!(js::js_parse_float_js_checked(per_card_val));
             if per_card.is_finite() && per_card > 0.0 {
                 config.insert(
                     "positionManagement".to_string(),

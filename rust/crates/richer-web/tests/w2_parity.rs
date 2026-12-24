@@ -43,8 +43,8 @@ fn w2_all_fixtures() {
         failures.join("\n")
     );
     assert!(
-        total_pass >= 274,
-        "expected >= 274 W2 fixture cases, ran {total_pass}"
+        total_pass >= 282,
+        "expected >= 282 W2 fixture cases, ran {total_pass}"
     );
 }
 
@@ -298,6 +298,44 @@ fn w2_fixture_structure_and_divergence_assertions() {
                     .expect("upsert");
                 assert_eq!(upsert["body"]["config"]["virtual"]["initialBalance"], serde_json::Value::Null);
             }
+            // QA reverify3 §6: W2 checked ToPrimitive residuals (own non-callable
+            // toString → JS outer-catch 500, JS call order preserved).
+            if let Some(want_calls) = match case.id.as_str() {
+                "w2-create-platform-tostring"
+                | "w2-create-tradeamount-tostring"
+                | "w2-create-initialbalance-tostring"
+                | "w2-create-backtest-start-tostring" => Some(0usize),
+                "w2-create-tradingmode-tostring"
+                | "w2-create-percard-tostring"
+                | "w2-create-executorid-tostring"
+                | "w2-create-reuseid-tostring" => Some(1usize),
+                _ => None,
+            } {
+                assert_eq!(case.expect.status, 500, "{}", case.id);
+                assert_eq!(
+                    case.expect.json.as_ref().and_then(|j| j["error"].as_str()),
+                    Some("Cannot convert object to primitive value"),
+                    "{}",
+                    case.id
+                );
+                assert_eq!(
+                    case.expect.db_calls.as_ref().map(Vec::len),
+                    Some(want_calls),
+                    "{}",
+                    case.id
+                );
+                assert!(
+                    !case
+                        .expect
+                        .db_calls
+                        .as_ref()
+                        .expect("calls")
+                        .iter()
+                        .any(|c| c["table"] == "experiments" && c["op"] == "upsert"),
+                    "{}: must not write experiments",
+                    case.id
+                );
+            }
             // B6: validatePack TypeError propagates as JS 500 message, zero DB
             // beyond the single strategy_library select.
             if case.id == "w2-create-pack-validate-thrown-500" {
@@ -359,7 +397,7 @@ fn w2_fixture_structure_and_divergence_assertions() {
             }
         }
     }
-    assert_eq!(total, 274, "W2 fixture case total drifted");
+    assert_eq!(total, 282, "W2 fixture case total drifted");
     assert_eq!(
         divergence_count, 18,
         "expected 18 divergence cases, got {divergence_count}"

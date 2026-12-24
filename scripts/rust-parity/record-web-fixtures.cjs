@@ -2579,6 +2579,21 @@ function buildW2Cases() {
     body: { experiment_name: 'renamed', experiment_description: { $jsNonFiniteNumber: 'Infinity' } },
     state: { experiments: [baseExp()] } });
 
+  // ===================== QA reverify3 §6: W2 checked ToPrimitive (500 outer-catch, JS call order) =====================
+  add(post('w2-create-platform-tostring', { platform: { toString: 1 }, experiment_name: 'n', trading_mode: 'virtual', strategy: { strategyId: okPack.id } }));
+  add(post('w2-create-tradeamount-tostring', { experiment_name: 'n', trading_mode: 'virtual', strategy: { strategyId: okPack.id, tradeAmount: { toString: 1 } } }));
+  add(post('w2-create-initialbalance-tostring', { experiment_name: 'n', trading_mode: 'virtual', initial_balance: { toString: 1 }, strategy: { strategyId: okPack.id } }));
+  add(post('w2-create-tradingmode-tostring', { experiment_name: 'n', trading_mode: { toString: 1 }, strategy: { strategyId: okPack.id } }));
+  add(post('w2-create-percard-tostring', { experiment_name: 'n', trading_mode: 'virtual', strategy: { strategyId: okPack.id, positionManagement: { perCardBNB: { toString: 1 } } } }));
+  add(post('w2-create-backtest-start-tostring', { experiment_name: 'n', trading_mode: 'backtest', backtest: { startTime: { toString: 1 }, endTime: '2026-12-02T00:00:00Z' }, strategy: { strategyId: okPack.id } }));
+  const execRow = {
+    id: 'ex-1', name: 'exec', address: '0xabcdef0123456789abcdef0123456789abcdef01',
+    blockchain: 'bsc', reserve_native: 0.01,
+  };
+  add(post('w2-create-executorid-tostring', { experiment_name: 'n', trading_mode: 'live', wallet: { executorId: { toString: 1 } }, strategy: { strategyId: okPack.id } },
+    { state: { strategy_library: [okPack, ptPack, badPack], executors: [execRow] } }));
+  add(post('w2-create-reuseid-tostring', { experiment_name: 'n', trading_mode: 'live', wallet: { reuseExperimentId: { toString: 1 } }, strategy: { strategyId: okPack.id } }));
+
   // ===================== B5: JSON 1e400 → Infinity semantics (W2 create) =====================
   const PACK_JSON = JSON.stringify(okPack.id);
   add({ id: 'w2-create-inf-name', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',

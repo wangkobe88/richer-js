@@ -235,6 +235,76 @@ pub fn js_parse_int_js(v: Option<&JsVal>, radix: Option<f64>) -> f64 {
     richer_core::jsnum::parse_int(&s, radix)
 }
 
+// ── Checked (JS ToPrimitive TypeError-propagating) JsVal coercions ──────────
+// `String(v)` / `parseFloat(v)` / `parseInt(v)` / `new Date(v)` all invoke
+// ToPrimitive; an object with its own non-callable `toString` throws
+// `Cannot convert object to primitive value` in JS (route → 500).
+
+/// JS `String(value)`; `None` = `undefined`; checked ToPrimitive.
+pub fn to_string_opt_js_checked(v: Option<&JsVal>) -> Result<String, String> {
+    match v {
+        None => Ok("undefined".to_string()),
+        Some(x) => x.js_to_string_checked(),
+    }
+}
+
+/// JS `parseFloat(value)` with checked ToString.
+pub fn js_parse_float_js_checked(v: Option<&JsVal>) -> Result<f64, String> {
+    let s = to_string_opt_js_checked(v)?;
+    Ok(richer_core::jsnum::parse_float(&s))
+}
+
+/// JS `parseInt(value, radix)` with checked ToString.
+pub fn js_parse_int_js_checked(
+    v: Option<&JsVal>,
+    radix: Option<f64>,
+) -> Result<f64, String> {
+    let s = to_string_opt_js_checked(v)?;
+    Ok(richer_core::jsnum::parse_int(&s, radix))
+}
+
+/// JS `new Date(value).getTime()` with checked ToPrimitive (own non-callable
+/// `toString` object or array element throws TypeError).
+pub fn date_get_time_js_checked(v: Option<&JsVal>) -> Result<f64, String> {
+    match v {
+        None | Some(JsVal::Undefined) => Ok(f64::NAN),
+        Some(JsVal::Null) => Ok(0.0),
+        Some(JsVal::Bool(b)) => Ok(if *b { 1.0 } else { 0.0 }),
+        Some(JsVal::Number(n)) => Ok(if !n.is_finite() || n.abs() > 8_640_000_000_000_000.0 {
+            f64::NAN
+        } else {
+            n.trunc()
+        }),
+        Some(JsVal::String(s)) => Ok(date_parse_ms(s)),
+        Some(JsVal::Array(items)) => {
+            let mut parts: Vec<String> = Vec::with_capacity(items.len());
+            for item in items.iter() {
+                match item {
+                    JsVal::Null | JsVal::Undefined => parts.push(String::new()),
+                    other => parts.push(other.js_to_string_checked()?),
+                }
+            }
+            Ok(date_parse_ms(&parts.join(",")))
+        }
+        Some(obj @ JsVal::Object(_)) => {
+            let prim = obj.js_to_primitive_checked()?;
+            match &prim {
+                JsVal::String(s) => Ok(date_parse_ms(s)),
+                JsVal::Number(n) => Ok(
+                    if !n.is_finite() || n.abs() > 8_640_000_000_000_000.0 {
+                        f64::NAN
+                    } else {
+                        n.trunc()
+                    },
+                ),
+                JsVal::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
+                JsVal::Null => Ok(0.0),
+                JsVal::Undefined | JsVal::Array(_) | JsVal::Object(_) => Ok(f64::NAN),
+            }
+        }
+    }
+}
+
 /// JS `new Date(value).getTime()` on a `JsVal`.
 pub fn date_get_time_js(v: Option<&JsVal>) -> f64 {
     match v {

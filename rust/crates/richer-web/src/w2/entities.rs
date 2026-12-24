@@ -280,10 +280,14 @@ impl Experiment {
             Some(v) if js::truthy_js(v) => {
                 Some(js::jsval_to_value(v).unwrap_or(Value::Null))
             }
-            _ => Some(Value::String(format!(
-                "Fourmeme {} trading experiment",
-                js::to_string_opt_js(fields.trading_mode)
-            ))),
+            _ => {
+                // JS template `${tradingMode}` invokes ToPrimitive (throws for
+                // own non-callable `toString`, after `fromConfig` ran post-pack-select).
+                let tm_str = js::to_string_opt_js_checked(fields.trading_mode)?;
+                Some(Value::String(format!(
+                    "Fourmeme {tm_str} trading experiment"
+                )))
+            }
         };
         let kline_type = match fields.kline_type {
             Some(v) if js::truthy_js(v) => js::jsval_to_value(v).unwrap_or(Value::Null),

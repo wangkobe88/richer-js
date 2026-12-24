@@ -13261,6 +13261,1055 @@
       }
     },
     {
+      "id": "w2-create-platform-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "platform": {
+            "toString": 1
+          },
+          "experiment_name": "n",
+          "trading_mode": "virtual",
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-create-tradeamount-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "virtual",
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111",
+            "tradeAmount": {
+              "toString": 1
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-create-initialbalance-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "virtual",
+          "initial_balance": {
+            "toString": 1
+          },
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-create-tradingmode-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": {
+            "toString": 1
+          },
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-percard-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "virtual",
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111",
+            "positionManagement": {
+              "perCardBNB": {
+                "toString": 1
+              }
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-backtest-start-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "backtest",
+          "backtest": {
+            "startTime": {
+              "toString": 1
+            },
+            "endTime": "2026-12-02T00:00:00Z"
+          },
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w2-create-executorid-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "live",
+          "wallet": {
+            "executorId": {
+              "toString": 1
+            }
+          },
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ],
+          "executors": [
+            {
+              "id": "ex-1",
+              "name": "exec",
+              "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "blockchain": "bsc",
+              "reserve_native": 0.01
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "name, address, blockchain, reserve_native",
+            "filters": [
+              [
+                "eq",
+                "id",
+                {
+                  "toString": 1
+                }
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-reuseid-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "n",
+          "trading_mode": "live",
+          "wallet": {
+            "reuseExperimentId": {
+              "toString": 1
+            }
+          },
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                {
+                  "toString": 1
+                }
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
       "id": "w2-create-inf-name",
       "request": {
         "method": "POST",

@@ -1251,3 +1251,364 @@ fn b6_create_pack_validate_thrown_returns_js_500_with_single_select() {
     assert_eq!(calls[0].table, "strategy_library");
     assert_eq!(calls[0].op, "select");
 }
+
+fn w2_checked_pack_row() -> Value {
+    json!({
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "pack-ok",
+        "description": "test pack",
+        "version": 1,
+        "definition": {
+            "buyLegs": [{ "condition": "tokenAgeSec >= 0" }],
+            "sellLegs": [{ "condition": "profitPercent >= 100", "cards": "all", "bypassDebounce": true }],
+            "modules": { "cheatCheck": "v2", "actFrontGate": "v2", "buyPointCheck": "v2" }
+        }
+    })
+}
+
+fn w2_checked_state() -> Value {
+    json!({ "strategy_library": [w2_checked_pack_row()] })
+}
+
+fn w2_checked_exec_state() -> Value {
+    json!({
+        "strategy_library": [w2_checked_pack_row()],
+        "executors": [{
+            "id": "ex-1",
+            "name": "exec",
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "blockchain": "bsc",
+            "reserve_native": 0.01
+        }]
+    })
+}
+
+fn req_raw(method: &str, target: &str, body: &str) -> Request {
+    let mut r = Request::new(method, target);
+    r.set_header("content-type", "application/json");
+    r.declared_len = Some(body.len());
+    r.body = body.as_bytes().to_vec();
+    r
+}
+
+#[test]
+fn w2_checked_to_primitive_create_route_500_and_zero_writes() {
+    const MSG: &str = "Cannot convert object to primitive value";
+    let sid = "11111111-1111-4111-8111-111111111111";
+    // (id, body, state, expected_db_calls)
+    let cases: Vec<(&str, Value, Value, usize)> = vec![
+        (
+            "platform-toString",
+            json!({"platform": {"toString": 1}, "experiment_name": "n", "trading_mode": "virtual",
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "strategy-tradeAmount-toString",
+            json!({"experiment_name": "n", "trading_mode": "virtual",
+                   "strategy": {"strategyId": sid, "tradeAmount": {"toString": 1}}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "initial_balance-toString",
+            json!({"experiment_name": "n", "trading_mode": "virtual",
+                   "initial_balance": {"toString": 1}, "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "backtest-initial_balance-toString",
+            json!({"experiment_name": "n", "trading_mode": "backtest",
+                   "initial_balance": {"toString": 1},
+                   "backtest": {"startTime": "2026-12-01T00:00:00Z", "endTime": "2026-12-02T00:00:00Z"},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "trading_mode-toString-after-pack-select",
+            json!({"experiment_name": "n", "trading_mode": {"toString": 1},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            1,
+        ),
+        (
+            "positionManagement-perCardBNB-toString",
+            json!({"experiment_name": "n", "trading_mode": "virtual",
+                   "strategy": {"strategyId": sid, "positionManagement": {"perCardBNB": {"toString": 1}}}}),
+            w2_checked_state(),
+            1,
+        ),
+        (
+            "backtest-startTime-toString",
+            json!({"experiment_name": "n", "trading_mode": "backtest",
+                   "backtest": {"startTime": {"toString": 1}, "endTime": "2026-12-02T00:00:00Z"},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "legacy-else-tradeAmount-toString",
+            json!({"experiment_name": "n", "trading_mode": "foo",
+                   "strategy": {"strategyId": sid, "tradeAmount": {"toString": 1}}}),
+            w2_checked_state(),
+            0,
+        ),
+        (
+            "live-executorId-toString-after-select",
+            json!({"experiment_name": "n", "trading_mode": "live",
+                   "wallet": {"executorId": {"toString": 1}},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_exec_state(),
+            1,
+        ),
+        (
+            "live-reuseExperimentId-toString-after-select",
+            json!({"experiment_name": "n", "trading_mode": "live",
+                   "wallet": {"reuseExperimentId": {"toString": 1}},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_state(),
+            1,
+        ),
+        (
+            "live-reserveNative-toString-after-executor-select",
+            json!({"experiment_name": "n", "trading_mode": "live",
+                   "wallet": {"executorId": "ex-1"}, "reserveNative": {"toString": 1},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_exec_state(),
+            1,
+        ),
+        (
+            "live-maxPositionTokens-toString-after-executor-select",
+            json!({"experiment_name": "n", "trading_mode": "live",
+                   "wallet": {"executorId": "ex-1"}, "maxPositionTokens": {"toString": 1},
+                   "strategy": {"strategyId": sid}}),
+            w2_checked_exec_state(),
+            1,
+        ),
+    ];
+    for (id, body, state, want_calls) in cases {
+        let b = build(state, json!({}), None, &[]);
+        let r = b.app.handle(req("POST", "/api/experiments", Some(body)));
+        assert_eq!(r.status, 500, "{id}");
+        assert_eq!(body_json(&r)["error"], MSG, "{id}");
+        let calls = b.db.calls();
+        assert_eq!(calls.len(), want_calls, "{id}: calls={:?}", calls);
+        assert!(
+            !calls.iter().any(|c| c.table == "experiments" && (c.op == "upsert" || c.op == "insert")),
+            "{id}: must not write experiments"
+        );
+    }
+}
+
+#[test]
+fn w2_checked_to_primitive_edge_orders_and_controls() {
+    let sid = "11111111-1111-4111-8111-111111111111";
+    // platform {valueOf:1}: inherited toString -> "[object Object]" (400, not throw).
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "platform": {"valueOf": 1}, "experiment_name": "n", "trading_mode": "virtual",
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 400);
+    assert_eq!(
+        body_json(&r)["error"],
+        "不支持的 platform: [object Object]（可选 fourmeme / flap / both）"
+    );
+    assert!(b.db.calls().is_empty());
+
+    // executorId {valueOf:1}: query runs (1 select), then missing error template coerces.
+    let b = build(w2_checked_exec_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "live",
+        "wallet": {"executorId": {"valueOf": 1}},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 400);
+    assert_eq!(body_json(&r)["error"], "执行器不存在: [object Object]");
+    assert_eq!(b.db.calls().len(), 1);
+
+    // trading_mode {toString:1} with truthy description: no template coercion,
+    // validation reports the error after the pack select.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "experiment_description": "d",
+        "trading_mode": {"toString": 1}, "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        body_json(&r)["error"],
+        "实验数据验证失败: tradingMode must be one of: virtual, live, backtest"
+    );
+    assert_eq!(b.db.calls().len(), 1);
+
+    // trading_mode {toString:1} without name: charAt TypeError after pack select.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_description": "d", "trading_mode": {"toString": 1},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], "tradingMode.charAt is not a function");
+    assert_eq!(b.db.calls().len(), 1);
+
+    // Short-circuit controls: virtual/backtest initialBalance truthy skips
+    // parseFloat(initial_balance) → 200.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "virtual",
+        "initial_balance": {"toString": 1}, "virtual": {"initialBalance": 5},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 200);
+    assert_eq!(body_json(&r)["data"]["config"]["virtual"]["initialBalance"], 5);
+
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "backtest",
+        "initial_balance": {"toString": 1},
+        "backtest": {"initialBalance": 5, "startTime": "2026-12-01T00:00:00Z", "endTime": "2026-12-02T00:00:00Z"},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 200);
+    assert_eq!(body_json(&r)["data"]["config"]["backtest"]["initialBalance"], 5);
+
+    // live mode does not parse tradeAmount (raw object kept in config).
+    let b = build(w2_checked_exec_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "live",
+        "wallet": {"executorId": "ex-1"},
+        "strategy": {"strategyId": sid, "tradeAmount": {"toString": 1}}
+    }))));
+    assert_eq!(r.status, 200);
+    assert_eq!(body_json(&r)["data"]["config"]["tradeAmount"], json!({"toString": 1}));
+
+    // wallet.address object: `.toLowerCase` TypeError after executor select.
+    let b = build(w2_checked_exec_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "live",
+        "wallet": {"executorId": "ex-1", "address": {"toString": 1}},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], "wallet.address.toLowerCase is not a function");
+    assert_eq!(b.db.calls().len(), 1);
+
+    // backtest.startTime {valueOf:1}: inherited toString -> invalid date → 400.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "backtest",
+        "backtest": {"startTime": {"valueOf": 1}, "endTime": "2026-12-02T00:00:00Z"},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 400);
+    assert_eq!(
+        body_json(&r)["error"],
+        "回测实验缺少数据时间范围（backtest.startTime / backtest.endTime 二者必填）"
+    );
+    assert!(b.db.calls().is_empty());
+}
+
+#[test]
+fn w2_checked_case_collection_id_and_update_routes() {
+    let sid = "11111111-1111-4111-8111-111111111111";
+    // caseCollectionId {toString:1}: getDetail's error template `${id}` throws
+    // after sweep + select → 400 "Case 集合不可用: Cannot convert..."; no experiment write.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "backtest",
+        "backtest": {"caseCollectionId": {"toString": 1}},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 400);
+    assert_eq!(
+        body_json(&r)["error"],
+        "Case 集合不可用: Cannot convert object to primitive value"
+    );
+    let calls = b.db.calls();
+    assert!(calls.iter().any(|c| c.table == "case_collections" && c.op == "select"));
+    assert!(
+        !calls.iter().any(|c| c.table == "experiments" && (c.op == "upsert" || c.op == "insert")),
+        "must not write experiments"
+    );
+
+    // caseCollectionId {valueOf:1}: template succeeds "[object Object]" → 404 wrapped 400.
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req("POST", "/api/experiments", Some(json!({
+        "experiment_name": "n", "trading_mode": "backtest",
+        "backtest": {"caseCollectionId": {"valueOf": 1}},
+        "strategy": {"strategyId": sid}
+    }))));
+    assert_eq!(r.status, 400);
+    assert_eq!(
+        body_json(&r)["error"],
+        "Case 集合不可用: 集合不存在: [object Object]"
+    );
+
+    // caseCollectionId 1e400 raw: wire filter null, error template "Infinity".
+    let raw = format!(
+        "{{\"experiment_name\":\"n\",\"trading_mode\":\"backtest\",\"backtest\":{{\"caseCollectionId\":1e400}},\"strategy\":{{\"strategyId\":\"{}\"}}}}",
+        sid
+    );
+    let b = build(w2_checked_state(), json!({}), None, &[]);
+    let r = b.app.handle(req_raw("POST", "/api/experiments", &raw));
+    assert_eq!(r.status, 400);
+    assert_eq!(
+        body_json(&r)["error"],
+        "Case 集合不可用: 集合不存在: Infinity"
+    );
+
+    // PUT /api/experiment/:id: body objects pass through to the update body
+    // without ToPrimitive coercion (JS updateConfig raw carry).
+    let base_exp = json!({
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "experiment_name": "exp-a",
+        "experiment_description": "desc-a", "status": "stopped",
+        "config": {"name": "exp-a"}, "stats": null, "trading_mode": "virtual",
+        "strategy_type": "fourmeme_earlyreturn", "blockchain": "bsc", "kline_type": "1m",
+        "started_at": "2026-12-25T00:00:00.000Z", "stopped_at": "2026-12-25T00:05:00.000Z",
+        "created_at": "2026-12-25T00:00:00.000Z", "updated_at": "2026-12-25T00:00:00.000Z"
+    });
+    let b = build(json!({"experiments": [base_exp.clone()]}), json!({}), None, &[]);
+    let r = b.app.handle(req(
+        "PUT",
+        "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        Some(json!({"experiment_name": {"toString": 1}, "experiment_description": {"$jsNonFiniteNumber": "Infinity"}})),
+    ));
+    assert_eq!(r.status, 200);
+    let calls = b.db.calls();
+    let upd = calls.iter().find(|c| c.op == "update").expect("update");
+    assert_eq!(
+        upd.body.as_ref().expect("body")["experiment_name"],
+        json!({"toString": 1})
+    );
+    assert_eq!(
+        upd.body.as_ref().expect("body")["experiment_description"],
+        json!({"$jsNonFiniteNumber": "Infinity"})
+    );
+
+    // PUT /name: non-string rejected before any coercion (400, zero DB).
+    let b = build(json!({"experiments": [base_exp.clone()]}), json!({}), None, &[]);
+    let r = b.app.handle(req(
+        "PUT",
+        "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/name",
+        Some(json!({"experimentName": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 400);
+    assert_eq!(body_json(&r)["error"], "无效的实验名字");
+    assert!(b.db.calls().is_empty());
+
+    // PUT /status: object status carried raw into update body (no coercion).
+    let b = build(json!({"experiments": [base_exp]}), json!({}), None, &[]);
+    let r = b.app.handle(req(
+        "PUT",
+        "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status",
+        Some(json!({"status": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 200);
+    assert_eq!(body_json(&r), json!({"success": true}));
+    let calls = b.db.calls();
+    let upd = calls.iter().find(|c| c.op == "update").expect("update");
+    assert_eq!(upd.body.as_ref().expect("body")["status"], json!({"toString": 1}));
+}

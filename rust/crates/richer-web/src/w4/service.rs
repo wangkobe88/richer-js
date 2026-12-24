@@ -627,32 +627,37 @@ pub fn remove(state: &WebAppState, id: &str) -> Result<Value, ServiceError> {
 }
 
 /// `getDetail(id)` — collection row + ordered members (shared with W2 backtest
-/// creation case channel).
-pub fn get_detail(state: &WebAppState, id: &Value) -> Result<Value, ServiceError> {
+/// creation case channel). Query filter carries the JSON-boundary value (wire
+/// semantics: non-finite → null, ordinary objects preserved), while the error
+/// template `集合不存在: ${id}` uses checked ToString (JS ToPrimitive TypeError
+/// propagates after the select).
+pub fn get_detail_js(state: &WebAppState, id: &JsVal) -> Result<Value, ServiceError> {
     ensure_sweep(state);
-    let id_text = js::to_string_js(id);
+    let id_value = js::jsval_to_value(id).unwrap_or(Value::Null);
     let col_q = Query::select("case_collections", COLLECTION_COLUMNS)
-        .eq("id", id.clone())
+        .eq("id", id_value.clone())
         .single();
     let mut col = match repo::exec(state.db.as_ref(), col_q) {
         Ok(mut resp) => match resp.rows.pop() {
             Some(row) if js::truthy(&row) => row,
             _ => {
+                let id_text = id.js_to_string_checked().map_err(ServiceError::plain)?;
                 return Err(ServiceError::with_status(
                     404,
                     format!("集合不存在: {}", id_text),
-                ))
+                ));
             }
         },
         Err(_) => {
+            let id_text = id.js_to_string_checked().map_err(ServiceError::plain)?;
             return Err(ServiceError::with_status(
                 404,
                 format!("集合不存在: {}", id_text),
-            ))
+            ));
         }
     };
     let tok_q = Query::select("case_collection_tokens", MEMBER_COLUMNS)
-        .eq("collection_id", id.clone())
+        .eq("collection_id", id_value)
         .order("added_at", true)
         .limit(LIST_TOKENS_LIMIT);
     let tokens = repo::exec(state.db.as_ref(), tok_q)
@@ -664,10 +669,21 @@ pub fn get_detail(state: &WebAppState, id: &Value) -> Result<Value, ServiceError
     Ok(col)
 }
 
+pub fn get_detail(state: &WebAppState, id: &Value) -> Result<Value, ServiceError> {
+    let id_js = JsVal::from_json_value(id);
+    get_detail_js(state, &id_js)
+}
+
 /// W2 compatibility wrapper (`w2::experiments` case channel): returns the
 /// error message string, matching the old subset module signatures.
 pub fn get_detail_compat(state: &WebAppState, id: &Value) -> Result<Value, String> {
     get_detail(state, id).map_err(|err| err.message)
+}
+
+/// W2 JsVal entry: preserves JS ToString TypeError propagation and JSON wire
+/// value semantics for `caseCollectionId`.
+pub fn get_detail_compat_js(state: &WebAppState, id: &JsVal) -> Result<Value, String> {
+    get_detail_js(state, id).map_err(|err| err.message)
 }
 
 /// `addToken(collectionId, {tokenAddress, note='', tags=[]})`.
