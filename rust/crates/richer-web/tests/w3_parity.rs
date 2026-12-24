@@ -81,14 +81,14 @@ fn w3_all_http_fixtures() {
         failures.len(),
         failures.join("\n")
     );
-    assert_eq!(total_pass, 188, "expected 188 W3 HTTP fixture cases");
+    assert_eq!(total_pass, 199, "expected 199 W3 HTTP fixture cases");
 }
 
 #[test]
 fn w3_fixture_structure_and_semantics() {
     let endpoints = load_http_spec("strategy_library_endpoints.json");
     let registries = load_http_spec("registries.json");
-    assert_eq!(endpoints.cases.len(), 160);
+    assert_eq!(endpoints.cases.len(), 171);
     assert_eq!(registries.cases.len(), 28);
     let mut ids = BTreeSet::new();
     for case in endpoints.cases.iter().chain(registries.cases.iter()) {
@@ -456,6 +456,82 @@ fn w3_fixture_structure_and_semantics() {
         assert_eq!(get(&endpoints, id).expect.status, 200, "{id}");
     }
 
+    // B5: user JSON objects shaped like legacy internal markers are ordinary
+    // objects through validation, DB writes, and GET/list responses.
+    let c = get(&endpoints, "w3-b5-burst-marker-object");
+    assert_eq!(c.expect.status, 201);
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["definition"]["burstCooldown"],
+        serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+    );
+    let c = get(&endpoints, "w3-b5-burst-undefined-object");
+    assert_eq!(c.expect.status, 201);
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["definition"]["burstCooldown"],
+        serde_json::json!({"$jsUndefined": true})
+    );
+    for id in ["w3-b5-description-marker-object", "w3-b5-description-undefined-object"] {
+        let c = get(&endpoints, id);
+        assert_eq!(c.expect.status, 201, "{id}");
+        assert_eq!(
+            c.expect.db_calls.as_ref().expect("calls")[0]["body"]["description"],
+            "[object Object]",
+            "{id}"
+        );
+    }
+    for id in ["w3-b5-definition-extra-marker-objects", "w3-b5-definition-extra-marker-update"] {
+        let c = get(&endpoints, id);
+        let call = c
+            .expect
+            .db_calls
+            .as_ref()
+            .expect("calls")
+            .iter()
+            .find(|call| call["body"]["definition"].is_object())
+            .expect("definition write");
+        let leg = &call["body"]["definition"]["buyLegs"][0];
+        assert_eq!(leg["extra"], serde_json::json!({"$jsNonFiniteNumber": "Infinity"}), "{id}");
+        assert_eq!(leg["extraUndef"], serde_json::json!({"$jsUndefined": true}), "{id}");
+    }
+    let c = get(&endpoints, "w3-b5-get-response-marker-objects");
+    assert_eq!(c.expect.status, 200);
+    let data = &c.expect.json.as_ref().expect("json")["data"];
+    assert_eq!(data["description"], serde_json::json!({"$jsNonFiniteNumber": "Infinity"}));
+    assert_eq!(
+        data["definition"]["buyLegs"][0]["extra"],
+        serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+    );
+    assert_eq!(
+        data["definition"]["buyLegs"][0]["extraUndef"],
+        serde_json::json!({"$jsUndefined": true})
+    );
+    let c = get(&endpoints, "w3-b5-list-response-marker-objects");
+    assert_eq!(
+        c.expect.json.as_ref().expect("json")["data"][0]["description"],
+        serde_json::json!({"$jsUndefined": true})
+    );
+    let c = get(&endpoints, "w3-b5-modules-marker-object-error");
+    assert_eq!(c.expect.status, 400);
+    assert!(
+        err(c).contains("modules.$jsNonFiniteNumber: 策略包 modules 携带未知模块名 \"$jsNonFiniteNumber\""),
+        "got {}",
+        err(c)
+    );
+    assert!(!err(c).contains("modules 段形状非法"));
+    let c = get(&endpoints, "w3-b5-pointType-marker-object-error");
+    assert_eq!(c.expect.status, 400);
+    assert!(
+        err(c).contains("pointType 绑定非法 {\"$jsNonFiniteNumber\":\"Infinity\"}"),
+        "got {}",
+        err(c)
+    );
+    let c = get(&endpoints, "w3-b5-sellDebounce-marker-object-error");
+    assert_eq!(c.expect.status, 400);
+    assert_eq!(
+        err(c),
+        "腿[0] sellDebounce 未知键 \"$jsNonFiniteNumber\"（仅支持 minTicks/debounceMs/maxWaitMs/byType）（T109/T263 卖腿去抖）"
+    );
+
     // Method/shape guards.
     for id in ["w3-patch-collection", "w3-post-id", "w3-put-collection", "w3-deep-unknown"] {
         let c = get(&endpoints, id);
@@ -541,7 +617,7 @@ fn w3_validate_pack_fixtures() {
     assert_eq!(doc["slice"], "w3");
     assert_eq!(doc["id"], "w3-validate-pack");
     let cases = doc["cases"].as_array().expect("cases");
-    assert_eq!(cases.len(), 303, "validate fixture case count");
+    assert_eq!(cases.len(), 306, "validate fixture case count");
     let mut ids = BTreeSet::new();
     let mut counts = std::collections::BTreeMap::new();
     for case in cases {
@@ -559,6 +635,20 @@ fn w3_validate_pack_fixtures() {
     for case in cases {
         check_validate_case(case, &key_sets);
     }
+
+    // B5: marker-shaped user objects stay ordinary objects in pure validate
+    // (no marker decoding on ordinary JSON input).
+    let c = find_validate(&doc, "-marker-inf-extra");
+    assert_eq!(c["expect"]["valid"], true);
+    let c = find_validate(&doc, "-marker-inf-burst-object");
+    assert_eq!(c["expect"]["valid"], true);
+    let c = find_validate(&doc, "-marker-inf-modules-object");
+    assert_eq!(c["expect"]["valid"], false);
+    let mods_err = c["expect"]["errors"][0].as_str().expect("err");
+    assert!(
+        mods_err.starts_with("modules.$jsNonFiniteNumber: 策略包 modules 携带未知模块名 \"$jsNonFiniteNumber\""),
+        "got {mods_err}"
+    );
 
     // Independent anti-example assertions (exact baseline strings).
     let c = find_validate(&doc, "-pack-null");

@@ -16,7 +16,7 @@ use richer_strategy::strategy::validate::{
 };
 use richer_strategy::strategy::value::JsVal;
 
-use super::entities::{Experiment, JsDate};
+use super::entities::{CreateFieldsJs, Experiment, JsDate};
 use super::experiment_data::js_strict_eq;
 use super::stats_service::calculate_experiment_stats;
 
@@ -123,6 +123,27 @@ pub fn create_from_config(
     let id = state.ids.uuid_v4();
     let mut exp = Experiment::from_config_at(config, trading_mode, now_ms, id)?;
     let errors = exp.validate();
+    if !errors.is_empty() {
+        return Err(format!("实验数据验证失败: {}", errors.join(", ")));
+    }
+    let _ = save_experiment(state, &mut exp);
+    Ok(exp)
+}
+
+/// `createFromConfig` with raw JS value-model fields (route path): preserves
+/// `1e400` → `Infinity` truthiness/String coercion inside `fromConfig` and
+/// `validate()` while stored/response values follow JSON.stringify (null).
+pub fn create_from_config_js(
+    state: &WebAppState,
+    config: &Value,
+    fields: &CreateFieldsJs<'_>,
+) -> Result<Experiment, String> {
+    let now_ms = state.clock.now_ms();
+    let id = state.ids.uuid_v4();
+    let mut exp = Experiment::from_config_at_js(config, fields, now_ms, id)?;
+    let trading_mode_truthy = fields.trading_mode.map(js::truthy_js).unwrap_or(false);
+    // fromConfig's `||` fallbacks guarantee truthy experimentName / klineType.
+    let errors = exp.validate_with_js_truthiness(true, trading_mode_truthy, true);
     if !errors.is_empty() {
         return Err(format!("实验数据验证失败: {}", errors.join(", ")));
     }
@@ -323,26 +344,26 @@ pub fn get_experiment(state: &WebAppState, id: &str) -> Response {
     }
 }
 
-fn int_in_range(v: &Value, lo: f64, hi: f64) -> bool {
+fn js_int_in_range(v: &JsVal, lo: f64, hi: f64) -> bool {
     match v {
-        Value::Number(n) => match n.as_f64() {
-            Some(x) => x.is_finite() && x.fract() == 0.0 && x >= lo && x <= hi,
-            None => false,
-        },
+        JsVal::Number(x) => x.is_finite() && x.fract() == 0.0 && *x >= lo && *x <= hi,
         _ => false,
     }
 }
 
-fn is_object_non_array(v: &Value) -> bool {
-    matches!(v, Value::Object(_))
+fn js_obj_entries(v: &JsVal) -> Option<&[(String, JsVal)]> {
+    match v {
+        JsVal::Object(entries) => Some(entries.as_slice()),
+        _ => None,
+    }
+}
+
+fn js_obj_get<'a>(entries: &'a [(String, JsVal)], key: &str) -> Option<&'a JsVal> {
+    entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
 }
 
 fn section_shape_error(key: &str) -> Response {
     super::error_json(400, &format!("{key} 段形状非法（须为对象）"))
-}
-
-fn ws_obj<'a>(config: &'a Value, key: &str) -> Option<&'a Value> {
-    js::prop(Some(config), key)
 }
 
 pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
@@ -370,57 +391,65 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
 
     // 1. platform validation (B6: gang 400 fail-fast before any DB/crypto work).
     let resolved_platform = match &platform {
-        Some(v) if js::truthy(v) => v.clone(),
-        _ => Value::String("fourmeme".to_string()),
+        Some(v) if js::truthy_js(v) => v.clone(),
+        _ => JsVal::String("fourmeme".to_string()),
     };
-    if matches!(&resolved_platform, Value::String(s) if s == "gang") {
+    if matches!(&resolved_platform, JsVal::String(s) if s == "gang") {
         return super::error_json(
             400,
             "platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）",
         );
     }
-    let platform_ok = matches!(&resolved_platform, Value::String(s)
+    let platform_ok = matches!(&resolved_platform, JsVal::String(s)
         if s == "fourmeme" || s == "flap" || s == "both");
     if !platform_ok {
         return super::error_json(
             400,
             &format!(
                 "不支持的 platform: {}（可选 fourmeme / flap / both）",
-                js::to_string_js(&resolved_platform)
+                js::to_string_js_val(&resolved_platform)
             ),
         );
     }
 
-    // 2. base config
+    // 2. base config (JSON.stringify semantics at the config/DB boundary)
     let mut config = Map::new();
     if let Some(v) = &experiment_name {
-        config.insert("name".to_string(), v.clone());
+        config.insert(
+            "name".to_string(),
+            js::jsval_to_value(v).unwrap_or(Value::Null),
+        );
     }
     if let Some(v) = &experiment_description {
-        config.insert("description".to_string(), v.clone());
+        config.insert(
+            "description".to_string(),
+            js::jsval_to_value(v).unwrap_or(Value::Null),
+        );
     }
     config.insert("blockchain".to_string(), Value::String("bsc".to_string()));
-    config.insert("platform".to_string(), resolved_platform.clone());
+    config.insert(
+        "platform".to_string(),
+        js::jsval_to_value(&resolved_platform).unwrap_or(Value::Null),
+    );
     let kline_cfg = match &kline_type {
-        Some(v) if js::truthy(v) => v.clone(),
+        Some(v) if js::truthy_js(v) => js::jsval_to_value(v).unwrap_or(Value::Null),
         _ => Value::String("1m".to_string()),
     };
     config.insert("kline_type".to_string(), kline_cfg);
 
-    let strategy_trade_amount = |strategy: &Option<Value>| -> Value {
-        let val = js::prop(strategy.as_ref(), "tradeAmount");
-        match val {
-            Some(v) => js::js_num_value(js::js_parse_float(Some(v))),
+    let strategy_trade_amount = |strategy: &Option<JsVal>| -> Value {
+        match js::prop_js(strategy.as_ref(), "tradeAmount") {
+            Some(v) => js::js_num_value(js::js_parse_float_js(Some(v))),
             None => Value::from(0.1),
         }
     };
-    let virtual_initial = |virtual_obj: &Option<Value>, initial_balance: &Option<Value>| -> Value {
-        if let Some(v) = js::prop(virtual_obj.as_ref(), "initialBalance") {
-            if js::truthy(v) {
-                return v.clone();
+    let virtual_initial = |virtual_obj: &Option<JsVal>, initial_balance: &Option<JsVal>| -> Value {
+        if let Some(v) = js::prop_js(virtual_obj.as_ref(), "initialBalance") {
+            if js::truthy_js(v) {
+                return js::jsval_to_value(v).unwrap_or(Value::Null);
             }
         }
-        let parsed = js::js_parse_float(initial_balance.as_ref());
+        let parsed = js::js_parse_float_js(initial_balance.as_ref());
         if parsed.is_nan() || parsed == 0.0 {
             Value::from(100)
         } else {
@@ -428,7 +457,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
         }
     };
 
-    let tm_is = |name: &str| matches!(&trading_mode, Some(Value::String(s)) if s == name);
+    let tm_is = |name: &str| matches!(&trading_mode, Some(JsVal::String(s)) if s == name);
 
     if tm_is("virtual") {
         let virt = super::obj_req(vec![
@@ -446,15 +475,21 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             virtual_initial(&backtest, &initial_balance),
         );
         let bt = &backtest;
-        let source_id = js::prop(bt.as_ref(), "sourceExperimentId").cloned();
-        let case_id = js::prop(bt.as_ref(), "caseCollectionId").cloned();
-        if source_id.as_ref().map(js::truthy).unwrap_or(false) {
+        let source_id = js::prop_js(bt.as_ref(), "sourceExperimentId").cloned();
+        let case_id = js::prop_js(bt.as_ref(), "caseCollectionId").cloned();
+        if source_id.as_ref().map(js::truthy_js).unwrap_or(false) {
             backtest_config.insert(
                 "sourceExperimentId".to_string(),
-                source_id.unwrap_or(Value::Null),
+                source_id
+                    .as_ref()
+                    .and_then(js::jsval_to_value)
+                    .unwrap_or(Value::Null),
             );
-        } else if case_id.as_ref().map(js::truthy).unwrap_or(false) {
-            let cid = case_id.unwrap_or(Value::Null);
+        } else if case_id.as_ref().map(js::truthy_js).unwrap_or(false) {
+            let cid = case_id
+                .as_ref()
+                .and_then(js::jsval_to_value)
+                .unwrap_or(Value::Null);
             let detail = match crate::w4::service::get_detail_compat(state, &cid) {
                 Ok(d) => d,
                 Err(msg) => {
@@ -477,8 +512,8 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                 })
                 .collect();
             let allow_partial = matches!(
-                js::prop(bt.as_ref(), "allowPartialCaseSync"),
-                Some(Value::Bool(true))
+                js::prop_js(bt.as_ref(), "allowPartialCaseSync"),
+                Some(JsVal::Bool(true))
             );
             if !allow_partial && !not_synced.is_empty() {
                 let sample: Vec<String> = not_synced
@@ -499,31 +534,31 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             }
             backtest_config.insert("caseCollectionId".to_string(), cid);
             if matches!(
-                js::prop(bt.as_ref(), "ignoreLaunchPriceBnb"),
-                Some(Value::Bool(true))
+                js::prop_js(bt.as_ref(), "ignoreLaunchPriceBnb"),
+                Some(JsVal::Bool(true))
             ) {
                 backtest_config.insert("ignoreLaunchPriceBnb".to_string(), Value::Bool(true));
             }
-            let start_raw = js::prop(bt.as_ref(), "startTime").cloned();
-            let end_raw = js::prop(bt.as_ref(), "endTime").cloned();
+            let start_raw = js::prop_js(bt.as_ref(), "startTime").cloned();
+            let end_raw = js::prop_js(bt.as_ref(), "endTime").cloned();
             let start_ms = match &start_raw {
-                Some(v) if js::truthy(v) => js::date_get_time(Some(v)),
+                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
                 _ => f64::NAN,
             };
             let end_ms = match &end_raw {
-                Some(v) if js::truthy(v) => js::date_get_time(Some(v)),
+                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
                 _ => f64::NAN,
             };
             let mut case_start: Option<f64> = if start_ms.is_finite() { Some(start_ms) } else { None };
             let mut case_end: Option<f64> = if end_ms.is_finite() { Some(end_ms) } else { None };
             // JS: caseStartMs = backtest?.startTime ? new Date(...).getTime() : null;
             // Number.isFinite(null) is false; only finite values write ISO.
-            let case_start_raw: Option<f64> = if start_raw.as_ref().map(js::truthy).unwrap_or(false) {
+            let case_start_raw: Option<f64> = if start_raw.as_ref().map(js::truthy_js).unwrap_or(false) {
                 Some(start_ms)
             } else {
                 None
             };
-            let case_end_raw: Option<f64> = if end_raw.as_ref().map(js::truthy).unwrap_or(false) {
+            let case_end_raw: Option<f64> = if end_raw.as_ref().map(js::truthy_js).unwrap_or(false) {
                 Some(end_ms)
             } else {
                 None
@@ -554,14 +589,14 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             }
             config.insert("platform".to_string(), Value::String("both".to_string()));
         } else {
-            let start_raw = js::prop(bt.as_ref(), "startTime").cloned();
-            let end_raw = js::prop(bt.as_ref(), "endTime").cloned();
+            let start_raw = js::prop_js(bt.as_ref(), "startTime").cloned();
+            let end_raw = js::prop_js(bt.as_ref(), "endTime").cloned();
             let start_ms = match &start_raw {
-                Some(v) if js::truthy(v) => js::date_get_time(Some(v)),
+                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
                 _ => f64::NAN,
             };
             let end_ms = match &end_raw {
-                Some(v) if js::truthy(v) => js::date_get_time(Some(v)),
+                Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
                 _ => f64::NAN,
             };
             if !start_ms.is_finite() || !end_ms.is_finite() {
@@ -579,13 +614,14 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
         config.insert("backtest".to_string(), Value::Object(backtest_config));
     } else if tm_is("live") {
         let wallet_ref = wallet.as_ref();
-        let executor_id = js::prop(wallet_ref, "executorId").cloned();
-        let reuse_id = js::prop(wallet_ref, "reuseExperimentId").cloned();
-        let wallet_private_key = js::prop(wallet_ref, "privateKey").cloned();
-        let wallet_address = js::prop(wallet_ref, "address").cloned();
-        if executor_id.as_ref().map(js::truthy).unwrap_or(false) {
-            let eid = executor_id.unwrap_or(Value::Null);
-            let eid_str = js::to_string_js(&eid);
+        let executor_id = js::prop_js(wallet_ref, "executorId").cloned();
+        let reuse_id = js::prop_js(wallet_ref, "reuseExperimentId").cloned();
+        let wallet_private_key = js::prop_js(wallet_ref, "privateKey").cloned();
+        let wallet_address = js::prop_js(wallet_ref, "address").cloned();
+        if executor_id.as_ref().map(js::truthy_js).unwrap_or(false) {
+            let eid_val = executor_id.unwrap_or(JsVal::Null);
+            let eid_str = js::to_string_js_val(&eid_val);
+            let eid = js::jsval_to_value(&eid_val).unwrap_or(Value::Null);
             let q = Query::select("executors", "name, address, blockchain, reserve_native")
                 .eq("id", eid.clone())
                 .single();
@@ -610,9 +646,9 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                 );
             }
             if let Some(wa) = &wallet_address {
-                if js::truthy(wa) {
+                if js::truthy_js(wa) {
                     let sub = match wa {
-                        Value::String(s) => s.to_lowercase(),
+                        JsVal::String(s) => s.to_lowercase(),
                         _ => {
                             return super::error_json(
                                 500,
@@ -642,7 +678,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                             &format!(
                                 "执行器地址不匹配: 表 {} ≠ 提交 {}",
                                 js::to_string_js(&exec_addr),
-                                js::to_string_js(wa)
+                                js::to_string_js_val(wa)
                             ),
                         );
                     }
@@ -658,9 +694,9 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     ),
                 ]),
             );
-        } else if reuse_id.as_ref().map(js::truthy).unwrap_or(false) {
-            let rid = reuse_id.unwrap_or(Value::Null);
-            let source_exp = match load_experiment(state, &js::to_string_js(&rid)) {
+        } else if reuse_id.as_ref().map(js::truthy_js).unwrap_or(false) {
+            let rid = reuse_id.unwrap_or(JsVal::Null);
+            let source_exp = match load_experiment(state, &js::to_string_js_val(&rid)) {
                 Ok(x) => x,
                 Err(err) => return super::error_json(500, &err.message),
             };
@@ -677,15 +713,15 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     400,
                     &format!(
                         "源实验 {} 无钱包配置，无法复用",
-                        js::to_string_js(&rid)
+                        js::to_string_js_val(&rid)
                     ),
                 );
             }
             let sw_addr_val = sw_addr.unwrap_or(Value::Null);
             if let Some(wa) = &wallet_address {
-                if js::truthy(wa) {
+                if js::truthy_js(wa) {
                     let sub = match wa {
-                        Value::String(s) => s.to_lowercase(),
+                        JsVal::String(s) => s.to_lowercase(),
                         _ => {
                             return super::error_json(
                                 500,
@@ -708,7 +744,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                             &format!(
                                 "复用钱包地址不匹配：源实验 {} ≠ 提交 {}",
                                 js::to_string_js(&sw_addr_val),
-                                js::to_string_js(wa)
+                                js::to_string_js_val(wa)
                             ),
                         );
                     }
@@ -721,10 +757,10 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     ("privateKey", sw_pk.unwrap_or(Value::Null)),
                 ]),
             );
-        } else if wallet_private_key.as_ref().map(js::truthy).unwrap_or(false) {
-            let pk_val = wallet_private_key.unwrap_or(Value::Null);
+        } else if wallet_private_key.as_ref().map(js::truthy_js).unwrap_or(false) {
+            let pk_val = wallet_private_key.unwrap_or(JsVal::Null);
             let pk_str = match &pk_val {
-                Value::String(s) => s.clone(),
+                JsVal::String(s) => s.clone(),
                 // Node cipher.update(non-string) throws inside CryptoUtils.encrypt →
                 // external error is always `数据加密失败`.
                 _ => return super::error_json(500, "数据加密失败"),
@@ -735,7 +771,10 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             };
             let mut w = Map::new();
             if let Some(a) = &wallet_address {
-                w.insert("address".to_string(), a.clone());
+                w.insert(
+                    "address".to_string(),
+                    js::jsval_to_value(a).unwrap_or(Value::Null),
+                );
             }
             w.insert("privateKey".to_string(), Value::String(cipher));
             config.insert("wallet".to_string(), Value::Object(w));
@@ -746,7 +785,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             );
         }
 
-        let live_section = if matches!(&resolved_platform, Value::String(s) if s == "flap") {
+        let live_section = if matches!(&resolved_platform, JsVal::String(s) if s == "flap") {
             "flapWs"
         } else {
             "fourmemeWs"
@@ -762,21 +801,25 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             }
         };
         let reserve_native_val = match &reserve_native {
-            Some(v) => js::js_num_value(js::js_parse_float(Some(v))),
+            Some(v) => js::js_num_value(js::js_parse_float_js(Some(v))),
             None => default_or("reserveNative", Value::from(0.01)),
         };
-        let strategy_live = js::prop(strategy.as_ref(), "live");
-        let slippage = match js::prop(strategy_live, "slippageTolerance") {
-            Some(Value::Null) | None => default_or("slippageTolerance", Value::from(20)),
-            Some(v) => v.clone(),
+        let strategy_live = js::prop_js(strategy.as_ref(), "live");
+        let slippage = match js::prop_js(strategy_live, "slippageTolerance") {
+            None | Some(JsVal::Null) | Some(JsVal::Undefined) => {
+                default_or("slippageTolerance", Value::from(20))
+            }
+            Some(v) => js::jsval_to_value(v).unwrap_or(Value::Null),
         };
-        let max_gas = match js::prop(strategy_live, "maxGasPrice") {
-            Some(Value::Null) | None => default_or("maxGasPrice", Value::from(10)),
-            Some(v) => v.clone(),
+        let max_gas = match js::prop_js(strategy_live, "maxGasPrice") {
+            None | Some(JsVal::Null) | Some(JsVal::Undefined) => {
+                default_or("maxGasPrice", Value::from(10))
+            }
+            Some(v) => js::jsval_to_value(v).unwrap_or(Value::Null),
         };
         let max_pos = match &max_position_tokens {
             Some(v) => {
-                let parsed = js::js_parse_int(Some(v), Some(10.0));
+                let parsed = js::js_parse_int_js(Some(v), Some(10.0));
                 if parsed.is_nan() || parsed == 0.0 {
                     Value::from(0)
                 } else {
@@ -796,7 +839,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             super::obj_req(vec![("live", live_params)]),
         );
     } else {
-        let parsed = js::js_parse_float(initial_balance.as_ref());
+        let parsed = js::js_parse_float_js(initial_balance.as_ref());
         let init = if parsed.is_nan() || parsed == 0.0 {
             Value::from(100)
         } else {
@@ -811,11 +854,11 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
 
     // 4. reject retired sections on presence (even null).
     let has_stall = match &req.parsed_body {
-        Some(Value::Object(m)) => m.contains_key("stallClose"),
+        Some(JsVal::Object(m)) => m.iter().any(|(k, _)| k == "stallClose"),
         _ => false,
     };
     let has_burst = match &req.parsed_body {
-        Some(Value::Object(m)) => m.contains_key("burstCooldown"),
+        Some(JsVal::Object(m)) => m.iter().any(|(k, _)| k == "burstCooldown"),
         _ => false,
     };
     if has_stall || has_burst {
@@ -826,24 +869,25 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     }
 
     // 5. advanced sections (Rust contract excludes gangWs).
-    let advanced: [(&str, Option<Value>); 4] = [
+    let advanced: [(&str, Option<JsVal>); 4] = [
         ("stopLoss", stop_loss),
         ("tpaGate", tpa_gate),
         ("fourmemeWs", fourmeme_ws),
         ("flapWs", flap_ws),
     ];
+    let mut ws_sections: Vec<(&str, JsVal)> = Vec::new();
     for (key, val) in advanced {
         let val = match val {
             None => continue,
-            Some(Value::Null) => continue,
+            Some(JsVal::Null) => continue,
             Some(v) => v,
         };
-        if !is_object_non_array(&val) {
+        if js_obj_entries(&val).is_none() {
             return section_shape_error(key);
         }
         if key == "fourmemeWs" || key == "flapWs" {
-            let mut merged: Map<String, Value> = match val {
-                Value::Object(m) => m,
+            let mut merged: Map<String, Value> = match js::jsval_to_value(&val) {
+                Some(Value::Object(m)) => m,
                 _ => Map::new(),
             };
             if let Some(Value::Object(existing)) = config.get(key).cloned() {
@@ -852,74 +896,71 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                 }
             }
             config.insert(key.to_string(), Value::Object(merged));
+            ws_sections.push((key, val));
         } else {
-            config.insert(key.to_string(), val);
+            config.insert(
+                key.to_string(),
+                js::jsval_to_value(&val).unwrap_or(Value::Null),
+            );
         }
     }
 
     // 6. ws nested validation (fourmemeWs / flapWs only).
-    let config_val = Value::Object(config.clone());
-    for sec in ["fourmemeWs", "flapWs"] {
-        let sec_obj = ws_obj(&config_val, sec);
-        let sec_map = match sec_obj {
-            Some(Value::Object(m)) => m.clone(),
-            _ => Map::new(),
-        };
-        if let Some(nr) = sec_map.get("narrativeRetry") {
-            if !matches!(nr, Value::Null) {
-                if !is_object_non_array(nr) {
-                    return super::error_json(
-                        400,
-                        &format!("{sec}.narrativeRetry 段形状非法（须为对象）"),
-                    );
-                }
-                let empty = Map::new();
-                let nr_map = match nr {
-                    Value::Object(m) => m,
-                    _ => &empty,
+    for (sec, sec_js) in &ws_sections {
+        let sec_map: &[(String, JsVal)] = js_obj_entries(sec_js).unwrap_or(&[]);
+        if let Some(nr) = js_obj_get(sec_map, "narrativeRetry") {
+            if !matches!(nr, JsVal::Null) {
+                let nr_map = match js_obj_entries(nr) {
+                    Some(m) => m,
+                    None => {
+                        return super::error_json(
+                            400,
+                            &format!("{sec}.narrativeRetry 段形状非法（须为对象）"),
+                        );
+                    }
                 };
-                if let Some(v) = nr_map.get("enabled") {
-                    if !matches!(v, Value::Bool(_)) {
+                if let Some(v) = js_obj_get(nr_map, "enabled") {
+                    if !matches!(v, JsVal::Bool(_)) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.enabled 须为布尔"),
                         );
                     }
                 }
-                if let Some(v) = nr_map.get("intervalMs") {
-                    if !int_in_range(v, 1000.0, 600000.0) {
+                if let Some(v) = js_obj_get(nr_map, "intervalMs") {
+                    if !js_int_in_range(v, 1000.0, 600000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.intervalMs 须为整数 [1000,600000]（穿透 TTL 毫秒）"),
                         );
                     }
                 }
-                if let Some(v) = nr_map.get("maxAnalyses") {
-                    if !int_in_range(v, 1.0, 50.0) {
+                if let Some(v) = js_obj_get(nr_map, "maxAnalyses") {
+                    if !js_int_in_range(v, 1.0, 50.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.maxAnalyses 须为整数 [1,50]（含首析的真跑上限）"),
                         );
                     }
                 }
-                if let Some(v) = nr_map.get("windowSec") {
-                    if !int_in_range(v, 60.0, 7200.0) {
+                if let Some(v) = js_obj_get(nr_map, "windowSec") {
+                    if !js_int_in_range(v, 60.0, 7200.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.windowSec 须为整数 [60,7200]（秒；不得低于 worker retryWindowSec——拉黑先于重析翻正=误拉黑且无撤销路径）"),
                         );
                     }
                 }
-                if let Some(v) = nr_map.get("noCorpusIntervalMs") {
-                    if !int_in_range(v, 1000.0, 600000.0) {
+                if let Some(v) = js_obj_get(nr_map, "noCorpusIntervalMs") {
+                    if !js_int_in_range(v, 1000.0, 600000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.noCorpusIntervalMs 须为整数 [1000,600000]（零语料臂补轮间隔毫秒）"),
                         );
                     }
                 }
-                if let Some(v) = nr_map.get("noCorpusMaxAnalyses") {
-                    if !int_in_range(v, 1.0, 50.0) {
+                if let Some(v) = js_obj_get(nr_map, "noCorpusMaxAnalyses") {
+                    if !js_int_in_range(v, 1.0, 50.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.narrativeRetry.noCorpusMaxAnalyses 须为整数 [1,50]（零语料臂含首析的真跑上限）"),
@@ -928,45 +969,43 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                 }
             }
         }
-        if let Some(obs) = sec_map.get("observationSignals") {
-            if !matches!(obs, Value::Null) {
-                if !is_object_non_array(obs) {
-                    return super::error_json(
-                        400,
-                        &format!("{sec}.observationSignals 段形状非法（须为对象）"),
-                    );
-                }
-                let empty = Map::new();
-                let obs_map = match obs {
-                    Value::Object(m) => m,
-                    _ => &empty,
+        if let Some(obs) = js_obj_get(sec_map, "observationSignals") {
+            if !matches!(obs, JsVal::Null) {
+                let obs_map = match js_obj_entries(obs) {
+                    Some(m) => m,
+                    None => {
+                        return super::error_json(
+                            400,
+                            &format!("{sec}.observationSignals 段形状非法（须为对象）"),
+                        );
+                    }
                 };
-                if let Some(v) = obs_map.get("enabled") {
-                    if !matches!(v, Value::Bool(_)) {
+                if let Some(v) = js_obj_get(obs_map, "enabled") {
+                    if !matches!(v, JsVal::Bool(_)) {
                         return super::error_json(
                             400,
                             &format!("{sec}.observationSignals.enabled 须为布尔"),
                         );
                     }
                 }
-                if let Some(v) = obs_map.get("maxPerToken") {
-                    if !int_in_range(v, 1.0, 10.0) {
+                if let Some(v) = js_obj_get(obs_map, "maxPerToken") {
+                    if !js_int_in_range(v, 1.0, 10.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.observationSignals.maxPerToken 须为整数 [1,10]（每票观察行上限）"),
                         );
                     }
                 }
-                if let Some(v) = obs_map.get("intervalMs") {
-                    if !int_in_range(v, 5000.0, 3600000.0) {
+                if let Some(v) = js_obj_get(obs_map, "intervalMs") {
+                    if !js_int_in_range(v, 5000.0, 3600000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.observationSignals.intervalMs 须为整数 [5000,3600000]（间隔补采毫秒）"),
                         );
                     }
                 }
-                if let Some(v) = obs_map.get("marketCapThreshold") {
-                    if !int_in_range(v, 0.0, 1000000.0) {
+                if let Some(v) = js_obj_get(obs_map, "marketCapThreshold") {
+                    if !js_int_in_range(v, 0.0, 1000000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.observationSignals.marketCapThreshold 须为整数 [0,1000000]（USD 市值臂阈值）"),
@@ -975,56 +1014,52 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                 }
             }
         }
-        if let Some(cd) = sec_map.get("cheatCheck") {
-            if !matches!(cd, Value::Null) {
-                if !is_object_non_array(cd) {
-                    return super::error_json(
-                        400,
-                        &format!("{sec}.cheatCheck 段形状非法（须为对象）"),
-                    );
-                }
-                let empty = Map::new();
-                let cd_map = match cd {
-                    Value::Object(m) => m,
-                    _ => &empty,
+        if let Some(cd) = js_obj_get(sec_map, "cheatCheck") {
+            if !matches!(cd, JsVal::Null) {
+                let cd_map = match js_obj_entries(cd) {
+                    Some(m) => m,
+                    None => {
+                        return super::error_json(
+                            400,
+                            &format!("{sec}.cheatCheck 段形状非法（须为对象）"),
+                        );
+                    }
                 };
-                if cd_map.contains_key("enabled") {
+                if js_obj_get(cd_map, "enabled").is_some() {
                     return super::error_json(
                         400,
                         &format!("{sec}.cheatCheck.enabled 已归策略包 modules.cheatCheck（T202）——实验层不再接受该键"),
                     );
                 }
-                if let Some(v) = cd_map.get("actFrontGate") {
-                    if !matches!(v, Value::Null) {
+                if let Some(v) = js_obj_get(cd_map, "actFrontGate") {
+                    if !matches!(v, JsVal::Null) {
                         return super::error_json(
                             400,
                             &format!("{sec}.cheatCheck.actFrontGate 已归策略包 modules.actFrontGate（T202）——实验层不再接受该段"),
                         );
                     }
                 }
-                if let Some(gate) = cd_map.get("gate") {
-                    if !matches!(gate, Value::Null) {
-                        if !is_object_non_array(gate) {
-                            return super::error_json(
-                                400,
-                                &format!("{sec}.cheatCheck.gate 段形状非法（须为对象）"),
-                            );
-                        }
-                        let empty = Map::new();
-                        let gate_map = match gate {
-                            Value::Object(m) => m,
-                            _ => &empty,
+                if let Some(gate) = js_obj_get(cd_map, "gate") {
+                    if !matches!(gate, JsVal::Null) {
+                        let gate_map = match js_obj_entries(gate) {
+                            Some(m) => m,
+                            None => {
+                                return super::error_json(
+                                    400,
+                                    &format!("{sec}.cheatCheck.gate 段形状非法（须为对象）"),
+                                );
+                            }
                         };
-                        if let Some(v) = gate_map.get("awaitMs") {
-                            if !int_in_range(v, 1000.0, 120000.0) {
+                        if let Some(v) = js_obj_get(gate_map, "awaitMs") {
+                            if !js_int_in_range(v, 1000.0, 120000.0) {
                                 return super::error_json(
                                     400,
                                     &format!("{sec}.cheatCheck.gate.awaitMs 须为整数 [1000,120000]（买点竞速毫秒）"),
                                 );
                             }
                         }
-                        if let Some(v) = gate_map.get("alwaysRecheck") {
-                            if !matches!(v, Value::Bool(_)) {
+                        if let Some(v) = js_obj_get(gate_map, "alwaysRecheck") {
+                            if !matches!(v, JsVal::Bool(_)) {
                                 return super::error_json(
                                     400,
                                     &format!("{sec}.cheatCheck.gate.alwaysRecheck 须为布尔（CD389 每信号重判）"),
@@ -1033,49 +1068,45 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                         }
                     }
                 }
-                if let Some(v) = sec_map.get("buySignalCooldownMs") {
-                    if !int_in_range(v, 0.0, 3600000.0) {
+                if let Some(v) = js_obj_get(sec_map, "buySignalCooldownMs") {
+                    if !js_int_in_range(v, 0.0, 3600000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.buySignalCooldownMs 须为整数 [0,3600000]（买信号冷却毫秒，0=关）"),
                         );
                     }
                 }
-                if let Some(v) = sec_map.get("buySignalCooldownTicks") {
-                    if !int_in_range(v, 0.0, 10000.0) {
+                if let Some(v) = js_obj_get(sec_map, "buySignalCooldownTicks") {
+                    if !js_int_in_range(v, 0.0, 10000.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.buySignalCooldownTicks 须为整数 [0,10000]（买信号冷却 tick 增量门，0=关）"),
                         );
                     }
                 }
-                if let Some(v) = sec_map.get("buySignalMaxPerToken") {
-                    if !int_in_range(v, 0.0, 100.0) {
+                if let Some(v) = js_obj_get(sec_map, "buySignalMaxPerToken") {
+                    if !js_int_in_range(v, 0.0, 100.0) {
                         return super::error_json(
                             400,
                             &format!("{sec}.buySignalMaxPerToken 须为整数 [0,100]（每 token 买信号发射上限，0=不限）"),
                         );
                     }
                 }
-                if let Some(bp) = sec_map.get("buyPointCheck") {
-                    if is_object_non_array(bp) {
-                        if let Value::Object(bp_map) = bp {
-                            if bp_map.contains_key("enabled") {
-                                return super::error_json(
-                                    400,
-                                    &format!("{sec}.buyPointCheck.enabled 已归策略包 modules.buyPointCheck（T202）——实验层不再接受该键"),
-                                );
-                            }
-                            if let Some(fc) = bp_map.get("factorCheck") {
-                                if is_object_non_array(fc) {
-                                    if let Value::Object(fc_map) = fc {
-                                        if fc_map.contains_key("enabled") {
-                                            return super::error_json(
-                                                400,
-                                                &format!("{sec}.buyPointCheck.factorCheck.enabled 已归策略包 modules.factorCheck（T202）——实验层不再接受该键"),
-                                            );
-                                        }
-                                    }
+                if let Some(bp) = js_obj_get(sec_map, "buyPointCheck") {
+                    if let Some(bp_map) = js_obj_entries(bp) {
+                        if js_obj_get(bp_map, "enabled").is_some() {
+                            return super::error_json(
+                                400,
+                                &format!("{sec}.buyPointCheck.enabled 已归策略包 modules.buyPointCheck（T202）——实验层不再接受该键"),
+                            );
+                        }
+                        if let Some(fc) = js_obj_get(bp_map, "factorCheck") {
+                            if let Some(fc_map) = js_obj_entries(fc) {
+                                if js_obj_get(fc_map, "enabled").is_some() {
+                                    return super::error_json(
+                                        400,
+                                        &format!("{sec}.buyPointCheck.factorCheck.enabled 已归策略包 modules.factorCheck（T202）——实验层不再接受该键"),
+                                    );
                                 }
                             }
                         }
@@ -1085,17 +1116,17 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
         }
     }
     // 7. strategy payload
-    let strategy_truthy = strategy.as_ref().map(js::truthy).unwrap_or(false);
+    let strategy_truthy = strategy.as_ref().map(js::truthy_js).unwrap_or(false);
     if strategy_truthy {
-        let old_shape = js::prop(strategy.as_ref(), "buyStrategies")
-            .map(js::truthy)
+        let old_shape = js::prop_js(strategy.as_ref(), "buyStrategies")
+            .map(js::truthy_js)
             .unwrap_or(false)
-            || js::prop(strategy.as_ref(), "sellStrategies")
-                .map(js::truthy)
+            || js::prop_js(strategy.as_ref(), "sellStrategies")
+                .map(js::truthy_js)
                 .unwrap_or(false)
             || matches!(
-                js::prop(strategy.as_ref(), "libraryRefs"),
-                Some(Value::Array(_))
+                js::prop_js(strategy.as_ref(), "libraryRefs"),
+                Some(JsVal::Array(_))
             );
         if old_shape {
             return super::error_json(
@@ -1110,9 +1141,9 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             "缺少 strategy 载荷（strategy.strategyId 必填——策略库交易策略包）",
         );
     }
-    let strategy_id_val = js::prop(strategy.as_ref(), "strategyId").cloned();
+    let strategy_id_val = js::prop_js(strategy.as_ref(), "strategyId").cloned();
     let strategy_id = match &strategy_id_val {
-        Some(Value::String(s)) if is_uuid(s) => s.clone(),
+        Some(JsVal::String(s)) if is_uuid(s) => s.clone(),
         _ => {
             return super::error_json(
                 400,
@@ -1155,15 +1186,18 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     };
     let key_sets = FactorKeySets::baseline();
     let pack_check = validate_pack(&def_jsval, &key_sets);
+    // B6: a JS TypeError thrown by validatePack (e.g. own `toString` object in a
+    // condition field) propagates to the outer catch → 500 with JS message
+    // (zero further DB); only ordinary invalid packs produce the 400 prefix.
+    if let Some(t) = &pack_check.thrown {
+        return super::error_json(500, t);
+    }
     if !pack_check.valid {
         let pack_name = match pack_row.get("name") {
             Some(v) => js::to_string_js(v),
             None => "undefined".to_string(),
         };
-        let detail = match &pack_check.thrown {
-            Some(t) => t.clone(),
-            None => pack_check.errors.join("; "),
-        };
+        let detail = pack_check.errors.join("; ");
         return super::error_json(
             400,
             &format!(
@@ -1175,9 +1209,8 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
     config.insert("strategyId".to_string(), Value::String(strategy_id));
 
     if let Some(pt) = &point_types {
-        if !matches!(pt, Value::Null) {
-            let pt_js = JsVal::from_json_value(pt);
-            let pt_check = validate_experiment_point_types(&pt_js, Some(&def_jsval));
+        if !matches!(pt, JsVal::Null) {
+            let pt_check = validate_experiment_point_types(pt, Some(&def_jsval));
             if !pt_check.valid {
                 let detail = match &pt_check.thrown {
                     Some(t) => t.clone(),
@@ -1188,21 +1221,27 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
                     &format!("pointTypes 非法：{}", detail),
                 );
             }
-            config.insert("pointTypes".to_string(), pt.clone());
+            config.insert(
+                "pointTypes".to_string(),
+                js::jsval_to_value(pt).unwrap_or(Value::Null),
+            );
         }
     }
 
     let mut sc_entries: Vec<(String, Value)> = Vec::new();
-    let trade_amount_val = js::prop(strategy.as_ref(), "tradeAmount").cloned();
+    let trade_amount_val = js::prop_js(strategy.as_ref(), "tradeAmount").cloned();
     if let Some(v) = trade_amount_val {
-        if js::truthy(&v) {
-            config.insert("tradeAmount".to_string(), v);
+        if js::truthy_js(&v) {
+            config.insert(
+                "tradeAmount".to_string(),
+                js::jsval_to_value(&v).unwrap_or(Value::Null),
+            );
         }
     }
-    if let Some(pm) = js::prop(strategy.as_ref(), "positionManagement") {
-        if js::truthy(pm) {
-            let per_card_val = js::prop(Some(pm), "perCardBNB");
-            let per_card = js::js_parse_float(per_card_val);
+    if let Some(pm) = js::prop_js(strategy.as_ref(), "positionManagement") {
+        if js::truthy_js(pm) {
+            let per_card_val = js::prop_js(Some(pm), "perCardBNB");
+            let per_card = js::js_parse_float_js(per_card_val);
             if per_card.is_finite() && per_card > 0.0 {
                 config.insert(
                     "positionManagement".to_string(),
@@ -1211,26 +1250,37 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             }
         }
     }
-    let stats_v = js::prop(strategy.as_ref(), "stats").cloned();
-    if stats_v.as_ref().map(js::truthy).unwrap_or(false) {
-        sc_entries.push(("stats".to_string(), stats_v.unwrap_or(Value::Null)));
-    }
-    let crc_v = js::prop(strategy.as_ref(), "contractRiskCheck").cloned();
-    if crc_v.as_ref().map(js::truthy).unwrap_or(false) {
+    let stats_v = js::prop_js(strategy.as_ref(), "stats");
+    if stats_v.map(js::truthy_js).unwrap_or(false) {
         sc_entries.push((
-            "contractRiskCheck".to_string(),
-            crc_v.unwrap_or(Value::Null),
+            "stats".to_string(),
+            stats_v
+                .and_then(js::jsval_to_value)
+                .unwrap_or(Value::Null),
         ));
     }
-    let ev_v = js::prop(strategy.as_ref(), "eventRecording").cloned();
-    if let Some(v) = ev_v {
-        sc_entries.push(("eventRecording".to_string(), v));
+    let crc_v = js::prop_js(strategy.as_ref(), "contractRiskCheck");
+    if crc_v.map(js::truthy_js).unwrap_or(false) {
+        sc_entries.push((
+            "contractRiskCheck".to_string(),
+            crc_v
+                .and_then(js::jsval_to_value)
+                .unwrap_or(Value::Null),
+        ));
     }
-    let pbc_v = js::prop(strategy.as_ref(), "permanentBlockCondition").cloned();
-    if pbc_v.as_ref().map(js::truthy).unwrap_or(false) {
+    if let Some(v) = js::prop_js(strategy.as_ref(), "eventRecording") {
+        sc_entries.push((
+            "eventRecording".to_string(),
+            js::jsval_to_value(v).unwrap_or(Value::Null),
+        ));
+    }
+    let pbc_v = js::prop_js(strategy.as_ref(), "permanentBlockCondition");
+    if pbc_v.map(js::truthy_js).unwrap_or(false) {
         sc_entries.push((
             "permanentBlockCondition".to_string(),
-            pbc_v.unwrap_or(Value::Null),
+            pbc_v
+                .and_then(js::jsval_to_value)
+                .unwrap_or(Value::Null),
         ));
     }
     if !sc_entries.is_empty() {
@@ -1243,7 +1293,13 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
 
     // 8. create + save (save errors swallowed → still 200).
     let config_value = Value::Object(config);
-    match create_from_config(state, &config_value, trading_mode.as_ref()) {
+    let create_fields = CreateFieldsJs {
+        name: experiment_name.as_ref(),
+        description: experiment_description.as_ref(),
+        kline_type: kline_type.as_ref(),
+        trading_mode: trading_mode.as_ref(),
+    };
+    match create_from_config_js(state, &config_value, &create_fields) {
         Ok(exp) => super::ok_data(exp.to_json(state.clock.now_ms())),
         Err(msg) => {
             log_error(state, &format!("创建实验失败: {msg}"));
@@ -1280,8 +1336,9 @@ pub fn update_experiment(state: &WebAppState, req: &Request, id: &str) -> Respon
     if let Some(resp) = super::destructure_guard(req, "experiment_name") {
         return resp;
     }
-    let name = super::body_prop(req, "experiment_name");
-    let desc = super::body_prop(req, "experiment_description");
+    let name = super::body_prop(req, "experiment_name").and_then(|v| js::jsval_to_value(&v));
+    let desc =
+        super::body_prop(req, "experiment_description").and_then(|v| js::jsval_to_value(&v));
     if !factory_exists(state, id) {
         return super::error_json(500, "实验不存在");
     }
@@ -1308,7 +1365,7 @@ pub fn rename_experiment(state: &WebAppState, req: &Request, id: &str) -> Respon
     }
     let name = super::body_prop(req, "experimentName");
     let s = match &name {
-        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        Some(JsVal::String(s)) if !s.is_empty() => s.clone(),
         _ => return super::error_json(400, "无效的实验名字"),
     };
     let trimmed = s.trim();
@@ -1336,9 +1393,13 @@ pub fn update_status(state: &WebAppState, req: &Request, id: &str) -> Response {
     let status = super::body_prop(req, "status");
     let now_iso = js::now_iso(state.clock.as_ref());
     let mut update = Map::new();
-    let status_is = |name: &str| matches!(&status, Some(Value::String(s)) if s == name);
-    if let Some(v) = &status {
-        update.insert("status".to_string(), v.clone());
+    let status_is = |name: &str| matches!(&status, Some(JsVal::String(s)) if s == name);
+    let status_value = status
+        .as_ref()
+        .and_then(js::jsval_to_value)
+        .unwrap_or(Value::Null);
+    if status.is_some() {
+        update.insert("status".to_string(), status_value.clone());
     }
     if status_is("running") {
         update.insert("started_at".to_string(), Value::String(now_iso.clone()));
@@ -1348,8 +1409,8 @@ pub fn update_status(state: &WebAppState, req: &Request, id: &str) -> Response {
         update.insert("stopped_at".to_string(), Value::String(now_iso.clone()));
     }
     // Ensure status / stopped_at override (same values; keeps order).
-    if let Some(v) = &status {
-        update.insert("status".to_string(), v.clone());
+    if status.is_some() {
+        update.insert("status".to_string(), status_value);
     }
     if status_is("completed") || status_is("failed") || status_is("stopped") {
         update.insert("stopped_at".to_string(), Value::String(now_iso));

@@ -5,7 +5,6 @@
 use serde_json::Value;
 
 use crate::db::{DbCall, DbError, DbResponse, WebDb};
-use richer_strategy::strategy::value::runtime_nonfinite_number;
 
 #[derive(Debug, Clone)]
 pub struct Query {
@@ -190,76 +189,16 @@ impl Query {
     }
 }
 
-/// JS `JSON.stringify` round-trip normalization for bodies (drops undefined
-/// represented as explicit sentinel objects, converts non-finite via null).
-pub fn json_body(mut value: Value) -> Value {
-    normalize_runtime_nonfinite(&mut value);
-    strip_undefined(&mut value);
-    // Canonicalize through JS JSON.stringify -> JSON.parse like the real
-    // postgrest-js wire + fake recorder (2.0 -> 2, 1e-6 -> 0.000001, ...).
+/// JS `JSON.stringify` round-trip normalization for bodies. Ordinary JSON
+/// values are preserved verbatim (no marker objects are interpreted/rewritten);
+/// canonicalize through JS JSON.stringify -> JSON.parse like the real
+/// postgrest-js wire + fake recorder (2.0 -> 2, 1e-6 -> 0.000001, ...).
+pub fn json_body(value: Value) -> Value {
     let text = crate::jsjson::stringify(&value);
     match serde_json::from_str::<Value>(&text) {
         Ok(v) => v,
         Err(_) => value,
     }
-}
-
-/// Runtime ±Infinity markers (from the body parser) serialize as `null` at
-/// the DB/JSON.stringify boundary.
-fn normalize_runtime_nonfinite(value: &mut Value) {
-    if runtime_nonfinite_number(value).is_some() {
-        *value = Value::Null;
-        return;
-    }
-    match value {
-        Value::Object(map) => {
-            for v in map.values_mut() {
-                normalize_runtime_nonfinite(v);
-            }
-        }
-        Value::Array(items) => {
-            for item in items.iter_mut() {
-                normalize_runtime_nonfinite(item);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn strip_undefined(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            let keys: Vec<String> = map.keys().cloned().collect();
-            for k in keys {
-                let remove = match map.get(&k) {
-                    Some(Value::Object(flag)) if is_undefined_marker(flag) => true,
-                    _ => false,
-                };
-                if remove {
-                    map.remove(&k);
-                } else if let Some(v) = map.get_mut(&k) {
-                    strip_undefined(v);
-                }
-            }
-        }
-        Value::Array(items) => {
-            for item in items.iter_mut() {
-                strip_undefined(item);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn is_undefined_marker(map: &serde_json::Map<String, Value>) -> bool {
-    map.len() == 1 && map.get("$jsUndefined") == Some(&Value::Bool(true))
-}
-
-/// Marker for a JS `undefined` value stored inside a JSON object/body.
-pub fn undefined_marker() -> Value {
-    let mut map = serde_json::Map::new();
-    map.insert("$jsUndefined".to_string(), Value::Bool(true));
-    Value::Object(map)
 }
 
 pub fn exec(db: &dyn WebDb, q: Query) -> Result<DbResponse, DbError> {

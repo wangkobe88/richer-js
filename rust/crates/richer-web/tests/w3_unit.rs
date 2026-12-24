@@ -987,12 +987,12 @@ fn postgrest_wire_shapes_for_w3_queries() {
     );
     assert!(!r.body.as_deref().unwrap_or("").contains("2.0"));
 
-    // Runtime ±Infinity markers wire as null (JSON.stringify semantics).
-    let inf_marker = richer_strategy::strategy::value::runtime_nonfinite_marker(f64::INFINITY)
-        .expect("marker");
+    // ±Infinity carried by the JS value model wires as null (JSON.stringify semantics).
+    let inf_def = JsVal::object_pairs(vec![("x", JsVal::Number(f64::INFINITY))]);
+    let inf_plain = richer_web::js::jsval_to_value(&inf_def).expect("plain");
     let q = Query::insert(
         "strategy_library",
-        json!({"name": "n", "description": "d", "definition": {"x": inf_marker}}),
+        json!({"name": "n", "description": "d", "definition": inf_plain}),
     )
     .select_after("id, name, version")
     .single();
@@ -1458,4 +1458,118 @@ fn update_invalid_clock_uses_injected_clock_and_fails_before_write() {
     let calls = db.calls();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].op, "select");
+}
+
+#[test]
+fn b5_marker_shaped_user_objects_are_never_decoded_as_internal_marks() {
+    let marker_inf = json!({"$jsNonFiniteNumber": "Infinity"});
+    let marker_undef = json!({"$jsUndefined": true});
+
+    // Plain JSON conversion (DB rows / pure inputs) never guesses markers.
+    let jv_inf = JsVal::from_json_value(&marker_inf);
+    assert_eq!(richer_web::js::jsval_to_value(&jv_inf), Some(marker_inf.clone()));
+    let jv_undef = JsVal::from_json_value(&marker_undef);
+    assert_eq!(
+        richer_web::js::jsval_to_value(&jv_undef),
+        Some(marker_undef.clone())
+    );
+    assert_eq!(richer_web::js::to_string_js(&marker_inf), "[object Object]");
+
+    // DB body normalization and JSON serialization keep user objects verbatim.
+    let body_val = json!({"a": marker_inf.clone(), "b": marker_undef.clone()});
+    assert_eq!(richer_web::repo::json_body(body_val.clone()), body_val);
+    let text = richer_web::jsjson::stringify(&body_val);
+    let parsed: Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(parsed, body_val);
+
+    // Body parser carries 1e400 as a true number, never as a sentinel object.
+    let overflow = richer_web::body::parse_json_strict("{\"a\":1e400}").expect("parse");
+    assert!(matches!(overflow.prop("a"), JsVal::Number(n) if n == f64::INFINITY));
+    assert_eq!(
+        richer_web::js::jsval_to_value(&overflow),
+        Some(json!({"a": null}))
+    );
+
+    // Pure validatePack on marker-shaped user objects (ordinary JS semantics).
+    let keys = FactorKeySets::baseline();
+    let mk_def = |extra_buy: &str, tail: &str| {
+        let text = format!(
+            "{{\"buyLegs\":[{{\"condition\":\"tokenAgeSec >= 0\"{extra_buy}}}],\"sellLegs\":[{{\"condition\":\"profitPercent >= 100\",\"cards\":\"all\",\"bypassDebounce\":true}}]{tail}}}"
+        );
+        richer_web::body::parse_json_strict(&text).expect("pack body")
+    };
+    let burst = mk_def("", ",\"burstCooldown\":{\"$jsNonFiniteNumber\":\"Infinity\"}");
+    let burst_out = validate_pack(&burst, &keys);
+    assert!(burst_out.thrown.is_none());
+    assert!(burst_out.valid, "errors={:?}", burst_out.errors);
+    let mods = mk_def("", ",\"modules\":{\"$jsNonFiniteNumber\":\"Infinity\"}");
+    let mods_out = validate_pack(&mods, &keys);
+    assert!(mods_out.thrown.is_none());
+    assert!(!mods_out.valid);
+    assert!(
+        mods_out.errors[0].starts_with(
+            "modules.$jsNonFiniteNumber: 策略包 modules 携带未知模块名 \"$jsNonFiniteNumber\""
+        ),
+        "errors={:?}",
+        mods_out.errors
+    );
+    let pt = mk_def(",\"pointType\":{\"$jsNonFiniteNumber\":\"Infinity\"}", "");
+    let pt_out = validate_pack(&pt, &keys);
+    assert!(pt_out
+        .errors
+        .iter()
+        .any(|e| e.contains("pointType 绑定非法 {\"$jsNonFiniteNumber\":\"Infinity\"}")));
+    let sd = richer_web::body::parse_json_strict(
+        "{\"buyLegs\":[{\"condition\":\"tokenAgeSec >= 0\"}],\"sellLegs\":[{\"condition\":\"profitPercent >= 100\",\"cards\":\"all\",\"sellDebounce\":{\"$jsNonFiniteNumber\":\"Infinity\"}}]}",
+    )
+    .expect("sd body");
+    let sd_out = validate_pack(&sd, &keys);
+    assert_eq!(
+        sd_out.errors[0],
+        "腿[0] sellDebounce 未知键 \"$jsNonFiniteNumber\"（仅支持 minTicks/debounceMs/maxWaitMs/byType）（T109/T263 卖腿去抖）"
+    );
+
+    // HTTP create + GET response preserve marker objects end to end.
+    let b = build(json!({}), json!({}), Some(json!({})), FIXED_MS);
+    let raw = "{\"name\":\"b5\",\"description\":{\"$jsUndefined\":true},\"definition\":{\"buyLegs\":[{\"condition\":\"tokenAgeSec >= 0\",\"extra\":{\"$jsNonFiniteNumber\":\"Infinity\"},\"extraUndef\":{\"$jsUndefined\":true}}],\"sellLegs\":[{\"condition\":\"profitPercent >= 100\",\"cards\":\"all\",\"bypassDebounce\":true}],\"burstCooldown\":{\"$jsNonFiniteNumber\":\"Infinity\"}}}";
+    let mut r = Request::new("POST", "/api/strategy-library");
+    r.set_header("content-type", "application/json");
+    r.declared_len = Some(raw.len());
+    r.body = raw.as_bytes().to_vec();
+    let resp = b.app.handle(r);
+    assert_eq!(resp.status, 201);
+    let calls = b.db.calls();
+    let insert_body = &calls[0].body.as_ref().expect("insert body");
+    assert_eq!(insert_body["description"], "[object Object]");
+    assert_eq!(
+        insert_body["definition"]["burstCooldown"],
+        marker_inf.clone()
+    );
+    assert_eq!(
+        insert_body["definition"]["buyLegs"][0]["extra"],
+        marker_inf.clone()
+    );
+    assert_eq!(
+        insert_body["definition"]["buyLegs"][0]["extraUndef"],
+        marker_undef.clone()
+    );
+
+    let b2 = build(
+        json!({"strategy_library": [{
+            "id": "pack-1", "name": "P", "description": marker_inf.clone(),
+            "definition": {"buyLegs": [{"condition": "tokenAgeSec >= 0", "extra": marker_undef.clone()}], "sellLegs": []},
+            "version": 1, "created_at": "2026-12-25T00:00:00.000Z", "updated_at": null
+        }]}),
+        json!({}),
+        None,
+        FIXED_MS,
+    );
+    let r = b2.app.handle(req("GET", "/api/strategy-library/pack-1", None));
+    assert_eq!(r.status, 200);
+    let j: Value = serde_json::from_slice(&r.body).expect("json");
+    assert_eq!(j["data"]["description"], marker_inf);
+    assert_eq!(
+        j["data"]["definition"]["buyLegs"][0]["extra"],
+        marker_undef
+    );
 }

@@ -41,17 +41,23 @@ impl ServiceError {
 
 const LIB_COLUMNS: &str = "id, name, description, definition, version, created_at, updated_at";
 
-fn description_string(raw: Option<&Value>) -> Result<String, ServiceError> {
+fn description_string(raw: Option<&JsVal>) -> Result<String, ServiceError> {
     match raw {
-        Some(v) => js::or_empty_string_checked(v).map_err(ServiceError::plain),
+        Some(v) => v.js_or_empty_string_checked().map_err(ServiceError::plain),
         None => Ok(String::new()),
     }
 }
 
-fn validate_definition(definition: &Value) -> richer_strategy::strategy::ValidationOutcome {
-    let def_js = JsVal::from_json_value(definition);
+fn validate_definition(definition: &JsVal) -> richer_strategy::strategy::ValidationOutcome {
     let key_sets = FactorKeySets::baseline();
-    validate_pack(&def_js, &key_sets)
+    validate_pack(definition, &key_sets)
+}
+
+/// JS `JSON.stringify` semantics at the DB boundary: non-finite numbers become
+/// `null`, `undefined` object entries are dropped; ordinary objects/arrays and
+/// every user key are preserved verbatim.
+fn definition_for_db(definition: &JsVal) -> Value {
+    js::jsval_to_value(definition).unwrap_or(Value::Null)
 }
 
 fn rows_after_exec(resp: crate::db::DbResponse) -> Value {
@@ -130,13 +136,26 @@ pub fn get_by_id(state: &WebAppState, id: &str) -> Result<Value, ServiceError> {
     Ok(rows_after_exec(resp))
 }
 
-/// `create({name, description, definition})` — validates pack BEFORE any DB
-/// access; insert returns only `id, name, version`.
+/// Plain-JSON entry (DB rows / pure fixtures): every object is preserved
+/// verbatim (no marker interpretation) and converted to the JS value model.
 pub fn create(
     state: &WebAppState,
     name_raw: &str,
     description_raw: Option<&Value>,
     definition: &Value,
+) -> Result<Value, ServiceError> {
+    let desc = description_raw.map(JsVal::from_json_value);
+    let def_js = JsVal::from_json_value(definition);
+    create_js(state, name_raw, desc.as_ref(), &def_js)
+}
+
+/// `create({name, description, definition})` — validates pack BEFORE any DB
+/// access; insert returns only `id, name, version`.
+pub fn create_js(
+    state: &WebAppState,
+    name_raw: &str,
+    description_raw: Option<&JsVal>,
+    definition: &JsVal,
 ) -> Result<Value, ServiceError> {
     let check = validate_definition(definition);
     if let Some(t) = check.thrown {
@@ -152,7 +171,7 @@ pub fn create(
         Value::String(js_trim(name_raw).to_string()),
     );
     body.insert("description".to_string(), Value::String(description));
-    body.insert("definition".to_string(), definition.clone());
+    body.insert("definition".to_string(), definition_for_db(definition));
     let q = Query::insert("strategy_library", Value::Object(body))
         .select_after("id, name, version")
         .single();
@@ -166,16 +185,30 @@ pub fn create(
     Ok(rows_after_exec(resp))
 }
 
-/// `update(id, {name, description, definition, expectedVersion})` — existence
-/// check first, then pack validation, then `version = expectedVersion + 1` and
-/// optimistic-concurrency filter. Version mismatch surfaces as 500 (baseline
-/// quirk: PGRST116 is not mapped to 409).
+/// Plain-JSON entry (`update(id, {name, description, definition, expectedVersion})`).
 pub fn update(
     state: &WebAppState,
     id: &str,
     name_raw: &str,
     description_raw: Option<&Value>,
     definition: &Value,
+    expected_version: f64,
+) -> Result<Value, ServiceError> {
+    let desc = description_raw.map(JsVal::from_json_value);
+    let def_js = JsVal::from_json_value(definition);
+    update_js(state, id, name_raw, desc.as_ref(), &def_js, expected_version)
+}
+
+/// `update(id, {name, description, definition, expectedVersion})` — existence
+/// check first, then pack validation, then `version = expectedVersion + 1` and
+/// optimistic-concurrency filter. Version mismatch surfaces as 500 (baseline
+/// quirk: PGRST116 is not mapped to 409).
+pub fn update_js(
+    state: &WebAppState,
+    id: &str,
+    name_raw: &str,
+    description_raw: Option<&JsVal>,
+    definition: &JsVal,
     expected_version: f64,
 ) -> Result<Value, ServiceError> {
     let _existing = get_by_id(state, id)?;
@@ -197,7 +230,7 @@ pub fn update(
         Value::String(js_trim(name_raw).to_string()),
     );
     body.insert("description".to_string(), Value::String(description));
-    body.insert("definition".to_string(), definition.clone());
+    body.insert("definition".to_string(), definition_for_db(definition));
     body.insert(
         "version".to_string(),
         js::js_num_value(expected_version + 1.0),

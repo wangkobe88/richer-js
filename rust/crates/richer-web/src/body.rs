@@ -5,10 +5,10 @@
 //! Error messages follow Node v23 / V8 JSON.parse output and body-parser texts
 //! because the Express error middleware exposes `err.message` verbatim.
 
-use serde_json::{Map as JsonMap, Number, Value};
+use serde_json::{Map as JsonMap, Value};
 
 use crate::http::Request;
-use richer_strategy::strategy::value::runtime_nonfinite_marker;
+use richer_strategy::strategy::value::JsVal;
 
 pub const DEFAULT_BODY_LIMIT_BYTES: usize = 50 * 1024 * 1024;
 
@@ -240,7 +240,8 @@ pub fn parse_request_body(req: &mut Request, limit_bytes: usize) -> Result<(), B
             if amp_count >= 1000 {
                 return Err(BodyError::new("too many parameters"));
             }
-            parse_urlencoded(&text)
+            let parsed_json = parse_urlencoded(&text);
+            JsVal::from_json_value(&parsed_json)
         }
         BodyKind::Other => return Ok(()),
     };
@@ -254,9 +255,9 @@ pub fn parse_request_body(req: &mut Request, limit_bytes: usize) -> Result<(), B
 
 /// `express.json` parse() semantics: empty body -> `{}`; strict mode requires
 /// first non-whitespace char to be `{` or `[`; errors match V8 messages.
-pub fn parse_json_strict(body: &str) -> Result<Value, String> {
+pub fn parse_json_strict(body: &str) -> Result<JsVal, String> {
     if body.is_empty() {
-        return Ok(Value::Object(JsonMap::new()));
+        return Ok(JsVal::object());
     }
     let first = first_non_ws(body);
     let first_char = first.map(|(_, ch)| ch);
@@ -366,17 +367,6 @@ fn v8_message_only(input: &str) -> Result<String, String> {
 }
 
 
-/// JS numbers have no int/float distinction: `JSON.stringify(1.0)` is `"1"`.
-/// Normalize integral f64 values in the exact-integer range to integer numbers.
-fn normalize_js_number(n: Number) -> Number {
-    if let Some(f) = n.as_f64() {
-        if f.is_finite() && f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_992.0 {
-            return Number::from(f as i64);
-        }
-    }
-    n
-}
-
 struct JsonParser<'a> {
     src: &'a str,
     pos: usize,
@@ -480,7 +470,7 @@ impl<'a> JsonParser<'a> {
         )
     }
 
-    fn parse_value(&mut self) -> Result<Value, String> {
+    fn parse_value(&mut self) -> Result<JsVal, String> {
         self.skip_ws();
         let b = match self.peek() {
             Some(b) => b,
@@ -489,16 +479,16 @@ impl<'a> JsonParser<'a> {
         match b {
             b'{' => self.parse_object(),
             b'[' => self.parse_array(),
-            b'"' => self.parse_string().map(Value::String),
+            b'"' => self.parse_string().map(JsVal::String),
             b'-' | b'0'..=b'9' => self.parse_number(),
-            b't' => self.parse_literal("true", Value::Bool(true)),
-            b'f' => self.parse_literal("false", Value::Bool(false)),
-            b'n' => self.parse_literal("null", Value::Null),
+            b't' => self.parse_literal("true", JsVal::Bool(true)),
+            b'f' => self.parse_literal("false", JsVal::Bool(false)),
+            b'n' => self.parse_literal("null", JsVal::Null),
             _ => Err(self.token_error(self.pos)),
         }
     }
 
-    fn parse_literal(&mut self, word: &str, value: Value) -> Result<Value, String> {
+    fn parse_literal(&mut self, word: &str, value: JsVal) -> Result<JsVal, String> {
         for expected in word.bytes() {
             match self.peek() {
                 None => return Err("Unexpected end of JSON input".to_string()),
@@ -515,7 +505,7 @@ impl<'a> JsonParser<'a> {
         Ok(value)
     }
 
-    fn parse_number(&mut self) -> Result<Value, String> {
+    fn parse_number(&mut self) -> Result<JsVal, String> {
         let start = self.pos;
         if self.peek() == Some(b'-') {
             self.pos += 1;
@@ -568,35 +558,12 @@ impl<'a> JsonParser<'a> {
             Some(s) => s,
             None => "",
         };
-        if let Ok(Value::Number(n)) = serde_json::from_str::<Value>(slice) {
-            return Ok(Value::Number(normalize_js_number(n)));
-        }
-        // Valid JSON number grammar but outside serde_json's finite f64 range:
-        // JS JSON.parse yields ±Infinity (1e400 / -1e400 / 400-digit integers)
-        // and 0 for underflow. Keep ±Infinity as a runtime marker until
-        // validation/coercion (JSON.stringify maps it to null at output time).
-        match slice.parse::<f64>() {
-            Ok(f) if f.is_finite() => match Number::from_f64(f) {
-                Some(n) => Ok(Value::Number(normalize_js_number(n))),
-                None => Ok(Value::Null),
-            },
-            Ok(f) if f.is_infinite() => Ok(match runtime_nonfinite_marker(f) {
-                Some(v) => v,
-                None => Value::Null,
-            }),
-            _ => {
-                let sign_neg = slice.starts_with('-');
-                let inf = if sign_neg {
-                    f64::NEG_INFINITY
-                } else {
-                    f64::INFINITY
-                };
-                Ok(match runtime_nonfinite_marker(inf) {
-                    Some(v) => v,
-                    None => Value::Null,
-                })
-            }
-        }
+        // JS JSON.parse number semantics: overflow (`1e400`, 400-digit ints)
+        // yields ±Infinity, underflow yields 0, `-0` is preserved — the JS
+        // value model (`JsVal::Number(f64)`) carries these natively.
+        Ok(JsVal::Number(
+            richer_core::jsnum::string_to_number(slice),
+        ))
     }
 
     fn parse_string(&mut self) -> Result<String, String> {
@@ -724,13 +691,13 @@ impl<'a> JsonParser<'a> {
         Ok(val)
     }
 
-    fn parse_object(&mut self) -> Result<Value, String> {
+    fn parse_object(&mut self) -> Result<JsVal, String> {
         self.pos += 1; // {
         self.skip_ws();
-        let mut map = JsonMap::new();
+        let mut entries: Vec<(String, JsVal)> = Vec::new();
         if self.peek() == Some(b'}') {
             self.pos += 1;
-            return Ok(Value::Object(map));
+            return Ok(JsVal::object_from(entries));
         }
         let mut first = true;
         loop {
@@ -770,7 +737,12 @@ impl<'a> JsonParser<'a> {
                 return Err("Unexpected end of JSON input".to_string());
             }
             let value = self.parse_value()?;
-            map.insert(key, value);
+            // JS JSON.parse duplicate key: last value wins at first insertion slot.
+            if let Some(slot) = entries.iter_mut().find(|(k, _)| *k == key) {
+                slot.1 = value;
+            } else {
+                entries.push((key, value));
+            }
             self.skip_ws();
             match self.peek() {
                 None => {
@@ -780,7 +752,7 @@ impl<'a> JsonParser<'a> {
                 }
                 Some(b'}') => {
                     self.pos += 1;
-                    return Ok(Value::Object(map));
+                    return Ok(JsVal::object_from(entries));
                 }
                 Some(b',') => {
                     self.pos += 1;
@@ -795,13 +767,13 @@ impl<'a> JsonParser<'a> {
         }
     }
 
-    fn parse_array(&mut self) -> Result<Value, String> {
+    fn parse_array(&mut self) -> Result<JsVal, String> {
         self.pos += 1; // [
         self.skip_ws();
-        let mut items = Vec::new();
+        let mut items: Vec<JsVal> = Vec::new();
         if self.peek() == Some(b']') {
             self.pos += 1;
-            return Ok(Value::Array(items));
+            return Ok(JsVal::array(items));
         }
         if self.peek().is_none() {
             return Err("Unexpected end of JSON input".to_string());
@@ -822,7 +794,7 @@ impl<'a> JsonParser<'a> {
                 }
                 Some(b']') => {
                     self.pos += 1;
-                    return Ok(Value::Array(items));
+                    return Ok(JsVal::array(items));
                 }
                 Some(b',') => {
                     self.pos += 1;

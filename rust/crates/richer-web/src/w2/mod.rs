@@ -7,6 +7,7 @@ use crate::http::{
     decode_path_param, parse_query, query_get, QueryValue, Request, Response,
 };
 use crate::jsjson;
+use richer_strategy::strategy::value::JsVal;
 
 pub mod data;
 pub mod entities;
@@ -73,13 +74,13 @@ pub fn obj_req(pairs: Vec<(&str, Value)>) -> Value {
 /// `undefined`/`null` throws a V8 TypeError handled by the 500 error middleware.
 pub fn destructure_guard(req: &Request, first_prop: &str) -> Option<Response> {
     match &req.parsed_body {
-        None => Some(error_json(
+        None | Some(JsVal::Undefined) => Some(error_json(
             500,
             &format!(
                 "Cannot destructure property '{first_prop}' of 'req.body' as it is undefined."
             ),
         )),
-        Some(Value::Null) => Some(error_json(
+        Some(JsVal::Null) => Some(error_json(
             500,
             &format!(
                 "Cannot destructure property '{first_prop}' of 'req.body' as it is null."
@@ -89,22 +90,28 @@ pub fn destructure_guard(req: &Request, first_prop: &str) -> Option<Response> {
     }
 }
 
-pub fn body_prop(req: &Request, key: &str) -> Option<Value> {
+pub fn body_prop(req: &Request, key: &str) -> Option<JsVal> {
+    body_prop_ref(req, key).cloned()
+}
+
+pub fn body_prop_ref<'a>(req: &'a Request, key: &str) -> Option<&'a JsVal> {
     match &req.parsed_body {
-        Some(Value::Object(map)) => map.get(key).cloned(),
+        Some(JsVal::Object(entries)) => entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v),
         _ => None,
     }
 }
 
-pub fn body_prop_ref<'a>(req: &'a Request, key: &str) -> Option<&'a Value> {
-    match &req.parsed_body {
-        Some(Value::Object(map)) => map.get(key),
-        _ => None,
-    }
+/// JSON.stringify-semantics plain `Value` for a body property (used where a
+/// route only consumes JSON-safe strings/arrays; `1e400` → `null`).
+pub fn body_prop_value(req: &Request, key: &str) -> Option<Value> {
+    body_prop_ref(req, key).and_then(crate::js::jsval_to_value)
 }
 
 pub fn body_is_object(req: &Request) -> bool {
-    matches!(&req.parsed_body, Some(Value::Object(_)))
+    matches!(&req.parsed_body, Some(JsVal::Object(_)))
 }
 
 /// Query parameter as JS value (`string` or `string[]`); missing => None

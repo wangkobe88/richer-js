@@ -7,6 +7,7 @@ use crate::app::WebAppState;
 use crate::http::{Request, Response};
 use crate::js;
 use crate::repo::{self, Query};
+use richer_strategy::strategy::value::JsVal;
 
 use super::experiment_data::{
     is_signal_id, DataService, SignalsOptions, TokensOptions, TradesOptions,
@@ -52,11 +53,8 @@ pub fn get_trades(state: &WebAppState, req: &Request, id: &str) -> Response {
 }
 
 pub fn post_signal_point_types(state: &WebAppState, req: &Request, id: &str) -> Response {
-    let signal_ids = match &req.parsed_body {
-        Some(Value::Object(map)) => map.get("signalIds"),
-        _ => None,
-    };
-    let arr = match signal_ids {
+    let signal_ids = super::body_prop_value(req, "signalIds");
+    let arr = match &signal_ids {
         Some(Value::Array(items)) => items,
         _ => {
             return super::error_json_with(
@@ -237,14 +235,14 @@ pub fn get_tokens(state: &WebAppState, req: &Request, id: &str) -> Response {
 
 pub fn post_tokens_metadata(state: &WebAppState, req: &Request, id: &str) -> Response {
     match &req.parsed_body {
-        None => {
+        None | Some(JsVal::Undefined) => {
             return super::error_json_with(
                 500,
                 "Cannot destructure property 'addresses' of 'req.body' as it is undefined.",
                 vec![("data", Value::Array(Vec::new()))],
             );
         }
-        Some(Value::Null) => {
+        Some(JsVal::Null) => {
             return super::error_json_with(
                 500,
                 "Cannot destructure property 'addresses' of 'req.body' as it is null.",
@@ -253,8 +251,8 @@ pub fn post_tokens_metadata(state: &WebAppState, req: &Request, id: &str) -> Res
         }
         _ => {}
     }
-    let addresses = match super::body_prop_ref(req, "addresses") {
-        Some(Value::Array(arr)) => arr.clone(),
+    let addresses = match super::body_prop_value(req, "addresses") {
+        Some(Value::Array(arr)) => arr,
         _ => {
             return super::ok_data(Value::Array(Vec::new()));
         }
@@ -286,7 +284,7 @@ pub fn put_token_status(state: &WebAppState, req: &Request, id: &str, address: &
     }
     let status = super::body_prop(req, "status");
     let valid = match &status {
-        Some(Value::String(s)) => {
+        Some(JsVal::String(s)) => {
             s == "monitoring" || s == "bought" || s == "exited"
         }
         _ => false,
@@ -296,7 +294,10 @@ pub fn put_token_status(state: &WebAppState, req: &Request, id: &str, address: &
     }
     let now_iso = js::now_iso(state.clock.as_ref());
     let patch = super::obj_req(vec![
-        ("status", status.unwrap_or(Value::Null)),
+        (
+            "status",
+            status.as_ref().and_then(js::jsval_to_value).unwrap_or(Value::Null),
+        ),
         ("updated_at", Value::String(now_iso)),
     ]);
     let q = Query::update("experiment_tokens", patch)
@@ -314,7 +315,7 @@ pub fn post_judge(state: &WebAppState, req: &Request, experiment_id: &str, addre
     }
     let category = super::body_prop(req, "category");
     let valid = match &category {
-        Some(Value::String(s)) => matches!(
+        Some(JsVal::String(s)) => matches!(
             s.as_str(),
             "fake_pump" | "no_user" | "low_quality" | "mid_quality" | "high_quality"
         ),
@@ -324,11 +325,14 @@ pub fn post_judge(state: &WebAppState, req: &Request, experiment_id: &str, addre
         return super::error_json(400, "无效的类别");
     }
     let note = match super::body_prop(req, "note") {
-        Some(v) if js::truthy(&v) => v,
+        Some(v) if js::truthy_js(&v) => js::jsval_to_value(&v).unwrap_or(Value::Null),
         _ => Value::Null,
     };
     let judge_data = super::obj_req(vec![
-        ("category", category.unwrap_or(Value::Null)),
+        (
+            "category",
+            category.as_ref().and_then(js::jsval_to_value).unwrap_or(Value::Null),
+        ),
         ("note", note),
         ("judge_at", Value::String(js::now_iso(state.clock.as_ref()))),
     ]);

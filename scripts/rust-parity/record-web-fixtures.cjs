@@ -1853,6 +1853,14 @@ function buildW2Cases() {
     created_at: '2026-12-25T00:00:00.000Z',
     updated_at: '2026-12-25T00:00:00.000Z',
   }, over);
+  const throwPack = Object.assign({}, okPack, {
+    id: '44444444-4444-4444-8444-444444444444',
+    name: 'pack-throw',
+    definition: {
+      buyLegs: [{ condition: 'tokenAgeSec >= 0', cheatCheckCondition: { toString: 1 } }],
+      sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+    },
+  });
   const repo = () => ({ strategy_library: [okPack, ptPack, badPack] });
   const post = (id, body, extra = {}) => Object.assign({
     id, method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
@@ -2551,6 +2559,49 @@ function buildW2Cases() {
     state: {}, errors: { 'strategy_signals.select': { message: 'sig-none', code: 'PGRST116' }, 'token_position_analyses.select': { message: 'old-boom', code: 'XX000' } } });
   add({ id: 'w2-pa-detail-missing-params', method: 'GET', path: '/api/experiment/position-analysis/detail', fixture: 'position_analysis',
     query: { experimentId: EXP }, state: {} });
+
+  // ===================== B5/B6 regressions =====================
+  add(post('w2-create-pack-validate-thrown-500', { trading_mode: 'virtual', experiment_name: 'n', strategy: { strategyId: throwPack.id } },
+    { state: { strategy_library: [throwPack] } }));
+  add(post('w2-create-b5-marker-objects', {
+    experiment_name: 'b5-marker',
+    experiment_description: { $jsUndefined: true },
+    trading_mode: 'virtual',
+    strategy: { strategyId: okPack.id, tradeAmount: { $jsNonFiniteNumber: 'Infinity' } },
+    fourmemeWs: { observationSignals: { enabled: true, marker: { $jsNonFiniteNumber: 'Infinity' }, undef: { $jsUndefined: true } } },
+  }, { state: { strategy_library: [okPack] } }));
+  add({ id: 'w2-experiment-get-b5-marker-row', method: 'GET', path: `/api/experiment/${EXP}`,
+    state: { experiments: [baseExp({
+      experiment_description: { $jsNonFiniteNumber: 'Infinity' },
+      config: { name: 'exp-a', marker: { $jsNonFiniteNumber: 'Infinity' }, undef: { $jsUndefined: true } },
+    })] } });
+  add({ id: 'w2-put-experiment-b5-marker-description', method: 'PUT', path: `/api/experiment/${EXP}`,
+    body: { experiment_name: 'renamed', experiment_description: { $jsNonFiniteNumber: 'Infinity' } },
+    state: { experiments: [baseExp()] } });
+
+  // ===================== B5: JSON 1e400 → Infinity semantics (W2 create) =====================
+  const PACK_JSON = JSON.stringify(okPack.id);
+  add({ id: 'w2-create-inf-name', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":1e400,"trading_mode":"virtual","strategy":{"strategyId":${PACK_JSON}},"initial_balance":100}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-description', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":"n","experiment_description":1e400,"trading_mode":"virtual","strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-trading-mode-name', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":"n","trading_mode":1e400,"strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-trading-mode-no-name', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"trading_mode":1e400,"strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-kline-type', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":"n","trading_mode":"virtual","kline_type":1e400,"strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-initial-balance', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":"n","trading_mode":"virtual","initial_balance":1e400,"strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
+  add({ id: 'w2-create-inf-backtest-start', method: 'POST', path: '/api/experiments', fixture: 'create_experiment_validation',
+    body: `{"experiment_name":"n","trading_mode":"backtest","backtest":{"startTime":1e400,"endTime":"2026-12-02T00:00:00Z"},"strategy":{"strategyId":${PACK_JSON}}}`,
+    state: { strategy_library: [okPack] } });
 
   // ===================== kline =====================
   const KL_TICKS = [
@@ -3375,6 +3426,61 @@ function buildW3EndpointCases() {
   add({ id: 'w3-encoded-literal-falls-to-id', method: 'GET', path: '/api/strategy-library/%6dodule-versions',
     state: { strategy_library: [w3LibRow({ id: 'module-versions' })] } });
 
+  // ---- B5: user objects shaped like the legacy internal markers stay ordinary objects ----
+  const B5_MARKER_INF = { $jsNonFiniteNumber: 'Infinity' };
+  const B5_MARKER_UNDEF = { $jsUndefined: true };
+  add({ id: 'w3-b5-burst-marker-object', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-burst', definition: Object.assign({}, W3_VALID_PACK_DEF, { burstCooldown: B5_MARKER_INF }) },
+    state: {}, responses: okResp('b5-1', 'b5-burst', 1) });
+  add({ id: 'w3-b5-burst-undefined-object', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-burst-u', definition: Object.assign({}, W3_VALID_PACK_DEF, { burstCooldown: B5_MARKER_UNDEF }) },
+    state: {}, responses: okResp('b5-2', 'b5-burst-u', 1) });
+  add({ id: 'w3-b5-description-marker-object', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-desc', description: B5_MARKER_INF, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('b5-3', 'b5-desc', 1) });
+  add({ id: 'w3-b5-description-undefined-object', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-desc-u', description: B5_MARKER_UNDEF, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('b5-4', 'b5-desc-u', 1) });
+  add({ id: 'w3-b5-definition-extra-marker-objects', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-extra', definition: {
+      buyLegs: [{ condition: 'tokenAgeSec >= 0', extra: B5_MARKER_INF, extraUndef: B5_MARKER_UNDEF }],
+      sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+    } }, state: {}, responses: okResp('b5-5', 'b5-extra', 1) });
+  add({ id: 'w3-b5-definition-extra-marker-update', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'b5-extra-u', definition: {
+      buyLegs: [{ condition: 'tokenAgeSec >= 0', extra: B5_MARKER_INF, extraUndef: B5_MARKER_UNDEF }],
+      sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+    }, expectedVersion: 1 }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-b5-get-response-marker-objects', method: 'GET', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow({
+      description: B5_MARKER_INF,
+      definition: {
+        buyLegs: [{ condition: 'tokenAgeSec >= 0', extra: B5_MARKER_INF, extraUndef: B5_MARKER_UNDEF }],
+        sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+      },
+    })] } });
+  add({ id: 'w3-b5-list-response-marker-objects', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: [w3LibRow({
+      description: B5_MARKER_UNDEF,
+      definition: {
+        buyLegs: [{ condition: 'tokenAgeSec >= 0', extra: B5_MARKER_INF }],
+        sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+      },
+    })], experiments: [] } });
+  add({ id: 'w3-b5-modules-marker-object-error', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-mod', definition: Object.assign({}, W3_VALID_PACK_DEF, { modules: B5_MARKER_INF }) },
+    state: {} });
+  add({ id: 'w3-b5-pointType-marker-object-error', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-pt', definition: {
+      buyLegs: [{ condition: 'tokenAgeSec >= 0', pointType: B5_MARKER_INF }],
+      sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+    } }, state: {} });
+  add({ id: 'w3-b5-sellDebounce-marker-object-error', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b5-sd', definition: {
+      buyLegs: [{ condition: 'tokenAgeSec >= 0' }],
+      sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: B5_MARKER_INF }],
+    } }, state: {} });
+
   // ---- method / shape guards ----
   add({ id: 'w3-patch-collection', method: 'PATCH', path: '/api/strategy-library', body: {}, state: {} });
   add({ id: 'w3-post-id', method: 'POST', path: '/api/strategy-library/pack-1', body: {}, state: {} });
@@ -3805,6 +3911,11 @@ function buildW3ValidateCases() {
   VB('throw-burst-c1-toString', { check1Sec: { toString: 1 } });
   VB('throw-burst-c2-toString', { check2Sec: { toString: 1 } });
   VB('throw-burst-both-toString', { check1Sec: { toString: 1 }, check2Sec: { toString: 1 } });
+  // ---- B5: marker-shaped user objects are ordinary objects in pure validate too ----
+  VP('marker-inf-extra', { buyLegs: [buyLeg({ extra: { $jsNonFiniteNumber: 'Infinity' } })], sellLegs: [sellLeg()] });
+  VP('marker-inf-burst-object', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { burstCooldown: { $jsNonFiniteNumber: 'Infinity' } }));
+  VP('marker-inf-modules-object', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { modules: { $jsNonFiniteNumber: 'Infinity' } }));
+
   VP('throw-pack-leg-trigger-toString', { buyLegs: [buyLeg({ narrativeTriggerCondition: { toString: 1 } })], sellLegs: [sellLeg()] });
   VP('throw-pack-burst-toString', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { burstCooldown: { check1Sec: { toString: 1 } } }));
   VL('valueOf-object-no-throw', 'sell', [sellLeg({ sellKind: { valueOf: 1 } })]);
@@ -4843,6 +4954,11 @@ function buildW4ServiceCases() {
   pure('w4-pure-tag-number', 'normalizeTag', [5]);
   pure('w4-pure-tag-bool', 'normalizeTag', [true]);
   pure('w4-pure-tag-object', 'normalizeTag', [{ a: 1 }]);
+  pure('w4-pure-validate-desc-marker-inf', 'validateCollectionInput', [{ name: 'N', description: { $jsNonFiniteNumber: 'Infinity' } }]);
+  pure('w4-pure-validate-desc-marker-undef', 'validateCollectionInput', [{ name: 'N', description: { $jsUndefined: true } }]);
+  pure('w4-pure-addr-marker-inf', 'normalizeTokenAddress', [{ $jsNonFiniteNumber: 'Infinity' }]);
+  pure('w4-pure-addr-marker-undef', 'normalizeTokenAddress', [{ $jsUndefined: true }]);
+  pure('w4-pure-tags-array-marker-inf', 'normalizeTags', [['a', { $jsNonFiniteNumber: 'Infinity' }]]);
   pure('w4-pure-tag-40', 'normalizeTag', ['a'.repeat(40)]);
   pure('w4-pure-tag-41', 'normalizeTag', ['a'.repeat(41)]);
   pure('w4-pure-tag-emoji-20', 'normalizeTag', ['😀'.repeat(20)]);
@@ -4925,6 +5041,12 @@ function buildW4ServiceCases() {
   // ── create / update ──
   svc('w4-svc-create-ok', {
     state: {}, steps: [{ op: 'create', args: { input: { name: '  New Set  ', description: ' desc ' } } }],
+  });
+  svc('w4-svc-create-desc-marker-inf', {
+    state: {}, steps: [{ op: 'create', args: { input: { name: ' Marker ', description: { $jsNonFiniteNumber: 'Infinity' } } } }],
+  });
+  svc('w4-svc-create-desc-marker-undef', {
+    state: {}, steps: [{ op: 'create', args: { input: { name: 'Marker U', description: { $jsUndefined: true } } } }],
   });
   svc('w4-svc-create-dup-23505', {
     errors: { 'case_collections.insert': { message: 'duplicate key', code: '23505' } },
@@ -5640,6 +5762,12 @@ function buildW4HttpCases() {
       w4Member({ id: 3, collection_id: 'c1', sync_state: 'pending' }),
     ],
   } });
+  add({ id: 'w4-http-list-marker-row', path: '/api/case-collections', state: {
+    case_collections: [w4Col({ id: 'c1', description: { $jsNonFiniteNumber: 'Infinity' }, extra: { $jsUndefined: true } })],
+  } });
+  add({ id: 'w4-http-list-marker-undef-row', path: '/api/case-collections', state: {
+    case_collections: [w4Col({ id: 'c1', description: { $jsUndefined: true } })],
+  } });
   add({ id: 'w4-http-list-trailing-slash', path: '/api/case-collections/', state: base() });
   add({ id: 'w4-http-list-case-insensitive', path: '/api/CASE-COLLECTIONS', state: base() });
   add({ id: 'w4-http-list-head', method: 'HEAD', path: '/api/case-collections', state: base() });
@@ -5773,9 +5901,25 @@ function buildW4HttpCases() {
   add({ id: 'w4-http-detail-tokens-error', path: '/api/case-collections/c1', state: base(),
     errors: { 'case_collection_tokens.select': { message: 'mem-boom', code: 'XX000' } } });
 
+  // ── B5: JSON 1e400 → Infinity semantics (W4) ──
+  add({ id: 'w4-http-create-desc-inf', method: 'POST', path: '/api/case-collections',
+    body: '{"name":"Inf","description":1e400}', state: {} });
+  add({ id: 'w4-http-create-name-inf', method: 'POST', path: '/api/case-collections',
+    body: '{"name":1e400}', state: {} });
+  add({ id: 'w4-http-add-token-addr-inf', method: 'POST', path: '/api/case-collections/c1/tokens',
+    body: '{"tokenAddress":1e400}', state: {} });
+  add({ id: 'w4-http-note-inf', method: 'PUT', path: `/api/case-collections/c1/tokens/${W4_A1}`,
+    body: '{"note":1e400}', state: memberState() });
+  add({ id: 'w4-http-token-tag-post-inf', method: 'POST', path: `/api/case-collections/tokens/${W4_A1}/tags`,
+    body: '{"tag":1e400}', state: { case_token_tags: [w4TagRow({ token_address: W4_A1, tag: 'old', created_at: W4_T1 })] } });
+
   // ── create / update / delete collection ──
   add({ id: 'w4-http-create-ok', method: 'POST', path: '/api/case-collections',
     body: { name: '  New Set  ', description: ' desc ' }, state: {} });
+  add({ id: 'w4-http-create-desc-marker-inf', method: 'POST', path: '/api/case-collections',
+    body: { name: 'Marker', description: { $jsNonFiniteNumber: 'Infinity' } }, state: {} });
+  add({ id: 'w4-http-create-desc-marker-undef', method: 'POST', path: '/api/case-collections',
+    body: { name: 'Marker U', description: { $jsUndefined: true } }, state: {} });
   add({ id: 'w4-http-create-missing-name', method: 'POST', path: '/api/case-collections', body: {}, state: {} });
   add({ id: 'w4-http-create-no-body', method: 'POST', path: '/api/case-collections', state: {} });
   add({ id: 'w4-http-create-null-body', method: 'POST', path: '/api/case-collections', body: 'null', state: {} });
@@ -5833,6 +5977,11 @@ function buildW4HttpCases() {
   add({ id: 'w4-http-add-token-tags-string', method: 'POST', path: '/api/case-collections/c1/tokens',
     body: { tokenAddress: W4_A1, tags: 'a, b' },
     state: { case_collections: [w4Col({ id: 'c1' })], wss_events: [w4CreateEvent({ id: 1 })] } });
+  add({ id: 'w4-http-add-token-note-marker', method: 'POST', path: '/api/case-collections/c1/tokens',
+    body: { tokenAddress: W4_A1, note: { $jsNonFiniteNumber: 'Infinity' } },
+    state: { case_collections: [w4Col({ id: 'c1' })], wss_events: [w4CreateEvent({ id: 1 })] } });
+  add({ id: 'w4-http-add-token-addr-marker-object', method: 'POST', path: '/api/case-collections/c1/tokens',
+    body: { tokenAddress: { $jsNonFiniteNumber: 'Infinity' } }, state: {} });
   add({ id: 'w4-http-add-token-missing', method: 'POST', path: '/api/case-collections/c1/tokens', body: {}, state: {} });
   add({ id: 'w4-http-add-token-zero', method: 'POST', path: '/api/case-collections/c1/tokens', body: { tokenAddress: 0 }, state: {} });
   add({ id: 'w4-http-add-token-null-body', method: 'POST', path: '/api/case-collections/c1/tokens', body: 'null', state: {} });
@@ -5866,6 +6015,8 @@ function buildW4HttpCases() {
     state: memberState() });
   add({ id: 'w4-http-note-null', method: 'PUT', path: `/api/case-collections/c1/tokens/${W4_A1}`,
     body: { note: null }, state: memberState() });
+  add({ id: 'w4-http-note-marker-undef', method: 'PUT', path: `/api/case-collections/c1/tokens/${W4_A1}`,
+    body: { note: { $jsUndefined: true } }, state: memberState() });
   add({ id: 'w4-http-note-missing', method: 'PUT', path: `/api/case-collections/c1/tokens/${W4_A1}`,
     body: { note: 'x' }, state: {} });
   add({ id: 'w4-http-note-bad-addr', method: 'PUT', path: '/api/case-collections/c1/tokens/bad',

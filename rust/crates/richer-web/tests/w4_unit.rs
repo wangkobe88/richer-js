@@ -1159,3 +1159,28 @@ fn response_error_envelope_and_201_shapes() {
     assert_eq!(vary, "Origin");
     assert_eq!(r.header("access-control-allow-credentials"), Some("true"));
 }
+
+#[test]
+fn b5_w4_value_entry_keeps_marker_shaped_objects() {
+    let inf_obj = json!({"$jsNonFiniteNumber": "Infinity"});
+    let undef_obj = json!({"$jsUndefined": true});
+    let (name, desc) =
+        validate_collection_input(Some(&json!("N")), Some(&inf_obj)).expect("valid");
+    assert_eq!(name, "N");
+    assert_eq!(desc, "[object Object]");
+    let (_, desc_u) =
+        validate_collection_input(Some(&json!("N")), Some(&undef_obj)).expect("valid");
+    assert_eq!(desc_u, "[object Object]");
+    let err = normalize_token_address(Some(&inf_obj)).expect_err("invalid");
+    assert_eq!(
+        err.message,
+        "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+    );
+    let err_u = normalize_token_address(Some(&undef_obj)).expect_err("invalid");
+    assert_eq!(
+        err_u.message,
+        "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+    );
+    let err_tags = normalize_tags(Some(&json!(["a", inf_obj]))).expect_err("invalid");
+    assert_eq!(err_tags.message, "tag 必填（字符串）");
+}

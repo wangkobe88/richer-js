@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
+use richer_strategy::strategy::value::JsVal;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -23,7 +24,9 @@ pub struct Request {
     /// Set by the adapter when EOF happened before `Content-Length` bytes.
     pub body_size_mismatch: bool,
     /// Populated by the body-parser middleware (JSON or urlencoded object).
-    pub parsed_body: Option<Value>,
+    /// Uses the JS value model (`JsVal`) directly so `1e400` → `Infinity` is
+    /// carried without any sentinel object that user JSON could collide with.
+    pub parsed_body: Option<JsVal>,
 }
 
 impl Request {

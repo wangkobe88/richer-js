@@ -307,6 +307,249 @@
       }
     },
     {
+      "id": "w4-http-list-marker-row",
+      "request": {
+        "method": "GET",
+        "path": "/api/case-collections",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z",
+              "extra": {
+                "$jsUndefined": true
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "270"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z",
+              "tokenCount": 0,
+              "synced": 0,
+              "failed": 0,
+              "pending": 0,
+              "syncing": 0,
+              "tickTotal": 0,
+              "eventTotal": 0
+            }
+          ]
+        },
+        "body_sha256": "3a305f9d028f63f885809e0b062a4004bddf76438a8dc79a9bbb2ae2efe72525",
+        "body_length": 270,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collections",
+            "op": "select",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, collection_id, sync_state, tick_count, event_count",
+            "filters": [
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-list-marker-undef-row",
+      "request": {
+        "method": "GET",
+        "path": "/api/case-collections",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": {
+                "$jsUndefined": true
+              },
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "258"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": {
+                "$jsUndefined": true
+              },
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z",
+              "tokenCount": 0,
+              "synced": 0,
+              "failed": 0,
+              "pending": 0,
+              "syncing": 0,
+              "tickTotal": 0,
+              "eventTotal": 0
+            }
+          ]
+        },
+        "body_sha256": "8bf95befd9b618534256d97895fca9b286defaf4a106087e642ff2c44cc0b828",
+        "body_length": 258,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collections",
+            "op": "select",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, collection_id, sync_state, tick_count, event_count",
+            "filters": [
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
       "id": "w4-http-list-trailing-slash",
       "request": {
         "method": "GET",
@@ -4536,6 +4779,338 @@
       }
     },
     {
+      "id": "w4-http-create-desc-inf",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"name\":\"Inf\",\"description\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "109"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "Inf",
+            "description": "Infinity",
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "025e8d757aa58e54d87a11712291b183342e5496063751f4174c4aa329b0be40",
+        "body_length": 109,
+        "db_calls": [
+          {
+            "table": "case_collections",
+            "op": "insert",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "Inf",
+              "description": "Infinity"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-create-name-inf",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"name\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "60"
+        },
+        "json": {
+          "success": false,
+          "error": "name 必填（非空字符串）"
+        },
+        "body_sha256": "7ddda0270c01f9e45c34a9b35641a152a335c73777af2826576262c534fe7a88",
+        "body_length": 60,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w4-http-add-token-addr-inf",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections/c1/tokens",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"tokenAddress\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "88"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 形状非法（须 0x + 40 位 hex）: Infinity"
+        },
+        "body_sha256": "6f8ec7f127d57d835a7d66d6870d2aeac88995df3f9e95bffa55f7cd12be0a14",
+        "body_length": 88,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-note-inf",
+      "request": {
+        "method": "PUT",
+        "path": "/api/case-collections/c1/tokens/0x0000000000000000000000000000000000000001",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"note\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "pending",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:01.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "174"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "m1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "Infinity",
+            "sync_state": "pending",
+            "tick_count": 0
+          }
+        },
+        "body_sha256": "18da82d55e12943d6b8a320961c74e2f3feacce43d71e30ce1bd09ce2584f66b",
+        "body_length": 174,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "columns": "id, token_address, platform, note, sync_state, tick_count",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "note": "Infinity"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-token-tag-post-inf",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections/tokens/0x0000000000000000000000000000000000000001/tags",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"tag\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_token_tags": [
+            {
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tag": "old",
+              "created_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "53"
+        },
+        "json": {
+          "success": false,
+          "error": "tag 必填（字符串）"
+        },
+        "body_sha256": "4988786bb9b31c7fa047e50d0973effc972a95570a72307e1830321853cafeca",
+        "body_length": 53,
+        "db_calls": []
+      }
+    },
+    {
       "id": "w4-http-create-ok",
       "request": {
         "method": "POST",
@@ -4595,6 +5170,140 @@
             "body": {
               "name": "New Set",
               "description": "desc"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-create-desc-marker-inf",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "Marker",
+          "description": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "119"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "Marker",
+            "description": "[object Object]",
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "e8bbb1b220cfd245946613feb7014be988ba3a448dd74f1e389f11dca435b2b0",
+        "body_length": 119,
+        "db_calls": [
+          {
+            "table": "case_collections",
+            "op": "insert",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "Marker",
+              "description": "[object Object]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-create-desc-marker-undef",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "Marker U",
+          "description": {
+            "$jsUndefined": true
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "121"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "Marker U",
+            "description": "[object Object]",
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "df9417627fddc4ec678d643466f53d023d2c6dd78808a8accfd118a52e5a87f3",
+        "body_length": 121,
+        "db_calls": [
+          {
+            "table": "case_collections",
+            "op": "insert",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "Marker U",
+              "description": "[object Object]"
             }
           }
         ]
@@ -7333,6 +8042,464 @@
       }
     },
     {
+      "id": "w4-http-add-token-note-marker",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections/c1/tokens",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x0000000000000000000000000000000000000001",
+          "note": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "wss_events": [
+            {
+              "id": 1,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "kind": "token_create",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "467"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "[object Object]",
+            "token_meta": {
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": null,
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": null,
+            "event_count": null,
+            "tick_watermark_id": null,
+            "event_watermark_id": null,
+            "last_synced_at": null,
+            "added_at": null
+          }
+        },
+        "body_sha256": "4ef1e2c79e92c7ca11744fba8fc580b974131f885fae2bece1fea2cf0dab6641",
+        "body_length": 467,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collections",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "c1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, token_address, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "kind",
+                "token_create"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "insert",
+            "columns": "id, token_address, platform, note, token_meta, sync_state, sync_error, sync_started_at, tick_count, event_count, tick_watermark_id, event_watermark_id, last_synced_at, added_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "[object Object]",
+              "token_meta": {
+                "payload": {
+                  "name": "Token",
+                  "symbol": "TKN"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              }
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "insert",
+            "filters": [],
+            "body": [
+              {
+                "source_event_id": 1,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "payload": {
+                  "name": "Token",
+                  "symbol": "TKN"
+                },
+                "block_time": "2026-12-25T00:00:00.000Z"
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "event_watermark_id": 1
+            }
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 0,
+              "event_count": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-add-token-addr-marker-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/case-collections/c1/tokens",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+        },
+        "body_sha256": "0bc5fccd6833d76f3d00c7b4c325bf0c94810ce7af5a10145fb79f15ee784874",
+        "body_length": 95,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "w4-http-add-token-missing",
       "request": {
         "method": "POST",
@@ -8640,6 +9807,119 @@
             "single": "single",
             "body": {
               "note": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-http-note-marker-undef",
+      "request": {
+        "method": "PUT",
+        "path": "/api/case-collections/c1/tokens/0x0000000000000000000000000000000000000001",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "note": {
+            "$jsUndefined": true
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "pending",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:01.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "181"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "m1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "[object Object]",
+            "sync_state": "pending",
+            "tick_count": 0
+          }
+        },
+        "body_sha256": "4f16240ad2ffeb63ab4dddb1cb5ff9a546776e10358f4817dc26de26bfa5cd32",
+        "body_length": 181,
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "columns": "id, token_address, platform, note, sync_state, tick_count",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "note": "[object Object]"
             }
           }
         ]
