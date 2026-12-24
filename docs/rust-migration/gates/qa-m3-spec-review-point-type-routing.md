@@ -322,3 +322,29 @@
 
 - B1、B2、B3、B5、B6 的 spec 修订经源码/探针核对**闭合**；B7 的 spec 口径闭合（仅 `divergence.json` 登记与 Cargo/ledger/active-surface 同步为 r2 已明示的 Lead/PM 流程项）；B4 的范围矛盾已裁定消解，但“module_registry Jev v1 fail-fast 已落”的现态表述错误且未列入切片/未处理既有 T2 v1 测试期望，**R1 属放行前必须修正项**。
 - R1 修正（spec 两处表述 + 切片/测试影响清单）并同步 `factor-checks` Q4、`divergence.json`、ledger/active-surface 后，建议做一次轻量文本复核即可 **PASS**，无需重审注册表/附录/classify 主体数据。
+
+---
+
+## 8. r3 定向复验（2026-12-24，commit `daf5d33f`）
+
+**复验对象**：`docs/rust-migration/specs/richer-analysis/point-type-routing.md`，commit `daf5d33f`（`docs(rust-migration): M3 point-type-routing spec r3（R1 闭合：v1 运行时 fail-fast 归属）`），1413 行；实测 sha256 = `4c9ab6cc0f88fdf2e31b4ccac4eacbd2f40af9fb3ea6c2ae31ef453844661d6c`（与协调者提供一致）。本次仅修改 `point-type-routing.md`（+31/-16），未改代码；本轮只读核对 spec / BacktestEngine §2.7 / Rust 现态并做数据面回归探针，仅更新本报告。
+
+### 8.1 定向核对结果
+
+| 项 | 实测 / 源码对照 | 结论 |
+|---|---|---|
+| R1-① T2 纯解析保真 | r3 §0.3 L100、§0.4 L108、§7.1 L964、§7.3 L1058、§6.1 L921 均改为：**T2 `module_registry.rs` 纯解析保持 JS oracle 逐位一致（`cheatCheck:v1→D3.81`、`actFrontGate:v1→AF1`、`buyPointCheck:v1→BP69` 成功解析），既有 T2 fixtures/单测不改，尚非 fail-fast**；核对 `rust/crates/richer-strategy/src/strategy/module_registry.rs:75-85` 与 `constants.rs`（`D3.81/AF1/BP69`）逐字一致；现有 `strategy_engine_spec.rs:1737/2126` 与 `test/_test_strategy_pack.cjs` 的 v1 成功解析期望被明确列为“保持不改” | **闭合** |
+| R1-② M3/M2/M5 运行时 v1 fail-fast 归属 | §0.4 L108/121、§2.4 L411、§4 L778、§7.3 第 6 项 L1058、§7.6 第 3 项 L1122：fail-fast 唯一归 **M3/M2/M5 运行时消费入口**（`AbstractTradingEngine.resolveStrategyPack` / 实时启动 / `BacktestEngine` §2.7 启动前），**不是** `module_registry.rs`；判定=`modules.cheatCheck|actFrontGate|buyPointCheck` 在场且值 `!== 'v2'` → 显式拒启，先于 `resolveModules`、不解析 Jev 题集版本常量、不实例化 v1 链；`factorCheck:'v1'` / `pointType:'v1'` / 三模块缺席 / 全 v2 合法；`listModuleVersions` 保留 v1 键 | **闭合**（与 `docs/rust-migration/specs/richer-backtest/backtest-engine.md` §2.7 已核实一致） |
+| R1-③ 错误格式与 M2 对齐 | r3 写回测 `code=BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` 且 `violations[].kind='jev_module'`，实时/虚拟 `resolveStrategyPack`/启动等价显式错误至少含 `Jev v1 module excluded by Gate 0` 与模块键定位；对照 `backtest-engine.md` §2.7 L347-352：错误码、`violations` 字段、模块文案 `策略包 modules.<module>=<JSON key> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`、扫描顺序与“先于 `resolveModules`”全部吻合 | **闭合** |
+| R1-④ 测试/fixture 处理清单 | §5.1 `gate0_jev_v1_runtime_failfast.json`、§5.3 `gate0_jev_v1_runtime_fail_fast`、§7.6 L1125-1132 明确：T2 `module_registry` 纯解析正例/旧 `strategy_engine_spec` 用例**保持不改**；新增运行时 fail-fast fixture/测试覆盖三模块 v1/未知非 v2 拒启、三模块缺席/全 v2/`factorCheck:v1`/`pointType:v1` 通过 | **闭合** |
+| §5.2 措辞修正 | r3 L815 已把旧首句 `classifyPointType(fx, {[id]:true})` 改为“用下述 29 键隔离表 `isolate(id)` 录制（目标 `true`、其余非 normal `false`、`normal:true`；不再使用旧 `{[id]:true}` 写法）”；L817-819 保留隔离表/阶梯表/部分表 recipe；脚本探测旧字符串不存在 | **闭合** |
+| 数据面回归（r3 未改坏） | 附录 A/B/C 与 JS `POINT_TYPES` / `SELL_POINT_TYPES` / `sellPointTypeConditionText` 逐字 0 差异；§2.5 29 类型 label/Exempt/Activate 0 差异；§5.4 61 个唯一测试文件全部存在（前轮已验） | **一致** |
+| 跨文档流程项（非 spec 阻断） | r3 §0.4 L121/§7.3 L1058 明确建议 Lead/PM 同步 `factor-checks.md` Q4（“纯解析保持 JS oracle、v1 fail-fast 在 M3/M2 运行时入口”）与 Q9；`divergence.json` 仍待写入 `DIV-M3-001`（r2 已列）；ledger / active-surface / Cargo 边同步待 Lead/PM 落实（r2 已列） | **非阻断流程门项**（按 `divergence.json` 规则 Gate 关闭前须清零） |
+
+### 8.2 r3 最终结论
+
+**PASS**
+
+R1 的全部残留（T2 纯解析保真、M3/M2/M5 运行时 v1 fail-fast 归属与错误格式、既有 T2 测试/fixture 不受影响与新增测试清单）已按 BacktestEngine §2.7 与仓库现态精确闭合；§5.2 的旧 `{[id]:true}` 措辞已修正；r3 仅改该 spec 文本，附录/表格数据 0 回归。**无剩余阻断项**。
+
+放行后需由 Lead/PM 执行的流程项（不阻塞本 spec PASS）：同步 `factor-checks.md` Q4/Q9 建议文本；写入 `divergence.json` 的 `DIV-M3-001`；按 §0.4 落实 ledger / active-surface / Cargo 边更新；按 §7 实施切片推进（含新增运行时 fail-fast 与 `fa_factor_results_adapter_contract`、`gate0_jev_v1_runtime_fail_fast` 等测试）。
