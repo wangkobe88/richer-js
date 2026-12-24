@@ -2404,7 +2404,7 @@ function armHhrPriceVsMean180Low(tf) {
 //    单因子单阈值、无 OR；门语义拒绝、触发帧当场拒。
 //    显式激活臂（ACTIVATION_ONLY_ARM_CODES 首位，与 GATE_ARM_CODES 首位同位；不进常规臂链）；
 //    仅 epr_absorption policy factorCheckArmActivate 显式列出激活才拦。
-const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;
+const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 5;
 function armEprAbsMaxBlockBuyWalletsLow(tf) {
     const f = tf || {};
     const v = f.maxBlockBuyWallets;
@@ -3504,7 +3504,7 @@ function buildFactorGates(parts) {
     g.push({
       id: 'epr_abs_max_block_buy_wallets_low', label: '回踩承接买点帧门·单块买方广度不足',
       value: `单块买入钱包峰值${num !== null ? ` ${num}` : ' —'}`,
-      line: `maxBlockBuyWallets <= ${EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX}（全史单块买入钱包数最大值 <=6=从未出现 ≥7 钱包群众买盘块、承接仅靠少数钱包，按门语义拒绝；0 有证据零值被拒；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 epr_absorption）`,
+      line: `maxBlockBuyWallets <= ${EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX}（全史单块买入钱包数最大值 <=5=从未出现 ≥6 钱包群众买盘块、承接仅靠少数钱包，按门语义拒绝；0 有证据零值被拒；null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 epr_absorption）`,
       hit,
     });
   }
