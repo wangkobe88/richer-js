@@ -226,3 +226,56 @@
 | B7 | Fixture 可实施性/归属：Q3 401 缺 `token=i%3` 与 `700ms` 间隔（补上即全部复现）；Q3 40-tick/Q1/Q5/Q6 欠输入；与既有 `tpa-sell` fixtures/harness 大面积重叠未定权威归属与 ops 复用；200000 清表宜用既有预填桩非「小 cap 注入」；CLI 脚本不可 require 的 oracle 方式与 CLI fixture 条目缺失 | L1063-1075、L1049、L1102/L1107、L1133、L1176-1196、L1246-1248 |
 
 > 修复 B1-B7 并核对 §3 非阻断项后，建议做一次轻量 r2 复验（重点复核 §14 裁定落盘/divergence 表、Date helper 引用、Q4/Q5 修正、Q3 参数、§6.6/6.7 精确化、§7 GlobalTickCache 状态机与 fixture 归属），无需重审全部公式。本报告未修改任何其它文件，未 commit。
+
+---
+
+## 7. r2 复验与最终结论（2026-12-24，HEAD `dda7d4ac`）
+
+**复验对象**：`docs/rust-migration/specs/richer-analysis/wallet-profile-scoring.md`（r2 修订 commit `46b1da8a`，HEAD `dda7d4ac` 追加 divergence 登记），实测 sha256 = `04a3c46301d53f8d83d2942e686e73f2120b200ef8b392a22bb5db0db4f138d0`、1397 行（与协调者提供一致）；`docs/rust-migration/divergence.json`（HEAD `dda7d4ac`）实测含 `DIV-M3-WALLET-001/002/003` 三条（status `accepted-lead (spec §15)`）。本轮只读核对 spec/JS/既有 fixture/divergence 并重跑独立 Node 探针，未改任何其它文件，未 commit。
+
+### 7.1 复验方法与本轮探针
+
+| 探针 | 实测结果 | 对照 r2 spec |
+|---|---|---|
+| 基线 JS 单测（本轮重跑） | `_test_wallet_profile_builder` 103/0；`_test_wallet_scorer` 214/0；`_test_tpa_gate` 29/0；`_test_daily_parse_summary` ALL PASS（26 检查） | §1.2/§10/§13.2 一致 |
+| **Q3 40-tick 新生成器**（`tk(i%2?'A':'B', T0+i*2000, i%3===0?'sell':'buy', i%5===0?0.6:0.05, 1, i)` + `A sell 0.7@T0+100500@blk77`，41 tick；tps A wash peak T0+100000/floor T0+200000/vBlocks[77]，B quality；off=slice(0,18)/inc=slice(18)） | full `{raw:2,tick:41,total:7.099999999999995,agg:29,avg:0.24482758620689637,buy:26,sell:15,large:0,eff:9,effTok:2,buckets:{total:2,dust:0,tiny:0,small:0,medium:2,big:0},avgHold:37,medHold:40,bad:3,badBuy:2,badSell:1,early:4,crash:1,tier2:1,tier2Ratio:0.1111111111111111,bb:0.5,bs:1}`；merged `{tick:41,total:7.099999999999998,agg:30,avg:0.2366666666666666,buy:26,sell:15,large:0,eff:9,buckets同上,avgHold:20,medHold:20,bad:3,badBuy:2,badSell:1,tier2:1,tier2Ratio:0.1111111111111111}` | L1102-1105 **逐值一致** |
+| **Q3 401-tick 新生成器**（`tok=['A','B','C'][i%3]`、`T0+i*700`、`side=i%5===0?'sell':'buy'`、bnb 规则、`block=1000+floor(i/3)`、price=1；追加 `tk('A',T0+20000,'sell',1.25,1,777)`；B/C 仅 firstTickTime=T0） | full `{raw:3,tick:401,total:65.36149999999994,agg:162,avg:0.40346604938271563,buy:320,sell:81,large:1,eff:25,effTok:3,buckets:{total:3,dust:0,tiny:0,small:0,medium:2,big:1},avgHold:107,medHold:143,bad:5,badBuy:3,badSell:2,early:5,crash:2,tier2:1,tier2Ratio:0.04,bb:0.6,bs:1}`；cut200 `{total:65.36149999999998,agg:165,avg:0.3961303030303029,bad:5,badBuy:3,badSell:2,early:5,crash:2,tier2:1}`；cut137 `{total:65.3615,agg:165,avg:0.39613030303030305,…}`；cut399 `{total:65.36149999999994,agg:164,avg:0.39854573170731666,…}`；4seg `{tick:401,total:65.3615,agg:169,avg:0.3867544378698225,bad:5,tier2:1,buckets:{total:3,dust:0,tiny:0,small:0,medium:3,big:0},medHold:36,firstSeen:T0}` | L1106-1109 **逐值一致** |
+| Q1 强制转换 6 tick 新输入 | `{tick:6,total:2.5,buy:4,sell:1,large:1,eff:2,agg:3,avg:0.8333333333333334,big:1,firstSeen:T0}` | L1086 **一致** |
+| Q4 zr2 新完整对象 + 两个 ratio | `computeZhuangRetail(zr2)={retailPct:50,newWalletPct:20,zhuangPct:30,neutralPct:0,zhuangDustPct:30,zhuangBigPct:0,ratio:0.6,balance:0.75,holderCount:3,zhuangScore:2,retailScore:3,newWalletScore:1,neutralScore:null,minZR:2,gapZR:-1,zhuangScoredCount:1,retailScoredCount:1,newWalletScoredCount:1,neutralScoredCount:0}`；`computeZhuangRetailRatio(zr2)=1` | L1126-1127 **一致** |
+| Q5 merge 字符串完整输入 | `{tickCount:2,totalBnb:"23",aggregatedTradeCount:2,avgBnb:11.5,buyCount:1,sellCount:0,largeTradeCount:0,effectiveTradeCount:0,firstSeenMs:null,badAction:false,badCount14d:0,badBuyCount:0,badSellCount:0,badBuyRatio:0,badSellRatio:0,badRatio:0,tier2CrashBlockSellCount:0,tier2Ratio:null}` | L1139 **一致** |
+| Q5 tiny NaN / Infinity 输入 | `{early:NaN,bad:NaN}` → score 4.25、tinyLevelCap applied false 全 null；`{early:Infinity,bad:Infinity}` → score 4.25、applied false 全 null | L1122/L1151 **一致** |
+| Q5 Date 行 | `new Date(1758500000001)/1.9/'2025-09-22T00:00:00.000Z'/null/undefined/'1758500000001'/'bad'/true` → `1758500000001 / 1 / 1758499200000 / 0 / NaN / NaN / NaN / 1`（JSON null 显示） | L1162 **一致** |
+| Q6 `_collectTopHolders` 第二例完整输入（net a10,b30,c20；routed b0.1） | top `[c20,a10]`；`_gmgnShareStats` `{nonGmgnCount:2, gmgnUserPct:50}` | L1171 **一致** |
+| `mergeOfflineProfile` truthy 原始值 offline | `mergeOfflineProfile('x',{})` → `TypeError: Cannot create property 'tier2CrashBlockSellCount' on string 'x'`（strict）；冻结对象 → `Cannot add property ... object is not extensible` | L159/§15 001/divergence 001 **一致** |
+| `Date.parse(1234)` | `-23225875200000`（解析为公元 1234 年，非 ms）；`Date.parse(0)=946656000000` | L38/§6.2 L893 **一致** |
+| 既有 `tpa-sell` fixture 资产 | `git ls-files` 确认 `rust/fixtures/analysis/tpa-sell/` 5 文件 + `m3-tpa-sell-harness.cjs`/`record-*.cjs` 已入库；r2 引用 expectIds 全部存在（`helper_pack_profile_highfreq_199/200`、`helper_normalize_profile_bad_dates_and_times`、`helper_cache_eviction_199999_stays/200001_clears`、`index_trim_wallet_and_token_rows_B9`、`index_trim_token_only_rows_B9`、`eval_assess_c2`、`eval_live_buffer_c3`、`eval_fail_walletScore_null_O3`、`eval_cache_negative_delta_hit`） | §11/§12.2 复用锚 **全部可寻址** |
+| 现有 `rust/` 接口 | `richer-core::jsnum` 根导出确含 `to_fixed/to_fixed_to_f64/round/log10/number_to_string/truthy/JsValue`；`richer-core::js` 有 `js_is_truthy/js_number_parse/js_math_round`；`richer-analysis/src/jstime.rs` 实有 `date_parse_ms/date_parse_value/date_ms_of/to_iso_string`（入参 `richer_strategy::JsVal`；支持 ISO Z/±hh:mm/无时区 UTC/TimeClip/纯数字串 NaN），`jsutil.rs` 有 `to_num/js_add/truthy/to_fixed_num`（两文件当前仍为未跟踪，spec 已列残余风险 ①） | r2 §0.3/§12.1 引用**与实际落盘一致** |
+| `divergence.json`（HEAD `dda7d4ac`） | 实含 `DIV-M3-WALLET-001`（merge 变异/冻结/原始值 → 纯返回/jsOnly）、`002`（动态类型强制 → typed 数值 + Value 逐位 + `$jsThrow`）、`003`（Date observed 支持集，legacy 非 ISO 不支），module/summary/status 与 §15 三项一致 | 已登记 |
+
+### 7.2 B1–B7 逐项闭合核对
+
+| 编号 | 闭合证据（r2 行号/内容） | 结论 |
+|---|---|---|
+| **B1** Lead 裁定/divergence | 头部 L16-21 五条 Lead 裁定；§5.10.1 L660-668 显式注入 5 点等价性论证（同链同快照/Some∅≡空 Set/None≡null/大小写/命中/sniper·creator/TTL 留适配层/无 divergence）；§14 L1351-1373 全部 OQ 改为「已裁定」记录（O-2 流程项不阻塞、HIGH_FREQ 落 core `wallet_profile.rs`、ll/tl 裁定 A 全迁+休眠、merge 纯返回、数值逐位、NaN/类型、bad_action、Date O-8、pack 丢弃、缓存、O-3 严格复刻、mergeLL 照 JS、阈值、CLI/GlobalTickCache、sniper、死字段、undefined 键、就地写回）；§15 L1377-1397 13 条 `DIV-M3-WALLET-*` 表；`divergence.json` 001/002/003 已登记；`HIGH_FREQ_THRESHOLD` 在 L6/L12/L70/L1190/L1262/L1302/L1317/L1344/L1356 单一指向 `richer-core::wallet_profile::HIGH_FREQ_THRESHOLD` | **闭合** |
+| **B2** Date 依赖 | L31-40/§6.2 L893 改为实际接口 `richer-analysis::jstime::{date_ms_of, date_parse_value, date_parse_ms, to_iso_string}` + `richer-core::jsnum::JsValue`/`richer_strategy::JsVal` + `jsutil`，删除 `js_date::*`/`js_value`；O-8 已裁定 + `DIV-M3-WALLET-003`；Q5 L1162 新增 8 形状 Date 行且实测一致 | **闭合** |
+| **B3** upsert 重试 | §7.2 L1028 改为 `queryWithRetry(..., 3)`（3 次，1s/2s；失败文案 `upsert 失败 batch@${i}: ...`）；`fetchTokenProfiles` 保留默认 6；fixture #17 L1243 显式 3 vs 6 | **闭合** |
+| **B4** TPA 契约精度 | §6.1 L866 注明 `_computeWalletProfilesBatch` L1085 顶部无条件 `_getClient()`（全命中仍调、不触 `.from`、本体抛错即失败）；§6.6 L967-968 硬编码 200000 + 预填桩（不做小 cap 注入）+ 无条件 client + `throwingClient` 口径；§6.7 L984 trim 计数仅钱包索引（token 删行不计）并指向 `tpa-sell` B9 既有 expect；§6.6 L969 + §15 005 记录 `collectBreakdown` wrapper 缓存 quirk；fixture #11 改 `wallet-tpa-batch-metrics-001` 复用既有 expect + 只增 batch/metrics ops | **闭合** |
+| **B5** GlobalTickCache/CLI 边缘 | §7.3 L1046-1058 逐分支重写：MISS 六触发集（含 meta 非法/size 不匹配/columnsTag 漂移/dbMax null/回缩）、读损坏删 cache+throw（FRESH 文案/STALE 原始错误）、`dbMaxId` 抛错保守 `_streamOnly` 返回 fresh、STALE 两段失败不对称、两处 `_fullFetch` 漏传 `columnsTag` quirk、meta/savedAt/maxId/afterId throw、onPageGap 节律、`_drainIfNeeded`、`_streamRead` 错误监听；§7.2 L1026/1029 makeVisitor NaN 过窗 + spill `undefined→null`；§7.1 L1005 dry-run/resume 参数 quirk；§0.1 L29 补齐 tick-data-cache/data-fetcher/prewarm 时钟例外；§15 009/010 登记 | **闭合** |
+| **B6** 数值/机制/测试锚 | Q4 L1126-1127 拆开 `zr2.ratio=0.6` 与 `computeZhuangRetailRatio=1.0` 并给完整 19 键；L1122/L1151 与 §5.7 L599 改为 NaN 字段 `||0`→0、仅 `Inf/Inf` 得 NaN；§10 L1199 把 `effectiveTokenCount` 移入已锁内容（引 L115/L340）并从缺口删除；§0.1 L29/§9 L1187 把 `loadBadActionByHumanSet` 归 wallet-scorer 并补时钟例外；L12 断引改 §7.4；§10 L1202/§13.2 L1332 记 `_test_daily_parse_summary` 实测 ALL PASS（26） | **闭合** |
+| **B7** Fixture 可复现/归属 | Q3 L1102 与 L1106 给出 40/401 完整生成器（实测全部数值逐项一致）；Q1 L1086/Q5 L1139/L1144/Q6 L1171 补全输入；L1071 注明 Q 表为展示舍入、fixture 以 JS 实录为准；§11 L1218-1221 裁定 `tpa-sell/tpa-gate.json` 为 TPA 消费面权威、本 spec 仅补纯函数/batch/metrics/CLI；新增 #11 改名与 #13-#19 CLI 7 条 + CLI oracle 两档（源码提取 harness / 子进程沙箱 + `NODE_OPTIONS=--require` 拦截，fake fs/DB/Clock）+ `GlobalTickCache` 可直接 require；§12.2 W0 加 core 常量切片、W5/W7 复用既有 expect；缓存清表改预填桩（列既有 expectId） | **闭合**（另见 §7.3 非阻断措辞） |
+
+### 7.3 r2 非阻断残留（不影响放行，建议顺手订正）
+
+1. **L14 / L1221 仍写「既有 `tpa-sell` 资产为并行会话未跟踪产物」**：实测 HEAD `dda7d4ac` 下 `rust/fixtures/analysis/tpa-sell/` 5 文件与 `scripts/rust-parity/m3-tpa-sell-harness.cjs`/`record-*.cjs` 均已入库（`git ls-files` 命中）；真正仍未跟踪的是 `rust/crates/richer-analysis/src/{jstime,jsutil}.rs`（spec L1280/L1373① 已列残余风险）。建议更新为「tpa-sell 资产已入库，录制前仍核对 sourceSha256；jstime/jsutil 待 TPA 切片入库」。
+2. **L1353 / L1373⑤ / L1397 仍写 divergence.json「由 Lead/PM 后补 / 需写入」**：实际 HEAD `dda7d4ac` 已登记 `DIV-M3-WALLET-001/002/003`（内容与 §15 一致，见 §7.1）；建议把三处改为「已登记（dda7d4ac）」以免下游误判缺失（非阻断，已由本轮核对确认在位）。
+3. **L1102 标题「40 tick 小样例」**：生成器为 `i=0..39`（40）+ 追加 1 笔 = 41 tick（同段已写「共 41 tick」、full `tick=41`）；建议小标题改「41 tick 小样例」。
+4. **L1052 括号「§15 `DIV-M3-WALLET-009` 登记为无 divergence quirk」**：`009` 在 §15 是「bit-exact 复刻（无 divergence）」，未写入 divergence.json（也不需）；建议措辞改「§15 `DIV-M3-WALLET-009`（bit-exact、无 divergence 条目）」。
+5. **实现前置（非 spec 缺陷，见 §14.19）**：`jstime.rs`/`jsutil.rs` 仍未跟踪，W0/W1 开工前须确认由 TPA 切片提交或本切片先落盘；`ledger.json`/`test-matrix.json` 归属由 Lead/PM 后补（§14.1 已裁定不阻塞）。
+
+### 7.4 最终结论
+
+**PASS**（本轮 r2 复验）。
+
+- **剩余阻断：0 项**。B1–B7 全部闭合：Lead 五条裁定已落 spec（含 HIGH_FREQ 单一落点、ll/tl A 全迁+休眠、walletScore:null 严格复刻、O-2 流程项、O-8 Date 范围），`bad_action_by_human` 显式注入等价性已成段论证（§5.10.1），`DIV-M3-WALLET-001/002/003` 已在 `divergence.json`（`dda7d4ac`）登记且与 §15 一致；Date 依赖已改为实际落盘的 `richer-analysis::jstime`/`jsutil`/`richer-core::jsnum::JsValue`；`upsertProfiles` 3 次重试、`_getClient()` 无条件调用、`trimWalletTicksBuffer` 仅计钱包索引、GlobalTickCache 全状态机、Q4/Q5/Q3/Q1/Q6 修正数值与生成器全部经独立 Node 探针逐值复测一致；既有 `tpa-sell` 资产复用/归属与 CLI oracle/7 条新 fixture 已定，既有 expectId 全部可寻址。
+- **放行前置（流程/实现门，不阻塞 spec 放行）**：`jstime.rs`/`jsutil.rs` 纳入提交（或 TPA 切片先落）；Lead/PM 后补 `ledger.json`/`test-matrix.json` 条目；录制前按红线 15 固定提交并核对 `tpa-sell` `sourceSha256`；将 §7.3 的 4 处非阻断措辞顺手更新。
+- 本报告本轮仅追加本节，未修改任何其它文件，未 commit。
