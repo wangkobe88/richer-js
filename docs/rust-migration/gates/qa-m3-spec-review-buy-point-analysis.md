@@ -287,3 +287,81 @@ git diff 093732b3..HEAD --stat -- \
 | B10 | 跨 spec 归属冲突：`scripts/buy-point` 纯函数/CLI 与 analysis-tools T2 重叠；module-registry 与 point-type-routing/T2 重叠；gate-layer/factor-responders 与 factor-checks 漂移（含 prepareGateLayer 零 DB 措辞）；Lead 裁定同步 ledger/test-matrix | L912、L932、factor-checks §4.5/§7.1、analysis-tools §2.2、point-type-routing §0.1/§4 |
 
 > 上述 B1/B2/B3/B4/B6/B7/B8 为可直接定位的 JS/数据反例与文档矛盾；B5/B9/B10 为验收/对拍可实施性与跨 spec 治理缺口。非阻断项（§3）建议同轮清理（尤其 phaseSplit 舍入、题集 id 位置、导出名/计数、launch 例输入、§3.7.6 读取面）。修正后建议做一次针对性复审（重点复核 B1–B10 的改文与 Lead 裁定落文），无需重新推导全部公式主体。
+
+---
+
+## 7. r1 复验（2026-12-24，commit `7da8fb98`）
+
+- 复验对象：`docs/rust-migration/specs/richer-analysis/buy-point-analysis.md`（1071 行），commit `7da8fb98`，实测 sha256 = `272d5c47de21ee93f137ed56f47e5825e8ebc3ef9513127a9aeb2324fa55e0ae`（与协调消息一致）；HEAD=`7da8fb98`，目标 JS 源相对基线 `093732b3` diff 仍为空。
+- 方法：读 r1 全量 diff + 关键改文；独立 Node 探针复测 P-NaN-1/2（a/b/d/e）、P-nested、`_choice` 非有限/字符串概率、`launchCovered` truthy 表、`stuffingOnly` 的 NaN/±Infinity/字符串、`evaluateFactorBp` 各路径 stats、人工锚点 locator/tick 计数、roster sha256；核对 Lead 七条裁定与 fixture #20/#23/#24/#25/#29。**本报告未触网、未连接 Supabase/DB**（仅核对 spec 的 stub 约束文本；未复核修订者自报的 `buy_point_analyses id=313` 删除动作）。
+
+### 7.1 B1–B10 复验结论
+
+| 项 | 复验结果 | 说明 |
+|---|---|---|
+| B1 `dt=NaN` | **主体闭合，fixture #29 残留输入不全（R3）** | §2.1/§3.1/Q-BP-14 的规则、P-NaN-1、P-NaN-2(b)（坏行 px=1e-9 时）及下游值逐项探针一致；但 #29 (b)/(d)/(e) 未给坏行 `price_bnb` 等完整字段，(d)/(e) 的 `secSinceAth/madeHigh120` 期望依赖坏行价（见 R3） |
+| B2 人工锚点 | **主体闭合（非阻断措辞残留）** | BPA-073/079 locator 优先、BPA-045 `#mark` tickNo=3（实测 ticks 70 行 `<= triggeredAt` =3）、BPA-007 seqNo=null、entryShape 3 锚、model 版本分布、16 跟踪文件均已写对；仅 line 1020“38/38 locator 与 set 点一致”措辞不实（set locator 无该键），见 N1 |
+| B3 Lead 裁定/范围 | **闭合** | state-builder 停用不迁（§3.3 仅参考、BP-10 改 responder_and_constants、fixture #22 休眠）、`PARTICIPANT_PROFILE` 明确 v2 现行（§3.5.6/§3.6/BP-8/#27）、旧链不实现不测试（§3.5.5/BP-9/#25 删除）、题面文本不迁（§3.7.3/§7.11）、crash/malicious/crashNumeric/crashForm 交叉引用 factor-checks retained_judges、Q1–Q12 全部落裁定记录；与 Lead 七条裁定一致 |
+| B4 `persistSkipped` | **主体闭合，fixture #24 stats 残留错值（R2）** | §2.5/§3.5.3/§3.8/§7.4 的 evaluateFactorBp guard 语义、P-persist 与 fixture #24 stub dbClient 要求均已写对；但 line 1003 “full clear `factorAnswered=1, analyzed=0`”错（应 analyzed=1） |
+| B5 mapper 嵌套 non-finite | **主体闭合，+Infinity 在 stuffingOnly 路径残留错判（R1）** | §3.4.2/§3.4.4/§3.4.5/Q-BP-08/Q-BP-26 两套守卫、P-nested（逐项探针一致）、`_choice` 非有限/字符串概率、`launchCovered` truthy 表均写对；但 line 1042 把 stuffingOnly “非有限不命中”写死，+Infinity 实际命中 poor/stuffing_gate（见 R1） |
+| B6 投影缺口 | **闭合** | §2.3 已补 `bundledBlock.block`、dump/dump2 4+4、phaseSplit 4 嵌套字段；fixture #21 改程序化 diff（注：“（24）”顶层计数实际列出 20，见 N4） |
+| B7 矩阵 | **闭合** | §0.3/Q3/§7.7 已改为 codes 不含二者、仅 `policyMissingFromGateArms` 8 名单 |
+| B8 gate-layer | **闭合** | §3.7.4 已写 `isAfReject/isAfSkipCheat` 的 `status==='assessed'` 与 `AF_SKIP_CHEAT_PATHS`；§3.7.5 `_gateLayerUnified` 改为 cheat/bp 两服务条件；§3.5.2 交叉引用改 Q6；仅 fixture #10 的 Q 编号笔误见 N3 |
+| B9 fixture 可实施性 | **主体闭合，残留 #24/#29 两处（R2/R3）** | 录制 op/注入约定、#20 CHIP true 内存源码 oracle（实测替换串与模块导出可行）、#23 real-1ms 或测试作用域虚拟 timer、#24 stub dbClient 与 getter mapper_error、#2 空快照精确期望（33 个 0/famousTraces 对象/activity 全 null/chip 两 0）、roster sha256=`7efe…ce2a`+51 钱包、默认 roster 注入规则、#25 删除、fuzz 扩 NaN/非有限均闭合；残留见 R1/R2/R3 |
+| B10 跨 spec 归属 | **BP spec 侧闭合，外部 spec 有轻微同步项（N4）** | §3.7.3/§5.8/BP-9/BP-10/§7.13/Q9/Q10 已把 tools/analysis-tools、module-registry→richer-strategy、gate-layer→factor-checks 归属明确；`cheat-analysis.md` §... 已有 arbBot 精确边界同文，`factor-checks.md` L981 仍留“全程零 DB from() 调用”旧措辞（见 N4） |
+
+### 7.2 剩余阻断（r1 残留，需 r2 修正后再放行）
+
+#### R1（B5 残留）`stuffingOnly` +Infinity 语义写反：Infinity 实际**命中**塞单门
+
+**位置**：spec L998（#20 “eqW 非有限→null 按缺省，塞单不命中；`stuffingOnly` 路径同款 NaN 语义单列一例”）、L1042（§7.4 “`stuffingOnly` 路径…equW NaN/null/非有限不命中”）、L721（§3.5.3 只列 NaN，未列 ±Infinity）。
+
+**JS 实测**（`evaluateFactorBp(prep, {}, {stuffingOnly:true})`，prep.snapshot.buyDerived.exactEqualBlockMaxWallets 逐值）：
+- `Infinity` → `{bucket:'poor',prob:null,rule:'stuffing_gate'}`，`stuffingEqWallets:Infinity`（`typeof number` 真、`Infinity >= 8` 真）→ **拒**；
+- `-Infinity` / `NaN` → `{bucket:'neutral',prob:null,rule:'policy_stuffing_only'}`，`stuffingEqWallets:-Infinity/NaN`；
+- `8` → poor/stuffing_gate；`7` → neutral/policy_stuffing_only + `stuffingEqWallets:7`；
+- `'8'`/`null` → neutral/policy_stuffing_only，**无** `stuffingEqWallets` 键。
+- 对照：mapper 全门路径 `eqWallets` 用 `Number.isFinite` → Infinity/NaN/'x' 均 null，不命中（L998 前半句仅对全门路径成立）。
+
+**正确期望**：§3.5.3/§4 Q-BP-26/§6.2 #20/#24/§7.4 分开写两条路径：
+- 全门 mapper：`Number.isFinite` → 非有限/字符串 → null → 不命中；
+- `stuffingOnly`：`typeof number` 即保留 → **+Infinity 命中 poor/stuffing_gate**；`-Infinity`/NaN 不命中；字符串/null 退 null（无 `stuffingEqWallets`）；
+- #24 stuffingOnly 用例补 `Infinity/-Infinity/NaN/'8'/null` 真值表（含 `analyzed=1, factorAnswered=0`）。
+
+#### R2（B4/B9 残留）fixture #24 的 `full clear` stats 期望写错
+
+**位置**：spec L1003 “stats 按路径拆分：full clear `factorAnswered=1, analyzed=0`；full hit `factorAnswered=1`；stuffingOnly `analyzed=1` 且 `factorAnswered=0`…”。
+
+**JS 实测**：`evaluateFactorBp` 全门正常返回（`writeRow:false` 或 `persist:false`）走 L350–405 第 3/5 步：`factorAnswered++` 与 `analyzed++` 均发生 → `factorAnswered=1, analyzed=1, persistSkipped=0`（P-persist 探针即 `analyzed=1,factorAnswered=1`；§3.5.3 L718 自己也写了 `stats.analyzed++`）。全门塞单命中（eqWallets=8）同样 `analyzed=1, factorAnswered=1`，`assessment=poor/stuffing_gate`。只有 `mapper_error` 路径是 `factorAnswered=1, errors=1, analyzed=0`。
+
+**正确期望**：`full clear` = `factorAnswered=1, analyzed=1`（全门 hit 同）；`mapper_error` = `factorAnswered=1, analyzed=0, errors=1`；`stuffingOnly` = `analyzed=1, factorAnswered=0`；写失败 = `analyzed=1, factorAnswered=1, writeFailed=1`（stub insert error）。请更正 L1003 并把各字段写全。
+
+#### R3（B1/B9 残留）fixture #29 `(b)/(d)/(e)` 的 canonical 输入未给全，所标 `secSinceAth/madeHigh120` 依赖未写字段
+
+**位置**：spec L1008–1013（#29 “canonical 输入与实测输出… (b)/(d)/(e)”）。
+
+**JS 实测**：`priceArc` 遍历全部非 outlier/非 null 价格（**不过滤 `dt=null`**），`ath` 更新行决定 `athDt`；`secSinceAth/madeHigh120` 取 `arc.athDt`。因此坏行（`dt=null`）的 `price_bnb` 会改变结果，而 #29 (b)/(d)/(e) 只写 bnb/wallet/有效行价格，未写坏行 `price_bnb`：
+- (b) `[坏行 0.1@0xaa, +10s 0.2@0xbb(1.1e-9), +20s 0.3@0xcc(1.2e-9)]`：坏行 px=1e-9 时实测全部列值吻合（`secSinceAth=NaN, madeHigh120=false, chg=9.09, priceBuckets` 两 NaN-dt、holdersDelta60=1、openSeg/firstBuy/swing/launch* 一致）；若坏行 px>1.2e-9 则 `ath` 落在坏行 → `secSinceAth=null, madeHigh120=null`，与列值不符。
+- (d) `[有限行(t0,0.1,0xaa,1e-9), 坏行(0.2,0xbb)]`：坏行 px=1e-9（或 ≤1e-9）→ 实测 `secSinceAth=0, madeHigh120=true`（与 spec 列的 null/null 不符）；坏行 px>1e-9（如 2e-9）→ `athDt=null` → null/null（但此时 `currentVsLaunchPct` 等随坏行价变化，spec 未列）。即 spec 的 null/null 只有在坏行价高于好行价时成立，输入未写。
+- (e) `[坏行, 有限行(+10s,1.1e-9), 坏行]`：坏行 px=1e-9 时实测 `secSinceAth=NaN, madeHigh120=false`（非 spec 的 null/null）；要得 null/null 需最大价落在坏行（px≥1.1e-9 且 > 有限行价），输入未写。
+- (a) 与 P-NaN-2 规则文字已核对一致；P-NaN-2 (b) 的下游值（chg=9.09/priceBuckets/holdersDelta60/openSeg/firstBuy/swing/launchCovered）全部复测吻合（在坏行 px=1e-9 前提下）。
+
+**正确期望**：fixture #29 的 (a)–(f) 每例给出**完整行字段**（含坏行 `price_bnb`、`token_amount`、`block_number`、`log_index`、`trade_type`、`tx_hash` 与 meta），并把对应 `secSinceAth/madeHigh120` 按实际值更正（或明确“以 recorder oracle 为准”，删掉依赖未写字段的断言值）；(c) 规则补一句“athDt 取决于 priceArc 的最大价行（含 dt=null 的坏行）”。recorder 录制时用规范输入逐键生成 expected，避免再凭描述手算。
+
+### 7.3 非阻断残留（r1 文档/引用级）
+
+| # | 位置 | 问题 | 建议 |
+|---|---|---|---|
+| N1 | L1020 | “`kind=set` … 38/38 实测 locator 与 set 点 `anchorTickCount` 一致”——38 个 set 锚 locator **没有** `anchorTickCount` 键（实测 `with locator anchorTickCount=0`），仅 set point 38/38 都有 | 改“set point 38/38 均有 anchorTickCount；locator 无该键，走 fallback” |
+| N2 | L1021 | kind=tick “anchorTickCount=匹配行（含）之前的行数”语义易读成不含匹配行；按 row 含匹配行（1-based index / sliceAsOf 含锚） | 改为“含匹配行的行数（= 匹配行 1-based 序号）” |
+| N3 | L988 / L958 / L1068 / §2.3 / L1039 / L1042 | 交叉引用/笔误：L988 写 `Q-BP-26` 实为 `Q-BP-25`；L958 BP-9 的 `prepare_gate_layer（§3.7.1）`、`arbbot_preload（§3.7.2）` 应为 `§3.5.2`/`§3.5.6`（§3.7.1 是 cheat-snapshot、§3.7.2 是 launch-price）；L1068 列了仓库不存在的 `mine-set-meta.mjs`（实际 scripts/buy-point 只有 build-set/build-set-signals/run/lib/mine-ladder）；§2.3 “顶层…（24）”实际列出 20 项（+嵌套 26 项）；L1039 “BP-1..8（含 BP-10…）”；L1042 `equW` 拼写 | 顺手修正 |
+| N4 | 跨 spec | `factor-checks.md` L981 仍写 `prepareGateLayer` “全程零 DB `from()` 调用”未带 arbBot 首次等待/注入 nuance（`cheat-analysis.md` §... 已带）；BP/cheat/factor-checks 引用可互链统一；`scripts/buy-point`/module-registry 归属在其它 spec 已存在，无需再改 | Lead/PM 同步 factor-checks 一处措辞 |
+| N5 | 流程 | 修订者自报误写 `buy_point_analyses` 一行（id=313, token=0xabc）并已精确删除回读。spec L973/L1003 已强制 #24 所有写路径用 stub `deps.dbClient`（本 QA 已核对该文本）；本 QA 未触库验证删除动作，建议 Lead 按 DB 只读单条核验或要求修订者附回读记录 | 留档确认即可 |
+
+### 7.4 最终结论
+
+**`buy-point-analysis.md` r1（sha256 `272d5c47…e0ae`，1071 行）：FAIL（剩余 3 项轻量阻断 R1–R3；B1–B10 主体均已闭合/改写到位，Lead 七条裁定全部落文）。**
+
+- B1–B10 的原始阻断项（dt=NaN 规则、人工锚点重建、Jev/state/旧链范围、persistSkipped、嵌套 non-finite、投影缺口、矩阵 gateArms、gate-layer 公式、fixture 协议/CHIP oracle/stub db、跨 spec 归属）均已逐项复核闭合；r1 未引入公式主体错误。
+- R1/R2/R3 均为**局部错值/未给全输入**（`stuffingOnly` +Infinity、fixture #24 `analyzed`、fixture #29 坏行价与期望），直接改文即可，无需重审公式主体。修正 R1–R3（并顺带清理 N1–N4）后，建议判 **PASS** 进入实现/fixture 录制；在此之前按纪律不宣称“没有问题”。
+
