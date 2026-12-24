@@ -437,3 +437,42 @@
 - B1、B2（设计）、B4–B10、B12（契约文本）及大部分非阻断项已按 r1 预审修订，源码/DDL/Rust 工作区核对通过；r2 对 12 项 substantive 问题（列名、legs schema、dry/Jev 语义、exit0、signals throw、分类器阈值/13 键/闭窗、Rust 归属与无环、OQ-1/3/4 裁定、排除清单、旧四步/退避/退出码 quirk、Case 同步幂等/上限/租约、批量分页归因）均给出可执行且证据充分的修正。
 - 仍有两处具体文档错误 **R1**（L144 与正文相反）、**R2**（L524 虚构读方按源 id 去重）和一处治理阻断 **R3**（B2/B12 例外缺 Lead 签字），以及 **R4**（OQ-2 状态未按已确认默认同步）需轻量修正。
 - 修正 R1–R4（均文档/裁定级，无需重审公式或重跑零 DB 测试）并核对 `git diff` 后，即可改判 **PASS** 并放行 M3-T0 之后的工具实现与 fixture 录制。若 Lead 已在其他渠道签字确认 B2/B12，仅需把签字记录/日期补入 L805/L904/L924 与 `divergence.json`。
+
+---
+
+## 8. r3 最终复验（2026-12-24，commit `326e8096`）
+
+- 复验对象：`docs/rust-migration/specs/tools/analysis-tools.md`（957 行），实测 `shasum -a 256` = `128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741`（与协调消息一致）。
+- 同步核对：`git show --stat 326e8096` 仅改该 spec（+25/-22）；`docs/rust-migration/divergence.json` 已含 `DIV-M3-TOOLS-001`/`DIV-M3-TOOLS-002`（`status: accepted-lead (2026-12-24, commit ce54a2c8)`）；目标 JS/脚本/Rust 文件相对基线 `093732b3` 无变化，§0/§7 的零 DB 单测与探针结论继续有效。本轮只读核对 + 更新本报告，不改 spec/其它文件、不 commit。
+
+### 8.1 R1–R4 定向复验
+
+| 项 | 复验结果 | 证据 |
+|---|---|---|
+| **R1** cheat CLI L144 旧文案与正文矛盾 | **闭合** | r3 L144 已改为：`--dry  run 模式仅组装 state/快照（不调 Jev），成功时不写 cd-run 存档（仅某案异常写 error 行 dry:true 存档）；--add --dry JS 仍调 Jev（Rust --add 任何模式均 UNSUPPORTED_LIVE_LLM exit3）；--experiment --dry 仍写 baseline 存档（不调 Jev）`——与 §1.2 L97/L100/L103、§2.1.4 L160/L166/L169 及源码 `run.mjs:510-514,534-536,250-253,261-262` 一致；全文 grep 已无「run 模式仍写 cd-run 存档」「--dry 只组装 state」旧串 |
+| **R2** L524「读方按源 id 去重」失实 | **闭合** | r3 L524 已删除该断言，改为：「**读侧不去重**：`BacktestEngine._loadGraduationEvents`（`BacktestEngine.js:2601-2646`）对 `case_events` 只 `select('token_address, payload, block_time')`（未选 `source_event_id`），逐条 push 进回放事件流（同 `tsMs` 稳定排序保留全部重复）——重复事件会进入回放事件流/计数」；与源码行号/行为逐项核对一致，并补 fixture 要求（重复插入 + 回放事件流含重复行） |
+| **R3** B2/B12 例外缺 Lead 签字/divergence 未登记 | **闭合** | 协调确认 Lead 2026-12-24 已签（commit `ce54a2c8`）；实测 `docs/rust-migration/divergence.json` 已有两条：`DIV-M3-TOOLS-001`（`tools/buy-point-build-set`，loadLadderLegs 改查 `definition.buyLegs`，JS v2 DDL 无 `legs` 列）+ `DIV-M3-TOOLS-002`（`tools/query-pagination`，golden-dog `.in` 200→≤100+分页、scan-unknown id 分页），均 `status: accepted-lead (2026-12-24, commit ce54a2c8)`；spec L9/L72-73/L240/L322/L331/L805/L904-906/L917/L923/L927 同步标注 B2/B12 签字与条目，且已删除「严格 200/无分页 parity」并行默认（L322/L331） |
+| **R4** OQ-2 未按 Lead 确认同步 | **闭合** | grep 确认再无 `OQ-2 OPEN`/`若 Lead 不愿`/`待 Lead 确认`；L467 改「OQ-2 CLOSED，Lead 2026-12-24 确认默认」+ 删除 JS 回填并行备选；L483/L734/L783/L802 同步 CLOSED；§2.7.1 默认归属 `richer-cli::gmgn_client`（最小 Normal Auth GET `getWalletStats`） |
+
+### 8.2 r3 非阻断项复验
+
+- L394 `readResumeFile` 已按源码改写（首个 `#` 指纹；后续 `#` 行 `continue` 忽略；非 `#` 数字行判非法 join done）——与 `build-token-profiles.cjs:103-114` 一致。
+- L403 `build-token-profiles` 错误分流行号已补全（`:172` 未知参数 / `:174` 缺 exp|days / `:175` days 非法 / `:184` 实验不存在）。
+- L666 `withRetry` 已改为「`retries=5` → `attempt=0..5` 最多 6 次请求（初始 1 + 5 重试）、最多 5 次 sleep（400/800/1600/3200/6400ms+rand）」——与 `exp-cleanup.cjs:166-186` 一致。
+- L681 旧 delete 措辞改为「无候选实验 id 的引擎进程（`ps` 命令行含候选实验 id 才拦截）」——与 `exp-cleanup-delete.cjs` 一致。
+- 其余 r1/r2 已闭合条款（B1–B12、非阻断）在 r3 未回退；r3 增量 diff 复核未引入新的行为/查询/退出码错误。
+
+### 8.3 记录性小项（非阻断，不阻碍放行）
+
+1. `divergence.json` 两条例目实际由提交 `f6da6a72`（`docs(rust-migration): 登记 DIV-M3-TOOLS-001/002`，父提交为 `ce54a2c8`）写入，条目 `status` 与 spec 引用 Lead 签字 commit `ce54a2c8`；协调消息亦以 `ce54a2c8` 为签字提交。属于提交归属记录差异，不影响签字事实与条目内容；建议后续在台账/条目附注实际入库提交 `f6da6a72` 或在 `ce54a2c8` 提交说明补记，无需为此改 spec。
+2. spec L240/L322/L331 仍夹带「（Lead 将写入；批准人 Lead / 日期 2026-12-24）」的将来时注记，而 `divergence.json` 条目已落盘；建议下次维护改为「已写入 divergence.json（`DIV-M3-TOOLS-001/002`）」的完成时措辞（纯文案，不影响契约）。
+3. r3 未在 §8 B1–B12 闭合索引表中单列 R1–R4 行（仅在版本头声明 v3 闭合 R1–R4）；本报告 §8.1 已独立留痕，建议下版如需可补「附：QA r2 R1–R4」小表。
+4. `ce54a2c8` commit 本身为 M3 TPA/卖门 spec r2 QA PASS 报告提交；本报告只以协调消息与 `divergence.json` `accepted-lead` 条目交叉确认 R3 签字，未发现其它文件引用冲突。
+
+### 8.4 最终结论
+
+**PASS。**
+
+- r2 复验提出的 **R1、R2、R3、R4 全部闭合**：R1 修正 L144 CLI 说明（与源码及正文一致）；R2 修正 L524 读侧去重失实描述并补 fixture；R3 由 Lead 2026-12-24 签字确认 B2/B12 例外，`divergence.json` 已登记 `DIV-M3-TOOLS-001`/`DIV-M3-TOOLS-002` 且 spec 全处同步；R4 OQ-2 已标 CLOSED 并定型 `richer-cli::gmgn_client`。
+- B1–B12 与 r1 非阻断项保持闭合，r3 增量未引入新错误；既有 16 个零 DB 单测全绿、PACK 内容/版本/键集探针复核一致。
+- 上述 §8.3 三项仅为记录性/文案级建议，不构成阻断。**M3 analysis-tools spec 可放行**，可依 §4 切片进入 rust-dev 实现与 fixture 录制；实现期须遵守 §1.2 Jev 守卫（exit3/零网络）、§2.10.1 OQ-4 外置版本化内容、`DIV-M3-TOOLS-001/002` 已批准分页/definition 差异，并在 182 跑批前按红线 15 固定 HEAD 与版本断言。
