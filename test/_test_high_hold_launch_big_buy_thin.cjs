@@ -72,13 +72,13 @@ check('A4 FA 既有键 launchBigBuyBnb 在探针键集内（零新 FA 键）', (
 });
 
 console.log('B. 注册 / 真 policy / 门层三元组');
-check('B1 HHR policy 21 臂（末位 hhr_weak_rebound_low）；其余 18 类型 policy 不含本臂', () => {
+check('B1 HHR policy 20 臂（hhr_weak_rebound_low 休眠）；其余 18 类型 policy 不含本臂', () => {
   const acts = POLICY.factorCheckArmActivate;
-  assert.strictEqual(acts.length, 21);
-  assert.strictEqual(acts[acts.length - 1], 'hhr_weak_rebound_low');
-  assert.strictEqual(acts[acts.length - 2], 'high_hold_rise_concentration_low');
-  assert.strictEqual(acts[acts.length - 3], ARM);
-  assert.strictEqual(acts[acts.length - 4], 'high_hold_burst_wave_sell_heavy');
+  assert.strictEqual(acts.length, 20);
+  assert.strictEqual(acts[acts.length - 1], 'high_hold_rise_concentration_low');
+  assert.strictEqual(acts[acts.length - 2], ARM);
+  assert.strictEqual(acts[acts.length - 3], 'high_hold_burst_wave_sell_heavy');
+  assert.strictEqual(acts[acts.length - 4], 'high_hold_sybil_cluster_overhang');
   for (const t of PTR.POINT_TYPES) {
     if (t.id === ID) continue;
     assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM), t.id);
@@ -134,7 +134,7 @@ check('B5 同帧多臂命中链序：本臂为 HHR 显式激活臂末位（前�
 console.log('C. 版本 / 注册末位 / 页面镜像 / 触发层零改动');
 check('C1 版本 FP161 / PT303 / SPT8；常量导出 / 函数导出 / GATE_ARM_CODES / ACTIVATION_ONLY 末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT331');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT332');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(typeof FP.armHighHoldLaunchBigBuyThin, 'function');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -167,8 +167,8 @@ check('C2 前端镜像 experiment_signals.js + 模板 ?v=516 + 源码接线锁�
   assert.ok(fp.includes("high_hold_launch_big_buy_thin: 'participation',"));
   assert.ok(fp.includes('HIGH_HOLD_LAUNCH_BIG_BUY_THIN_MAX_BNB, armHighHoldLaunchBigBuyThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT331';/.test(rsrc));
-  assert.ok(rsrc.includes("'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hhr_weak_rebound_low'],"));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT332';/.test(rsrc));
+  assert.ok(rsrc.includes("'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],"));
 });
 check('C3 触发层零改动：HHR condition 不含 launchBigBuyBnb；policy 其余维度不变（skip/actFront pass/cheatCheck skip/buyPoint stuffingOnly）', () => {
   assert.ok(!ENTRY.condition.includes('launchBigBuyBnb'));

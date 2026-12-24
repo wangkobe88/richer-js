@@ -45,7 +45,7 @@ const activeOn = (arm) => R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCh
 console.log('A. 版本 / 常量 / 注册 / 门行');
 check('A1 版本 FP182 / PT331 / SPT8 不变；常量 15 / 20 / 7；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.QUIET_HOLD_MCAP_LOW_MAX_BNB, 15);
   assert.strictEqual(FP.QUIET_HOLD_TOP2_CONCENTRATED_MIN_PCT, 20);
@@ -150,7 +150,7 @@ check('A6 buildFactorGates 门行：前三行依序三臂；label/value/line/hit
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
-check('B1 qhlt policy 两臂（保持 skip/pass/skip/skip）；HHR policy 21 臂（原 20 臂顺序逐字不变 + 本臂末位）', () => {
+check('B1 qhlt policy 两臂（保持 skip/pass/skip/skip）；HHR policy 20 臂（hhr_weak_rebound_low 休眠，不激活）', () => {
   assert.deepStrictEqual(QHLT.policy, {
     factorCheckArms: 'skip',
     factorCheckArmActivate: [ARM_MCAP, ARM_TOP2],
@@ -162,14 +162,13 @@ check('B1 qhlt policy 两臂（保持 skip/pass/skip/skip）；HHR policy 21 臂
   assert.strictEqual(HHR.policy.actFront, 'pass');
   assert.strictEqual(HHR.policy.cheatCheck, 'skip');
   assert.strictEqual(HHR.policy.buyPoint, 'stuffingOnly');
-  assert.strictEqual(HHR.policy.factorCheckArmActivate.length, 21);
-  assert.deepStrictEqual(HHR.policy.factorCheckArmActivate.slice(0, 20), HHR_ORIG_20);
-  assert.strictEqual(HHR.policy.factorCheckArmActivate[20], ARM_REB);
+  assert.strictEqual(HHR.policy.factorCheckArmActivate.length, 20);
+  assert.deepStrictEqual(HHR.policy.factorCheckArmActivate, HHR_ORIG_20);
 });
 check('B2 每臂仅目标 policy 激活：qhlt 两臂仅在 quiet_hold_low_turnover；hhr 臂仅在 high_hold_retail', () => {
   assert.deepStrictEqual(activeOn(ARM_MCAP), [ID_QHLT]);
   assert.deepStrictEqual(activeOn(ARM_TOP2), [ID_QHLT]);
-  assert.deepStrictEqual(activeOn(ARM_REB), [ID_HHR]);
+  assert.deepStrictEqual(activeOn(ARM_REB), []);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID_QHLT) continue;
     const pol = t.policy || {};
@@ -213,15 +212,10 @@ check('B4 qhlt 放行：金狗因子（mcap 16.13~23.70 / top2 9.0~17.8）不拦
     assert.strictEqual(row(r, ARM_REB).activated, false, 'hhr 臂不在 qhlt policy');
   }
 });
-check('B5 HHR 命中拒：rebound=7 拒 reason=本臂；10.34（我是羊）放行；HHR 原 20 臂行为不变（high_hold_peak_dry 仍可命中）', () => {
+check('B5 hhr_weak_rebound_low 休眠：HHR rebound=7 不拦；high_hold_peak_dry 原 20 臂仍可命中', () => {
   let r = viaReg(HHR.policy, { reboundFromLow5sPct: 7 });
-  assert.strictEqual(r.pass, false);
-  assert.strictEqual(r.reason, ARM_REB);
-  assert.deepStrictEqual(triple(r, ARM_REB), [true, true, true]);
-  r = viaReg(HHR.policy, { reboundFromLow5sPct: 10.34 });
   assert.strictEqual(r.pass, true);
-  assert.strictEqual(row(r, ARM_REB).hit, false);
-  assert.strictEqual(row(r, ARM_REB).activated, true);
+  { const g = row(r, ARM_REB); assert.strictEqual(g.hit, true); assert.strictEqual(g.activated, false); assert.strictEqual(g.blocked, false); }
   r = viaReg(HHR.policy, { reboundFromLow5sPct: 10.34, postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 15 });
   assert.strictEqual(r.pass, false);
   assert.strictEqual(r.reason, 'high_hold_peak_dry');
@@ -243,7 +237,7 @@ check('B6 非目标类型不激活：其它 policy 下三臂极端值不拦（no
     }
   }
 });
-check('B7 pruneInactiveArms：qhlt 仅 2 行（activated=true）；命中/放行三元组正确；HHR 仅 21 行', () => {
+check('B7 pruneInactiveArms：qhlt 仅 2 行（activated=true）；命中/放行三元组正确；HHR 仅 20 行', () => {
   const o1 = { ...engineOpts(QHLT.policy), pruneInactiveArms: true };
   const h1 = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...o1, trendFactors: { marketCap: 15 } });
   assert.strictEqual(h1.gates.length, 2);
@@ -257,9 +251,9 @@ check('B7 pruneInactiveArms：qhlt 仅 2 行（activated=true）；命中/放行
   assert.deepStrictEqual(triple(k1, ARM_MCAP), [false, true, false]);
   const o2 = { ...engineOpts(HHR.policy), pruneInactiveArms: true };
   const h2 = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...o2, trendFactors: { reboundFromLow5sPct: 0 } });
-  assert.strictEqual(h2.gates.length, 21);
-  assert.strictEqual(h2.pass, false);
-  assert.strictEqual(h2.reason, ARM_REB);
+  assert.strictEqual(h2.gates.length, 20);
+  assert.strictEqual(h2.pass, true);
+  assert.strictEqual(h2.reason, null);
 });
 check('B8 onlyHits：三臂未激活时只展示（rawHits 含、pass=true、activated=false）', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { marketCap: 5, top2HolderCircPct: 50, reboundFromLow5sPct: 0 } });
@@ -323,9 +317,10 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出/路
   assert.ok(fp.includes('QUIET_HOLD_TOP2_CONCENTRATED_MIN_PCT, armQuietHoldTop2Concentrated,'));
   assert.ok(fp.includes('HHR_WEAK_REBOUND_LOW_MAX_PCT, armHhrWeakReboundLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT331';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT332';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated'],"));
-  assert.ok(rs.includes("'high_hold_rise_concentration_low', 'hhr_weak_rebound_low'],"));
+  assert.ok(rs.includes("'high_hold_rise_concentration_low'],"));
+  assert.ok(!rs.includes("'high_hold_rise_concentration_low', 'hhr_weak_rebound_low'],"));
 });
 check('C3 主包无新专属买腿 / 触发层零改动（三臂仅 policy 激活，非触发条件）', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'));

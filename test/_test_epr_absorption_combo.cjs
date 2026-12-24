@@ -64,7 +64,7 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 PT322 / FP178 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);

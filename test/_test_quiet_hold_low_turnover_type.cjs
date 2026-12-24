@@ -52,7 +52,7 @@ const ce = new ConditionEvaluator();
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 版本 PT330 / FP181 原生 / SPT8 不变；类型数 29；index 23：unfired_low_activity → quiet_hold_low_turnover → high_hold_retail；id 唯一', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
@@ -242,7 +242,7 @@ check('F1 收益页短名表收录 quiet_hold_low_turnover → 安静站住（�
 });
 check('F2 源码锁：版本行 PT330 + 注册条目条件/策略字面在场 + 顺序位于 unfired_low_activity 与 high_hold_retail 之间', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT331';/.test(src));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT332';/.test(src));
     assert.ok(src.includes(`id: '${ID}'`));
     assert.ok(src.includes(`condition: QUIET_HOLD_LOW_TURNOVER_CONDITION,`));
     assert.ok(src.includes("buyPoint: 'skip',"));

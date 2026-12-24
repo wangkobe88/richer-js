@@ -34,7 +34,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 1.56；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, 1.56);
   assert.strictEqual(typeof FP.armHhrPriceVsMean180Low, 'function');
@@ -83,8 +83,8 @@ check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
-check('B1 HHR policy 21 臂；本臂在列；仅 HHR 激活', () => {
-  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 21);
+check('B1 HHR policy 20 臂；本臂在列；仅 HHR 激活', () => {
+  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 20);
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[0], ARM);
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
@@ -116,12 +116,12 @@ check('B4 非目标类型不激活：organic/regular/HMCT/EPR policy 下 priceVs
     assert.ok(!r.arms.includes(ARM), id);
   }
 });
-check('B5 pruneInactiveArms：armed 仅 21 行；本臂首行 activated/blocked 真；缺键 hit=false 仍展示', () => {
+check('B5 pruneInactiveArms：armed 仅 20 行；本臂首行 activated/blocked 真；缺键 hit=false 仍展示', () => {
   const opts = { ...engineOpts(TYPE.policy), pruneInactiveArms: true };
   const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 1.56 } });
   assert.strictEqual(hit.pass, false);
   assert.strictEqual(hit.reason, ARM);
-  assert.strictEqual(hit.gates.length, 21);
+  assert.strictEqual(hit.gates.length, 20);
   assert.deepStrictEqual(triple(hit, ARM), [true, true, true]);
   const keep = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 1.57 } });
   assert.strictEqual(keep.pass, true);
@@ -152,7 +152,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hhr_price_vs_mean180_low: 'entry'"));
   assert.ok(fp.includes('HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, armHhrPriceVsMean180Low,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT331';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT332';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['hhr_price_vs_mean180_low', 'high_hold_peak_dry'"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hhr_price_vs_mean180_low'/g) || []).length, 1, '注册表代码仅 HHR policy 1 处');

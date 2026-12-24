@@ -56,7 +56,7 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 console.log('A. 版本 / 常量 / 注册 / 真值表');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量 25.2；臂函数导出；显式激活臂集与 GATE_ARM_CODES 末位', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
   const SPTR = require(path.join(ROOT, 'src/market-analysis/sell-point-type-router.js'));
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT, 25.2);
@@ -229,7 +229,7 @@ check('D3 源码接线：因子门臂函数/常量/evalArm/onlyHits/buildFactorG
   assert.ok(fp.includes("MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT, armMmRegLaunchBundleClusterDom,"));
   assert.ok(fp.includes("'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT331';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT332';"));
   assert.ok(rsrc.includes("'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'mm_reg_launch_bundle_cluster_dom'/g) || []).length, 1, '注册表代码仅 regular policy 1 处');

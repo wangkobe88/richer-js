@@ -30,7 +30,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP179 / PT327 / SPT8；常量 4；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.ORGANIC_MAX_BLOCK_BUY_WALLETS_MAX, 4);
   assert.strictEqual(typeof FP.armOrganicMaxBlockBuyWalletsLow, 'function');
@@ -133,7 +133,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("organic_max_block_buy_wallets_low: ['organic_max_block_buy_wallets_low']"));
   assert.ok(fp.includes("ORGANIC_MAX_BLOCK_BUY_WALLETS_MAX, armOrganicMaxBlockBuyWalletsLow,"));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT331';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT332';"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'organic_max_block_buy_wallets_low'/g) || []).length, 2, '注册表代码 organic + 逐字一致 absorption 2 处');
 });
