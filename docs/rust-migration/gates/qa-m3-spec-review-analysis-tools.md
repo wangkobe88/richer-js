@@ -366,3 +366,74 @@
 | B12 | 批量/分区红线：golden-dog `.in()` 200 vs §1.1≤100 矛盾；scan-unknown 全表无分页 max-rows=1000 风险；tmp-noconv gap 归因错（offset 分页）；golden-dog 200 批无上限查询 | spec L66-67、L275-276、L301、L754；对应源码 |
 
 > 修复 B1-B12 后建议做一次针对性复审（核对上述条款与新增 fixture/错误矩阵即可，无需重审全部已一致章节），并同步 `ledger.json`/`test-matrix.json`/`divergence.json` 与 Lead 对 OQ-1/3/4/10 的签字后放行。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `62d6d70c`）
+
+- 复验对象：`docs/rust-migration/specs/tools/analysis-tools.md`（954 行），实测 `shasum -a 256` = `b7b1ff8e7cfcde96339a9dd772813754f24d864660cb1fa36915e1d40f5fc3f3`（与协调消息一致）。
+- 同步核对：`git show --stat 62d6d70c` 仅改该 spec（+304/-208）；`git diff 093732b3..HEAD` 对本报告涉及的目标 JS/脚本/服务/SQL 文件仍为 0 字节——§0 的本地零 DB 探针、16 个既有单测（全 rc0）与 PACK/版本/键集实测继续有效。
+- 方法：对照 r1 的 B1–B12 与非阻断逐条读 r2 修订文本 + 源码/DDL/Rust 工作区复核；不执行 DB/网络/写库，不改 spec/代码，不 commit。
+
+### 7.1 B1–B12 闭合复验
+
+| QA 项 | r2 状态 | 复验证据 / 备注 |
+|---|---|---|
+| B1 列名 `name`→`experiment_name` | **闭合** | L229（`build-set:82,89`）与 L662（`exp-cleanup:223`）均改为 `id,experiment_name,...`；fixture `tools.build_set_db_queries`/`tools.exp_cleanup_pure` 锁列名（L837/L852） |
+| B2 `build-set` ladder 读已删 `legs` 列 | **闭合（设计）** | L237-240 如实记录 JS 源码 select `legs` 与 `create-strategy-library.sql:53-57` DROP 冲突；Rust 默认读 `definition.buyLegs` + fail-fast，退路显式报错并登记 divergence；fixture 用无 `legs` 列的 fake PostgREST（L240/L837）。仍需 182 只读确认现行 ladder 条目 `definition` 形状（见 §7.3） |
+| B3 cheat `--dry`/`--add --dry`/`--update-expect` | **部分闭合（残留 R1）** | §1.2 L97/L100/L103、§2.1.4 L154/L158/L160/L162/L166/L167/L169、§2.1.5 L180 已逐项改正（dry 成功不写存档、error 行 dry 存档、`--add --dry` JS 仍调 Jev/Rust exit3、`--update-expect` 仅 caseId 命中、`--add` 空值 exit2）；**但 L144 CLI 代码块仍保留旧文案**「`--dry` 只组装 state（不烧 Jev）；run 模式仍写 cd-run 存档；--add 不写 fixtures」，与 L160/L166 直接矛盾（见 R1） |
+| B4 golden-dog partialFail exit | **闭合** | L321 明确 async main 返回值被丢弃、JS 实际 exit0（默认严格复刻+divergence，修复需双侧+新 fixture）；§6.2 L868、OQ-5 L805 一致 |
+| B5 build-set-signals 错误处理 | **闭合** | L269 改为查询 error throw→catch `console.error` exit1（`build-set-signals.cjs:61,72,126`），并补 fwdOf NaN/无下界/truthy 边界（L270）；§6.2 L867 一致 |
+| B6 token-classifier 阈值/13 键/窗边界 | **闭合** | L358-360 补 `_priceUsable` 严格边界与闪崩窗左闭 `[tj-W,tj]`（含探针与同毫秒多点 fixture）；L366-375 逐项区分 config 可覆盖阈值与 9000/6000 硬编码、`pumpDumpPeakSeconds`；L379 列全 13 键（顺序与实测一致）；L386/L828 fixture 必含恰线/硬编码/闭窗/13 键 |
+| B7 Rust 归属/环/模块路径 | **闭合** | §2.4 L335/L343、§2.10.1 L561、§2.10.2 L572、§2.10.3 L590、§2.10.4 L614（撤销 clone 环判断，纯配置变换归 richer-strategy）、§2.10.6 L632、§3.1 L721-734、§3.2 L738-767、§7 L898-903 均改为复用已落盘 `richer-strategy::{condition_evaluator,strategy::{validate,module_registry,point_type,sell_point_type,constants,normalize,engine,pack}}`；§3.2 已改为 `richer_core::fa_shared_constants`/`fa_pure_monitors`、`richer_fa::swings`/`lifecycle::get_factor_keys`、`richer_strategy` 等真实符号；依赖方向 `strategy→core`、`analysis→{core,strategy}` 无环 |
+| B8 OQ-1/3/4 闭合 | **基本闭合（残留 R3/R4）** | §1.2 L85-110 完整 Jev 守卫（`UNSUPPORTED_LIVE_LLM` exit3、逐工具矩阵、无 sidecar、零网络/零写）；§2.10.1 L556-560 OQ-4 外置版本化 JSON 快照 + DB 最新 version/expectedVersion；§2.9 L521-529、§3.1 L727/L732、§3.2 L758/L767 OQ-3 共享 crate 归属；OQ 表 L801-810 OQ-1/3/4/10 CLOSED。**残留**：L805/L904/L924 宣称 Lead 已批准 B2/B12 例外修订，但本轮协调回执只确认 OQ-2；OQ-2 本身仍标 OPEN（见 R3/R4） |
+| B9 排除清单/现役 tmp 例外 | **闭合** | L43-44 T14/T15、L48-53 计数拆清：1078 = 1073 JS 家族（顶层 669 + cheat 242 + buy 158 + 其它 4）+ 1 `.py` + 4 非脚本（3 data json + 1 txt），实测一致；6 个现役 `tmp-signals-*`/`tmp-famous-group-tooltip-realdom.cjs` → M6（T14）、`backfill-token-creates.cjs` → M4（T15，`--from-block/--to-block/--platforms/--dry` 已核对脚本 L27-30）；§7 L896/L904 同步台账/漂移登记 |
+| B10 退出码/文案/退避/批量 | **闭合（个别措辞可再校）** | L231 build-set limitExp 仅满页 quirk；L403 build-token 直接 `process.exit(1)` vs `main().catch FATAL` 分流；L418 退避 1/2/4/8/16s（6 请求 5 sleep）；L421 GlobalTickCache 两 MISS 分支 columnsTag=null quirk；L429/L434/L441/L448 build-wallet 顶层参数 throw/`--days` 无值/NaN/readline/390 行；L464-465 gmgn 末次 flush exit1 与 `num(null)=0/undefined=null`；L670 tar 恰 5 文件；L679-683 旧四步 exit 4/3/9 与 batch 300；§6.2 L870-888 同步。小残留：L666 `withRetry`「最多 5 次」实为 `attempt=0..5`（初始+5 重试=6 次请求），建议改精确（非阻断） |
+| B11 CaseCollection 幂等/对账/上限/租约 | **部分闭合（残留 R2）** | §2.9 L512/L519/L521-529 补全：事件步 `evRows.length !== evCount` 对账失配文案；普通 insert + 无 `UNIQUE(collection_id,source_event_id)`；`LIST_TOKENS_LIMIT=10000` list throw / syncStatus 静默截断；租约让位 warn+return → CLI 打印 OK/exit0；§5 L814、§6.1 L856 同步。**但 L524 末尾新增「（读方按源 id 去重）」与源码不符**（见 R2） |
+| B12 批量/分页红线与 gap 归因 | **契约闭合（批准依据待 R3）** | §1.1 L72-73 记录 JS scan-unknown 无分页、golden-dog 200 批无分页与 `.in`≤100 例外；§2.3.2 L304-305/L322 定型 Rust 默认 ≤100+分页并登记 divergence；§2.4 L331 scan-unknown Rust 默认 id 排序分页；§2.8 L495/L500 更正 keyset/offset 归因（tmp-noconv offset 无缺 id 死循环，tmp-round-pnl keyset 缺 id 单列）；§6.1 L840/L841/L854 补 >100 候选与单批 >1000 行 fixture。需 Lead 对「默认改 ≤100+分页」的例外修订显式签字（R3） |
+
+### 7.2 非阻断项闭合复验
+
+已闭合：classInfo 13 键与新探针一致（L379）；`findFlashCrashPeriod` 左闭窗（L360）；`parse.js` 行号改为 136 行/L91-134（L713/L705）；`_test_wallet_profile_builder.cjs` 390 行（L448）；`replay.mjs` 奇数参数/`--archive` 路径解析（L180）；`build-wallet` `--days` 无值/NaN/resume readline/columnsTag（L429/L433/L434/L421）；gmgn `px.length>1`/查询 error quirk/末次 flush（L475/L464）；build-set-signals fwdOf/truthy（L270）；clone 10 函数 + 2 常量（L593）；exp-cleanup tar 5 文件与旧四步（L670/L679-683）；tmp-round-pnl 退出确定结论（L494）；tmp-noconv offset 说明（L500）；scan-copy dry-run 先 exit0/仅 commit 查 anchor（L692）；sybil maxCo/pairs 口径（L703）；backtest-token-case `pnl()` 只看 success 列差异（L649）；§1.1 `fetchAllExperiments` 名称/§2.14 引用（L72/L78）已修正。
+
+残留非阻断项（建议随 R1–R4 一并修）：
+1. L394 `readResumeFile` 仍称「其余行须 `/^\d+$/`（否则 throw 格式非法）」；源码 `build-token-profiles.cjs:106` 对后续 `#` 注释行直接 `continue` 忽略，只有非 `#` 非数字行才用 `/^\d+$/` 判非法；建议写清。
+2. L666 `withRetry(label,fn,retries=5)`「最多 5 次」与源码 `for (attempt=0; attempt<=retries; attempt++)` 的 6 次尝试/5 次重试不一致；建议改「初始 + 5 重试 = 最多 6 次请求」。
+3. L403 行号引用只写 `argv 循环 :172`，实际参数校验还有 `:174`（缺 exp|days）、`:175`（days 非法）、`:184`（实验不存在）；建议补全（不影响行为）。
+4. L681「无实验 id 的引擎进程」措辞易读成别义，应为「无候选实验 id 的引擎进程」。
+5. L322/L331 B2/B12 的 Rust 默认修改涉及 query 批次/分页，若 Lead 签字确认，建议在 `divergence.json` 同步登记具体条目 id（当前 §7 L904 只写文字）。
+
+### 7.3 剩余阻断（R1–R4）
+
+#### R1（B3 残留）L144 CLI 选项说明与修订后的正文矛盾
+
+- **位置**：spec §2.1.4 L144：
+  `--dry 只组装 state（不烧 Jev）；run 模式仍写 cd-run 存档；--add 不写 fixtures；--experiment 仍写 baseline 存档`
+- **冲突事实**：同节 L160 已写「run 模式成功 `--dry` 的 `continue` 不 push → results=[] → **不写存档**；只有 dry 下某案异常 catch 写入 error 行才写 `dry:true` 存档」；L166 已写「`--add --dry` **仍烧 Jev**（仅跳过写回），Rust `--add` 任何 `--dry` 均 `UNSUPPORTED_LIVE_LLM` exit3」。源码 `run.mjs:510-514,534-536,250-253,261-262` 证实正文正确、L144 错误。
+- **要求**：把 L144 改为与 L160/L166/L97/L100 一致（例如「run 成功 dry 不写 cd-run 存档；`--add --dry` JS 仍调 Jev，Rust 一律 exit3；`--experiment --dry` 仍写 baseline 存档」）。否则实现者按 CLI 块实现会复现 r1 B3 的错误。
+
+#### R2（B11 残留）L524「（读方按源 id 去重）」无源码依据
+
+- **位置**：spec §2.9 L524 末尾。
+- **事实**：`case_events` 无 `UNIQUE(collection_id,source_event_id)`（`scripts/sql/create-case-collections.sql:116-131`），写入为普通 `.insert(evInsert)`（`CaseCollectionService.js:710`）；读侧 `BacktestEngine._loadGraduationEvents`（`BacktestEngine.js:2601-2646`）对 `case_events` 只 `select('token_address, payload, block_time')`，未选 `source_event_id`、**无任何按源 id 去重逻辑**，重复行会逐条 push 进 `_graduationEvents`（同 `tsMs` 稳定排序保留全部重复）。因此 L524 的括号断言错误，且削弱 B11「崩溃窗口可能重复事件」的风险描述（实际重复行进入回放事件流/计数）。
+- **要求**：删除「（读方按源 id 去重）」；改为「读方不去重（`BacktestEngine` 按 token/kind 拉全行逐条 push）；重复事件行的回放影响须 fixture 记录/如 Lead 批准修复先加 DDL 唯一约束与 upsert，JS+Rust 双端同步」。
+
+#### R3（B8/B12 治理）B2/B12 例外修订的「Lead 已批准」缺本轮可核对依据
+
+- **位置**：spec L805（OQ-5「**Lead 已批准的例外修订**：B2…B12…」）、L904（divergence 登记「批准修订」）、L924（B12 闭合索引）。
+- **事实**：本轮协调消息只确认「OQ-2 默认 `richer-cli::gmgn_client` 可接受」；未提供 Lead 对 B2（ladder 改读 v2 `definition` 而非 JS `legs` 查询）与 B12（golden-dog 批 200→≤100+分页、scan-unknown 全表改分页）的签字。而 Lead 的既定原则为「JS 怪癖默认逐位复刻（与 M2 divergence 一致）」，B12 的批次/分页修改会改变查询形状与部分结果集（>100 候选、单批 >1000 行、>1000 行表），属于行为 divergence，不能由 spec 自报批准。
+- **要求**：由 Lead 明确书面确认 B2/B12 例外（并在 `divergence.json` 登记 id/理由/审批人），或将 Rust 默认改回严格复刻 JS 查询形状并仅记录截断/URL 风险（B12 原 QA 的备选）；未签字前不得派 rust-dev 按「已批准」实现。
+
+#### R4（OQ-2 同步项）OQ-2 仍标 OPEN/保留「若 Lead 不愿」备选
+
+- **位置**：spec L467（§2.7.1 迁移归属末尾「若 Lead 不愿在 Rust 复刻 HTTP 客户端，可保留 JS 回填直到 M7」）、L802（OQ-2 状态 OPEN（非阻断））、L783（切片「OQ-2 待 Lead 确认」）。
+- **事实**：协调消息已确认「Lead 已确认 OQ-2 默认 `richer-cli::gmgn_client` 可接受」，默认即最小 Normal Auth `GET /v1/user/wallet_stats` 归 `richer-cli::gmgn_client`；备选「不愿则保留 JS」不应再作为并行默认。
+- **要求**：把 OQ-2 标 CLOSED（与 OQ-1/3/4 同格），删除/降级 L467/L783 的未确认措辞；仅保留「如后续变更需 Lead 另裁」。此项为文档同步，不阻塞默认实现（`richer-cli::gmgn_client` 已获接受）。
+
+### 7.4 最终结论
+
+**FAIL（残余 NEEDS-FIX：B1–B12 主体已闭合，但 R1–R3 为剩余阻断、R4 为同步项）。**
+
+- B1、B2（设计）、B4–B10、B12（契约文本）及大部分非阻断项已按 r1 预审修订，源码/DDL/Rust 工作区核对通过；r2 对 12 项 substantive 问题（列名、legs schema、dry/Jev 语义、exit0、signals throw、分类器阈值/13 键/闭窗、Rust 归属与无环、OQ-1/3/4 裁定、排除清单、旧四步/退避/退出码 quirk、Case 同步幂等/上限/租约、批量分页归因）均给出可执行且证据充分的修正。
+- 仍有两处具体文档错误 **R1**（L144 与正文相反）、**R2**（L524 虚构读方按源 id 去重）和一处治理阻断 **R3**（B2/B12 例外缺 Lead 签字），以及 **R4**（OQ-2 状态未按已确认默认同步）需轻量修正。
+- 修正 R1–R4（均文档/裁定级，无需重审公式或重跑零 DB 测试）并核对 `git diff` 后，即可改判 **PASS** 并放行 M3-T0 之后的工具实现与 fixture 录制。若 Lead 已在其他渠道签字确认 B2/B12，仅需把签字记录/日期补入 L805/L904/L924 与 `divergence.json`。
