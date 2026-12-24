@@ -55,6 +55,7 @@ struct SimpleFa {
     prefilter_calls: Vec<Option<Vec<AgeRange>>>,
     marks: Vec<String>,
     premise: Option<richer_fa::types::EntryPremise>,
+    burst_view: Option<richer_core::fa_pure_monitors::BurstCooldownView>,
 }
 impl SimpleFa {
     fn new() -> Self {
@@ -71,6 +72,7 @@ impl SimpleFa {
             prefilter_calls: Vec::new(),
             marks: Vec::new(),
             premise: None,
+            burst_view: None,
         }
     }
 }
@@ -211,6 +213,17 @@ impl LoopFa for SimpleFa {
     fn revert_entry_anchors(&mut self, token: &str) -> bool {
         self.marks.push(format!("premise_revert:{}", token));
         true
+    }
+    fn burst_cooldown_view(
+        &self,
+        _token: &str,
+        _cfg: Option<&richer_core::fa_shared_constants::BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        self.burst_view.clone()
+    }
+    fn clear_burst_cooldown(&mut self, token: &str) {
+        self.marks.push(format!("burst_clear:{}", token));
+        self.burst_view = None;
     }
 }
 
@@ -804,4 +817,75 @@ fn t6_time_stop_rounding_and_exit_kind_other() {
         .find(|r| r["action"] == "sell")
         .unwrap();
     assert_eq!(sell_sig["reason"], "止损-持有超时仍亏损(2min)");
+}
+
+
+#[test]
+fn t6_b11_burst_cooldown_reason_desc_and_metadata() {
+    let mut init = base_init(buy_pure());
+    let cfg_bc = richer_core::fa_shared_constants::BURST_COOLDOWN_DEFAULTS;
+    init.burst_cooldown = true;
+    init.burst_cooldown_config = Some(cfg_bc);
+    let base = 1_700_000_000_000.0;
+    let mut fa = SimpleFa::new();
+    fa.burst_view = Some(richer_core::fa_pure_monitors::BurstCooldownView {
+        t0_ms: base,
+        crew_size: 3,
+        crew_bnb: 1.0,
+        w1_bnb: 0.0,
+        w2_bnb: 0.0,
+        w2_so_far_bnb: 0.0,
+        last_abs1_ms: None,
+        last_abs2_ms: None,
+    });
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let logger = Arc::new(RecordingLogger::new());
+    let sink = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        logger.clone(),
+        Arc::new(NoopSleeper),
+        true,
+    );
+    let store = sink.store.clone();
+    let rt = BacktestRuntime::new(init, clock.clone(), ids.clone()).unwrap();
+    let mut eng = ReplayEngine::new(
+        ReplayConfig {
+            experiment_id: "exp-t5".into(),
+            burst_cooldown_enabled: true,
+            write_buffer_enabled: true,
+            ..config()
+        },
+        clock,
+        logger,
+        vec![
+            tick("0xt", base),
+            tick("0xt", base + 500.0),
+            tick("0xt", base + 16_000.0),
+        ],
+        meta_map(),
+        Vec::new(),
+        Box::new(fa),
+        Box::new(NoopHooks),
+        Box::new(sink),
+    )
+    .unwrap();
+    eng.set_runtime(Box::new(rt));
+    let outcome = eng.run();
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let sell_sig = g
+        .rows_for("strategy_signals")
+        .into_iter()
+        .find(|r| r["action"] == "sell")
+        .unwrap();
+    assert_eq!(sell_sig["reason"], "burst承接冷盘(15s承接0<0.1B)");
+    let bc = &sell_sig["metadata"]["burstCooldownInfo"];
+    assert_eq!(bc["batch"], "w1");
+    assert_eq!(bc["w1Bnb"].as_f64(), Some(0.0));
+    assert_eq!(bc["w2Bnb"].as_f64(), Some(0.0));
+    assert_eq!(bc["crewSize"].as_f64(), Some(3.0));
+    assert_eq!(bc["elapsedSec"].as_f64(), Some(16.0));
+    assert_eq!(bc["reason"], "burst 承接冷盘·批1(15s 承接不足)");
 }

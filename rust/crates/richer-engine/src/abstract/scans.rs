@@ -120,6 +120,34 @@ fn value_num(v: Option<&Value>) -> Option<f64> {
     }
 }
 
+/// Shared burst cooldown batch description (`burst承接冷盘(<desc>)`), used by
+/// both the shared AbstractEngine scan and the M2 backtest runtime.
+pub fn burst_cooldown_desc(
+    batch: &str,
+    cfg: &richer_core::fa_shared_constants::BurstCooldownConfig,
+    info: &richer_core::fa_pure_monitors::BurstCdInfo,
+) -> String {
+    use richer_core::js as jsnum;
+    match batch {
+        "w1" => format!(
+            "{}s承接{}<{}B",
+            jsnum::js_number_to_string(cfg.check1_sec),
+            jsnum::js_number_to_string(info.w1_bnb),
+            jsnum::js_number_to_string(cfg.check1_min_absorb_bnb)
+        ),
+        "w2-fast" => format!(
+            "段内承接枯竭{}s",
+            jsnum::js_number_to_string(cfg.check2_confirm_sec)
+        ),
+        _ => format!(
+            "{}s承接{}<{}B",
+            jsnum::js_number_to_string(cfg.check2_sec),
+            jsnum::js_number_to_string(info.w2_bnb),
+            jsnum::js_number_to_string(cfg.check2_min_absorb_bnb)
+        ),
+    }
+}
+
 impl AbstractEngine {
     fn scan_skip(
         &self,
@@ -258,24 +286,7 @@ impl AbstractEngine {
                         Some(f) => f,
                         None => continue,
                     };
-                    let desc = match batch.as_str() {
-                        "w1" => format!(
-                            "{}s承接{}<{}B",
-                            js_number_to_string(cfg.check1_sec),
-                            js_number_to_string(info.w1_bnb),
-                            js_number_to_string(cfg.check1_min_absorb_bnb)
-                        ),
-                        "w2-fast" => format!(
-                            "段内承接枯竭{}s",
-                            js_number_to_string(cfg.check2_confirm_sec)
-                        ),
-                        _ => format!(
-                            "{}s承接{}<{}B",
-                            js_number_to_string(cfg.check2_sec),
-                            js_number_to_string(info.w2_bnb),
-                            js_number_to_string(cfg.check2_min_absorb_bnb)
-                        ),
-                    };
+                    let desc = burst_cooldown_desc(&batch, &cfg, &info);
                     let mut burst_info = Map::new();
                     burst_info.insert("batch".into(), Value::String(info.batch.clone()));
                     burst_info.insert("w1Bnb".into(), serde_json::json!(info.w1_bnb));
