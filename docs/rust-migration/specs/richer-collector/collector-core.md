@@ -1,0 +1,1105 @@
+# richer-collector · 采集内核（fourmeme/flap ankr WSS + SenderResolver + WssEventWriter + TokenCreate 回填）语义规格（M4）
+
+> 状态：spec r1（M4 首版，供 QA 预审）
+> 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`）
+> JS 源（行数按基线）：
+> - `src/collectors/fourmeme-ankr-ws-collector.js`（1707 行，下称 **FM**）
+> - `src/collectors/flap-ankr-ws-collector.js`（1862 行，下称 **FL**）
+> - `src/collectors/sender-resolver.js`（815 行，下称 **SR**）
+> - `src/collectors/router-events.js`（180 行，下称 **RE**）
+> - `src/collectors/wss-event-writer.js`（176 行，下称 **WR**）
+> - `src/collectors/token-create-backfill.js`（288 行，下称 **BF**）
+> - 引擎接线：`src/trading-engine/implementations/FourMemeWssTradingEngine.js`（下称 **ENG**，`_createCollectors` 1268-1372 / `stop` 1914-2030 采集段 1935-1965 / `_runMainLoop` 1670-1674 / `_checkWssDownGuard` 6314-6352）
+> - 下游接口：`src/services/FourMemeFactorAggregator.js`（下称 **FA**）、`src/core/token-pool.js`、`src/trading-engine/core/latency-trace.js`
+> 目标归属：`richer-collector`（`richer-supabase` 承接 PostgREST upsert/insert/select 传输原语）
+> 不在本 spec 范围（归属另档，见 §12）：`gang-ankr-ws-collector.js`（**门 0 裁定不迁**，常量留 JS 仓）、`external-market-watcher.js` + `external-market/*`（external-market spec）、FA/回测/门层内部算法（M1/M2/M3 spec；本文只锁采集侧喂入契约与反证点）、交易器（`_test_flap_quote_conversion` 等实属 trader）。
+
+本文件是**可执行语义规格**：全部行为按 JS 源码逐行核对 + 基线 Node v23.4.0 探针实测；Rust 必须与 JS 逐位对拍（字符串/布尔/null/对象结构/列表顺序逐位；浮点 abs/rel ≤1e-9）。**不自行改策略语义**；歧义/基线红集中列 §14。
+
+---
+
+## 0. 范围与映射
+
+### 0.1 导出清单
+
+| 文件 | `module.exports` | 语义摘要 |
+|---|---|---|
+| FM | `FourMemeAnkrWsCollector`、`TOPIC0_MAP` | four.meme TokenManager2（+可选 V1）WSS 采集：TokenCreate/TokenPurchase/TokenSale/LiquidityAdded/TradeStop |
+| FL | `FlapAnkrWsCollector`、`TOPIC0_MAP`、`FLAP_TOTAL_SUPPLY` | flap Portal WSS 采集：TokenCreated/TokenBought/TokenSold/LaunchedToDEX/TokenQuoteSet；`FLAP_TOTAL_SUPPLY = 1e9` |
+| SR | `SenderResolver`、`resolveAnkrHttpUrlFromEnv`、`DEFAULT_RPC_URLS`、`KIND_EOA`（`'eoa'`） | `sender_address` 解析链 + 路由映射 + per-token 水位等待 |
+| RE | `GMGN_ROUTER_ADDRESS`、`ROUTER_SWAP_TOPIC0`、`ROUTER_FEE_TOPIC0`、`ROUTER_EVENT_SOURCE_ADDRS`、`ROUTER_EVENT_TOPIC0_WHITELIST`、`ROUTER_EVENT_SPECS`、`ROUTER_EVENT_SUBSCRIPTION`、`extractRouterEventUsers` | 6 个聚合路由源 / 7 个 topic0 的双键解码 + 订阅参数 |
+| WR | `WssEventWriter` | `wss_events` 写入 + per-row 重试队列 + 水位告警 + 停机冲刷 |
+| BF | `TOKEN_CREATE_BACKFILL_DEFAULTS`、`normalizeTokenCreateBackfillConfig`、`planTokenCreateBackfillRange`、`resolveAnkrHttpFromEnv`、`loadTokenCreateWatermark`、`backfillMissedTokenCreates` | 停机空窗 TokenCreate 启动回填（纯逻辑 + 主流程） |
+
+### 0.2 矩阵 / 测试映射
+
+- `pointtype-arm-matrix.json`：**无 collector 条目**（本模块不定义 pointType / sellPointType / gateArm / factorKey）。但采集产出的 tick 行、行环、FA 喂食顺序是全部 29 个 pointType / 119 门臂 / 490 因子键的原料，对拍须通过「录制事件流 → 采集 → FA 因子全键」端到端验证（§13.6）。
+- `test-matrix.json` 中 `suggestedCrate='richer-collector'` 的 14 项及归属建议：
+  - **本 spec 覆盖（6）**：`test/_test_embedded_collector_architecture.cjs`、`_test_sender_resolver.cjs`、`_test_wss_event_writer_retry.cjs`、`_test_token_create_backfill.cjs`、`_test_fourmeme_quote_conversion.cjs`、`_test_watcher_quote_conversion.cjs`。
+  - 另属本 crate 但矩阵分错 crate（4）：`_test_tick_buffer_watermark.cjs`（现 `richer-analysis`）、`_test_wait_token_idle_event.cjs`（现 `richer-analysis`）、`_test_flap_session_created_backfill_bypass.cjs`（现 richer-collector，已在本表）、`_test_backtest_quote_token_passthrough.cjs`（现 `richer-backtest`，属回测穿透测试，作为契约锁引用）。
+  - 矩阵分到 `richer-collector` 但实属他域（8）：`_test_flap_quote_conversion.cjs`、`_test_flap_minout_signal_anchor.cjs`、`_test_flap_tax_guard.cjs`、`_test_fourmeme_actual_received.cjs`（交易器 → `richer-engine`）；`_test_fourmeme_fa_factors.cjs`（FA → `richer-fa`）；`_test_external_market_watcher.cjs`、`_test_external_trailing_exit.cjs`（external-market spec）。
+  - `ledger.json` 模块：`collector.wss`（`richer-collector`，M4，pending）与 `collector.external-market`（另档）。
+
+---
+
+## 1. 配置、环境与生命周期
+
+### 1.1 配置缺省值（`config/default.json` + 代码回退）
+
+`config/default.json` 的 `fourmemeWs` / `flapWs` 段由 `ENG._createCollectors` 逐平台浅合并实验级覆盖（§1.3）。**缺省值表**（配置值 vs 代码回退）：
+
+| 键 | 配置段 | default.json | 代码回退（FM:138-152,219-225 / FL:154-167,224-233） |
+|---|---|---|---|
+| `endpointFrom` | both | `'env'` | 非 `'env'` 时读 `config.endpoint` |
+| `contracts.tokenManagerV2` | fourmeme | `0x5c952063c7fc8610FFDB798152D69F0B9550762b` | `''`（空串→下游 ethers Contract 报错） |
+| `contracts.tokenManagerV1` | fourmeme | `0xEC4549caDcE5DA21Df6E6422d448034B5233bFbC` | `''` |
+| `subscribeV1` | fourmeme | `false` | `config.subscribeV1 === true` |
+| `contracts.portal` | flap | `0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0` | `''` |
+| `pingIntervalMs` | both | `10000` | `\|\| 10000` |
+| `reconnect.minDelayMs` | both | `2000` | `\|\| 2000` |
+| `reconnect.maxDelayMs` | both | `60000` | `\|\| 60000` |
+| `tickBuffer.flushIntervalMs` | both | **500** | `\|\| 2000`（⚠ 配置 500 生效；缺省对象才 2000） |
+| `tickBuffer.flushThreshold` | both | `100` | `\|\| 100`（`>=` 触发立即 flush） |
+| `tickBuffer.batchSize` | both | `500` | `\|\| 500` |
+| `tickBuffer.alertThresholdRows` | both | `100000` | `?? 100000` |
+| `tickBuffer.alertReAlertMs` | both | `600000` | `?? 600000` |
+| `minTickBnb` | both | `0.001` | `?? 0.001` |
+| `bnbUsd.refreshMs` | both | `60000` | `\|\| 60000` |
+| `quoteRate.ttlMs` | both | `30000` | `?? 30000` |
+| `quoteRate.staleMaxMs` | both | `300000` | `?? 300000` |
+| `quoteRate.negTtlMs` | both | `60000` | `?? 60000` |
+| `quoteRate.v2MinWbnbReserve` | both | `0.01` | `?? 0.01` |
+| `quoteRate.retryDelayMs` | fourmeme | `1000` | `?? 1000` |
+| `quoteRate.retryMaxAttempts` | fourmeme | `3` | `?? 3` |
+| `quoteRate.backfillRpcUrl` | flap | `'ankrFromEnv'` | `?? null`（null=回退主 rpcUrl） |
+| `quoteRate.fullBackfillMinutes` | flap | `43200`（30 天） | `?? 43200` |
+| `quoteRate.pendingBackfillMax` | flap | 未配置 | `?? 50000` |
+| `tokenCreateBackfill` | both | 未配置 → **缺省开** | `normalizeTokenCreateBackfillConfig(undefined)` → `{enabled:true,maxBlocks:20000,overlapBlocks:50,chunkBlocks:5000,rpcUrl:null}` |
+| `dryRun` | both | 未配置 | `=== true` 才开 |
+| `wssGuard`（引擎读） | both | `wssDownGuardMs:900000`、`downGuardSelfHealMs:300000` | `ENG` 247-249 `?? 15min / ?? 5min` |
+
+`senderResolve`（**ENG 只读 `baseConfig.senderResolve`，不合并实验级**，ENG 1285-1292）：
+
+| 键 | default.json | SR 代码回退（SR:100-128） |
+|---|---|---|
+| `enabled` | `true` | 必须 `=== true` 才构造 resolver |
+| `rpcMode` | `'urls'` | `\|\| 'urls'`；`'ankrFromEnv'` 推导失败 **throw**（fail-loud，SR:770-774） |
+| `rpcUrls` | 5 个 dataseed 域名 | 空/非数组 → `DEFAULT_RPC_URLS`（同 5 域名，SR:71-77） |
+| `concurrency` | `8` | `?? 4` |
+| `backlogLimit` | `20000` | `?? 20000` |
+| `retryLimit` | `2` | `?? 2` |
+| `retryDelayMs` | `3000` | `?? 3000` |
+| `kindCacheLimit` | `200000` | `?? 200000` |
+| `txFromCacheLimit` | `50000` | `?? 50000` |
+| `logEvery` | `10000` | `?? 10000` |
+| `callTimeoutMs` | `0` | `?? 0`（0=关，不包超时） |
+| `blockCacheLimit` | `16` | `?? 16` |
+| `routerEventMapLimit` | `50000` | `?? 50000` |
+| `routerEventMap` | 未配置 | getter `!== false` → 默认 true |
+| `seqCacheLimit` | 未配置 | `?? 100000` |
+| `shapeBreakerThreshold` | 未配置 | `?? 10` |
+| `shapeBreakerPauseMs` | 未配置 | `?? 600000`（10min） |
+| `wssInflightLimit` | 未配置 | `?? 32` |
+| `wssRequestTimeoutMs` | 未配置 | `?? 8000` |
+| `wssErrorBreakerThreshold` | 未配置 | `?? 5` |
+| `wssCooldownMs` | 未配置 | `?? 600000`（10min） |
+
+### 1.2 环境变量与端点推导
+
+- WSS 端点：`config.endpointFrom === 'env'` → `process.env.ANKR_WS_URL || (process.env.ANKR_API_KEY ? 'wss://rpc.ankr.com/bsc/ws/'+ANKR_API_KEY : null)`；否则 `config.endpoint || null`（FM:134-136 / FL:150-152）。`start()` 时端点仍空 → `throw`（FM:292-294 / FL:322-324）。
+- ANKR HTTP（归档/回填/helper）：三处各自独立实现、语义逐字相同：`resolveAnkrHttpUrlFromEnv`（SR:83-89）、`resolveAnkrHttpFromEnv`（BF:76-82）、`FM._resolveAnkrHttpUrl`（FM:1352-1360）；`FL._resolveBackfillRpcUrl`（FL:1134-1145）。
+  - 规则：取 `ANKR_WS_URL.split('/').pop()`；长度 `>= 20` 才认作 key；否则取 `ANKR_API_KEY`（长度 `>= 20`）；有 key → `https://rpc.ankr.com/bsc/<key>`，否则 `null`。无 key 的 `wss://rpc.ankr.com/bsc/ws` 尾段 `'ws'` 不合格。
+- 链上 RPC（非 ANKR）：
+  - SR：`rpcMode='urls'` → `rpcUrls` 池（5 dataseed）；`'ankrFromEnv'` → ANKR HTTP；`_makeProvider(url)` = `new ethers.JsonRpcProvider(url, 56, { batchMaxCount: 1, staticNetwork: true })`（SR:803-805）。
+  - FM/FL `_fetchBnbUsd` 与 `_ensurePcsContracts`：`BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl` = `https://bsc-dataseed1.binance.org/`（`src/utils/BlockchainConfig.js:100-112`）。FM `_ensurePcsContracts` 用 `{batchMaxCount:1}`（FM:1335），helper 用 ANKR HTTP `{batchMaxCount:1}`（FM:1342-1343）；FL `_ensurePcsContracts` 直接 `new JsonRpcProvider(rpcUrl)`（FL:1021，无 batchMaxCount）。
+  - 回填 provider：FM/FL `_makeTokenCreateBackfillProvider(rpcUrl)` = `new ethers.JsonRpcProvider(rpcUrl, 56, { batchMaxCount: 1 })`（FM:839-841 / FL:1324-1326）；FL QuoteSet 回放 provider 同款（FL:1176-1178）。
+- Supabase：**一律 `dbManager.getClient()`（service key 优先：`SUPABASE_SERVICE_KEY || SUPABASE_ANON_KEY`，`src/services/dbManager.js:62-88`；anon 对 `wss_*` 被 RLS 静默过滤 = 红线）**。懒获取：FM/FL 在 `_flushTickBuffer` / 回填 / `_loadQuoteMapFromDb` 首次需要时 `require('../services/dbManager')`；WR 在 `start()` 取。
+
+### 1.3 实验级配置覆盖
+
+- ENG `_createCollectors`（1298-1330）：对每个 `_wsPlatforms()` 平台取 `sectionCfg = {...baseConfig[section], ...experiment.config[section]}`，构造 `new Ctor({ [section]: sectionCfg }, logger, tokenPool, factorAggregator, callbacks, senderResolver)`。
+  - `_wsPlatforms()` = `resolvePlatforms(experiment.config.platform)`（`'both'` → `['fourmeme','flap']`（刻意不含 gang）；`'flap'` 子类 → `['flap']`；缺省 → `['fourmeme']`）。
+  - 浅合并仅顶层：实验级 `fourmemeWs.minTickBnb` 覆盖生效（架构单测 A4：`_minTickBnb === 0.777`）；对象键（`tickBuffer`、`quoteRate`）整对象替换，不深合并。
+  - 引擎级参数（debounce 等）读 `_wsConfigSectionName()` 单段（both 恒 `fourmemeWs`）；collector 两平台各读各自段。
+
+### 1.4 构造 / 启动 / 停止顺序（★红线）
+
+- **构造零副作用**：FM/FL/SR 构造仅建字段/Map/统计与配置归一化（`normalizeTokenCreateBackfillConfig` 可在此 throw）；不建 WS、不建 timer、不取 supabase、不建 provider（全懒）。
+- ENG 构造期 `_createCollectors`（1268-1372）：
+  1. `baseConfig.senderResolve.enabled === true` → `this._senderResolver = new SenderResolver(senderCfg, this.logger)`；否则 `this._senderResolver = null`（collector 收 null → 无 resolver 直推路径）。
+  2. `this._eventWriter = new WssEventWriter(this.logger); this._eventWriter.start();`（先于 collector 起 30s 重试定时器）。
+  3. `this._txSeenSignal = (this._isLive && this._liveTxReceiptViaWss) ? new TxSeenSignal() : null`（`liveTxReceiptViaWss` 缺省 true）。
+  4. 逐平台 `new Ctor(...)`，callbacks：
+     - `onTokenCreate(info)` → `eventWriter.enqueue('token_create', platform, info)` + `_handleNewToken(info, platform)`
+     - `onBackfillTokenCreate(info)` → **仅** `eventWriter.enqueue('token_create', platform, info)`（不注册 pool/FA、不写 experiment_tokens、不播种行环）
+     - `onGraduation(info)` → `eventWriter.enqueue('graduation', platform, info)` + `_handleGraduation(info)`
+     - `onQuoteSet`：仅 `platform === 'flap'` → `({token, quoteToken, blockNumber, logIndex, blockTimeMs, txHash}) => eventWriter.enqueue('token_quote_set', 'flap', info)`；fourmeme 为 `null`
+  5. 注入钩子：`collector._onTickBuffered = row => tpaGateService.ingestWalletTick(row)`；`collector._onTickEmitted = txHash => { if (txSeenSignal) notify(txHash) }`；`collector._onTickBufferHighWatermark = len => { if (!telegramNotifier) return; sendMessage(...).catch(()=>{}) }`；`collector._platformLabel = platform`。
+  6. 入 `_collectors` 数组与 `_collectorsByPlatform` Map（both 双 collector 共享同一 resolver/writer 实例）。
+  7. **★绝不调 `collector.setExperimentId`**（08-27 防线；ENG 全文件 `.setExperimentId(` 出现次数 ≡ `logger.setExperimentId(` 次数，单测 `_test_embedded_collector_architecture` F5 锁）。collector 虽有 `setExperimentId` 方法（FM:277-279 / FL:307-309），引擎不调用 → `tickRow.experiment_id` 恒 `null`。
+- **启动**：`ENG._runMainLoop` 首段 `for (const c of this._collectors) c.start();`（ENG:1670-1674）。`start()` 顺序（FM:291-307 / FL:321-337）：置 `stats.startTime=Date.now()` → `_connect()`（建 WebSocket，事件驱动，open 后发订阅）→ 挂 `_tickFlushTimer`（`flushIntervalMs`）→ `_fetchBnbUsd()` + 挂 `_bnbUsdTimer`（`refreshMs`）→ `_startHeartbeat()`（30s）→ info 日志。
+- **停止**（ENG `stop` 1935-1965）★不可换序：① `await this._eventWriter.stop()`（先冲刷 create 事件，防丢 token 永久不可见）→ ② `await this._senderResolver.stop()`（残余/在途行 NULL 回推进 tickBuffer，此时 collector 仍在才能收）→ ③ 逐 collector `await c.stop()`（flush tickBuffer + 关 WS）→ ④ externalMarketWatcher.stop。各自独立 try/catch。
+  - collector `stop()`（FM:309-338 / FL:339-376）：① reject `_rpcPending` 全部（`wss_stopped`，`wssRpcErrors += size`）→ ② ws `removeAllListeners()`，`CONNECTING` 态 `terminate()` 否则 `close()`，`_ws=null` → ③ 清全部定时器（FM: ping/heartbeat/tickFlush/bnbUsd/reconnect/pendingFallback；FL 另有 quoteBackfillRetryTimer）→ ④ `await _flushTickBuffer()`（关闭前写完；dryRun 丢弃）→ ⑤ `_tokenRing.clear()` → ⑥ FL：若 `!_quoteBackfillSettled && _pendingDuringBackfill.length` → warn 并清空暂存（宁丢不污染）→ ⑦ info 日志。
+  - SR `stop()`（SR:351-388）：见 §7.10。
+  - WR `stop()`（WR:153-169）：见 §9。
+
+### 1.5 直连口径红线（逐条落到代码）
+
+| # | 口径 | 代码证据 |
+|---|---|---|
+| 1 | `wss_price_ticks.experiment_id` 恒 `NULL`；引擎绝不 `collector.setExperimentId` | FM:993 / FL:1434 `experiment_id: this._experimentId ?? null`；`_experimentId` 构造 null（FM:227 / FL:251）且仅 `setExperimentId` 能改；ENG 不调（单测 F5） |
+| 2 | tvl/AVE 因子不在 collector；FA 不传 `offers/funds_bnb` | `_feedFa` 刻意为不传（FM:1054-1055,1068 / FL:1494-1495）；`TokenPool.updatePrice(...,{},)` 不注入 AVE 因子（FM:986 / FL:1427） |
+| 3 | `price_outlier` INSERT 带最终 flag（多实验 first-writer-wins） | `_feedFa` 在行入 buffer 前回写 `tickRow.price_outlier = true`（FM:1076-1078 / FL:1520-1522）；upsert `ignoreDuplicates:true` onConflict `tx_hash,log_index`（FM:1237 / FL:1679） |
+| 4 | 实验级 collector 配置覆盖：per-platform 浅合并 | ENG:1314-1318；架构单测 A4 |
+| 5 | wss-down guard 判据=`collector.getLastMessageAt()` | FM:281-283 / FL:311-313；ENG `_checkWssDownGuard` 6314-6352 |
+| 6 | flap `TokenQuoteSet` 映射持久化 + 启动回放 + 水位驱动增量 | FL:815-839（实时落 `token_quote_set`）、1153-1221（DB 加载/回放）、1252-1281（分块/应用）；见 §5.6 |
+| 7 | 查询 `wss_price_ticks/wss_events` 一律 `dbManager.getClient()` service key | WR:67-68；FM:1269-1272,843-853；FL:1711-1714,1187-1191,1334-1338 |
+
+---
+
+## 2. 数据形状与数据库契约
+
+### 2.1 `wss_price_ticks` 行（tickRow）
+
+字段（FM:992-1014 / FL:1433-1455；DB 消费侧 `BacktestEngine.js:79` SELECT 列与之吻合）：
+
+| 字段 | 类型 | 来源 / 变换 | null 语义 |
+|---|---|---|---|
+| `experiment_id` | uuid/null | `this._experimentId ?? null` | 恒 null（红线 1） |
+| `token_address` | text | `decoded.token` = `lowerAddr(事件 d[token])` | 必有 |
+| `tx_hash` | text | `logEntry.transactionHash` **原样**（不 lowercase） | 必有 |
+| `log_index` | int | `parseInt(logEntry.logIndex, 16)` | 必有 |
+| `trade_type` | `'buy'\|'sell'` | TokenPurchase/TokenBought → `'buy'`；TokenSale/TokenSold → `'sell'` | 必有 |
+| `trader_address` | text | `lowerAddr(事件 trader/account)`（msg.sender，可为路由合约） | 必有 |
+| `sender_address` | text/null | 初始 `null`；resolver 定值后写 `tx.from` 小写；无 resolver 直推恒 `null` | null=未解析/耗尽 |
+| `price_bnb` | number | `Number(ethers.formatEther(weili))`；quote 盘乘 `conv.rate` | 必有（>0 由 FA 判） |
+| `price_usd` | number/null | `this._bnbUsd > 0 ? decoded.priceBnb * this._bnbUsd : null`（FM:971-972） | bnbUsd 未就绪=null |
+| `bnb_amount` | number | `Number(formatEther(cost/eth))`；quote 盘乘 rate | 必有 |
+| `token_amount` | number | `Number(formatEther(amount))`，**汇率换算不改** | 必有 |
+| `price_outlier` | bool | 初始 `false`；FA 价格段返回 `priceOutlier:true` → 置 `true`（无 resolver 直推同） | 必有 |
+| `block_number` | int | `parseInt(logEntry.blockNumber, 16)` | 必有 |
+| `block_time` | ISO string | `new Date(decoded.blockTimeMs).toISOString()`（`blockTimeMs = blockTimeSec*1000`，`blockTimeSec` 来自 newHeads/RPC 块时间） | 必有 |
+| `received_at` | ISO string | `new Date(Date.now()).toISOString()`（发 tick 时墙钟） | 必有 |
+| `platform` | `'fourmeme'\|'flap'` | 常量 | 必有 |
+| `quote_token` | text/null | `decoded.quoteToken ?? null`（非 BNB 计价盘 quote 小写地址；BNB 盘 null） | null=BNB 盘 |
+
+写入语义（FM:1233-1297 / FL:1675-1739 完全同构）：
+- `from('wss_price_ticks').upsert(batch, { onConflict: 'tx_hash,log_index', ignoreDuplicates: true })`。
+- 成功或 `error.code==='23505'` 或 message 含 `'duplicate'` → `{written: batch.length, failed: 0}`（重复行计入 written）。
+- 数据错误 = message 匹配 `/out of range|invalid input syntax|does not exist|bad value/i`：单条 → warn + `stats.ticksFlushFailed++` + `{written:0,failed:1}`（丢弃坏行）；多条 → `mid=Math.floor(len/2)` 递归二分定位丢弃坏行。
+- 其他错误 throw → 上层把整批 `unshift(...batch)` 回缓冲并 break 下一轮重试（**绝不丢行**）。
+- `_flushTickBuffer`：`buffer.length===0` 返回；`_flushInProgress` 返回（并发防重入）；`dryRun` → `buffer=[]` 丢弃；懒取 supabase 失败（throw）→ `_flushInProgress=false` 返回；循环 `splice(0,batchSize)` upsert，成功累计 `totalWritten`，catch 时 `ticksFlushFailed += batch.length`、`unshift(...batch)`、break；结束 `ticksWritten += totalWritten; _flushInProgress=false`。
+- 对象引用：`_tickBuffer` 存的就是 tickRow 对象；`_ringPush` 存同一引用；FA 回写 `price_outlier` 与 resolver 回写 `sender_address` 都直接改该对象（在 flush 前定值）。
+
+### 2.2 `wss_events` 行（WR 行形状）
+
+WR `enqueue(kind, platform, info)`（WR:76-90）构造并写：
+```json
+{ "kind": "<token_create|graduation|token_quote_set>",
+  "platform": "<fourmeme|flap>",
+  "token_address": "<info.token || null>",
+  "payload": <info 原对象>,
+  "block_time": "<info.blockTimeMs ? new Date(info.blockTimeMs).toISOString() : null>" }
+```
+- **绝不写 heartbeat 行**；无唯一约束，多实验并发/重复写同 payload 可容忍（读方取最早 `token_create`、`token_quote_set` 按 `(blockNumber,logIndex)` 排序应用幂等）。
+- 列：`id`（自增，`_loadQuoteMapFromDb` 用 `id` keyset 分页）、`kind`、`platform`、`token_address`、`payload`(jsonb)、`block_time`(timestamptz)、`created_at`（表默认）。
+- 各 kind payload 形状（即 collector 回调 info）：
+  - **fourmeme `token_create`**（FM:804-818）：`{creator, token, requestId(string), name, symbol, totalSupply(number Ether, 18 decimals), blockNumber, blockTimeMs, txHash}`（`d[6]=launchTime`、`d[7]=launchFee` 恒 0 不用）。
+  - **flap `token_create`**（FL:1287-1303）：`{eventTsSec(number), creator, nonce(string), token, name, symbol, meta(ipfs url), taxToken(boolean = token.endsWith('7777')), blockNumber, blockTimeMs, txHash}`（**无 totalSupply**；下游 `tokenMetaFromCreatePayload` 用 `FLAP_TOTAL_SUPPLY=1e9`，`src/trading-engine/core/token-create-meta.js:31-34`）。
+  - **fourmeme `graduation`**（FM:774-784）：`{token, offers(number Ether), quote(lower, address(0)=BNB), fundsBnb(number|null), blockNumber, blockTimeMs, txHash}`。
+  - **flap `graduation`**（FL:869-880）：`{token, dexPool(lower), tokenAmount(number Ether), fundsBnb(number|null), fundsQuote(number|null), quoteToken(lower|null), blockNumber, blockTimeMs, txHash}`。
+  - **flap `token_quote_set`**（FL:824-829）：`{token, quoteToken, blockNumber, logIndex, blockTimeMs, txHash}`。
+- `payload` 消费侧相关字段（`tokenMetaFromCreatePayload`）：`symbol/name/creator/txHash/gradAmtBnb/launchPriceBnb`（collector info 无 `gradAmtBnb`/`launchPriceBnb` → null，FA 回落平台常量）。
+
+### 2.3 喂给 FA 的 tick 对象
+
+FM/FL `_feedFa` 构造的 `tick`（FM:1059-1074 / FL:1499-1518）：
+```
+{ token_address, trade_type, trader_address, sender_address, price_bnb, price_usd,
+  bnb_amount, token_amount, block_number, timestamp: decoded.blockTimeMs,
+  tx_hash, log_index, quote_token, [price_accepted (仅 applyWalletTick)] }
+```
+- **刻意不含 `offers` / `funds_bnb`**（对齐 DB 行与回测口径，tvl 因子恒 0；单测 `_test_sender_resolver` B8）。
+- flap `_feedFa` 带 `quote_token: decoded.quoteToken || null`（FL:1517，T127 断链防线，单测 `_test_backtest_quote_token_passthrough`）；`_feedWallet` **两平台均不带 `quote_token`**（FM:1090-1106 / FL:1534-1548）——FA `state.quoteToken` 已在价格段 write-once 捕获（FA:2532-2533）。
+- 尘 tick（`decoded.bnbAmount < minTickBnb`）**两段都跳过**（返回 null）：仍入 buffer/行环/落库，但不进 FA。`!factorAggregator` 同样跳过。
+- `_feedWallet` 仅在 resolver 路径回推时调用，`price_accepted: priceFa ? priceFa.priceAccepted === true : false`（FM:1105 / FL:1547）；直推路径不调 applyWalletTick（processTick 非 defer 内部完成钱包段）。
+
+### 2.4 注入接口契约
+
+- **TokenPool**：`getToken(token, 'bsc')`；`addToken({token, chain:'bsc', platform, data_source:'wss', name, symbol, created_at: Math.floor(blockTimeMs/1000), current_price_usd:null, creator_address})` 返回 bool（已存在 false → 不计数）；`updatePrice(token, 'bsc', priceUsd, receivedAt, {})`（仅 `priceUsd > 0 && tokenPool && getToken` 命中时；只更新池中已存在 token）。
+- **FA**：
+  - `registerToken(tokenAddress, {createdAtMs: blockTimeMs, totalSupply, name, symbol, creatorAddress: creator, createTxHash: txHash, platform: 'fourmeme'|'flap'})`（FM:887-898 / FL:1366-1377）。FA `registerToken`（FA:1591-1615）：新建 state `_createEmptyState(token, info.createdAtMs || Date.now())`；已存在则 `createdAtMs` 取更小（乱序 TokenCreate 回填权威锚）、`totalSupply>0` 覆盖、name/symbol/creator/createTxHash/platform 回填；`registered=true`。
+  - `processTick(tick, opts)` → `{factors, priceAccepted, priceOutlier}` 或 `null`（FA:2444-2452）；`opts = { deferWallet:true }`（两阶段价格段）；`opts.emitFactors` 缺省 true。
+  - `applyWalletTick(tick, opts)`（FA:4372-4430）：state 不存在 **throw** `[FA] applyWalletTick: token ... 无 state——价格段必须先行`（fail-loud）；补 wallet 段 + smartBot（`smartBotEligible = price_accepted===true && bnbAmount >= minPriceUpdateBnb`）+ holderTrend 事件缓冲；发第二次 `factorsUpdated`；返回因子快照。
+  - `setLaunchPriceBnb(tokenLower, p0)`（FM:955；FA:1754；write-once，经 `_fetchLaunchPriceBnb` 注入）。
+- **callbacks**（构造第 5 参，全部可选）：`onTokenCreate(info)`、`onTick(tick)`（`{token_address, trade_type, price_bnb, price_usd, timestamp: blockTimeMs}`，在 `_emitTick` 末尾同步调用，**早于慢路 resolver 回推**）、`onGraduation(info)`、`onQuoteSet(info)`（仅 flap 实时 applied 事件）、`onBackfillTokenCreate(info)`。
+- **钩子属性**（引擎注入，全部可选）：`_onTickEmitted(txHash)`（`_emitTick` 首行同步，live WSS 快速回执）；`_onTickBuffered(tickRow)`（`_pushTickRow` 入 buffer 后同步，TPA 摄取；此时 sender 已定值）；`_onTickBufferHighWatermark(len)`（try/catch 包裹）；`_platformLabel`（日志/getStats 标签）。
+- **latencyTrace**：`latencyTrace.noteTick(token, {blockTimeMs, wsLogAt, emitAt, platform})`（FM:974-979 / FL:1416-1421）——外部纯内存模块 `src/trading-engine/core/latency-trace.js`（无 trace 时 no-op，`lastTicks` 上限 5000）。Rust 侧作为可选 sink 注入（默认 no-op）。
+
+### 2.5 数值口径（JS Number / ethers formatEther）
+
+- 所有 BNB/代币数量均为 `Number(ethers.formatEther(bigintWei))`：先由 ethers 精确转十进制字符串，再 `Number()` 转 IEEE754 double；**不是** bigint 除法直接转 float。`totalSupply` 同理（18 decimals 假设）。
+- 报价换算在 Number 域乘法：`priceBnb *= conv.rate; bnbAmount *= conv.rate; fundsBnb *= conv.rate`；`tokenAmount` 不变。
+- V2 汇率：`Number(reserve1 * 10^quoteDecimals) / Number(reserve0 * 10^18)`（或相反）；BigInt 先乘后转 Number（可能超 2^53 丢低位；精确复刻即可）。V3：`raw = (Number(sqrtPriceX96) / 2^96)^2`；`otherPerQuote = token0===quote ? raw * 10^(decimals-18) : 1 / (raw * 10^(18-decimals))`。
+- 地址一律小写：`lowerAddr(a) = (a || '').toLowerCase()`（FM:104 / FL:122）；`quote`/`token`/`creator`/`trader`/`from`/`txHash(路由映射键)` 小写；`tickRow.tx_hash`、`wss_events.payload.txHash` 保原样。
+- 时间戳：tick `timestamp`=块时间毫秒（`blockTimeSec*1000`）；`block_time`/`received_at` ISO；`block_time` 的秒级来源是 newHeads/`eth_getBlockByNumber` 的 `timestamp` hex 解析 int。
+
+---
+
+## 3. WSS 连接、订阅、消息路由、定时器与自愈（FM / FL 机制同构）
+
+> FM 与 FL 机制层逐字复制（FL 文件头注明改动任一须评估另一份）。下表行号 FM / FL 对写；差异单列。
+
+### 3.1 `_connect()` 与 `open` 订阅（FM:342-399 / FL:380-434）
+
+- `this._ws = new WebSocket(this._wsUrl)`（`ws` 库）。
+- `open` 回调：
+  1. `_send({jsonrpc:'2.0', id:1, method:'eth_subscribe', params:['newHeads']})`。
+  2. logs 订阅：`params: ['logs', { address: logAddresses, topics: [Array.from(TOPIC0_MAP.keys())] }]`，`id: 2`。
+     - FM `logAddresses = (subscribeV1 && tokenManagerV1) ? [tokenManagerV2, tokenManagerV1] : [tokenManagerV2]`（FM:352-354）。
+     - FL `address: [this._portal]`；**两平台均带 topic0 白名单**（ANKR 按推送消息计费：FM unknown ~42%，FL unknown ~74% 实测，FL:389-393）。取舍：合约升级新事件类型不可再发现（unknownTopic0 计数恒 0），诊断时须人工去 topics 重订阅。
+  3. 路由事件订阅（条件：`senderResolver && senderResolver.routerEventMapEnabled`）：`_routerEventSubId = null; _send({jsonrpc:'2.0', id:3, method:'eth_subscribe', params:['logs', ROUTER_EVENT_SUBSCRIPTION]})`（FM:364-367 / FL:399-402）。
+  4. CD378 主路径挂载：`if (_senderResolver && typeof attachWss==='function') _senderResolver.attachWss(this._rpcRequest.bind(this))`（FM:371-373 / FL:406-408）——重连再 open 天然重挂（清零 resolver 冷却）；both 双 collector last-writer-wins。
+  5. `_pingTimer = setInterval(() => { if (ws && readyState===OPEN) ws.ping(); }, pingIntervalMs)`（FM:375-379；`readyState` 用 `WebSocket.OPEN`）。
+- `message`：`_onMessage(data)` 包 try/catch，异常 `stats.decodeFailed++` + error 日志（FM:382-389）。
+- `error`：仅 error 日志（不重连；close 事件才触发）（FM:391-393）。
+- `close`：warn + `_scheduleReconnect()`（FM:395-398）。
+- `_send(payload)`：仅 `ws.readyState === OPEN` 时 `ws.send(JSON.stringify(payload))`，否则静默丢弃（FM:401-405）。**订阅请求若在 OPEN 前 `_send` 不会发；仅 open 回调调 `_send`。**
+
+### 3.2 `_onMessage(data)` 分派（FM:435-497 / FL:470-541）
+
+1. `JSON.parse(data.toString())` 失败 → `stats.decodeFailed++` 返回。
+2. **任何成功解析帧** → `stats.lastMessageAt = Date.now()`（wss-down guard 心跳）。
+3. **订阅确认帧**：`msg.id !== undefined && msg.result !== undefined && typeof msg.result === 'string'`：
+   - `id===1` → `_headSubId = result`
+   - `id===2` → `_logSubId = result`；FM：若 `!_tokenCreateBackfilled` → 置 true 并 `_scheduleTokenCreateBackfill()`（FM:450-453）；FL：若 `!_quoteBackfilled` → 置 true、`_quoteBackfillSettled = false`、`_scheduleQuoteBackfill()`；若 `!_tokenCreateBackfilled` → 置 true、`_scheduleTokenCreateBackfill()`（FL:489-497）
+   - `id===3` → `_routerEventSubId = result`
+   - 日志：FM `id∈{1,2,3}` 打 info；FL 仅 `id∈{1,2}` 打 info（FL:499-501；id3 不打）。
+   - 返回（**不落到下方 error 分支**）。
+4. **RPC 响应**：`msg.id !== undefined && msg.id >= 100`：
+   - 先查 `_blockTimeRequests.has(msg.id)` → `_onBlockTimeResponse(msg)` 并返回（**旧表优先**，fire-and-forget 先例不动）。
+   - 否则查 `_rpcPending.get(msg.id)`：命中则 delete、`clearTimeout(entry.timer)`；`msg.error` 存在 → `stats.wssRpcErrors++`、`reject(new Error('wss_rpc_error: '+JSON.stringify(msg.error).slice(0,200)))`；否则 `resolve(msg)`（整帧）。miss 静默返回。
+5. **订阅推送**：`msg.method==='eth_subscription' && msg.params`：
+   - `params.subscription === _headSubId` → `_handleHead(result)`
+   - `=== _logSubId` → `_handleLog(result)`
+   - `else if (_routerEventSubId && params.subscription === _routerEventSubId)` → `_handleRouterEvent(result)`
+   - 返回。
+6. **错误帧**（`msg.error` 非空，非上述）：warn 日志 `RPC 错误帧: ...slice(0,200)`（FM:494-496 / FL:538-540）。
+- 未匹配的 eth_subscription（subId 空/未知）：静默忽略。
+
+### 3.3 通用 WSS 请求通道 `_rpcRequest(method, params, timeoutMs=8000)`（FM:415-433 / FL:450-468）
+
+- 非 OPEN/无 ws → `stats.wssRpcErrors++`，`reject(new Error('wss_not_open'))`（同步）。
+- `id = this._rpcId++`（初值 100，与块时间兜底共享发号器）；建 `{resolve, reject, timer}` 挂 `_rpcPending`；timer 超时 → delete、`wssRpcErrors++`、`reject('wss_rpc_timeout: <method>')`；`stats.wssRpcRequests++`；`_send({jsonrpc:'2.0', id, method, params})`。
+- 成功响应 `resolve(msg)`（整帧，调用方读 `msg.result`）。
+- 终态清理保证：应答（§3.2.4）、超时、断连 `_scheduleReconnect`（reject `'wss_connection_closed'`，`wssRpcErrors += size`）、`stop()`（reject `'wss_stopped'`）四路必清 `_rpcPending` 与 timer。
+- 单测 B12.1-7（重放/error/timeout/not_open/断连双 reject/id≥100 仲裁/stop reject）。
+
+### 3.4 topic0 白名单与 unknownTopic0 计数
+
+- `TOPIC0_MAP` 模块加载时用 `ethers.id(sig)`（keccak256）本地计算；**订阅参数 topics[0] 白名单 = `Array.from(TOPIC0_MAP.keys())`**。
+- `_handleLog`：`topic0 = logEntry.topics?.[0] || null`；`TOPIC0_MAP.get(topic0)` 未命中 → FM `stats.unknownEvents++`（FM:634-637）；FL `stats.unknownEvents++` 且 `_unknownTopic0Counts.set(topic0, (count||0)+1)`（FL:676-679；getStats 输出 `unknownTopic0` 对象，键可为 `"null"` 当 topic0 null）。
+- 无 indexed 参数：four.meme 与 flap 的 10 个事件全部无 indexed 参数（topics 只有 topic0），业务参数全在 `data`（FM:13-18 / FL:32-41）。**indexed 地址剥 padding 仅出现在 RE 的 topics-kind 与已排除的 gang**（§8：`'0x' + topics[slot].slice(26)`）。
+- 零 DB 单测源码锁：`_test_sender_resolver` C6（id3 订阅/回调/subId 双清/require）、`_test_embedded_collector_architecture` F。
+
+### 3.5 块时间缓存、pending log 与 RPC 兜底（LAT-4：300ms）
+
+- `_handleHead(head)`（FM:519-551 / FL:563-593）：
+  1. `stats.headsReceived++`；`this._lastHeadAt = Date.now()`。
+  2. `blockNumber = parseInt(head.number,16)`、`ts = parseInt(head.timestamp,16)`；任一 NaN → 返回。
+  3. `_blockTimes.set(blockNumber, ts)`；若 `size > 600`（`BLOCK_TIME_CACHE_SIZE`）→ 按块号数值升序排序删除最小者直到 600。
+  4. 若 `_pendingLogs.length > 0`：遍历；`_blockTimes.has(item.blockNumber)` → `pendingLogsResolved++`、`_recordPendingWait(item)`、`_processLog(item.logEntry, ts)`（FM 带 `.catch(error log)`，FL 裸调）；否则留 remain；`_pendingLogs = remain`；`_maybeFallbackPendingBlocks()`。
+- `_handleLog(logEntry)`（FM:630-669 / FL:672-708）：
+  1. `stats.logsReceived++`；topic0 判定（命中则继续）。
+  2. `blockNumber = logEntry.blockNumber != null ? parseInt(hex,16) : null`。
+     - 若 `blockNumber != null`：`arrivalKey = txhash.lower + ':' + logIndexInt`（`_logArrivalKey`；缺 txHash/logIndex→null）；记 `_logArrivals.set(key, Date.now())`；若 size > 50000 → 删前 25000 条（插入序）。
+     - `blockNumber == null` → `stats.decodeFailed++` 返回。
+  3. `blockTimeSec = _blockTimes.get(blockNumber)`：
+     - 已知 → 调 `_processLog(logEntry, blockTimeSec)`（FM 尾随 `.catch(error log)`，FL 裸调，见 §14 Q13）。
+     - 未知 → `_pendingLogs.push({logEntry, blockNumber, receivedAt: Date.now()})`；若 `length > 2000` → `splice(0, length-2000)`（丢最老）；`_maybeFallbackPendingBlocks()`；`_schedulePendingFallback()`；返回。
+- `_schedulePendingFallback()`（FM:554-564 / FL:596-606）：若 `_pendingFallbackTimer` 已挂或队列空返回；`setTimeout(300ms)`（`PENDING_LOG_MAX_WAIT_MS = 300`，LAT-4 由 15000→300）：回调清 timer → `_maybeFallbackPendingBlocks()` → 若仍有 pending 且 ws OPEN(1) → 再次 `_schedulePendingFallback()`；`unref()`。
+- `_maybeFallbackPendingBlocks()`（FM:567-581 / FL:609-623）：遍历 pending；`now - receivedAt < 300` 跳过；`item.rpcRequested` 已 true 跳过；否则置 true、`stats.pendingLogsFallbackRpc++`、`rpcId=_rpcId++`、`_blockTimeRequests.set(rpcId, item.blockNumber)`、`_send({jsonrpc:'2.0', id:rpcId, method:'eth_getBlockByNumber', params:['0x'+bn.toString(16), false]})`。
+- `_onBlockTimeResponse(msg)`（FM:583-602 / FL:625-644）：取回 blockNumber 并 delete；`ts = msg.result?.timestamp ? parseInt(hex,16) : NaN`，NaN → 返回（**item 仍留在 pending 且 rpcRequested=true，不再重试**，见 §14 Q8）；写 `_blockTimes`；遍历 pending 回填（命中→resolved++、`_recordPendingWait`、`_processLog`；未命中留 remain）；`_pendingLogs = remain`。
+- `_recordPendingWait(item)`：`ms = max(0, Date.now()-receivedAt)`；`pendingWaitCount++`；`pendingWaitMsSum += ms`；`pendingWaitMsMax = max`（LAT 统计）。
+- `_takeLogArrival(logEntry)`：按 key 取并删除 `_logArrivals`，返回到达时刻或 null（`wsLogAt` 随 decoded 进 latencyTrace）。
+
+### 3.6 心跳、重连与强踢（FM:1613-1689 / FL:1764-1840）
+
+- `_startHeartbeat()`：`setInterval(30000)`——`!ws || readyState !== OPEN` → warn `WebSocket 未连接，触发重连` + `_scheduleReconnect()`；否则 `this._reconnectDelay = this._reconnectMinDelay`（仅每 30s 检查到 OPEN 才重置退避）。
+- `_scheduleReconnect()`（幂等：`_reconnectTimer` 存在直接返回）：
+  1. reject 全部 `_rpcPending`（`wss_connection_closed`，`wssRpcErrors += size`，清 timer）。
+  2. `stats.reconnects++`。
+  3. 若 ws 存在：`removeAllListeners()`；`CONNECTING` → `terminate()` 否则 `close()`；`_ws=null`。
+  4. 清 `_pingTimer`；`_logSubId=_headSubId=_routerEventSubId=null`（**不清 `_tokenCreateBackfilled` / `_quoteBackfilled` → 回填每进程只跑一次**）。
+  5. info 日志 `计划重连: delay=...ms attempt=...`。
+  6. `_reconnectTimer = setTimeout(() => { _reconnectTimer=null; _connect(); }, _reconnectDelay)`。
+  7. `_reconnectDelay = Math.min(_reconnectDelay * 2, _reconnectMaxDelay)`（初值 minDelay 2000；序列 2s→4s→…→60s）。
+- `forceReconnect()`（FM:1639-1645 / FL:1790-1796，wss-down-guard 自愈入口）：`_reconnectTimer` 存在 → 返回 `false`；否则 warn `强制重连（断流守护触发）`、`_ensureIntervals()`、`_scheduleReconnect()`、返回 `true`。`_ensureIntervals()` 补齐缺失的 heartbeat/tickFlush/bnbUsd 定时器（forceReconnect 在定时器被清后仍可恢复）。
+- 停止语义：`stop()` 不走 `_scheduleReconnect`（listeners 已摘无 close 路径），故自行 reject `_rpcPending`（`wss_stopped`）。
+
+### 3.7 引擎 wss-down-guard（60s，ENG:1697-1702, 6314-6352；单测 F1/F2）
+
+- `_intervals.wssDownGuard = setInterval(() => _checkWssDownGuard().catch(error log), 60000)`；在 `_runMainLoop` 注册（collector.start 之后）。
+- `_checkWssDownGuard()`：
+  1. `_status !== RUNNING || _isStopped` → 返回；`_collectors.length === 0` → 返回。
+  2. 逐个 collector：`last = c.getLastMessageAt()`；`since = last || c.stats?.startTime || null`；`last` 真 → `anyLast=true`；`since` 空跳过；`anyAnchor=true`；`silentMs = Date.now()-since`；取 `worstSilentMs=max`；若 `silentMs >= _wssSelfHealMs`（缺省 5min，`downGuardSelfHealMs ?? 300000`）→ `try c.forceReconnect()`（异常 error log）。
+  3. `!anyAnchor` → 返回。
+  4. 若 `worstSilentMs >= _wssDownThresholdMs`（缺省 15min，`wssDownGuardMs ?? 900000`）：`!_wssDownFlagged` → 置真、error 日志、`await _updateExperimentStatus('wss_down')`。
+  5. `else if (_wssDownFlagged && anyLast)` → 置假、info 日志、`await _updateExperimentStatus('running')`。
+- 判据细节：`last || stats.startTime` 表示**从未收到任何消息**时以启动时刻为静默起点；恢复判定靠 `silentMs` 回落（`anyLast` 仅要求曾收过消息）。
+
+### 3.8 定时器总表
+
+| 定时器/延时 | 间隔/时长 | 挂点 | 说明 |
+|---|---|---|---|
+| `_pingTimer` | pingIntervalMs=10000 | open | OPEN 时 `ws.ping()` |
+| `_heartbeatTimer` | 30000 | start | 非 OPEN 触发重连；OPEN 重置退避 |
+| `_tickFlushTimer` | tickBuffer.flushIntervalMs（配置 500 / 代码 2000） | start | `_flushTickBuffer()` |
+| `_bnbUsdTimer` | bnbUsd.refreshMs=60000 | start | `_fetchBnbUsd()` |
+| `_reconnectTimer` | 2s..60s 指数 | close/scheduleReconnect | `_connect()` |
+| `_pendingFallbackTimer` | 300ms（循环） | pending log | LAT-4 主动查块时间 |
+| `_quoteBackfillRetryTimer` | 30s→60s→…→300s | FL QuoteSet 回放失败 | 无轮次上限 |
+| WR `_retryTimer` | eventRetryMs=30000 | WR start | `_flush()` |
+| SR retry timers | retryDelayMs=3000（per item） | item 第 6 层 | 退避后 `backlog.unshift(item)` |
+
+---
+
+## 4. fourmeme collector（FM）
+
+**共用链上常量（FM:61-97 / FL:85-115，两文件各复制一份；逐字迁移）**：
+
+| 常量 | 值 |
+|---|---|
+| `PANCAKE_V2_ROUTER` | `0x10ED43C718714eb63d5aA57B78B54704E256024E` |
+| `WBNB_BSC` | `0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c`（⚠ 混合大小写；`lowerAddr` 后为 `0xbb4cdb...`） |
+| `USDT_BSC` | `0x55d398326f99059fF775485246999027B3197955`（BSC 上 18 decimals） |
+| `PCS_V2_FACTORY` | `0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73` |
+| `PCS_V3_FACTORY` | `0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865` |
+| `V3_FEE_TIERS` | `[100, 500, 2500, 10000]` |
+| `TM2` `_tokenInfos` ABI | `_tokenInfos(address) view returns (address base, address quote, uint256 template, uint256 totalSupply, uint256 maxOffers, uint256 maxRaising, uint256 launchTime, uint256 offers, uint256 funds, uint256 lastPrice, uint256 K, uint256 T, uint256 status)` |
+| `TOKEN_MANAGER_HELPER3`（仅 FM） | `0xF251F83e40a78868FcfA3FA4599Dad6494E46034`；`getTokenInfo(address) view returns (uint256 version, address tokenManager, address quote, uint256 lastPrice, uint256 tradingFeeRate, uint256 minTradingFee, uint256 launchTime, uint256 offers, uint256 maxOffers, uint256 funds, uint256 maxFunds, bool liquidityAdded)` |
+| `ZERO_ADDRESS` | `0x0000000000000000000000000000000000000000` |
+| `PENDING_LOG_MAX_WAIT_MS` | `300`（两 collector；gang 仍 15000） |
+| `BLOCK_TIME_CACHE_SIZE` | `600` |
+| `RING_HEAD_LIMIT / RING_TAIL_LIMIT` | `300 / 3000` |
+| `RING_SWEEP_INTERVAL_MS / RING_IDLE_MAX_MS` | `300000 / 3600000` |
+| `QUOTE_BACKFILL_BLOCKS_PER_MIN`（仅 FL） | `80` |
+| `FLAP_TOTAL_SUPPLY` | `1e9` |
+
+### 4.1 事件签名、topic0 与 ABI decode
+
+事件签名（FM:34-40），topic0（基線 Node 探针实测，`ethers.id(sig)`）：
+
+| 事件 | 签名 | topic0 | data 类型（FM:48-51） |
+|---|---|---|---|
+| TokenCreate | `TokenCreate(address,address,uint256,string,string,uint256,uint256,uint256)` | `0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20` | `['address','address','uint256','string','string','uint256','uint256','uint256']` |
+| TokenPurchase | `TokenPurchase(address,address,uint256,uint256,uint256,uint256,uint256,uint256)`（FM:36，8 个 uint256） | `0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942` | `['address','address','uint256'×6]`（`TRADE_DATA_TYPES`） |
+| TokenSale | `TokenSale(address,address,uint256,uint256,uint256,uint256,uint256,uint256)`（FM:37，8 个 uint256） | `0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19` | `['address','address','uint256'×6]`（`TRADE_DATA_TYPES`） |
+| LiquidityAdded | `LiquidityAdded(address,uint256,address,uint256)` | `0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0` | `['address','uint256','address','uint256']` |
+| TradeStop | `TradeStop(address)` | `0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132` | `['address']` |
+
+> 注：TokenPurchase/TokenSale 完整签名均为 8 个 uint256（FM:36-37），上表 topic0 由该签名计算。
+
+字段映射（`_processLog` FM:671-799）：
+- TokenCreate（`_parseTokenCreateInfo`, FM:804-818）：`d[0]=creator, d[1]=token, d[2]=requestId(toString), d[3]=name(string), d[4]=symbol(string), d[5]=totalSupply(Number(formatEther)), d[6]/d[7] 不用`；`blockNumber`、`blockTimeMs`、`txHash` 注入。
+- TokenPurchase/TokenSale（FM:686-747）：`d[0]=token, d[1]=account(trader), d[2]=price(18dec wei → priceBnb), d[3]=amount(tokenAmount), d[4]=cost(bnbAmount), d[5]=fee(不用), d[6]=offers(Number(formatEther)), d[7]=funds(fundsBnb)`。
+- LiquidityAdded（FM:749-786）：`d[0]=token, d[1]=offers, d[2]=quote, d[3]=funds`。
+- TradeStop（FM:788-793）：`d[0]=token`，仅 info 日志。
+- 解码用 `ethers.AbiCoder.defaultAbiCoder().decode(types, data)`（`data = logEntry.data || '0x'`）；任一异常 → `stats.decodeFailed++` + error 日志（FM:794-798）。TokenCreate `stats.createDecoded++` 在 parse 前；Trade `purchaseDecoded/saleDecoded++` 在 decode 后、换算前；LiquidityAdded `liquidityAdded++`；TradeStop `tradeStop++`。
+
+### 4.2 TokenCreate 处理链 `_handleTokenCreate(info)`（FM:872-930）
+
+严格顺序：
+1. `info.blockNumber != null` → `_tokenCreateBlock.set(token, Number(blockNumber))`（供归档块查询）。
+2. 行环播种：键 `String(info.token||'').toLowerCase()`；**若 `_tokenRing` 尚无该键** → 置 `{head:[], tail:[], total:0, lastPushAt: Date.now(), partial:false}`；`stats.ringTokens = size`。
+3. `factorAggregator.registerToken(info.token, {createdAtMs: blockTimeMs, totalSupply, name, symbol, creatorAddress: creator, createTxHash: txHash || null, platform:'fourmeme'})`。
+4. TokenPool：`existing = tokenPool.getToken(token,'bsc')`；`!existing` 才 `addToken({...})`，成功 `tokensAddedToPool++` + info 日志。
+5. `callbacks.onTokenCreate?.(info)`（引擎侧双投：wss_events + experiment_tokens）。
+6. fire-and-forget：`_fetchLaunchPriceBnb(token).catch(()=>{})`；`_getTokenQuote(tokenLower).catch(()=>{})`（LAT-3 预热盘型，首笔 tick 不再等 RPC）。
+
+### 4.3 four.meme 盘型识别与 quote→BNB 换算
+
+- `_ensurePcsContracts()`（FM:1329-1346，惰性、仅一次）：创建 `_pcsProvider`（dataseed，batchMaxCount 1）、`_pcsFactoryContract`(PCS V2 Factory)、`_pcsV3FactoryContract`(V3 Factory)、`_tm2Contract`(TokenManager2 `_tokenInfos`)、`_helperProvider`（`_resolveAnkrHttpUrl() || rpcUrl`，batchMaxCount 1）、`_helperContract`(TokenManagerHelper3 `getTokenInfo`)、`_pcsRouterContract`(PCS V2 Router `getAmountsOut`)。
+- **`_getTokenQuote(token)`**（FM:1377-1433）：返回 `Promise<string|null>`（quote 小写地址；`0x0`=BNB 盘；null=盘型不可得→调用方跳过 tick）。
+  1. `_tokenQuote` 命中即返回（**永久缓存，quote 终态定终身**）。
+  2. `_tokenQuoteInflight` 命中 → join 同一 promise（`_awaitQuoteWithStats` 记时）。
+  3. 主流程最多 `1 + retryMaxAttempts = 4` 次尝试：
+     - 有创建块（`_tokenCreateBlock.get(token)`）→ `getTokenInfo(token, { blockTag: createBlock })`（**C 按创建块归档查询**；无 createBlock → latest 单参，勿显式传 undefined——ethers v6 会把第二实参解析成 overrides 报 no matching fragment）；
+     - `tokenManager = lower(info.tokenManager)`；若 `=== 0x0...0` → `stats.quoteTokenNotVisible++`；还有尝试 → sleep `retryDelayMs=1000` continue；否则 debug 日志并 **返回 null（不缓存）**；
+     - 否则 `quote = lower(info.quote)` → `_tokenQuote.set(token, quote)`、`stats.quoteTokenQueried++` → 返回 quote；
+     - catch：还有尝试 → `stats.quoteTokenQueryRetried++`、sleep、continue；耗尽 → `stats.quoteTokenQueryFailed++`、warn、返回 null（**失败不缓存**，下笔 tick 重试）。
+  - 三重根治背景（2026-12-06 抗量子 660 USDT→660 BNB 案）：B=统一 Ankr HTTP helper；C=按创建块归档；A=tokenManager=0x0 短时重试。`_awaitQuoteWithStats` 累计 `tokenQuoteAwaitCount/Sum/Max`。
+- **`_fetchLaunchPriceBnb(token)`**（FM:937-961，fire-and-forget）：`_ensurePcsContracts()` → `_tm2Contract._tokenInfos(token)` → `quote = lower(info.quote || ZERO)`；若 `!_tokenQuote.has(token)` 则回填 `_tokenQuote.set(token, quote)`（LAT-3）；`maxRaisingWei = info.maxRaising`；`!(Number(maxRaisingWei) > 0)` 返回；`quoteBnbRate = quote===ZERO ? 1 : await _fetchQuoteRateFromRpc(quote)`（null/≤0 返回）；`p0 = p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate)`；`p0 != null` → `factorAggregator.setLaunchPriceBnb(tokenLower, p0)`。catch → `logger.debug`（静默回落平台常量）。注意 `_tm2Contract` 用 `_pcsProvider`（dataseed），与归档读取不同源；且 `_tokenQuote` 的回填不校验 `tokenManager` 是否零地址（竞态可能缓存 `0x0`，见 §14 Q21 / Q3）。
+  - `p0BnbFromMaxRaising(maxRaisingWei, rate) = Number(maxRaisingWei) * 3.1888e-10 / 1e18 * rate`（`launch-price.js`；探针：maxRaising=14.1e18, rate=1 → `4.496208e-9`；rate=0.01 → `4.496208e-11`；FA 常量回落 `4.496173469e-9`）。
+- **`_getQuoteConversion(quote)`**（FM:1457-1472）：TTL 缓存 `_quoteRates`（`{rate, fetchedAtMs, negative}`）：
+  - 命中：`age=now-fetchedAtMs`；negative：`age < negTtlMs(60000)` → return null；否则落到刷新；非 negative：`age < ttlMs(30000)` → `{rate}`；`age < staleMaxMs(300000)` → 触发 `_refreshQuoteRate(quote).catch(()=>{})`（SWR 后台刷新）并立即返回旧 `{rate}`；`age >= staleMaxMs` → 阻塞刷新。
+  - 未命中/已过期 → `_refreshQuoteRate(quote)`（FM 直接返回，不加 await 统计；FL 包 `_awaitQuoteWithStats`）。
+- **`_refreshQuoteRate(quote)`**（FM:1478-1501）：`_quoteRateInflight` join；IIFE `try { rate = await _fetchQuoteRateFromRpc(quote); set({rate, fetchedAtMs:Date.now(), negative: rate==null}); return rate==null?null:{rate}; } catch { warn; set({rate:null, fetchedAtMs:Date.now(), negative:true}); return null; }`；finally 删 inflight。**内部全 catch 永不 reject**；同 quote 并发共享 promise（同 token tick 序列在换算点保序）。
+- **`_fetchQuoteRateFromRpc(quote)`**（FM:1511-1526）四级顺序：
+  0. `if (quote === WBNB_BSC) return 1;`（**注：WBNB_BSC 为混合大小写常量，而 quote 为小写 → 生产实际恒不命中，见 §14 Q3**；保留逐字行为）。另 `_ensurePcsContracts()`。
+  1. `_fetchQuoteRateV2(quote)` 非 null → 返回。
+  2. `_fetchQuoteRateV3(quote, WBNB_BSC)` 非 null → 返回。
+  3. `if (_bnbUsd > 0)`：`_fetchQuoteRateV3(quote, USDT_BSC)` 非 null → `usdtPerQuote / _bnbUsd`；`_bnbUsd<=0` 时**跳过源③**继续源④（与 FL 不同，FL 直接 null）。
+  4. `_fetchQuoteRateMultiHop(quote)` 非 null → 返回；否则 null。
+- **源① `_fetchQuoteRateV2`**（FM:1532-1552）：`getPair(quote, WBNB_BSC)`；零地址→null；`Promise.all([getReserves(), token0()])`；`reserve0===0n || reserve1===0n` → null；`quoteIsToken0 = lower(token0) === quote`；`wbnbReserve = quoteIsToken0 ? reserve1 : reserve0`；`isDustV2WbnbReserve(wbnbReserve, v2MinWbnbReserve)` → debug 日志（FL 另 `stats.v2DustPairDowngraded++`）并 null（降级 V3）；`decimals = _quoteDecimalsOf(quote)`；`decExp = 10n**BigInt(decimals)`；`rate = quoteIsToken0 ? Number(reserve1*decExp)/Number(reserve0*10n**18n) : Number(reserve0*decExp)/Number(reserve1*10n**18n)`；`rate>0 ? rate : null`。
+  - **`isDustV2WbnbReserve(wbnbReserveWei, minBnb=0.01)`**（静态纯函数，FM:1323-1326 / FL:1036-1039）：`minWei = BigInt(Math.round(Number(minBnb)*1e18))`；`BigInt(wbnbReserveWei) < minWei`。探针：`9999999999999999n`(0.01 差 1 wei) → true；`10000000000000000n` → false；`14201060353170n`(1.42e-5 BNB，METAB 事故池) → true。
+- **源②/③ `_fetchQuoteRateV3(quote, other)`**（FM:1558-1584 / FL:1070-1099 同款，FL 多 info 日志）：遍历 `V3_FEE_TIERS=[100,500,2500,10000]` 调 `getPool(quote, other, fee)`；非零池查 `liquidity()`；`liq>0n` 入候选（零流动性挂价池弃）；候选空 → null；按 `liq` 降序稳定排序取 `candidates[0]`；`slot0()` + `token0()` 并行；`sqrtP=slot0.sqrtPriceX96`；`!sqrtP || sqrtP<=0n` → null；`raw=(Number(sqrtP)/2^96)^2`；`decimals=quote decimals`，`otherDecimals=18`（WBNB/USDT 均 18）；`lower(token0)===quote` → `otherPerQuote = raw * 10^(decimals-18)`；否则 `1 / (raw * 10^(18-decimals))`；`otherPerQuote > 0` 否则 null。探针：sqrtP=floor(2^96×√2) → raw≈2.0000000000000004；quote 18dec token0=quote → 2.0000000000000004；quote 6dec token0=quote → 2.0000000000000004e-12；token0=other → 4.999999999999999e-13。
+- **源④ `_fetchQuoteRateMultiHop(quote)`**（仅 FM:1587-1599）：`decimals=_quoteDecimalsOf(quote)`；`oneQuote=10n**BigInt(decimals)`；`_pcsRouterContract.getAmountsOut(oneQuote, [quote, WBNB_BSC])`；`!amounts || length<2` → null；`wbnbOut = Number(formatEther(amounts[last]))`；`wbnbOut>0 ? wbnbOut : null`；异常（无 pair revert）→ null。
+- `_quoteDecimalsOf(quote)`（FM:1602-1609 / FL:1102-1109）：`_quoteDecimalsCache` 缓存；`new Contract(quote, ERC20_DECIMALS_ABI, provider).decimals()` → `Number` → 缓存（异常向上抛，由外层 catch 处理）。
+
+### 4.4 four.meme 交易事件精确流程（FM:686-747）
+
+对 TokenPurchase / TokenSale：
+1. decode 8 元组；`stats.purchaseDecoded++` 或 `saleDecoded++`。
+2. `token = lower(d[0])`；`priceBnb = Number(formatEther(d[2]))`；`tokenAmount = Number(formatEther(d[3]))`；`bnbAmount = Number(formatEther(d[4]))`；`fundsBnb = Number(formatEther(d[7]))`。
+3. **盘型查询** `quote = await this._getTokenQuote(token)`：`quote == null` → `stats.nonBnbQuoteSkipped++`，**return（不 emitTick、不落库、不喂 FA、不留 dedupe）**。
+4. 若 `quote !== ZERO_ADDRESS`：`conv = await _getQuoteConversion(quote)`；null → `stats.quoteRateUnavailable++`、`nonBnbQuoteSkipped++`，return；否则 `priceBnb*=conv.rate; bnbAmount*=conv.rate; fundsBnb*=conv.rate; quoteToken=quote; stats.quoteConverted++`。
+5. **去重**：`tickKey = ${logEntry.transactionHash}-${parseInt(logEntry.logIndex,16)}`（txHash 原样大小写）；已见 → `stats.duplicateTicks++` return；否则加入 `_processedTickKeys`；若 size > 200000 → `new Set([...entries.slice(entries.length / 2)])`（保留后一半）。
+6. `_emitTick({token, tradeType: purchase?'buy':'sell', trader: lower(d[1]), priceBnb, tokenAmount, bnbAmount, offers: Number(formatEther(d[6])), fundsBnb, quoteToken, blockNumber, blockTimeMs, txHash: logEntry.transactionHash, logIndex, wsLogAt})`。
+- 注：统计 `purchaseDecoded/saleDecoded` 在换算前；`tokenBought/tokenSold` 不存在于 FM（FL 才有，且在换算后计）。
+
+### 4.5 four.meme 毕业 `LiquidityAdded`（FM:749-786）与 TradeStop
+
+- `stats.liquidityAdded++`；decode 4 元组；`gradToken=lower(d[0])`；`quote=lower(d[2])`；`fundsBnb=Number(formatEther(d[3]))`；`quoteToken=null`。
+- 若 `quote !== ZERO_ADDRESS`：`quoteToken=quote`；`conv=await _getQuoteConversion(quote)`；成功 `fundsBnb*=rate; stats.quoteConverted++`；失败 `fundsBnb=null; stats.quoteRateUnavailable++`。
+- `fundsDesc = fundsBnb!=null ? fundsBnb.toFixed(6)+' BNB' : unfmt+' '+quoteToken+'(未换算)'`；info 日志。
+- `callbacks.onGraduation({token, offers: Number(formatEther(d[1])), quote, fundsBnb, blockNumber, blockTimeMs, txHash})`（quote 为 lower 地址；`fundsBnb:null` 诚实语义）。
+- `TradeStop`：decode 1 元组，info 日志，无回调。
+
+---
+
+## 5. flap collector（FL）
+
+### 5.1 事件签名、topic0 与 decode
+
+事件签名（FL:56-62）与 Node 探针 topic0（`ethers.id(sig)`）：
+
+| 事件 | 签名 | topic0 | data 类型（FL:70-73） |
+|---|---|---|---|
+| TokenCreated | `TokenCreated(uint256,address,uint256,address,string,string,string)` | `0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603` | `['uint256','address','uint256','address','string','string','string']` |
+| TokenBought | `TokenBought(uint256,address,address,uint256,uint256,uint256,uint256)` | `0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7` | `['uint256','address','address','uint256'×4]` |
+| TokenSold | `TokenSold(uint256,address,address,uint256,uint256,uint256,uint256)` | `0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a` | 同 `TRADE_DATA_TYPES` |
+| LaunchedToDEX | `LaunchedToDEX(address,address,uint256,uint256)` | `0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d` | `['address','address','uint256','uint256']` |
+| TokenQuoteSet | `TokenQuoteSet(address,address)` | `0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c` | `['address','address']` |
+
+- TokenCreated（FL:1287-1303）：`eventTsSec=Number(d[0])`（仅存档，年龄用块时间）、`creator=lower(d[1])`、`nonce=d[2].toString()`、`token=lower(d[3])`、`name=d[4]`、`symbol=d[5]`、`meta=d[6]`、`taxToken=token.endsWith('7777')`（税币地址后缀 7777；标准 8888，只标记不过滤）、`blockNumber, blockTimeMs, txHash`。
+- 交易（FL:762-813）：`d[0]=ts(不用)`、`d[1]=token`、`d[2]=trader`、`d[3]=amount(tokenAmount)`、`d[4]=eth(bnbAmount)`、`d[5]=fee(不用)`、`d[6]=postPrice`（**成交后价**，18 decimals 计价币/token）；`priceBnb=Number(formatEther(d[6]))`。无 offers/funds。
+- LaunchedToDEX（FL:841-883）：`d[0]=token, d[1]=pool(dexPool), d[2]=tokenAmount, d[3]=eth`。
+- TokenQuoteSet（FL:815-839）：`d[0]=token, d[1]=quoteToken`。
+- 未知 topic0 另记 `_unknownTopic0Counts`（§3.4）。
+
+### 5.2 TokenCreated 处理（FL:752-759, 1355-1403）
+
+- `_processLog` 命中 TokenCreated：`stats.tokenCreated++`；`info = _parseTokenCreatedInfo(...)`；**`_sessionCreatedTokens.add(info.token)`（盲期白名单正源）**；`_handleTokenCreate(info)`。
+- `_handleTokenCreate(info)` 顺序（与 FM 同构但无 launch price/quote 预热）：
+  1. 行环播种（无则 `partial:false`）。
+  2. `FA.registerToken(info.token, {createdAtMs: blockTimeMs, totalSupply: FLAP_TOTAL_SUPPLY (1e9), name, symbol, creatorAddress: creator, createTxHash: txHash || null, platform:'flap'})`。
+  3. TokenPool 添加（同 FM：platform 'flap'、data_source 'wss'、created_at 秒）。
+  4. `callbacks.onTokenCreate?.(info)`。
+
+### 5.3 TokenQuoteSet（非 BNB 计价映射）实时路径
+
+- `_stashExemptDuringBackfill(eventName, data)`（FL:900-909）：按事件类型 decode（LaunchedToDEX 用 4 元组，其余用 7 元组）取 `token`（d[0] / d[1]）；返回 `_nonBnbQuoteTokens.has(token) || _sessionCreatedTokens.has(token)`；decode 异常 → false（保守暂存）。
+- `_applyQuoteSet(token, quoteToken, blockNumber, logIndex)`（FL:916-928）：
+  - `last = _quoteSetBlocks.get(token)`；若 `last && (blockNumber < last[0] || (blockNumber === last[0] && logIndex <= last[1]))` → **return false（旧事件被忽略，不回退）**。
+  - 置 `_quoteSetBlocks.set(token, [blockNumber, logIndex])`；`quoteToken === ZERO_ADDRESS` → `_nonBnbQuoteTokens.delete(token)`（BNB 计价，删除条目）；否则 `.set(token, quoteToken)`；return true。
+- 实时 `_processLog` TokenQuoteSet：
+  - `stats.quoteSetEvents++`；decode；`_applyQuoteSet(token, quoteToken, blockNumber, logIndex)`。
+  - `applied && callbacks.onQuoteSet` → 回调 `{token, quoteToken, blockNumber, logIndex, blockTimeMs, txHash}`（引擎写 `wss_events kind='token_quote_set'`；**被单调去重拒绝的事件不回调不落库**）。
+  - `applied && quoteToken !== ZERO_ADDRESS && !_quoteRates.has(quoteToken) && !_quoteRateInflight.has(quoteToken)` → `_refreshQuoteRate(quoteToken).catch(()=>{})`（LAT-3 预热）并 info 日志 `非 BNB 计价代币: ...`。
+- `_nonBnbQuoteTokens` 只存非 BNB quote（`0x0` 删除）；未记录 token 默认 BNB 盘（冷启动盲期由回放+暂存兜住）。
+
+### 5.4 flap 交易事件精确流程（FL:762-813）
+
+1. decode 7 元组；`token=lower(d[1])`；`priceBnb=Number(formatEther(d[6]))`；`bnbAmount=Number(formatEther(d[4]))`；`quoteToken=null`。
+2. `quote = _nonBnbQuoteTokens.get(token)`：若存在 → `conv=await _getQuoteConversion(quote)`；null → `stats.nonBnbQuoteSkipped++` return（不 emitTick/不落库/不留 dedupe）；否则 `priceBnb*=rate; bnbAmount*=rate; quoteToken=quote; stats.quoteConverted++`。
+3. `stats.tokenBought++` 或 `tokenSold++`（换算成功后计）。
+4. `tokenAmount=Number(formatEther(d[3]))`。
+5. dedupe `tickKey = txHash + '-' + logIndexInt`（同 FM 规则/裁剪 200000 保留后一半）。
+6. `_emitTick({token, tradeType, trader: lower(d[2]), priceBnb, tokenAmount, bnbAmount, quoteToken, blockNumber, blockTimeMs, txHash, logIndex, wsLogAt})`。
+
+### 5.5 flap 毕业 `LaunchedToDEX`（FL:841-883）
+
+- `stats.launchedToDex++`；decode 4 元组；`gradToken=lower(d[0])`；`fundsBnb=Number(formatEther(d[3]))`；`fundsQuote=null; quoteToken=null`。
+- `quote=_nonBnbQuoteTokens.get(gradToken)`：存在 → `fundsQuote=fundsBnb; quoteToken=quote; conv=await _getQuoteConversion(quote)`；成功 `fundsBnb*=rate; stats.quoteConverted++`；失败 `fundsBnb=null; stats.quoteRateUnavailable++`。
+- info 日志；`callbacks.onGraduation({token, dexPool: lower(d[1]), tokenAmount: Number(formatEther(d[2])), fundsBnb, fundsQuote, quoteToken, blockNumber, blockTimeMs, txHash})`。
+
+### 5.6 flap 启动 QuoteSet 回放（持久映射 + 盲期暂存白名单）
+
+- 订阅确认 id=2 首次（FL:489-497）：`_quoteBackfilled=true`、`_quoteBackfillSettled=false`、`_scheduleQuoteBackfill()`。
+- **盲期暂存**（FL:717-746）：`_processLog` 顶部——若 `!_quoteBackfillSettled` 且事件∈`{TokenBought, TokenSold, LaunchedToDEX}`：
+  - `_stashExemptDuringBackfill(eventName, data)` 为真 → `stats.sessionBypassDuringBackfill++` 并**继续走正常处理**（白名单：本进程实时已见 TokenCreated 或实时 QuoteSet 已 apply）；
+  - 否则 push `{logEntry, blockTimeSec}` 到 `_pendingDuringBackfill`；若长度 > `_pendingBackfillMax`（缺省 50000）→ `splice(0, len-max)` 丢最老、`stats.pendingBackfillDropped++`、当值 `===1 || %1000===0` 时 error 日志；`stats.pendingDuringBackfill = length`；return（**不 decode 不 emit**）。
+  - TokenCreated / TokenQuoteSet 不暂存（create 不依赖计价；实时 QuoteSet 是映射正源）。
+- `_scheduleQuoteBackfill(retryDelayMs=0)`（FL:1118-1126）：执行 `_backfillQuoteSets().catch(err => { next = retryDelayMs===0 ? 30000 : Math.min(retryDelayMs*2, 300000); warn `TokenQuoteSet 启动回放失败(${next}s 后重试)`; _quoteBackfillRetryTimer = setTimeout(() => _scheduleQuoteBackfill(next), next); })`。成功即静默；**不设轮次上限**；stop 清该 timer。
+- `_backfillQuoteSets()`（FL:1153-1172）：
+  1. rpcUrl = `_resolveBackfillRpcUrl() || BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl`；`provider = _makeBackfillProvider(rpcUrl)`（`JsonRpcProvider(rpcUrl,56,{batchMaxCount:1})`）。
+  2. `toBlock = await provider.getBlockNumber()`。
+  3. `watermark = await this._loadQuoteMapFromDb()`（异常 throw → 走退避重试，**绝不带空表回放冒充**）。
+  4. `fromBlock = watermark != null ? max(0, watermark - 100) : max(0, toBlock - Math.ceil(fullBackfillMinutes * 80))`（`QUOTE_BACKFILL_BLOCKS_PER_MIN = 80`；default 43200 → `3,456,000` 块）。
+  5. `logs = await _fetchQuoteSetLogs(provider, fromBlock, toBlock)`（分块 `CHUNK=2000`，每块 `getLogs({address: this._portal, topics:[ethers.id(EVENT_SIGS.TokenQuoteSet)], fromBlock, toBlock})`，块间 `setTimeout(500ms)`；块序拼接）。
+  6. `_applyQuoteSetLogs(logs)`（FL:1271-1281）：逐 log decode `QUOTE_SET_DATA_TYPES` → `_applyQuoteSet(lower(d[0]), lower(d[1]), parseInt(blockNumber,16), parseInt(logIndex,16))`；计数 applied → `stats.quoteSetBackfilled = applied`（**回放结果不落库**——水位驱动下次重启自动重拉停机期）。
+  7. info 日志 `TokenQuoteSet 启动回放完成: blocks from→to（水位=...增量|DB空·全量窗） events=... applied后非BNB计价=... rpc=host`。
+  8. `await _flushPendingDuringBackfill()`。
+- `_loadQuoteMapFromDb()`（FL:1186-1221）：
+  - 懒取 supabase；循环 `from('wss_events').select('id, payload').eq('kind','token_quote_set').eq('platform','flap').gt('id', afterId).order('id',{ascending:true}).limit(1000)`；错误 throw；空页/不足 1000 结束；`afterId = page[last].id`。
+  - 无行 → 返回 null（水位 null）。
+  - 过滤 `p.token && p.quoteToken && Number.isFinite(p.blockNumber) && Number.isFinite(p.logIndex)`；按 `blockNumber` 升序、同块 `logIndex` 升序排序；逐条 `_applyQuoteSet(lower(token), lower(quote), blockNumber, logIndex)`（**零地址行也参与排序**：压制更早非零记录但不入映射）；`stats.quoteSetPersistLoaded = sorted.length`；`watermark = sorted.length ? sorted[last].blockNumber : null`；info 日志；返回水位。
+  - 注：全量加载可达数百万行（注释 362 万行 ~3 分钟），无上限/分片退出；见 §14 Q9。
+- `_flushPendingDuringBackfill()`（FL:1230-1249）：
+  1. **先置 `_quoteBackfillSettled = true`**（之后实时事件不再暂存，即使 pending 空）。
+  2. pending 空 → return。
+  3. 取走 pending 数组并清空、`stats.pendingDuringBackfill=0`；info `重放开始`。
+  4. `for (const item of pending) await this._processLog(item.logEntry, item.blockTimeSec)`（串行保序；此时 settled=true 不再暂存）；全部成功 → `stats.pendingBackfillFlushed += pending.length`、info 完成；异常 → error 日志 `重放中断`（已重放条数不计入 flushed，剩余丢弃；`_processLog` 内部已全 catch，此为防御层）。
+- stop 时未 settled 且 pending 非空 → warn `停止时 QuoteSet 回放未完成，丢弃暂存事件 N 条（计价未知，宁丢不污染）`，清空、`stats.pendingDuringBackfill=0`。
+- `_resolveBackfillRpcUrl()`（FL:1134-1145）：`'ankrFromEnv'` → 推导（合格 key 才返回 URL，否则 null）；否则 `_quoteBackfillRpcUrl || null`。
+
+### 5.7 flap quote 汇率（三级源，无多跳）
+
+- `_fetchQuoteRateFromRpc(quote)`（FL:1003-1014）：`_ensurePcsContracts()`；① V2 → ② `_fetchQuoteRateV3(quote, WBNB_BSC)` → ③ `bnbUsd = _bnbUsd; if (bnbUsd <= 0) return null;`（**不继续**）→ `_fetchQuoteRateV3(quote, USDT_BSC) / bnbUsd`；无源④；无 WBNB 特判。
+- `_getQuoteConversion(quote)`（FL:934-951）：同 FM 的 TTL/SWR/负缓存逻辑；未命中/过期走 `return this._awaitQuoteWithStats(this._refreshQuoteRate(quote))`（LAT 统计 `quoteConversionAwaitCount/Sum/Max`）。
+- `_ensurePcsContracts()`（FL:1017-1024）：仅 V2/V3 factory；provider `new JsonRpcProvider(rpcUrl)`（无 batchMaxCount）。
+- `isDustV2WbnbReserve`（FL:1036-1039）同 FM；V2 灰尘分支额外 `stats.v2DustPairDowngraded++` 与 debug 日志（FL:1050-1055）。
+- V3 命中时 info 日志（FL:1096-1097）：`quote 汇率源=PCS V3 (USDT 中转|WBNB): quote=... pool=... fee=... rate(other)=...`。
+
+### 5.8 FM vs FL 差异表（对拍必查）
+
+| 维度 | FM fourmeme | FL flap |
+|---|---|---|
+| 事件数 | 5（TokenCreate/Purchase/Sale/LiquidityAdded/TradeStop） | 5（TokenCreated/Bought/Sold/LaunchedToDEX/TokenQuoteSet） |
+| `unknownTopic0` 分布 | 仅计数 `unknownEvents` | 另 `_unknownTopic0Counts` Map，getStats 输出 |
+| 盘型识别 | 每笔 trade `await _getTokenQuote`（永久缓存；失败跳过 tick） | 无 RPC：默认 BNB，仅 `_nonBnbQuoteTokens` 映射内走换算 |
+| QuoteSet | 无 | 有；持久化/启动回放/盲期暂存/单调去重 |
+| 汇率源 | V2 → V3 WBNB → V3 USDT/bnbUsd → **多跳 getAmountsOut** | V2 → V3 WBNB → V3 USDT/bnbUsd（bnbUsd≤0 即 null） |
+| WBNB 特判 | `quote===WBNB_BSC`（大小写死分支） | 无 |
+| launch price | `_fetchLaunchPriceBnb` 逐票反解 `_tokenInfos.maxRaising` → FA `setLaunchPriceBnb` | 无（FA 惰性拟合/常量） |
+| 税币 | 无 | `taxToken` 标记（token 尾 7777） |
+| `totalSupply` in info | 事件 d[5] | 无（FA 用 `FLAP_TOTAL_SUPPLY=1e9`） |
+| stats 字段 | `createDecoded/purchaseDecoded/saleDecoded/liquidityAdded/tradeStop/unknownEvents/quoteTokenQueried/quoteTokenQueryFailed/quoteTokenQueryRetried/quoteTokenNotVisible/quoteConverted/quoteRateUnavailable/nonBnbQuoteSkipped/poolUpdates` | `tokenCreated/tokenBought/tokenSold/launchedToDex/quoteSetEvents/nonBnbQuoteSkipped/quoteConverted/quoteRateUnavailable/v2DustPairDowngraded/quoteSetBackfilled/quoteSetPersistLoaded/pendingDuringBackfill/pendingBackfillFlushed/pendingBackfillDropped/sessionBypassDuringBackfill/unknownEvents/poolUpdates` |
+| `getStats` 额外键 | connected、bnbUsd、tickBufferLength、pendingLogs、blockTimeCacheSize、dedupeSetSize、uptimeSeconds | 同 + `nonBnbQuoteTracked`、`quoteRateCacheSize`、`unknownTopic0` |
+| `_processLog` 调用处 | `_handleLog`/`_handleHead`/`_onBlockTimeResponse` 多数带 `.catch`（`_onBlockTimeResponse` FM:596 裸调） | 全部裸调 |
+| `id===2` 确认 | 只触发 tokenCreate 回填 | 触发 QuoteSet 回放 + tokenCreate 回填；id3 不打 info |
+
+---
+
+## 6. 共享 tick 管线（FM / FL 同构）
+
+### 6.1 `_emitTick(decoded)` 精确顺序（FM:965-1045 / FL:1407-1486）
+
+1. `if (this._onTickEmitted) this._onTickEmitted(decoded.txHash)`（**最先**，同步，live 快速回执）。
+2. `priceUsd = this._bnbUsd > 0 ? decoded.priceBnb * this._bnbUsd : null`。
+3. `receivedAt = Date.now()`。
+4. `latencyTrace.noteTick(decoded.token, { blockTimeMs: decoded.blockTimeMs, wsLogAt: decoded.wsLogAt ?? null, emitAt: receivedAt, platform: 'fourmeme'|'flap' })`。
+5. TokenPool 价格：`if (this.tokenPool && priceUsd && priceUsd > 0)`：`tok = tokenPool.getToken(decoded.token,'bsc')`；命中 → `tokenPool.updatePrice(decoded.token,'bsc',priceUsd,receivedAt,{})`；`stats.poolUpdates++`。
+6. 构造 `tickRow`（§2.1；`sender_address:null`, `price_outlier:false`, `experiment_id: this._experimentId ?? null`）。
+7. 分流：
+   - 有 resolver：
+     ```
+     const priceFa = this._feedFa(decoded, tickRow, priceUsd, { deferWallet: true });
+     this._senderResolver.submit({
+       tickRow, trader: decoded.trader, txHash: decoded.txHash,
+       pushRow: (row) => { this._feedWallet(decoded, row, priceUsd, priceFa); this._pushTickRow(row); },
+     });
+     ```
+   - 无 resolver：`this._feedFa(decoded, tickRow, priceUsd); this._pushTickRow(tickRow);`
+8. `if (callbacks.onTick) callbacks.onTick({token_address: decoded.token, trade_type: decoded.tradeType, price_bnb: decoded.priceBnb, price_usd: priceUsd, timestamp: decoded.blockTimeMs})`。注意此回调在慢路 resolver 回推**之前**同步执行，内容取 decoded 非 tickRow。
+- 两阶段喂食语义（2026-10-14 鸡蛋案）：价格段 WSS 到达即喂（`deferWallet:true`，fire 价/lastTickAt 不被 RPC 回查延迟与乱序污染）；wallet 段等 sender 定值后回推补喂（真 sender 计数 holders/K 组/holderTrend/GMGN routedBuy）。EOA 快路在 `submit` 内同步回推 → 两段同 tick 先后执行（与旧单段零时序差）；合约行按回查完成序回推（wallet 段乱序收敛）。
+- `_feedFa(decoded, tickRow, priceUsd, opts={})`（FM:1057-1080 / FL:1497-1524）：
+  - `if (!factorAggregator || decoded.bnbAmount < minTickBnb) return null;`（尘 tick 不进 FA，`price_outlier` 保持 false，仍落表）
+  - `faResult = FA.processTick({token_address, trade_type, trader_address, sender_address: tickRow.sender_address || null, price_bnb, price_usd, bnb_amount, token_amount, block_number, timestamp: blockTimeMs, tx_hash, log_index, quote_token: decoded.quoteToken || null}, opts)`（**不含 offers/funds_bnb**）
+  - `if (faResult && faResult.priceOutlier) tickRow.price_outlier = true;`
+  - return faResult。
+- `_feedWallet(decoded, tickRow, priceUsd, priceFa)`（FM:1088-1107 / FL:1532-1549）：同尘门/无 FA 跳过；`FA.applyWalletTick({同 tick 字段（无 quote_token）, price_accepted: priceFa ? priceFa.priceAccepted === true : false})`。
+- `_pushTickRow(tickRow)`（FM:1110-1120 / FL:1552-1562）：`stats.ticksBuffered++` → `_ringPush(tickRow)` → `_tickBuffer.push(tickRow)` → `_onTickBuffered?.(tickRow)` → `if (buffer.length >= flushThreshold) _flushTickBuffer()`（**不 await**）→ `_checkTickBufferWatermark()`。
+
+### 6.2 FA 侧精确判据（采集/FA 契约，FA 实现属 richer-fa）
+
+以下为 tick 喂入后 FA 决定的精确算法（供采集对拍与 fixture 使用；行号见 FA）：
+- **尘门**：collector 侧 `decoded.bnbAmount < minTickBnb(0.001)` 跳过两段（FM:1058/1089 / FL:1498/1533）；FA 内另有可靠价尘门 `minPriceUpdateBnb = 0.002`（`factorParams.minPriceUpdateBnb` 缺省 0.002，default.json 显式 0.002）与数据面尘线 `EPR_DUST_BNB = 0.001`（FA:1303）、`WASH_TICK_MIN_BNB = 0.02`（FA:151）。**三线并存，勿混**。
+- **首见注册**：`processTick` 若 `_states` 无该 token → `_createEmptyState(tokenAddress, ts)` 并 `_states.set`（FA:2464-2468），`createdAtMs = ts`（首 tick 时间），`platform=null`、`totalSupply=0`，直到 TokenCreate 的 `registerToken` 回填（乱序迟到 register 仅回填更早 createdAt）。`state.tickCount++`；首 tick 置 `firstTickAt=ts`；首块号 `firstBlockNumber`；`registerToken` 到达置 `registered=true`。
+- **chainLate（链上序迟到判据）**（FA:2666-2677）：仅当 `blockNumber !== null && logIdx !== null`：`logIdx = tick.log_index != null ? Number(tick.log_index) : null`；若 `state._lastChainBlock !== null && (blockNumber < _lastChainBlock || (blockNumber === _lastChainBlock && logIdx <= _lastChainLogIdx))` → `chainLate=true`、`stats.chainLateTicks++`；否则推进 `_lastChainBlock = blockNumber; _lastChainLogIdx = logIdx`。链证据缺失（块号/logIndex 任 null）→ fail-open（不判迟到，也不推进水位）。迟到行：**流量/滑窗/块成交额照计**，跳过 outlier 判定与价格接受链（不进 _recentPrices、不推 currentPrice 等）。
+- **离群价 `_acceptPrice`**（FA:5902-5940）：`state._recentPrices`（最多 5 个已接受价）；`recent.length >= 3` 时取中位数 `mid = sorted[floor(n/2)]`（3/4/5 长度用排序网络等价）；若 `mid > 0 && (priceBnb > mid*1000 || priceBnb < mid/1000)` → return false（**OUTLIER_RATIO=1000**，不推入窗口）；否则 `recent.push(priceBnb)`，超 5 `shift`，return true。`length < 3` 直接接受并推入（含 0 价？`priceOutlier = !chainLate && priceBnb > 0 && !_acceptPrice` → priceBnb≤0 不进 `_acceptPrice`，故 0 价不污染窗口）。
+  - `priceOutlier = !chainLate && priceBnb > 0 && !_acceptPrice(state, priceBnb)`（FA:2696）。
+  - `priceAccepted = !chainLate && priceBnb > 0 && !priceOutlier`（FA:2735-2737）。
+  - **collector 回写**：`faResult.priceOutlier` → `tickRow.price_outlier=true` 在行入 buffer 前定值（first-writer-wins；INSERT 即最终 flag，无事后 UPDATE）。
+- **可靠价 `priceReliable`**（FA:2697）：`!chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= minPriceUpdateBnb(0.002)`。只有可靠价推进可靠价链：`_relPriceBnb=priceBnb`、首可靠价冻结 `_relFirstPriceBnb`、首价尘埃固化 `_holderDustTokens=holderDustBnb/priceBnb`、秒桶/宽 bar/峰值链/dd/块链。`priceAccepted`（未乘 0.002 门）推进 `firstPriceBnb/currentPriceBnb/highestPriceBnb/lastPriceAt/_priceSeries(10s 桶 8 点)/`持仓峰。两者共用 `_pendingBuyFire` 峰。
+- **数据面行**（T447）：`_eprRowOutlier = tick.price_outlier===true ? true : (priceOutlier===true && tick.price_outlier!==false)`；`_eprDataPlane = !_eprRowOutlier && priceBnb > 0 && bnbAmount >= EPR_DUST_BNB(0.001)`；defer 路径在价格段登记 `_eprPendingWallet[eprTickKey(tick)] = rowSeq`，wallet 段回推时按 `_eprTickKey` 取回（tickKey = block_number+log_index；乱序回推按链序键合并）。**两阶段契约**：`applyWalletTick` 必须能找到 state，否则 throw；priceFa 的 `priceAccepted` 透传 `price_accepted`（smartBot 资格 = `price_accepted===true && bnbAmount>=minPriceUpdateBnb`）。
+- **holderTrend 事件环重建**（FA:5987-6075）：defer 路径 wallet 段不覆盖写块桶，而是 `_recordHolderEvent(state, blockNumber, walletAddr, isBuy, tokenAmount)`——`events.push({block, wallet, buy, amt})`；若 `events.length > 64` 按块降序保留最近 `HOLDER_SERIES_MAX_POINTS+2`（8+2=10）个不同块事件裁剪；置 `_holderSeriesDirty=true`。`_rebuildHolderSeries`（在 `buildFactorMap` 消费前）：稳定按 `block` 排序（同块保到达序）→ 首次计算 `_holderExSniperStartBlock`（排序后正数第 `HOLDER_TREND_SKIP_SLOTS+1` 个不同块；`HOLDER_TREND_SKIP_SLOTS=4`）→ 取最近 `HOLDER_SERIES_MAX_POINTS=8` 个不同块为窗 → 终态 `holderCount` 与 `_walletNetTokens` 逆向撤销窗内 touched 钱包事件得起点 → 正放每块得快照（wallet=null 占位行保留块集但不改净持仓）→ `_holderSeries`（8 点封顶）。完整公式见 richer-fa spec；采集侧保证：`block_number`/`log_index` 必传（乱序回推 `block_number` 归桶正确）、`sender_address` 真值在 wallet 段到位。
+- **`registerToken`/`noteGraduation`/`setLaunchPriceBnb`**：`noteGraduation({token, fundsBnb, quoteToken})`（ENG:6243 透传完整 info；FA:5172-5177 用 `fundsBnb` 更新 `poolInflowBnb`/毕业阈值学习，key=quoteToken 小写或 null）；FA `state.quoteToken` 在 `processTick` 由 `tick.quote_token` write-once 捕获（FA:2532-2533）；`launchPriceBnb` write-once（`_fetchLaunchPriceBnb` → FA:1754；0=未注入回落平台常量 `_resolveLaunchPriceBnb`）。
+- **tvl 恒 0**：collector 不传 offers/funds，FA 不读；回测/虚拟一致。
+
+### 6.3 行环（per-token tick 行环，cheat 门 memSource ②；FM:1130-1197 / FL:1572-1639）
+
+常量（FM:56-59 / FL:81-84）：`RING_HEAD_LIMIT=300`（出生最早段保底永不滚出）、`RING_TAIL_LIMIT=3000`（FIFO 最近段）、`RING_SWEEP_INTERVAL_MS=300000`（5min 惰性清扫节流，挂 push，零 timer）、`RING_IDLE_MAX_MS=3600000`（60min 无新 tick 清环；T253 D4：10min→60min，断流复活票须保全史；被清后复活=partial）。
+- `_ringPush(tickRow)`：`tok = tickRow.token_address`；空返回；`e = _tokenRing.get(tok)`；无 → 新建 `{head:[], tail:[], total:0, lastPushAt:0, partial:true}`（**非 TokenCreate 播种 = partial:true**），`stats.ringTokens=size`；`e.total++`；`e.lastPushAt=Date.now()`；`e.head.length < 300` → `head.push(row)`（永不滚出）；`e.tail.push(row)`，若 `tail.length > 3000` → `splice(0, len-3000)`（只看末尾 3000）；若 `now - _ringLastSweepAt >= 300000` → `_ringLastSweepAt=now; _sweepTokenRing(now)`。
+- `_sweepTokenRing(now)`：遍历 `_tokenRing`，`now - e.lastPushAt > 3600000` → delete、`stats.ringSwept++`；`stats.ringTokens = size`。
+- `pullTokenTicks(token, pullLimit=3000, headLimit=300)`（**同步纯读**，cheat/统一门层通过 `ENG._cheatRingPull` 调用，ENG:1834-1849）：
+  - 无条目或 `total===0` → null。
+  - 若 `e.partial === true` → `stats.ringPartialPulls++`（**仍返回数据**，同时透出 `partial:true` 让门层按历史不完整处理）。
+  - 排序 `cmp(a,b)`：`a.block_number ?? Number.MAX_SAFE_INTEGER` 与 `b...` 数值差；相等则 `(a.log_index ?? 0) - (b.log_index ?? 0)`；`tail` 复制后 `sort(cmp)`（链上真序，防 resolver 乱序回推）。
+  - `total <= pullLimit` → `{rows: tail, anchorTickCount: total, capped:false, partial}`。
+  - `total > pullLimit`：`seen = Set(tail.map(r => r.block_number+':'+r.log_index))`；`headOnly = e.head.filter(r => !seen.has(...))`；返回 `{rows: headOnly.concat(tail), anchorTickCount: tail.length, capped: true, partial}`（满帽：真总数未知，与 DB 满帽同构）。
+  - **探针实测**：3500 行（index 0..3499，seed partial:false）→ `rows=3300, anchorTickCount=3000, capped=true, partial=false, rows[0].tx_hash=0x0, rows[299]=0x299, rows[300]=0x500, rows[last]=0x3499`；未播种 10 行 → `rows=10, anchorTickCount=10, capped=false, partial=true, ringPartialPulls=1`；乱序 push (bn5,li2) (bn5,li1) (bn4,li9) → rows 序 `['z','a','b']`（bn4→bn5,li1→li2）；未知 token → null。
+- `stop` 清空 `_tokenRing`（进程态内存源，cheat 门 mem 源 miss=insufficient_history 绝不回落 DB）。
+- `_handleTokenCreate` 只对**尚无环条目**的 token 播种 partial:false；若 trade 先到已懒建 partial:true，迟到 create 不升级 partial（§14 Q14）。
+
+### 6.4 tickBuffer 水位监控（FM:1204-1224 / FL:1646-1666）
+
+- `_pushTickRow` 尾部每次调用 `_checkTickBufferWatermark()`；**全程零 splice/shift/drop**（单测 `_test_tick_buffer_watermark` J2 源码锁）。
+- `len = _tickBuffer.length`；`len >= alertThresholdRows`（缺省 100000，**`>=` 语义**）：
+  - 仅当 `now - _tickLastAlertAt >= _tickAlertReAlertMs`（缺省 600000）：
+    - `_tickLastAlertAt = now`；`_tickBufferHighWatermark = true`；`stats.tickBufferHighWatermarkPeak = max(peak, len)`；`stats.tickBufferHighWatermarkAlerts++`；error 日志 `[TickBuffer高水位] buffer=${len} 阈值=${threshold} 累计写失败=${ticksFlushFailed}——落库速度跟不上，绝不丢行`；`try _onTickBufferHighWatermark(len) catch {}`。
+  - 节流窗内即使更高水位也不重告、**不更新峰值**（峰值只在告警时刻取）。
+- `len < threshold && _tickBufferHighWatermark` → `_tickBufferHighWatermark=false`；info 日志 `[TickBuffer高水位恢复] buffer=${len} 已回落至阈值 ${threshold} 以下`（只一次）。
+- 测试数值例：threshold=5 / reAlert=150ms：第 5 行告警 1 次 peak=5；20 行节流内不重告 peak 仍 5；sleep 160ms 后第 26 行重告 peak=26；buffer.length 始终=push 总数 26；清空后 push 1 行 → 1 条恢复 info；再跨窗超阈再告 alerts=3；回调 throw 被吞告警照常；缺省 threshold=100000 / reAlert=600000（两 collector）。
+
+---
+
+## 7. SenderResolver（SR）
+
+### 7.1 构造与统计（SR:96-185）
+
+- 配置缺省见 §1.1；`this._logger = logger || console`。
+- Map/状态：`_kindCache`（trader→'eoa'，终身）、`_txFromCache`（txHash→from）、`_blockTxCache`（blockNumber→Promise<Map<lower txHash, lower from>>）、`_routerEventMap`（txHash lower→user lower）、`_enqSeq` / `_doneSeq`、`_idleWaiters`（token→Set<waiter>）、`_backlog` 数组、`_timers` Set<{timer,item}>、`_inflight` 计数、`_rrIndex`、`_providers`、`_stopped`、`_warnTs` Map、`_wssFn`、`_wssTxInflight` Map、`_wssErrorStreak`、`_wssCooldownUntil`、`_shapeDegradeStreak`、`_prefetchPausedUntil`。
+- `stats` 全部字段（SR:156-184）：`submitted, eoaFast, routerMapHits, routerMapLateHits, routerMapRetryHits, routerMapMisses, blockPulls, blockJoinRows, blockNotFound, blockShapeDegrades, blockFallbackRows, wssTxResolved, wssTxLookups, wssTxFallbacks, wssOverflows, wssCooldowns, txFromResolved, senderNull, retried, backlogOverflow, backlogHighWater, blockLookups, txLookups, txFromCacheHits, callTimeouts, rpcErrors, pushFailures`。
+- `KIND_EOA = 'eoa'` 是 `_kindCache` 唯一值域；合约 trader 不落 kind 缓存（未知即入队）。
+
+### 7.2 `submit` 与快路（SR:275-300）
+
+```
+stats.submitted++
+token = tickRow.token_address || null; if (token) _bumpSeq(_enqSeq, token)
+if (kindSync(trader) === 'eoa'):
+    stats.eoaFast++; _pushResolved({tickRow, pushRow}, trader); return      // 同步回推；即使已 stopped
+if (_stopped):
+    stats.senderNull++; _pushResolved(..., null); return                     // 停机后到货 NULL 直推保行
+_enqueue({tickRow, trader, txHash, pushRow, retries: 0})
+stats.backlogHighWater = max(..., _backlog.length)
+if (submitted % logEvery === 0) info(进度: JSON.stringify(stats))
+_pump()
+```
+- `kindSync(trader)` = `_kindCache.get(trader) || null`。
+- `_pushResolved(entry, sender)`（SR:730-749）：`if (entry.resolved) return; entry.resolved = true;`；`entry.tickRow.sender_address = sender`；`token` 非空 → `_bumpSeq(_doneSeq, token)`，若 `_idleWaiters.has(token)` → `setImmediate(() => _notifyIdleWaiters(token))`（LAT-2 同拍合并）；`try entry.pushRow(tickRow) catch { stats.pushFailures++; error log }`。**幂等防重复**。
+- `_enqueue`（SR:411-420）：若 `_backlog.length >= backlogLimit` → `oldest = shift()`、`stats.backlogOverflow++`、warn、`_pushResolved(oldest, null)`（最老行 NULL 强制落库）；再 push。
+- `_pump`（SR:423-440）：`while (_inflight < concurrency && _backlog.length && !_stopped)`：shift、`_inflight++`、`_processItem(item).catch(err => { stats.senderNull++; error log; _pushResolved(item,null) }).finally(() => { _inflight--; _pump(); })`。
+
+### 7.3 `_processItem` 完整解析链（SR:442-572）
+
+严格按以下顺序（每层命中即 `_pushResolved` 并 return）：
+1. **路由事件映射**：`routerUser = _routerEventMap.get(item.txHash)`（**item.txHash 原样，不 lower**；`setRouterEventUser` 存的是 lower → 见 §14 Q4）；`!== undefined` → `stats.routerMapHits++` push；否则 `stats.routerMapMisses++`。
+2. **txFrom 缓存**：`cachedFrom = _txFromCache.get(item.txHash)` 非 undefined → `stats.txFromCacheHits++` push。
+3. **CD378 ANKR WSS 同连接单笔 `eth_getTransactionByHash`（主路径）**：仅当 `_wssFn && Date.now() >= _wssCooldownUntil`：
+   - `_wssTxInflight.size >= wssInflightLimit(32)`：`stats.wssOverflows++`、`stats.wssTxFallbacks++`（继续步骤 4）。
+   - 否则 `p = _wssTxInflight.get(txHash)`；无 → `stats.wssTxLookups++`；`p = _wssLookupTx(txHash)`；存 map；`p.then(() => { if same p delete })`（完成后清 inflight）。
+   - `wssFrom = await p`：非 null → `stats.wssTxResolved++` push return；null → `stats.wssTxFallbacks++`；**复查路由映射**（`_routerEventMap.get(item.txHash)` 非 undefined → `stats.routerMapLateHits++` push return）。
+   - `_wssLookupTx(txHash)`（SR:234-252，**永不 reject**）：无 fn → null；`try msg = await fn('eth_getTransactionByHash', [txHash], wssRequestTimeoutMs)`；catch → `_onWssError(err)` 返回 null；成功 `_wssErrorStreak = 0`；`from = (msg?.result && typeof msg.result.from === 'string') ? msg.result.from.toLowerCase() : null`；非 null 则 `_cacheTxFrom(txHash, from)` 与 `_cacheKind(from, 'eoa')`；返回 from。
+   - `_onWssError(err)`（SR:255-265）：`_wssErrorStreak++`；若 `>= wssErrorBreakerThreshold(5)` 且 `_wssCooldownUntil < now` → `_wssCooldownUntil = now + wssCooldownMs(600000)`；`stats.wssCooldowns++`；限频 warn key `'wssCooldown'` ms=cooldownMs。失败计数不回落（仅成功或 attachWss 清零）。
+4. **块预取 join（dataseed 回退层）**：`blockNumber = item.tickRow.block_number ?? null`；若 `!= null`：
+   - `try from = await _joinBlock(item.txHash, blockNumber)`；catch：`err.isBlockLag` → `stats.blockNotFound++`（不 failover）；否则 `stats.rpcErrors++`、限频 warn `'blockFetchFail'`（默认 30s）。
+   - `from != null` → `stats.blockJoinRows++` push return。
+   - **复查路由映射①**：lateUser 非 undefined → `stats.routerMapLateHits++` push return（**不计 blockFallbackRows**）。
+   - `stats.blockFallbackRows++`（块+复查①均未定值，口径收窄）。
+5. **单行 `getTransactionByHash` fallback**（SR:693-712）：`_lookupTxFrom(txHash)`：`stats.txLookups++`；`_withTimeout(_rpcCall(p => p.getTransaction(txHash)), 'getTransaction(...)')`；`tx?.from` → lower、`_cacheTxFrom`、`_cacheKind(from,'eoa')`、返回 from；无 from → null；catch → `stats.rpcErrors++`、warn、null。
+   - `from != null` → `stats.txFromResolved++` push return。
+   - **复查路由映射②（进重试前）**：retryUser 非 undefined → `stats.routerMapRetryHits++` push return。
+6. **重试或 NULL**：`if (item.retries < retryLimit && !_stopped)`：`item.retries++`、`stats.retried++`、建 `{timer, item}` 加入 `_timers`；`setTimeout(retryDelayMs=3000)` 到点：从 `_timers` delete；若已 stopped → `stats.senderNull++` pushResolved(null)；否则 `_backlog.unshift(item)`（放回**队首**保序）→ `_pump()`。否则：`stats.senderNull++`、warn `tx 反查耗尽留 NULL: tx=... trader=...`、pushResolved(null)。
+- **路径不变量**（单测 A20）：终态行数 = 路径计数和；A20 用例：`blockFallbackRows=2, txFromResolved=1, senderNull=1, ...` 5 行 5 路径全覆盖。
+
+### 7.4 块预取 join 精确语义（SR:582-672）
+
+- `_joinBlock(txHash, blockNumber)`：
+  - `if (Date.now() < _prefetchPausedUntil) return Promise.resolve(null)`（熔断期停预取，行落单行 fallback）。
+  - `p = _blockTxCache.get(blockNumber)`；无：`stats.blockPulls++`；`p = _pullBlockTxMap(blockNumber)`；cache.set；若 `cache.size > blockCacheLimit(16)` → 删最旧插入键（FIFO，非 LRU）；`p.catch(() => { if cache.get(blockNumber) === p delete })`（失败不留缓存）。
+  - `return p.then(map => { from = map.get(txHash) || null; if (from != null) { _cacheTxFrom(txHash, from); _cacheKind(from,'eoa'); } return from; })`。
+- `_pullBlockTxMap(blockNumber)`（SR:618-672）：
+  - `stats.blockLookups++`；`n = Number(blockNumber)`；`!Number.isSafeInteger(n) || n < 0` → throw；`hexTag = '0x'+n.toString(16)`。
+  - `block = await _withTimeout(_rpcCall(p => p.send('eth_getBlockByNumber', [hexTag, true]).then(b => { if (b===null) return null; if (!b || !Array.isArray(b.transactions)) { e.blockShape=true; throw e('块形状退化(transactions 非数组)') } if (b.transactions.length && typeof b.transactions[0]==='string') { e.blockShape=true; throw e('块形状退化(hash 数组,verbose 未生效)') } return b; })), 'getBlock(n)')`。
+    - **CD377 要害**：必须**裸调 `p.send('eth_getBlockByNumber',[hexTag,true])`**；ethers `getBlock(n,true)` 抽象路径实测恒返回 hash 字符串数组致 join 静默失效一周（单测 C5 源码锁）。形状校验放 `_rpcCall` 的 fn 内——形状退化是 200-OK 成功响应，只有 fn 内 throw 才触发端点 failover。
+  - `_rpcCall(fn)`（SR:779-792）：`providers`；`idx = (_rrIndex++) % n`；逐端点 `fn(providers[idx])`，失败 failover 下一个，全失败 throw 最后错误（每次调用轮询起点）。
+  - catch：`err.blockShape` → `stats.blockShapeDegrades++`；`_shapeDegradeStreak++`；限频 warn `'blockShape'`；若 `_shapeDegradeStreak >= shapeBreakerThreshold(10)` → `_prefetchPausedUntil = Date.now() + shapeBreakerPauseMs(600000)`、error 日志 `块预取熔断 10min...`；**return `new Map()`（负缓存：空 Map 留缓存防同块重拉风暴）**。非 blockShape → throw（网络/超时，reject 逐出缓存）。
+  - 成功路径先 `_shapeDegradeStreak = 0`（即使随后发现 block===null 也归零）。
+  - `block === null` → throw `e.isBlockLag = true`（端点尚无该块 lag；不 failover；promise reject 逐出缓存，下笔/重试重拉）。
+  - 构造 map：遍历 `block.transactions`，仅 `tx && typeof tx.hash==='string' && typeof tx.from==='string'` → `map.set(tx.hash.toLowerCase(), tx.from.toLowerCase())`。
+- `_withTimeout(promise, label)`（SR:715-727）：`callTimeoutMs<=0` 原样返回；否则 `Promise.race` 超时 reject `${label} 超时 ${ms}ms`、`stats.callTimeouts++`，finally 清 timer。
+- `_makeProvider` / `_resolveRpcUrls` / `_ensureProviders`（SR:769-805）：见 §1.2；`_rpcCall` 还需 provider 池懒初始化（首次打印 `RPC 池就绪: hosts`）。
+
+### 7.5 路由事件映射（SR:206-213；RE 见 §8）
+
+- `setRouterEventUser(txHash, user)`：空任一返回；`_routerEventMap.set(txHash.toLowerCase(), user.toLowerCase())`；若 `size > routerEventMapLimit(50000)` → 删除前 `Math.floor(size/2)` 个键（插入序）。
+- `routerEventMapEnabled` getter：`_cfg.routerEventMap !== false`（缺省 true）。
+- 采集器 `_handleRouterEvent(log)`（FM:507-515 / FL:551-559）：`stats.routerEvents++`；`extracted = extractRouterEventUsers(log)`；null 返回；`stats.routerEventUsers += users.length`；逐个 `setRouterEventUser(extracted.txHash, user)`（**同 tx 多用户时后者覆盖前者**，如 Swap 双槽；见 §8）。
+- 双 collector 订阅幂等写；写入的是 lower txHash 与 lower user。
+
+### 7.6 WSS 通道挂入（SR:222-226）
+
+`attachWss(fn)`：`_wssFn = typeof fn === 'function' ? fn : null`；`_wssErrorStreak = 0`；`_wssCooldownUntil = 0`。collector `open` 每次调用（重连再 open 天然重挂、清零冷却）。未注入（单测/未接线）→ 层 3 天然跳过（=CD377 行为 bit 一致）。
+
+### 7.7 per-token 水位（waitTokenIdle / pendingFor / idleWaiters，SR:303-345, 403-409, 738-741）
+
+- `pendingFor(token)` = `(enqSeq.get(token) || 0) - (doneSeq.get(token) || 0)`。
+- `_bumpSeq(map, token)`：`set(token, old+1)`；若 `map.size > seqCacheLimit(100000)` → 删前 `floor(size/2)` 键。
+- `waitTokenIdle(token, deadlineMs=4000)`：`target = enqSeq.get(token) || 0`；`doneSeq >= target` → 立即 true；建 waiter `{target, resolve, timer}`，注册（cleanup 清 timer 与 Set，空则删 token）；`timer = setTimeout(() => resolve(false), max(0,deadlineMs))`；注册后复查 `done>=target` → resolve(true)。**语义**：只等内容开始时刻已入队的行；等待期间新入队行不打断等待（活跃票 fire 后持续成交不阻塞 settle）；deadline 到返回 false（帽语义，不区分超时原因）。
+- `_notifyIdleWaiters(token)`：`_pushResolved` 用 `setImmediate` 合并同拍，对 `done >= waiter.target` 逐个 `resolve(true)`。
+- EOA 快路 submit 同帧入队+定值（enq/done 同步推进）→ waitTokenIdle 立即返回 true（unfired 行不等待）。
+
+### 7.8 缓存裁剪、日志、stop、getStats
+
+- `_cacheKind` / `_cacheTxFrom`（SR:751-766）：set 后若 size > limit 删前 `floor(size/2)` 键（插入序）。`_kindCache` 唯一值 `'eoa'`；只由 WSS/块/单行反查的 from 反哺（from 恒 EOA）。
+- `_warnThrottled(key,msg,ms=30000)`（SR:684-690）：同 key 在 ms 内只打一次。
+- 日志绑定：`_logInfo/_logWarn/_logError` 用 `(logger.info||logger.log)?.call(logger, '', 'SenderResolver', msg)`（SR:810-812；**必须保接收者 `this`**，2026-10-09 a21fa102 崩溃案：解引用裸调 logger 方法 TypeError → 连锁 reject 崩进程）。
+- `stop()`（SR:351-388）：幂等 `_stopped=true`；先解析所有 idle waiter 为 false 并清空；`_wssFn = null`（collector 先 stop 后 resolver.stop，防残余 in-flight 行再走 WSS）；`deadline = now+3000`，每 50ms 轮询等 `_inflight === 0`（最多 3s）；遍历 `_timers` 清 timer、`stats.senderNull++`、`_pushResolved(item,null)`、清空；drain `_backlog` 逐个 shift、`senderNull++`、pushResolved(null)；destroy 所有 provider；info 日志。
+- `getStats()`：`{...stats, backlog, kindCacheSize, txFromCacheSize, blockCacheSize, routerEventMapSize}`。
+- 单测锚：`_test_sender_resolver` A1-A27（256 断言，含 WSS 层 A21-A27）；`_test_wait_token_idle_event`（14 条 LAT-2）。
+
+---
+
+## 8. router-events（RE）
+
+### 8.1 源表（双键 `(address 小写, topic0 小写)`，RE:67-93）
+
+| # | 地址（小写） | 事件 topic0 | 解码 spec | 说明 |
+|---|---|---|---|---|
+| 1 | `0x1de460f363af910f51726def188f9004276bf4bc`（GMGN） | Swap `0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a` | `{kind:'topics', slots:[1,2]}` | 双槽都取 |
+| 1 | 同上 | FeeCollected `0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92` | `{kind:'topics', slots:[2]}` | topics[1]=收费方不取 |
+| 2 | `0x3508dca95a64c9378cb07ef6f40553a50905372a` | Swap / FeeCollected（同 topic0） | 同 GMGN | 与 GMGN 同款同槽位 |
+| 3 | `0x01a21c857a3219991fba2b1a2824b1b758966b54` | `0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc` / `0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64` / `0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587` | `{kind:'topics', slots:[1]}` ×3 | 三事件均 topics[1]=用户 |
+| 4 | `0xd36b6d646ac6e23672e9eedec558164c7f2d6deb` | 匿名 `0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75` | `{kind:'data', words:[0,3]}` | 刻意不取 word1/2（tokenIn/tokenOut 槽位） |
+| 5 | `0x296b00198dc7ec3410e12da814d9267bb8df506a` | 同上 20ef… | `{kind:'data', words:[0,3]}` | 与 d36b 同族同款（双键防两址撞车） |
+| 6 | `0x5994814f2c4040b863a0125a45de152a8c2a4dec`（前置合约） | `0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c` | `{kind:'data', words:[2]}` | 0x168303… 路由恒定前置中介（非 trader 层地址，勿加入 `AGGREGATOR_ROUTER_ADDRS`） |
+
+- `ROUTER_EVENT_SOURCE_ADDRS` 顺序 = [GMGN, 3508, 01a2, d36b, 296b, 5994]（GMGN 居首，RE:96-103）。
+- `ROUTER_EVENT_TOPIC0_WHITELIST` 7 个 topic0（顺序：Swap, Fee, 01a2×3, 20ef, 1bb4，RE:106-114）。
+- `ROUTER_EVENT_SUBSCRIPTION = { address: ROUTER_EVENT_SOURCE_ADDRS, topics: [ROUTER_EVENT_TOPIC0_WHITELIST] }`（RE:117-120；eth_subscribe logs 语义：address 数组内 OR、topics[0] 数组内 OR、跨字段 AND）。
+- 与 `src/trading-engine/pre-check/aggregator-routers.js` 的 `AGGREGATOR_ROUTER_ADDRS`（9 址，trader 层）**是两张语义不同的清单**；5994 前置不得加入彼表。
+
+### 8.2 `extractRouterEventUsers(log)` 精确算法（RE:147-169）
+
+1. `topics = log && Array.isArray(log.topics) ? log.topics : null`；`!topics || !topics.length || !log.transactionHash` → null。
+2. `typeof log.address !== 'string' || !log.address` → null（**缺 address 不回退单键**，防跨源撞车洞）。
+3. `byAddr = ROUTER_EVENT_SPECS[log.address.toLowerCase()]`；`spec = byAddr ? byAddr[topics[0].toLowerCase()] : null`；`!spec` → null（未知组合不消费、绝不从 data 猜）。
+4. topics kind：遍历 `spec.slots`：`if (topics[slot]) users.push('0x' + topics[slot].slice(26).toLowerCase())`（**剥左填充 24 hex / 12 字节，取后 20 字节小写；不做长度/形状校验**）。
+5. data kind：遍历 `spec.words`（候选序）：
+   - `_dataWordAt(data, i)`：`data` 须 string 且 startswith `'0x'`；`start = 2 + i*64`；`data.length >= start+64` 才 `slice(start, start+64)` 否则 null。
+   - `_isAddressShapedWord(word)`：string 且 length 64；小写后前 24 字符全 `'0'`；后 40 字符 tail 非全 `'0'` 且非全 `'e'`（排除 0xEeee…×40 原生哨兵；右对齐 20 字节地址标准 ABI 形状）。
+   - 首个过形状门的 word → `users.push('0x' + word.slice(24).toLowerCase())` 并 **break（单用户）**。
+6. 返回 `users.length ? { txHash: log.transactionHash.toLowerCase(), users } : null`。
+- 探针样本：GMGN Swap topics `[swap, pad(0xaa..), pad(0xbb..)]`, txHash `0x12…12` → `{txHash:'0x1212…12', users:['0xaaaa…','0xbbbb…']}`（两用户）。
+- 链上真实样本 tests B11.7/B11.8（d36b data word0 用户 + word1/2 token 槽；5994 word0=0xEeee 哨兵排除 → word2 用户）。
+- 失败保留：映射 miss 不等待，块预取 join 兜底互补；data 槽漂移另一地址形状字=静默错值风险（缓解=候选序收紧+抽查）。
+
+---
+
+## 9. WssEventWriter（WR）
+
+- 常量：`EVENT_RETRY_MS_DEFAULT = 30000`；`EVENT_ALERT_THRESHOLD_ROWS_DEFAULT = 1000`；`EVENT_ALERT_RE_ALERT_MS_DEFAULT = 600000`（WR:33-35）。构造：`_retryMs = cfg.eventRetryMs || 30000`；`_alertThresholdRows = cfg.eventAlertThresholdRows ?? 1000`；`_alertReAlertMs = cfg.eventAlertReAlertMs ?? 600000`；`stats={eventsWritten,eventsFailed,queuePeak,queueAlerts}`（WR:42-62）。
+- `start()`（WR:65-73）：`_retryTimer` 已挂返回；`this._supabase = require('../services/dbManager').getClient()`；`setInterval(() => _flush().catch(error log), _retryMs)`。
+- `enqueue(kind, platform, info)`（WR:76-90）：构造行（§2.2）；`_write(row).catch(() => { _queue.push(row); _checkQueueWatermark(); warn 落库失败进重试队列 | kind=... platform=... token=... queue=... })`。**立即尝试插入，失败才入队**（绝不 fire-and-forget 静默丢）。**单行 insert（无批量）**；并发 enqueue 的 `_write` 可并行（无串行化），成功序不保证。
+- `_write(row)`（WR:92-96）：`await supabase.from('wss_events').insert([row])`；error → throw；成功 `stats.eventsWritten++`。
+- `_flush()`（WR:105-132）：`if (_writing || _queue.length === 0) return;` `_writing=true`；`survivors=[]; failed=0; firstErr=null`；`while (_queue.length > 0) { row=_queue.shift(); try { await _write(row) } catch(e) { stats.eventsFailed++; failed++; firstErr ||= e; survivors.push(row) } }`；`_queue = survivors`；`failed>0` → warn `events 重试 N 条失败保留（下轮再试） | queue=... 首错: ...`；`finally _writing=false`；然后 `_checkQueueWatermark()`。
+  - **per-row 独立重试（批次 4b）**：坏行不堵好行（事故反证：旧实现队头坏行整轮中断；单测 A）；失败行保相对序（读方幂等，保序非正确性要求）；flush 进行中 enqueue 失败 push 到同一 `_queue`，while 继续消费，绝不丢行（单测 B）。
+- `_checkQueueWatermark()`（WR:135-150）：`len=_queue.length`；`len>queuePeak` → 更新；若 `len > alertThresholdRows`：`!_queueAlerted || now - _lastQueueAlertAt >= _alertReAlertMs` → set alerted、lastAlertAt=now、`stats.queueAlerts++`、error 日志 `重试队列高水位 | queue=... > ...（per-row 重试继续，绝不丢事件）`；`else if (_queueAlerted && len <= threshold)` → alerted=false、info 日志 `重试队列回落 | queue=...`。
+- `stop()`（WR:153-169）：`if (_stopped) return; _stopped=true;` 清 `_retryTimer`；`try await _flush() catch error log`；若仍有残余：`kinds = [...new Set(queue.map(r=>r.kind))].join(',')`；error 日志 `停机残余 N 条 event 未落库（kind=...）——token_create 残余=对应 token 永久不可见`。（⚠ 不阻止 stop 后 enqueue；见 §14 Q7。）
+- `getStats()`：`{...stats, queueLength}`。
+- 单测 `_test_wss_event_writer_retry` 27/27：A 坏行不堵好行、B flush 中 enqueue 不丢、C 失败入队/恢复清空、D 水位节流/回落/再告、E stop 残余 kind 去重与幂等、F 默认参数、G 源码锁。
+
+---
+
+## 10. TokenCreate 启动回填（BF）与 CLI
+
+### 10.1 配置归一（BF:24-58）
+
+- `DEFAULTS = {enabled:true, maxBlocks:20000, overlapBlocks:50, chunkBlocks:5000, rpcUrl:null}`（块深≈2.5h@0.45s/块）。
+- `normalizeTokenCreateBackfillConfig(raw)`：
+  - `raw === false` → `{...DEFAULTS, enabled:false}`；
+  - `raw === undefined || null || true` → `{...DEFAULTS}`；
+  - 非 object 或 Array → throw `'tokenCreateBackfill 配置须为对象、boolean 或 false'`；
+  - 合并后校验：`enabled` 必须 boolean；`maxBlocks`/`chunkBlocks` 正整数；`overlapBlocks` 非负整数；`rpcUrl` string 或 null/undefined（undefined→null）；否则 throw 对应中文消息。
+- 归一在 collector 构造时调用（FM:196 / FL:213）→ 脏配置构造期 fail-fast。
+
+### 10.2 区间规划 `planTokenCreateBackfillRange`（BF:61-73，纯函数）
+
+- 入参非有限或 watermarkBlock<0 / headBlock<0 → null。
+- `fromBlock = max(0, floor(watermarkBlock) - overlapBlocks)`；`toBlock = floor(headBlock)`；`fromBlock > toBlock` → null。
+- `toBlock - fromBlock + 1 > maxBlocks` → `fromBlock = toBlock - maxBlocks + 1; truncated=true`（**截断保留尾部**）。
+- 返回 `{fromBlock, toBlock, truncated}`。
+- 探针：`{1000,1100,50,20000}` → `{950,1100,false}`；`{1000,1100,50,100}` → `{1001,1100,true}`；`{5,1100,50,20000}` → `{0,1100,false}`；`{1200,1100,10,20000}` → null。
+
+### 10.3 水位读取 `loadTokenCreateWatermark(supabase, platform)`（BF:85-98）
+
+`from('wss_events').select('payload, block_time').eq('kind','token_create').eq('platform', platform).order('block_time',{ascending:false}).limit(1)`；error throw `读取 token_create 水位失败: ...`；无行 → null；`bn = Number(row.payload?.blockNumber)`；非有限或 ≤0 → null；返回 `Math.floor(bn)`。（⚠ 按 `block_time` 排序非 `blockNumber`，且 null block_time 排序语义见 §14 Q10。）
+
+### 10.4 `backfillMissedTokenCreates(opts)` 精确流程（BF:131-279）
+
+- 入参：`{platform, moduleName, addresses, topic0, decodeLog(logLike, blockTimeMs), callbacks, logger, config, provider, supabase, dryRun?, rangeOverride?}`。
+- 跳过次序（**先于任何 RPC/DB**）：
+  1. `dryRun` → `{skipped:'dry_run'}`；
+  2. `!cfg.enabled` → `{skipped:'disabled'}`；
+  3. `addresses` 空/非数组 → `{skipped:'no_address'}`；
+  4. `callbacks.onBackfillTokenCreate` 非函数 → `{skipped:'no_callback'}`；
+  5. `!provider` → throw `'TokenCreate 回填缺少 provider'`；`!supabase` → throw `'TokenCreate 回填缺少 supabase client'`。
+- 区间：有 `rangeOverride`：`fromBlock=floor(Number(...))`、`toBlock=floor(...)`；非有限/负/from>to → throw；`head=toBlock`；`range={fromBlock,toBlock,truncated:false}`（不读水位、不查 watermark）。否则：`watermark = await loadTokenCreateWatermark`；null → info `跳过：DB 无历史 token_create 水位` 返回 `{skipped:'no_watermark'}`；`head = await provider.getBlockNumber()`；`range = plan(...)`；null → info `跳过：无回填区间（水位=... head=...）` 返回 `{skipped:'empty_range', watermark, head}`。
+- `range.truncated` → warn `区间超过 maxBlocks=...，已截断: blocks from→to（水位=... head=...）`。
+- **getLogs 分块**（BF:178-196）：`for (s=fromBlock; s<=toBlock; s+=chunkBlocks)`：`e = min(toBlock, s+chunkBlocks-1)`；每块最多 3 次尝试，`getLogs({address: addresses, fromBlock: s, toBlock: e, topics:[topic0]})`；失败 sleep `250*attempt`（250ms、500ms）；3 次全败 → throw `getLogs s-e 失败: ...`（**全量成功才写**，避免半截写入后水位前移永久漏前段）；成功 chunk 非空 push。`logs.length===0` → info 完成（链上事件=0 回填补写=0）并返回 `{fromBlock,toBlock,truncated,watermark,logs:0,decoded:0,existing:0,inserted:0,decodeFailed:0}`。
+- **块时间**（BF:204-216）：`blockNumbers = [...new Set(logs.map(l => Number(l.blockNumber)).filter(Number.isFinite))]`；`mapWithConcurrency(blockNumbers, 8, async bn => { getBlock(bn) 最多 3 次，失败 sleep 200*attempt; 仍失败 throw 'getBlock bn 失败: ...'; blockTs.set(bn, Number(blk.timestamp)) })`。
+- **解码**（BF:218-247）：逐 raw log：`bn=Number(raw.blockNumber)`；`ts=blockTs.get(bn)`；非有限 → decodeFailed++ continue；构造 `logLike = {address, topics, data, blockNumber: '0x'+bn.toString(16), logIndex: '0x'+Number(raw.logIndex||0).toString(16), transactionHash}`（归一 hex 同 WSS logEntry 形状）；`try info = decodeLog(logLike, ts*1000)`；异常 → decodeFailed++、warn `TokenCreate 回填解码失败 block=... tx=...` continue；`!info || !info.token` → decodeFailed++ continue；`key = String(info.token).toLowerCase()`；批内 `seenToken` 去重；push decoded。
+- **DB 去重**（BF:249-261）：`tokenList = decoded.map(lower)`；按 50 一批：`from('wss_events').select('token_address').eq('kind','token_create').in('token_address', batch)`（**不按 platform 过滤**）；error throw `查询已有 token_create 失败: ...`；收集 existing 小写。`missing = decoded.filter(not existing)`。
+- **回调**（BF:262-264）：`for (const info of missing) await callbacks.onBackfillTokenCreate(info)`（串行 await；引擎回调只 `eventWriter.enqueue('token_create', platform, info)`，本身异步无 await 语义）。
+- 汇总（BF:265-278）：`{fromBlock,toBlock,truncated,watermark,logs:logs.length,decoded:decoded.length,existing:decoded.length-missing.length,inserted:missing.length,decodeFailed}`；info 日志 `TokenCreate 启动回填完成: blocks from→to（截断） 水位=...|区间覆写 链上事件=... 已存在=... 回填补写=... 解码失败=...`。
+
+### 10.5 collector 侧接线与边界（FM:820-870 / FL:1305-1353）
+
+- 触发：仅首次 logs 订阅确认（id=2）后 `_scheduleTokenCreateBackfill()`（`_tokenCreateBackfilled` 防重，重连不再跑）。
+- 条件：`dryRun || !cfg.enabled` 返回；`callbacks.onBackfillTokenCreate` 非函数返回；否则 fire-and-forget `_backfillMissedTokenCreates().catch(err => warn 'TokenCreate 启动回填失败（不影响实时采集）: ...')`。
+- `_resolveTokenCreateBackfillRpcUrl()`：`cfg.rpcUrl` 优先；否则 ANKR HTTP（FM `_resolveAnkrHttpUrl` / FL 导入 `resolveAnkrHttpFromEnv`）；否则 `BlockchainConfig.CHAIN_CONFIGS.bsc.network.rpcUrl`。
+- provider：`_makeTokenCreateBackfillProvider(rpcUrl)`（`JsonRpcProvider(rpcUrl, 56, {batchMaxCount:1})`）。
+- addresses：FM `[tokenManagerV2]` +（`subscribeV1 && tokenManagerV1` 时追加）；FL `[portal]`。
+- topic0：FM `ethers.id(EVENT_SIGS.TokenCreate)`；FL `ethers.id(EVENT_SIGS.TokenCreated)`。
+- decodeLog：直接调用 `_parseTokenCreateInfo` / `_parseTokenCreatedInfo`（**不调 `_handleTokenCreate`** → 不注册 tokenPool/FA、不写 experiment_tokens、不播种行环；空窗 tick 缺失不得冒充完整历史 D4；单测 I3 源码锁）。
+- supabase：`this._supabase || dbManager.getClient()`。
+
+### 10.6 CLI `scripts/backfill-token-creates.cjs` 契约
+
+- 入口：`node scripts/backfill-token-creates.cjs --from-block <n> --to-block <n> [--platforms fourmeme,flap] [--dry]`；加载 `config/.env`；必要参数缺失/非整数/负/from>to/未知平台 → exit 1 中文错误。
+- 取 `dbManager.getClient()`（service key）；rpcUrl = `resolveAnkrHttpFromEnv() || BlockchainConfig...rpcUrl`；`provider = JsonRpcProvider(rpcUrl,56,{batchMaxCount:1})`；打印块区间与 head。
+- 构造两 collector（读 `default.json` contracts；`endpointFrom:'env'`）只为复用 `_parseTokenCreateInfo` / `_parseTokenCreatedInfo`。
+- 配置固定 `{enabled:true,maxBlocks:20000,overlapBlocks:0,chunkBlocks:5000,rpcUrl}`；`rangeOverride:{fromBlock,toBlock}`；platform 选择单/双。
+- 回调收集行 `{kind:'token_create', platform, token_address: info.token, block_time: info.blockTimeMs ? new Date(info.blockTimeMs).toISOString() : null, payload: info}`（与 WR 行同形，无 id）；打印每行；`--dry` 打印将补录数并 exit 0。
+- 非 dry 且 rows>0：100 行/批 `supabase.from('wss_events').insert(batch)`，错即 throw；再按 50 地址/批 `select('token_address').eq('kind','token_create').in(...)` 回读计数；打印 `WROTE N 条；回读 token_address 命中 M 行`；exit 0。
+
+---
+
+## 11. 边界、反例与基线实测
+
+### 11.1 Node 探针实测数值例（v23.4.0，基线 093732b3）
+
+| 项 | 输入/表达式 | 实测输出 |
+|---|---|---|
+| FM topic0 全表 | `ethers.id(EVENT_SIGS[name])` | 见 §4.1（5 值） |
+| FL topic0 全表 | 同上 | 见 §5.1（5 值） |
+| `FLAP_TOTAL_SUPPLY` | 常量 | `1000000000`（1e9） |
+| `p0BnbFromMaxRaising` | `14100000000000000000n, 1` | `4.496208e-9` |
+| 同上 quote 盘 | `14100000000000000000n, 0.01` | `4.4962080000000004e-11` |
+| 平台常量 | `FOURMEME_LAUNCH_PRICE_BNB` / `FLAP_LAUNCH_PRICE_BNB` | `4.496173469e-9` / `5.546337995470633e-9` |
+| `planTokenCreateBackfillRange` | 见 §10.2 | 见 §10.2 |
+| `isDustV2WbnbReserve` | `9999999999999999n, 0.01` / `10000000000000000n, 0.01` | `true` / `false` |
+| `isDustV2WbnbReserve` | `14201060353170n`（默认 0.01） | `true`（T111 事故池） |
+| V2 汇率例 | quote 6dec、token0=quote、r0=1000e6、r1=2e18 | `rate = 0.002` |
+| V3 汇率例 | sqrtPriceX96=floor(2^96√2)、quote 18dec token0=quote | `2.0000000000000004` |
+| V3 汇率例 | 同上 quote 6dec token0=quote | `2.0000000000000004e-12` |
+| V3 汇率例 | 同上 quote 6dec token0=other | `5e-13`(≈4.999999999999999e-13) |
+| `extractRouterEventUsers` GMGN Swap 两槽 | pad(0xaa..), pad(0xbb..), tx `0x12..` | `{txHash:'0x1212…', users:['0xaaaa…','0xbbbb…']}` |
+| 行环满帽 | 3500 行 | rows=3300(capped=true), anchorTickCount=3000, head 0..299 + tail 500..3499 |
+| 行环未播种 | 10 行 | rows=10, anchorTickCount=10, capped=false, partial=true, ringPartialPulls=1 |
+| 行环乱序排序 | (5,2),(5,1),(4,9) | tx 序 `['z','a','b']` |
+| 水位告警 | threshold=5 / reAlert=150ms | 5 行告警 1（peak 5）；节流内 20 行不重告（peak 仍 5）；+160ms 后 26 行告警 2（peak 26） |
+
+### 11.2 零 DB 单测基线实测（本机 `node <file>`，Node v23.4.0）
+
+| 测试 | 结果 | 说明 |
+|---|---|---|
+| `_test_embedded_collector_architecture.cjs` | ✅ 48 通过 / 0 失败 | A 接线（双平台/实验级覆盖/shared resolver-writer）、B 事件双投、C tick 端到端、D TPA 接线、E 双平台/Flap 回归、F 源码锁（含 stop 顺序 F3 / setExperimentId 计数 F5）、G 启动接线 |
+| `_test_sender_switch_and_router.cjs` | ✅ 46 通过 / 0 失败 | 消费侧 COALESCE / router share（属 richer-analysis/FA） |
+| `_test_tick_buffer_watermark.cjs` | ✅ 73 通过 / 0 失败 | 两 collector 参数化；J 源码锁零 drop；L config 双键 |
+| `_test_wss_event_writer_retry.cjs` | ✅ 27 通过 / 0 失败 | A-G |
+| `_test_token_create_backfill.cjs` | ✅ 49 断言 | A 归一/规划 B 主流程 C 跳过 D 截断 E getLogs 重试 F 解码失败 G 真 collector 形状 H 只跑一次 I 引擎回调源码锁 |
+| `_test_fourmeme_quote_conversion.cjs` | ✅ 全部通过 | A dust 边界 B getTokenQuote（含 A 重试 3 次/C blockTag 137732139）B2 ANKR 推导 C 源顺序（WBNB→1、V2→V3→USDT/bnbUsd→多跳→null）D 交易分支 E 毕业分支 |
+| `_test_watcher_quote_conversion.cjs` | ✅ 100 通过 / 0 失败 | T1-T16（换算/TTL/SWR/负缓存/异常/inflight 保序/QuoteSet 单调/毕业/启动回放/分块/退避/回放 URL 五分支/暂存保护/持久化/V2 灰尘） |
+| `_test_wait_token_idle_event.cjs` | ✅ 14 条 | LAT-2 事件驱动 waitTokenIdle |
+| `_test_backtest_quote_token_passthrough.cjs` | ✅ 9 passed | quote_token 透传契约（回测） |
+| `_test_flap_quote_conversion.cjs` | ✅ 81 断言 | **trader**（Portal 二段式 swap），不属本 spec |
+| **`_test_sender_resolver.cjs`** | ❌ 默认 exit 1；`--unhandled-rejections=warn` 下 ✅ 256 断言 | **基线红（环境+测试夹具）**：见下 |
+| **`_test_flap_session_created_backfill_bypass.cjs`** | ❌ 默认 exit 1（T3 失败 FATAL）；原型桩 `_fetchQuoteRateFromRpc=async()=>0.5` 后 ✅ 34 passed | **基线红（测试陈旧于 LAT-3）**：见下 |
+
+**基线红 1：`_test_sender_resolver`（Node 23 strict unhandled rejection）**
+- 触发：测试 B 段用 `{fourmemeWs:{}}`（无 contracts）构造 FM collector 并调 `_handleTokenCreate`（如 B10 行 753），collector fire-and-forget `_fetchLaunchPriceBnb` / `_getTokenQuote` → `_ensurePcsContracts()` 以空 `tokenManagerV2=''` 调 `new ethers.Contract('', TM2_ABI, provider)`；ethers 6.16 在 provider 下对空 target 生成异步 ENS 错误（`UNCONFIGURED_NAME value=""`）成为 unhandled rejection；Node v23 默认 `--unhandled-rejections=throw` 终止进程。`_test_sender_resolver` 自身断言在 `--unhandled-rejections=warn` 下 256 全通过。
+- 影响/建议：Rust 不应复刻该异常通道（collector 构造校验 contracts 缺失或测试夹具补齐地址）；QA 跑 JS 基线锚须加 `--unhandled-rejections=warn` 或修夹具（属 JS 仓库改动，本 spec 不擅自改）。
+
+**基线红 2：`_test_flap_session_created_backfill_bypass` T3**
+- 触发：LAT-3（commit `380df54a`）在 FL:830-834 给实时 `TokenQuoteSet` 加 fire-and-forget 汇率预热 `_refreshQuoteRate(quoteToken)`；测试 T3 先 `_processLog(QuoteSet)`（预热启动并进入 `_quoteRateInflight`，离线环境真实 RPC 失败落负缓存/返回 null），随后才 `c._fetchQuoteRateFromRpc = async()=>0.5` 打桩；trade 走 `_getQuoteConversion` join 已存在的 inflight（无法被晚到的实例桩拦截）→ 负缓存/失败 → tick 被跳过 → `_tickBuffer[0]` undefined。
+- 影响/建议：**产品语义（预热）是正确的、必须迁移**；测试需在 QuoteSet 之前注入桩（或改用可注入 provider）。用原型桩提前返回 0.5 后 34 断言全过。记 OPEN-QUESTION，勿以此红判 Rust 失败。
+
+### 11.3 事故反证与最小边界（fixture 必须覆盖）
+
+1. **exp_id 恒 NULL（08-27 防线）**：ENG 不调 collector.setExperimentId；tickRow experiment_id null → 删实验不级联删 wss_price_ticks（ENG F5；`_test_embedded_collector_architecture` B/C）。
+2. **公共路由污染（0x1de460 案）**：trader_address=router 合约；sender_address=tx.from EOA；两阶段喂食物价段不依赖 sender，wallet 段用真 sender（`_test_sender_resolver` A2/A3/A4/B5）。
+3. **flap quote 冒充（0xcf91，2026-09-27）**：盲期未回放完成不得把 quote 价当 BNB 价落库 → 暂存/白名单/回放；`_test_watcher_quote_conversion` T14/T15、`_test_flap_session_created_backfill_bypass` T1-T9。
+4. **盲期白名单（0xdf7a，2026-10-28）**：session-created BNB 票即时处理不暂存；历史票照暂存；decode 失败保守暂存；QuoteSet 实时先到即时换算（T2/T3/T4/T5/T8/T9）。
+5. **fourmeme ERC20 quote 盘（44 BNCB→44 BNB，2026-12-03）**：TokenCreate 同块首笔 trade 时 getTokenInfo 返回全零结构 → A 重试/C 创建块归档/B Ankr helper；`_test_fourmeme_quote_conversion` B（tokenManager=0x0 ×2 后成功，attempt=3；耗尽返回 null 不缓存 0x0）；D3/D4 跳过语义；E3 fundsBnb=null。
+6. **V2 灰尘池（T111 MAX/METAB）**：WBNB 储备 1.42e-5 BNB 挂价 rate 2.0966（真实≈0.87，虚高 2.4×）→ `wbnbReserve < 0.01e18` 降级 V3；边界恰 0.01 不拦；自定义阈值 0.5 边界。
+7. **V3 零流动性挂价（wTCENTx，2026-09-30）**：`liquidity<=0n` 池全部弃用；USDT 中转 ÷ bnbUsd；bnbUsd=0 时 FM 继续多跳、FL 直接 null。
+8. **CD377 块预取形状退化**：ethers `getBlock(n,true)` 恒返回 hash 数组 → 必须裸 `p.send('eth_getBlockByNumber',[hex,true])` + fn 内形状门（`!Array.isArray(transactions)` / `typeof transactions[0]==='string'`）→ 200-OK 也 failover；全端点退化 → 负缓存空 Map（blockPulls 不增）+ 连续 10 块熔断 10min（`_test_sender_resolver` A15-A17）。
+9. **CD378 WSS 单笔主路径**：txFrom 缓存后、块 join 前插入层；in-flight join（A25 lookups=1/resolved=2）；3 错熔断（A23b：`wssErrorBreakerThreshold` 测试置 3；默认 5）；溢出 32 计数（A24）；熔断期不调 WSS 不计 lookups/fallbacks（A26）；无 wssFn 走块 join（A27）；WSS null 后 late 复查（A22）；重连 attachWss 清零冷却。
+10. **T426 TokenCreate 空窗回填**：只补 wss_events；DB 无水位跳过；maxBlocks 截断尾部；getLogs 全成全写；去重按 token_address + kind 不按 platform；回调只 enqueue（`_test_token_create_backfill` A-I）。
+11. **T253 D4 行环完整性**：TokenCreate 播种 partial:false；懒建/清扫复活 partial:true；60min 清扫窗（0x4509 断流 12m10s 须保全史）；满帽 head300+tail3000 拼接去重。
+12. **LAT-2/3/4**：waitTokenIdle 事件驱动（setImmediate 合并同拍）；QuoteSet/TokenCreate 预热；pending log 300ms RPC 兜底（当前无单测 → fixture 必补）。
+13. **tickBuffer 绝不丢行**：水位告警仅 log/回调，buffer 全程零 splice/shift/drop；落库失败整批 unshift 重试；坏行二分定位仅丢单坏 tick。
+14. **WR create 行绝不丢**：队头坏行不堵队列；flush 中 enqueue 不丢；stop 残余 kind 留痕。
+15. **wss-down guard**：60s 检查，≥5min 强踢、≥15min 置 wss_down；从未收消息以 startTime 为锚。
+
+### 11.4 差分 fuzz 建议（QA）
+
+- WSS 帧乱序/重复/跨块：随机生成 newHeads/logs/QuoteSet/trade 序列（含同块多 tx、logIndex 倒置、重复 txHash:logIndex、未知 topic0、缺字段、非法 data），比较 FM/FL 的 `_tickBuffer` 行集合（按 tx_hash+log_index 排序后逐字段）、ring `pullTokenTicks` 输出、stats 计数。
+- SenderResolver 乱序/延迟/失败注入：随机 router map 到达时点、WSS null/error、块 null/形状退化/网络错、txFrom 命中、stop 竞态、overflow；断言每个 tick 最终 sender（或 null）且路径计数和=终态行数。
+- 汇率/RPC 形状 fuzz：随机 reserves/decimals/sqrtPriceX96/liquidity、missing pool、revert、dust 边界 ±1 wei；比较 rate 与换算结果（≤1e-9）。
+- 回填区间 fuzz：随机 watermark/head/overlap/maxBlocks/chunkBlocks、乱序 log、重复 token、decode 异常、getLogs/getBlock 瞬时失败；比较 summary 与回调顺序。
+- 时钟 fuzz：冻结/推进 Date.now 验证 TTL/SWR/负缓存/breaker/reconnect 退避/水位节流/回放退避。
+
+---
+
+## 12. 停用模块耦合、外部依赖与注入点
+
+### 12.1 gang 边界（不迁）
+
+- `src/collectors/gang-ankr-ws-collector.js`（1684 行）按 Gate 0 裁定**不迁移**（CLAUDE「gang 平台已停止」；全自动子空间否证）。保留 JS 代码与常量（`GANG_TOTAL_SUPPLY=1e9`、`TOPIC0_MAP`、`V3_CREATED_TOPIC0` 等）。
+- 与本次迁移的交界线：
+  - `router-events.js` 为三 collector 共享——**迁 RE，gang 留 JS**（其 require 引用不受影响）。
+  - `token-create-meta.js` 里 `platform==='gang'` 分支 lazy require gang 常量；Rust 侧 gang 路径不在 M4 范围（若 web/回测需读历史 gang 行，可保留常量占位，见 M2/M3 spec）。
+  - FL 的 QuoteSet/quote 机制**不要**复制进 gang；gang 用「Created topics[3] 定终生 + wss_events token_create 48h 重建 + 未知 token 暂存队列」，与 flap 的 `TokenQuoteSet` 回放不同源，不在本 spec 实现范围。
+  - 引擎 `_wsPlatforms()` 若配置 `platform:'gang'` 会构造 gang collector（JS 现状）；Rust M4 对 `platform==='gang'` 的处理需显式决策（建议 fail-fast/仅保留历史数据读取，不启动采集）——列 §14 Q15。
+  - gang collector 仍保留 `PENDING_LOG_MAX_WAIT_MS=15000`（未随 LAT-4 改），FL/FM 为 300——说明 LAT-4 只改现役两平台。
+
+### 12.2 外部行情（另档）
+
+- `external-market-watcher.js` + `external-market/{ankr-ws-client,chain-configs,swap-decoder,pool-discovery}.js` 属 external-market spec（只订阅本实验持仓毕业票池 V2 Swap/Sync、回撤卖出）。采集侧仅通过 `onGraduation(info)` 提供 `dexPool` / `quoteToken` / `quote` 字段（§2.2），供引擎 `_armExternalMarketWatch`（ENG:6276-6281）。
+
+### 12.3 停用服务隔离
+
+- 叙事分析（`src/narrative/**`）、Jev、OPB、legacy preBuy/GMGN 均**不被 collector 直接引用**。采集链纯事件→tick/事件持久化→FA/tokenPool/引擎回调。
+- 采集器仅通过引擎回调间接进入：`_handleNewToken`（`_enrichCorpus` 等，引擎侧；停用叙事/关服务时不应影响采集）；`_handleGraduation`（FA.noteGraduation + 毕业卖/外盘）。Rust collector 应采用注入 trait/sink，不内置任何叙事/GMGN 逻辑。
+- `latencyTrace` 是唯一跨到 trading-engine 的模块引用（`noteTick`）；Rust 可定义 `LatencySink` 默认 no-op（LAT 观测，不参与交易判定）。
+- 默认关机制（gmgnPreBuy/gmgnWalletStats/accountHealthCheck/gmgnEntryCheck）在引擎层，不在 collector。
+
+### 12.4 外部依赖与注入点（Rust 必须显式注入，便于零网络单测）
+
+| 依赖 | JS 形态 | JS 调用点 | Rust 建议 trait / 注入 |
+|---|---|---|---|
+| WSS 传输 | `ws` WebSocket（open/message/error/close/send/ping/terminate/close/readyState） | FM `_connect`, FL `_connect` | `WsTransport`（事件流 + `send_json` + `ping` + close/abort）+ 可注入脚本化 transport（fixture 重放） |
+| JSON-RPC over WSS & HTTP | ethers `JsonRpcProvider` / `Contract` / `AbiCoder` | `_rpcRequest`、SR providers、PCS/Helper 合约调用、getLogs/getBlock | `RpcClient`（method/params→JSON 响应；可注入 canned 响应）；`ProviderPool`（轮询索引 + per-call failover）；ABI decode 用 alloy/ethers-rs 等价（keccak topic0 必须与 `ethers.id` 逐位相同） |
+| 时钟与定时器 | `Date.now()` + `setInterval/setTimeout/setImmediate` | 全部 | `Clock` trait（now_ms）+ 可注入 scheduler/暂停时钟（tokio time pause 或手动队列） |
+| 数据库 | supabase-js `from().upsert/insert/select/eq/in/gt/order/limit` | FM/FL flush、watermark、WR、QuoteMap load、BF | `DbClient` trait（PostgREST 语义；`richer-supabase` 扩展 upsert/insert/select 构件）；service key |
+| TokenPool | 实例方法 | `_handleTokenCreate`, `_emitTick` | `TokenPoolSink` trait（getToken/addToken/updatePrice） |
+| FA | 实例方法 | `_handleTokenCreate`, `_feedFa`, `_feedWallet`, `_fetchLaunchPriceBnb` | `FactorSink` trait（register_token/process_tick/apply_wallet_tick/set_launch_price_bnb） |
+| 引擎回调/钩子 | 构造 callbacks + 属性钩子 | FM/FL | 回调结构 + 可选 hook trait（on_tick_emitted/on_tick_buffered/on_tick_buffer_high_watermark） |
+| LatencyTrace | 模块单例 `noteTick` | `_emitTick` | `LatencySink` trait 默认 no-op |
+| 环境变量 | `process.env.ANKR_WS_URL/ANKR_API_KEY` | 端点/Ankr 推导 | `EnvConfig`（构造注入，不读全局） |
+| Logger | 依赖 `this` 的 logger 方法 `(expId, tag, msg[, data])` | 全部 | `Logger` 接口（保留 tag 常量；Rust 无需 receiver 坑） |
+
+---
+
+## 13. Rust 结构 / 切片建议与验收
+
+### 13.1 建议模块布局（`rust/crates/richer-collector/src/`）
+
+```
+lib.rs
+config.rs          // 收集器配置归一/默认值（FM/FL/senderResolve/quoteRate/tokenCreateBackfill）
+types.rs           // TickRow, WssEventRow, Decoded*, GraduationInfo, QuoteSetInfo, TokenCreateInfo
+clock.rs           // Clock trait + SystemClock + TestClock
+topic0.rs          // 事件签名→topic0（编译期常量或 keccak 计算；与 ethers.id 对拍）
+abi.rs             // 解码工具（地址小写化、formatEther→f64、16进制解析）
+fourmeme/collector.rs   // FM 状态机（按职责再分 ws.rs/decode.rs/quote.rs/ring.rs）
+flap/collector.rs       // FL 状态机（QuoteSet、backfill、盲期暂存）
+tick_pipeline.rs   // _emitTick/_feedFa/_feedWallet/_pushTickRow、tickBuffer、watermark、upsert bisect
+tick_ring.rs       // per-token 行环（head300/tail3000/sweep/pullTokenTicks）
+quote_rate.rs      // TTL/SWR/负缓存/inflight + V2/V3/multihop（提供 trait 便于数学单测）
+router_events.rs   // 6 源双键表、extractRouterEventUsers、订阅参数
+sender_resolver.rs // 6 层链、缓存、块预取、形状退化熔断、WSS breaker、waitTokenIdle
+wss_event_writer.rs// 重试队列/水位/stop
+token_create_backfill.rs // 配置/区间/主流程
+scripts/backfill_token_creates.rs // CLI（M4 后半或 richer-cli 挂载）
+```
+- `richer-collector` 依赖 `richer-core`（Clock/Decimal/错误/JSON 对拍）、`richer-supabase`（PostgREST 原语）、`richer-fa`（若直接调用 FA trait 则仅依赖接口；建议由 `richer-engine` 实现 sink trait，collector 只定义 trait 以保持反向依赖清晰）。
+- 必须**单一实现**共享管线（JS 两份复制是历史；Rust 用泛型/配置区分 FM/FL 差异，但逐位保持 §5.8 差异表）。若为对拍安全而保留两份薄壳，也应共用同一 tick pipeline/ring/writer/sender。
+- 并发模型：建议单事件循环（async task + mpsc）顺序处理 `_processLog` 完成事件，仿 JS microtask 顺序；定时器经 scheduler 抽象；`_rpcRequest` pending map 用 `HashMap<u64, oneshot::Sender<Result<RpcResponse>>>` + timeout task。**注意 JS 对每条 log 调用 `_processLog` 是 fire-and-forget 异步，await 点（盘型/汇率 RPC）会挂起当前 log 而不阻塞后续 log**——Rust 若不希望并行挂起影响到达序，可用 per-log spawned task + 共享 inflight join，并且 `_emitTick` 顺序由 await 完成序决定（与 JS 同构）。此点须在 fixture 用「首笔 quote RPC 挂起、第二笔同 token log 到达」场景对拍（§14 Q19）。
+
+### 13.2 `richer-supabase` 需补原语
+
+当前 skeleton 仅 `SupabaseConfig` / `Filter {Eq, In}` / `page_ranges` / `range_header` / `headers`。M4 需要：
+- `PostgrestClient`（service key；72s timeout 继承 dbManager 语义；错误对象保留 `{code,message}` 以匹配 `23505` 与数据错误正则）。
+- `insert(table, rows)`（单行/批量）、`upsert(table, rows, on_conflict, ignore_duplicates)`（Prefer: `resolution=ignore-duplicates` / `on_conflict=`）。
+- `select` 链：`eq`、`in`、`gt`、`order(asc/desc)`、`limit`；返回 JSON 数组 + `{data,error}`。
+- 测试用 `DbClient` trait 便于零 DB 单测；`richer-supabase` 自身单测仅纯逻辑/请求构造。
+
+### 13.3 fixture 录制需求
+
+录制格式建议：JSONL 场景文件（每条含 `t_ms`、`kind`、`payload`；确定性时钟），每场景一段 JSON 事件流 + 期望输出（tick 行/事件行/回调序列/stats 子集/pullTokenTicks）。**真实 raw WS 帧与 RPC 响应**优先从 182 抓取脱敏，合成样本用 `ethers` 构造并保留原始 hex。
+
+必录集合（id 建议）：
+- **WS 帧**：`ws_fm_suback_heads_logs`、`ws_fl_suback_logs_quote`、`ws_router_sub_{gmgn_swap,fee,3501a2,d36b,296b,5994}`、`ws_unknown_topic`、`ws_rpc_response_blocktime`、`ws_rpc_error`、`ws_close_reconnect`、`ws_router6_sources`（6 源地址全）。
+- **事件日志**：FM 5 事件 + FL 5 事件、每事件边界（空 data/截短 data/非法地址/大数/string 空/税币 7777/非税 8888）、含真实链上样本（d36b/5994 data、GMGN Swap 双槽）。
+- **RPC 响应**：`rpc_block_full`、`rpc_block_hash_array`（形状退化）、`rpc_block_null`（lag）、`rpc_block_non_array`、`rpc_tx_from`、`rpc_tx_null`、`rpc_tx_error`、`rpc_getlogs_chunks`、`rpc_getblock_ts`、`evm_getTokenInfo_{bnbs,quote,zero,retry_success,error}`、`evm_tokenInfos_maxRaising`、`evm_v2_pair_{ok,no_pair,dust,zero_reserve}`、`evm_v3_{pool_liq0,best_liquidity,token0_quote,usdt_bridge}`、`evm_router_getAmountsOut`、`evm_decimals_{6,18}`。
+- **DB 行**：`db_wss_events_quote_map_{empty,混序零址,非法行}`、`db_wss_events_watermark`、`db_ticks_upsert_{ok,dup,dataerr_bisect,networkerr}`、`db_events_insert_fail_queue`。
+- **纯算法**：`ring_pull_{under,over,overlap,partial,missing,unordered}`、`quote_rate_ttl_{fresh,swr,stale,negative,inflight_order}`、`backfill_plan_*`、`router_decode_*`、`dust_boundary_*`。
+- **集成**：`collector_e2e_fm_replay`、`collector_e2e_fl_quote_backfill`、`collector_e2e_blind_whitelist`、`sender_resolver_full_chain`、`fa_two_phase_{eoa,contract_reorder,outlier_first_writer,chain_late,dust}`（与 richer-fa 共享）、`watermark_fake_clock`。
+- 大文件（真实 tick 流）放 182 并在 `fixture-index.json` 登记 sha256；小合成 JSON 进 repo。
+
+### 13.4 建议 Rust 单测名（与 JS 测试映射）
+
+| Rust 测试（建议） | 覆盖 JS 锚 |
+|---|---|
+| `collector::fm_decode_events` / `flap_decode_events` | FM/FL ABI 全事件 + topic0 常量 |
+| `collector::ws_subscriptions_and_dispatch` | `_test_sender_resolver` C6/B12、`_test_embedded...` |
+| `collector::pending_log_fallback_lat4` | LAT-4（JS 当前无单测，新增覆盖） |
+| `collector::tick_pipeline_two_phase_order` | B5/B6/B7/B8/B9/B10、two-phase 契约 |
+| `collector::tick_buffer_watermark_no_drop` | `_test_tick_buffer_watermark` 73 断言 |
+| `collector::tick_ring_pull_semantics` | T253 D4 + 探针（3500 行/乱序/partial） |
+| `collector::fm_quote_conversion_sources_and_retry` | `_test_fourmeme_quote_conversion` |
+| `collector::flap_quote_set_replay_and_blind_whitelist` | `_test_watcher_quote_conversion` + `_test_flap_session_created_backfill_bypass`（需修正预热桩） |
+| `collector::flap_quote_rate_ttl_swr_inflight` | T1/T3/T4/T5/T6/T7/T16 |
+| `collector::tick_upsert_bisect_and_flush` | `_test_embedded...` B4 + watermark |
+| `sender_resolver::full_chain_matrix` | `_test_sender_resolver` A1-A27、A20 不变量 |
+| `sender_resolver::block_shape_degrade_breaker` | A15-A17 |
+| `sender_resolver::wss_channel_join_breaker_overflow` | A21-A27 |
+| `sender_resolver::wait_token_idle_event_driven` | `_test_wait_token_idle_event` |
+| `router_events::decode_table_and_shape_gate` | B11.1-B11.9 |
+| `wss_event_writer::retry_queue_watermark_stop` | `_test_wss_event_writer_retry` 27 |
+| `token_create_backfill::normalize_plan_flow` | `_test_token_create_backfill` A-I |
+| `engine_wiring::stop_order_and_no_set_experiment_id` | `_test_embedded...` F3/F4/F5 + A1-A4 |
+| `parity::collector_replay_*` | fixture 端到端 与 JS 输出逐字段 compare |
+
+### 13.5 验收清单
+
+- [ ] `cargo test --manifest-path rust/Cargo.toml -p richer-collector --workspace` 全绿（含上述单测 + fixture replay）。
+- [ ] 对拍工具 `scripts/rust-parity/compare.cjs --js ... --rust ...`：全部场景逐字段 0 diff；浮点 ≤1e-9；缺失键 vs null 按 README 契约。
+- [ ] 事件解码：10 个 topic0 与 `ethers.id` 逐字节相同；所有字段类型/大小写/字符串逐位一致；未知 topic0 计数与 FL `unknownTopic0` 表一致。
+- [ ] 直连 7 红线：静态断言 + 运行期证据（tickRow experiment_id null；无 setExperimentId 调用；upsert onConflict/ignoreDuplicates；tickBuffer 不丢行；WR create 行失败入队不丢）。
+- [ ] stop 顺序：eventWriter → senderResolver → collectors → external（集成测试断言顺序与回推进 buffer）。
+- [ ] 两阶段喂食：EOA 同 tick 两段；合约乱序回推；FA 价格段先于 wallet 段；`applyWalletTick` 无 state fail-loud；`price_outlier` 回写在 flush 前；`quote_token` 仅价格段。
+- [ ] SenderResolver：6 层每层正/反例 + 计数器不变量 + WSS 熔断/块形状熔断/负缓存/stop 竞态 + `waitTokenIdle` 帽与唤醒。
+- [ ] TokenCreate 回填：跳过次序、rangeOverride、截断、全成全写、去重不按 platform、只 enqueue、CLI dry/写/回读。
+- [ ] 停用模块隔离：无叙事/Jev/OPB/GMGN 引用；gang 未进编译路径（或显式 reject）；external 接口仅 info 字段。
+- [ ] 覆盖矩阵：`pointtype-arm-matrix.json` 无 collector 条目已确认；跨域契约（tick/ring/feed）在 M2/M3 replay 中覆盖 29 pointType / 119 臂的启用与逐臂开启对拍（由上游 spec 的临时激活配置驱动，collector 侧需提供相同 replay 事件流；本模块不持有 active:false 项）。
+- [ ] 基线红登记：`_test_sender_resolver`（Node23 unhandled）+ `_test_flap_session_created_backfill_bypass`（LAT-3 预热）在 QA 报告显式标注，不误判为实现差异。
+- [ ] 新增测试覆盖 JS 当前缺口：LAT-4 pending fallback、`_schedulePendingFallback` timer 行为、`_onBlockTimeResponse` NaN 分支、WR start 前 enqueue 行为（若决定定义）。
+
+---
+
+## 14. OPEN-QUESTION（交 Lead / 用户裁定，不在 spec 擅自改语义）
+
+1. **基线红 `_test_sender_resolver`**：Node v23.4.0 严格 unhandled rejection + 测试空 `contracts` 触发 ethers 异步 ENS 错误。是否按「修 JS 测试夹具 / Rust 构造校验非空合约地址」两条线处理？Rust 是否要求 contracts 缺失 fail-fast（当前 JS 构造不抛、运行到首笔 trade 才跳过）？
+2. **基线红 `_test_flap_session_created_backfill_bypass` T3**：LAT-3 预热导致测试竞态。建议修测试（QuoteSet 前注入 `_fetchQuoteRateFromRpc` 桩）；是否允许同步改 JS 测试文件由 Lead 安排（本 spec 不擅改）。
+3. **FM `_fetchQuoteRateFromRpc` 的 `quote === WBNB_BSC` 特判（FM:1512）大小写死分支**：生产 quote 恒小写，`WBNB_BSC` 混合大小写 → 永不命中，WBNB 计价盘会走 V2/V3/multihop 计算（结果通常等价但有额外 RPC；若无池则可能 null）。Rust 逐字复刻（推荐）还是修正为 `lowerAddr(quote) === WBNB_BSC.toLowerCase()`？须用户裁定并登记 divergence。
+4. **SR 路由映射键大小写**：`setRouterEventUser` 存 `txHash.toLowerCase()`，但 `_processItem` 三处 `this._routerEventMap.get(item.txHash)` **未 lower**；`tickRow.tx_hash` 原样。若上游 WSS 返回 mixed-case txHash 则路由映射恒 miss（块预取兜底但不零 RPC）。Rust 复刻还是统一 lower？属潜在 bug，需裁定。
+5. **`_processedTickKeys` 键大小写**：`${transactionHash}-${logIndex}` 未 lower；同 tx 若大小写不同会双计（WSS 通常一致）。Rust 复刻还是归一？
+6. **`tickBuffer.flushIntervalMs` 缺省双值**：default.json 500，代码回退 2000。Rust 配置缺省应取 500（运行时生效值）还是 2000？建议 500 并注明。
+7. **WssEventWriter 边界**：`enqueue` 在 `start()` 前调用会因 `_supabase=null` TypeError 进重试队列（被 catch 转入 queue）；`stop()` 后 enqueue 仍会写/入队且 `_stopped` 不拦截。Rust 复刻还是定义 fail-fast/拒绝？需与引擎生命周期用例对拍。
+8. **pending fallback 的 `rpcRequested` 无重试**：`eth_getBlockByNumber` 响应缺 timestamp（或 NaN）时 item 留在 `_pendingLogs` 但 `rpcRequested=true`，之后仅靠新 head 到达才可能回填；若 head 已越过/断流将滞留（cap 2000 时丢最老）。是否保持逐字行为？
+9. **FL `_loadQuoteMapFromDb` 无界加载**：全表 `token_quote_set` 分页 1000 行（注释 362 万行 ~3 分钟），无上限/时间窗；且启动回放窗口 `watermark-100` 依赖该水位。Rust 是否逐字（含无界）并在 fixture 用缩小集；大表性能是否需另议（不改语义前提下优化分页并发/流式）？
+10. **水位按 `block_time` 排序**：`loadTokenCreateWatermark` 用 `order('block_time', desc).limit(1)`；若存在 `block_time IS NULL` 行（`info.blockTimeMs` 缺/0），Postgres DESC 默认 NULLS FIRST 可能取到 null 行导致 watermark 跳过/错误。是否改按 `payload.blockNumber` 或加 `NOT NULL` 过滤？需确认现实数据是否含 null block_time（回填/旧行）。
+11. **盲期暂存丢弃与 settled 置位**：`pendingBackfillDropped` 每次推入溢出 +1（仅丢 1 行时精确）；`_flushPendingDuringBackfill` 先置 settled=true 再重放，重放异常时剩余丢弃且 flushed 不增。Rust 复刻即可，但需明确 stats 字符串/日志文案是否纳入对拍。
+12. **SR per-token seq 裁剪不对称**：`_enqSeq`/`_doneSeq` 各自超 `seqCacheLimit=100000` 时删前一半；裁剪后同 token 新入队从 1 起，若 done 残留更大会使 `pendingFor` 为负、`waitTokenIdle` 立即 true（可能早放行）。保持逐字或修正？需评估作弊门 settle 正确性。
+13. **FL 裸调 `_processLog` 的异常路径**：FL `_handleLog`/`_handleHead`/`_onBlockTimeResponse` 调用 `_processLog` 无 `.catch`（FM 多数带），依赖 `_processLog` 内部 try/catch 覆盖；但 `_processLog` 顶部暂存路径与 decode 前的异常（如 `_stashExemptDuringBackfill` 已自 catch）若未来改动可能产生 unhandled rejection。Rust 统一 Result 传播即可；是否视为 FL 差异登记？
+14. **环 partial 升级**：trade 先于 TokenCreate 到达建成 partial:true 后，迟到 `_handleTokenCreate` 不会将 partial 升级为 false（`!has` 条件）。保持逐字还是补升级？涉及 D4 门层拒买语义。
+15. **gang 平台在 Rust 引擎的配置行为**：当前 JS `_wsPlatforms` 对 platform='gang' 返回 ['gang'] 且构造 GangAnkrWsCollector；Gate 0 不迁 gang。Rust 对 `platform='gang'` 实验/配置应 fail-fast、忽略还是只读历史？需 Lead/用户裁定边界（M5 消费）。
+16. **`_getQuoteConversion` 等待统计差异**：FM 直接返回 `_refreshQuoteRate`（无 `_awaitQuoteWithStats` 统计），FL 包 `_awaitQuoteWithStats`；FM 的 `_awaitQuoteWithStats` 只用于 `_getTokenQuote`。stats 字段名也不同（`tokenQuoteAwait*` vs `quoteConversionAwait*`）。Rust 照抄两套字段。
+17. **四层数值精度**：`Number(reserve * 10^dec)` 超出 2^53 丢低位、`Number(formatEther)` 已有 double 舍入；V3 `sqrtPriceX96` double 化。Rust 需用 f64 做同样运算顺序（先 BigInt 乘再 as f64）逐位接近；对拍容差 1e-9 是否足够覆盖极端储备（需在 fuzz 中纳入超 2^53 储备样本）。
+18. **并发/顺序语义**：JS `_processLog` 对每条 log 是异步发起的（不同 log 可交错 await RPC），同 token 的 tick 输出顺序由各 await 完成序决定；FL QuoteSet 回放重放是串行 await。Rust 采用何种执行器保序策略，需 QA 用「首笔慢 quote RPC + 后续同 token tick」fixture 对拍确认。
+19. **`_quoteRates` 负缓存与预热交互**：预热失败落 60s 负缓存；FL 后续 tick 在 negTtl 内跳过（宁漏不污染）；测试陈旧即由此触发。Rust 复刻，fixture 需在预热前注入桩。
+20. **测试矩阵归属**：`test-matrix.json` 中若干非 collector 测试标到 `richer-collector`、`tick_buffer_watermark`/`wait_token_idle_event` 标到 `richer-analysis`；是否由 PM 批量改矩阵（本 spec §0.2 已列建议归属）。
+21. **`_tokenQuoteInflight` 首次消息失败后 `_tokenQuote` 永久缓存语义**：`_fetchLaunchPriceBnb` 在 `_tokenQuote` 无值时写 `quote`（含 `0x0`）；若此时归档查询尚未可见（token 同块新创建）可能把 `0x0` 写入永久缓存？代码在 `_fetchLaunchPriceBnb` 中 `if (!this._tokenQuote.has(tk)) this._tokenQuote.set(tk, quote)`，而 `quote` 来自 `_tm2Contract._tokenInfos(token)`（latest，可能竞态全零结构 `quote=0x0`）。这是否构成与 `_getTokenQuote` 三重根治同源的竞态漏洞？需用户/Lead 评估（可能需 Rust 同样行为或补防线，属策略/机制裁定）。
+22. **FL `_processLog` 中 TokenQuoteSet 的 `blockTimeMs`**：实时路径有 `blockTimeMs = blockTimeSec*1000`；回放路径 `_applyQuoteSetLogs` 不产生 blockTimeMs，不落库（设计如此）；`_loadQuoteMapFromDb` payload 期望 `blockTimeMs` 仅审计。无需改，确认即可。
+23. **`wss_events` 回填脚本与实时重复**：CLI `backfill-token-creates.cjs` 直接 insert 而不是走 WR；若同时有实验写行可能产生重复 `token_create`（无唯一约束、读方取最早）；Rust CLI 保持直接 insert 还是走 WR（需连 DB 重试队列）？需裁定。
+
+---
+
+> 附：本 spec 所有行号基于基线 `093732b3`（工作树 src/test/config 无未提交改动）；Node 探针命令与输出可复现：`node -e "require('ethers').id(...)"` 等（见 §11.1）。
