@@ -9,7 +9,7 @@
 - 对应 `pointtype-arm-matrix.json`：**本 spec 模块不定义任何 pointType / sellPointType / 门臂 / FA 因子键**（无 `active:false` 临时开启项）。唯一关联是跑批闸门读取 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / 普通做市币 `active` 状态（见 §5.4）
 - 本机验证环境（所有「Node 实测」均在此环境，2026-12-24）：Node `v23.4.0` / V8 `12.9.202.28-node.11` / zlib `1.3.0.1-motley` / ICU `76.1` / `Intl` locale `zh-CN` / 宿主 TZ `UTC+8`（`getTimezoneOffset()=-480`） / macOS Darwin。**严格对拍默认环境固定 `TZ=UTC`（Lead 2026-12-24 裁定，§4.0）；本机探针中所有带时区偏移的时间串在 UTC+8 与 UTC 下解析结果一致，无偏移串的差异已按 ST-OQ-3 闭合。**
 - 约束：本 spec 只读取源码、运行只读 Node 探针与既有零 DB 单测；不改任何 JS/Rust/其它 docs。
-- 修订记录：v2（2026-12-24）按 QA 预审 `docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md`（NEEDS-FIX B1–B11 + 非阻断勘误）与 Lead 裁定修订；B1–B11 逐项闭合见 §10。
+- 修订记录：v2（2026-12-24）按 QA 预审 `docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md`（NEEDS-FIX B1–B11 + 非阻断勘误）与 Lead 裁定修订；B1–B11 逐项闭合见 §10。v2.1（2026-12-24，QA 复验 §8.3 非阻断项）：修正 sidecar hash 样例为统一 2026 输入（graduation `2e6d2ca24219e4a6`）、B1 RawValue 透传范围/小写 hex/PostgREST 规范化、B2 retryBase 1.5/3.5、§4.1.4 确定序口径、§4.3 dirty 分支 clamp 文案、TC-OQ-7 对象键引用语义、NaN 文案精度、ST-OQ-10 验收前置说明。
 
 ### 0.1 权威边界与切片映射（Lead 2026-12-24 裁定，B10）
 
@@ -144,13 +144,14 @@ Sidecar hash 规则（`sha1Hex(s) = crypto.createHash('sha1').update(String(s)).
 
 - `platformKey = [...platforms].sort().join('+')`（JS 默认 `Array.sort` 按 UTF-16 码点；平台名均为小写 ASCII，照 `fourmeme+flap` 排序后为 `flap+fourmeme`）。
 - token-meta：hash 输入 `${scopeKey}|${platformKey}`。
-- graduation：`addrDigest = sha1Hex([...tokenMeta.keys()].slice().sort().join(','))`；hash 输入 `${scopeKey}|${platformKey}|${startTimeFilter}|${endTimeFilter}|${addrDigest}`（**JS 模板字符串插值**：`null` → `"null"`；数字 → 十进制最短串，如 `1760054400000`）。
-- Node 实测样例（范围 window scope，platform `fourmeme`+`flap`，地址 `['0xAAA','0xBBB']`，`start=1760054400000`、`end=1760227200000`）：
+- graduation：`addrDigest = sha1Hex([...tokenMeta.keys()].slice().sort().join(','))`；hash 输入 `${scopeKey}|${platformKey}|${startTimeFilter}|${endTimeFilter}|${addrDigest}`（**JS 模板字符串插值**：`null` → `"null"`；数字 → 十进制最短串，如 `1791590400000`）。
+- Node 实测样例（**统一 2026-10-10~2026-10-12 UTC 输入**：`start=1791590400000`、`end=1791763200000`，对应 scope `win-20261010t000000000z_20261012t000000000z`；platform `fourmeme`+`flap`，地址 `['0xAAA','0xBBB']`）：
   - `platformKey='flap+fourmeme'`
   - `token-meta` 哈希输入 `win-20261010t000000000z_20261012t000000000z|flap+fourmeme` → 文件名 `token-meta-86b9d44ec6a0ec86.json`
   - `addrDigest='dcc44f3ffe393d112893f9d63586827cd70d5fb4'`
-  - graduation 哈希输入 `win-20261010t000000000z_20261012t000000000z|flap+fourmeme|1760054400000|1760227200000|dcc44f3ffe393d112893f9d63586827cd70d5fb4` → 文件名 `graduation-9304c1d9b70f6114.json`
+  - graduation 哈希输入 `win-20261010t000000000z_20261012t000000000z|flap+fourmeme|1791590400000|1791763200000|dcc44f3ffe393d112893f9d63586827cd70d5fb4` → 文件名 `graduation-2e6d2ca24219e4a6.json`
   - 缺省窗口（`null`）输入片段为 `...|flap+fourmeme|null|null|dcc44f...`
+  - 校正说明（QA 复验）：旧版样例误用 2025 毫秒值 `1760054400000`/`1760227200000` 配 2026 scope，得出错误 `9304c1d9b70f6114`；统一 2026 输入后 graduation 文件名应为 `2e6d2ca24219e4a6`（本版已更正，fixture/单测以本值为准）。
 
 ### 2.2 磁盘格式契约（JS 现有缓存兼容性 / 字节级）
 
@@ -168,9 +169,9 @@ Sidecar hash 规则（`sha1Hex(s) = crypto.createHash('sha1').update(String(s)).
   2. 行序严格按 `id` 数值升序（`rows.sort((a,b)=>a.id-b.id)`；测试与真实样本均验证 `rows[i].id` 严格递增）。
   3. 行 = Supabase 返回的原始 DB 行**原样**（不增删字段、不改值类型）。真实样本字段与类型：`id` number(int)、`token_address` string(小写 hex)、`trade_type` string(`buy`/`sell`)、`trader_address` string、`sender_address` string|null、`price_bnb` number、`price_usd` number|null、`bnb_amount` number、`token_amount` number、`block_number` number、`block_time` string（Postgres 风格 `2026-10-04T06:18:12+00:00`；亦可能是 `...Z`）、`tx_hash` string、`log_index` number、`price_outlier` boolean、`platform` string、`quote_token` string|null。**注意**：缓存不强制 numeric 列是字符串——真实 DB 行里 `price_bnb` 已是 JSON number；单测合成行可能给字符串（`"1.25e-8"`）；消费侧 `BacktestEngine._loadWssTicks` 才 `Number(row.price_bnb)`。因此缓存层必须**原样保存值类型**，不得强制转字符串/数字。
   4. **键序与数字/值文本字节（B1 修订，Lead 2026-12-24 裁定）**：JS 写侧保留输入对象键序与 `JSON.stringify` 的紧凑文本（真实样本顺序如上；对象键序 = DB/输入行原序）。缓存行（及 sidecar）的**解压后 payload 字节必须与 JS `JSON.stringify` 输出一致**，逐字节验收冻结到 fixture（见 §2.11）。硬规则：
-     - **Rust 读取既有缓存/行时必须原样透传 payload 行，不得重序列化**：用 `serde_json::value::RawValue`/原始行字节或等价「原始 token 保留」表示；禁止 `from_str::<serde_json::Value>` 再 `to_string`（QA 实测 `serde_json 1.0.157`：`0.0000044013061271390045` → `4.4013061271390045e-6`、`1.0` → `1.0`、`-0.0` → `-0.0`、`1e20` → `1e+20`，与 JS 字节不一致）。读侧返回行、frozen 重写、delta 追加、compaction 合并均必须保留原行 JSON 文本（或对新增行用下述 JS 兼容格式化器）。引擎消费仍按字段取语义值（`Number(row.price_bnb)` 等），但缓存层/对拍层不得改写原始文本。
-     - **Rust 新写缓存（MISS/STALE 增量/compaction）必须与 JS `JSON.stringify` 逐字节兼容**：紧凑无空格、`:`/`,` 分隔；字符串转义按 JS `JSON.stringify`（引号/反斜杠/控制字符 `\n\t\r\b\f\uXXXX`；非 ASCII/CJK/emoji/U+2028/U+2029 原样输出——Node 实测 `JSON.stringify({u2028:'\u2028'})` 输出字面字符，`ctrl '\u0001'` 输出 `\u0001`）；**数字格式化必须与 JS Number→String 的 JSON 规则一致**：`-0` → `0`；有限整数/整值浮点不带 `.0`（`1.0`→`1`、`100.0`→`100`）；十进制阈值 `1e-6 <= |x| < 1e21` 用十进制（`1e20` → `100000000000000000000`、`0.0000044013061271390045` → `0.0000044013061271390045`、`0.000001` → `0.000001`）；阈值外短指数且指数无前导零、正指数带 `+`（`1e21`→`1e+21`、`1e-7`→`1e-7`、`5.612148472697304e-9` 保持不变）；`NaN`/`±Infinity` 按 JS JSON 输出 `null`（合法 DB 行不应出现，fixture 无需但保留规则）。Node 实测样例：`JSON.stringify({a:1.0,b:1e+21,c:-0.0,d:1e-7,price_bnb:5.612148472697304e-9,price_usd:0.0000044013061271390045})` → `{"a":1,"b":1e+21,"c":0,"d":1e-7,"price_bnb":5.612148472697304e-9,"price_usd":0.0000044013061271390045}`；parse→stringify 对真实样本前三行逐字节稳定（`true`）。实现上推荐 **优先原样保留输入行文本（RawValue/原始字节）+ 新增字段用 JS 兼容序列化器**；若用 `serde_json` 重写，必须自带/启用上述 JS 兼容数字+字符串序列化（不得直接 `serde_json::to_string(Value)`），并由 `< 1e-6 / 1e20 / 1e21 / -0 / 1.0 / 1e-7 / 0.0000044013061271390045` 逐字节 fixture 锁定。同一规则适用于 `token-meta`/`graduation` sidecar 的数值与字符串（`createdAtSec`、`totalSupply`、`launchPriceBnb`、`tsMs`、`fundsBnb` 等）。
-     - 若输入行来自数据库驱动而非原始 JSON 文本，DB 驱动解码后构造的行值必须按上述 JS 兼容规则序列化；`id` 整数不得输出为 `1.0`/指数。
+     - **Rust 读取已落盘缓存文件（base/delta/sidecar）的原始行文本可 RawValue 原样透传，不得重序列化**：用 `serde_json::value::RawValue`/原始行字节或等价「原始 token 保留」表示；禁止 `from_str::<serde_json::Value>` 再 `to_string`（QA 实测 `serde_json 1.0.157`：`0.0000044013061271390045` → `4.4013061271390045e-6`、`1.0` → `1.0`、`-0.0` → `-0.0`、`1e20` → `1e+20`，与 JS 字节不一致）。从磁盘既有 base/delta 读出后返回/STALE 追加/compaction 合并/重写时，旧行必须保留**原文件中的行 JSON 文本**（逐字节不变）；frozen 读同样透传。**范围限定（QA §8.3.1）**：仅「已落盘缓存文件里的行文本」可原样透传；**从 PostgREST/DB 新拉取的行即使 HTTP 响应是原始 JSON 文本，也必须先解码为值，再按下述 JS `JSON.stringify` 兼容规则重写——不得透传 DB 侧数字文本**（PostgreSQL 可能输出 `4.4013061271390045e-06`、不同 scale/尾零等，与 JS `JSON.stringify` 不等；例：DB 文本 `4.4013061271390045e-06` 必须先解码，JS 写出应为 `0.0000044013061271390045`）。引擎消费仍按字段取语义值（`Number(row.price_bnb)` 等），但缓存层/对拍层不得改写已落盘行的原始文本。
+     - **Rust 新写缓存（MISS/STALE 增量/compaction 的新行）必须与 JS `JSON.stringify` 逐字节兼容**：紧凑无空格、`:`/`,` 分隔；字符串转义按 JS `JSON.stringify`（引号/反斜杠/控制字符 `\n\t\r\b\f\uXXXX`，**`\uXXXX` 的 hex 为小写**，如 `\u001f`/`\u000b`/`\u0001`；非 ASCII/CJK/emoji/U+2028/U+2029 原样输出——Node 实测 `JSON.stringify({u2028:'\u2028'})` 输出字面字符，`ctrl '\u0001'` 输出 `\u0001`）；**数字格式化必须与 JS Number→String 的 JSON 规则一致**：`-0` → `0`；有限整数/整值浮点不带 `.0`（`1.0`→`1`、`100.0`→`100`）；十进制阈值 `1e-6 <= |x| < 1e21` 用十进制（`1e20` → `100000000000000000000`、`0.0000044013061271390045` → `0.0000044013061271390045`、`0.000001` → `0.000001`）；阈值外短指数且指数无前导零、正指数带 `+`（`1e21`→`1e+21`、`1e-7`→`1e-7`、`5.612148472697304e-9` 保持不变）；`NaN`/`±Infinity` 按 JS JSON 输出 `null`（合法 DB 行不应出现，fixture 无需但保留规则）。Node 实测样例：`JSON.stringify({a:1.0,b:1e+21,c:-0.0,d:1e-7,price_bnb:5.612148472697304e-9,price_usd:0.0000044013061271390045})` → `{"a":1,"b":1e+21,"c":0,"d":1e-7,"price_bnb":5.612148472697304e-9,"price_usd":0.0000044013061271390045}`；parse→stringify 对真实样本前三行逐字节稳定（`true`）。**实现口径**：读取既有文件用 RawValue 透传；从 DB 新拉取的行先解码为值与类型，再用 JS 兼容序列化器写新行/新 sidecar/新 delta；compaction 重写时旧（缓存原行）保留原文本、新（增量）按 JS 兼容规则序列化；不得直接 `serde_json::to_string(Value)`。由 `< 1e-6 / 1e20 / 1e21 / -0 / 1.0 / 1e-7 / 0.0000044013061271390045 / \u001f` 与 PostgREST 输入 `4.4013061271390045e-06` 规范化 fixture 锁定。同一规则适用于 `token-meta`/`graduation` sidecar 的数值与字符串（`createdAtSec`、`totalSupply`、`launchPriceBnb`、`tsMs`、`fundsBnb` 等；sidecar 由值构造，全部按 JS 兼容规则序列化）。
+     - 若输入行来自数据库驱动而非原始 JSON 文本，DB 驱动解码后构造的行值必须按上述 JS 兼容规则序列化；`id` 整数不得输出为 `1.0`/指数；**不得把 DB 原始数字文本直接拼入 JSON**（如 PostgreSQL `e-06`）。
 - 压缩字节可移植性声明（TC-OQ-1 已按 Lead 裁定闭合）：**deflate 压缩流不要求跨实现字节一致**（Node zlib 1.3.0.1-motley level 6 vs Rust 压缩器可不同），**但解压后 payload 字节必须逐字节一致**，且 meta 语义与 `gzipBytes`（= 实际写入的压缩文件 size）自洽。Node 23.4.0 实测（JS oracle 期望，写侧不强制）：
   - 空 payload gzip 恰 20 字节：`1f8b080000000000001303000000000000000000`
   - payload `{"a":1}\n` 的 gzip 恰 28 字节：`1f8b0800000000000013ab564a54b232ace5020046a3e87408000000`
@@ -515,7 +516,7 @@ Sidecar hash 规则（`sha1Hex(s) = crypto.createHash('sha1').update(String(s)).
 |---|---|---|
 | `bt.tick_cache.sample_js_base` | 现有真实样本 `case-b052ea7e-7659-4600-967a-a69faa899e63/flap.jsonl.gz` + `.meta.json`（sha256 见 §2.2.1；若仓库不宜存 3MB，可登记 `fixture-index.json` 182 路径 + 本地小样本） | Rust 解码行数 26992、首/末行逐字段等、首/末 id、解压 sha256、meta 全字段校验 |
 | `bt.tick_cache.synthetic_miss_stale_frozen` | 上述 §2.9 的 2+2 行合成序列：**输入行原文 JSON 文本**（base payload sha256 `4fcf04e7…`、行 1/2 完整文本见 §2.9；delta 文本 sha256 `9ec5ffb8…`）、期望 base payload 字节、meta JSON（固定/排除 savedAt）、delta 文件字节、期望返回 rows | **逐字节 payload**（解压后）+ meta 字段 + source 枚举；Rust 写出 payload 与 JS `JSON.stringify` 逐字节一致 |
-| `bt.tick_cache.json_serialization` | 数值/字符串边界表：`1.0`→`1`、`1e20`→`100000000000000000000`、`1e21`→`1e+21`、`-0.0`→`0`、`1e-7`→`1e-7`、`5.612148472697304e-9`、`0.0000044013061271390045`、`0.000001`、字符串数字 `"1.25e-8"`、含引号/反斜杠/换行/中文/emoji/U+2028/U+0001 的字符串、嵌套对象、行键序；sidecar numeric（`createdAtSec`/`totalSupply`/`launchPriceBnb`/`tsMs`/`fundsBnb`） | Rust JS 兼容序列化器逐字节与 Node `JSON.stringify` 一致；Rust 读侧 RawValue 原样透传不改写数字 token；禁止 serde Value roundtrip |
+| `bt.tick_cache.json_serialization` | 数值/字符串边界表：`1.0`→`1`、`1e20`→`100000000000000000000`、`1e21`→`1e+21`、`-0.0`→`0`、`1e-7`→`1e-7`、`5.612148472697304e-9`、`0.0000044013061271390045`、`0.000001`、**PostgREST 原始文本 `4.4013061271390045e-06` → 规范化输出 `0.0000044013061271390045`（DB 新行先解码再 JS 兼容序列化，禁直通 DB 文本）**、字符串数字 `"1.25e-8"`、含引号/反斜杠/换行/中文/emoji/U+2028/U+0001 的字符串、**控制字符 `\u001f`/`\u000b` 小写 hex**、嵌套对象、行键序；sidecar numeric（`createdAtSec`/`totalSupply`/`launchPriceBnb`/`tsMs`/`fundsBnb`） | Rust JS 兼容序列化器逐字节与 Node `JSON.stringify` 一致；Rust 读**已落盘**缓存行 RawValue 原样透传不改写数字 token（DB 新行不得直通原文）；禁止 serde Value roundtrip |
 | `bt.tick_cache.empty` | 空集 meta + 20 字节空 gzip（**20 字节=JS oracle 期望**） | JS 写侧断言 20 字节；Rust 写侧断言 Node gunzip 可解、0 字节 payload、CRC/ISIZE 合法、meta.gzipBytes=实际 size；FRESH/frozen 空数组、meta 校验 |
 | `bt.tick_cache.meta_invalid` | 坏 JSON / 缺 version / maxId 字符串 / baseRows+deltaRows≠rows / 只给部分 delta 字段 / columnsTag 不等 | `_readMeta` 返回 null → 失配/MISS 或 frozen throw |
 | `bt.tick_cache.delta_cases` | v1 meta、撕裂尾、delta 截短、delta 缺失、delta 行数 > deltaRows、压缩阈值 2、原行 RawValue 跨 STALE/compaction 字节不变 | §2.5 全部分支与日志 + 字节透传 |
@@ -542,7 +543,7 @@ Sidecar hash 规则（`sha1Hex(s) = crypto.createHash('sha1').update(String(s)).
 - **TC-OQ-4（frozen 快照覆盖范围，默认）**：默认**保持 JS 现状**：frozen 只冻结 tick 行 + 窗口 token-meta + 窗口/Case graduation sidecar；源实验/Case 通道 token 元数据、Case 成员仍查 DB，源实验通道无 graduation sidecar。runner 注释「零 DB 装载查询/同快照」按 §5.6 RN-OQ-8 收窄；不新增 sidecar（行为变更需另裁）。
 - **TC-OQ-5（`_writeSorted` 排序对 `id` 的 JS 强转，默认）**：默认**逐字复刻 JS 顺序**：先 `rows.sort((a,b)=>a.id-b.id)`（按 JS 减号/数值强转语义，含 NaN 比较器视为 0 的实际引擎行为）再逐行 `_validateRowId` 校验/报错；补坏 id 多行 fixture 锁定触发顺序与文案。Rust 不得先校验后排序。
 - **TC-OQ-6（`_readMeta` 对 `gzipBytes` 缺失/非数，默认）**：逐字保持：`_readMeta` 只校验 version/maxId/rows/columnsTag/delta 字段；`gzipBytes` 缺失/非数交给 sizeOk 严格等判失配 → 正常模式 `缓存失配` drop+MISS、frozen 报 `frozen tick cache 不可用`（而非 `meta 损坏`）。fixture 断言文案。
-- **TC-OQ-7（token-meta entry[0] 非字符串的 Map 键语义，B3 衍生）**：JS 不校验 `entry[0]` 类型且用任意值作 `Map` 键（JSON 侧 `42`/`null`/对象均可解析为键；对象键按引用相等，frozen 读时每条 entry 新对象，重复对象键不会合并）。默认 Rust 读侧保留 `entry[0]` 的原始 JSON/键值语义，`_tokenMeta` 键类型可为 Raw 键或按 JS 等价（建议侧车仅存字符串地址 + fixture 覆盖非字符串不 throw 行为）；如需限制为字符串须先改 JS 并登记 divergence。
+- **TC-OQ-7（token-meta entry[0] 非字符串的 Map 键语义，B3 衍生，QA §8.3.6）**：JS 不校验 `entry[0]` 类型且用任意值作 `Map` 键：原始值按 SameValueZero（`42` 与 `"42"` 不同、`null` 合并、`42` 重复合并），**对象/数组键按引用相等**——frozen 读时每条 entry 的 `entry[0]` 是独立解析出的新对象，两个结构相同的对象键**不会合并**（各占独立条目）。Rust 若用 Raw JSON 文本或 `Value` 值相等作键，会把两个同结构对象键错误合并。**默认规则**：(a) fixture 仅覆盖 JS 语义可确定的场景——字符串地址、数值/布尔/null 等原始标量（按 JS 值语义），以及「单个对象键不重复」场景（覆盖不 throw）；不把「两个同结构对象键」的合并/不合并当作可移植对拍点（若必须，Rust 读侧须为每条 entry 的非原始键分配唯一键槽位/引用 id 以逐位复刻 JS 引用语义）；(b) 正常生产 sidecar 只含字符串地址；(c) 如需限制为字符串须先改 JS 并登记 divergence。
 
 ---
 
@@ -578,7 +579,7 @@ Sidecar hash 规则（`sha1Hex(s) = crypto.createHash('sha1').update(String(s)).
     | `false` | 4 | 0 | 8 |
     | `0` | 4 | 0（合法） | 8 |
     | `-1` | 4 | 500 | 8 |
-    | `1.5` / `3.5` | 4 | — | 8 |
+    | `1.5` / `3.5` | 4（非整数） | 1.5 / 3.5（`Number.isFinite && >=0` 接受） | 8（非整数） |
     | `'abc'` | 4（Number→NaN） | 500 | 8 |
     | `''` | 4（Number('')=0） | 0 | 8 |
     | `[]` | 4（Number('')=0） | 0 | 8 |
@@ -778,7 +779,7 @@ JS 现状：**`flush` 本身对 DB 写失败不抛错**（所有 `_dbCallWithRet
 
 | fixture id | 内容 | 断言 |
 |---|---|---|
-| `bt.write_buffer.opts_coercion` | §3.1 实测表全组合：`dbWriteMaxAttempts` `'3'`/`'2'`/`true`/`null`/`0`/`-1`/`1.5`/`false`/`[]`/undefined；`dbWriteRetryBaseMs` `'250'`/`null`/`false`/`-1`/`'abc'`/`true`/`''`/undefined；`signalUpdateConcurrency` `'4'`/`true`/`null`/`0`/`3.5`/`false`/`''`/undefined | 三个内部字段值逐项与 JS 实测一致（含 `'2'` 下 `_dbCallWithRetry` 总调用 2 次） |
+| `bt.write_buffer.opts_coercion` | §3.1 实测表全组合：`dbWriteMaxAttempts` `'3'`/`'2'`/`true`/`null`/`0`/`-1`/`1.5`/`false`/`[]`/undefined；`dbWriteRetryBaseMs` `'250'`/`null`/`false`/`-1`/`'abc'`/`true`/`''`/undefined/`1.5`/`3.5`；`signalUpdateConcurrency` `'4'`/`true`/`null`/`0`/`3.5`/`false`/`''`/undefined | 三个内部字段值逐项与 JS 实测一致（含 `'2'` 下 `_dbCallWithRetry` 总调用 2 次；retryBase `1.5`/`3.5` 保留原值） |
 | `bt.write_buffer.disabled_paths` | `writeBufferEnabled=false`：信号 INSERT + 后续状态/metadata update；`saveToken`/`updateTokenStatus` 失败；快照直写失败/成功（冻结时钟） | 信号 update 全部缺失；saveToken/updateTokenStatus 失败只写 data-service logger（实验日志无 ERROR、返回 false 调用方不知）；trade.save 成功/失败传播；snapshot 真实时钟与 ERROR 文案 |
 | `bt.write_buffer.queue_swap` | 操作序列（insert s1 → pause flush → add s2 → resume → flush；并发 flush A/B） | 写入顺序、batch 内容、pendingCount、stats、`_flushChain` 清空 |
 | `bt.write_buffer.meta_merge` | 同批 insert+update、跨批 update 两次、无 metadata update、insert 无 metadata | insertRow.metadata / update payload 的全量键集与值（含初始键保留、后写覆盖） |
@@ -826,6 +827,7 @@ JS 现状：**`flush` 本身对 DB 写失败不抛错**（所有 `_dbCallWithRet
    - `tokenAddresses` 首次出现序、每票 `tradesData` 传入子集顺序与浮点累加序均以该确定序结果为准。**确定序默认固定为 `(created_at ASC, id ASC)`**（以 `id` 消除同刻平手；若改纯 `id ASC` 主序虽也是确定序，但会改变 `tokenAddresses` 首现序与浮点累加序，故不采用；任何 DB 分页实现必须产出与此相同序列）。
    - **divergence 登记**：JS 源码现行仅 `.order('created_at', {ascending:true})` 无 `id` 次级键（单测源码锁 E1 只锁内存 comparator，不锁查询）；跨页同 `created_at` 时 Postgres 无确定序。严格对拍 fixture 必须保证同刻行不跨页（单页或唯一 `created_at`），使 JS 现行查询与确定序 oracle 逐位一致；跨页同刻场景以确定序 oracle 为准，JS 冻结前由 Lead/PM 安排同步或登记 divergence。不得因该风险擅自在 JS 改查询（本 spec 不改 JS）。
    - 内存内三级排序（`created_at||executed_at` → `executed_at||0` → `id`）**不变**。
+   - **182 A/B 残余风险（QA §8.3.7，已登记）**：确定序 `(created_at,id)` 与 JS 现行无 id tie 在「>1000 行且同刻跨页」时可能取数集合不同（单页同刻由内存三级 comparator 吸收）；单任务 A/B 若遇该形状需按 divergence 说明复跑/登记，非 spec 缺口。
 5. **ST-OQ-5 默认（逐字复刻两套 JS 阈值）**：**同时逐字复刻**：官方 `ExperimentStatsService.calculateTokenPnL` 尘阈值 `<= 1e-8`（弹出队列）、回合归因 `attributeRounds` 尘阈值 `<= 1e-11`、CLI 对账容差 `EPS=1e-9` 超差 throw。测试 34 **固化当前分歧**（官方 `-0.5` vs 归因 `-0.499999995`，差 `4.999999969612645e-9`），不再有「必须二选一」阻塞；只有用户另行裁定统一阈值时才允许同时改 JS 与 Rust（并重录 fixture/台账）。
 6. **验收执行**：§7 测试 29–35、37 及 `bt.stats.*`/`bt.round_pnl` fixture 在 `TZ=UTC` 下运行；fixture 时间全带偏移、id 用 UUID、DB 响应按确定序单页或无跨页同刻；确定性字段（8 数值 + 计数/字符串）按 README 严格对拍（非浮点逐位、浮点 abs/rel ≤1e-9），`calculatedAt`/日志时间戳/`updated_at` 等墙钟字段冻结或排除；分歧与 quirk（`totalReceived` 含 remainingCost、1e-8 vs 1e-11）按本文锁定，不接受「运行环境 locale/TZ」作为差异来源。
 
@@ -892,7 +894,7 @@ JS 现状：**`flush` 本身对 DB 写失败不抛错**（所有 `_dbCallWithRet
      ```
      - 队列空时（无持仓/超卖）：`remainingToSell` 原样保留，但 `totalBNBReceived += outputAmount` 仍执行（卖所得全额计入票级）。
      - `oldest.cost` 用浮点减法逐步扣减，可能残留极小正/负值。
-     - **非数值字符串边界（非阻断勘误 #12，Node 实测）**：官方用 `parseFloat(x || 0)`，回合归因用 `Number(x || 0)`；`x||0` 先把 `''/false/null/undefined` 变 `0`（两者都得 0），但对非数值字符串分歧：`'"0.5abc"'` → 官方 `parseFloat=0.5`、归因 `Number=NaN`；`'"abc"'` → 两者均 `NaN`。NaN 进入队列/累加会传播为 `NaN`（`remainingToSell > 0` 对 NaN 为 false → 卖出 while 不执行但 `totalBNBReceived += NaN` 变 NaN；FIFO 残余成本 NaN 等）。fixture 优先使用合法数值/数字字符串；若需边界，单独录 `NaN 传播` 断言，禁止把两者统一成同一解析器（官方保留 parseFloat，归因保留 Number）。
+     - **非数值字符串边界（非阻断勘误 #12，Node 实测 + QA §8.2 精度修正）**：官方用 `parseFloat(x || 0)`，回合归因用 `Number(x || 0)`；`x||0` 先把 `''/false/null/undefined` 变 `0`（两者都得 0），但对非数值字符串分歧：`'"0.5abc"'` → 官方 `parseFloat=0.5`、归因 `Number=NaN`；`'"abc"'` → 两者均 `NaN`。**NaN 传播精确语义**：卖出分支 `remainingToSell = inputAmount` 为 NaN 时 `remainingToSell > 0` 为 false → FIFO while 不执行、buyQueue 原样保留；随后 `totalBNBReceived += outputAmount` 仍执行——**若仅 `input_amount` 非数值而 `output_amount` 合法，`totalBNBReceived` 仍为合法数值**（NaN 只留在 remainingToSell/未消耗队列侧，返回的 `totalReceived` 正常、`remainingCost` 保留队列成本）；只有 `output_amount` 也非数值时 `totalBNBReceived += NaN` 才使 `totalReceived` 变 NaN；买入分支 `outputAmount=NaN` 使 `outputAmount > 0` 为 false → 该买入跳过（不计 spent）。fixture 分开录两例：① input 非法/output 合法；② output 非法。禁止把两者统一成同一解析器（官方保留 parseFloat，归因保留 Number）。
 6. 收尾：`remainingCost = Σ buyQueue[i].cost`（未卖部分按买入成本计，不按市价）。
 7. 收益：`totalCost = totalBNBSpent || 1`（**spent=0 时分母变 1**）；`totalValue = totalBNBReceived + remainingCost`；`returnRate = ((totalValue - totalCost) / totalCost) * 100`。
 8. 返回 `{ returnRate, totalSpent: totalBNBSpent, totalReceived: totalBNBReceived, remainingCost }`（`totalReceived` 仅已实现卖出所得，不含 remainingCost）。
@@ -938,7 +940,7 @@ Node 实测数值例（`Object.create` 绕构造，`token_address='0xT'`，`trad
    - 失败（任何一个异常，包括 `getTrades` 抛错、`update` 返回 error）：日志需为 ERROR 级：`回测结束 stats 计算失败（终态不受影响）: ${statsError.message}`（经 Logger 落 `[ERROR]`）→ 跑批器完整性检查会判任务失败；终态保持 completed 不回滚。**注意**：`calculateExperimentStats` 内部 catch 还会先 `console.error(计算实验统计数据失败 ...)`（走 stderr 进 out 文件，不写实验日志）。
 - 对拍固定字段与排序：
   - `experiments.stats` 规范键（固定集合，不可缺/不可多）：`tokenCount, profitCount, lossCount, winRate, totalReturn, bnbChange, totalSpent, totalReceived, calculatedAt`。前 8 个为 number（浮点容差 1e-9 abs/rel；计数/胜率等非浮点也应严格相等）；`calculatedAt` 为墙钟 ISO，对拍排除或冻结时钟。
-  - 单票输入排序固定为三级 comparator（§4.1.2）；`tokenAddresses` 顺序固定为 tradesData 首现序（tradesData 按 `created_at` 升序分页）；byToken 浮点累加序随该顺序固定。
+  - 单票输入排序固定为三级 comparator（§4.1.2）；`tokenAddresses` 顺序固定为 tradesData 首现序（**严格对拍默认按 §4.0 #4 确定序 `(created_at ASC, id ASC)` 分页**；JS 现行仅 `created_at` 升序缺 id tie 为已登记 divergence）；byToken 浮点累加序随该顺序固定。
   - 回合归因（§4.2）byType 表排序：按 `pnl` 降序（`[...byType.entries()].sort((x,y)=>y[1].pnl - x[1].pnl)`）；`rois` 排序升序后中位取 `rois[Math.floor(n/2)]`（偶数取上中位）；`w` 计数 `pnl > 1e-9`；打印格式（4 位 BNB、2 位%、1 位逐轮中位、2 位均值；`padStart` 对齐）见 §4.2。
 
 ### 4.2 回合口径盈亏归因 `scripts/tmp-round-pnl.cjs`
@@ -1059,7 +1061,7 @@ Node 实测数值例（`Object.create` 绕构造，`token_address='0xT'`，`trad
 - token 宇宙：`tokenUniverseId = backtest.sourceExperimentId || experimentId`；`tokenUniverseSource = backtest.sourceExperimentId ? 'source-experiment:'+id : 'self'`。
 - **`experimentInfo` 字段（B4 修正，精确键名/缺省）**：`{ id: meta.id, name: meta.experiment_name, tradingMode: meta.trading_mode, status: meta.status, platforms: expandPlatforms(config.platform), windowStart: Number.isFinite(windowStartMs) ? new Date(windowStartMs).toISOString() : null, windowEnd: Number.isFinite(windowEndMs) ? new Date(windowEndMs).toISOString() : null, windowSource: Number.isFinite(windowStartMs) ? windowSource : 'missing', windowEndSource, tokenUniverseSource }`。
   - 注意键名是 **`tradingMode`（camelCase）** 不是 `trading_mode`；`windowSource` 非有限时固定 `'missing'`；`windowStart/windowEnd` 非有限为 null；`windowEndSource` 取已解析来源（含 `'clamped'`）。
-- 窗口非有限或 `end <= start`（dirty-window）→ WARN `时间窗不可用（start=... end=...），返回空序列`，返回 `{experiment: experimentInfo, heatThresholds, gradWeight, hours:[], summary: buildSummary([], experimentInfo.platforms), warnings}`——**summary 的 platforms 取 `expandPlatforms(config.platform)`（尚未与 token 平台求并）**；warnings 初值 `{windowClamped:false, tokenRowsTruncated:false, unplacedGraduations:0, skippedTokenRows:0, platformErrors:{}}`（窗口 clamp 若已发生则为 true）。
+- 窗口非有限或 `end <= start`（dirty-window）→ WARN `时间窗不可用（start=... end=...），返回空序列`，返回 `{experiment: experimentInfo, heatThresholds, gradWeight, hours:[], summary: buildSummary([], experimentInfo.platforms), warnings}`——**summary 的 platforms 取 `expandPlatforms(config.platform)`（尚未与 token 平台求并）**；warnings 初值 `{windowClamped:false, tokenRowsTruncated:false, unplacedGraduations:0, skippedTokenRows:0, platformErrors:{}}`。**注意（QA §8.3.5）**：clamp 仅在 `start/end` 有限且 `end-start>45d` 时发生，clamp 后 `end=start+45d > start` 必不进 dirty 分支 → dirty 分支的 `warnings.windowClamped` **恒为 false**（不存在「clamp 后又 dirty」的路径）。
 - token 拉取：`experiment_tokens.select('token_address, platform, discovered_at').eq('experiment_id', universeId).order('discovered_at',{ascending:true}).range(offset, offset+999)`；`TOKEN_PAGE_SIZE=1000`、`TOKEN_PAGE_CAP=30`（`for page=0..29`；短页 `<1000` 立即返回 truncated=false；**30 页均满即 `truncated=true`**，即使总行数恰为 30,000 无第 31 次查询）→ WARN `experiment_tokens 超过 30000 行保护上限，截断统计`；error throw `experiment_tokens 拉取失败（offset=${offset}）: ...`。
 - 平台集（**B4 修正**）：`seen = new Set(experimentInfo.platforms)`；遍历 `tokensByHour.values()` 的每个平台计数 Map 的键加入 `seen`（**基于 `bucketTokensByHour` 的有效 `discovered_at` 行**，`platform` 缺省回落到 `'fourmeme'`；`discovered_at` 非法被 `skippedNull` 跳过的 token 行**不会**把其平台带进平台集）→ `platforms = PLATFORMS.filter(p => seen.has(p))`（固定 fourmeme/flap/gang 序）→ 覆盖 `experimentInfo.platforms = platforms`。
 - 毕业查询（**红线**）：每平台单值 `.eq` 循环；`wss_events.select('token_address, block_time',{count:'exact'}).eq('kind','graduation').eq('platform',platform).gte('block_time', ISO(s)).lt('block_time', ISO(e)).limit(1000)`；**无 `.order`**（同表 ORDER BY 8.2s timeout 红线）；**最多尝试 3 次**（`GRAD_ATTEMPTS=3`：1 初试 + 2 重试，仅前两次失败 sleep 1000ms；3 次均失败 throw `wss_events graduation 查询失败（${platform} ${ISO(s)}~${ISO(e)}，连续 3 次）: ${lastErr.message}`）；`count == null` throw `wss_events graduation count 形状异常（null）: platform=${platform}`；`count===0` 返回；`count<=1000` 要求 `data.length === count` 否则 throw `毕业窗口对账失配（无序页 A ≠ count B）`；`count>1000` 且 `e-s < 1000` throw `毕业窗口二分到 ≤1s 仍 N 行 > 页上限（数据形状异常，宁拒不漏）`；否则 `mid = floor((s+e)/2)` 递归 `[s,mid)` + `[mid,e)`（左闭右开无重无漏）；外层按 6h 分片 `[s, min(s+6h, end)]` 顺序翻。单平台失败被 try/catch 捕获 → `failedGradPlatforms.add(platform)`、`warnings.platformErrors[platform]=err.message`、ERROR 日志 `毕业事件拉取失败（platform=...）: ...`；其它平台继续。
@@ -1090,7 +1092,7 @@ Node 实测数值例（`Object.create` 绕构造，`token_address='0xT'`，`trad
 
 | fixture id | 输入 | 断言 |
 |---|---|---|
-| `bt.stats.token_pnl_basic` | §4.1.2 实测 6 场景（basic/oversell/zero-output buy/failed filter/dust 1e-8/consecutive sells）+ 非数值字符串 NaN 边界（`'0.5abc'` parseFloat≠Number、`'abc'`） | returnRate/totalSpent/totalReceived/remainingCost 逐字段（1e-9）；NaN 传播按各自算子 |
+| `bt.stats.token_pnl_basic` | §4.1.2 实测 6 场景（basic/oversell/zero-output buy/failed filter/dust 1e-8/consecutive sells）+ 非数值字符串 NaN 边界（`'0.5abc'` parseFloat≠Number、`'abc'`），**分开录：① input 非法/output 合法（totalReceived 仍正常、remainingCost 保留队列）② output 非法（totalReceived=NaN）** | returnRate/totalSpent/totalReceived/remainingCost 逐字段（1e-9）；NaN 传播按各自算子与精确分支 |
 | `bt.stats.token_pnl_order` | 同秒 buy/sell（executed_at `.417/.420`）、返回序漂移、executed_at 反序、executed_at 缺失、部分缺失、created_at 优先于 executed_at（单测 C）；**id 用小写 UUID**；时间全带 `Z`/`+00:00`；`TZ=UTC` 下执行 | 与 `_test_experiment_stats_fifo` A/B/C 一致；固定 id tie 顺序（码点/字节序，不依赖 locale） |
 | `bt.stats.from_returns` | §4.1.3 实测样例 + 空数组 + totalSpent=0 + returnRate=0（既不胜也不负） | 8 字段精确值 |
 | `bt.stats.experiment_empty` | getTrades 返回 []（含 error 42P01/PGRST116） | 9 字段（calculatedAt 除外） |
@@ -1460,9 +1462,9 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 2. `tick_cache::codec::meta_delta_fields_consistency` — `meta_invalid`（缺任一/负数/总数不自洽/columnsTag 漂移）。
 3. `tick_cache::codec::row_id_guard` — `MAX_SAFE_INTEGER+1000` throw、NaN throw、null/字符串 numeric 通过（§2.9）。
 4. `tick_cache::codec::sample_js_cache_decode` — fixture `bt.tick_cache.sample_js_base`（26992 行、首末行、解压 payload sha256、**行原文 RawValue 透传**、meta 字段）。
-5. `tick_cache::codec::json_serialization_js_compatible` — `bt.tick_cache.json_serialization`（B1：数字/字符串/键序/嵌套/`-0`/`1e20`/`1e21`/`1e-7`/`0.0000044013061271390045`/sidecar numeric 逐字节等于 Node `JSON.stringify`；禁止 serde Value roundtrip）。
+5. `tick_cache::codec::json_serialization_js_compatible` — `bt.tick_cache.json_serialization`（B1：数字/字符串/键序/嵌套/`-0`/`1e20`/`1e21`/`1e-7`/`0.0000044013061271390045`/控制字符小写 hex `\u001f`/PostgREST `4.4013061271390045e-06` 规范化/sidecar numeric 逐字节等于 Node `JSON.stringify`；已落盘行 RawValue 透传、DB 新行不得直通；禁止 serde Value roundtrip）。
 5b. `tick_cache::codec::gzip_roundtrip_with_node` — 写后 Node `gunzipSync` 校验**解压 payload 字节**；Rust 写空 base 合法 gzip/0 字节/meta.gzipBytes=实际 size（20 字节仅 JS oracle 断言）；读侧坏 CRC/截断/ISIZE 判错。
-6. `tick_cache::codec::sidecar_hash_names` — `token-meta-86b9d44ec6a0ec86.json` / `graduation-9304c1d9b70f6114.json`（含 null 窗口 + addrDigest）。
+6. `tick_cache::codec::sidecar_hash_names` — `token-meta-86b9d44ec6a0ec86.json` / `graduation-2e6d2ca24219e4a6.json`（2026 输入 `1791590400000`/`1791763200000`，含 null 窗口 + addrDigest）。
 7. `tick_cache::store::atomic_write_meta_and_delta` — tmp 清理、rename 失败回滚、delta 0 行空文件、写入字节与 `deltaBytes`、原行字节跨 STALE/compaction 不变。
 8. `tick_cache::store::stream_read_maxrows_torn_tail` — `delta_cases`（撕裂尾/截短/多余尾/空行跳过）。
 9. `tick_cache::state::miss_stale_delta_frozen_flow` — `synthetic_miss_stale_frozen`（返回行、source、meta、base 不动；payload 逐字节/sha256）。
@@ -1528,6 +1530,7 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - 缓存字节（B1）：真实样本（`fixture-index.json` 182 路径 + 本地小样本）**解压 payload sha256 逐字节一致**；Rust 读侧 RawValue 透传（frozen/FRESH/STALE/compaction 行文本不变）；Rust 新写同一输入 payload 与 JS `JSON.stringify` 逐字节一致（`bt.tick_cache.json_serialization`）；JS 读 Rust 写文件 FRESH/STALE/frozen 行为一致；压缩字节不比。
 - 单任务 A/B（同一实验 id 克隆两臂，`ENGINE=js` vs `ENGINE=rust`，`TZ=UTC`）：`experiments.stats` 8 数值字段 1e-9 内一致（非浮点/计数/字符串逐位；`calculatedAt` 排除）；trades/signals 行数与关键字段一致；缓存文件解压 payload 逐字节一致；日志 STATS/REPLAY/PACK/PT/TYPES 同解析结果；完整性三条全 0。
 - 退出码（B7）：Rust 启动/锁失败非 0、回放失败 exit 0（failed+ERROR+无 stats，runner FAIL）、成功 0；`ENGINE=rust` 命令串 `backtest -e <id> --force`；锁 JS↔Rust 互操作。
+- **外部前置（ST-OQ-10，验收前阻塞）**：ST1/ST2 的 `to_fixed`/`parse_float`/`number_to_string` 等数值语义依赖 `richer-core::jsnum`；在 Lead/QA 确认 M1 `jsnum` 修复 PASS（或书面豁免）之前，ST1/ST2 不得宣告验收通过；该前置独立于本 spec 文档修订。
 
 ---
 
@@ -1593,8 +1596,8 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 
 | 编号 | 闭合位置 | 修订摘要 |
 |---|---|---|
-| **B1** | §2.2.1 / §2.12 / §2.11 / §7 | 明确 Rust 读取 RawValue/原始行字节透传不重序列化；新写必须 JS `JSON.stringify` 兼容（数字/`-0`/`1e20`/`1e21`/`1e-7`/`0.0000044013061271390045`/字符串转义/键序）；解压 payload 逐字节 fixture 验收；压缩字节不比；新增 `bt.tick_cache.json_serialization`；`serde_json` 依赖口径改为必须 RawValue + JS 兼容序列化器 |
-| **B2** | §3.1 / §3.9 / §7 | opts 改为先 `Number(v)` 再判 `Number.isInteger/Number.isFinite`，列出 `'3'`→3、`'2'`→2、`true`→1、`'250'`→250、`null/false`→0 retryBase 等实测表；新增 `opts_coercion` fixture/单测 |
+| **B1** | §2.2.1 / §2.12 / §2.11 / §7 | 仅**已落盘缓存文件**行文本可 RawValue 透传不重序列化；DB/PostgREST 新拉取行必须解码后按 JS `JSON.stringify` 兼容规则重写（含 PostgREST `4.4013061271390045e-06` 规范化、控制字符 `\uXXXX` 小写 hex、数字/`-0`/`1e20`/`1e21`/`1e-7`/字符串转义/键序）；解压 payload 逐字节 fixture 验收；压缩字节不比；新增 `bt.tick_cache.json_serialization`；`serde_json` 依赖口径改为必须 RawValue + JS 兼容序列化器 |
+| **B2** | §3.1 / §3.9 / §7 | opts 改为先 `Number(v)` 再判 `Number.isInteger/Number.isFinite`，列出 `'3'`→3、`'2'`→2、`true`→1、`'250'`→250、`null/false`→0 retryBase、`1.5/3.5` retryBase 保留原值等实测表；新增 `opts_coercion` fixture/单测 |
 | **B3** | §2.2.4 / §2.11 / §7 | entry 校验改为仅 `len===2 ∧ entry[1] 真值 object`（不校验 entry[0]）；entries 序改 Map 首次出现序（早 block_time 仅替换值不改序），platformCounts 键序=`_platforms` 序；补同地址重复/跨平台/entry[0] 非字符串 fixture |
 | **B4** | §4.3 / §4.6 / §7 | `experimentInfo.tradingMode`（非 trading_mode）、`windowSource='missing'`、平台集取 `tokensByHour`（有效 discovered_at，platform 缺省 fourmeme）、dirty 分支 summary 用 expandPlatforms 结果 |
 | **B5** | §2.1 / §5.1 | planner scope（`src:`/`case:`/`exp:`）≠ 缓存目录（`<id>`/`case-`）；仅窗口 key 逐字同口径；A4 分别断言两者 |
@@ -1618,6 +1621,15 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 9. §5.4.1 锁跨引擎互操作：读 OS cmdline 而非 payload.cmd；Rust argv 须含实验 id。
 10. 切片命名统一 HR1/HR2（§0.1/§4.7/§6）；Hourly 文件行数标 490（`wc -l`）。
 11. `bt.tick_cache.empty` 20 字节标 JS oracle；Rust 写侧只断言合法 gzip/0 字节/meta 实际 size。
-12. §4.1.2 补 parseFloat vs Number 非数值字符串/NaN 传播边界与 fixture 指引。
+12. §4.1.2 补 parseFloat vs Number 非数值字符串/NaN 传播边界与 fixture 指引；v2.1 按 QA §8.2/§8.3 精度修正为「input 非法/output 合法时 totalReceived 不 NaN；仅 output 非法才 NaN」并拆分 fixture 两例。
+
+**v2.1（QA 复验 §8.3 非阻断项闭合）**：
+
+- sidecar hash 样例统一 2026 输入：`start=1791590400000`、`end=1791763200000`，graduation 文件名 `graduation-2e6d2ca24219e4a6.json`（旧 `9304c1d9b70f6114` 为 2025 ms 配 2026 scope 的错误样例，已删）；§7 测试 6 同步。
+- B1 RawValue 透传范围收紧为「仅已落盘缓存文件行文本」；DB/PostgREST 新拉取行必须解码后按 JS 兼容规则重写（新增 PostgREST `4.4013061271390045e-06` → `0.0000044013061271390045` fixture）；控制字符 `\uXXXX` 标明**小写 hex** 并加 `\u001f` 用例。
+- §3.1 强转表 `1.5/3.5` 的 retryBase 改 1.5/3.5（非 `—`），`opts_coercion` fixture 同步。
+- §4.1.4 对齐确定序 `(created_at ASC, id ASC)`；§4.3 删除「clamp 后 dirty」错误括号并写明 dirty 分支 `windowClamped` 恒 false。
+- TC-OQ-7 补对象键引用相等语义与 fixture 边界（不把两同结构对象键合并/不合并作可移植对拍点；需要时每 entry 唯一键槽位）；§4.0 #4 登记 182 跨页同刻 A/B 残余风险。
+- ST-OQ-10 写入 §7 验收前置：`richer-core::jsnum` 修复确认前 ST1/ST2 不得宣告验收通过。
 
 （完）
