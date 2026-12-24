@@ -1130,7 +1130,8 @@ fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
     assert!(ports.observation_repo.is_some());
     assert!(ports.wss_event_repo.is_some());
     assert!(ports.fresh_wallet_loader.is_some());
-    assert!(ports.gate_services.is_some());
+    assert!(ports.gate_services.is_none());
+    assert!(ports.gate_services_factory.is_some());
     assert!(ports.live_trader_factory.is_some());
     assert!(ports.price_oracle.is_some());
     assert!(ports.chain_rpc.is_some());

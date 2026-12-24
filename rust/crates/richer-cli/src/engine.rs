@@ -24,12 +24,11 @@ use serde_json::{json, Map, Value};
 use richer_core::timer::{normalize_timeout_delay, FiredTimer, TimerHandle, TimerKind};
 use richer_core::timer::TimerScheduler;
 use richer_engine::r#abstract::live::adapters::prod::{
-    build_production_gate_services_with_db, AnalysisDbAdapter, CurlTelegramHttp, GateModuleFlags,
-    HttpChainRpc, PostgrestStore, ProdAlertSink, ProdEventSink, ProdTraderFactory, RpcPriceOracle,
-    SafeCurlTransport, StdConsole, StdEnvConfig, StdLogger, StdThreeArgLogger,
-    SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
-    UnavailableExternalMarketFactory, UnavailableSignerWalletFactory,
-    WSS_TRANSPORT_UNAVAILABLE,
+    CurlTelegramHttp, HttpChainRpc, PostgrestStore, ProdAlertSink, ProdEventSink,
+    ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle, SafeCurlTransport, StdConsole,
+    StdEnvConfig, StdLogger, StdThreeArgLogger, SystemEngineClock, SystemIdGenerator,
+    SystemLiveClock, SystemSleeper, UnavailableExternalMarketFactory,
+    UnavailableSignerWalletFactory, WSS_TRANSPORT_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::{ChainRpc, LatencySink, NoopLatencySink, ThreeArgLogger};
 use richer_engine::r#abstract::status::build_startup_failed_patch;
@@ -824,6 +823,12 @@ fn resolve_rpc_url(env: &dyn EnvConfig) -> String {
 /// services + Telegram/sinks). Requires a real ANKR WSS collector transport for
 /// non-dry-run starts; because that adapter is not implemented in this offline
 /// workspace, non-dry-run production starts fail loud.
+///
+/// `GateServices` are built dynamically by the engine after resolving the
+/// strategy pack (`gate_services_factory`), so flags come from the real pack
+/// `modules` (never build-time all-false defaults); dry-run construction is
+/// zero-I/O (`ProdGateServicesFactory { dry_run: true }` uses the no-op DB
+/// seam).
 pub struct ProductionPortsFactory {
     pub store: PostgrestStore,
     pub base_root: Value,
@@ -850,17 +855,11 @@ impl EnginePortsFactory for ProductionPortsFactory {
             ));
         }
         // Dry-run build is side-effect free: no curl spawn / no extra DB GET.
-        // (The strategy pack + module flags are resolved/validated by the
-        // engine's own initialize() through StrategyPackRepo; gate services
-        // are constructed here only to validate their configs.)
+        // GateServices are built dynamically by the engine right after it
+        // resolves the strategy pack (see `gate_services_factory` below), so
+        // `GateModuleFlags` come from the real pack `modules` (never all-false
+        // defaults) and construction stays zero-I/O.
         let ws_merged = merged_ws_config(&self.base_root, kind.ws_section(), Some(&config));
-        let flags = GateModuleFlags::default();
-        let gate_services = build_production_gate_services_with_db(
-            &ws_merged,
-            &flags,
-            &config,
-            Some(AnalysisDbAdapter::new(self.store.clone())),
-        )?;
 
         let fa_cfg_value = json!({
             "fourmemeWs": ws_merged,
@@ -952,7 +951,10 @@ impl EnginePortsFactory for ProductionPortsFactory {
         ports.wss_event_repo = Some(Box::new(self.store.clone()));
         ports.event_sink = Some(Box::new(event_sink));
         ports.alert_sink = Some(Box::new(alert_sink));
-        ports.gate_services = Some(Box::new(gate_services));
+        ports.gate_services_factory = Some(Box::new(ProdGateServicesFactory {
+            store: self.store.clone(),
+            dry_run: self.dry_run,
+        }));
         ports.external_market_factory = Some(Box::new(UnavailableExternalMarketFactory));
         ports.price_oracle = Some(Box::new(price_oracle));
         ports.chain_rpc = Some(Box::new(chain_rpc));

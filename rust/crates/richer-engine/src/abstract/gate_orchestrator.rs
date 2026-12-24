@@ -15,6 +15,21 @@
 //! `deferWriteRow` (live only), five-section + gateLayer metadata payload.
 
 use richer_strategy::strategy::value::JsVal;
+use serde_json::Value;
+
+/// Dynamic `GateServices` construction seam. When injected and
+/// `ports.gate_services` is `None`, the engine calls [`Self::create`] once
+/// after resolving the strategy pack, passing the resolved `modules` object
+/// (or `None` when the pack declares no modules). Production uses this to
+/// derive `GateModuleFlags` from the real pack instead of build-time defaults.
+pub trait GateServicesFactory {
+    fn create(
+        &self,
+        ws_merged: &Value,
+        modules: Option<&JsVal>,
+        experiment_config: &Value,
+    ) -> Result<Box<dyn GateServices>, String>;
+}
 
 /// Gate-layer service call surface (M3 `BuyPointCheckService` / `CheatCheckService` / `TpaGateService`).
 pub trait GateServices {

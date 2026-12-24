@@ -18,8 +18,12 @@ use richer_analysis::tpa_io::TpaDeps;
 use richer_analysis::tpa_service::TpaGateService;
 use richer_strategy::JsVal;
 
-use crate::r#abstract::gate_orchestrator::{AnalysisGateServices, FactorChecksPreBuyJudge};
+use crate::r#abstract::gate_orchestrator::{
+    AnalysisGateServices, FactorChecksPreBuyJudge, GateServices, GateServicesFactory,
+};
+use crate::r#abstract::lifecycle::jsval_to_json;
 use crate::r#abstract::live::adapters::prod::analysis_db::AnalysisDbAdapter;
+use crate::r#abstract::live::adapters::prod::postgrest::PostgrestStore;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GateModuleFlags {
@@ -132,4 +136,49 @@ pub fn build_production_gate_services_with_db(
         cheat,
         tpa: Some(tpa),
     })
+}
+
+
+/// Production dynamic `GateServices` factory: the engine invokes it after
+/// resolving the strategy pack, so `GateModuleFlags` come from the real pack
+/// `modules` object (never build-time all-false defaults) and the DB seam is
+/// wired to `AnalysisDbAdapter` over the shared `PostgrestStore`. Construction
+/// performs zero DB/network I/O (queries happen lazily when a gate runs).
+pub struct ProdGateServicesFactory {
+    pub store: PostgrestStore,
+    /// Dry-run: pass the no-op DB seam so `BuyPointCheckService`'s constructor
+    /// arb-bot preload performs zero DB/network I/O. Flags still come from the
+    /// resolved pack modules. Non-dry-run wires `AnalysisDbAdapter` (constructor
+    /// preload GET matches JS `_loadArbBotWallets` fire-and-forget).
+    pub dry_run: bool,
+}
+
+impl ProdGateServicesFactory {
+    pub fn build_analysis(
+        &self,
+        ws_merged: &Value,
+        modules: Option<&Value>,
+        experiment_config: &Value,
+    ) -> Result<AnalysisGateServices, String> {
+        let flags = GateModuleFlags::from_pack_modules(modules);
+        let db = if self.dry_run {
+            None
+        } else {
+            Some(AnalysisDbAdapter::new(self.store.clone()))
+        };
+        build_production_gate_services_with_db(ws_merged, &flags, experiment_config, db)
+    }
+}
+
+impl GateServicesFactory for ProdGateServicesFactory {
+    fn create(
+        &self,
+        ws_merged: &Value,
+        modules: Option<&richer_strategy::JsVal>,
+        experiment_config: &Value,
+    ) -> Result<Box<dyn GateServices>, String> {
+        let modules_json = modules.map(jsval_to_json);
+        let services = self.build_analysis(ws_merged, modules_json.as_ref(), experiment_config)?;
+        Ok(Box::new(services))
+    }
 }

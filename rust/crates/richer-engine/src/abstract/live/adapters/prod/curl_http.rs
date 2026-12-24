@@ -106,7 +106,12 @@ pub fn build_curl_args(req: &HttpRequest, timeout_ms: u64, config_path: &str) ->
     args
 }
 
-/// Startup fail-fast check for the system curl dependency.
+/// Optional startup preflight check for the system curl dependency.
+///
+/// Not called during CLI `--dry-run` (must stay zero-spawn/zero-I/O). The
+/// production non-dry-run path currently fails loud earlier with
+/// `WSS_TRANSPORT_UNAVAILABLE`; when the real collector transport lands, call
+/// this once during non-dry-run startup before issuing HTTP requests.
 pub fn check_curl_available() -> Result<(), String> {
     let output = Command::new("curl")
         .arg("--version")
