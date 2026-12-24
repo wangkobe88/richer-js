@@ -59,7 +59,7 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 211.5；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_CHG30_OVEREXTENDED_THRESHOLD, 211.5);
   assert.strictEqual(typeof FP.armHmctChg30Overextended, 'function');
@@ -256,7 +256,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes("'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('HMCT_CHG30_OVEREXTENDED_THRESHOLD, armHmctChg30Overextended,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT328';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT329';"));
   assert.ok(rsrc.includes("'mm_post_peak_small_buy_dominant', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_chg30_overextended'/g) || []).length, 1, '注册表代码仅 HMCT 1 处');

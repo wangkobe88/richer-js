@@ -53,7 +53,7 @@ check('A1 类型存在 / active:true / label 逐字 / PT322; FP178; SPT8 不变'
   assert.ok(TYPE, '注册表缺 early_pullback_hold_refined');
   assert.strictEqual(TYPE.active, true);
   assert.strictEqual(TYPE.label, '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
@@ -132,7 +132,7 @@ check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含
   const disabled = { ...R.effectivePointTypeActive(null), [ID]: false };
   assert.strictEqual(R.classifyPointType(GOOD, disabled).type, 'normal');
   assert.strictEqual(r.type, ID);
-  assert.strictEqual(r.version, 'PT328');
+  assert.strictEqual(r.version, 'PT329');
   assert.deepStrictEqual(r.policy, TYPE.policy);
   for (const k of [...NEW_KEYS, 'tokenAgeSec', 'athVsFloorPct', 'mcapFromPeakPct', 'anchorTickIsBuy']) {
     assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `snapshot 缺 ${k}`);
