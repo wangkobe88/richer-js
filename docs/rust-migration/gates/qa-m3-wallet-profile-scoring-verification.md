@@ -2,7 +2,8 @@
 
 - 验收人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验收对象：commit `f06d7c9b`（`feat(rust-analysis,rust-cli): M3 wallet-profile-scoring W6 CLI/GlobalTickCache + 417 ops fixtures`，父链含 `4407ac70` 等；后续 `24585387` 仅登记 `divergence.json`）
+- **复验 2 对象**：commit `e644b953`（`fix(rust-analysis,rust-cli): wallet scoring QA B1-B3 (iterable/Set, SameValueZero, Value string semantics) + 462 ops`）；隔离快照 `/tmp/qa-m3-wallet-snap2`（`git archive e644b953`）；**最终结论以 §5 复验 2 为准 = PASS**
+- 初验对象：commit `f06d7c9b`（`feat(rust-analysis,rust-cli): M3 wallet-profile-scoring W6 CLI/GlobalTickCache + 417 ops fixtures`，父链含 `4407ac70` 等；后续 `24585387` 仅登记 `divergence.json`）
 - 规格：`docs/rust-migration/specs/richer-analysis/wallet-profile-scoring.md`（r2 QA PASS；实测 sha256 `04a3c46301d53f8d83d2942e686e73f2120b200ef8b392a22bb5db0db4f138d0`，1397 行）
 - Fixture：`rust/fixtures/analysis/wallet-profile-scoring.json`（sha256 `7bf527b1f009dec01a75d98e4f49e5cdde69c07af9c9a665d294e89dae4de289`，3,225,928 bytes；14 fixtures + 21 cliFixtures + 20 tickCacheFixtures；417 ops / 417 expectIds / 8 jsOnly）
 - 验证快照：`git archive f06d7c9b | tar -x -C /tmp/qa-m3-wallet-snap`（此前 `rm -rf` 新建；全部 cargo 编译/测试/探针只在 `/tmp/qa-m3-wallet-snap` 与 `/tmp/qa-probe` 内执行，未碰主工作树代码/spec/fixtures，未 commit；本报告为唯一新增仓库文件）
@@ -11,7 +12,11 @@
 
 ## 0. 结论摘要
 
-**结论：FAIL（commit `f06d7c9b`）** — 主体编译/回归/fixture 对拍/W6 状态机均通过，但独立探针发现 **3 项 blocking**（均为 JS↔Rust 行为差异，且落在 spec 要求的 bit-exact / Value 层语义范围内）：
+**最终结论：PASS（复验 2，commit `e644b953`）** — 初验（`f06d7c9b`）为 **FAIL**（B1–B3 见 §2）；复验 2 确认 B1–B3 全部闭合、无新 blocking，非阻塞遗留与 PM 待办见 §5.3–§5.4。以下 §0–§4 为初验（`f06d7c9b`）记录，复验 2 独立证据见 §5。
+
+> 下表为初验（`f06d7c9b`）摘要；**最终判定以 §5 复验 2 为准 = PASS**。
+
+**初验结论：FAIL（commit `f06d7c9b`）** — 主体编译/回归/fixture 对拍/W6 状态机均通过，但独立探针发现 **3 项 blocking**（均为 JS↔Rust 行为差异，且落在 spec 要求的 bit-exact / Value 层语义范围内）：
 
 | 项目 | 结论 | 证据 |
 |---|---|---|
@@ -130,7 +135,80 @@
 ## 4. 验收边界与说明
 
 1. **W6 真实 DB 网关**：按 trait 注入实现，二进制 `UnavailableGateway` 对四接口全部返回明确错误（fail-loud），CLI 冒烟确认 exit 1；与 M2/M4 同类集成边界一致。**但这不是可部署态**：spec §7 的离线画像 CLI 实际读 `wss_price_ticks`/`token_profiles`、写 `wallet_offline_profiles`，§12.1 把 DB trait 实现归 `richer-cli`；在 182 日更 step4 或任何真实画像构建运行前必须接线真实 PostgREST 适配器（`richer-supabase` 已有 request/transport 基础）并补集成测试。本轮不将其单独判 blocking（与既有 M2/M4 验收口径一致），但列为 Gate 前必须确认的部署边界。
-2. **DIV-M3-WALLET-004..011**：核对 `24585387`（仅 `divergence.json` +56 行）。004（frozen 常量 jsOnly）、005（wrapper 缓存 quirk bit-exact）、006（无条件 get_client bit-exact）、007（merge LL 不对称/身份 jsOnly）、008（NaN/Inf/-0 bit-exact）、009（CLI quirks bit-exact）、010（Clock 注入）、011（显式 bad_human 快照）与 spec §15 表一致；001/002/003 早已登记。B2/B3 当前实现未达到 008/002 的 bit-exact 承诺，修复后需复核这些 divergence 条目无需变更。
+2. **DIV-M3-WALLET-004..011**：核对 `24585387`（仅 `divergence.json` +56 行）。004（frozen 常量 jsOnly）、005（wrapper 缓存 quirk bit-exact）、006（无条件 get_client bit-exact）、007（merge LL 不对称/身份 jsOnly）、008（NaN/Inf/-0 bit-exact）、009（CLI quirks bit-exact）、010（Clock 注入）、011（显式 bad_human 快照）与 spec §15 表一致；001/002/003 早已登记。B2/B3 初验实现未达到 008/002 的 bit-exact 承诺，修复后需复核这些 divergence 条目无需变更（复验 2 已闭合，见 §5）。
 3. **fixture 大小/索引**：`wallet-profile-scoring.json` 3.1MB 已随 `f06d7c9b` 入库，PM 需按 N7 完成 fixture-index/smallFixtures（或大 fixture 策略）、ledger、test-matrix、README 更新；当前 `pendingWipFixtures`/`recorded:false` 与实际不符。
 4. **红线**：全部编译/测试/探针在 `/tmp` 隔离快照和 `/tmp/qa-probe`；`--self-check` 在快照内重写 fixture 后 sha256 与主树一致；未改任何仓库代码/spec/fixture，未 commit；零 DB/网络访问（除本地 Node 模块 require）；本报告为唯一新增文件。
-5. **放行条件**：修复 B1（非可迭代/`$jsSet` + op 能传错误）、B2（Tier2 SameValueZero）、B3（ll/tl 与 `_bucketTotal` JS 动态类型；或由 Lead 书面裁定收窄 Value 层并登记 divergence 后改 API/测试）；其余 N 项建议在对应 Gate/部署前收口。修复后建议重跑 `cargo test -p richer-analysis -p richer-cli --offline`、workspace、Recorder `--check` 与本报告 B1–B3 最小反例回归。
+5. **放行条件**：修复 B1（非可迭代/`$jsSet` + op 能传错误）、B2（Tier2 SameValueZero）、B3（ll/tl 与 `_bucketTotal` JS 动态类型；或由 Lead 书面裁定收窄 Value 层并登记 divergence 后改 API/测试）；其余 N 项建议在对应 Gate/部署前收口。修复后建议重跑 `cargo test -p richer-analysis -p richer-cli --offline`、workspace、Recorder `--check` 与本报告 B1–B3 最小反例回归。（复验 2 已按此完成，见 §5。）
+
+---
+
+## 5. 复验 2（commit `e644b953`，2026-12-25）
+
+**复验对象**：commit `e644b953`（`fix(rust-analysis,rust-cli): wallet scoring QA B1-B3 (iterable/Set, SameValueZero, Value string semantics) + 462 ops`）；隔离快照 `/tmp/qa-m3-wallet-snap2`（`git archive e644b953`）；验证期间工作树 HEAD 为 `4f136c3b`（`20189ac7` analysis-tools 之后 M6 W2 提交）；`git diff e644b953..HEAD --` wallet 相关 8 路径（`wallet/**`、`tpa_io.rs`、`tpa_service.rs`、`cli wallet_profiles.rs`、fixture、3 个 recorder/harness 脚本）为空，即 `20189ac7` 与当前 HEAD 的 wallet 代码/夹具与 `e644b953` 相同。本轮只改本报告，未改代码/spec/fixtures，未 commit。
+
+**复验 2 结论：PASS（commit `e644b953`）** — 初验 3 项 blocking（B1–B3）全部闭合，无新增 blocking；非阻塞遗留更新见 §5.3。
+
+### 5.1 复验 2 证据表
+
+| 项目 | 结论 | 证据 |
+|---|---|---|
+| B1 闭合 | **PASS** | `wallet/mod.rs:23-49 js_iterable_items` + `classifier.rs:226-268 iterable_holders/Result` + `wallet_ops.rs:229-240` 错误传播；独立探针见 §5.2；fixture 新 op + 单测 `wallet_qa_b1_zhuang_iterable_and_throws` |
+| B2 闭合 | **PASS** | `profile_builder.rs:402` 改 `map_key_eq`（SameValueZero，NaN==NaN、±0 相等）；fixture `edges_tier2_nan_block_hit`/`neg0`/`string` + 单测 `wallet_qa_b2_tier2_same_value_zero`；独立探针 1/1、1、0 一致 |
+| B3 闭合 | **PASS** | `scorer.rs:249-263 get_nested_raw`、`:469-499` ll、`:514-551` tl 改 JsVal/js_add；`classifier.rs:30-54 bucket_total` 返回 JsVal 后 `to_num`；fixture `ll_string_concat_caps`/`tl_string_concat_caps`/`classify_qa_buckets_*` + 单测 `wallet_qa_b3_value_layer_string_concat`；独立探针 0.4/0.433/neutral 逐项一致 |
+| 非阻塞修复 | PASS（残留见 §5.3） | `pack_profile`/`pack_profile_with_runtime` built null/undefined 精确 TypeError；`is_sniper_like`/`zhuang_dims` null 精确 TypeError；ticks `$jsSet`/`$jsMap`/string 与 `(ticks \|\| [])` 错误文案；CLI FRESH 损坏错误分流到 `env.errors`/stderr；stage2 spill_err + `onPageGap` + flush 检查；TPA `client_provider=None` fail-loud + `ZeroDbClientProvider` 显式类 + `repo=None` 缓存缺失 fail-loud |
+| `cargo test -p richer-analysis -p richer-cli --offline` | **PASS** | exit 0；31 个测试二进制 **221 passed / 0 failed / 0 warning**。`wallet_profile_scoring_parity` 2 tests（14 fixtures、`run=454 passed=454 failed=0 skipped_jsOnly=8`）；`wallet_spec_units` 25（含 5 个 QA 新单测）；`wallet_units` 11；`wallet_profile` 12（含 FRESH 损坏 errors 流测试）；`m2_t8_cli` 16；`m2_t8_runner` 17；factor/BP/TPA/cheat 全回归绿（`factor_fixtures_parity` 45.6s、`fixtures_parity` 40.1s） |
+| `cargo test -p richer-core -p richer-strategy --offline` | **PASS** | exit 0；15 个测试二进制 **254 passed / 0 failed / 1 ignored / 0 warning** |
+| `cargo test --workspace --offline` | **PASS（含他片既有 warning）** | exit 0；**1067 passed / 0 failed / 3 ignored**（122 个 Running 段含 doc-tests）；warning 仅 `richer-config` manifest `unused dependency richer-core` + `richer-engine` 7 个 traders 测试二进制 unused import/unused variable/dead_code（均为快照内既有提交，非 e644 改动；`richer-analysis`/`richer-cli`/`richer-core`/`richer-strategy` 0 warning） |
+| Recorder / fixture 重录与元数据 | **PASS** | `--self-check` exit 0：`14 fixtures, 462 ops, 21 cli, 20 tickCache`；`--check` exit 0 字节一致；fixture 实测 **3,286,951 bytes / sha256 `e9fbb6217b09b32a7811f9a6886e655a2aa4dfeaa74b6c503168678c8f0f2a4e`**（= `e644b953` git blob = 工作树文件）；`specSha256=04a3c463…`、13 个 `sourceSha256` 全匹配、`baselineCommit=093732b3`；独立结构校验 errs=0（462 op ids 唯一、expectIds 齐、无孤儿/缺 expect、无路径泄漏）；**旧 417 条期望逐字未变（changed=0 removed=0），仅新增 45 ops**；8 个 jsOnly 仍显式列出且 skipped==8 |
+| 独立 JS 反例 ↔ Rust | **PASS** | §5.2 全部逐项一致（含 `{}` / `42` / `true` / Set / Map、NaN 块、-0 块、字符串块、ll/tl 字符串、buckets total string） |
+| 静态 / 依赖 / JS 基线 / 旧测试 | **PASS** | 目标生产文件禁用项 0 命中（`.unwrap()/.expect(/panic!/unreachable!/todo!/unimplemented!/unsafe/SystemTime/Date.now/.round()`）；e644 未改 `Cargo.toml`/`Cargo.lock`（相对 f06 无 diff）；JS 13 目标文件 baseline `093732b3..e644b953` diff=0；四份 JS 基线单测 103/0、214/0、29/0、ALL PASS(26)；既有 Rust 测试删除行逐一核对仅 Result `?`/`.expect`/`Some(ZeroDbClientProvider)` 机械适配，无断言弱化 |
+| 新 blocking | **0** | B1–B3 闭合；未发现新引入行为回退（老 417 fixture 期望全保持、全量测试绿） |
+| 红线 | **PASS** | 全部在 `/tmp/qa-m3-wallet-snap2` 与 `/tmp/qa-probe`；未改工作树代码/spec/fixture；`--self-check` 在快照内重写 fixture 后 sha 与工作树一致；只改本报告，未 commit |
+
+### 5.2 B1–B3 独立 JS 反例验证（真实 JS 模块 vs `e644b953` Rust 公开 API）
+
+工具：`/tmp/qa-probe` 独立 Node 脚本直接 `require` 快照内真实 JS 模块；临时 Rust 探针测试直接调用 `richer-analysis`/`richer-cli` 公开 API（不 import 研发 harness），跑完即删（仅存在于 `/tmp` 快照）。结果全部与 JS 一致：
+
+| 例 | JS 实测 | Rust 实测 | 判定 |
+|---|---|---|---|
+| B1 `computeZhuangRetail({})` | `THROW TypeError: (scoredHolders \|\| []) is not iterable` | `Err("(scoredHolders \|\| []) is not iterable")` | 一致 |
+| B1 `computeZhuangRetail(42)` / `(true)` | 同上 TypeError | 同上 Err | 一致 |
+| B1 `computeZhuangRetail(new Set([{floatPct:50,score:4,tokenCount:50}]))` | `holderCount:1, neutralPct:100, neutralScore:4, neutralScoredCount:1, balance:1` | 同值 | 一致 |
+| B1 `computeZhuangRetail(new Map([['a',...]]))` / `"ab"` / `null` / `undefined` / `0` / `false` / `""` | `holderCount:0, balance:1` 全零对象（Map entries 无 floatPct 跳过；string/数字/falsy 同 JS） | 同值 | 一致 |
+| B2 Tier2 `violentCrashBlocks:[NaN]` + `block_number:NaN` | `tier2CrashBlockSellCount:1, tier2Ratio:1` | `1 / 1` | 一致 |
+| B2 Tier2 `violentCrashBlocks:[0]` + `block_number:-0`（及反向） | 命中 `1` | `1` | 一致 |
+| B2 Tier2 `block_number:"555"` vs `[555]` | 不命中 `0` | `0` | 一致 |
+| B3 `scoreProfile` ll 字符串 `{buy:{"0.6":{early:"5",bad:"5"}},sell:{"1":{crash:1,bad:"0"}}}`（底座 80/4/...） | `score:0.4`, `lowLevelCap:{applied:true,llEff:0.9804,llCand:"51",llBad:"50",llEarly:"5",llCrash:1,ceiling:0.4}` | 同值（含 `"51"`/`"50"` 字符串保留） | 一致 |
+| B3 `scoreProfile` tl 字符串 `{buy:{"0.2":{early:"15",bad:"15"}},sell:{"0.2":{crash:1,bad:"0"}}}` | `score:0.433` | `0.433` | 一致 |
+| B3 `classifyHolderDetail({tokenCount:50,rawTotal:10,buckets:{total:null,big:3,dust:"2"}})` | `bucket:"neutral", bigDom:false` | `neutral / false` | 一致 |
+| B3 `classifyHolderDetail({...buckets:{total:"10",big:"3",dust:"2"}})` | `bucket:"neutral", bigDom:false`（3/"10"=0.3 不 >0.3） | `neutral / false` | 一致 |
+| N 修复：`pack_profile(null/undefined)`；`pack_profile_with_runtime(null, null)`（built 先于 runtime）；`pack_profile_with_runtime({}, null)` | 分别 `Cannot read properties of null (reading 'tokenCount')` / undefined tokenCount / null tokenCount / null source | 同文案 Err | 一致 |
+| N 修复：`is_sniper_like(null/undefined/42)`、`zhuang_dims(null)` | 前二 TypeError `tokenCount`；42→false；dims TypeError `lowTinyRatio` | 同文案 Err / Ok(false) | 一致 |
+| N 修复：ticks `$jsSet` / `$jsMap` / string / `true` / `null`（builder 与 observable） | Set 正常统计；Map 全跳过；string 空；true/null 抛 `ticks is not iterable`（builder）/ `(ticks \|\| []) is not iterable`（observable） | 同值/同文案 | 一致 |
+| N 修复：TPA `client_provider` None / ZeroDb / throwing | None 报错；ZeroDb 缓存命中成功；throwing 透传 `client getter boom` | 同（`client_provider is not configured…` / Ok / `client getter boom`） | 一致 |
+| N 修复：CLI FRESH 损坏日志流（独立 Rust 探针，非研发 runner） | JS 默认 `logger.error` → stderr（代码：`tick-data-cache.js:84-86,227`） | `GlobalTickCache::with_error_log` 仅写 err_log、log 空；`run_with_env` 写 `env.errors` 不写 `env.logs`；损坏 cache 文件已删、返回包装错误 | 一致 |
+
+补充：`wallet_qa_n6_missing_repo_fails_loud_on_cache_miss` 在 25 个 `wallet_spec_units` 中通过；源码核对 `build_profile_from_ticks`（`tpa_service.rs:1340-1360`）对 `repo=None` 且 token 缓存缺失返回 `DB token_profiles repo unavailable (memory path)`，不再静默写 null。stage2 spill 修复经源码核对：`spill_err` 收集 `write_all` 错误、`gap` 闭包回传 `spill 桶写入失败: …`、`onPageGap` 已传入 `for_each_tick`、flush 错误也入 `spill_err` 并在 `c2?` 前检查；无磁盘故障注入夹具（见 §5.3 N4 残留）。
+
+### 5.3 非阻塞状态更新（复验 2）
+
+| 原编号 | 状态 | 复验 2 事实 / 残留 | 建议 |
+|---|---|---|---|
+| N1 | **部分闭合**（pack/is_sniper/dims 已修；其余残留） | 已闭合：`pack_profile`/`pack_profile_with_runtime` built null/undefined 精确 TypeError（`tpa_service.rs:1024-1045,1145-1163`）；`is_sniper_like`/`zhuang_dims` null 精确 TypeError（`classifier.rs:66-95`）。**残留**：`maybe_refresh_bad_action_by_human_set(ttl_ms=NaN)` 仍把 NaN 归 60000（`bad_action_human.rs:125`），JS `Date.now()-loaded < NaN` 为 false 会执行刷新（实测 `true/calls 1`）；且 Rust 签名 `f64` 无「省略=60000」表达。`trim_wallet_ticks_buffer(nowMs=NaN/Inf)` 仍 `to_iso_string(...).unwrap_or_else(\|e\| e)` 把 `"Invalid time value"` 当日志 iso 返回 `Some`（`tpa_service.rs:482`），JS 实测抛 `RangeError: Invalid time value`。`set_wallet_ticks_index` 含 `null` 行 Rust 计入 `no_block_time` 跳过（`tpa_service.rs:304-317`），JS 实测抛 `TypeError: Cannot read properties of null (reading 'block_time')`。 | 均为畸形入参边界、非生产主路径（非阻塞）：建议 `ttl_ms` 改 `Option<f64>` 或调用方显式传 60000 并删除 NaN 兜底；trim 改 `?`；setWalletTicksIndex 行 `prop_throw`。 |
+| N2 | **闭合** | `js_iterable_items` 支持 Array/String/`$jsSet`/`$jsMap`，其余按 JS 文案抛错；builder/observable/`computeZhuangRetail` 共用；fixture `*_ticks_set/map/string/*_throw` 全过。 | — |
+| N3 | **闭合** | `GlobalTickCache::with_error_log` + `CliEnv.errors`；`validate` 经独立探针与 `wallet_cli_fresh_corrupt_cache_logs_to_errors_stream` 双证；CLI 二进制 `eprintln!` 输出 errors；tickCache 旧 fixture 通过 `err_log=None` 保持原日志协议。 | — |
+| N4 | **结构闭合**（故障注入测试残留） | `let _ = write_all` 已改错误收集 + `gap` 检查 + flush 检查 + `onPageGap` 传入；无磁盘满/写失败夹具；`FRESH + spill 写失败` 组合下 Rust 终态错误为 `spill 桶写入失败: …` 而 JS `_streamOnly` 会包成 `global tick cache 读失败已删除，请重跑: spill 桶写入失败: …`（极边缘组合，代码审阅）。 | 保留非阻塞；如需逐字可对齐错误优先级，后续可加故障注入单测。 |
+| N5 | **未变（部署边界）** | W6 真实 DB 网关仍为 `UnavailableGateway` fail-loud（首个 tick 查询 exit 1）；spec §12.1 DB trait 归 `richer-cli`；部署/182 日更前必须接真实 PostgREST 适配器（`richer-supabase` 基础件已有）。 | 作为集成边界由 Lead/集成开发在 Gate/部署前接线。 |
+| N6 | **闭合（带一处默认值说明）** | `get_client` 对 `None` 返回 `client_provider is not configured…`；`ZeroDbClientProvider` 为显式类型；`TpaDeps::default()` 设为 `Some(ZeroDbClientProvider)`（`tpa_io.rs:196`）——文档写「unset fails loud」，但 `..Default::default()` 会静默拿到 zero-DB。`build_profile_from_ticks` repo=None 缓存缺失 fail-loud（`tpa_service.rs:1340-1360`，含单测）。 | 非阻塞：建议 `TpaDeps::default` 改 `None`、测试显式注入 `ZeroDbClientProvider`，避免 M5 用默认构造时静默零 DB。 |
+| N7 | **未变（PM 文档待更新）** | 当前工作树 HEAD `4f136c3b` 的 `fixture-index.json` 仍写 `pendingWip`「untracked／expectCount 409／jsOnly 1」；`ledger.json` `analysis_wallet_profile_scoring.recorded=false/qaPass=false`、旧 WIP 文案；README/test-matrix 仍 WIP/pending-triage；spec 头 tpa-sell 未跟踪与 §15 尾「仅 001/002/003」仍过时。实际：fixture 已入库 3,286,951 bytes、sha `e9fbb621…`、14 fixtures/21 cli/20 tickCache、**462 ops（454 runnable）+ 8 jsOnly**、QA 复验 2 PASS。 | Lead/PM 在 Gate 3 前同步 ledger/README/test-matrix/fixture-index（登记 sha/bytes/462 ops/8 jsOnly，决定 3.29MB 归 smallFixtures 或大 fixture 策略）与 spec 措辞。 |
+| N8 | 未变（非阻塞） | `scoreProfile` 原型链 `strategy` 键（`toString`/`__proto__`/`constructor`）JS 走 `Object.prototype` 行为、Rust 统一 unknown strategy；生产仅 `v1`。 | 在 spec/DIV 表登记为已接受差异或限制 own key。 |
+| N9 | 未变（非阻塞） | `bad_action_human` loader 日志/失败对象文案/非数值 id/非字符串地址边界同上轮。 | 适配层接 logger，边界值保守处理。 |
+| N10 | 未变（非阻塞） | CLI stage4 仍逐桶整文件读入内存（`wallet_profiles.rs:1186-1195`），非流式。 | 改 BufReader 流式读行。 |
+
+### 5.4 验收边界、红线与最终结论
+
+1. **W6 真实 DB 网关**：同 §4.1 集成边界；`richer build-wallet-profiles` 仍 fail-loud 占位，不阻塞本次 library/fixture 验收，但 182 部署/日更前必须接线真实适配器。
+2. **DIV-M3-WALLET-004..011**：与 `24585387` 核对无变化；B2/B3 修复后先前未满足的 `DIV-M3-WALLET-008`（NaN/Inf/-0 bit-exact）与 `DIV-M3-WALLET-002`（Value 层动态类型）现已满足，无需修改 divergence 条目。
+3. **fixture 规模**：3,286,951 bytes（约 3.29MB）、sha `e9fbb6217b09b32a7811f9a6886e655a2aa4dfeaa74b6c503168678c8f0f2a4e`；旧 417 expects 逐字未变 + 新增 45 ops；PM 登记待办见 N7。
+4. **红线**：全部测试/探针在 `/tmp/qa-m3-wallet-snap2` / `/tmp/qa-probe`；快照内 `--self-check` 重写 fixture 后 sha 与工作树一致；未改代码/spec/fixtures，未 commit；本报告是唯一改动文件（由 `0c16b808` 入库的初验报告追加本节并更新顶部结论）。
+5. **最终结论：PASS（复验 2，commit `e644b953`）** — B1–B3 全部闭合，无新 blocking；目标 4 crate 编译/测试 0 warning，全量回归绿；非阻塞遗留（N1 残留畸形入参、N4 故障注入、N5 DB 网关、N6 默认零 DB、N7 台账文档、N8–N10 既有边界）记录在 §5.3，供 Lead/PM 与部署前收口。
