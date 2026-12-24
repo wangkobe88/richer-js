@@ -12,6 +12,7 @@ pub mod clone_experiment;
 pub mod condition;
 pub mod daily_parse;
 pub mod daily_tools;
+pub mod engine;
 pub mod exp_cleanup;
 pub mod exp_cleanup_legacy;
 pub mod exp_cleanup_pure;
@@ -79,7 +80,7 @@ pub fn usage() -> String {
         "  scan-copy-trade-clusters [--from-cache] [--commit] [--help]",
         "                           跟单簇钱包扫描 → copy-wallet-roster.json（DB 网关由宿主注入）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
-        "  engine                   虚拟/实盘交易引擎（M5 接入）",
+        "  engine -e <id> [...]     虚拟/实盘交易引擎（M5：DB/策略包/锁/状态；live 需 --approve-live）\n  run-engine -e <id>       虚拟引擎别名（等价 run-engine.js；拒绝 live）",
         "  collector                实时采集器（M4 接入）",
         "  web                      Web 后端（M6 接入）",
         "  parity                   JS↔Rust 对拍工具（M1+ 接入）",
@@ -99,7 +100,7 @@ pub fn status_json() -> serde_json::Value {
             "build-gmgn-wallet-profiles", "gmgn-wallet-profiles", "gmgn-token-forensics", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
             "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
-            "build-machine-wallets-roster", "scan-copy-trade-clusters", "daily-parse", "case-sync", "engine", "collector", "web",
+            "build-machine-wallets-roster", "scan-copy-trade-clusters", "daily-parse", "case-sync", "engine", "run-engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -159,11 +160,9 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("exp-cleanup-readback") => {
             exp_cleanup_legacy::run_exp_cleanup_readback_cli(&args[1..])
         }
-        Some("start-experiment") => {
-            // Alias kept for symmetry with `main.js start-experiment`; supports
-            // -e/--experiment-id and --force.
-            backtest::run_backtest_cli(&args[1..])
-        }
+        Some("engine") => engine::run_cli_subcommand(&args[1..]),
+        Some("run-engine") => engine::run_cli_subcommand_with(&args[1..], true),
+        Some("start-experiment") => engine::run_cli_subcommand(&args[1..]),
         Some("parity") => match args.get(1).map(String::as_str) {
             Some("condition") => condition::run_batch(),
             Some("condition-bench") => condition::run_bench(),

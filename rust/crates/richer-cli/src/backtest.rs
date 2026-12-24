@@ -674,9 +674,78 @@ impl IdGenerator for NoopIds {
 // Production wiring
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Production DB repository is not wired in this batch (richer-supabase HTTP
-/// transport lands in M6/integration); every call fails loudly with a stable
-/// message instead of pretending an experiment was loaded.
+/// Production PostgREST repository backed by the shared safe-curl adapter
+/// (`richer-engine::r#abstract::live::adapters::prod::PostgrestStore`).
+pub struct PostgrestExperimentRepository {
+    pub store: richer_engine::r#abstract::live::adapters::prod::PostgrestStore,
+}
+
+fn parse_js_json(value: &serde_json::Value) -> Result<JsonValue, String> {
+    let text = serde_json::to_string(value).map_err(|e| format!("序列化 JSON 失败: {e}"))?;
+    richer_backtest::js_json::parse_json(&text)
+}
+
+impl ExperimentRepository for PostgrestExperimentRepository {
+    fn load_experiment(&self, id: &str) -> Result<Option<ExperimentRecord>, String> {
+        use richer_engine::traits::ExperimentRepo;
+        match ExperimentRepo::load(&self.store, id) {
+            Ok(row) => {
+                let config_v = row.get("config").cloned().unwrap_or(serde_json::Value::Null);
+                let config = parse_js_json(&config_v)?;
+                Ok(Some(ExperimentRecord {
+                    id: id.to_string(),
+                    experiment_name: row
+                        .get("experiment_name")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string),
+                    status: row
+                        .get("status")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    trading_mode: row
+                        .get("trading_mode")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    config,
+                }))
+            }
+            Err(richer_engine::traits::RepoError::NotFound) => Ok(None),
+            Err(richer_engine::traits::RepoError::Db(m)) => Err(m),
+        }
+    }
+
+    fn update_status(&self, id: &str, update: &StatusUpdate) -> Result<(), String> {
+        use richer_engine::traits::ExperimentRepo;
+        let patch = update.to_json();
+        ExperimentRepo::update_status(&self.store, id, &patch).map_err(|e| e.to_string())
+    }
+
+    fn load_strategy_pack(&self, strategy_id: &str) -> Result<Option<PackRow>, String> {
+        use richer_engine::traits::StrategyPackRepo;
+        match StrategyPackRepo::find_by_id(&self.store, strategy_id) {
+            Ok(Some(row)) => {
+                let field = |k: &str| {
+                    richer_strategy::JsVal::from_json_value(
+                        row.get(k).unwrap_or(&serde_json::Value::Null),
+                    )
+                };
+                Ok(Some(PackRow {
+                    id: field("id"),
+                    name: field("name"),
+                    version: field("version"),
+                    definition: field("definition"),
+                }))
+            }
+            Ok(None) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+/// Fallback repository used only when production DB configuration is absent;
+/// every call fails loudly with a stable message.
 pub struct UnavailableRepository;
 
 impl ExperimentRepository for UnavailableRepository {
@@ -750,7 +819,15 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
         env_frozen,
         PathBuf::from("data/tick-cache/backtest"),
     );
-    let repo = UnavailableRepository;
+    let env = richer_engine::r#abstract::live::adapters::prod::StdEnvConfig::from_process()
+        .with_dotenv_file("config/.env");
+    let repo = match richer_engine::r#abstract::live::adapters::prod::PostgrestStore::from_env(&env) {
+        Ok(store) => PostgrestExperimentRepository { store },
+        Err(e) => {
+            eprintln!("\n❌ 启动失败: DB 配置错误: {}\n", e);
+            return 1;
+        }
+    };
     let app = BacktestApp {
         repo: &repo,
         engine: &engine,

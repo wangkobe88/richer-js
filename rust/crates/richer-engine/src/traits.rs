@@ -456,6 +456,11 @@ pub trait Trader {
     fn is_pcs_trader(&self) -> bool {
         false
     }
+    /// Adapter downcast seam for `share_signer_from` (production trader adapter
+    /// delegates to `ITrader::share_signer_from`); fakes need not implement.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 pub trait TraderFactory {

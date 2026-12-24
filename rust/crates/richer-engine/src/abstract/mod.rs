@@ -15,7 +15,9 @@
 //! per-platform routing, PCS V2 graduated routing, `_executeBuyLive` /
 //! `_executeSellLive` / `_closeDustPosition` / `_liveRecordTrade` DIV-M5-LIVE-003 /
 //! circuit breakers / `_syncHoldings` / `_reconcileLiveCash`).
-//! Real production adapters (tokio/reqwest/alloy/fs/DB) remain outside this crate (O-15).
+//! Production adapters (safe curl PostgREST/RPC/Telegram, trader factory, gate
+//! services, OS seams) live in `live::adapters::prod`; collector WSS and
+//! secp256k1 signing remain explicit fail-loud gaps.
 
 pub mod buy_path;
 pub mod external;
