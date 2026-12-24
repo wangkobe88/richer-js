@@ -1,18 +1,18 @@
 # QA 预审报告：M2 BacktestEngine（含 tick-cache / write-buffer / stats / 跑批器）
 
 - 审阅人：rm-qa（独立预审）
-- 日期：2026-12-24（v1 预审；v2 复验见 §7，最终结论在 §7.4）
+- 日期：2026-12-24（v1 预审；v2 复验见 §7；**r3 定向复验 PASS 见 §8，最终结论在 §8.4**）
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；已核对 `git diff 093732b3 -- src/trading-engine/implementations/BacktestEngine.js src/trading-engine/core/BacktestTickCache.js src/trading-engine/backtest/BacktestWriteBuffer.js src/web/services/ExperimentStatsService.js src/trading-engine/core/token-create-meta.js src/trading-engine/core/block-clock.js src/trading-engine/core/replay-yield.js scripts/run-backtests-parallel.cjs scripts/lib/backtest-parallel-plan.cjs scripts/tmp-run-backtests-serial.sh scripts/tmp-check-running-backtest.cjs` 为空
-- 当前工作区 HEAD：v1 审阅时 `0bb86e1d`；v2 复验时 `cc785897`（v2 对象 commit `7f998320`；被审 JS 文件相对 `093732b3` 仍未变）
+- 当前工作区 HEAD：v1 审阅时 `0bb86e1d`；v2 复验时 `cc785897`；r3 复验时 `87d2bc7a`（被审 JS 文件相对 `093732b3` 仍未变）
 - 审阅对象：
-  - `docs/rust-migration/specs/richer-backtest/backtest-engine.md`（v1 1420 行 → **v2 1577 行，sha256 `bbb86e48…b2883`**，下称 **spec-A**）
-  - `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`（v1 1412 行 → **v2 1623 行，sha256 `863f27e8…0dd4`**，下称 **spec-B**）
+  - `docs/rust-migration/specs/richer-backtest/backtest-engine.md`（v1 1420 行 → v2 1577 行 → **r3 1592 行，sha256 `432d50769d462a35e922bff43cdb056e390dc250d60cc822c35bbeb7c6592e07`**，commit `87d2bc7a`，下称 **spec-A**）
+  - `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`（v1 1412 行 → v2 1623 行 → **v2.1 1635 行，sha256 `663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad`**，commit `f6f7ce05`，下称 **spec-B**）
   - 上游参照：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`、`docs/rust-migration/gates/qa-m1-spec-review-T4b.md`、`plugins/rust-migration/agents/rm-qa.md`
 - 方法：逐节对照 JS 源码与基类；独立运行零 DB Node 探针；重放 52 个相关 `_test_*.cjs`；对照 Lead 先行裁定（停用服务 fail-fast、确定性 Clock/IdGenerator 对拍、quirk 逐位复刻/divergence、M2 与 M3/M5 依赖与最终 Gate 端到端）。只写本报告，不改 spec/代码，不 commit。
 
 ## 结论摘要
 
-> **v2 复验最终结论（§7.4）**：**spec-A FAIL / NEEDS-FIX** —— v1 的 B1–B7 主体已按裁定闭合（B1/B4/B6 完全闭合，B2/B3/B5/B7 主体闭合），但 v2 仍残留 **4 项阻断（R1–R4，均为轻量文档/契约修正）**：blocked 卖信号 metadata 键集错误、`SignalExecutedAt` 死站点、`getTrades` 形状与权威 spec-B 冲突、WriteBuffer 构造/配置 opts 失实。下表为 **v1 当时**的结论，保留作过程记录。
+> **最新最终结论（r3 定向复验，§8.4）**：**spec-A PASS** —— §7 的 4 项阻断（R1–R4）与 4 项非阻断残留（R5/R6/R8；R7 spec-B hash 样例）均已闭合，无剩余阻断；spec-B v2.1 同步修正 hash 样例。§7.4 为 **v2 当时**的 FAIL 记录，保留作过程；下表为 v1 当时结论。
 
 | 对象 | 结论 | 一句话理由 |
 |---|---|---|
@@ -329,5 +329,45 @@
 
 - 放行条件：修正 R1–R4（建议一并处理 R5–R8）后做一次定向复核即可放行。**R1–R4 修正前，不应按当前文本实现该 4 处，也不应录制 blocked 卖信号行 / signal executed_at / getTrades 读取 / WriteBuffer 配置相关 fixture**；B1/B4/B6 与其余主体契约已足以支撑切片设计与 fixture 方案准备。
 - 说明：v1 的 7 项原阻断（B1–B7）主体已在 v2 闭合；v1 §3 非阻断勘误第 1、3–5、7–9、11–14 项已核实落地；第 2 项（spec-B hash 样例）与第 6 项（§5.2.5 问句）仍残留（R7/R8），第 10 项（blocked 行键集）v2 补全时改错为 R1。本次 FAIL 不代表主体重审，而是 4 处轻量文本修正未闭合。
+
+---
+
+## 8. r3 定向复验（2026-12-24，commit `87d2bc7a`；最终结论）
+
+- 复验对象：
+  - spec-A r3：`docs/rust-migration/specs/richer-backtest/backtest-engine.md`，1592 行，sha256 `432d50769d462a35e922bff43cdb056e390dc250d60cc822c35bbeb7c6592e07`（与协调消息一致），commit `87d2bc7a`；
+  - spec-B v2.1：`docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`，1635 行，sha256 `663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad`，commit `f6f7ce05`。
+- 基线：JS/脚本相对 `093732b3` 仍 0 字节差异；HEAD `87d2bc7a`。方法：逐项核对 r3 diff（40+/25−）与 spec-B v2.1 diff（32+/20−），对照 JS 源码与 Node 复算（hash、PM/PortfolioTracker、WriteBuffer、`_persistFactorSellFilterSignal`/`_updateSignalStatus`）；只更新本报告，不改 spec/代码，不 commit。
+
+### 8.1 R1–R4 阻断闭合复核
+
+| 阻断 | 结果 | 核对证据（spec-A r3 当前行号 ↔ JS） |
+|---|---|---|
+| **R1** blocked 卖信号 metadata 键集 | **闭合** | L1036 已改为 `{execution_status, execution_reason, factorSellFilter, strategyId, strategyName, price, currentPrice, profitPercent, [stallClose], [sellPointType], [sellGateLayer]}`（8 必选 + 3 可选），并明确「无 `buyPrice/holdDuration/sellPercentage/cardTrade/sellDebounce`；fixture 断言 absent」；L1040 同款；与 `AbstractTradingEngine.js:2993-3022` 逐键一致。全文已无旧 5 键组合残留（L1050 为正常卖 trade metadata，非 blocked 行）；§11.2 L1539 同步声明。闭合。 |
+| **R2** `SignalExecutedAt` 死站点 / signal metadata.executed_at | **闭合** | L1210 `ClockSite` 注释明示不含 `SignalExecutedAt`（BacktestEngine 覆写 L4752-4761 不写；M5 若需 live 路径另定义站点）；枚举 L1212-1224 已删 `SignalExecutedAt`；L1253 表行写明「无 Clock 调用 + 回测 signal metadata 恒无 `executed_at`」；L1196（§7.1 #18）已移除 `signal metadata.executed_at`；L1030 与 L1355（exact expect 规则）均要求 fixture 断言 signals metadata 无 `executed_at` 键。全文无其他旧引用。与 `BacktestEngine.js:4752-4761`、`TradeSignal.js:56-73` 一致。闭合。 |
+| **R3** `getTrades` 查询形状/权威冲突 | **闭合** | L1103、L1201（§7.1 #23）均改为权威 spec-B §4.0 #4 严格对拍默认 `.order('created_at').order('id').range(...)`，并注明 JS 现行 `.order('created_at')` 为已登记 divergence、不得擅改 JS、fixture 同刻行不跨页、录制器按 JS 实际形状记录且 compare 允许该 divergence/以确定序 oracle 为基准；L1327 `dbScript` 示例已用 `tradesStats:created_at_id:offset0` + shape `order [[created_at,asc],[id,asc]]`；L1358 同步。spec-B v2.1 §4.0 #4（L825-826）、§4.1.4（L857）、§4.8（L1123）/§8（L1570）一致；`getTrades` 读页仍要求真实执行（不得换内存账本）。闭合。 |
+| **R4** WriteBuffer 构造/opts 失实 | **闭合** | L1092 改为：`initialize` 第 7 步**无条件** `new BacktestWriteBuffer(supabase, this.logger)`（不传 opts、非懒建；默认 4/500/8；引擎从不传 opts），随后 `_writeBufferEnabled` 独立判定；明确「不存在 `backtest.dbWrite*`/`signalUpdateConcurrency` 配置键」；§11.2 L1539 同步。实测 JS `BacktestEngine.js:1073-1075` 与 `BacktestWriteBuffer.js:51-62` 一致（opts 仅 `test/_test_backtest_write_buffer_async.cjs` 使用）；全文无「懒建 WriteBuffer」或旧 opts 来源残留（L547 为 TickCache 懒建，非 WriteBuffer）。闭合。 |
+
+### 8.2 R5/R6/R8（及 R7）非阻断残留闭合复核
+
+| 项 | 结果 | 核对证据 |
+|---|---|---|
+| **R5** PM/PortfolioTracker 墙钟与随机调用点遗漏 | **闭合** | L1212-1224 `ClockSite` 新增 `PmInitNow`、`PmTradeTimestamp`、`PmRecordTradeFallback`、`PmPortfolioLastUpdated`、`PmPositionLastUpdated`、`PmInternalNow`、`TrackerSnapshotTime`、`TrackerSnapshotIdTime`、`SellFilterSignalCreatedAtFallback`（新增位于 L1215-1217）；`IdKind` 新增 `SnapshotSuffix`（L1230）。L1254-1263 表逐项补齐：`createPortfolio` L137（PmInitNow）、`PortfolioTracker.createSnapshot` L100（TrackerSnapshotTime）、`generateSnapshotId` L420（TrackerSnapshotIdTime+SnapshotSuffix）、`executeTrade` 内部 trade L678/L687（PmTradeTimestamp）、`recordTrade` L644/L646（PmRecordTradeFallback/PmPortfolioLastUpdated）、portfolio.lastUpdated（L404/646/896/910/1098）、PM 其余 catch-all（PmInternalNow）、卖过滤拦截 fallback Abstract L3020（SellFilterSignalCreatedAtFallback）；与 JS 源码 `/src/portfolio/core/PortfolioManager.js`、`/src/portfolio/trackers/PortfolioTracker.js` 行号核对一致。L1238 录制器专门规则：PM/Tracker 栈必须映射（未映射仍报错），这些内部不落库站点按 `ObservationOnly`/`allowUnused` 处理（可消费脚本或省略内部 tracker 快照，但不得调系统钟/随机）；L1323-1324 fixture schema 已含 `PmInitNow`/`TrackerSnapshotTime`/`SnapshotSuffix`；L1357 消费断言明确例外。闭合。（行文小注：L1254 「失败 also L802」实为 catch→`recordTrade(failedTrade)` 复用原 timestamp，已由 `PmRecordTradeFallback` 行覆盖，仅措辞非行为错误。） |
+| **R6** fixture schema/编号一致性 | **闭合** | L1329-1331 顶层新增 `settleScript` 数组，`dbScript` 示例不再含 settle op；L1289 与 L1334 统一 `promiseAllFailureWinner:{groupId,winnerTaskId,error,settleOrder}`（`failureWinner` 仅 L1359 说明性「不用 failureWinner」）；L1359 明确协议字段为顶层 `settleScript` + 统一名；L1094 引用改为 `Q-WB-OFF`，全文无 `Q-WB-1`。闭合。 |
+| **R8** §5.2.5 问句 | **闭合** | L1084 已改确定陈述（`updateConfig` 返回 `success===false` 仅 warn 且不更新内存；成功才替换 `this._experiment.config=merged`；抛异常同样只 warn 且不更新），全文无残留问句。 |
+| **R7** spec-B hash 样例（跟踪项） | **闭合（spec-B v2.1）** | spec-B v2.1 L148-154 统一改为 2026 输入 `start=1791590400000`/`end=1791763200000`、scope `win-20261010t000000000z_20261012t000000000z`；Node 独立复算：token-meta `86b9d44ec6a0ec86`、addrDigest `dcc44f3f…`、graduation `2e6d2ca24219e4a6`，与正文一致；旧 `9304c1d9…` 已删并留校正说明；§7 单测 6（L1467）与 §10 v2.1 记录（L1628）同步。 |
+
+### 8.3 可选文案清理（非阻断，不阻塞放行）
+
+1. spec-A 头 L3 仍标「修订版 v2 … 待 QA 复审」，未随 r3 更新版本号/状态；§12.2 #5（L1584）与 §7 T4（L1413）仍把「§2.1 hash 日期/ms 示例」列为 spec-B 跟踪项，而 spec-B v2.1 已修正——建议顺手清理，避免读者误以为 hash 仍错。
+2. spec-A L1254 的「失败 also L802」可改成「失败走 catch→`recordTrade(failedTrade)`（复用 trade.timestamp）」，纯措辞。
+
+### 8.4 r3 最终结论
+
+**PASS**（无剩余阻断）。
+
+- §7.4 的 4 项阻断 **R1–R4 全部闭合**；非阻断残留 **R5/R6/R8 闭合**，**R7（spec-B hash 样例）随 spec-B v2.1 闭合**；R1–R4 修正未引入新的事实错误或跨 spec 冲突，权威边界与 spec-B v2.1 一致。
+- 原有 v1/v2 已闭合项（B1–B7 主体、M1-T4/M3/M5 就绪门与真实端到端 Gate、coverage 差集门）保持不变。
+- 放行建议：可进入 M2 切片实施与 fixture 录制（按 spec 既有 Gate 0 fail-fast / 真实 M1-T4+M3+M5 端到端验收条件执行）；§8.3 文案清理可选，不必再次复审。
 
 （完）
