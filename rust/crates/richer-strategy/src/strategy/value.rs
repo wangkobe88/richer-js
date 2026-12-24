@@ -3,8 +3,11 @@
 //! Why not reuse `crate::js_value::JsValue`? Its `Object` is a `BTreeMap` (sorted keys),
 //! while `Object.keys` iteration order and `JSON.stringify` output order are observable
 //! in this module (normalization error precedence, unknown-key lists, error messages).
-//! `JsVal` preserves object insertion order and decodes the fixture schema markers
-//! (`$jsNumber`, `$jsUndefined`) while deserializing straight from JSON text.
+//! `JsVal` preserves object insertion order. Runtime/DB JSON conversion
+//! (`from_json_value`) treats every object verbatim — no marker objects are
+//! guessed/decoded. Only the dedicated fixture codec (`from_fixture_json` and
+//! the fixture-protocol `Deserialize` impl, used by test fixtures) interprets
+//! `$jsNumber` / `$jsUndefined`.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -16,48 +19,6 @@ use serde::{Deserialize, Deserializer};
 
 use crate::js_value::JsValue;
 use crate::numeric::{js_number_parse_str, js_number_to_string, js_trim};
-
-/// Internal marker key used by the richer-web body parser to carry JS
-/// non-finite numbers (`JSON.parse("1e400") === Infinity`) through
-/// `serde_json::Value` until validation / coercion. Output/DB serialization
-/// maps it to `null` (`JSON.stringify(Infinity) === "null"`).
-pub const NONFINITE_NUMBER_KEY: &str = "$jsNonFiniteNumber";
-
-/// Decode a runtime non-finite marker object into ±Infinity.
-pub fn runtime_nonfinite_number(v: &serde_json::Value) -> Option<f64> {
-    if let serde_json::Value::Object(map) = v {
-        if map.len() == 1 {
-            if let Some(s) = map
-                .get(NONFINITE_NUMBER_KEY)
-                .and_then(|x| x.as_str())
-            {
-                return match s {
-                    "Infinity" => Some(f64::INFINITY),
-                    "-Infinity" => Some(f64::NEG_INFINITY),
-                    _ => None,
-                };
-            }
-        }
-    }
-    None
-}
-
-/// Build the runtime marker object for ±Infinity (`None` for other numbers).
-pub fn runtime_nonfinite_marker(n: f64) -> Option<serde_json::Value> {
-    let label = if n == f64::INFINITY {
-        "Infinity"
-    } else if n == f64::NEG_INFINITY {
-        "-Infinity"
-    } else {
-        return None;
-    };
-    let mut map = serde_json::Map::new();
-    map.insert(
-        NONFINITE_NUMBER_KEY.to_string(),
-        serde_json::Value::String(label.to_string()),
-    );
-    Some(serde_json::Value::Object(map))
-}
 
 /// V8 TypeError message for ToPrimitive failure on JSON objects.
 pub const CANNOT_CONVERT_TO_PRIMITIVE: &str = "Cannot convert object to primitive value";
@@ -107,7 +68,9 @@ impl JsVal {
         JsVal::Object(Arc::new(entries))
     }
 
-    /// Convert a plain `serde_json::Value` (no fixture markers decoded).
+    /// Convert a plain `serde_json::Value` (ordinary JSON semantics: every
+    /// object/array/string is preserved verbatim; no marker objects are
+    /// interpreted — fixture codecs live in `from_fixture_json` only).
     pub fn from_json_value(value: &serde_json::Value) -> JsVal {
         match value {
             serde_json::Value::Null => JsVal::Null,
@@ -117,21 +80,16 @@ impl JsVal {
             serde_json::Value::Array(items) => {
                 JsVal::Array(Arc::new(items.iter().map(JsVal::from_json_value).collect()))
             }
-            serde_json::Value::Object(map) => {
-                if let Some(n) = runtime_nonfinite_number(value) {
-                    return JsVal::Number(n);
-                }
-                // serde_json::Map is BTreeMap (sorted) without `preserve_order`.
-                JsVal::Object(Arc::new(
-                    map.iter()
-                        .map(|(k, v)| (k.clone(), JsVal::from_json_value(v)))
-                        .collect(),
-                ))
-            }
+            serde_json::Value::Object(map) => JsVal::Object(Arc::new(
+                map.iter()
+                    .map(|(k, v)| (k.clone(), JsVal::from_json_value(v)))
+                    .collect(),
+            )),
         }
     }
 
     /// Decode fixture schema v1 (mirrors T1 `JsValue::from_fixture_json`).
+    /// Fixture-boundary codec only — never call this on user/DB JSON.
     pub fn from_fixture_json(value: &serde_json::Value) -> Result<JsVal, String> {
         match value {
             serde_json::Value::Null => Ok(JsVal::Null),
@@ -786,7 +744,8 @@ impl From<&JsVal> for JsVal {
     }
 }
 
-// ── Deserialization preserving object insertion order ────────────────────────
+// ── Deserialization preserving object insertion order (fixture protocol: the
+// `$jsNumber`/`$jsUndefined` markers are fixture-only, not runtime JSON) ──────
 
 struct JsValVisitor;
 

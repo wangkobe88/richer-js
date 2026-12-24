@@ -43,8 +43,8 @@ fn w2_all_fixtures() {
         failures.join("\n")
     );
     assert!(
-        total_pass >= 263,
-        "expected >= 263 W2 fixture cases, ran {total_pass}"
+        total_pass >= 274,
+        "expected >= 274 W2 fixture cases, ran {total_pass}"
     );
 }
 
@@ -256,6 +256,98 @@ fn w2_fixture_structure_and_divergence_assertions() {
                 let js = case.js_baseline.as_ref().expect("js_baseline");
                 assert_eq!(js["status"], 200);
             }
+            // B5: genuine JSON 1e400 (`Infinity`) keeps JS truthiness/coercion
+            // through W2 create (name/description/trading_mode/kline/initial_balance).
+            if case.id == "w2-create-inf-name" {
+                assert_eq!(case.expect.status, 200);
+                let data = &case.expect.json.as_ref().expect("json")["data"];
+                assert_eq!(data["experimentName"], serde_json::Value::Null);
+                assert_eq!(data["config"]["name"], serde_json::Value::Null);
+                assert_eq!(data["experimentDescription"], "Fourmeme virtual trading experiment");
+            }
+            if case.id == "w2-create-inf-description" {
+                let data = &case.expect.json.as_ref().expect("json")["data"];
+                assert_eq!(data["experimentDescription"], serde_json::Value::Null);
+                assert_eq!(data["config"]["description"], serde_json::Value::Null);
+            }
+            if case.id == "w2-create-inf-trading-mode-name" {
+                assert_eq!(case.expect.status, 500);
+                assert_eq!(
+                    case.expect.json.as_ref().and_then(|j| j["error"].as_str()),
+                    Some("实验数据验证失败: tradingMode must be one of: virtual, live, backtest")
+                );
+                assert_eq!(case.expect.db_calls.as_ref().map(Vec::len), Some(1));
+            }
+            if case.id == "w2-create-inf-trading-mode-no-name" {
+                assert_eq!(
+                    case.expect.json.as_ref().and_then(|j| j["error"].as_str()),
+                    Some("tradingMode.charAt is not a function")
+                );
+            }
+            if case.id == "w2-create-inf-kline-type" {
+                assert_eq!(
+                    case.expect.json.as_ref().and_then(|j| j["error"].as_str()),
+                    Some("实验数据验证失败: klineType must be one of: 1m, 5m, 15m, 30m, 1h, 4h, 1d")
+                );
+            }
+            if case.id == "w2-create-inf-initial-balance" {
+                let calls = case.expect.db_calls.as_ref().expect("calls");
+                let upsert = calls
+                    .iter()
+                    .find(|c| c["table"] == "experiments" && c["op"] == "upsert")
+                    .expect("upsert");
+                assert_eq!(upsert["body"]["config"]["virtual"]["initialBalance"], serde_json::Value::Null);
+            }
+            // B6: validatePack TypeError propagates as JS 500 message, zero DB
+            // beyond the single strategy_library select.
+            if case.id == "w2-create-pack-validate-thrown-500" {
+                assert_eq!(case.expect.status, 500);
+                assert_eq!(
+                    case.expect.json.as_ref().and_then(|j| j["error"].as_str()),
+                    Some("Cannot convert object to primitive value")
+                );
+                let calls = case.expect.db_calls.as_ref().expect("calls");
+                assert_eq!(calls.len(), 1, "B6: only strategy_library.select before 500");
+                assert_eq!(calls[0]["table"], "strategy_library");
+                assert_eq!(calls[0]["op"], "select");
+            }
+            // B5: marker-shaped user objects survive W2 create/update/GET.
+            if case.id == "w2-create-b5-marker-objects" {
+                assert_eq!(case.expect.status, 200);
+                let calls = case.expect.db_calls.as_ref().expect("calls");
+                let upsert = calls
+                    .iter()
+                    .find(|c| c["table"] == "experiments" && c["op"] == "upsert")
+                    .expect("upsert");
+                assert_eq!(
+                    upsert["body"]["experiment_description"],
+                    serde_json::json!({"$jsUndefined": true})
+                );
+                assert_eq!(
+                    upsert["body"]["config"]["fourmemeWs"]["observationSignals"]["marker"],
+                    serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+                );
+                assert_eq!(
+                    upsert["body"]["config"]["fourmemeWs"]["observationSignals"]["undef"],
+                    serde_json::json!({"$jsUndefined": true})
+                );
+            }
+            if case.id == "w2-experiment-get-b5-marker-row" {
+                let data = &case.expect.json.as_ref().expect("json")["data"];
+                assert_eq!(
+                    data["experimentDescription"],
+                    serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+                );
+                assert_eq!(data["config"]["undef"], serde_json::json!({"$jsUndefined": true}));
+            }
+            if case.id == "w2-put-experiment-b5-marker-description" {
+                let calls = case.expect.db_calls.as_ref().expect("calls");
+                let upd = calls.iter().find(|c| c["op"] == "update").expect("update");
+                assert_eq!(
+                    upd["body"]["experiment_description"],
+                    serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+                );
+            }
             if case.id == "w2-trades-b3-four-keys-omitted" {
                 let json = case.expect.json.as_ref().expect("json");
                 let row = &json["data"][0];
@@ -267,7 +359,7 @@ fn w2_fixture_structure_and_divergence_assertions() {
             }
         }
     }
-    assert_eq!(total, 263, "W2 fixture case total drifted");
+    assert_eq!(total, 274, "W2 fixture case total drifted");
     assert_eq!(
         divergence_count, 18,
         "expected 18 divergence cases, got {divergence_count}"

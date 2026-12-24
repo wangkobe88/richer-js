@@ -17,6 +17,7 @@ use crate::js;
 use crate::w2::{
     is_get, json_response, match_pattern, ok_data, route_params,
 };
+use richer_strategy::strategy::value::JsVal;
 
 pub mod executors;
 pub mod live_wallets;
@@ -97,28 +98,33 @@ pub fn obj_pairs(pairs: Vec<(&str, Value)>) -> Value {
     Value::Object(map)
 }
 
-/// JS `value || ''` over an optional JSON value.
-pub fn or_empty_string(v: Option<&Value>) -> String {
+/// JS `value || ''` over an optional JS value.
+pub fn or_empty_string(v: Option<&JsVal>) -> String {
     match v {
-        Some(x) if js::truthy(x) => js::to_string_js(x),
+        Some(x) if js::truthy_js(x) => js::to_string_js_val(x),
         _ => String::new(),
     }
 }
 
-/// JS `value || fallback` over an optional JSON value.
-pub fn or_value(v: Option<&Value>, fallback: Value) -> Value {
+/// JS `value || fallback` over an optional JS value (JSON.stringify semantics
+/// at the value boundary: non-finite numbers become null, ordinary objects keep
+/// every user key verbatim).
+pub fn or_value(v: Option<&JsVal>, fallback: Value) -> Value {
     match v {
-        Some(x) if js::truthy(x) => x.clone(),
+        Some(x) if js::truthy_js(x) => js::jsval_to_value(x).unwrap_or(Value::Null),
         _ => fallback,
     }
 }
 
 /// Body object property access with `req.body || {}` semantics: `None` body
 /// (absent / non-JSON) and falsy bodies (`null`) yield `None`.
-pub fn body_prop_or_empty(req: &Request, key: &str) -> Option<Value> {
+pub fn body_prop_or_empty(req: &Request, key: &str) -> Option<JsVal> {
     match &req.parsed_body {
-        Some(v) if js::truthy(v) => match v {
-            Value::Object(map) => map.get(key).cloned(),
+        Some(v) if js::truthy_js(v) => match v {
+            JsVal::Object(entries) => entries
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone()),
             _ => None,
         },
         _ => None,

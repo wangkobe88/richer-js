@@ -10,6 +10,7 @@ use crate::js;
 use crate::repo::{self, Query};
 use crate::w2::ok_data;
 use crate::w5::{body_prop_or_empty, or_empty_string};
+use richer_strategy::strategy::value::JsVal;
 
 pub const AMOUNT_BNB_HARD_CAP: f64 = 100.0;
 pub const CARDS_HARD_CAP: f64 = 1000.0;
@@ -22,11 +23,9 @@ fn is_evm_address_str(s: &str) -> bool {
         && bytes[2..].iter().all(|b| b.is_ascii_hexdigit())
 }
 
-fn is_js_integer(v: &Value) -> Option<f64> {
+fn is_js_integer(v: &JsVal) -> Option<f64> {
     match v {
-        Value::Number(n) => n
-            .as_f64()
-            .filter(|x| x.is_finite() && x.fract() == 0.0),
+        JsVal::Number(x) if x.is_finite() && x.fract() == 0.0 => Some(*x),
         _ => None,
     }
 }
@@ -38,7 +37,7 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
         return crate::w2::error_json(400, "tokenAddress 必须是 EVM 地址（0x + 40 hex）");
     }
     let direction = match body_prop_or_empty(req, "direction") {
-        Some(Value::String(s)) if s == "buy" || s == "sell" => s,
+        Some(JsVal::String(s)) if s == "buy" || s == "sell" => s,
         _ => {
             return crate::w2::error_json(400, "direction 必须是 'buy' 或 'sell'");
         }
@@ -46,7 +45,7 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
 
     // cards (undefined / null = absent)
     let cards_raw = body_prop_or_empty(req, "cards");
-    let cards_present = matches!(&cards_raw, Some(v) if !v.is_null());
+    let cards_present = matches!(&cards_raw, Some(v) if !matches!(v, JsVal::Null));
     let mut cards_val: Option<Value> = None;
     if let Some(v) = cards_raw.as_ref().filter(|_| cards_present) {
         let n = match is_js_integer(v) {
@@ -62,9 +61,9 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
     }
 
     let amount_raw = body_prop_or_empty(req, "amountBnb");
-    let amount_present = matches!(&amount_raw, Some(v) if !v.is_null());
+    let amount_present = matches!(&amount_raw, Some(v) if !matches!(v, JsVal::Null));
     let sell_raw = body_prop_or_empty(req, "sellPct");
-    let sell_present = matches!(&sell_raw, Some(v) if !v.is_null());
+    let sell_present = matches!(&sell_raw, Some(v) if !matches!(v, JsVal::Null));
 
     let mut amount_bnb_num: Option<Value> = None;
     let mut sell_pct_num: Option<Value> = Some(js::js_num_value(1.0));
@@ -76,7 +75,7 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
             );
         }
         if !cards_present {
-            let n = js::js_number(amount_raw.as_ref());
+            let n = js::js_number_js(amount_raw.as_ref());
             if !(n > 0.0) {
                 return crate::w2::error_json(
                     400,
@@ -97,7 +96,7 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
             "卖出 sellPct 与 cards 二选一（cards=按卡张数，sellPct=余仓比例）",
         );
     } else if sell_present {
-        let n = js::js_number(sell_raw.as_ref());
+        let n = js::js_number_js(sell_raw.as_ref());
         if !(n > 0.0 && n <= 1.0) {
             return crate::w2::error_json(400, "sellPct 必须在 (0, 1]（余仓比例）");
         }
@@ -138,7 +137,10 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
         );
     }
 
-    let token_addr_val = token_raw.clone().unwrap_or(Value::Null);
+    let token_addr_val = token_raw
+        .as_ref()
+        .and_then(js::jsval_to_value)
+        .unwrap_or(Value::Null);
     let tok_q = Query::count_head_columns("experiment_tokens", "id")
         .eq_str("experiment_id", experiment_id)
         .eq("token_address", token_addr_val.clone());
@@ -224,7 +226,7 @@ fn set_lock(state: &WebAppState, req: &Request, experiment_id: &str, buy: bool) 
         return crate::w2::error_json(400, "tokenAddress 必须是 EVM 地址（0x + 40 hex）");
     }
     let locked = match body_prop_or_empty(req, "locked") {
-        Some(Value::Bool(b)) => b,
+        Some(JsVal::Bool(b)) => b,
         _ => {
             let msg = if buy {
                 "locked 必须是 boolean（true=禁止买入 / false=恢复买入）"
@@ -234,7 +236,10 @@ fn set_lock(state: &WebAppState, req: &Request, experiment_id: &str, buy: bool) 
             return crate::w2::error_json(400, msg);
         }
     };
-    let token_addr_val = token_raw.clone().unwrap_or(Value::Null);
+    let token_addr_val = token_raw
+        .as_ref()
+        .and_then(js::jsval_to_value)
+        .unwrap_or(Value::Null);
     let tok_q = Query::count_head_columns("experiment_tokens", "id")
         .eq_str("experiment_id", experiment_id)
         .eq("token_address", token_addr_val.clone());

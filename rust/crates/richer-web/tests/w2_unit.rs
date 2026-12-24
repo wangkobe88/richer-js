@@ -1213,3 +1213,41 @@ fn b2_tokens_partial_page_errors_for_signals_and_stats() {
     assert_eq!(body["data"]["tokens"].as_array().map(Vec::len), Some(1));
     assert_eq!(body["data"]["tokens"][0]["token_address"], json!("0xt1000"));
 }
+
+#[test]
+fn b6_create_pack_validate_thrown_returns_js_500_with_single_select() {
+    let state = json!({
+        "strategy_library": [{
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "pack-throw",
+            "description": "t",
+            "definition": {
+                "buyLegs": [{ "condition": "tokenAgeSec >= 0", "cheatCheckCondition": { "toString": 1 } }],
+                "sellLegs": [{ "condition": "profitPercent >= 100", "cards": "all", "bypassDebounce": true }]
+            },
+            "version": 1,
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+        }]
+    });
+    let b = build(state, json!({}), None, &[]);
+    let r = b.app.handle(req(
+        "POST",
+        "/api/experiments",
+        Some(json!({
+            "platform": "",
+            "trading_mode": "virtual",
+            "experiment_name": "n",
+            "strategy": { "strategyId": "11111111-1111-4111-8111-111111111111" }
+        })),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        body_json(&r),
+        json!({"success": false, "error": "Cannot convert object to primitive value"})
+    );
+    let calls = b.db.calls();
+    assert_eq!(calls.len(), 1, "B6: only strategy_library.select before 500");
+    assert_eq!(calls[0].table, "strategy_library");
+    assert_eq!(calls[0].op, "select");
+}

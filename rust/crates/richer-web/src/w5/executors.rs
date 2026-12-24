@@ -17,6 +17,7 @@ use crate::repo::{self, Query};
 use crate::time_fmt::iso_now;
 use crate::w2::{ok_data, ok_true};
 use crate::w5::{body_prop_or_empty, fail, ok_status, or_empty_string, W5Error};
+use richer_strategy::strategy::value::JsVal;
 
 pub const SAFE_COLUMNS: &str = "id, name, address, blockchain, reserve_native, created_at, updated_at";
 
@@ -106,7 +107,7 @@ pub fn create(
 pub struct UpdateFields {
     pub name: Option<Value>,
     pub address: Option<Value>,
-    pub auth_token: Option<Value>,
+    pub auth_token: Option<JsVal>,
     pub reserve_native: Option<Value>,
 }
 
@@ -126,8 +127,9 @@ pub fn update(
         patch.insert("reserve_native".to_string(), v);
     }
     if let Some(token) = updates.auth_token.clone() {
-        if js::truthy(&token) {
-            let encrypted = plain_encrypt(state, &token)?;
+        if js::truthy_js(&token) {
+            let token_val = js::jsval_to_value(&token).unwrap_or(Value::Null);
+            let encrypted = plain_encrypt(state, &token_val)?;
             patch.insert("auth_token".to_string(), encrypted);
         }
     }
@@ -248,11 +250,11 @@ pub fn get_executor(state: &WebAppState, id: &str) -> Response {
     }
 }
 
-fn reserve_valid(v: &Value) -> Option<Value> {
-    if v.is_null() {
+fn reserve_valid(v: &JsVal) -> Option<Value> {
+    if matches!(v, JsVal::Null) {
         return None;
     }
-    let n = js::js_number(Some(v));
+    let n = js::js_number_js(Some(v));
     if !(n >= 0.0) {
         return None;
     }
@@ -262,8 +264,8 @@ fn reserve_valid(v: &Value) -> Option<Value> {
 pub fn create_executor(state: &WebAppState, req: &Request) -> Response {
     let name_raw = body_prop_or_empty(req, "name");
     let name = match &name_raw {
-        Some(v) if js::truthy(v) => {
-            let s = js::to_string_js(v);
+        Some(v) if js::truthy_js(v) => {
+            let s = js::to_string_js_val(v);
             let trimmed = js_trim(&s).to_string();
             if trimmed.is_empty() {
                 return crate::w2::error_json(400, "name 必填");
@@ -278,14 +280,14 @@ pub fn create_executor(state: &WebAppState, req: &Request) -> Response {
         return crate::w2::error_json(400, "address 必须是 EVM 地址（0x + 40 hex）");
     }
     let auth_token = match body_prop_or_empty(req, "auth_token") {
-        Some(Value::String(s)) if !s.is_empty() => Value::String(s),
+        Some(JsVal::String(s)) if !s.is_empty() => Value::String(s),
         _ => {
             return crate::w2::error_json(400, "auth_token 必填（明文私钥或密文）");
         }
     };
     let reserve_raw = body_prop_or_empty(req, "reserve_native");
     let reserve = match reserve_raw {
-        Some(v) if !v.is_null() => match reserve_valid(&v) {
+        Some(v) if !matches!(v, JsVal::Null) => match reserve_valid(&v) {
             Some(n) => Some(n),
             None => {
                 return crate::w2::error_json(400, "reserve_native 必须为非负数（BNB）");
@@ -293,8 +295,8 @@ pub fn create_executor(state: &WebAppState, req: &Request) -> Response {
         },
         _ => None,
     };
-    let address_trimmed = js_trim(&js::to_string_js(
-        address_raw.as_ref().unwrap_or(&Value::Null),
+    let address_trimmed = js_trim(&js::to_string_js_val(
+        address_raw.as_ref().unwrap_or(&JsVal::Null),
     ))
     .to_string();
     match create(state, &name, &address_trimmed, &auth_token, reserve) {
@@ -306,8 +308,8 @@ pub fn create_executor(state: &WebAppState, req: &Request) -> Response {
 pub fn update_executor(state: &WebAppState, req: &Request, id: &str) -> Response {
     let address_raw = body_prop_or_empty(req, "address");
     let address = match &address_raw {
-        Some(v) if !v.is_null() => {
-            let s = js::to_string_js(v);
+        Some(v) if !matches!(v, JsVal::Null) => {
+            let s = js::to_string_js_val(v);
             if !is_evm_address_str(&s) {
                 return crate::w2::error_json(400, "address 必须是 EVM 地址（0x + 40 hex）");
             }
@@ -317,7 +319,7 @@ pub fn update_executor(state: &WebAppState, req: &Request, id: &str) -> Response
     };
     let reserve_raw = body_prop_or_empty(req, "reserve_native");
     let reserve = match &reserve_raw {
-        Some(v) if !v.is_null() => match reserve_valid(v) {
+        Some(v) if !matches!(v, JsVal::Null) => match reserve_valid(v) {
             Some(n) => Some(n),
             None => {
                 return crate::w2::error_json(400, "reserve_native 必须为非负数（BNB）");
@@ -326,12 +328,12 @@ pub fn update_executor(state: &WebAppState, req: &Request, id: &str) -> Response
         _ => None,
     };
     let name = match body_prop_or_empty(req, "name") {
-        Some(v) if !v.is_null() => Some(Value::String(
-            js_trim(&js::to_string_js(&v)).to_string(),
+        Some(v) if !matches!(v, JsVal::Null) => Some(Value::String(
+            js_trim(&js::to_string_js_val(&v)).to_string(),
         )),
         _ => None,
     };
-    let auth_token = body_prop_or_empty(req, "auth_token").filter(js::truthy);
+    let auth_token = body_prop_or_empty(req, "auth_token").filter(js::truthy_js);
     let updates = UpdateFields {
         name,
         address,

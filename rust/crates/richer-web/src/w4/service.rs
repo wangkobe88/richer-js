@@ -12,6 +12,7 @@ use richer_strategy::numeric::js_trim;
 
 use crate::app::WebAppState;
 use crate::js;
+use richer_strategy::strategy::value::JsVal;
 use crate::repo::{self, Query};
 use crate::time_fmt::iso_now;
 use crate::w4::sync::{self, EnqueueResult};
@@ -55,17 +56,48 @@ fn db_error(prefix: &str, err: &crate::db::DbError) -> ServiceError {
     ServiceError::with_status(500, format!("{}: {}", prefix, err.message))
 }
 
+/// Input conversion for pure helpers: accepts plain JSON (`Value`, DB rows /
+/// fixtures) and the JS value model (`JsVal`, parsed HTTP bodies — carries
+/// `±Infinity` / `-0` natively without sentinel objects).
+trait JsInput {
+    fn to_js_val(&self) -> JsVal;
+}
+
+impl JsInput for Value {
+    fn to_js_val(&self) -> JsVal {
+        JsVal::from_json_value(self)
+    }
+}
+
+impl JsInput for JsVal {
+    fn to_js_val(&self) -> JsVal {
+        self.clone()
+    }
+}
+
 /// JS `String(value)` with `None` = `undefined`.
-fn raw_string(v: Option<&Value>) -> String {
-    js::to_string_opt(v)
+fn raw_string<T: JsInput + ?Sized>(v: Option<&T>) -> String {
+    match v {
+        None => "undefined".to_string(),
+        Some(x) => js::to_string_js_val(&x.to_js_val()),
+    }
 }
 
 /// `String(v || '').trim()` with JS ToPrimitive TypeError propagation
 /// (W3-B4 checked semantics; `ServiceError::plain` → route fallback 500).
-fn or_default_trimmed(v: Option<&Value>) -> Result<String, ServiceError> {
+fn or_default_trimmed<T: JsInput + ?Sized>(
+    v: Option<&T>,
+) -> Result<String, ServiceError> {
     let raw = match v {
-        Some(x) if js::truthy(x) => js::to_string_js_checked(x).map_err(ServiceError::plain)?,
-        _ => String::new(),
+        Some(x) => {
+            let jv = x.to_js_val();
+            if js::truthy_js(&jv) {
+                jv.js_to_string_checked().map_err(ServiceError::plain)?
+            } else {
+                String::new()
+            }
+        }
+        None => String::new(),
     };
     Ok(js_trim(&raw).to_string())
 }
@@ -123,10 +155,19 @@ fn value_key(v: Option<&Value>) -> String {
 }
 
 /// `normalizeTokenAddress(addr)` — pure validator (spec §6.1).
-pub fn normalize_token_address(addr: Option<&Value>) -> Result<String, ServiceError> {
+fn normalize_token_address_inner<T: JsInput + ?Sized>(
+    addr: Option<&T>,
+) -> Result<String, ServiceError> {
     let raw_for_string = match addr {
-        Some(v) if js::truthy(v) => js::to_string_js_checked(v).map_err(ServiceError::plain)?,
-        _ => String::new(),
+        Some(v) => {
+            let jv = v.to_js_val();
+            if js::truthy_js(&jv) {
+                jv.js_to_string_checked().map_err(ServiceError::plain)?
+            } else {
+                String::new()
+            }
+        }
+        None => String::new(),
     };
     let v = js_trim(&raw_for_string).to_lowercase();
     let valid = v.len() == 42
@@ -144,13 +185,21 @@ pub fn normalize_token_address(addr: Option<&Value>) -> Result<String, ServiceEr
     Ok(v)
 }
 
+pub fn normalize_token_address(addr: Option<&Value>) -> Result<String, ServiceError> {
+    normalize_token_address_inner(addr)
+}
+
+pub fn normalize_token_address_js(addr: Option<&JsVal>) -> Result<String, ServiceError> {
+    normalize_token_address_inner(addr)
+}
+
 /// `validateCollectionInput({name, description=''})` — pure validator.
-pub fn validate_collection_input(
-    name: Option<&Value>,
-    description: Option<&Value>,
+fn validate_collection_input_inner<T: JsInput + ?Sized>(
+    name: Option<&T>,
+    description: Option<&T>,
 ) -> Result<(String, String), ServiceError> {
-    let name_str = match name {
-        Some(Value::String(s)) if js::truthy(&Value::String(s.clone())) => s.clone(),
+    let name_str = match name.map(|v| v.to_js_val()) {
+        Some(JsVal::String(s)) if !s.is_empty() => s,
         _ => {
             return Err(ServiceError::with_status(
                 400,
@@ -172,10 +221,24 @@ pub fn validate_collection_input(
     Ok((trimmed.to_string(), desc))
 }
 
+pub fn validate_collection_input(
+    name: Option<&Value>,
+    description: Option<&Value>,
+) -> Result<(String, String), ServiceError> {
+    validate_collection_input_inner(name, description)
+}
+
+pub fn validate_collection_input_js(
+    name: Option<&JsVal>,
+    description: Option<&JsVal>,
+) -> Result<(String, String), ServiceError> {
+    validate_collection_input_inner(name, description)
+}
+
 /// `normalizeTag(tag)` — pure validator.
-pub fn normalize_tag(tag: Option<&Value>) -> Result<String, ServiceError> {
-    let raw = match tag {
-        Some(Value::String(s)) => s.clone(),
+fn normalize_tag_inner<T: JsInput + ?Sized>(tag: Option<&T>) -> Result<String, ServiceError> {
+    let raw = match tag.map(|v| v.to_js_val()) {
+        Some(JsVal::String(s)) => s,
         _ => {
             return Err(ServiceError::with_status(400, "tag 必填（字符串）"));
         }
@@ -206,32 +269,52 @@ pub fn normalize_tag(tag: Option<&Value>) -> Result<String, ServiceError> {
     Ok(v.to_string())
 }
 
+pub fn normalize_tag(tag: Option<&Value>) -> Result<String, ServiceError> {
+    normalize_tag_inner(tag)
+}
+
+pub fn normalize_tag_js(tag: Option<&JsVal>) -> Result<String, ServiceError> {
+    normalize_tag_inner(tag)
+}
+
 /// `normalizeTags(tags)` — array or comma-separated string, order-preserving
 /// dedupe; any invalid item rejects the whole input.
-pub fn normalize_tags(tags: Option<&Value>) -> Result<Vec<String>, ServiceError> {
-    let raw_items: Vec<Value> = match tags {
-        Some(Value::Array(items)) => items.clone(),
+fn normalize_tags_inner<T: JsInput + ?Sized>(
+    tags: Option<&T>,
+) -> Result<Vec<String>, ServiceError> {
+    let raw_items: Vec<JsVal> = match tags.map(|v| v.to_js_val()) {
+        Some(JsVal::Array(items)) => items.as_ref().clone(),
         other => {
             let s = match other {
-                Some(v) if js::truthy(v) => js::to_string_js_checked(v).map_err(ServiceError::plain)?,
+                Some(jv) if js::truthy_js(&jv) => {
+                    jv.js_to_string_checked().map_err(ServiceError::plain)?
+                }
                 _ => String::new(),
             };
             if js_trim(&s).is_empty() {
                 Vec::new()
             } else {
-                s.split(',').map(|p| Value::String(p.to_string())).collect()
+                s.split(',').map(|p| JsVal::String(p.to_string())).collect()
             }
         }
     };
     let mut out: Vec<String> = Vec::new();
     for item in raw_items {
-        let v = normalize_tag(Some(&item))?;
+        let v = normalize_tag_inner(Some(&item))?;
         if out.iter().any(|x| x == &v) {
             continue;
         }
         out.push(v);
     }
     Ok(out)
+}
+
+pub fn normalize_tags(tags: Option<&Value>) -> Result<Vec<String>, ServiceError> {
+    normalize_tags_inner(tags)
+}
+
+pub fn normalize_tags_js(tags: Option<&JsVal>) -> Result<Vec<String>, ServiceError> {
+    normalize_tags_inner(tags)
 }
 
 /// `buildTokenMetaSnapshot(createRow)` — pure frozen snapshot.
@@ -413,12 +496,12 @@ pub fn list(state: &WebAppState) -> Result<Value, ServiceError> {
 }
 
 /// `create({name, description})`.
-pub fn create(
+fn create_inner<T: JsInput + ?Sized>(
     state: &WebAppState,
-    name: Option<&Value>,
-    description: Option<&Value>,
+    name: Option<&T>,
+    description: Option<&T>,
 ) -> Result<Value, ServiceError> {
-    let (name_trimmed, desc) = validate_collection_input(name, description)?;
+    let (name_trimmed, desc) = validate_collection_input_inner(name, description)?;
     let body = super::obj_req(vec![
         ("name", Value::String(name_trimmed.clone())),
         ("description", Value::String(desc)),
@@ -440,14 +523,30 @@ pub fn create(
     }
 }
 
-/// `update(id, {name, description})` (23505 → 409; PGRST116 → 500 quirk).
-pub fn update(
+pub fn create(
     state: &WebAppState,
-    id: &str,
     name: Option<&Value>,
     description: Option<&Value>,
 ) -> Result<Value, ServiceError> {
-    let (name_trimmed, desc) = validate_collection_input(name, description)?;
+    create_inner(state, name, description)
+}
+
+pub fn create_js(
+    state: &WebAppState,
+    name: Option<&JsVal>,
+    description: Option<&JsVal>,
+) -> Result<Value, ServiceError> {
+    create_inner(state, name, description)
+}
+
+/// `update(id, {name, description})` (23505 → 409; PGRST116 → 500 quirk).
+fn update_inner<T: JsInput + ?Sized>(
+    state: &WebAppState,
+    id: &str,
+    name: Option<&T>,
+    description: Option<&T>,
+) -> Result<Value, ServiceError> {
+    let (name_trimmed, desc) = validate_collection_input_inner(name, description)?;
     let now = clock_now_iso(state)?;
     let body = super::obj_req(vec![
         ("name", Value::String(name_trimmed.clone())),
@@ -479,6 +578,24 @@ pub fn update(
             Err(db_error("更新集合失败", &err))
         }
     }
+}
+
+pub fn update(
+    state: &WebAppState,
+    id: &str,
+    name: Option<&Value>,
+    description: Option<&Value>,
+) -> Result<Value, ServiceError> {
+    update_inner(state, id, name, description)
+}
+
+pub fn update_js(
+    state: &WebAppState,
+    id: &str,
+    name: Option<&JsVal>,
+    description: Option<&JsVal>,
+) -> Result<Value, ServiceError> {
+    update_inner(state, id, name, description)
 }
 
 /// `remove(id)` — reports pre-delete scale; DB FK cascades member/ticks/events.
@@ -554,16 +671,16 @@ pub fn get_detail_compat(state: &WebAppState, id: &Value) -> Result<Value, Strin
 }
 
 /// `addToken(collectionId, {tokenAddress, note='', tags=[]})`.
-pub fn add_token(
+fn add_token_inner<T: JsInput + ?Sized>(
     state: &WebAppState,
     collection_id: &Value,
-    token_address: Option<&Value>,
-    note: Option<&Value>,
-    tags: Option<&Value>,
+    token_address: Option<&T>,
+    note: Option<&T>,
+    tags: Option<&T>,
 ) -> Result<Value, ServiceError> {
     ensure_sweep(state);
-    let addr = normalize_token_address(token_address)?;
-    let tag_list = normalize_tags(tags)?;
+    let addr = normalize_token_address_inner(token_address)?;
+    let tag_list = normalize_tags_inner(tags)?;
     // collection existence (errors ignored → 404, baseline quirk)
     let col_q = Query::select("case_collections", "id, name")
         .eq("id", collection_id.clone())
@@ -699,14 +816,34 @@ pub fn add_token(
     Ok(token)
 }
 
-/// `updateTokenNote(id, addr, {note})` — DB error / no row both map to 404.
-pub fn update_token_note(
+pub fn add_token(
     state: &WebAppState,
     collection_id: &Value,
     token_address: Option<&Value>,
     note: Option<&Value>,
+    tags: Option<&Value>,
 ) -> Result<Value, ServiceError> {
-    let addr = normalize_token_address(token_address)?;
+    add_token_inner(state, collection_id, token_address, note, tags)
+}
+
+pub fn add_token_js(
+    state: &WebAppState,
+    collection_id: &Value,
+    token_address: Option<&JsVal>,
+    note: Option<&JsVal>,
+    tags: Option<&JsVal>,
+) -> Result<Value, ServiceError> {
+    add_token_inner(state, collection_id, token_address, note, tags)
+}
+
+/// `updateTokenNote(id, addr, {note})` — DB error / no row both map to 404.
+fn update_token_note_inner<T: JsInput + ?Sized>(
+    state: &WebAppState,
+    collection_id: &Value,
+    token_address: Option<&T>,
+    note: Option<&T>,
+) -> Result<Value, ServiceError> {
+    let addr = normalize_token_address_inner(token_address)?;
     let note_trimmed = or_default_trimmed(note)?;
     let body = super::obj_req(vec![("note", Value::String(note_trimmed))]);
     let q = Query::update("case_collection_tokens", body)
@@ -727,6 +864,24 @@ pub fn update_token_note(
             format!("成员不存在: {}", addr),
         )),
     }
+}
+
+pub fn update_token_note(
+    state: &WebAppState,
+    collection_id: &Value,
+    token_address: Option<&Value>,
+    note: Option<&Value>,
+) -> Result<Value, ServiceError> {
+    update_token_note_inner(state, collection_id, token_address, note)
+}
+
+pub fn update_token_note_js(
+    state: &WebAppState,
+    collection_id: &Value,
+    token_address: Option<&JsVal>,
+    note: Option<&JsVal>,
+) -> Result<Value, ServiceError> {
+    update_token_note_inner(state, collection_id, token_address, note)
 }
 
 /// `removeToken(id, addr)` — reports removed scale; FK cascades copies.
@@ -831,13 +986,13 @@ pub fn get_tags_for_token(
 }
 
 /// `addTokenTag(addr, {tag})` — idempotent upsert, returns latest tags.
-pub fn add_token_tag(
+fn add_token_tag_inner<T: JsInput + ?Sized>(
     state: &WebAppState,
-    token_address: Option<&Value>,
-    tag: Option<&Value>,
+    token_address: Option<&T>,
+    tag: Option<&T>,
 ) -> Result<Value, ServiceError> {
-    let addr = normalize_token_address(token_address)?;
-    let v = normalize_tag(tag)?;
+    let addr = normalize_token_address_inner(token_address)?;
+    let v = normalize_tag_inner(tag)?;
     let body = super::obj_req(vec![
         ("token_address", Value::String(addr.clone())),
         ("tag", Value::String(v)),
@@ -850,6 +1005,22 @@ pub fn add_token_tag(
         ("tokenAddress", Value::String(addr)),
         ("tags", Value::Array(tags)),
     ]))
+}
+
+pub fn add_token_tag(
+    state: &WebAppState,
+    token_address: Option<&Value>,
+    tag: Option<&Value>,
+) -> Result<Value, ServiceError> {
+    add_token_tag_inner(state, token_address, tag)
+}
+
+pub fn add_token_tag_js(
+    state: &WebAppState,
+    token_address: Option<&JsVal>,
+    tag: Option<&JsVal>,
+) -> Result<Value, ServiceError> {
+    add_token_tag_inner(state, token_address, tag)
 }
 
 /// `removeTokenTag(addr, tag)` — absent tag → 404 fail-loud.

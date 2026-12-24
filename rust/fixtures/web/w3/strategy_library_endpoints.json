@@ -13310,6 +13310,1163 @@
       }
     },
     {
+      "id": "w3-b5-burst-marker-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-burst",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ],
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2"
+            },
+            "burstCooldown": {
+              "$jsNonFiniteNumber": "Infinity"
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "strategy_library.insert": [
+            {
+              "id": "b5-1",
+              "name": "b5-burst",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "67"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "b5-1",
+            "name": "b5-burst",
+            "version": 1
+          }
+        },
+        "body_sha256": "6221e182848c64b9391e7139c467e85003c75b312b546e0186342a572b8a6447",
+        "body_length": 67,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "insert",
+            "columns": "id, name, version",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "b5-burst",
+              "description": "",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0"
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                },
+                "burstCooldown": {
+                  "$jsNonFiniteNumber": "Infinity"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-burst-undefined-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-burst-u",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ],
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2"
+            },
+            "burstCooldown": {
+              "$jsUndefined": true
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "strategy_library.insert": [
+            {
+              "id": "b5-2",
+              "name": "b5-burst-u",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "69"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "b5-2",
+            "name": "b5-burst-u",
+            "version": 1
+          }
+        },
+        "body_sha256": "e13cda83ff46cfcf72e7339a2f30da274a794f6a1ab1a381c6e280611c5ffd9d",
+        "body_length": 69,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "insert",
+            "columns": "id, name, version",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "b5-burst-u",
+              "description": "",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0"
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                },
+                "burstCooldown": {
+                  "$jsUndefined": true
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-description-marker-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-desc",
+          "description": {
+            "$jsNonFiniteNumber": "Infinity"
+          },
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ],
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2"
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "strategy_library.insert": [
+            {
+              "id": "b5-3",
+              "name": "b5-desc",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "66"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "b5-3",
+            "name": "b5-desc",
+            "version": 1
+          }
+        },
+        "body_sha256": "1143f5c79096d34f8d6d7ac2332d39773689e8cc333e81dda95dd9d858e4c922",
+        "body_length": 66,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "insert",
+            "columns": "id, name, version",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "b5-desc",
+              "description": "[object Object]",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0"
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-description-undefined-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-desc-u",
+          "description": {
+            "$jsUndefined": true
+          },
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ],
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2"
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "strategy_library.insert": [
+            {
+              "id": "b5-4",
+              "name": "b5-desc-u",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "b5-4",
+            "name": "b5-desc-u",
+            "version": 1
+          }
+        },
+        "body_sha256": "cb95fb3025c364d55e315b2c339962f8df84c0f3cc73588e9acf1410faae4b30",
+        "body_length": 68,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "insert",
+            "columns": "id, name, version",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "b5-desc-u",
+              "description": "[object Object]",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0"
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-definition-extra-marker-objects",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-extra",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0",
+                "extra": {
+                  "$jsNonFiniteNumber": "Infinity"
+                },
+                "extraUndef": {
+                  "$jsUndefined": true
+                }
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "strategy_library.insert": [
+            {
+              "id": "b5-5",
+              "name": "b5-extra",
+              "version": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "67"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "b5-5",
+            "name": "b5-extra",
+            "version": 1
+          }
+        },
+        "body_sha256": "819a71df9d72fc51267a365c967271b7bb81b29e83d56329e1938697f1847a74",
+        "body_length": 67,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "insert",
+            "columns": "id, name, version",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "b5-extra",
+              "description": "",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "extra": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    },
+                    "extraUndef": {
+                      "$jsUndefined": true
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-definition-extra-marker-update",
+      "request": {
+        "method": "PUT",
+        "path": "/api/strategy-library/pack-1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-extra-u",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0",
+                "extra": {
+                  "$jsNonFiniteNumber": "Infinity"
+                },
+                "extraUndef": {
+                  "$jsUndefined": true
+                }
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ]
+          },
+          "expectedVersion": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "pack-1",
+              "name": "Pack One",
+              "description": "first pack",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0"
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              },
+              "version": 1,
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "updated_at": "2026-12-25T00:00:20.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "71"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "pack-1",
+            "name": "b5-extra-u",
+            "version": 2
+          }
+        },
+        "body_sha256": "a21d4685eab990966c78f308afa3f30a842c49a07d64759614dc4c435802e939",
+        "body_length": 71,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "pack-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_library",
+            "op": "update",
+            "columns": "id, name, version",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "pack-1"
+              ],
+              [
+                "eq",
+                "version",
+                1
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "b5-extra-u",
+              "description": "",
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "extra": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    },
+                    "extraUndef": {
+                      "$jsUndefined": true
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              },
+              "version": 2,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-get-response-marker-objects",
+      "request": {
+        "method": "GET",
+        "path": "/api/strategy-library/pack-1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "pack-1",
+              "name": "Pack One",
+              "description": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "extra": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    },
+                    "extraUndef": {
+                      "$jsUndefined": true
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              },
+              "version": 1,
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "updated_at": "2026-12-25T00:00:20.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "420"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "pack-1",
+            "name": "Pack One",
+            "description": {
+              "$jsNonFiniteNumber": "Infinity"
+            },
+            "definition": {
+              "buyLegs": [
+                {
+                  "condition": "tokenAgeSec >= 0",
+                  "extra": {
+                    "$jsNonFiniteNumber": "Infinity"
+                  },
+                  "extraUndef": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "sellLegs": [
+                {
+                  "condition": "profitPercent >= 100",
+                  "cards": "all",
+                  "bypassDebounce": true
+                }
+              ]
+            },
+            "version": 1,
+            "created_at": "2026-12-25T00:00:10.000Z",
+            "updated_at": "2026-12-25T00:00:20.000Z"
+          }
+        },
+        "body_sha256": "753b08daf6b80d4f0faa2e4601f4ec5dbaf8b33ef063dd866b95ac788826b22c",
+        "body_length": 420,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "pack-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-list-response-marker-objects",
+      "request": {
+        "method": "GET",
+        "path": "/api/strategy-library",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "pack-1",
+              "name": "Pack One",
+              "description": {
+                "$jsUndefined": true
+              },
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "extra": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              },
+              "version": 1,
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "updated_at": "2026-12-25T00:00:20.000Z"
+            }
+          ],
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "423"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "pack-1",
+              "name": "Pack One",
+              "description": {
+                "$jsUndefined": true
+              },
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "extra": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              },
+              "version": 1,
+              "created_at": "2026-12-25T00:00:10.000Z",
+              "updated_at": "2026-12-25T00:00:20.000Z",
+              "buyLegCount": 1,
+              "sellLegCount": 1,
+              "usageCount": 0
+            }
+          ]
+        },
+        "body_sha256": "050896686046cbf035ef894245f12e4d37d829a0b4e226249d6fb91e2d0a83f0",
+        "body_length": 423,
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "asc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, config",
+            "filters": [],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w3-b5-modules-marker-object-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-mod",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ],
+            "modules": {
+              "$jsNonFiniteNumber": "Infinity"
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "316"
+        },
+        "json": {
+          "success": false,
+          "error": "modules.$jsNonFiniteNumber: 策略包 modules 携带未知模块名 \"$jsNonFiniteNumber\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）; modules 携带未知模块名 $jsNonFiniteNumber（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+        },
+        "body_sha256": "63e41c66b9a087d69e9b7297844e39631721e4aac20c4ea40ff60825356cc621",
+        "body_length": 316,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w3-b5-pointType-marker-object-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-pt",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0",
+                "pointType": {
+                  "$jsNonFiniteNumber": "Infinity"
+                }
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "971"
+        },
+        "json": {
+          "success": false,
+          "error": "腿[0] pointType 绑定非法 {\"$jsNonFiniteNumber\":\"Infinity\"}（T242：须为注册表内非 normal 类型 id——downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound）; 买腿携带 pointType 绑定但 modules.pointType 未启用（T242：腿↔点位类型绑定依赖类型路由，无模块=绑定无消费点）"
+        },
+        "body_sha256": "68a932ba1f697d58aab8f97c07c32258bc531e481a575328aa8d4db1555647aa",
+        "body_length": 971,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w3-b5-sellDebounce-marker-object-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/strategy-library",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "b5-sd",
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 0"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 100",
+                "cards": "all",
+                "sellDebounce": {
+                  "$jsNonFiniteNumber": "Infinity"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "160"
+        },
+        "json": {
+          "success": false,
+          "error": "腿[0] sellDebounce 未知键 \"$jsNonFiniteNumber\"（仅支持 minTicks/debounceMs/maxWaitMs/byType）（T109/T263 卖腿去抖）"
+        },
+        "body_sha256": "73fdf1c45176c07b65e969123f2e8cc1c6fd5712bda5a664f6a1f623e0f7fc08",
+        "body_length": 160,
+        "db_calls": []
+      }
+    },
+    {
       "id": "w3-patch-collection",
       "request": {
         "method": "PATCH",

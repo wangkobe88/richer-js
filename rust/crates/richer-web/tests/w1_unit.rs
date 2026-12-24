@@ -23,6 +23,7 @@ use richer_web::pages::{strip_optional_trailing_slash, DISABLED_PAGES, PAGE_ROUT
 use richer_web::static_files::{handle as static_handle, StaticOutcome};
 use richer_web::time_fmt::{http_date_from_ms, iso_from_ms, iso_now, WebClock};
 use richer_web::w1::API_INDEX_JSON;
+use richer_strategy::strategy::value::JsVal;
 use serde_json::{json, Value};
 
 const FIXED_MS: i64 = 1_798_156_800_000;
@@ -237,12 +238,13 @@ fn time_format_matches_js_dates() {
 
 #[test]
 fn json_and_urlencoded_edge_cases() {
-    assert_eq!(parse_json_strict(""), Ok(json!({})));
-    assert_eq!(parse_json_strict("{}"), Ok(json!({})));
-    assert_eq!(parse_json_strict("[]"), Ok(json!([])));
+    let jv = |v: Value| JsVal::from_json_value(&v);
+    assert_eq!(parse_json_strict(""), Ok(jv(json!({}))));
+    assert_eq!(parse_json_strict("{}"), Ok(jv(json!({}))));
+    assert_eq!(parse_json_strict("[]"), Ok(jv(json!([]))));
     assert_eq!(
         parse_json_strict("{\"a\":[1,true,null,\"x\\u0041\"]}"),
-        Ok(json!({"a":[1,true,null,"xA"]}))
+        Ok(jv(json!({"a":[1,true,null,"xA"]})))
     );
     // V8 messages (sampled from Node v23 probes)
     let cases = [
@@ -282,14 +284,17 @@ fn body_middleware_contract() {
     r.body = b"{\"a\":1}".to_vec();
     r.declared_len = Some(r.body.len());
     parse_request_body(&mut r, 100).expect("valid");
-    assert_eq!(r.parsed_body, Some(json!({"a":1})));
+    assert_eq!(r.parsed_body, Some(JsVal::from_json_value(&json!({"a":1}))));
 
     let mut form = req("POST", "/x");
     form.set_header("content-type", "application/x-www-form-urlencoded");
     form.body = b"a[b]=1&x=1&x=2".to_vec();
     form.declared_len = Some(form.body.len());
     parse_request_body(&mut form, 100).expect("form");
-    assert_eq!(form.parsed_body, Some(json!({"a":{"b":"1"},"x":["1","2"]})));
+    assert_eq!(
+        form.parsed_body,
+        Some(JsVal::from_json_value(&json!({"a":{"b":"1"},"x":["1","2"]})))
+    );
 
     // unsupported charset takes precedence over size limit (body-parser order)
     let mut bad_charset = req("POST", "/x");
@@ -1116,7 +1121,7 @@ fn parse_body_raw(
     r.declared_len = Some(bytes.len());
     r.body = bytes;
     richer_web::body::parse_request_body(&mut r, limit)
-        .map(|_| r.parsed_body)
+        .map(|_| r.parsed_body.and_then(|v| richer_web::js::jsval_to_value(&v)))
         .map_err(|e| e.message)
 }
 
@@ -1294,18 +1299,27 @@ fn body_semantics_b3_b4_unit() {
     }
     let big = format!("{{\"a\":1{}}}", "0".repeat(400));
     assert!(parse_json_strict(&big).is_ok());
-    // B2: ±Infinity is preserved until validation/coercion (runtime marker);
-    // JSON.stringify output maps it to null.
+    // B2/B5: ±Infinity is carried natively by the JS value model (no sentinel
+    // object), and JSON.stringify output at the response/DB boundary maps it to null.
     let inf = parse_json_strict("{\"a\":1e400}").expect("parsed");
-    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&inf);
-    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::INFINITY));
-    assert_eq!(richer_web::jsjson::stringify(&inf), "{\"a\":null}");
+    assert!(matches!(inf.prop("a"), JsVal::Number(n) if n == f64::INFINITY));
+    let inf_plain = richer_web::js::jsval_to_value(&inf).expect("plain");
+    assert_eq!(
+        richer_web::jsjson::stringify(&inf_plain),
+        "{\"a\":null}"
+    );
     let ninf = parse_json_strict("{\"a\":-1e400}").expect("parsed");
-    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&ninf);
-    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::NEG_INFINITY));
+    assert!(matches!(ninf.prop("a"), JsVal::Number(n) if n == f64::NEG_INFINITY));
     let bigv = parse_json_strict(&big).expect("parsed");
-    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&bigv);
-    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::INFINITY));
+    assert!(matches!(bigv.prop("a"), JsVal::Number(n) if n == f64::INFINITY));
+    // B5: user objects shaped like legacy markers are ordinary objects.
+    let marker_obj = parse_json_strict("{\"$jsNonFiniteNumber\":\"Infinity\"}").expect("obj");
+    assert!(
+        matches!(marker_obj.prop("$jsNonFiniteNumber"), JsVal::String(s) if s == "Infinity"),
+        "legacy marker-shaped user object must stay a plain object: {marker_obj:?}"
+    );
+    let marker_plain = richer_web::js::jsval_to_value(&marker_obj).expect("plain");
+    assert_eq!(marker_plain, json!({"$jsNonFiniteNumber":"Infinity"}));
 }
 
 #[test]

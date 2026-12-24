@@ -5663,6 +5663,219 @@
       }
     },
     {
+      "id": "w2-experiment-get-b5-marker-row",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "marker": {
+                  "$jsNonFiniteNumber": "Infinity"
+                },
+                "undef": {
+                  "$jsUndefined": true
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "553"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "experimentName": "exp-a",
+            "experimentDescription": {
+              "$jsNonFiniteNumber": "Infinity"
+            },
+            "status": "stopped",
+            "config": {
+              "name": "exp-a",
+              "marker": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "undef": {
+                "$jsUndefined": true
+              }
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "stoppedAt": "2026-12-25T00:05:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 300000,
+            "isRunning": false,
+            "isCompleted": true
+          }
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-put-experiment-b5-marker-description",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "renamed",
+          "experiment_description": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": {
+              "config": null,
+              "updated_at": "2026-12-25T00:00:00.000Z",
+              "experiment_name": "renamed",
+              "experiment_description": {
+                "$jsNonFiniteNumber": "Infinity"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "w2-experiment-get-missing-keys",
       "request": {
         "method": "GET",

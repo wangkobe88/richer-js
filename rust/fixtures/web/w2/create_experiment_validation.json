@@ -12964,6 +12964,1083 @@
       }
     },
     {
+      "id": "w2-create-pack-validate-thrown-500",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "trading_mode": "virtual",
+          "experiment_name": "n",
+          "strategy": {
+            "strategyId": "44444444-4444-4444-8444-444444444444"
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "44444444-4444-4444-8444-444444444444",
+              "name": "pack-throw",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "cheatCheckCondition": {
+                      "toString": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "44444444-4444-4444-8444-444444444444"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-b5-marker-objects",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "experiment_name": "b5-marker",
+          "experiment_description": {
+            "$jsUndefined": true
+          },
+          "trading_mode": "virtual",
+          "strategy": {
+            "strategyId": "11111111-1111-4111-8111-111111111111",
+            "tradeAmount": {
+              "$jsNonFiniteNumber": "Infinity"
+            }
+          },
+          "fourmemeWs": {
+            "observationSignals": {
+              "enabled": true,
+              "marker": {
+                "$jsNonFiniteNumber": "Infinity"
+              },
+              "undef": {
+                "$jsUndefined": true
+              }
+            }
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "811"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "b5-marker",
+            "experimentDescription": {
+              "$jsUndefined": true
+            },
+            "status": "initializing",
+            "config": {
+              "name": "b5-marker",
+              "description": {
+                "$jsUndefined": true
+              },
+              "blockchain": "bsc",
+              "platform": "fourmeme",
+              "kline_type": "1m",
+              "virtual": {
+                "initialBalance": 100,
+                "tradeAmount": null
+              },
+              "fourmemeWs": {
+                "observationSignals": {
+                  "enabled": true,
+                  "marker": {
+                    "$jsNonFiniteNumber": "Infinity"
+                  },
+                  "undef": {
+                    "$jsUndefined": true
+                  }
+                }
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111",
+              "tradeAmount": {
+                "$jsNonFiniteNumber": "Infinity"
+              }
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "b5-marker",
+              "experiment_description": {
+                "$jsUndefined": true
+              },
+              "status": "initializing",
+              "config": {
+                "name": "b5-marker",
+                "description": {
+                  "$jsUndefined": true
+                },
+                "blockchain": "bsc",
+                "platform": "fourmeme",
+                "kline_type": "1m",
+                "virtual": {
+                  "initialBalance": 100,
+                  "tradeAmount": null
+                },
+                "fourmemeWs": {
+                  "observationSignals": {
+                    "enabled": true,
+                    "marker": {
+                      "$jsNonFiniteNumber": "Infinity"
+                    },
+                    "undef": {
+                      "$jsUndefined": true
+                    }
+                  }
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111",
+                "tradeAmount": {
+                  "$jsNonFiniteNumber": "Infinity"
+                }
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-name",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":1e400,\"trading_mode\":\"virtual\",\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"},\"initial_balance\":100}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "602"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": null,
+            "experimentDescription": "Fourmeme virtual trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": null,
+              "blockchain": "bsc",
+              "platform": "fourmeme",
+              "kline_type": "1m",
+              "virtual": {
+                "initialBalance": 100,
+                "tradeAmount": 0.1
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": null,
+              "experiment_description": "Fourmeme virtual trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": null,
+                "blockchain": "bsc",
+                "platform": "fourmeme",
+                "kline_type": "1m",
+                "virtual": {
+                  "initialBalance": 100,
+                  "tradeAmount": 0.1
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-description",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":\"n\",\"experiment_description\":1e400,\"trading_mode\":\"virtual\",\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "586"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "n",
+            "experimentDescription": null,
+            "status": "initializing",
+            "config": {
+              "name": "n",
+              "description": null,
+              "blockchain": "bsc",
+              "platform": "fourmeme",
+              "kline_type": "1m",
+              "virtual": {
+                "initialBalance": 100,
+                "tradeAmount": 0.1
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "n",
+              "experiment_description": null,
+              "status": "initializing",
+              "config": {
+                "name": "n",
+                "description": null,
+                "blockchain": "bsc",
+                "platform": "fourmeme",
+                "kline_type": "1m",
+                "virtual": {
+                  "initialBalance": 100,
+                  "tradeAmount": 0.1
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-trading-mode-name",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":\"n\",\"trading_mode\":1e400,\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "105"
+        },
+        "json": {
+          "success": false,
+          "error": "实验数据验证失败: tradingMode must be one of: virtual, live, backtest"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-trading-mode-no-name",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"trading_mode\":1e400,\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": false,
+          "error": "tradingMode.charAt is not a function"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-kline-type",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":\"n\",\"trading_mode\":\"virtual\",\"kline_type\":1e400,\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "108"
+        },
+        "json": {
+          "success": false,
+          "error": "实验数据验证失败: klineType must be one of: 1m, 5m, 15m, 30m, 1h, 4h, 1d"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-initial-balance",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":\"n\",\"trading_mode\":\"virtual\",\"initial_balance\":1e400,\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "601"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "n",
+            "experimentDescription": "Fourmeme virtual trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": "n",
+              "blockchain": "bsc",
+              "platform": "fourmeme",
+              "kline_type": "1m",
+              "virtual": {
+                "initialBalance": null,
+                "tradeAmount": 0.1
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "n",
+              "experiment_description": "Fourmeme virtual trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": "n",
+                "blockchain": "bsc",
+                "platform": "fourmeme",
+                "kline_type": "1m",
+                "virtual": {
+                  "initialBalance": null,
+                  "tradeAmount": 0.1
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-create-inf-backtest-start",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "{\"experiment_name\":\"n\",\"trading_mode\":\"backtest\",\"backtest\":{\"startTime\":1e400,\"endTime\":\"2026-12-02T00:00:00Z\"},\"strategy\":{\"strategyId\":\"11111111-1111-4111-8111-111111111111\"}}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "120"
+        },
+        "json": {
+          "success": false,
+          "error": "回测实验缺少数据时间范围（backtest.startTime / backtest.endTime 二者必填）"
+        },
+        "db_calls": []
+      }
+    },
+    {
       "id": "w2-create-trading-mode-null-no-name",
       "request": {
         "method": "POST",

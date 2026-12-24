@@ -8,6 +8,8 @@
 
 use serde_json::Value;
 
+use richer_strategy::strategy::value::JsVal;
+
 use crate::app::WebAppState;
 use crate::http::{Request, Response};
 use crate::js;
@@ -20,7 +22,7 @@ pub use registries::{
     module_versions_json, point_types_json, sell_point_types_json,
 };
 pub use strategy_library::{
-    create, get_by_id, get_usage, list, remove, update, ServiceError,
+    create, create_js, get_by_id, get_usage, list, remove, update, update_js, ServiceError,
 };
 
 /// Literal GET routes that must match before `/:id` (spec §5.2).
@@ -64,7 +66,7 @@ fn handle_list(state: &WebAppState) -> Response {
 
 fn handle_create(state: &WebAppState, req: &Request) -> Response {
     let name = match crate::w2::body_prop(req, "name") {
-        Some(Value::String(s)) if !str_is_blank(&s) => s,
+        Some(JsVal::String(s)) if !str_is_blank(&s) => s,
         _ => return crate::w2::error_json(400, "name 必填"),
     };
     let definition = match crate::w2::body_prop(req, "definition") {
@@ -77,7 +79,7 @@ fn handle_create(state: &WebAppState, req: &Request) -> Response {
         }
     };
     let description = crate::w2::body_prop(req, "description");
-    match create(state, &name, description.as_ref(), &definition) {
+    match create_js(state, &name, description.as_ref(), &definition) {
         Ok(data) => ok_data(201, data),
         Err(err) => fail(err, 500),
     }
@@ -92,14 +94,11 @@ fn handle_get_by_id(state: &WebAppState, id: &str) -> Response {
 
 fn handle_update(state: &WebAppState, req: &Request, id: &str) -> Response {
     let name = match crate::w2::body_prop(req, "name") {
-        Some(Value::String(s)) if !str_is_blank(&s) => s,
+        Some(JsVal::String(s)) if !str_is_blank(&s) => s,
         _ => return crate::w2::error_json(400, "name 必填"),
     };
     let expected_version = match crate::w2::body_prop(req, "expectedVersion") {
-        Some(Value::Number(n)) => match n.as_f64() {
-            Some(x) if x.is_finite() && x.fract() == 0.0 => x,
-            _ => return crate::w2::error_json(400, "expectedVersion 必填（乐观并发）"),
-        },
+        Some(JsVal::Number(n)) if n.is_finite() && n.fract() == 0.0 => n,
         _ => return crate::w2::error_json(400, "expectedVersion 必填（乐观并发）"),
     };
     let definition = match crate::w2::body_prop(req, "definition") {
@@ -112,7 +111,7 @@ fn handle_update(state: &WebAppState, req: &Request, id: &str) -> Response {
         }
     };
     let description = crate::w2::body_prop(req, "description");
-    match update(
+    match update_js(
         state,
         id,
         &name,

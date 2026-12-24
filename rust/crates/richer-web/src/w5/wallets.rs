@@ -15,6 +15,7 @@ use crate::w2::{
     body_prop, destructure_guard, error_json, obj_req, ok_data, ok_true,
 };
 use crate::w5::{or_value, W5Error};
+use richer_strategy::strategy::value::JsVal;
 
 fn is_duplicate_error(err: &DbError) -> bool {
     let msg = err.message.as_str();
@@ -85,9 +86,10 @@ impl CreateOutcome {
 }
 
 /// `createWallet({address, name?, category?, chain?})`.
-pub fn create_wallet(
+fn create_wallet_with_addr_str(
     state: &WebAppState,
     address: Value,
+    address_str: &str,
     name: Option<Value>,
     category: Option<Value>,
 ) -> CreateOutcome {
@@ -114,14 +116,23 @@ pub fn create_wallet(
         }
         Err(err) => {
             if is_duplicate_error(&err) {
-                let addr_str = js::to_string_opt(Some(&address));
-                let existing = get_wallet_by_address(state, &addr_str, "bsc");
+                let existing = get_wallet_by_address(state, address_str, "bsc");
                 CreateOutcome::AlreadyExists(existing.unwrap_or(Value::Null))
             } else {
                 CreateOutcome::Failed(err.message)
             }
         }
     }
+}
+
+pub fn create_wallet(
+    state: &WebAppState,
+    address: Value,
+    name: Option<Value>,
+    category: Option<Value>,
+) -> CreateOutcome {
+    let addr_str = js::to_string_opt(Some(&address));
+    create_wallet_with_addr_str(state, address, &addr_str, name, category)
 }
 
 /// `updateWallet(id, {name?, category?})` — errors → null.
@@ -162,11 +173,11 @@ pub fn delete_wallet_by_address(state: &WebAppState, address: &str) -> bool {
 }
 
 /// `deleteWalletsByAddresses(addresses)` → `(deleted, notFound)`.
-pub fn delete_wallets_by_addresses(state: &WebAppState, addresses: &[Value]) -> (i64, i64) {
+pub fn delete_wallets_by_addresses(state: &WebAppState, addresses: &[JsVal]) -> (i64, i64) {
     let mut deleted = 0i64;
     let mut not_found = 0i64;
     for address in addresses {
-        let addr_str = js::to_string_js(address);
+        let addr_str = js::to_string_js_val(address);
         let existing = get_wallet_by_address(state, &addr_str, "bsc");
         if existing.is_none() {
             not_found += 1;
@@ -255,14 +266,16 @@ pub fn create_wallet_route(state: &WebAppState, req: &Request) -> Response {
         return resp;
     }
     let address = body_prop(req, "address");
-    if !address.as_ref().map(js::truthy).unwrap_or(false) {
+    if !address.as_ref().map(js::truthy_js).unwrap_or(false) {
         return error_json(400, "钱包地址不能为空");
     }
-    let outcome = create_wallet(
+    let address_str = js::to_string_opt_js(address.as_ref());
+    let outcome = create_wallet_with_addr_str(
         state,
-        address.unwrap_or(Value::Null),
-        body_prop(req, "name"),
-        body_prop(req, "category"),
+        address.as_ref().and_then(js::jsval_to_value).unwrap_or(Value::Null),
+        &address_str,
+        body_prop(req, "name").and_then(|v| js::jsval_to_value(&v)),
+        body_prop(req, "category").and_then(|v| js::jsval_to_value(&v)),
     );
     ok_data(outcome.to_json())
 }
@@ -271,7 +284,12 @@ pub fn update_wallet_route(state: &WebAppState, req: &Request, id: &str) -> Resp
     if let Some(resp) = destructure_guard(req, "name") {
         return resp;
     }
-    let row = update_wallet(state, id, body_prop(req, "name"), body_prop(req, "category"));
+    let row = update_wallet(
+        state,
+        id,
+        body_prop(req, "name").and_then(|v| js::jsval_to_value(&v)),
+        body_prop(req, "category").and_then(|v| js::jsval_to_value(&v)),
+    );
     ok_data(row)
 }
 
@@ -280,7 +298,7 @@ pub fn batch_delete_wallets(state: &WebAppState, req: &Request) -> Response {
         return resp;
     }
     let addresses = match body_prop(req, "addresses") {
-        Some(Value::Array(items)) if !items.is_empty() => items,
+        Some(JsVal::Array(items)) if !items.is_empty() => items.as_ref().clone(),
         _ => return error_json(400, "钱包地址列表不能为空"),
     };
     let (deleted, not_found) = delete_wallets_by_addresses(state, &addresses);
@@ -329,11 +347,14 @@ pub fn add_single_wallet(state: &WebAppState, req: &Request) -> Response {
         return resp;
     }
     let address = body_prop(req, "address");
-    if !address.as_ref().map(js::truthy).unwrap_or(false) {
+    if !address.as_ref().map(js::truthy_js).unwrap_or(false) {
         return error_json(400, "钱包地址不能为空");
     }
-    let addr_val = address.unwrap_or(Value::Null);
-    let addr_str = js::to_string_opt(Some(&addr_val));
+    let addr_val = address
+        .as_ref()
+        .and_then(js::jsval_to_value)
+        .unwrap_or(Value::Null);
+    let addr_str = js::to_string_opt_js(address.as_ref());
     if let Some(existing) = get_wallet_by_address(state, &addr_str, "bsc") {
         let body = obj_req(vec![
             ("success", Value::Bool(true)),
@@ -351,7 +372,7 @@ pub fn add_single_wallet(state: &WebAppState, req: &Request) -> Response {
         body_prop(req, "category").as_ref(),
         Value::String("pump_group".to_string()),
     );
-    let result = create_wallet(state, addr_val, Some(name), Some(category));
+    let result = create_wallet_with_addr_str(state, addr_val, &addr_str, Some(name), Some(category));
     match result {
         CreateOutcome::Created(data) => {
             let body = obj_req(vec![

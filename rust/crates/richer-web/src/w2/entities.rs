@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::ids::IdGenerator;
 use crate::js::{self, date_get_time, iso_or_null};
+use richer_strategy::strategy::value::JsVal;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum JsDate {
@@ -94,6 +95,17 @@ fn or_default(v: Option<&Value>, default: &str) -> Value {
         Some(x) if js::truthy(x) => x.clone(),
         _ => Value::String(default.to_string()),
     }
+}
+
+/// Raw JS value-model inputs from `POST /api/experiments` for
+/// `Experiment.fromConfig`: carries `±Infinity` natively so truthiness and
+/// `String()` coercion match JS before values are serialized (`Infinity` → null)
+/// at the response/DB boundary.
+pub struct CreateFieldsJs<'a> {
+    pub name: Option<&'a JsVal>,
+    pub description: Option<&'a JsVal>,
+    pub kline_type: Option<&'a JsVal>,
+    pub trading_mode: Option<&'a JsVal>,
 }
 
 impl Experiment {
@@ -220,13 +232,104 @@ impl Experiment {
         Ok(exp)
     }
 
+    /// `Experiment.fromConfig(config, tradingMode)` driven by the raw JS value
+    /// model (`JsVal`) so `1e400` (`Infinity`) truthiness / `String()` coercion
+    /// match JS; stored/response values use JSON.stringify semantics (null).
+    pub fn from_config_at_js(
+        config: &Value,
+        fields: &CreateFieldsJs<'_>,
+        now_ms: f64,
+        id: String,
+    ) -> Result<Self, String> {
+        let experiment_name = if fields.name.map(js::truthy_js).unwrap_or(false) {
+            Some(
+                fields
+                    .name
+                    .and_then(js::jsval_to_value)
+                    .unwrap_or(Value::Null),
+            )
+        } else {
+            let tm = match fields.trading_mode {
+                Some(JsVal::String(s)) => s,
+                Some(JsVal::Null) => {
+                    return Err(
+                        "Cannot read properties of null (reading 'charAt')".to_string()
+                    )
+                }
+                None => {
+                    return Err(
+                        "Cannot read properties of undefined (reading 'charAt')".to_string(),
+                    )
+                }
+                Some(_) => return Err("tradingMode.charAt is not a function".to_string()),
+            };
+            let capitalized = if tm.is_empty() {
+                String::new()
+            } else {
+                let mut it = tm.chars();
+                match it.next() {
+                    Some(ch) => ch.to_uppercase().collect::<String>() + it.as_str(),
+                    None => String::new(),
+                }
+            };
+            Some(Value::String(format!(
+                "{capitalized} Trading Experiment"
+            )))
+        };
+        let experiment_description = match fields.description {
+            Some(v) if js::truthy_js(v) => {
+                Some(js::jsval_to_value(v).unwrap_or(Value::Null))
+            }
+            _ => Some(Value::String(format!(
+                "Fourmeme {} trading experiment",
+                js::to_string_opt_js(fields.trading_mode)
+            ))),
+        };
+        let kline_type = match fields.kline_type {
+            Some(v) if js::truthy_js(v) => js::jsval_to_value(v).unwrap_or(Value::Null),
+            _ => Value::String("1m".to_string()),
+        };
+        Ok(Self {
+            id: Value::String(id),
+            experiment_name,
+            experiment_description,
+            status: Value::String("initializing".to_string()),
+            config: config.clone(),
+            stats: Value::Null,
+            trading_mode: fields.trading_mode.and_then(js::jsval_to_value),
+            strategy_type: Value::String("fourmeme_earlyreturn".to_string()),
+            blockchain: or_default(js::prop(Some(config), "blockchain"), "bsc"),
+            kline_type,
+            started_at: JsDate::Valid(now_ms),
+            stopped_at: JsDate::Undefined,
+            created_at: JsDate::Valid(now_ms),
+            updated_at: JsDate::Valid(now_ms),
+        })
+    }
+
     /// `validate()` → error list (empty = valid).
     pub fn validate(&self) -> Vec<String> {
+        self.validate_with_js_truthiness(
+            js::truthy_opt(self.experiment_name.as_ref()),
+            js::truthy_opt(self.trading_mode.as_ref()),
+            js::truthy(&self.kline_type),
+        )
+    }
+
+    /// `validate()` with explicit JS-side truthiness for the fields where a
+    /// non-finite request number (`1e400` → `Infinity`) is truthy in JS but
+    /// stored as JSON `null` in the value model.
+    pub fn validate_with_js_truthiness(
+        &self,
+        experiment_name_truthy: bool,
+        trading_mode_truthy: bool,
+        kline_type_truthy: bool,
+    ) -> Vec<String> {
         let mut errors = Vec::new();
-        if !js::truthy_opt(self.experiment_name.as_ref()) {
+        if !experiment_name_truthy {
             errors.push("experimentName is required".to_string());
         }
-        if !js::truthy_opt(self.trading_mode.as_ref()) {
+        if !trading_mode_truthy {
             errors.push("tradingMode is required".to_string());
         }
         if !js::truthy(&self.strategy_type) {
@@ -235,7 +338,7 @@ impl Experiment {
         if !js::truthy(&self.blockchain) {
             errors.push("blockchain is required".to_string());
         }
-        if !js::truthy(&self.kline_type) {
+        if !kline_type_truthy {
             errors.push("klineType is required".to_string());
         }
         let tm_ok = matches!(self.trading_mode.as_ref(), Some(Value::String(s))

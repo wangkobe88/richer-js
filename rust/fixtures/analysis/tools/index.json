@@ -3,13 +3,15 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "00560f865043517abfb6b58c8eac8c12357a4a3d332b45d8a8664d01aa66eb80",
+  "specSha256": "3ff85ca42ea35bc19d52a0bf2b6c0b908e2ec5c943093ea61b38cbfd7df58b47",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
     "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
   },
   "sourceSha256": {
+    "scripts/backtest-token-case.cjs": "7a421dfd8b76000c017f25509855f847f9c01b9285077e864a73f67150ab8978",
+    "scripts/build-sybil-clusters.cjs": "788b30ba98b35dc58409d141f0fbab25204866bba957ab929dc45282bad3a61a",
     "scripts/buy-point/build-set.mjs": "a76028fe860a1ae3865cd02e407d38efaa3a49db888f46584ed5b671a4c2a6a8",
     "scripts/buy-point/lib.mjs": "bf625fc5930b7e05b4cf0b0fc5c8e69aee9b940d725211d74da0b29b126be4b2",
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
@@ -20,13 +22,17 @@
     "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/deploy-factor-generation-pack.cjs": "8f3948711adb084a779861420e219145a3fa40a3fac195a5df68ddb84111e05f",
     "scripts/deploy-trading-strategy.cjs": "32272ff4d15143b7db05a3d7e12a983bf55ffe8d826dd02c57de01bc386ef673",
+    "scripts/exp-cleanup.cjs": "dd26ec4bf20eeaa8d1c46946393624897dde5988d3b1f6a248bb2dc41eea4ca0",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/migrate-sell-debounce-legs.cjs": "c9745395e3bde22ad9c142cc8cb06d600347f8094c0fc43a9b2d8f02dc6aac49",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
+    "scripts/shared/copy-roster-build.js": "69f821e7f2ee9fc94fd9aab919252fbbb02c78231627bee2b19f03ddd9e5412f",
+    "scripts/shared/sybil-roster-utils.cjs": "2365cd117100ed481d03f3d9976b7892a03be975137bb1c19ffca17cd9f4f9c4",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a",
     "scripts/tmp-noconv-tokens.cjs": "5a2219f711ceda153bdde0013be46e9f35e967713aa11d74b7fdb51988ce5f21",
     "scripts/tmp-round-pnl.cjs": "0a10cf34e9a589ee34ff8e10a355d4f4ddf9a5c80c1b1f568f44ddb485d893da",
-    "src/market-analysis/buy-point-state-builder.js": "63c06f22a9c503aa1cae20f84b613576d1b720f626aaca749358a180ddc30ab9"
+    "src/market-analysis/buy-point-state-builder.js": "63c06f22a9c503aa1cae20f84b613576d1b720f626aaca749358a180ddc30ab9",
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777"
   },
   "fixtures": [
     {
@@ -134,7 +140,7 @@
         "vis_ts_null_skipped"
       ],
       "bytes": 122557,
-      "sha256": "3239dc776e12e190bebe64adb6c8bc9572783f8118d38c036fb334aa7ddef90f"
+      "sha256": "ac7ddc1648f4482aa62485a020e6aae76e7ae4b9be048237c7c96445f3345f5b"
     },
     {
       "id": "cheat_regression_lib",
@@ -180,7 +186,7 @@
         "obs_nulls"
       ],
       "bytes": 40227,
-      "sha256": "c20df914c054f930a6f90119998318d63b79073335770444b7f720a4f391c907"
+      "sha256": "23f1d4343d84dd57fc2180ace8891dfcfef903b5ec3ef09d42448516ea78aecf"
     },
     {
       "id": "buy_point_lib",
@@ -220,7 +226,7 @@
         "filter_empty_token_grade"
       ],
       "bytes": 33295,
-      "sha256": "f59f5da744486a990b13df6e71329554a1ddcaa52a9e2564dc2ffdc6d663021f"
+      "sha256": "f4e57d730b1da1ae799d2e8fbd6732b4ca008ef47eb4554d0b596d36fe3d912c"
     },
     {
       "id": "golden_dog_lib",
@@ -283,7 +289,7 @@
         "gate_none"
       ],
       "bytes": 40573,
-      "sha256": "1e52477f554895c523fc8204aa004406d4d9b9cb3d9cdd05b9d4774c69a84646"
+      "sha256": "3e142b0d6bc3d72449e32fbf367193916da59456412b287be79de1ad9744faa9"
     },
     {
       "id": "mine_ladder",
@@ -300,7 +306,7 @@
         "ml_sorted_by_priority"
       ],
       "bytes": 22250,
-      "sha256": "e0a20b66e3e98b24497a343992f9c6d9feebddbdc86a4aa3a8f8858c47d9e54e"
+      "sha256": "9b0a3bf8fc88bb3bc30d3e7da85869bcf88a07cc7634d0461493cba870dec4d8"
     },
     {
       "id": "daily_parse",
@@ -327,7 +333,7 @@
         "dp_build_no_unit"
       ],
       "bytes": 11956,
-      "sha256": "047b278a09abf3c9b8d8e5d355a886e280e4f58ba79699f3f199f0368b63d370"
+      "sha256": "e74954fc7d0aa9382d78742243a6140a63f03f89923fea779d79e08a6e498a06"
     },
     {
       "id": "golden_dog_cli",
@@ -346,7 +352,7 @@
         "gd_empty_exp_usage"
       ],
       "bytes": 100186,
-      "sha256": "6b289c44cd3b8c4f7da92ed2a775a326d9601bc838f688d6e818846db82f3d73",
+      "sha256": "4fcbdb85344cf2d66c9a02cb2d3d5aac5fe8216f9651e0b1e1635f231182be16",
       "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     },
     {
@@ -377,7 +383,7 @@
         "state_phase_counts_nullish"
       ],
       "bytes": 1109582,
-      "sha256": "95526d94c0376134147fe0c472d8d315de10d8de011ec20315c6ef3e68818138"
+      "sha256": "c586ef948da12ccc3c8f4930adb7287c3a0a612c23e32887c7030be7d866859d"
     },
     {
       "id": "buy_point_run",
@@ -396,7 +402,7 @@
         "run_dry_missing_ticks"
       ],
       "bytes": 105734,
-      "sha256": "42da94f82e15274214856f466ec63c2c175ae7dc7837b3793f90a5a0535b7da3",
+      "sha256": "7432afd36ce430d0f40641f16dacdf32a272bc5cac0762be0b99bb742733c169",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -420,7 +426,7 @@
         "bs_missing_exps"
       ],
       "bytes": 274248,
-      "sha256": "4c86bbfa1208cb6bdb2fa299a0d847e3d6121343f20196a34f4906a2b6478ec8",
+      "sha256": "edef8a092316b9d433395597023a235d47e1840bcb1da40b960a6a3a2e6e2a52",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -492,7 +498,7 @@
         "derive_bad_module_key"
       ],
       "bytes": 61206,
-      "sha256": "930505561d91d439b32f8b6259f44e96e242ddd2d328b06c5802eee4dafc1cdf"
+      "sha256": "d6ca07277b5573e399eb284eb3425b6f1cbebe9cdd79e2a5694e02ca00d61592"
     },
     {
       "id": "strategy_tools_cli",
@@ -538,7 +544,7 @@
         "clone_no_gates"
       ],
       "bytes": 311063,
-      "sha256": "74294a4f8e0430cdd425c579efe7a2ca9b06d9acbcb5b2f3d71ee13e800aef36",
+      "sha256": "0151c452f6c89beca35d5d5f0e0ae5dafb155e8f0e39b10c33e75d92f2da5ae4",
       "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs"
     },
     {
@@ -556,12 +562,206 @@
         "noconv_two_unmatched_first"
       ],
       "bytes": 39962,
-      "sha256": "a150bd61079339a944bf2d31c07bf39a69e0ee46d81113a3f09e18c13ccd3e7f",
+      "sha256": "79da4a8e9ef8298e2029b1e1ee1d0f8727ffa55a2cf57c5c2e8c5b49120d7cc4",
       "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs"
+    },
+    {
+      "id": "exp_cleanup_pure",
+      "file": "exp_cleanup_pure.json",
+      "description": "exp-cleanup unified + legacy four-step pure JS oracle (selectCandidates/parseArgs/isTransientError/chunkArray/md5/regex safe subset)",
+      "kind": "ops",
+      "opCount": 80,
+      "expectIds": [
+        "sel_before_match_keep",
+        "sel_match_only",
+        "sel_no_before",
+        "sel_missing_created",
+        "sel_invalid_before",
+        "sel_keep_missing_id",
+        "sel_empty_match_truthiness",
+        "sel_null_name",
+        "sel_pattern_alt_class",
+        "sel_case_insensitive",
+        "sel_bad_regex",
+        "sel_word_boundary",
+        "sel_word_boundary_leading",
+        "sel_non_word_boundary",
+        "sel_escape_hex",
+        "sel_escape_unicode",
+        "sel_bad_brace_order",
+        "sel_bad_class_range",
+        "sel_unmatched_paren",
+        "sel_brace_literal",
+        "sel_dot_line_terminator",
+        "sel_u2028_literal",
+        "sel_class_case_variants",
+        "sel_class_escape_range",
+        "sel_class_sigma",
+        "sel_class_final_sigma",
+        "sel_class_sigma_range",
+        "sel_class_sharp_s",
+        "sel_class_dz",
+        "sel_literal_sigma",
+        "args_defaults",
+        "args_help",
+        "args_missing",
+        "args_batch_401",
+        "args_batch_zero",
+        "args_batch_float",
+        "args_batch_nan",
+        "args_concurrency_zero",
+        "args_http_zero",
+        "args_derived_neg",
+        "args_unknown",
+        "args_missing_value",
+        "args_list_only",
+        "args_list_empty_no_other",
+        "args_match_only",
+        "args_all_opts",
+        "chunk_7_3",
+        "chunk_empty",
+        "chunk_1",
+        "chunk_0",
+        "chunk_2_5",
+        "chunk_neg",
+        "chunk_null",
+        "tr_fetch",
+        "tr_timeout_cn",
+        "tr_503",
+        "tr_pgrst",
+        "tr_stmt_timeout",
+        "tr_deadlock",
+        "tr_40p01",
+        "tr_econn",
+        "tr_socket",
+        "tr_bad_request",
+        "tr_uuid",
+        "tr_dup",
+        "tr_perm",
+        "tr_empty",
+        "tr_ws",
+        "tr_obj_empty",
+        "tr_obj_msg",
+        "tr_obj_json_empty",
+        "tr_labeled_empty",
+        "tr_null",
+        "tr_undefined",
+        "tr_zero",
+        "md5_empty",
+        "md5_abc",
+        "md5_msg",
+        "md5_unicode",
+        "md5_64"
+      ],
+      "bytes": 59402,
+      "sha256": "81594e4937c0753cd3759ad623a7fb34928a3c8983056226f941bb35deca5c8c"
+    },
+    {
+      "id": "backtest_token_case",
+      "file": "backtest_token_case.json",
+      "description": "backtest-token-case create/run/report CLI JS oracle (sandbox exitCode/stdout/stderr/files)",
+      "kind": "cli-oracle",
+      "opCount": 0,
+      "expectIds": [],
+      "cases": 15,
+      "caseIds": [
+        "btc_create_dry",
+        "btc_create_commit",
+        "btc_create_override",
+        "btc_create_bad_shape",
+        "btc_create_no_strategy",
+        "btc_pack_missing_modules",
+        "btc_pack_empty_sell",
+        "btc_pack_missing",
+        "btc_token_missing_event",
+        "btc_usage_no_args",
+        "btc_run_terminal_reject",
+        "btc_run_success",
+        "btc_report_full",
+        "btc_report_baseline_token",
+        "btc_report_empty"
+      ],
+      "bytes": 65810,
+      "sha256": "1358b385de48395d53c00bf4e38846d6138e6955696b3259a895af56c415accb",
+      "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs"
+    },
+    {
+      "id": "roster_pure",
+      "file": "roster_pure.json",
+      "description": "sybil roster + copy-roster-build + machine wallet roster pure JS oracle",
+      "kind": "ops",
+      "opCount": 35,
+      "expectIds": [
+        "sy_turtle_and",
+        "sy_turtle_or",
+        "sy_co49_tier2",
+        "sy_boundary_07",
+        "sy_below_07",
+        "sy_or_single",
+        "sy_or_mode",
+        "sy_min_size2_drop",
+        "sy_min_size2_keep",
+        "sy_bad_k",
+        "sy_distributors",
+        "sy_same_block_tie_order",
+        "srk_basic",
+        "srk_reordered_keys",
+        "srk_missing",
+        "srk_null",
+        "wsg_same_reordered",
+        "wsg_same_kept",
+        "wsg_diff",
+        "wsg_no_prev",
+        "dr_same",
+        "dr_diff",
+        "dr_no_prev",
+        "csg_ok_schema_error",
+        "csg_small_reasons",
+        "csg_ok_big",
+        "csg_churn_build",
+        "cr_incident_rescue",
+        "cr_incident_no_rescue",
+        "cr_incident_hops0",
+        "cr_normal_no_gate",
+        "cr_normal_leader",
+        "cr_normal_or_edges",
+        "cr_boundary_co199",
+        "cr_boundary_co200_hops0"
+      ],
+      "bytes": 93595,
+      "sha256": "59ad60de10198c879bca901da9084cbd28322d1bf9ca18c776eed0ca11a23b2e"
+    },
+    {
+      "id": "participant_profile",
+      "file": "participant_profile.json",
+      "description": "participant-profile select/aggregate pure JS oracle",
+      "kind": "ops",
+      "opCount": 17,
+      "expectIds": [
+        "stb_coalesce",
+        "stb_buy_only",
+        "stb_aggregate_desc",
+        "stb_dust_gate",
+        "stb_top10",
+        "stb_top3",
+        "stb_opts_invalid",
+        "stb_empty",
+        "stb_falsy_addr",
+        "agg_miss_denominator",
+        "agg_lower_median",
+        "agg_small_loser_band",
+        "agg_young",
+        "agg_bot_median_bigprofit",
+        "agg_no_nowsec",
+        "agg_empty",
+        "agg_all_miss"
+      ],
+      "bytes": 35465,
+      "sha256": "fc43d8127b3df835e646bc0f6c4929cbb6abff160c46865f69a371ac703ca6d3"
     }
   ],
-  "totalOps": 313,
-  "totalExpectIds": 313,
-  "totalCases": 59,
-  "totalFixtureFiles": 13
+  "totalOps": 445,
+  "totalExpectIds": 445,
+  "totalCases": 74,
+  "totalFixtureFiles": 17
 }

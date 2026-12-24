@@ -11,6 +11,7 @@ use crate::app::WebAppState;
 use crate::http::{Request, Response};
 use crate::js;
 use crate::w2::{error_json, is_get, match_pattern, ok_data, route_params};
+use richer_strategy::strategy::value::JsVal;
 
 pub mod service;
 pub mod sync;
@@ -55,9 +56,12 @@ fn ok_data_status(status: u16, data: Value) -> Response {
     }
 }
 
-fn body_prop(req: &Request, key: &str) -> Option<Value> {
+fn body_prop(req: &Request, key: &str) -> Option<JsVal> {
     match &req.parsed_body {
-        Some(Value::Object(map)) => map.get(key).cloned(),
+        Some(JsVal::Object(entries)) => entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone()),
         _ => None,
     }
 }
@@ -75,8 +79,8 @@ fn handle_list(state: &WebAppState) -> Response {
 
 fn handle_create(state: &WebAppState, req: &Request) -> Response {
     let name = body_prop(req, "name");
-    let description = body_prop(req, "description").unwrap_or(Value::String(String::new()));
-    match service::create(state, name.as_ref(), Some(&description)) {
+    let description = body_prop(req, "description").unwrap_or(JsVal::String(String::new()));
+    match service::create_js(state, name.as_ref(), Some(&description)) {
         Ok(data) => ok_data_status(201, data),
         Err(err) => fail(err, 500),
     }
@@ -84,8 +88,8 @@ fn handle_create(state: &WebAppState, req: &Request) -> Response {
 
 fn handle_update(state: &WebAppState, req: &Request, id: &str) -> Response {
     let name = body_prop(req, "name");
-    let description = body_prop(req, "description").unwrap_or(Value::String(String::new()));
-    match service::update(state, id, name.as_ref(), Some(&description)) {
+    let description = body_prop(req, "description").unwrap_or(JsVal::String(String::new()));
+    match service::update_js(state, id, name.as_ref(), Some(&description)) {
         Ok(data) => ok_data(data),
         Err(err) => fail(err, 500),
     }
@@ -133,12 +137,12 @@ fn handle_get_token_tags(state: &WebAppState, token_address: &str) -> Response {
 
 fn handle_post_token_tag(state: &WebAppState, req: &Request, token_address: &str) -> Response {
     let tag = body_prop(req, "tag");
-    let truthy = tag.as_ref().map(js::truthy).unwrap_or(false);
+    let truthy = tag.as_ref().map(js::truthy_js).unwrap_or(false);
     if !truthy {
         return error_json(400, "tag 必填");
     }
-    let addr_v = param_value(token_address);
-    match service::add_token_tag(state, Some(&addr_v), tag.as_ref()) {
+    let addr_v = JsVal::String(token_address.to_string());
+    match service::add_token_tag_js(state, Some(&addr_v), tag.as_ref()) {
         Ok(data) => ok_data(data),
         Err(err) => fail(err, 500),
     }
@@ -183,13 +187,13 @@ fn handle_sync_all(state: &WebAppState, id: &str) -> Response {
 
 fn handle_add_token(state: &WebAppState, req: &Request, id: &str) -> Response {
     let token_address = body_prop(req, "tokenAddress");
-    let truthy = token_address.as_ref().map(js::truthy).unwrap_or(false);
+    let truthy = token_address.as_ref().map(js::truthy_js).unwrap_or(false);
     if !truthy {
         return error_json(400, "tokenAddress 必填");
     }
-    let note = body_prop(req, "note").unwrap_or(Value::String(String::new()));
-    let tags = body_prop(req, "tags").unwrap_or_else(|| Value::Array(Vec::new()));
-    match service::add_token(
+    let note = body_prop(req, "note").unwrap_or(JsVal::String(String::new()));
+    let tags = body_prop(req, "tags").unwrap_or_else(|| JsVal::array(Vec::new()));
+    match service::add_token_js(
         state,
         &param_value(id),
         token_address.as_ref(),
@@ -207,9 +211,9 @@ fn handle_update_note(
     id: &str,
     token_address: &str,
 ) -> Response {
-    let note = body_prop(req, "note").unwrap_or(Value::String(String::new()));
-    let addr_v = param_value(token_address);
-    match service::update_token_note(state, &param_value(id), Some(&addr_v), Some(&note)) {
+    let note = body_prop(req, "note").unwrap_or(JsVal::String(String::new()));
+    let addr_v = JsVal::String(token_address.to_string());
+    match service::update_token_note_js(state, &param_value(id), Some(&addr_v), Some(&note)) {
         Ok(data) => ok_data(data),
         Err(err) => fail(err, 500),
     }

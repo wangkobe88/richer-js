@@ -17,7 +17,7 @@ fn w4_http_fixtures_parity() {
     assert!(path.is_file(), "missing {}", path.display());
     let spec = support::load_spec(&path);
     assert_eq!(spec.slice, "w4");
-    assert_eq!(spec.cases.len(), 102, "expected 102 W4 HTTP cases");
+    assert_eq!(spec.cases.len(), 114, "expected 114 W4 HTTP cases");
     let mut failures = Vec::new();
     for case in &spec.cases {
         if case.clock.now_ms <= 0 {
@@ -62,7 +62,7 @@ fn w4_service_fixtures_parity() {
         }
     }
     assert_eq!(file_counts, vec![
-        ("case_service_fake_db.json", 137usize),
+        ("case_service_fake_db.json", 144usize),
         ("case_sync_serial.json", 6usize),
     ]);
     assert!(
@@ -71,7 +71,7 @@ fn w4_service_fixtures_parity() {
         failures.len(),
         failures.join("\n")
     );
-    assert_eq!(total_pass, 143, "expected 143 W4 service fixture cases");
+    assert_eq!(total_pass, 150, "expected 150 W4 service fixture cases");
 }
 
 #[test]
@@ -180,6 +180,48 @@ fn w4_fixture_structure_and_anti_examples() {
         .expect("error");
     assert!(platform_err.ends_with("（0x0000000000000000000000000000000000000001）"));
 
+    // B5: user objects shaped like legacy internal markers are preserved
+    // verbatim (responses, DB inserts, String() coercion in W4 paths).
+    assert_eq!(
+        by_id("w4-http-list-marker-row")["expect"]["json"]["data"][0]["description"],
+        serde_json::json!({"$jsNonFiniteNumber": "Infinity"})
+    );
+    assert_eq!(
+        by_id("w4-http-list-marker-undef-row")["expect"]["json"]["data"][0]["description"],
+        serde_json::json!({"$jsUndefined": true})
+    );
+    for id in ["w4-http-create-desc-marker-inf", "w4-http-create-desc-marker-undef"] {
+        let c = by_id(id);
+        assert_eq!(c["expect"]["status"], 201, "{id}");
+        assert_eq!(c["expect"]["db_calls"][0]["body"]["description"], "[object Object]", "{id}");
+    }
+    assert_eq!(
+        by_id("w4-http-add-token-note-marker")["expect"]["json"]["data"]["note"],
+        "[object Object]"
+    );
+    assert_eq!(
+        by_id("w4-http-note-marker-undef")["expect"]["json"]["data"]["note"],
+        "[object Object]"
+    );
+    // B5: genuine JSON 1e400 (`Infinity`) keeps JS coercion semantics.
+    assert_eq!(by_id("w4-http-create-desc-inf")["expect"]["json"]["data"]["description"], "Infinity");
+    assert_eq!(by_id("w4-http-create-name-inf")["expect"]["json"]["error"], "name 必填（非空字符串）");
+    assert_eq!(
+        by_id("w4-http-add-token-addr-inf")["expect"]["json"]["error"],
+        "tokenAddress 形状非法（须 0x + 40 位 hex）: Infinity"
+    );
+    assert_eq!(by_id("w4-http-note-inf")["expect"]["json"]["data"]["note"], "Infinity");
+    assert_eq!(
+        by_id("w4-http-token-tag-post-inf")["expect"]["json"]["error"],
+        "tag 必填（字符串）"
+    );
+    let addr_marker = by_id("w4-http-add-token-addr-marker-object");
+    assert_eq!(addr_marker["expect"]["status"], 400);
+    assert_eq!(
+        addr_marker["expect"]["json"]["error"],
+        "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+    );
+
     // Service fixtures anti-examples.
     let svc_text = std::fs::read_to_string(dir.join("case_service_fake_db.json")).expect("read");
     let svc: Value = serde_json::from_str(&svc_text).expect("parse");
@@ -203,6 +245,21 @@ fn w4_fixture_structure_and_anti_examples() {
     );
     let tie = find(&svc, "w4-svc-add-tie-keeps-first-platform");
     assert_eq!(tie["expect"]["results"][0]["data"]["platform"], "flap");
+    // B5: pure/service entry points also treat marker-shaped objects as plain objects.
+    let pdesc = find(&svc, "w4-pure-validate-desc-marker-inf");
+    assert_eq!(pdesc["expect"]["value"]["description"], "[object Object]");
+    let pdesc_u = find(&svc, "w4-pure-validate-desc-marker-undef");
+    assert_eq!(pdesc_u["expect"]["value"]["description"], "[object Object]");
+    let paddr = find(&svc, "w4-pure-addr-marker-undef");
+    assert_eq!(
+        paddr["expect"]["message"],
+        "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+    );
+    let svc_marker = find(&svc, "w4-svc-create-desc-marker-inf");
+    assert_eq!(
+        svc_marker["expect"]["db_calls"][0]["body"]["description"],
+        "[object Object]"
+    );
     let paging = find(&svc, "w4-svc-list-keyset-paging-1001");
     let calls = paging["expect"]["db_calls"].as_array().unwrap();
     let gt = calls

@@ -1,10 +1,10 @@
 //! JS coercion helpers (truthiness / String / Number / parseInt / parseFloat /
 //! toFixed / Date parsing) using `richer-core::jsnum` for V8-exact numerics.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::time_fmt::{iso_from_ms, parse_http_date_ms};
-use richer_strategy::strategy::value::runtime_nonfinite_number;
+use richer_strategy::strategy::value::JsVal;
 
 pub fn truthy(v: &Value) -> bool {
     match v {
@@ -42,9 +42,6 @@ pub fn to_string_opt(v: Option<&Value>) -> String {
 }
 
 pub fn to_string_js(v: &Value) -> String {
-    if let Some(n) = runtime_nonfinite_number(v) {
-        return richer_core::jsnum::number_to_string(n);
-    }
     match v {
         Value::Null => "null".to_string(),
         Value::Bool(b) => {
@@ -97,11 +94,6 @@ pub fn js_parse_int(v: Option<&Value>, radix: Option<f64>) -> f64 {
 
 /// JS `Number(value)` (strict whole-string conversion).
 pub fn js_number(v: Option<&Value>) -> f64 {
-    if let Some(x) = v {
-        if let Some(n) = runtime_nonfinite_number(x) {
-            return n;
-        }
-    }
     match v {
         None => f64::NAN,
         Some(Value::Null) => 0.0,
@@ -161,6 +153,119 @@ pub fn js_num_value(x: f64) -> Value {
     match serde_json::Number::from_f64(x) {
         Some(n) => Value::Number(n),
         None => Value::Null,
+    }
+}
+
+// ── JsVal-native helpers (HTTP body / JS value model) ───────────────────────
+
+/// `JSON.stringify` semantics for a `JsVal`: `undefined` object entries are
+/// omitted (`None` at top level), `undefined` array items / non-finite numbers
+/// become `null`, `-0` becomes `0`.
+pub fn jsval_to_value(v: &JsVal) -> Option<Value> {
+    match v {
+        JsVal::Undefined => None,
+        JsVal::Null => Some(Value::Null),
+        JsVal::Bool(b) => Some(Value::Bool(*b)),
+        JsVal::Number(n) => Some(js_num_value(*n)),
+        JsVal::String(s) => Some(Value::String(s.clone())),
+        JsVal::Array(items) => Some(Value::Array(
+            items
+                .iter()
+                .map(|item| jsval_to_value(item).unwrap_or(Value::Null))
+                .collect(),
+        )),
+        JsVal::Object(entries) => {
+            let mut map = Map::new();
+            for (k, val) in entries.iter() {
+                if let Some(j) = jsval_to_value(val) {
+                    map.insert(k.clone(), j);
+                }
+            }
+            Some(Value::Object(map))
+        }
+    }
+}
+
+/// JS property read on an optional `JsVal` (`None` = `undefined`/missing).
+pub fn prop_js<'a>(v: Option<&'a JsVal>, key: &str) -> Option<&'a JsVal> {
+    match v {
+        Some(JsVal::Object(entries)) => entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, val)| val),
+        _ => None,
+    }
+}
+
+pub fn truthy_js(v: &JsVal) -> bool {
+    v.js_truthy()
+}
+
+pub fn truthy_js_opt(v: Option<&JsVal>) -> bool {
+    v.map(|x| x.js_truthy()).unwrap_or(false)
+}
+
+pub fn to_string_js_val(v: &JsVal) -> String {
+    v.js_to_string()
+}
+
+/// JS `String(value)`; `None` represents `undefined`.
+pub fn to_string_opt_js(v: Option<&JsVal>) -> String {
+    match v {
+        None => "undefined".to_string(),
+        Some(x) => x.js_to_string(),
+    }
+}
+
+/// JS `Number(value)` on an optional `JsVal` (`None` = `undefined` → NaN).
+pub fn js_number_js(v: Option<&JsVal>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(x) => x.js_to_number(),
+    }
+}
+
+pub fn js_parse_float_js(v: Option<&JsVal>) -> f64 {
+    let s = to_string_opt_js(v);
+    richer_core::jsnum::parse_float(&s)
+}
+
+pub fn js_parse_int_js(v: Option<&JsVal>, radix: Option<f64>) -> f64 {
+    let s = to_string_opt_js(v);
+    richer_core::jsnum::parse_int(&s, radix)
+}
+
+/// JS `new Date(value).getTime()` on a `JsVal`.
+pub fn date_get_time_js(v: Option<&JsVal>) -> f64 {
+    match v {
+        None | Some(JsVal::Undefined) => f64::NAN,
+        Some(JsVal::Null) => 0.0,
+        Some(JsVal::Bool(b)) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Some(JsVal::Number(n)) => {
+            if !n.is_finite() || n.abs() > 8_640_000_000_000_000.0 {
+                f64::NAN
+            } else {
+                n.trunc()
+            }
+        }
+        Some(JsVal::String(s)) => date_parse_ms(s),
+        Some(JsVal::Array(items)) => {
+            let mut parts: Vec<String> = Vec::with_capacity(items.len());
+            for item in items.iter() {
+                match item {
+                    JsVal::Null | JsVal::Undefined => parts.push(String::new()),
+                    other => parts.push(other.js_to_string()),
+                }
+            }
+            date_parse_ms(&parts.join(","))
+        }
+        Some(JsVal::Object(_)) => f64::NAN,
     }
 }
 

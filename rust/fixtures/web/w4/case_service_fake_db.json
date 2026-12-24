@@ -457,6 +457,94 @@
       }
     },
     {
+      "id": "w4-pure-validate-desc-marker-inf",
+      "kind": "pure",
+      "fn": "validateCollectionInput",
+      "args": [
+        {
+          "name": "N",
+          "description": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      ],
+      "expect": {
+        "ok": true,
+        "value": {
+          "name": "N",
+          "description": "[object Object]"
+        }
+      }
+    },
+    {
+      "id": "w4-pure-validate-desc-marker-undef",
+      "kind": "pure",
+      "fn": "validateCollectionInput",
+      "args": [
+        {
+          "name": "N",
+          "description": {
+            "$jsUndefined": true
+          }
+        }
+      ],
+      "expect": {
+        "ok": true,
+        "value": {
+          "name": "N",
+          "description": "[object Object]"
+        }
+      }
+    },
+    {
+      "id": "w4-pure-addr-marker-inf",
+      "kind": "pure",
+      "fn": "normalizeTokenAddress",
+      "args": [
+        {
+          "$jsNonFiniteNumber": "Infinity"
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "status": 400,
+        "message": "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+      }
+    },
+    {
+      "id": "w4-pure-addr-marker-undef",
+      "kind": "pure",
+      "fn": "normalizeTokenAddress",
+      "args": [
+        {
+          "$jsUndefined": true
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "status": 400,
+        "message": "tokenAddress 形状非法（须 0x + 40 位 hex）: [object Object]"
+      }
+    },
+    {
+      "id": "w4-pure-tags-array-marker-inf",
+      "kind": "pure",
+      "fn": "normalizeTags",
+      "args": [
+        [
+          "a",
+          {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        ]
+      ],
+      "expect": {
+        "ok": false,
+        "status": 400,
+        "message": "tag 必填（字符串）"
+      }
+    },
+    {
       "id": "w4-pure-tag-40",
       "kind": "pure",
       "fn": "normalizeTag",
@@ -9027,6 +9115,114 @@
             "body": {
               "name": "New Set",
               "description": "desc"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-svc-create-desc-marker-inf",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {},
+      "steps": [
+        {
+          "op": "create",
+          "args": {
+            "input": {
+              "name": " Marker ",
+              "description": {
+                "$jsNonFiniteNumber": "Infinity"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "id": null,
+              "name": "Marker",
+              "description": "[object Object]",
+              "created_at": null,
+              "updated_at": null
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "name": "Marker",
+              "description": "[object Object]"
+            }
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "case_collections",
+            "op": "insert",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "Marker",
+              "description": "[object Object]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-svc-create-desc-marker-undef",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {},
+      "steps": [
+        {
+          "op": "create",
+          "args": {
+            "input": {
+              "name": "Marker U",
+              "description": {
+                "$jsUndefined": true
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "id": null,
+              "name": "Marker U",
+              "description": "[object Object]",
+              "created_at": null,
+              "updated_at": null
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "name": "Marker U",
+              "description": "[object Object]"
+            }
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "case_collections",
+            "op": "insert",
+            "columns": "id, name, description, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "name": "Marker U",
+              "description": "[object Object]"
             }
           }
         ]

@@ -390,26 +390,6 @@ pub fn json_equal_ignore_object_order(a: &Value, b: &Value) -> bool {
 }
 
 
-/// `$jsUndefined` encoding (spec §3.9): JSON.stringify drops undefined object keys.
-pub fn strip_js_undefined(value: &Value) -> Value {
-    match value {
-        Value::Object(map) => {
-            let mut out = serde_json::Map::new();
-            for (k, v) in map {
-                if let Value::Object(flag) = v {
-                    if flag.len() == 1 && flag.get("$jsUndefined") == Some(&Value::Bool(true)) {
-                        continue;
-                    }
-                }
-                out.insert(k.clone(), strip_js_undefined(v));
-            }
-            Value::Object(out)
-        }
-        Value::Array(items) => Value::Array(items.iter().map(strip_js_undefined).collect()),
-        other => other.clone(),
-    }
-}
-
 pub struct CaseOutcome {
     pub response: richer_web::Response,
     pub db_calls: Vec<Value>,
@@ -585,10 +565,11 @@ pub fn assert_case(case: &CaseSpec) -> Result<(), String> {
         let parsed: Value = serde_json::from_slice(&resp.body)
             .map_err(|e| format!("[{}] response is not JSON: {e}", case.id))?;
         if let Some(expected) = &case.expect.json {
-            let cleaned = strip_js_undefined(expected);
-            if !json_equal_ignore_object_order(&parsed, &cleaned) {
+            // Ordinary JSON comparison: response values are preserved verbatim,
+            // including objects shaped like legacy `$jsUndefined`/marker keys.
+            if !json_equal_ignore_object_order(&parsed, expected) {
                 return Err(format!(
-                    "[{}] json mismatch: got {parsed} expected {cleaned}",
+                    "[{}] json mismatch: got {parsed} expected {expected}",
                     case.id
                 ));
             }

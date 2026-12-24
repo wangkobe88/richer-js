@@ -13,6 +13,7 @@ use crate::time_fmt::iso_from_ms;
 use crate::w2::{body_prop, destructure_guard, error_json, obj_req, ok_data};
 use crate::w4::service::js_slice_utf16;
 use crate::w5::W5Error;
+use richer_strategy::strategy::value::JsVal;
 
 const SNAPSHOT_COLUMNS: &str =
     "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at";
@@ -519,9 +520,9 @@ fn good_holder_keep(h: &Value) -> Result<bool, W5Error> {
     Ok(address_truthy_nonempty(h))
 }
 
-fn snapshot_date_str(state: &WebAppState, snapshot_date: Option<&Value>) -> Result<String, W5Error> {
+fn snapshot_date_str(state: &WebAppState, snapshot_date: Option<&JsVal>) -> Result<String, W5Error> {
     let ms = match snapshot_date {
-        Some(v) if js::truthy(v) => js::date_get_time(Some(v)),
+        Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
         _ => state.clock.now_ms(),
     };
     let iso = iso_from_ms(ms).map_err(|e| W5Error::plain(e.message()))?;
@@ -533,8 +534,11 @@ fn add_holders(state: &WebAppState, req: &Request, is_pump: bool) -> Response {
     if let Some(resp) = destructure_guard(req, "holders") {
         return resp;
     }
-    let holders = match body_prop(req, "holders") {
-        Some(Value::Array(items)) => items,
+    let holders: Vec<Value> = match body_prop(req, "holders") {
+        Some(JsVal::Array(items)) => items
+            .iter()
+            .map(|v| js::jsval_to_value(v).unwrap_or(Value::Null))
+            .collect(),
         _ => return error_json(400, "持有者数据格式错误"),
     };
     let mut target_addresses: Vec<Value> = Vec::new();

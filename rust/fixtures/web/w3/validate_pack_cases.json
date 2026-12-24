@@ -5512,7 +5512,91 @@
       }
     },
     {
-      "id": "w3-val-281-throw-pack-leg-trigger-toString",
+      "id": "w3-val-281-marker-inf-extra",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "extra": {
+                "$jsNonFiniteNumber": "Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-282-marker-inf-burst-object",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "burstCooldown": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-283-marker-inf-modules-object",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "modules": {
+            "$jsNonFiniteNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "modules.$jsNonFiniteNumber: 策略包 modules 携带未知模块名 \"$jsNonFiniteNumber\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）",
+          "modules 携带未知模块名 $jsNonFiniteNumber（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-284-throw-pack-leg-trigger-toString",
       "target": "validatePack",
       "args": {
         "definition": {
@@ -5538,7 +5622,7 @@
       }
     },
     {
-      "id": "w3-val-282-throw-pack-burst-toString",
+      "id": "w3-val-285-throw-pack-burst-toString",
       "target": "validatePack",
       "args": {
         "definition": {
@@ -5566,7 +5650,7 @@
       }
     },
     {
-      "id": "w3-val-283-valueOf-object-no-throw",
+      "id": "w3-val-286-valueOf-object-no-throw",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5589,7 +5673,7 @@
       }
     },
     {
-      "id": "w3-val-284-array-of-toString-throw",
+      "id": "w3-val-287-array-of-toString-throw",
       "target": "validateLegs",
       "args": {
         "side": "buy",
@@ -5609,7 +5693,7 @@
       }
     },
     {
-      "id": "w3-val-285-array-of-valueOf-no-throw",
+      "id": "w3-val-288-array-of-valueOf-no-throw",
       "target": "validateLegs",
       "args": {
         "side": "buy",
@@ -5630,7 +5714,7 @@
       }
     },
     {
-      "id": "w3-val-286-json-stringify-object-no-throw",
+      "id": "w3-val-289-json-stringify-object-no-throw",
       "target": "validateLegs",
       "args": {
         "side": "buy",
@@ -5651,7 +5735,7 @@
       }
     },
     {
-      "id": "w3-val-287-json-stringify-buyphase-no-throw",
+      "id": "w3-val-290-json-stringify-buyphase-no-throw",
       "target": "validateLegs",
       "args": {
         "side": "buy",
@@ -5672,7 +5756,7 @@
       }
     },
     {
-      "id": "w3-val-288-condition-object-toString-no-throw",
+      "id": "w3-val-291-condition-object-toString-no-throw",
       "target": "validateLegs",
       "args": {
         "side": "buy",
@@ -5692,7 +5776,7 @@
       }
     },
     {
-      "id": "w3-val-289-sd-bytype-valid",
+      "id": "w3-val-292-sd-bytype-valid",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5726,7 +5810,7 @@
       }
     },
     {
-      "id": "w3-val-290-sd-bytype-unknown-type",
+      "id": "w3-val-293-sd-bytype-unknown-type",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5755,7 +5839,7 @@
       }
     },
     {
-      "id": "w3-val-291-sd-bytype-missing-keys",
+      "id": "w3-val-294-sd-bytype-missing-keys",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5783,7 +5867,7 @@
       }
     },
     {
-      "id": "w3-val-292-sd-bytype-unknown-key",
+      "id": "w3-val-295-sd-bytype-unknown-key",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5813,7 +5897,7 @@
       }
     },
     {
-      "id": "w3-val-293-sd-bytype-debounce-zero",
+      "id": "w3-val-296-sd-bytype-debounce-zero",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5842,7 +5926,7 @@
       }
     },
     {
-      "id": "w3-val-294-sd-bytype-debounce-string",
+      "id": "w3-val-297-sd-bytype-debounce-string",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5871,7 +5955,7 @@
       }
     },
     {
-      "id": "w3-val-295-sd-bytype-not-object",
+      "id": "w3-val-298-sd-bytype-not-object",
       "target": "validateLegs",
       "args": {
         "side": "sell",
@@ -5894,7 +5978,7 @@
       }
     },
     {
-      "id": "w3-val-296-pt-cardquota-valid",
+      "id": "w3-val-299-pt-cardquota-valid",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -5918,7 +6002,7 @@
       }
     },
     {
-      "id": "w3-val-297-pt-cardquota-unknown-type",
+      "id": "w3-val-300-pt-cardquota-unknown-type",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -5943,7 +6027,7 @@
       }
     },
     {
-      "id": "w3-val-298-pt-cardquota-out-of-range",
+      "id": "w3-val-301-pt-cardquota-out-of-range",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -5968,7 +6052,7 @@
       }
     },
     {
-      "id": "w3-val-299-pt-cardquota-zero",
+      "id": "w3-val-302-pt-cardquota-zero",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -5993,7 +6077,7 @@
       }
     },
     {
-      "id": "w3-val-300-pt-cardquota-string",
+      "id": "w3-val-303-pt-cardquota-string",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -6018,7 +6102,7 @@
       }
     },
     {
-      "id": "w3-val-301-pt-cardquota-empty",
+      "id": "w3-val-304-pt-cardquota-empty",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
@@ -6041,7 +6125,7 @@
       }
     },
     {
-      "id": "w3-val-302-pt-cardquota-non-object",
+      "id": "w3-val-305-pt-cardquota-non-object",
       "target": "validateExperimentPointTypes",
       "args": {
         "pointTypes": {
