@@ -3,31 +3,34 @@
 - 验收人：rm-qa（独立验证）
 - 日期：2026-12-25
 - 验收对象：commit `27ceeeec`（`feat(rust-analysis): M3 factor-checks owner (FP183/AF3/gate-layer GL2) + owner consolidation (1946/1947 ops)`）
-- 规格：`docs/rust-migration/specs/richer-analysis/factor-checks.md`（r3 QA PASS；sha256 `7c487073fff4709470bb0efc96bd5550307ad6885f281270eb4498ad9711b269`，快照内复算一致）
-- 验证快照：`git archive 27ceeeec | tar -x -C /tmp/qa-m3-fc`（隔离快照；所有编译/测试/探针均在 `/tmp/qa-m3-fc`、`/tmp/qa-probe`、`/tmp/qa-m3-fc-target` 内执行；未碰主工作树代码）
+- **复验 2 对象**：commit `0ae868f2`（`fix(rust-analysis): factor-checks QA B1-B3 (-Inf famous guard, actFront pull TypeError, constants owner)`）；隔离快照 `/tmp/qa-m3-fc2`；该提交父链含 `b02e7bd0`（cheat QA B1–B4 修复 + 595 ops fixtures）与 `64ebb057`（M6 W1），`0ae868f2` 自身仅改 8 文件，详见 §7
+- 规格：`docs/rust-migration/specs/richer-analysis/factor-checks.md`（r3 QA PASS；sha256 `7c487073fff4709470bb0efc96bd5550307ad6885f281270eb4498ad9711b269`，两个快照内复算一致）
+- 验证快照：初验 `git archive 27ceeeec | tar -x -C /tmp/qa-m3-fc`；复验 2 `git archive 0ae868f2 | tar -x -C /tmp/qa-m3-fc2`（隔离快照；全部编译/测试/探针均在 `/tmp/qa-m3-fc*`、`/tmp/qa-probe*`、`/tmp/qa-m3-fc*-target` 内执行；未碰主工作树代码）
 - 固定证据：
   - `cargo test -p richer-analysis --offline`：**137 passed / 0 failed / 0 warning**（24 个 test binary/suite；`factor_fixtures_parity` 1946 run + 1 jsOnly，BP 654，TPA 805，cheat 567〔295+272〕+16 jsOnly）
   - `cargo test -p richer-core -p richer-strategy --offline`：**254 passed / 0 failed / 0 warning**
   - `cargo test --workspace --offline`：**118 suites / 905 passed / 0 failed / 3 ignored / exit 0**（8 条 warning 均为提交外既有：`richer-engine` 两个测试文件 unused import/mut、`richer-config`/`richer-web` manifest unused dep；`richer-analysis` 0 warning）
   - Recorder `--check`：`OK --check：11 files + index 字节一致（1947 ops / 1947 expectIds / 22021476 bytes）`
   - 独立 JS↔Rust 探针：**5081 cases / 5067 pass / 14 fail**；独立策略矩阵：**3538/3538 pass**；独立 80,660 矩阵全量重算：**0 差异**；独立 fixture 抽样回放：**1746/1746 pass**
-- 结论：**FAIL**（2 项行为/文案阻断 + 1 项单源归属阻断；核心 119 门判据/评估/GL2 决策核/AF3 规则表在正常输入域与独立探针下高度一致）
+- 结论：**PASS（复验 2，commit `0ae868f2`）** — 初验（`27ceeeec`）为 **FAIL**（B1 famous `-Infinity`、B2 prebuilt pull TypeError、B3 版本常量重复）；B1–B3 已在 `0ae868f2` 修复并经独立 JS 反例、单测与源码锁复验闭合，无新增 blocking；非阻塞遗留见 §4 与 §7.5。
 
 ---
 
 ## 0. 结论摘要
+
+> 下表为初验（`27ceeeec`）结果；**最终结论以 §7 复验 2（`0ae868f2`）为准 = PASS**。B1/B2/B3 对应行已按复验 2 更新。
 
 | 项目 | 结论 | 证据 |
 |---|---|---|
 | 单测/编译/告警/静态约束 | **PASS** | 137/137、254/254、workspace 905/905；目标 crate 0 warning；生产 src 无 `.unwrap()`/`.expect(`/`panic!`/`unreachable!`/`todo!`/`unsafe`/`SystemTime`/`Date.now`/`.round()`；无新依赖、无 `richer-fa`、无 Jev/narrative/DB/network；仅 `registry.rs` 一处只读 `OnceLock` 缓存 |
 | Recorder / fixtures 索引与基线一致性 | **PASS** | `--check` 字节一致；index `fileCount=11/fixtureCount=47/ops=1947/jsOnly=1`；11 文件 sha/bytes/count 自校 0 错；19 个 sourceSha 全匹配；5 目标 JS sha 与 spec 头一致；无路径泄漏；fixtures 提交 `409a23f9` 是 `27ceeeec` 祖先且本提交未改 fixture |
 | FP 注册表/119 门/120 臂码/117/12/152/顺序/哈希/模板 | **PASS** | 独立 JS 运行时 + 源码解析 `onlyHits` + 6 条 spec 哈希全对；模板 119 行 label/category/clean-line 与 JS 一致；28 旧门 id 与 23 个具名旧导出在 JS 运行时均不存在（源码已无旧逻辑） |
-| FP 119 门边界 / 45 自定义臂 / 6 个无 finite 臂 / eval 全流程 | **PASS（除 B1 famous -Infinity）** | 119/119 臂命中表（真实 JS 逐臂验证 reason=code）；枚举/豁免/快照统计/fuzz（1900+ 随机组合）、allow/add/exempt/prune/cheatClass、错误 TypeError 文案全部逐位一致；唯一不一致见 B1 |
+| FP 119 门边界 / 45 自定义臂 / 6 个无 finite 臂 / eval 全流程 | **PASS（复验 2 闭合 B1）** | 初验 `27ceeeec`：119/119 臂命中表、枚举/豁免/快照统计/fuzz、allow/add/exempt/prune/cheatClass、错误文案一致，唯一不一致为 B1 famous `-Infinity`；复验 2：`0ae868f2` 去 `fin` 守卫后 B1 独立 17 例全过（§7.2），全量探针 5081 仅余既有非阻塞 N1–N3 |
 | AF3 / act_judge / actFrontRoute / responders | **PASS** | 64 组合 route + truthiness/默认参数；28 LINES/判序/coop_dump/caps/burst/opts.lines fuzz 550+；responders 10 导出（ruleset 差集、observation、AF 包装、answerBp）全对；严格键序/Object.is 比较 0 差异 |
 | GL2 决策核 / 80,660 矩阵 / 15 导出 | **PASS（正常输入域）** | 15 导出齐；29 policy→activation/usage/gateActivated 3538/3538；矩阵全量 80,660 投影/摘要字典/`sectionsDigestAll=22a9b2…` 独立重算 0 差；随机决策 fuzz 900+；边界 null/非法参数差异见非阻塞 N1–N3 |
 | 保留三旧判据 | **PASS** | `judgeMaliciousDump/judgeCrashNumeric/judgeCrashForm` 边界+fuzz 120×3 全对；与 JS 同为 finite 守卫；非门链 |
-| 服务接缝（cheat AF/CF） | **FAIL（B2）** | prebuilt null/undefined、pullErr、gateBuyPoint disabled/invalid/throw 均对；**prebuilt 缺 pull / pull=null 的 TypeError 文案与 errors 计数不符（B2）** |
-| owner 收口 / 单源 / API | **FAIL（B3，轻微）** | `buy_point::{gate_layer,judges,responder}`、`cheat_service::af_compat` 已改纯 re-export，旧重复实现删除，无第二份判据；**但 5 个版本常量在 `factor_checks` 内重复定义，违反 spec §5.3「本 crate 不复制常量定义」（B3）**；`af_compat` 两函数返回类型变为 `Result`（N4） |
+| 服务接缝（cheat AF/CF） | **PASS（复验 2 闭合 B2）** | 初验 `27ceeeec`：prebuilt 缺 pull/pull=null 文案与 errors 计数不符（B2）；复验 2：`0ae868f2` 已补 pull nullish 精确 TypeError（undefined/null 词面）+ errors/fail_open + warn，独立 26 例 B2 检查全过（详情 §7.2） |
+| owner 收口 / 单源 / API | **PASS（复验 2 闭合 B3）** | 初验 `27ceeeec`：5 个版本常量在 `factor_checks` 重复定义（B3）；复验 2：`0ae868f2` 已全部 re-export `richer_strategy::strategy::constants`（且 `cheat_service/types.rs` 同步去重、`eval` verdict 用常量），源码锁+探针全过（§7.3）；`af_compat` 两函数返回 `Result`（N4 非阻塞保留） |
 | M5 `gate_orchestrator` 端口可对接性 | **PASS（需薄适配器）** | `GateDecisionKernel`/`GateServices` 全部方法均可由 `factor_checks::gate_layer::*` + 两个 service 薄适配；生产 adapter 尚未落地（属 M5） |
 | 验收边界 / 红线 | **PASS** | fpRetry 状态机在 `richer-core::fp_retry_tracker` + M5（spec §4.8 明定）；fixtures 未重录且与当前 JS 一致；jsOnly 真实 `$jsThrow` 显式计数；未改代码/spec/fixture；未 commit |
 
@@ -162,6 +165,86 @@
 
 修复上述三项后，建议做一次定向复验：B1/B2 最小反例 + 新增单测/fixture `--check` + `cargo test -p richer-analysis`；已通过的主体（119 门判据、AF3、GL2 矩阵、注册表、幂等与 owner 边界）无需重审。当前主体质量高：在 5081 独立 JS↔Rust 探针 + 3538 策略检查 + 80,660 矩阵重算 + 1746 fixture 回放中，正常输入域无其它差异。
 
+> **复验 2 结论（`0ae868f2`）：B1、B2、B3 均已闭合，无新增 blocking；最终结论 PASS。见 §7。**
+
 ---
 
 **验收完成：2026-12-25（rm-qa 独立验证；隔离快照 `git archive 27ceeeec`；零 DB/零网络本地 Node+Rust 探针；未改代码/spec/fixtures，仅创建本报告，未 commit）**
+
+---
+
+## 7. 复验 2（2026-12-25，commit `0ae868f2`）
+
+- **复验对象**：commit `0ae868f2`（`fix(rust-analysis): factor-checks QA B1-B3 (-Inf famous guard, actFront pull TypeError, constants owner)`）；隔离快照 `/tmp/qa-m3-fc2`（父 `64ebb057`）；该提交仅改 8 文件（`factor_checks/{arms,eval,registry,responders}.rs`、`cheat_service/{mod,types}.rs`、`tests/{factor_checks_quirk_units,factor_checks_units}.rs`）。父链含 `b02e7bd0`（cheat QA B1–B4 修复 + cheat fixtures 595 ops）与 `64ebb057`（M6 W1）；本复验快照因此同时覆盖这些既有提交。
+- **不变性**：`27ceeeec..0ae868f2` 对 `rust/fixtures/analysis/factor-checks/**`、`factor-checks.md`、5 个目标 JS 文件 **diff 均为空**；`0ae868f2` 未改任何 `Cargo.toml`/`Cargo.lock`（快照内 workspace Cargo 变更均来自 `64ebb057` 的 M6 web）。
+- **方法**：在 `/tmp/qa-m3-fc2` 新建独立 target `/tmp/qa-m3-fc2-target`；探针源码 `/tmp/qa-probe2`（path 依赖指向快照 2；不复用研发 harness/fixtures）；独立 JS↔Rust 5081 例全量重跑 + B1/B2/B3 专项 48 项（`reverify_b1b2.cjs`）+ policy/matrix/fixture 三套独立探针 + recorder `--check`；`cargo test` 全量。
+- **结论**：**PASS** — B1、B2、B3 全部闭合；未发现新增 blocking；非阻塞遗留 N1–N12 维持（见 §7.6）。
+
+### 7.1 结果总表
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| B1 famous `-Infinity` | **闭合 PASS** | `arms.rs:1907/1937` 改 `if let JsVal::Number(tb/c30)`（去 `fin`）；独立 17 例 JS↔Rust 逐字段全过；`factor_checks_quirk_units.rs:547` 新测试通过 |
+| B2 prebuilt pull TypeError | **闭合 PASS** | `cheat_service/mod.rs:186-197` 新增 pull nullish 守卫；独立 26 例（含 logs/stats/counters）全过；`factor_checks_quirk_units.rs:648` 新测试通过 |
+| B3 版本常量单源 | **闭合 PASS** | `registry.rs:11`、`responders.rs:13-16`、`cheat_service/types.rs:30` 全改 `pub use richer_strategy::strategy::constants::...`；`eval.rs:292` 用常量；无本地 `pub const` 重复；独立源码锁 4/4 + 8 常量等值；`factor_checks_units.rs:1170` 源码锁测试通过 |
+| 独立 JS↔Rust 全量回归 | **PASS** | 5081 cases：**5075 pass / 6 fail**；6 fail 全为既有非阻塞 N1–N3（`gl.cheatInfo` 2、`gl.decide` 3、`gl.section` 1）；famous/svc/fuzz 类 0 fail |
+| 独立策略/矩阵/fixture | **PASS** | policy **3538/3538**；80,660 矩阵全量独立重算 **0 差异**（tuple/dict/`sectionsDigestAll=22a9b2…` 与 fixture 一致）；fixture 独立 JS 回放 **1746/1746**（58 个 harness-service/policy ops 仍按初验方式单独覆盖）；recorder `--check` 字节一致（11 files+index / 1947 ops / 22,021,476 bytes）；19 sourceSha/specSha/fixture 文件 sha 0 错 |
+| 单测 | **PASS** | `-p richer-analysis`：**24 suites / 143 passed / 0 failed / 0 warning**（factor 1946+1 jsOnly；BP 654；TPA 805+6；cheat 现 595 ops = 306+273 runnable +16 jsOnly 全过）；`-p richer-core -p richer-strategy`：**17 suites / 254 passed / 0 failed / 0 warning**；`--workspace`：**122 suites / 935 passed / 0 failed / 3 ignored / exit 0**（6 条 warning 输出行=3 条提交外既有 warning：`richer-engine` 测试 `m5_factor_adapter`/`m5_hard_exit`、`richer-config` manifest unused dep；目标 crate 0 warning） |
+| cheat/BP/TPA 回归 | **PASS** | `0ae868f2` 对 cheat 仅改 `mod.rs` pull 守卫(+11) 与 `types.rs` 常量 re-export(+3)；`b02e7bd0` cheat 修复（595 ops parity、cheat units 11/grade 6/mapper 6/snapshot 8/state 7）全绿；BP 654 + units 5/3/16、TPA 805+6 + units 5/6、sell gate 11、wallet 12 全绿 |
+| 静态/红线 | **PASS** | 生产 src 禁用项 0 代码命中（仅 2 处注释提及 `Date.now()`）；无新依赖；factor-checks fixtures/spec/目标 JS 0 改动；只改本报告，未 commit |
+
+### 7.2 B1 闭合证据（`judgeFamousDanger` -Infinity / IEEE）
+
+- **代码**：`factor_checks/arms.rs:1907` `if let JsVal::Number(tb) = trace.prop("totalBuyBnb")`、`:1937` `if let JsVal::Number(c30) = trace.prop("chg30Pct")`（不再经 `fin`；`JsVal::Number` 含 NaN/±Inf；原 `trace` 字段 `typeof === 'number'` 收集逻辑未变）。
+- **独立 JS 反例**（`/tmp/qa-probe2/reverify_b1b2.cjs`，直接调真实 JS `judgeFamousDanger` / `evaluateFactorPreBuy` 对 Rust 公开 API，严格键序+`Object.is`）：
+  - `totalBuyBnb=-Inf`、`chg30Pct` 缺、`follow` 缺 → JS/Rust 均 `hit:1, branch/reason:"fam_holding_thin"`，trace `famousFollowBnb:null, followExempt:false`，totalBuyBnb 保留 `-Infinity`。
+  - `chg30Pct=-Inf`、`totalBuyBnb=3` → 均 `hit:1, branch/reason:"fam_holding_dumping"`。
+  - 两者同时 `-Inf` → 均 `fam_holding_thin`（thin 分支优先）。
+  - `-Inf` + `famousFollowBnb:0.1` → 均 `fam_holding_thin_exempt_follow` `hit:0`；`0.2` → 均不豁免 `hit:1`。
+  - `+Inf/NaN/字符串 "-1"/null` 的 totalBuy，及 `+Inf/NaN/字符串 "-20"/null` 的 chg30 → 均 `fam_clear`；`chg30=-15` 放行、`-15.000001` 命中 dumping。
+  - `evaluateFactorPreBuy`：thin/dumping 两例均 `pass:false, reason:"fam_holding_thin"/"fam_holding_dumping", arms:[reason]`，`fam_holding` 行 `hit:true, blocked:true`（修复前 Rust 为 pass true）。
+- **回归**：5081 全量探针中 `fp.famous`/`fp.eval` fuzz 0 fail；此前 3 个 famous 直接例 + 2 个 fuzz 例全部转绿。
+
+### 7.3 B2 闭合证据（`_actFrontFactorFromPrebuilt` pull undefined/null）
+
+- **代码**：`cheat_service/mod.rs:186-197`：`pull_v = prop(prebuilt,"pull")` 后若 `Null | Undefined` 立即 `Err("Cannot read properties of {null|undefined} (reading 'anchorTickCount')")`；进入既有 `outcome` catch（`stats.errors += 1`、warn `AF 因子链（统一门层）异常 | <msg>`、`actFrontRouted.fail_open += 1`、返回 `{status:'fail', reason:<msg>}`）。
+- **独立 JS↔Rust 26 例**（日志+stats 全字段、严格比较均 pass）：
+  - `prebuilt={}` → 双端 `{status:'fail', reason:"Cannot read properties of undefined (reading 'anchorTickCount')"}`，`errors:1, skippedInsufficientTicks:0, fail_open:1`，日志 `warn`/`AF 因子链（统一门层）异常 | Cannot read properties of undefined (reading 'anchorTickCount')`。
+  - `prebuilt={pull:null}` → 双端 `Cannot read properties of null (reading 'anchorTickCount')`，同计数/同 warn。
+  - `prebuilt=null/undefined` → 仍 `reading 'pull'`（null/undefined 词面正确，既有行为未回退）。
+  - `pull=5/"x"/true/[]/{}`、`{pull:{anchorTickCount:undefined}}`、`{pull:{anchorTickCount:10}}` → 双端 `no_cheat_derived`, `errors:0`, 无 warn（非 nullish 原语/缺 anchor 的 JS 语义保持）。
+  - `{pull:{anchorTickCount:1}}` / `null` → 双端 `insufficient_ticks`（`anchorTickCount` 原值）、`skippedInsufficientTicks:1, fail_open:1`, `errors:0`。
+- **测试与服务回归**：`factor_checks_quirk_units.rs:648` 新测试（含 logs/计数/非 nullish 不抛）通过；`svc.actFrontPullErr`、`svc.gateBuy`（disabled/invalid/throw/default）、`svc.actFrontPrebuilt` 其余 10 例及 5081 全量探针均无回归；`cheat_fixtures_parity` 595 ops 全过。
+
+### 7.4 B3 闭合证据（版本常量单源）
+
+- **源码**：
+  - `factor_checks/registry.rs:11`：`pub use richer_strategy::strategy::constants::FACTOR_PREBUY_VERSION;`
+  - `factor_checks/responders.rs:13-16`：`pub use richer_strategy::strategy::constants::{ACT_FRONT_FACTOR_VERSION, BUY_POINT_FACTOR_VERSION, BUY_POINT_QUESTIONS_VERSION, CHEAT_FACTOR_VERSION};`
+  - `cheat_service/types.rs:30`：`pub use richer_strategy::strategy::constants::{ACT_FRONT_FACTOR_VERSION, CHEAT_FACTOR_VERSION};`
+  - `factor_checks/eval.rs:16,292`：verdict `version` 用 `JsVal::str(FACTOR_PREBUY_VERSION)`（无 `"FP183"` 字面量）。
+  - grep 确认 analysis 源码无上述 5 常量 `pub const` 重复，也无 `"FP183"/"CF1"/"BPF3"/"BP69"/"PT333"` 字面量；仅 `act_judge.rs:12 ACT_JUDGE_VERSION="AF3"` 保留本地——属 spec §3.5.2/§12.1 定义给 `act_judge` 的规则表版本（JS `act-judge.js` 独立常量，不在 `richer_strategy::strategy::constants`），非 B3 重复项。
+- **独立校验**：探针 `version.source` 返回 analysis 8 个常量与 `richer_strategy::strategy::constants` 逐项相等；4 项源码锁（registry/responders/types re-export 且无本地 const；eval 无 `"FP183"` 字面量）全过；`factor_checks_units.rs:1170 version_constants_reexport_richer_strategy_owner`（含 include_str! 源码锁）通过。
+- **测试修正**：`gate_layer_resolution_usage_plan` 两处 `actFrontGate`→`actFront` 且新增 `usage.af === false` 断言（通过）；现存唯一 `actFrontGate` 字样是 `MODULE_NAMES` 模块名（正确）。
+
+### 7.5 回归/静态/红线证据
+
+- `cargo test -p richer-analysis --offline`：**24 suites / 143 passed / 0 failed / 0 warning**（143 = 初验 137 + b02e7bd0 cheat 修复新增 3 + 0ae868f2 新增 3：`famous_danger_negative_infinity_and_ieee_edges`、`cheat_service_act_front_prebuilt_bad_pull_typeerrors`、`version_constants_reexport_richer_strategy_owner`）。重点套件：factor_checks_units 13、quirk_units 9、factor parity 1（1946+1 jsOnly）、BP parity 1（654）、TPA parity 1（805+6）、cheat parity 2（306+273 +16 jsOnly = 595 ops）、cheat_service_units 11、cheat_grade 6、cheat_mapper 6、cheat_snapshot 8、cheat_state 7、bp units 5/3/16、tpa units 5/6、sell_gate 11、wallet 12——全绿。
+- `cargo test -p richer-core -p richer-strategy --offline`：**17 suites / 254 passed / 0 failed / 0 warning**。
+- `cargo test --workspace --offline`：**122 suites / 935 passed / 0 failed / 3 ignored / exit 0**（3 条既有 warning：`richer-engine` 测试 `m5_factor_adapter`/`m5_hard_exit`、`richer-config` manifest；`richer-analysis` 0 warning）
+- workspace 既有 warning 均不在 `richer-analysis`（目标 crate 0 warning），来源与本次 factor-checks 修复无关。
+- 静态扫描（`richer-analysis/src`）：`.unwrap()`/`.expect(`/`panic!`/`unreachable!`/`todo!`/`unsafe`/`SystemTime`/`Date.now`/`.round()` 代码命中 0（仅 `engine_contract.rs`/`tpa_service.rs` 各 1 处注释含 `Date.now()` 字样）；0 新依赖。
+- Recorder `--check`（快照 2）：`OK --check：11 files + index 字节一致（1947 ops / 1947 expectIds / 22021476 bytes）`；`sourceSha` 19/19 匹配、`specSha` 匹配、fixture 文件 sha 0 错。
+- 红线：复验期间仅修改本报告；未改代码/spec/fixtures；未 commit。
+
+### 7.6 非阻塞遗留（初验 N1–N12 复核）
+
+- **N1–N3 维持（非阻塞）**：`gl.cheatInfo(null/undefined)`、`decideGateLayer` 非数组 `passLevels`、`buildGateLayerSection({ok:true})` 缺 pull 的 JS TypeError 仍为宽容返回（即本次 5081 探针剩余 6 fail 的全部来源）；生产不可达/规格已明示调用方责任，不在 B1–B3 范围。
+- **N4 维持**：`cheat_service::af_compat` 的 `judge_stall_burst_wave`/`judge_act_level` 仍返回 `Result`（旧为裸值），workspace 无调用者破坏。
+- **N5/N6 维持**：DIV-M3-FC-001 文案仍窄于实际 JS throw 面（jsOnly 机制真实、无误）；spec「24 旧导出」实际 23 的计数差仍在。
+- **N7 部分闭合**：测试键名 typo 已修；新增 B1 -Inf 与 B2 精确 TypeError/日志/计数用例；新增版本常量源码锁。仍余：`op_probe_exports` 的 `exportKeys` 静态回显、parity `compare_json` 键序无关 + 1e-9 容差（本复验仍以独立严格探针补强）。
+- **N8–N12 维持**：`eval_explicit_arm`/`push_row` 防御默认、workspace既有 warning、`registry_policies` 与 raw `gate_usage_val` 小双源、chain/BP service 独立回放覆盖边界、非字符串数组项的 `js_to_string` 合成差异——均不改变本次 PASS 结论。
+
+### 7.7 复验 2 结论
+
+**PASS**。`0ae868f2` 精确闭合 B1（famous `-Infinity` 命中断言/评估 pass 翻转）、B2（prebuilt pull undefined/null 精确 TypeError 文案 + errors/fail_open + warn，非 nullish 语义保留）、B3（8 个版本常量单源 re-export + eval 用常量 + 源码锁）；独立 JS 反例、全量 5081 探针、3538 policy、80,660 矩阵、1746 fixture 回放、recorder `--check` 与 143/254/workspace 测试全绿；cheat（含同快照 b02e7bd0 修复）、BP、TPA 无回归；无新增阻塞，放行。
