@@ -673,7 +673,7 @@ this._eventRecordingConfig = {
    - 注意：**全部用同一 `factors`（重建后）**；`tick` 原样传给止损/卖路径（用于去抖 identity）；硬出口 `tick` 传 null。
 6. **买腿分支**：若 `!_buyingTokens.has(addr) && token.status !== 'bought'`：
    1. **[不迁]** `_narrativePrefetchCheck`、`_narrativeTriggerCheck`。
-   2. **[不迁]** `if (_observationService) _observationService.evaluate(token, factors, tick.timestamp)`（默认关且不迁）。
+   2. **迁（默认关）** `if (_observationService) _observationService.evaluate(token, factors, tick.timestamp)`（仅 `observationSignals.enabled===true` 构造后存在，缺段零调用；构造/init 失败 catch→null+error 日志、交易继续；见 §3.6 E8 例外与 traders-live §4.10.6.1）。
    3. **FP retry 接管**（§4.3）：`pendingOf && tickCheck(now)` → `_fpRetryTick(..., dispatchResume=_evaluateBuyPath(token,factors,tick,{resume}), now=Date.now())`；`return`（无论 tickCheck 是 eval 还是 expired）。
    4. **per-tick 触发腿评估**（仅 `_signalGatePerTickEval===true`；默认 false 整段跳过）：`_sgPerTickExcl = _signalGatePerTickExcludedIds()`；若非 null：`_exhausted = _signalGateExcludedIds(addr, now)`；`_excl = _exhausted ? union : _sgPerTickExcl`；`_sgStrategy = strategyEngine.evaluate(factors, addr, now, token, 'buy', {excludeStrategyIds:_excl})`；若命中：`_buyDebouncer.clear(addr)`；info「signalGate 触发腿 per-tick 命中(绕 debounce)」；`_evaluateBuyPath(token, factors, tick, {evalExcludeIds: _sgPerTickExcl}).catch(error)`；`return`。未命中落入 5。
    5. `_scheduleDebouncedBuy(tokenAddress, tick)`（L2515-2520）：若 pending 已有 → `metrics.debounceSuppressed++`；`_buyDebouncer.touch(addr, tick)`。
@@ -1622,7 +1622,7 @@ rust/fixtures/engine/
   fixtures/eng-recover-*.json
   fixtures/eng-live-*.json
   fixtures/eng-manual-*.json
-  fixtures/eng-external-*.json  # 例外：外盘接线 fixture 已实际录制于 rust/fixtures/collector/external-market/external-market-wiring.json（M4，commit 8a6a7bf2，88 cases；collector schema，非 m5-engine-case/v1），M5 引用不重复录制
+  # （不新建 eng-external-*：外盘接线 fixture 已实际录制于 rust/fixtures/collector/external-market/external-market-wiring.json（M4，commit 8a6a7bf2，88 cases；collector schema，非 m5-engine-case/v1），M5 引用不重复录制）
   fixtures/eng-pool-pm-*.json
   fixtures/eng-quirk-*.json
   fixtures/eng-pt-<type>-*.json
