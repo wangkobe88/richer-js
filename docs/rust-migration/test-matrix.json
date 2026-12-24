@@ -4430,7 +4430,7 @@
    "owner": null
   }
  ],
- "updatedAt": "2026-12-24T16:44:23+00:00",
+ "updatedAt": "2026-12-24T17:27:51+00:00",
  "migrationProgress": {
   "M0": {
    "status": "approved",
@@ -4477,64 +4477,67 @@
     "7 specs QA PASS: point-type-routing 431b5064 / tpa-sell ce54a2c8 / buy-point ce7ca95f / cheat 3e9ff271 / factor-checks 91727f08 / wallet-profile-scoring 4565dcfa / analysis-tools 7e5dfa14",
     "point-type-routing impl PASS (269b3b42→6c6d6700; report 019681a7; 16 fixtures/1116 ops)",
     "TPA/sell-gate impl PASS reverify 2 (d2ac71ec; report b53b1594; 34 fixtures/811 ops/6 jsOnly)",
-    "buy-point impl PASS reverify 3 (544d99eb; report f51047fa; 24 files/170 fixtures/666 ops/12 jsOnly)"
+    "buy-point impl PASS reverify 3 (544d99eb; report f51047fa; 24 files/170 fixtures/666 ops/12 jsOnly)",
+    "cheat-analysis impl PASS reverify 4 (544d99eb→b02e7bd0→6d2a5129; report 1f89ae8a; B1–B5 closed; 9 files/29 fixtures/595 ops/16 jsOnly = 306+273 runnable; richer-analysis 143 passed)",
+    "factor-checks impl PASS reverify 2 (27ceeeec→0ae868f2; report 2c0c1f4e; B1–B3 closed; 11 files/47 fixtures/1947 ops/1 jsOnly; workspace 935 passed)"
    ],
-   "failNeedsFix": [
-    "cheat-analysis impl 544d99eb QA FAIL ec9ca530 B1–B4 (strongbackerShapeHit NaN; state builder holdSec NaN; fmt*/writeRow 非数值兜底; af_compat/judge_cheat_factor/fa_projection 跨 owner 副本漂移) — 9 files/29 fixtures/583 ops recorded but NOT PASS"
-   ],
+   "failNeedsFix": [],
    "inProgress": [
-    "factor-checks implementation (working tree uncommitted untracked src/factor_checks/; 11 files/47 fixtures/1947 ops recorded) — NOT QA"
+    "wallet-profile-scoring implementation (working tree uncommitted: wallet/*.rs, tpa_io/tpa_service, cli wallet_profiles.rs, untracked wallet-profile-scoring.json 14 fixtures/409 expects) — NOT QA"
    ],
    "pending": [
-    "wallet-profile-scoring implementation (incl O-2 wallet builder/scorer)",
     "analysis-tools CLI implementation",
-    "point-type index specSha ba4dd47b… vs current spec daa2b6f4… 待同步"
+    "M3 Gate 3 审批"
    ]
   },
   "M4": {
-   "status": "in-progress-partial",
+   "status": "in-progress-impl-pass-awaiting-Gate-4",
    "userApproved": false,
    "done": [
-    "collector-core spec PASS (70e75bed; sha 3a16e2b3…)",
-    "collector-core impl PASS reverify 2 (51c1c5e4; report 5c6a3724; 167 fixtures/1998 ops/479 expectIds/1 jsOnly)",
-    "external-market spec PASS r4 (c8e653cd…; 5f06956f + a3342139)",
-    "external fixtures 8a6a7bf2 (HEAD 450 cases; working tree 453 uncommitted B1–B4 fix)",
-    "large replay manifest registered (external-market-large-replay-1500; 182 remote; synthetic deterministic 1500 lines; N14 boundary)"
+    "collector-core spec PASS (70e75bed; sha 3a16e2b3…); impl PASS reverify 2 (51c1c5e4; report 5c6a3724; 167 fixtures/1998 ops/479 expectIds/1 jsOnly)",
+    "external-market spec PASS r4 (c8e653cd…; 5f06956f + a3342139); impl PASS reverify 2 (fa2fad3e; report 60c5d221; B1–B4 closed; 8 files/453 cases = 7 richer-collector files 365 + wiring 88 + sample anchor; core decimal 1614 fuzz vectors + 13,753 oracle 0 mismatches)",
+    "large replay manifest registered (external-market-large-replay-1500; 182 remote; synthetic deterministic 1500 lines; N14 non-blocking)"
    ],
-   "failNeedsFix": [
-    "external-market impl 51c1c5e4 QA FAIL c4230a64 B1–B4: Decimal plus/minus zero-operand rounding; pow(-0,even)/NaN^0; external-trailing-exit D60 peak flips shouldSell; pool-discovery cache sharing/call count — fix in progress uncommitted"
-   ],
+   "failNeedsFix": [],
    "pending": [
-    "真实 ANKR WSS/HTTP/ethers 生产 adapter（spec 允许后续 slice；M5 接入前必须完成）",
-    "large replay 合成序列边界（N14）待 Gate 确认"
+    "真实 ANKR WSS/HTTP/ethers 生产 adapter 未实现（spec 允许后续 slice；M5/live 接入前必须完成）",
+    "$jsDecimal 未合入 core fixture codec（N2）",
+    "large replay 合成序列边界（N14）待 Gate 确认",
+    "M4 Gate 4 审批"
    ]
   },
   "M5": {
-   "status": "in-progress-partial",
+   "status": "in-progress-core-slice-PASS-traders-WIP",
    "userApproved": false,
    "done": [
-    "specs QA PASS: abstract-engine-mechanisms r5 (fd138dc2…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — report qa-m5-traders-live-spec-review.md a3342139; K1–K8/R1 closed; O-15 CLOSED"
+    "specs QA PASS: abstract-engine-mechanisms r5 (fd138dc2…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — a3342139 / qa-m5-traders-live-spec-review.md; K1–K8/R1 closed; O-15 CLOSED",
+    "engine core slice PASS reverify 2 (63d6098d→86701f3b; report eb2577d6; B1–B7 closed; 131 tests; workspace 970 passed/0 failed/3 ignored): traits/factor_adapter/gate_orchestrator/gate0/status/hard_exit/premise/sell_gate_wrapper/strategy_pack/observation/ledger/token_pool/lock/tx_seen/entities/config/material_id/latency/js_format"
    ],
    "inProgress": [
-    "abstract-engine implementation (working tree uncommitted untracked src/abstract etc.) — NOT QA"
+    "traders/live implementation (working tree uncommitted: src/traders/, src/abstract/live.rs, src/abstract/live/) — NOT QA"
    ],
    "pending": [
-    "traders/live implementation (9 traders + live execution/breakers/recovery/external seam)",
-    "engine.portfolio implementation",
-    "依赖 M4 external B1–B4 修复与真实 adapter"
+    "完整 M5：engine lifecycle/buy_path/sell_path/signals/fp_retry/scans/recover/manual/external/live/virtual/intervals/engine::{fourmeme,flap}/support 其它文件/M5-T9 fixtures",
+    "QA R1–R10 owner 协调/回收项（M2 重复实现、createPremiseEvaluator owner 出口、FA 常量导出、material_id 路径、T3 TPA 接线）",
+    "M5 Gate 5 审批"
    ]
   },
   "M6": {
-   "status": "in-progress-spec-done",
+   "status": "in-progress-W1-QA-FAIL",
    "userApproved": false,
    "done": [
     "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; report 8361b4b5; B9–B11/N6/N11 closed)",
     "ave-api-client rv1 QA covered (sha de8942c1…)",
-    "DIV-M6-001..006 registered (a66ffb89); route-matrix 204 (W 163/U 7/D 1/X 33)"
+    "DIV-M6-001..006 registered (a66ffb89); route-matrix 204 (W 163/U 7/D 1/X 33)",
+    "W1 core server implementation 64ebb057+d1be4c06; fixtures web/w1 8 files/237 cases (auth 23/body_errors 69/cors 11/health_api 11/injection 1/not_found 12/pages 32/static_headers 78); cargo test -p richer-web 237 cases PASS"
+   ],
+   "failNeedsFix": [
+    "W1 QA reverify 2 FAIL (report 1ee36a81): residual page sendFile Range/conditional requests; static empty If-Range / PNG unsat Range charset; gzip/deflate bad-header validation & error text; truncated error text; gzip trailing-zero padding; empty Content-Encoding. br non-blocking pending Lead ruling. Fix + reverify 3 in progress — NOT PASS"
    ],
    "pending": [
-    "W1–W8 implementation all pending",
-    "N28–N32 文档收尾"
+    "W2–W8 implementation",
+    "N28–N32 文档收尾",
+    "M6 Gate 6 审批"
    ]
   },
   "M7": {
@@ -4569,9 +4572,11 @@
   ],
   "M3": [
    "docs/rust-migration/gates/qa-m3-point-type-routing-verification.md",
+   "docs/rust-migration/gates/qa-m3-tpa-sell-gate-verification.md",
    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
    "docs/rust-migration/gates/qa-m3-buy-point-verification.md",
    "docs/rust-migration/gates/qa-m3-cheat-analysis-verification.md",
+   "docs/rust-migration/gates/qa-m3-factor-checks-verification.md",
    "docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md",
    "docs/rust-migration/gates/qa-m3-spec-review-tpa-sell-gate.md",
    "docs/rust-migration/gates/qa-m3-spec-review-buy-point-analysis.md",
@@ -4587,12 +4592,14 @@
    "docs/rust-migration/gates/qa-m4-spec-review-external-market.md"
   ],
   "M5": [
+   "docs/rust-migration/gates/qa-m5-engine-core-slice-verification.md",
    "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
    "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md",
    "docs/rust-migration/gates/qa-m5-spec-review-traders-live.md"
   ],
   "M6": [
-   "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md"
+   "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md",
+   "docs/rust-migration/gates/qa-m6-w1-verification.md"
   ]
  },
  "keyCommands": [
@@ -4609,19 +4616,17 @@
   "cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status"
  ],
  "blockers": [
-  "M3 cheat-analysis impl QA FAIL B1–B4 (ec9ca530 / commit 544d99eb) 待修：B1 strongbackerShapeHit NaN、B2 state builder holdSec NaN、B3 fmt*/writeRow 非数值隐藏兜底、B4 af_compat/judge_cheat_factor/fa_projection 副本且漂移",
-  "M4 external-market impl QA FAIL B1–B4 (c4230a64 / commit 51c1c5e4) 修复中（工作树未提交）：Decimal plus/minus 零操作数舍入、pow(-0,even)/NaN^0、trailing-exit D60 peak、pool-discovery cache",
-  "M3 factor-checks 实现进行中（未提交/未 QA）；wallet-profile-scoring/analysis-tools 实现待",
-  "M5 abstract 实现进行中（未提交/未 QA）；M5 traders 实现待",
-  "M2 T2–T7/T9/DB adapter/runner 接线待；M4 真实网络 adapter 待；M6 W1–W8 实现待",
-  "M1–M6 均未获用户 Gate 审批（仅 M0 approved）"
+  "M6 W1 QA reverify 2 FAIL (1ee36a81 / commit d1be4c06): residual page sendFile Range/conditional requests, static empty If-Range/PNG unsat charset, gzip/deflate bad-header/error text/truncated/trailing-zero padding/empty Content-Encoding; br non-blocking pending Lead ruling; fix+reverify 3 in progress — NOT PASS",
+  "M3 wallet-profile-scoring implementation in progress (working tree uncommitted, NOT QA); analysis-tools implementation pending",
+  "M5 full M5 remaining (T2–T9/lifecycle/buy_path/sell_path/signals/fp_retry/scans/recover/manual/external/live/virtual/intervals/engine::{fourmeme,flap}/support/M5-T9 fixtures); traders implementation in progress (uncommitted, NOT QA); QA R1–R10 owner coordination pending",
+  "M2 T2–T7/T9/DB adapter/runner wiring pending; M4 real network adapter + $jsDecimal core codec (N2) + large replay synthetic boundary (N14) pending; M6 W2–W8 pending",
+  "M1–M6 all lack user Gate approval (only M0 approved)"
  ],
  "nextSteps": [
-  "修 M3 cheat B1–B4 并提交复验（收口 af_compat→factor_checks、fa_projection 去重/直测 richer-fa；fmt*/writeRow 按 JS 抛错或登记 divergence）",
-  "修 M4 external B1–B4 并复验；确认 large replay 合成序列边界（N14）与实际 ANKR adapter 切片计划",
-  "完成 M3 factor-checks 提交+QA；实现 wallet-profile-scoring 与 M3 CLI tools",
-  "完成 M5 abstract 实现+QA，随后 traders/live 实现",
-  "补齐 M2 剩余 T2–T7/T9/DB adapter；随后 M6 W1–W8 实现",
-  "M1 等待用户 Gate 1 审批；各 Gate 前清理非阻塞文档项与 spec/index sha drift"
+  "M6: fix W1 reverify 2 residuals (page Range, gzip/deflate validation & padding, empty Content-Encoding, static charset), add fixtures, reverify 3; then W2–W8",
+  "M3: finish wallet-profile-scoring implementation (O-2) commit+QA; implement analysis-tools CLI; prepare Gate 3",
+  "M5: finish traders/live implementation + QA; implement engine lifecycle/buy/sell/manual/external/live slices; close QA R1–R10 owner items; M5-T9 fixtures",
+  "M4: real ANKR WSS/HTTP/ethers adapter slice before M5/live; integrate $jsDecimal into core codec; confirm N14 boundary",
+  "M2: finish T2–T7/T9/DB adapter/runner wiring; M1 awaiting user Gate 1; clean spec/index sha drift and N items before Gates"
  ]
 }
