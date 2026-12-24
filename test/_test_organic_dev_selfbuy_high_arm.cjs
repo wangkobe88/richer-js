@@ -35,7 +35,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 7.5；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.ORGANIC_DEV_SELFBUY_HIGH_MIN_PCT, 7.5);
   assert.strictEqual(typeof FP.armOrganicDevSelfbuyHigh, 'function');
@@ -159,7 +159,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("organic_dev_selfbuy_high: 'participation'"));
   assert.ok(fp.includes('ORGANIC_DEV_SELFBUY_HIGH_MIN_PCT, armOrganicDevSelfbuyHigh,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT328';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT329';"));
   assert.ok(rs.includes("'mm_post_peak_small_buy_dominant', 'organic_dev_selfbuy_high', 'organic_max_block_buy_wallets_low'],"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'organic_dev_selfbuy_high'/g) || []).length, 2, '注册表代码 organic + absorption 各 1 处');

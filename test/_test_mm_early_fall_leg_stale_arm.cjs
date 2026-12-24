@@ -49,7 +49,7 @@ const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...
 console.log('A. 版本 / 注册表 / policy');
 check('A1 版本 FP178 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     assert.strictEqual(T.active, true);
@@ -166,7 +166,7 @@ check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes(`id: '${ARM}'`));
     assert.ok(fp.includes(`MM_EARLY_FALL_LEG_STALE_MIN_SEC, armMmEarlyFallLegStale,`));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT328';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT329';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${FAMOUS}', '${ARM}'],`));
     const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
     assert.strictEqual((codeOnly.match(new RegExp(`'${ARM}'`, 'g')) || []).length, 1, '注册表代码仅 policy 1 处');

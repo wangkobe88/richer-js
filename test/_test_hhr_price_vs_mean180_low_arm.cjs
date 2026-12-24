@@ -34,7 +34,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 1.56；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, 1.56);
   assert.strictEqual(typeof FP.armHhrPriceVsMean180Low, 'function');
@@ -150,7 +150,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hhr_price_vs_mean180_low: 'entry'"));
   assert.ok(fp.includes('HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, armHhrPriceVsMean180Low,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT328';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT329';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['hhr_price_vs_mean180_low', 'high_hold_peak_dry'"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hhr_price_vs_mean180_low'/g) || []).length, 1, '注册表代码仅 HHR policy 1 处');

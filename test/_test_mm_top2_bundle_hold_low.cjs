@@ -37,7 +37,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 32.3 / 1.0；注册：显式激活臂集末位、门码 [本臂]、类别=参与结构、导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_MAX_PCT, 32.3);
   assert.strictEqual(FP.MM_TOP2_BUNDLE_HOLD_LOW_FAMOUS_MAX_BNB, 1.0);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -73,7 +73,7 @@ check('B1 激活面=仅后段做市（late_pit_shakeout_reclaim + market_maker_l
   assert.strictEqual(pol('late_pit_shakeout_reclaim').factorCheckArmActivate.slice(-1)[0], ARM, 'late_pit_shakeout_reclaim 清单末位');
   assert.strictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(-4)[0], ARM, 'market_maker_late_pit 清单倒数第二');
   assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate,
-    ['mm_late_shape_broken', 'mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', ARM, 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
+    ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', ARM, 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   for (const t of PTR.POINT_TYPES) {
     if (MM_LATE.includes(t.id)) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -140,7 +140,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_top2_bundle_hold_low'/g) || []).length, 2, '注册表带引号臂码恰 2 处（后段做市 + 洗盘收复候选）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));
-  assert.ok(/const POINT_TYPE_VERSION = 'PT328';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT329';/.test(rsrc));
   const late = PTR.POINT_TYPES.find((t) => t.id === 'market_maker_late_pit').condition;
   for (const frag of ['actTotalBnb >= 2.5', 'actTradesPerSec >= 2.5', 'chg30Pct >= 10', 'athVsLaunchPct <= 300']) {
     assert.ok(late.includes(frag), `T421 四线保留：${frag}`);

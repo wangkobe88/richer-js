@@ -30,13 +30,13 @@ check('epr_rebound_chase_5s_high: chg5Pct>=20', () => {
   const r = via(pol('early_pullback_hold_refined').factorCheckArmActivate, { chg5Pct: 20 });
   assert.strictEqual(r.reason, 'epr_rebound_chase_5s_high');
 });
-check('mm_late_shape_broken: mmShapeBrokenStrictSec>=5', () => {
+check('mm_late_shape_broken: mmShapeBrokenStrictSec>=5（dormant：B 确认严格形态口径/回测锁存与 live 不同，不激活）', () => {
   assert.strictEqual(FP.armMmLateShapeBroken({ mmShapeBrokenStrictSec: 5 }).hit, true);
   assert.strictEqual(FP.armMmLateShapeBroken({ mmShapeBrokenStrictSec: 4.99 }).hit, false);
   assert.strictEqual(FP.armMmLateShapeBroken({}).hit, false);
-  assert.ok(pol('market_maker_late_pit').factorCheckArmActivate.includes('mm_late_shape_broken'));
+  assert.ok(!pol('market_maker_late_pit').factorCheckArmActivate.includes('mm_late_shape_broken'));
   const r = via(pol('market_maker_late_pit').factorCheckArmActivate, { mmShapeBrokenStrictSec: 5 });
-  assert.strictEqual(r.reason, 'mm_late_shape_broken');
+  assert.notStrictEqual(r.reason, 'mm_late_shape_broken');
 });
 check('mm_late_no_pit_drop: maxBlockDropPct<=5', () => {
   assert.strictEqual(FP.armMmLateNoPitDrop({ maxBlockDropPct: 5 }).hit, true);
@@ -74,7 +74,7 @@ check('门层行/激活顺序确定性', () => {
 
 check('版本/门数/注册顺序/仅目标类型激活', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
   const gk = Object.keys(FP.GATE_ARM_CODES);
@@ -84,12 +84,12 @@ check('版本/门数/注册顺序/仅目标类型激活', () => {
   const owners = (arm) => R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(arm)).map((t) => t.id);
   assert.deepStrictEqual(owners('confirm_age_stale'), ['mm_early_confirm']);
   assert.deepStrictEqual(owners('epr_rebound_chase_5s_high'), ['early_pullback_hold_refined']);
-  assert.deepStrictEqual(owners('mm_late_shape_broken'), ['market_maker_late_pit']);
+  assert.deepStrictEqual(owners('mm_late_shape_broken'), []);
   assert.deepStrictEqual(owners('mm_late_no_pit_drop'), ['market_maker_late_pit']);
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate[0], 'confirm_age_stale');
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 35);
   assert.deepStrictEqual(pol('early_pullback_hold_refined').factorCheckArmActivate.slice(0, 2), ['epr_rebound_chase_5s_high','epr_gmgn_crowd_high']);
-  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(0, 2), ['mm_late_shape_broken','mm_late_no_pit_drop']);
+  assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate.slice(0, 2), ['mm_late_no_pit_drop','mm_exact_roundtrip']);
 });
 check('四新臂 fail-open：null/NaN/Infinity/string/缺键', () => {
   for (const bad of [null, undefined, {}, { tokenAgeSec: NaN }, { tokenAgeSec: Infinity }, { tokenAgeSec: '9' }]) assert.strictEqual(FP.armConfirmAgeStale(bad).hit, false);
