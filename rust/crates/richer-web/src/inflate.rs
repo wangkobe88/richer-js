@@ -163,6 +163,7 @@ struct Inflater<'a> {
     hist_len: usize,
     crc: u32,
     member_total: u64,
+    eof: bool,
 }
 
 impl<'a> Inflater<'a> {
@@ -179,6 +180,7 @@ impl<'a> Inflater<'a> {
             hist_len: 0,
             crc: 0xFFFF_FFFF,
             member_total: 0,
+            eof: false,
         }
     }
 
@@ -191,6 +193,7 @@ impl<'a> Inflater<'a> {
 
     fn raw_byte(&mut self) -> Result<Option<u8>, InflateError> {
         if self.pos >= self.data.len() {
+            self.eof = true;
             return Ok(None);
         }
         let b = self.data[self.pos];
@@ -277,6 +280,9 @@ impl<'a> Inflater<'a> {
         };
         let (sym, len) = entry;
         if len == 0 || len as u32 > avail {
+            if self.eof && self.bit_count < need {
+                return Err(data_err("unexpected end of file"));
+            }
             return Err(data_err("invalid code lengths set"));
         }
         self.bit_buf >>= len;
@@ -450,32 +456,35 @@ impl<'a> Inflater<'a> {
     }
 
     fn parse_gzip_header(&mut self) -> Result<(), InflateError> {
+        let header_start = self.pos;
         let remaining = self.data.len().saturating_sub(self.pos);
-        if remaining == 0 {
+        if remaining < 2 {
             return Err(data_err("unexpected end of file"));
         }
-        if remaining >= 2 {
-            let b0 = match self.data.get(self.pos) {
-                Some(b) => *b,
-                None => 0,
-            };
-            let b1 = match self.data.get(self.pos + 1) {
-                Some(b) => *b,
-                None => 0,
-            };
-            if b0 != 0x1f || b1 != 0x8b {
-                return Err(data_err("incorrect header check"));
-            }
+        let b0 = match self.data.get(self.pos) {
+            Some(b) => *b,
+            None => 0,
+        };
+        let b1 = match self.data.get(self.pos + 1) {
+            Some(b) => *b,
+            None => 0,
+        };
+        if b0 != 0x1f || b1 != 0x8b {
+            return Err(data_err("incorrect header check"));
         }
         if remaining < 10 {
             return Err(data_err("unexpected end of file"));
         }
         let head: Vec<u8> = self.data[self.pos..self.pos + 10].to_vec();
         self.pos += 10;
-        if head[0] != 0x1f || head[1] != 0x8b || head[2] != 8 {
-            return Err(data_err("incorrect header check"));
+        // zlib inflate.c HEAD order: CM first, then reserved FLG bits.
+        if head[2] != 8 {
+            return Err(data_err("unknown compression method"));
         }
         let flg = head[3];
+        if flg & 0xE0 != 0 {
+            return Err(data_err("unknown header flags set"));
+        }
         if flg & 0x04 != 0 {
             let xlen = self.read_u16_le_raw()? as usize;
             for _ in 0..xlen {
@@ -490,9 +499,20 @@ impl<'a> Inflater<'a> {
         if flg & 0x10 != 0 {
             self.skip_cstr()?;
         }
+        let header_end = self.pos;
         if flg & 0x02 != 0 {
-            if self.take_aligned_byte()?.is_none() || self.take_aligned_byte()?.is_none() {
-                return Err(data_err("unexpected end of file"));
+            let lo = match self.take_aligned_byte()? {
+                Some(b) => b,
+                None => return Err(data_err("unexpected end of file")),
+            };
+            let hi = match self.take_aligned_byte()? {
+                Some(b) => b,
+                None => return Err(data_err("unexpected end of file")),
+            };
+            let expected = u16::from_le_bytes([lo, hi]);
+            let actual = (crc32(&self.data[header_start..header_end]) & 0xFFFF) as u16;
+            if actual != expected {
+                return Err(data_err("header crc mismatch"));
             }
         }
         Ok(())
@@ -514,6 +534,14 @@ fn read_trailer_byte(inf: &mut Inflater<'_>) -> Result<u8, InflateError> {
         Some(b) => Ok(b),
         None => Err(data_err("unexpected end of file")),
     }
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc = CRC_TABLE[((crc ^ b as u32) & 0xFF) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xFFFF_FFFF
 }
 
 /// Decompress a gzip stream (multi-member, CRC32 + ISIZE validated).
@@ -541,8 +569,15 @@ pub fn gunzip(data: &[u8], max_out: Option<usize>) -> Result<Vec<u8>, InflateErr
         if isize_actual != isize_expected {
             return Err(data_err("incorrect length check"));
         }
-        if inf.bit_count == 0 && inf.pos >= inf.data.len() {
-            break;
+        if inf.bit_count == 0 {
+            if inf.pos >= inf.data.len() {
+                break;
+            }
+            if inf.data[inf.pos] == 0 {
+                // Node zlib accepts trailing zero padding and stops there
+                // (even if non-zero/gzip bytes follow the padding).
+                break;
+            }
         }
     }
     Ok(inf.out)
@@ -556,11 +591,17 @@ pub fn inflate_zlib(data: &[u8], max_out: Option<usize>) -> Result<Vec<u8>, Infl
     let cmf = data[0];
     let flg = data[1];
     let header = ((cmf as u16) << 8) | flg as u16;
-    if (cmf & 0x0f) != 8 || (cmf >> 4) > 7 || header % 31 != 0 {
+    if header % 31 != 0 {
         return Err(data_err("incorrect header check"));
     }
+    if (cmf & 0x0f) != 8 {
+        return Err(data_err("unknown compression method"));
+    }
+    if (cmf >> 4) > 7 {
+        return Err(data_err("invalid window size"));
+    }
     if flg & 0x20 != 0 {
-        return Err(data_err("need dictionary"));
+        return Err(data_err("Missing dictionary"));
     }
     let mut inf = Inflater::new(data, max_out);
     inf.pos = 2;

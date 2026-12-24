@@ -478,4 +478,51 @@ fn server_qa_regressions_b1_b4() {
         b"{\"a\":1e400}",
     );
     assert_eq!(r4c.status, 404);
+
+    // R2-B1a: page res.sendFile Range 206 / unsat 500
+    let p206 = send_http(addr, "GET", "/experiments", &[("range", "bytes=0-9")], b"");
+    assert_eq!(p206.status, 206);
+    assert_eq!(p206.header("Content-Range"), Some("bytes 0-9/19131"));
+    assert_eq!(p206.header("Content-Length"), Some("10"));
+    assert_eq!(p206.body, b"<!DOCTYPE ");
+    let p500 = send_http(addr, "GET", "/experiments", &[("range", "bytes=999999-")], b"");
+    assert_eq!(p500.status, 500);
+    assert_eq!(p500.header("Content-Range"), Some("bytes */19131"));
+    assert_eq!(
+        String::from_utf8_lossy(&p500.body),
+        "{\"success\":false,\"error\":\"Range Not Satisfiable\"}"
+    );
+
+    // R2-B1b: static empty If-Range -> Range honored
+    let ir = send_http(
+        addr,
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-1"), ("if-range", "")],
+        b"",
+    );
+    assert_eq!(ir.status, 206);
+    assert_eq!(ir.header("Content-Range"), Some("bytes 0-1/15502"));
+
+    // R2-B1c: PNG unsatisfiable Range preserves send charset suffix
+    let png = send_http(
+        addr,
+        "GET",
+        "/static/bsc-logo.png",
+        &[("range", "bytes=999999999-")],
+        b"",
+    );
+    assert_eq!(png.status, 500);
+    assert_eq!(png.header("Content-Type"), Some("image/png; charset=utf-8"));
+    assert_eq!(png.header("Content-Range"), Some("bytes */104712"));
+
+    // R2-B4c: empty Content-Encoding treated as identity
+    let empty_ce = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json"), ("content-encoding", "")],
+        b"{\"a\":1}",
+    );
+    assert_eq!(empty_ce.status, 404);
 }

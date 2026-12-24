@@ -17,8 +17,12 @@ use crate::fs::{WebFs, WebRoots};
 use crate::http::{Request, Response};
 use crate::logger::Log;
 use crate::pages;
+use crate::send_range::{
+    etag_for, if_match_failure, if_unmodified_since_failure, is_bytes_range, is_fresh,
+    is_range_fresh, parse_ranges, RangeParse,
+};
 use crate::static_files::{self, StaticOutcome};
-use crate::time_fmt::{iso_now, TimeError, WebClock};
+use crate::time_fmt::{http_date_from_ms, iso_now, TimeError, WebClock};
 use crate::w1::{self, CoreRoute};
 
 /// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
@@ -187,28 +191,30 @@ impl WebApp {
             };
         }
         if let Some(page) = pages::match_page(req) {
-            return match self.serve_page(page) {
-                Ok(resp) => resp,
-                Err(message) => self.error_response(&message),
+            return match self.serve_page(req, page) {
+                StaticOutcome::Handled(resp) => resp,
+                StaticOutcome::Error(message) => self.error_response(&message),
+                StaticOutcome::HttpError { message, headers } => {
+                    self.error_response_with_headers(&message, &headers)
+                }
+                StaticOutcome::NotHandled => not_found_response(),
             };
         }
         not_found_response()
     }
 
-    fn serve_page(&self, page: &pages::PageRoute) -> Result<Response, String> {
+    fn serve_page(&self, req: &Request, page: &pages::PageRoute) -> StaticOutcome {
         let path = self.state.roots.template_root.join(page.template);
         match self.state.fs.read(&path) {
             Ok(bytes) => {
-                let mut resp = Response::text(200, "text/html; charset=utf-8", bytes);
-                resp.set_header("Cache-Control", "public, max-age=0");
-                resp.set_header("Accept-Ranges", "bytes");
-                Ok(resp)
+                let mtime_ms = self.state.fs.modified_ms(&path);
+                page_file_response(req, bytes, mtime_ms)
             }
-            Err(crate::fs::FsError::NotFound) => Err(format!(
+            Err(crate::fs::FsError::NotFound) => StaticOutcome::Error(format!(
                 "ENOENT: no such file or directory, stat '{}'",
                 path.display()
             )),
-            Err(crate::fs::FsError::Io(message)) => Err(message),
+            Err(crate::fs::FsError::Io(message)) => StaticOutcome::Error(message),
         }
     }
 
@@ -228,8 +234,13 @@ impl WebApp {
         for (name, value) in headers {
             resp.set_header(name, value);
         }
-        if resp.header("Content-Type").is_none() {
-            resp.set_header("Content-Type", "application/json; charset=utf-8");
+        match resp.header("Content-Type").map(str::to_string) {
+            None => resp.set_header("Content-Type", "application/json; charset=utf-8"),
+            Some(ct) => {
+                if !ct.to_ascii_lowercase().contains("charset=") {
+                    resp.set_header("Content-Type", &format!("{ct}; charset=utf-8"));
+                }
+            }
         }
         resp
     }
@@ -253,5 +264,112 @@ impl WebApp {
         }
         cors::apply_actual(req, &self.allowed_origins, &mut resp);
         resp
+    }
+}
+
+/// `res.sendFile` page response (`send@1.2.1`): conditional GET / If-Match /
+/// If-Unmodified-Since / ETag / Last-Modified / Range / HEAD / Range errors.
+fn page_file_response(
+    req: &Request,
+    data: Vec<u8>,
+    mtime_ms: Option<f64>,
+) -> StaticOutcome {
+    let length = data.len();
+    let etag = mtime_ms.map(|m| etag_for(length, m));
+    let mut headers: Vec<(String, String)> = Vec::new();
+    headers.push((
+        "Content-Type".to_string(),
+        "text/html; charset=utf-8".to_string(),
+    ));
+    headers.push((
+        "Cache-Control".to_string(),
+        "public, max-age=0".to_string(),
+    ));
+    headers.push(("Accept-Ranges".to_string(), "bytes".to_string()));
+    if let Some(e) = &etag {
+        headers.push(("ETag".to_string(), e.clone()));
+    }
+    if let Some(m) = mtime_ms {
+        if let Ok(last_modified) = http_date_from_ms(m) {
+            headers.push(("Last-Modified".to_string(), last_modified));
+        }
+    }
+    // send removes millisecond precision through Last-Modified's HTTP date.
+    let last_modified_ms = mtime_ms.map(|m| (m / 1000.0).trunc() * 1000.0);
+
+    if let Some(if_match) = req
+        .header("if-match")
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        if if_match_failure(if_match, etag.as_deref()) {
+            return StaticOutcome::HttpError {
+                message: "Precondition Failed".to_string(),
+                headers,
+            };
+        }
+    }
+    if let Some(if_unmodified) = req.header("if-unmodified-since") {
+        if if_unmodified_since_failure(if_unmodified, last_modified_ms) {
+            return StaticOutcome::HttpError {
+                message: "Precondition Failed".to_string(),
+                headers,
+            };
+        }
+    }
+    if is_fresh(req, etag.as_deref(), last_modified_ms) {
+        let mut resp = Response::new(304, Vec::new());
+        for (name, value) in &headers {
+            if name.eq_ignore_ascii_case("Content-Type") {
+                continue;
+            }
+            resp.set_header(name, value);
+        }
+        return StaticOutcome::Handled(resp);
+    }
+    let action = match req.header("range") {
+        Some(header) if is_bytes_range(header) => {
+            if is_range_fresh(req, etag.as_deref(), last_modified_ms) {
+                parse_ranges(header, length)
+            } else {
+                RangeParse::Full
+            }
+        }
+        _ => RangeParse::Full,
+    };
+    match action {
+        RangeParse::Full => {
+            let mut resp = Response::new(200, data);
+            for (name, value) in headers {
+                resp.set_header(&name, &value);
+            }
+            StaticOutcome::Handled(resp)
+        }
+        RangeParse::Partial(start, end) => {
+            let slice = match data.get(start..=end) {
+                Some(s) => s.to_vec(),
+                None => Vec::new(),
+            };
+            let mut resp = Response::new(206, slice);
+            for (name, value) in &headers {
+                resp.set_header(name, value);
+            }
+            resp.set_header(
+                "Content-Range",
+                &format!("bytes {start}-{end}/{length}"),
+            );
+            StaticOutcome::Handled(resp)
+        }
+        RangeParse::Unsatisfiable => {
+            let mut err_headers = headers;
+            err_headers.push((
+                "Content-Range".to_string(),
+                format!("bytes */{length}"),
+            ));
+            StaticOutcome::HttpError {
+                message: "Range Not Satisfiable".to_string(),
+                headers: err_headers,
+            }
+        }
     }
 }

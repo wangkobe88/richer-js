@@ -122,6 +122,8 @@ pub struct CaseSpec {
     pub js_baseline: Option<Value>,
     #[serde(default)]
     pub divergence: Option<String>,
+    #[serde(default)]
+    pub template: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

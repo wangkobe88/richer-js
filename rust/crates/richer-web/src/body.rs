@@ -169,7 +169,14 @@ pub fn parse_request_body(req: &mut Request, limit_bytes: usize) -> Result<(), B
     let charset = validate_charset(&kind, content_type.as_deref())?;
 
     let content_encoding = match req.header("content-encoding") {
-        Some(raw) => raw.to_ascii_lowercase(),
+        Some(raw) => {
+            let trimmed = raw.trim().to_ascii_lowercase();
+            if trimmed.is_empty() {
+                "identity".to_string()
+            } else {
+                trimmed
+            }
+        }
         None => "identity".to_string(),
     };
     let mut decoded_owned: Option<Vec<u8>> = None;

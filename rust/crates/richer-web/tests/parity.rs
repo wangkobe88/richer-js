@@ -63,20 +63,24 @@ fn w1_fixture_schema_and_injection_checks() {
 fn w1_pages_fixture_has_27_active_and_5_x() {
     let path = support::fixtures_dir().join("pages.json");
     let spec = support::load_spec(&path);
-    assert_eq!(spec.cases.len(), 32);
-    let active = spec
+    let template_cases: Vec<_> = spec
         .cases
+        .iter()
+        .filter(|c| c.template.is_some())
+        .collect();
+    assert_eq!(template_cases.len(), 32);
+    let active = template_cases
         .iter()
         .filter(|c| c.expect.status == 200)
         .count();
-    let x = spec
-        .cases
+    let x = template_cases
         .iter()
         .filter(|c| c.expect.status == 404)
         .count();
     assert_eq!(active, 27);
     assert_eq!(x, 5);
-    for c in &spec.cases {
+    assert_eq!(spec.cases.len(), 57, "32 template pages + 25 sendFile/Range/conditional cases");
+    for c in &template_cases {
         if c.expect.status == 404 {
             assert_eq!(c.divergence.as_deref(), Some("DIV-M6-002"), "{}", c.id);
             assert!(c.js_baseline.is_some(), "{} missing js_baseline", c.id);

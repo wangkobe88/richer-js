@@ -11,6 +11,7 @@ use std::path::Path;
 
 use crate::fs::{FsError, FsKind, WebFs, WebRoots};
 use crate::http::{percent_decode, Request, Response};
+use crate::send_range::{is_bytes_range, is_fresh, is_range_fresh, parse_ranges, RangeParse};
 
 #[derive(Debug)]
 pub enum StaticOutcome {
@@ -180,25 +181,21 @@ fn base_headers(full_path: &Path) -> Vec<(String, String)> {
 }
 
 fn file_response(req: &Request, full_path: &Path, data: Vec<u8>) -> StaticOutcome {
-    // If-None-Match: * with etag disabled still yields 304 (send/fresh behavior).
-    if let Some(inm) = req.header("if-none-match") {
-        if inm.trim() == "*" {
-            let mut resp = Response::new(304, Vec::new());
-            apply_cache_headers(&mut resp, full_path);
-            resp.set_header("Accept-Ranges", "bytes");
-            return StaticOutcome::Handled(resp);
-        }
-    }
     let length = data.len();
     let headers = base_headers(full_path);
+    // send conditional GET (etag + lastModified disabled on prepareStatic).
+    if is_fresh(req, None, None) {
+        let mut resp = Response::new(304, Vec::new());
+        apply_cache_headers(&mut resp, full_path);
+        resp.set_header("Accept-Ranges", "bytes");
+        return StaticOutcome::Handled(resp);
+    }
     let range_action = match req.header("range") {
         Some(header) if is_bytes_range(header) => {
-            // send isRangeFresh: with ETag/Last-Modified disabled any If-Range
-            // is stale, so the Range request is ignored (full 200).
-            if req.header("if-range").is_some() {
-                RangeParse::Full
-            } else {
+            if is_range_fresh(req, None, None) {
                 parse_ranges(header, length)
+            } else {
+                RangeParse::Full
             }
         }
         _ => RangeParse::Full,
@@ -234,152 +231,6 @@ fn file_response(req: &Request, full_path: &Path, data: Vec<u8>) -> StaticOutcom
                 headers: err_headers,
             }
         }
-    }
-}
-
-enum RangeParse {
-    Full,
-    Partial(usize, usize),
-    Unsatisfiable,
-}
-
-fn is_bytes_range(header: &str) -> bool {
-    // send BYTES_RANGE_REGEXP = /^ *bytes=/
-    let trimmed = header.trim_start_matches(' ');
-    trimmed.starts_with("bytes=")
-}
-
-fn parse_js_int(raw: &str) -> Option<f64> {
-    let mut s = raw.trim_start();
-    let mut negative = false;
-    if let Some(rest) = s.strip_prefix('+') {
-        s = rest;
-    } else if let Some(rest) = s.strip_prefix('-') {
-        negative = true;
-        s = rest;
-    }
-    let mut digits = String::new();
-    for ch in s.chars() {
-        if ch.is_ascii_digit() {
-            digits.push(ch);
-        } else {
-            break;
-        }
-    }
-    if digits.is_empty() {
-        return None;
-    }
-    let mut value = match digits.parse::<f64>() {
-        Ok(v) => v,
-        Err(_) => f64::INFINITY,
-    };
-    if negative {
-        value = -value;
-    }
-    Some(value)
-}
-
-#[derive(Clone)]
-struct ParsedRange {
-    start: usize,
-    end: usize,
-    index: usize,
-}
-
-fn parse_ranges(header: &str, size: usize) -> RangeParse {
-    let eq = match header.find('=') {
-        Some(idx) => idx,
-        None => return RangeParse::Full,
-    };
-    let spec = match header.get(eq + 1..) {
-        Some(s) => s,
-        None => return RangeParse::Full,
-    };
-    let size_f = size as f64;
-    let max_end = size_f - 1.0;
-    let mut ranges: Vec<ParsedRange> = Vec::new();
-    for (index, part) in spec.split(',').enumerate() {
-        let mut split = part.split('-');
-        let first = match split.next() {
-            Some(v) => v,
-            None => "",
-        };
-        let second = split.next();
-        let mut start = parse_js_int(first);
-        let mut end = match second {
-            Some(v) => parse_js_int(v),
-            None => None,
-        };
-        if start.is_none() {
-            // -nnn suffix (or invalid): start = size - end
-            match end {
-                Some(e) => {
-                    start = Some(size_f - e);
-                    end = Some(max_end);
-                }
-                None => {
-                    // NaN start / NaN end -> skipped below
-                }
-            }
-        } else if end.is_none() {
-            end = Some(max_end);
-        }
-        let start_v = match start {
-            Some(v) if v.is_finite() => v,
-            _ => continue,
-        };
-        let mut end_v = match end {
-            Some(v) if v.is_finite() => v,
-            _ => continue,
-        };
-        if end_v > max_end {
-            end_v = max_end;
-        }
-        if start_v.is_nan() || end_v.is_nan() || start_v > end_v || start_v < 0.0 || end_v < 0.0 {
-            continue;
-        }
-        if start_v > usize::MAX as f64 || end_v > usize::MAX as f64 {
-            continue;
-        }
-        ranges.push(ParsedRange {
-            start: start_v as usize,
-            end: end_v as usize,
-            index,
-        });
-    }
-    if ranges.is_empty() {
-        return RangeParse::Unsatisfiable;
-    }
-    // range-parser combine: true
-    ranges.sort_by_key(|r| r.start);
-    let mut combined: Vec<ParsedRange> = Vec::new();
-    for range in ranges {
-        let merge = match combined.last() {
-            Some(current) => range.start <= current.end.saturating_add(1),
-            None => false,
-        };
-        if merge {
-            if let Some(current) = combined.last_mut() {
-                if range.end > current.end {
-                    current.end = range.end;
-                }
-                if range.index < current.index {
-                    current.index = range.index;
-                }
-            }
-        } else {
-            combined.push(range);
-        }
-    }
-    combined.sort_by_key(|r| r.index);
-    if combined.len() == 1 {
-        match combined.first() {
-            Some(r) => RangeParse::Partial(r.start, r.end),
-            None => RangeParse::Full,
-        }
-    } else {
-        // multiple ranges are treated as a regular full response (send)
-        RangeParse::Full
     }
 }
 

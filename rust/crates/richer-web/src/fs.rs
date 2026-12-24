@@ -20,6 +20,11 @@ pub enum FsKind {
 pub trait WebFs: Send + Sync {
     fn read(&self, path: &Path) -> Result<Vec<u8>, FsError>;
     fn kind(&self, path: &Path) -> FsKind;
+    /// File modification time in Unix milliseconds (used for res.sendFile
+    /// ETag / Last-Modified / conditional requests). `None` when unavailable.
+    fn modified_ms(&self, _path: &Path) -> Option<f64> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -47,6 +52,31 @@ impl WebFs for RealFs {
             Err(err) => FsKind::Error(err.to_string()),
         }
     }
+
+    fn modified_ms(&self, path: &Path) -> Option<f64> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            match std::fs::metadata(path) {
+                Ok(meta) => {
+                    let raw_ms = meta.mtime() as f64 * 1000.0 + meta.mtime_nsec() as f64 / 1_000_000.0;
+                    // Node Stats.mtime.getTime() rounds to the nearest millisecond.
+                    let rounded = if raw_ms >= 0.0 {
+                        (raw_ms + 0.5).floor()
+                    } else {
+                        -((-raw_ms + 0.5).floor())
+                    };
+                    Some(rounded)
+                }
+                Err(_) => None,
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = path;
+            None
+        }
+    }
 }
 
 /// In-memory filesystem for zero-DB / temp-root tests.
@@ -54,6 +84,7 @@ impl WebFs for RealFs {
 pub struct MemoryFs {
     files: BTreeMap<PathBuf, Vec<u8>>,
     dirs: BTreeSet<PathBuf>,
+    mtimes: BTreeMap<PathBuf, f64>,
 }
 
 impl MemoryFs {
@@ -78,6 +109,15 @@ impl MemoryFs {
     pub fn insert_file(&mut self, path: impl Into<PathBuf>, data: impl Into<Vec<u8>>) {
         self.files.insert(path.into(), data.into());
     }
+
+    pub fn with_mtime(mut self, path: impl Into<PathBuf>, mtime_ms: f64) -> Self {
+        self.mtimes.insert(path.into(), mtime_ms);
+        self
+    }
+
+    pub fn insert_mtime(&mut self, path: impl Into<PathBuf>, mtime_ms: f64) {
+        self.mtimes.insert(path.into(), mtime_ms);
+    }
 }
 
 impl WebFs for MemoryFs {
@@ -101,6 +141,10 @@ impl WebFs for MemoryFs {
         } else {
             FsKind::NotFound
         }
+    }
+
+    fn modified_ms(&self, path: &Path) -> Option<f64> {
+        self.mtimes.get(path).copied()
     }
 }
 

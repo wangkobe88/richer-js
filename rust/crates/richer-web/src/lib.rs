@@ -19,6 +19,7 @@ pub mod http;
 pub mod inflate;
 pub mod logger;
 pub mod pages;
+pub mod send_range;
 pub mod server;
 pub mod static_files;
 pub mod time_fmt;

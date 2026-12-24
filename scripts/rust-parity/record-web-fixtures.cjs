@@ -5,6 +5,7 @@
  *
  * Usage:
  *   node scripts/rust-parity/record-web-fixtures.cjs
+ *   node scripts/rust-parity/record-web-fixtures.cjs --check   # re-record in memory and verify bytes
  *
  * Records `rust/fixtures/web/w1/*.json` (schema `web-case/v1`) from the real JS
  * baseline (`src/web-server.js` at commit 093732b3) served on ephemeral
@@ -29,6 +30,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const BASELINE = '093732b3';
 const OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w1');
 const FIXED_CLOCK = 1798156800000;
+const CHECK_MODE = process.argv.includes('--check');
+let PENDING_DOCS = [];
 const FAKE_DB_BOOT = {
   SUPABASE_URL: 'http://127.0.0.1:9',
   SUPABASE_ANON_KEY: 'anon-key',
@@ -367,7 +370,7 @@ function buildNotRecordedCase(def) {
 
 function writeFixture(file, id, description, cases) {
   const doc = { schema: 'web-case/v1', id, slice: 'w1', description, cases };
-  fs.writeFileSync(path.join(OUT_DIR, file), JSON.stringify(doc, null, 2) + '\n');
+  PENDING_DOCS.push({ file, content: JSON.stringify(doc, null, 2) + '\n' });
   return cases.length;
 }
 
@@ -377,6 +380,7 @@ function writeFixture(file, id, description, cases) {
 function record() {
   assertBaselineClean();
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  PENDING_DOCS = [];
 
   const staticFiles = listBaselineFiles('src/web/static').map((p) => p.replace('src/web/static/', ''));
   const templateFiles = listBaselineFiles('src/web/templates').map((p) => p.replace('src/web/templates/', ''));
@@ -512,6 +516,85 @@ function record() {
     id: 'w1-body-too-large-50mb', fixture: 'body_errors', method: 'POST', path: '/api/nope',
     headers: jsonHeaders, bodyRepeat: { byte: 'a', length: 50 * 1024 * 1024 + 1 },
   });
+
+  // R2-B4a/b/c: gzip/deflate bad headers, truncations, trailing zeros, empty CE
+  const jsonOneR2 = Buffer.from('{"a":1}');
+  function crc32(buf) {
+    let c = 0xffffffff;
+    for (const b of buf) {
+      c ^= b;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  const gzOne = zlib.gzipSync(jsonOneR2);
+  const dfOne = zlib.deflateSync(jsonOneR2);
+  function gzWithHeader(cm, flg, payloadBuf) {
+    const base = zlib.gzipSync(payloadBuf || jsonOneR2);
+    const head = Buffer.from(base.slice(0, 10));
+    head[2] = cm;
+    head[3] = flg;
+    return Buffer.concat([head, base.slice(10)]);
+  }
+  for (const [id, cm] of [['w1-body-json-gzip-cm9', 9], ['w1-body-json-gzip-cm0', 0]]) {
+    addDef(defsDefault, { id, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: gzWithHeader(cm, 0).toString('base64') });
+  }
+  for (const [id, flg] of [['w1-body-json-gzip-flg-reserved-20', 0x20], ['w1-body-json-gzip-flg-reserved-80', 0x80], ['w1-body-json-gzip-flg-reserved-ff', 0xff]]) {
+    addDef(defsDefault, { id, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: gzWithHeader(8, flg).toString('base64') });
+  }
+  function gzFhcrc(good) {
+    const base = zlib.gzipSync(jsonOneR2);
+    const head = Buffer.from(base.slice(0, 10));
+    head[3] = 0x02;
+    const crc = crc32(head) & 0xffff;
+    const crcBytes = Buffer.from([crc & 0xff, (crc >> 8) & 0xff]);
+    if (!good) crcBytes[0] ^= 1;
+    return Buffer.concat([head, crcBytes, base.slice(10)]);
+  }
+  const fhcrcGood = gzFhcrc(true);
+  addDef(defsDefault, { id: 'w1-body-json-gzip-fhcrc-valid', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: fhcrcGood.toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-gzip-fhcrc-bad', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: gzFhcrc(false).toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-gzip-fhcrc-truncated', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: fhcrcGood.slice(0, 11).toString('base64') });
+  function zlibHead(cinfo, cm, fdict) {
+    const cmf = ((cinfo & 0xf) << 4) | (cm & 0xf);
+    for (let flg = 0; flg < 256; flg++) {
+      if (((cmf << 8) | flg) % 31 === 0 && (!!(flg & 0x20) === !!fdict)) return Buffer.from([cmf, flg]);
+    }
+    return Buffer.from([cmf, 0]);
+  }
+  function dfWithHeader(cinfo, cm, fdict) {
+    return Buffer.concat([zlibHead(cinfo, cm, fdict), dfOne.slice(2)]);
+  }
+  const deflateHeaderCases = [
+    ['w1-body-json-deflate-cm9', 7, 9, false],
+    ['w1-body-json-deflate-cinfo8', 8, 8, false],
+    ['w1-body-json-deflate-fdict', 7, 8, true],
+    ['w1-body-json-deflate-fdict-cm9', 7, 9, true],
+    ['w1-body-json-deflate-fdict-cinfo8', 8, 8, true],
+  ];
+  for (const [id, cinfo, cm, fdict] of deflateHeaderCases) {
+    addDef(defsDefault, { id, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'deflate' }, jsonHeaders), bodyBase64: dfWithHeader(cinfo, cm, fdict).toString('base64') });
+  }
+  const dfBadFcheck = Buffer.from(dfOne); dfBadFcheck[1] ^= 1;
+  addDef(defsDefault, { id: 'w1-body-json-deflate-bad-fcheck', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'deflate' }, jsonHeaders), bodyBase64: dfBadFcheck.toString('base64') });
+  for (const cut of [9, 10, 11, 12, 13, 14, 15, 16]) {
+    addDef(defsDefault, { id: `w1-body-json-gzip-trunc-cut-${cut}`, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: gzOne.slice(0, -cut).toString('base64') });
+  }
+  for (const cut of [5, 6, 7, 8, 9, 10, 11, 12]) {
+    addDef(defsDefault, { id: `w1-body-json-deflate-trunc-cut-${cut}`, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'deflate' }, jsonHeaders), bodyBase64: dfOne.slice(0, -cut).toString('base64') });
+  }
+  const gzA = zlib.gzipSync(Buffer.from('{"a":'));
+  const gzB = zlib.gzipSync(Buffer.from('1}'));
+  addDef(defsDefault, { id: 'w1-body-json-gzip-second-member-trunc', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: Buffer.concat([gzA, gzB.slice(0, -12)]).toString('base64') });
+  for (const n of [1, 4, 16, 64]) {
+    addDef(defsDefault, { id: `w1-body-json-gzip-trailing-zeros-${n}`, fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: Buffer.concat([gzOne, Buffer.alloc(n)]).toString('base64') });
+  }
+  addDef(defsDefault, { id: 'w1-body-json-gzip-zeros-then-gzip', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: Buffer.concat([gzOne, Buffer.alloc(4), gzOne]).toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-gzip-then-gzip-zeros', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: Buffer.concat([gzOne, gzOne, Buffer.alloc(4)]).toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-gzip-zeros-then-garbage', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'gzip' }, jsonHeaders), bodyBase64: Buffer.concat([gzOne, Buffer.alloc(4), Buffer.from('xxxx')]).toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-deflate-trailing-data', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': 'deflate' }, jsonHeaders), bodyBase64: Buffer.concat([dfOne, Buffer.from('xxxx')]).toString('base64') });
+  addDef(defsDefault, { id: 'w1-body-json-encoding-empty', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': '' }, jsonHeaders), body: '{"a":1}' });
+  addDef(defsDefault, { id: 'w1-body-json-encoding-whitespace', fixture: 'body_errors', method: 'POST', path: '/api/nope', headers: Object.assign({ 'content-encoding': '   ' }, jsonHeaders), body: '{"a":1}' });
 
   // B2: V8 SyntaxError context / boundary cases
   const jsonTokenCases = [
@@ -653,6 +736,10 @@ function record() {
     ['w1-static-range-spaces', '/static/css/style.css', { headers: { range: 'bytes= 0-1' } }],
     ['w1-static-range-if-range-stale', '/static/css/style.css', { headers: { range: 'bytes=0-1', 'if-range': 'Wed, 21 Oct 2015 07:28:00 GMT' } }],
     ['w1-static-range-suffix', '/static/css/style.css', { headers: { range: 'bytes=-5' } }],
+    ['w1-static-range-if-range-empty', '/static/css/style.css', { headers: { range: 'bytes=0-1', 'if-range': '' } }],
+    ['w1-static-range-if-range-whitespace', '/static/css/style.css', { headers: { range: 'bytes=0-1', 'if-range': '   ' } }],
+    ['w1-static-range-png-unsat', '/static/bsc-logo.png', { headers: { range: 'bytes=999999999-' } }],
+    ['w1-static-range-png-valid', '/static/bsc-logo.png', { headers: { range: 'bytes=0-9' } }],
     ['w1-static-range-open-end', '/static/css/style.css', { headers: { range: 'bytes=0-' } }],
     ['w1-static-dir-slash-404', '/static/', {}],
     ['w1-static-case-insensitive-mount', '/STATIC/js/simple-init.js', {}],
@@ -670,6 +757,36 @@ function record() {
   }
   for (const [p, template] of xPages) {
     addDef(defsDefault, { id: `w1-page-x-${template.replace(/\.html$/, '')}`, fixture: 'pages', path: p, template, xPage: true });
+  }
+  const pageExtraCases = [
+    { id: 'w1-page-experiments-range-0-9', path: '/experiments', headers: { range: 'bytes=0-9' } },
+    { id: 'w1-page-experiments-head-range-0-9', method: 'HEAD', path: '/experiments', headers: { range: 'bytes=0-9' } },
+    { id: 'w1-page-trader-range-0-4', path: '/trader/0xabc', headers: { range: 'bytes=0-4' } },
+    { id: 'w1-page-token-detail-head-range-0-19', method: 'HEAD', path: '/token-detail', headers: { range: 'bytes=0-19' } },
+    { id: 'w1-page-experiments-range-unsat', path: '/experiments', headers: { range: 'bytes=999999-' } },
+    { id: 'w1-page-experiments-range-invalid', path: '/experiments', headers: { range: 'bytes=abc' } },
+    { id: 'w1-page-experiments-range-reverse', path: '/experiments', headers: { range: 'bytes=10-5' } },
+    { id: 'w1-page-experiments-range-suffix', path: '/experiments', headers: { range: 'bytes=-5' } },
+    { id: 'w1-page-experiments-range-multi-nonadj', path: '/experiments', headers: { range: 'bytes=0-1,3-4' } },
+    { id: 'w1-page-experiments-range-multi-adj', path: '/experiments', headers: { range: 'bytes=0-1,2-3,4-5' } },
+    { id: 'w1-page-experiments-inm-star', path: '/experiments', headers: { 'if-none-match': '*' } },
+    { id: 'w1-page-experiments-inm-star-head', method: 'HEAD', path: '/experiments', headers: { 'if-none-match': '*' } },
+    { id: 'w1-page-experiments-ims-future', path: '/experiments', headers: { 'if-modified-since': 'Wed, 21 Oct 2099 07:28:00 GMT' } },
+    { id: 'w1-page-experiments-ims-past', path: '/experiments', headers: { 'if-modified-since': 'Wed, 21 Oct 2015 07:28:00 GMT' } },
+    { id: 'w1-page-experiments-ims-future-range', path: '/experiments', headers: { 'if-modified-since': 'Wed, 21 Oct 2099 07:28:00 GMT', range: 'bytes=0-9' } },
+    { id: 'w1-page-experiments-inm-star-range', path: '/experiments', headers: { 'if-none-match': '*', range: 'bytes=0-9' } },
+    { id: 'w1-page-experiments-if-range-future', path: '/experiments', headers: { range: 'bytes=0-9', 'if-range': 'Wed, 21 Oct 2099 07:28:00 GMT' } },
+    { id: 'w1-page-experiments-if-range-past', path: '/experiments', headers: { range: 'bytes=0-9', 'if-range': 'Wed, 21 Oct 2015 07:28:00 GMT' } },
+    { id: 'w1-page-experiments-if-range-empty', path: '/experiments', headers: { range: 'bytes=0-9', 'if-range': '' } },
+    { id: 'w1-page-experiments-if-range-garbage', path: '/experiments', headers: { range: 'bytes=0-9', 'if-range': 'garbage' } },
+    { id: 'w1-page-experiments-if-match-star', path: '/experiments', headers: { 'if-match': '*' } },
+    { id: 'w1-page-experiments-if-match-bad', path: '/experiments', headers: { 'if-match': 'W/"nope"' } },
+    { id: 'w1-page-experiments-if-unmodified-past', path: '/experiments', headers: { 'if-unmodified-since': 'Wed, 21 Oct 2015 07:28:00 GMT' } },
+    { id: 'w1-page-experiments-if-unmodified-future', path: '/experiments', headers: { 'if-unmodified-since': 'Wed, 21 Oct 2099 07:28:00 GMT' } },
+    { id: 'w1-page-token-detail-inm-star', path: '/token-detail', headers: { 'if-none-match': '*' } },
+  ];
+  for (const def of pageExtraCases) {
+    addDef(defsDefault, Object.assign({ fixture: 'pages' }, def));
   }
 
   // ---- group auth cases ----
@@ -793,7 +910,24 @@ function record() {
   counts['auth.json'] = writeFixture('auth.json', 'w1-auth', 'W1 API_TOKEN auth matrix (401 JSON/text, query token, cookie attributes, static bypass)', fixtureBuckets.auth);
   counts['cors.json'] = writeFixture('cors.json', 'w1-cors', 'W1 CORS matrix (allowed/miss/absent origin, OPTIONS preflight 204, default origin list)', fixtureBuckets.cors);
 
-  console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, OUT_DIR), counts }));
+  if (CHECK_MODE) {
+    let ok = true;
+    for (const { file, content } of PENDING_DOCS) {
+      const target = path.join(OUT_DIR, file);
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== content) {
+        console.error(`fixture diff: ${file}`);
+        ok = false;
+      }
+    }
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    for (const { file, content } of PENDING_DOCS) {
+      fs.writeFileSync(path.join(OUT_DIR, file), content);
+    }
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, OUT_DIR), counts }));
+  }
 }
 
 if (process.argv.includes('--child')) {

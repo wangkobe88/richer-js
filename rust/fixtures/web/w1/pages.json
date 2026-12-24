@@ -1360,6 +1360,1055 @@
       },
       "divergence": "DIV-M6-002",
       "template": "news-accounts.html"
+    },
+    {
+      "id": "w1-page-experiments-range-0-9",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-9/19131",
+          "content-length": "10"
+        },
+        "raw_body": "<!DOCTYPE ",
+        "body_sha256": "e77dc0c686d7512ba89ad804def3e02997a658209736ff92128cbe05ba12f432",
+        "body_length": 10,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-head-range-0-9",
+      "request": {
+        "method": "HEAD",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-9/19131",
+          "content-length": "10"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-trader-range-0-4",
+      "request": {
+        "method": "GET",
+        "path": "/trader/0xabc",
+        "headers": {
+          "range": "bytes=0-4"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-4/8624",
+          "content-length": "5"
+        },
+        "raw_body": "<!DOC",
+        "body_sha256": "8d98b9e32651ae881c7d5bf7cf19ccaee3991bf0ca93b2ca58771c9df80bf077",
+        "body_length": 5,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-token-detail-head-range-0-19",
+      "request": {
+        "method": "HEAD",
+        "path": "/token-detail",
+        "headers": {
+          "range": "bytes=0-19"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-19/19201",
+          "content-length": "20"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-unsat",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes */19131",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=abc"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes */19131",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-reverse",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=10-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes */19131",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-suffix",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 19126-19130/19131",
+          "content-length": "5"
+        },
+        "raw_body": "tml>\n",
+        "body_sha256": "df36623d885ddc3b3b1ecab1859fc2d991b8f6cfd0cc2e3132d9117719645bc9",
+        "body_length": 5,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-multi-nonadj",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-1,3-4"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-range-multi-adj",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-1,2-3,4-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-5/19131",
+          "content-length": "6"
+        },
+        "raw_body": "<!DOCT",
+        "body_sha256": "13ba7e3916a0e1aaa39db6566ea1c3ab9d1188e02211e7a5610573a206a824dc",
+        "body_length": 6,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-inm-star",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-none-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-inm-star-head",
+      "request": {
+        "method": "HEAD",
+        "path": "/experiments",
+        "headers": {
+          "if-none-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-ims-future",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-ims-past",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-ims-future-range",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT",
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-inm-star-range",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-none-match": "*",
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-range-future",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9",
+          "if-range": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-9/19131",
+          "content-length": "10"
+        },
+        "raw_body": "<!DOCTYPE ",
+        "body_sha256": "e77dc0c686d7512ba89ad804def3e02997a658209736ff92128cbe05ba12f432",
+        "body_length": 10,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-range-past",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9",
+          "if-range": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-range-empty",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9",
+          "if-range": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-range": "bytes 0-9/19131",
+          "content-length": "10"
+        },
+        "raw_body": "<!DOCTYPE ",
+        "body_sha256": "e77dc0c686d7512ba89ad804def3e02997a658209736ff92128cbe05ba12f432",
+        "body_length": 10,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-range-garbage",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "range": "bytes=0-9",
+          "if-range": "garbage"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-match-star",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-match-bad",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-match": "W/\"nope\""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-unmodified-past",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-experiments-if-unmodified-future",
+      "request": {
+        "method": "GET",
+        "path": "/experiments",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "19131"
+        },
+        "body_sha256": "8772b3ec664f09f52359f03ff3d335671bcfd25ee9037f8b9bc3cb3b85d7ab0e",
+        "body_length": 19131,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-page-token-detail-inm-star",
+      "request": {
+        "method": "GET",
+        "path": "/token-detail",
+        "headers": {
+          "if-none-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
     }
   ]
 }

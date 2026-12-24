@@ -993,6 +993,41 @@ fn static_range_semantics_send_compat() {
     ));
     assert_eq!(stale.status, 200);
     assert_eq!(stale.header("Content-Length"), Some("15502"));
+
+    // R2-B1b: empty / whitespace If-Range is treated as absent (falsy)
+    for empty in ["", "   "] {
+        let fresh = built.app.handle(req_with_headers(
+            "GET",
+            "/static/css/style.css",
+            &[("range", "bytes=0-1"), ("if-range", empty)],
+        ));
+        assert_eq!(fresh.status, 206, "if-range={empty:?}");
+        assert_eq!(fresh.header("Content-Range"), Some("bytes 0-1/15502"));
+        assert_eq!(fresh.header("Content-Length"), Some("2"));
+        assert_eq!(body_text(&fresh), "/*");
+    }
+
+    // R2-B1c: PNG unsatisfiable Range error gets res.send charset suffix
+    let png_err = built.app.handle(req_with_headers(
+        "GET",
+        "/static/bsc-logo.png",
+        &[("range", "bytes=999999999-")],
+    ));
+    assert_eq!(png_err.status, 500);
+    assert_eq!(
+        png_err.header("Content-Type"),
+        Some("image/png; charset=utf-8")
+    );
+    assert_eq!(png_err.header("Content-Range"), Some("bytes */104712"));
+    assert_eq!(png_err.header("Content-Length"), Some("49"));
+    let png_ok = built.app.handle(req_with_headers(
+        "GET",
+        "/static/bsc-logo.png",
+        &[("range", "bytes=0-9")],
+    ));
+    assert_eq!(png_ok.status, 206);
+    assert_eq!(png_ok.header("Content-Type"), Some("image/png"));
+    assert_eq!(png_ok.header("Content-Range"), Some("bytes 0-9/104712"));
 }
 
 fn parse_body_raw(
@@ -1219,4 +1254,194 @@ fn b2_v8_context_and_literal_mismatch() {
     for (input, expected) in cases {
         assert_eq!(parse_json_strict(input), Err(expected.to_string()), "input={input:?}");
     }
+}
+
+
+#[test]
+fn page_send_file_range_and_conditions() {
+    let content = b"<!DOCTYPE html><html>hello</html>";
+    let body_str = String::from_utf8_lossy(content).to_string();
+    let size = content.len();
+    let mtime_ms = 1_797_516_163_598.0;
+    let path = "/repo/src/web/templates/experiments.html";
+    let fs = Arc::new(
+        MemoryFs::new()
+            .with_file(path, content.to_vec())
+            .with_mtime(path, mtime_ms),
+    );
+    let roots = WebRoots::from_repo_root("/repo");
+    let built = build_app(fixture_env(), FIXED_MS as f64, fs, roots, None);
+    let etag = format!("W/\"{:x}-{:x}\"", size, 1_797_516_163_598i64);
+    assert_eq!(etag, "W/\"21-1a2844ffa0e\"");
+
+    let ok = built.app.handle(req("GET", "/experiments"));
+    assert_eq!(ok.status, 200);
+    assert_eq!(ok.header("Content-Type"), Some("text/html; charset=utf-8"));
+    assert_eq!(ok.header("Cache-Control"), Some("public, max-age=0"));
+    assert_eq!(ok.header("Accept-Ranges"), Some("bytes"));
+    assert_eq!(ok.header("ETag"), Some(etag.as_str()));
+    assert_eq!(ok.header("Last-Modified"), Some("Thu, 17 Dec 2026 14:02:43 GMT"));
+    assert_eq!(body_text(&ok), body_str);
+
+    let part = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4")],
+    ));
+    assert_eq!(part.status, 206);
+    assert_eq!(part.header("Content-Range"), Some("bytes 0-4/33"));
+    assert_eq!(part.header("Content-Length"), Some("5"));
+    assert_eq!(part.header("Content-Type"), Some("text/html; charset=utf-8"));
+    assert_eq!(part.header("ETag"), Some(etag.as_str()));
+    assert_eq!(body_text(&part), "<!DOC");
+
+    let head_part = built.app.handle(req_with_headers(
+        "HEAD",
+        "/experiments",
+        &[("range", "bytes=0-4")],
+    ));
+    assert_eq!(head_part.status, 206);
+    assert_eq!(head_part.header("Content-Length"), Some("5"));
+    assert!(head_part.body.is_empty());
+
+    for bad in ["bytes=999999-", "bytes=abc", "bytes=10-5"] {
+        let err = built.app.handle(req_with_headers(
+            "GET",
+            "/experiments",
+            &[("range", bad)],
+        ));
+        assert_eq!(err.status, 500, "range {bad}");
+        assert_eq!(err.header("Content-Range"), Some("bytes */33"), "range {bad}");
+        assert_eq!(err.header("Content-Type"), Some("text/html; charset=utf-8"));
+        assert_eq!(err.header("Content-Length"), Some("49"));
+        assert_eq!(
+            body_text(&err),
+            "{\"success\":false,\"error\":\"Range Not Satisfiable\"}"
+        );
+    }
+
+    let inm_star = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-none-match", "*")],
+    ));
+    assert_eq!(inm_star.status, 304);
+    assert!(inm_star.body.is_empty());
+    assert_eq!(inm_star.header("Content-Type"), None);
+    assert_eq!(inm_star.header("Content-Length"), None);
+    assert_eq!(inm_star.header("ETag"), Some(etag.as_str()));
+    assert_eq!(inm_star.header("Cache-Control"), Some("public, max-age=0"));
+
+    let inm_etag = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-none-match", etag.as_str())],
+    ));
+    assert_eq!(inm_etag.status, 304);
+    let inm_bad = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-none-match", "W/\"nope\"")],
+    ));
+    assert_eq!(inm_bad.status, 200);
+
+    let ims_future = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-modified-since", "Wed, 21 Oct 2099 07:28:00 GMT")],
+    ));
+    assert_eq!(ims_future.status, 304);
+    let ims_exact = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-modified-since", "Thu, 17 Dec 2026 14:02:43 GMT")],
+    ));
+    assert_eq!(ims_exact.status, 304);
+    let ims_past = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT")],
+    ));
+    assert_eq!(ims_past.status, 200);
+
+    let if_match_star = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-match", "*")],
+    ));
+    assert_eq!(if_match_star.status, 200);
+    let if_match_ok = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-match", etag.as_str())],
+    ));
+    assert_eq!(if_match_ok.status, 200);
+    let if_match_bad = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-match", "W/\"nope\"")],
+    ));
+    assert_eq!(if_match_bad.status, 500);
+    assert_eq!(if_match_bad.header("Content-Length"), Some("47"));
+    assert_eq!(
+        body_text(&if_match_bad),
+        "{\"success\":false,\"error\":\"Precondition Failed\"}"
+    );
+
+    let ius_future = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-unmodified-since", "Wed, 21 Oct 2099 07:28:00 GMT")],
+    ));
+    assert_eq!(ius_future.status, 200);
+    let ius_past = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("if-unmodified-since", "Wed, 21 Oct 2015 07:28:00 GMT")],
+    ));
+    assert_eq!(ius_past.status, 500);
+    assert_eq!(body_text(&ius_past), "{\"success\":false,\"error\":\"Precondition Failed\"}");
+
+    let ir_etag = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", etag.as_str())],
+    ));
+    assert_eq!(ir_etag.status, 206);
+    let ir_etag_bad = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "W/\"nope\"")],
+    ));
+    assert_eq!(ir_etag_bad.status, 200);
+    let ir_date_ok = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "Thu, 17 Dec 2026 14:02:43 GMT")],
+    ));
+    assert_eq!(ir_date_ok.status, 206);
+    let ir_date_future = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "Wed, 21 Oct 2099 07:28:00 GMT")],
+    ));
+    assert_eq!(ir_date_future.status, 206);
+    let ir_date_past = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "Wed, 21 Oct 2015 07:28:00 GMT")],
+    ));
+    assert_eq!(ir_date_past.status, 200);
+    let ir_garbage = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "garbage")],
+    ));
+    assert_eq!(ir_garbage.status, 200);
+    let ir_empty = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[("range", "bytes=0-4"), ("if-range", "")],
+    ));
+    assert_eq!(ir_empty.status, 206);
 }
