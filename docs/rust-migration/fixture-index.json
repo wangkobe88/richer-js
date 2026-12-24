@@ -1,26 +1,26 @@
 {
  "schemaVersion": 1,
- "generatedAt": "2026-12-24T22:58:17Z",
+ "generatedAt": "2026-12-24T23:57:06Z",
  "baselineCommit": "093732b3",
  "rule": "小型 fixture 放 rust/fixtures/ 进 git；大 fixture（tick 缓存/窗口元数据/graduation/语料）存 182 路径 + sha256 索引，不进 git。smallFixtures 逐文件登记 fixtureId/fixtureIds/slice/path/sha256/keyCount/requires/fixtureCount/opCount/expectCount/jsOnly；sha256 为实际文件字节（2026-12-25 UTC 快照）；largeFixtures 仅列各 index/large-manifest 实际已登记项。",
  "notes": [
-  "smallFixtures 共 562 个文件（不进表的 meta 13 个：10 个 index.json + backtest/fixture-index.json + large-manifest.json + engine/coverage.json）；所有条目 sha256/bytes 于 2026-12-25 PM 同步 r2 时对磁盘文件全量重算一致（合计 108,348,382 bytes / 12,549 fixtureCount / 42,212 ops）；pendingWipFixtures 为空。",
-  "FA T4a–T4i 182 文件（每片 12–32）；T4g/T4h/T4i 的 scope/requires/integrationKeys 原样取自文件；T4a–T4f 记 scope=\"slice\"、requires=[]；T4i sliceKeyCount=0、keyCount=490(keyUniverse)。T4d 已于 2026-12-25 daily sybil roster 更新后重录（825→831，commit 422e87a2d），仅 sha/bytes 变化。",
+  "smallFixtures 共 592 个文件（不进表的 meta 14 个：11 个 index.json（含 backtest/M2-T9/index.json）+ backtest/fixture-index.json + external-market/large-manifest.json + engine/coverage.json）；所有条目 sha256/bytes 于 2026-12-25 PM 同步 r3 时对磁盘文件全量重算一致（合计 108,725,408 bytes / 12,579 fixtureCount / 42,212 ops）；pendingWipFixtures 为空。",
+  "FA T4a–T4i 182 文件（每片 12–32）；T4g/T4h/T4i 的 scope/requires/integrationKeys 原样取自文件；T4a–T4f 记 scope=\"slice\"、requires=[]；T4i sliceKeyCount=0、keyCount=490(keyUniverse)。T4d 已于 2026-12-25 daily sybil roster 更新后重录（823 主名单 + 6 manual = 829，commit 2dc88c559），仅 sha/bytes 变化（22 文件，rosters-loader 字节数略变）。",
   "M6 web：w1 8 文件/324 cases、w2 6 文件/282 cases、w3 3 文件/505 cases、w4 3 文件/264 cases、w5 7 文件/223 cases、w6 9 文件/78 cases、w7 6 文件/171 cases、w8 9 文件/447 cases（N1/N2/N5-N7 fix c69126b28→24c0753e6，QA reverify 96860206b PASS；wallet_analysis 50→60、wallet_analysis_service 58→62）；合计 51 文件/2294 cases，均 QA PASS。",
   "M3 analysis-tools 全量 24 文件/535 ops/535 expectIds/180 CLI cases：12 个 ops 文件（535 ops）+ 12 个 cli-oracle 文件（180 cases）；golden_dog_cli rootPlaceholder=__ROOT__。QA PASS 分批：delivered subset 7 文件/234 ops/6 cases（reverify4 8d11096b）、batch2 2bf797e9、batch3 8b4cbf746、T9 case-sync 7d91508d0、T7 GMGN 82987ec7e、T13 daily/scan-copy 0223777f0/59f56c837（daily_parse 16→35、roster_pure 35→40、新增 copy_scan_pure 16 ops 与 scan_copy/sybil/machine CLI 15/10/7 cases）；specSha256 全站同步 6e7931f62a65ac4e…；全部 tools fixtures 已迁，真实 PostgREST/DB 传输仍为占位 fail-loud。",
-  "M5-T9：184 engine fixtures（177 JS-oracle 生成 + 7 gate0 rust-spec；6a92c8b88/e063f2620，QA qa-m5-t9-harness-verification.md ccfafaa8e PASS）；coverage diff=0 29/7/119/490；scope=oracle（177，oracle=js）与 scope=skeleton（7 gate0，oracle=rust-spec）；index/coverage/逐项 sha 与磁盘一致。",
-  "M2 backtest：旧 6 文件/35 fixtures（tick-cache 11、write-buffer 12、stats 7、hourly 2、runner 2、mem-pull 1）+ 新登记 M2-T2/T3/T4 7 文件（bt-t2-source-meta-001、bt-quirk-window-absorb-order、bt-quirk-case-count-null、bt-quirk-grad-tie、bt-t3-strategy-assembly-001、bt-t1-gate0-failfast-001、bt-t4-loop-001；来源 rust/fixtures/backtest/fixture-index.json，QA T2/T3/T4 reverify2 01da182ca PASS），合计 13 文件/42 fixtureCount；源 backtest/fixture-index.json 的 pendingPm/status 文本属 rust/fixtures 只读边界未改。",
+  "M5-T9：207 engine fixtures（188 JS-oracle 生成 + 19 rust-spec：17 gate0 + e9 + default-projection-002；71b8ed571/cea21e63a，QA qa-m5-t9-harness-reverify.md PASS on 855933b96）；coverage diff=0 29/7/119/490（PT333/SPT8/FP183/CF1/AF3/BPF3）；scope=oracle（188，oracle=js）与 scope=skeleton（19，oracle=rust-spec）；index/coverage/逐项 sha 与磁盘一致；未录族（legacy-signing/balance-settle/quirk-base-trader/tx-seen-receipt/div-safety/recover-live-restore）仅 Rust 单测覆盖。",
+  "M2 backtest：旧 6 文件/35 fixtures（tick-cache 11、write-buffer 12、stats 7、hourly 2、runner 2、mem-pull 1）+ M2-T2/T3/T4 7 文件（bt-t2-source-meta-001、bt-quirk-window-absorb-order、bt-quirk-case-count-null、bt-quirk-grad-tie、bt-t3-strategy-assembly-001、bt-t1-gate0-failfast-001、bt-t4-loop-001）+ M2-T9 7 文件（bt-t9-pure-chain-order-scope-001、bt-t9-block-clock-001、bt-t9-tick-object-axes-001、bt-t9-mainloop-stages-001、bt-t9-mainloop-graduation-001、bt-t9-mainloop-failed-001、bt-t9-stop-semantics-001；来源 rust/fixtures/backtest/M2-T9/index.json，QA qa-m2-t9-oracle-reverify.md PASS 83daede28，诚实 INCOMPLETE_DIFF 29/7/119/490），合计 20 文件/49 fixtureCount；M2-T5/T6/T7 专项 fixtures 与 coverage 仍缺；源 backtest/fixture-index.json 的 pendingPm/status 文本属 rust/fixtures 只读边界未改。",
   "M3 wallet-profile-scoring：1 文件/14 opsFixtures +21 cliFixtures +20 tickCacheFixtures（fixtureCount 55）、462 ops（454 runnable）+8 jsOnly、3,286,951 bytes；QA reverify 2 PASS 1014fdf2；DIV-M3-WALLET-004..011 已登记 24585387。",
   "analysis/cheat 9 文件/29 fixtures/595 ops/16 jsOnly（QA PASS 1f89ae8a）；factor-checks 11 文件/47 fixtures/1947 ops/1 jsOnly（QA PASS 2c0c1f4e）；external-market 8 文件/453 cases（QA PASS 60c5d221）。",
   "core/t3-extra.json（87 fixtures）已录制但当前 Rust 测试未引用（待接线）。",
   "largeFixtures 仅 2 条实际登记：external-market-large-replay-1500（182 远端 + large-manifest，合成确定性 1500 行）与 backtest bt.tick_cache.sample_js_base（182 模板路径）；FA fa-large-*、collector-core large/ 与 M5-T9 182 大 fixture 包尚未在 182 录制，不列此表。",
-  "byCrate 按 fixture module / 归属统计（非目录）：factor-checks/module_registry.json 计 richer-strategy；external-market-wiring.json 计 richer-engine；tools 按实现 crate 分 richer-analysis（token_classifier/cheat_regression_lib/buy_point_lib/golden_dog_lib/buy_point_state/roster_pure/participant_profile/copy_scan_pure）、richer-strategy（strategy_tools_pure）与 richer-cli（其余 CLI）；wallet 计 richer-analysis；engine 184 计 richer-engine；M2 T2/T3/T4 fixtures 计 richer-backtest。",
-  "fixtureCount 语义：FA/point-type 每文件=1；buy-point/cheat/tpa/factor-checks/backtest 旧 6 文件取 index fixtureCount；collector-core 取文件 fixtures；external-market 取 cases；strategy/core 取 cases/fixtures；web 取 cases；wallet 取 14+21+20=55；tools 每文件=1（cli-oracle 另记 caseCount）；engine 184 每文件=1；M2 T2/T3/T4 每文件=1；sample anchor=0。"
+  "byCrate 按 fixture module / 归属统计（非目录）：factor-checks/module_registry.json 计 richer-strategy；external-market-wiring.json 计 richer-engine；tools 按实现 crate 分 richer-analysis（token_classifier/cheat_regression_lib/buy_point_lib/golden_dog_lib/buy_point_state/roster_pure/participant_profile/copy_scan_pure）、richer-strategy（strategy_tools_pure）与 richer-cli（其余 CLI）；wallet 计 richer-analysis；engine 207 计 richer-engine；M2 T2/T3/T4/T9 fixtures 计 richer-backtest。",
+  "fixtureCount 语义：FA/point-type 每文件=1；buy-point/cheat/tpa/factor-checks/backtest 旧 6 文件取 index fixtureCount；collector-core 取文件 fixtures；external-market 取 cases；strategy/core 取 cases/fixtures；web 取 cases；wallet 取 14+21+20=55；tools 每文件=1（cli-oracle 另记 caseCount）；engine 207 每文件=1；M2 T2/T3/T4 与 M2-T9 每文件=1；sample anchor=0。"
  ],
  "stats": {
-  "smallFixtureFiles": 562,
-  "smallFixtureBytes": 108348382,
-  "smallFixtureCases": 12549,
+  "smallFixtureFiles": 592,
+  "smallFixtureBytes": 108725408,
+  "smallFixtureCases": 12579,
   "smallFixtureOps": 42212,
   "byDirectory": {
    "rust/fixtures/analysis": {
@@ -81,6 +81,12 @@
     "files": 1,
     "bytes": 1511,
     "fixtureCount": 1,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T9": {
+    "files": 7,
+    "bytes": 119340,
+    "fixtureCount": 7,
     "opCount": 0
    },
    "rust/fixtures/backtest/hourly": {
@@ -144,9 +150,9 @@
     "opCount": 0
    },
    "rust/fixtures/engine/fixtures": {
-    "files": 184,
-    "bytes": 661382,
-    "fixtureCount": 184,
+    "files": 207,
+    "bytes": 919176,
+    "fixtureCount": 207,
     "opCount": 0
    },
    "rust/fixtures/fa/t4a": {
@@ -169,7 +175,7 @@
    },
    "rust/fixtures/fa/t4d": {
     "files": 22,
-    "bytes": 7412949,
+    "bytes": 7412841,
     "fixtureCount": 22,
     "opCount": 8401
    },
@@ -284,9 +290,9 @@
     "opCount": 5029
    },
    "richer-backtest": {
-    "files": 13,
-    "bytes": 2511245,
-    "fixtureCount": 42,
+    "files": 20,
+    "bytes": 2630585,
+    "fixtureCount": 49,
     "opCount": 0
    },
    "richer-cli": {
@@ -308,14 +314,14 @@
     "opCount": 25
    },
    "richer-engine": {
-    "files": 185,
-    "bytes": 784030,
-    "fixtureCount": 272,
+    "files": 208,
+    "bytes": 1041824,
+    "fixtureCount": 295,
     "opCount": 0
    },
    "richer-fa": {
     "files": 182,
-    "bytes": 36651887,
+    "bytes": 36651779,
     "fixtureCount": 182,
     "opCount": 34082
    },
@@ -337,13 +343,13 @@
   "pendingWipFixtureFiles": 0
  },
  "qaStatusByGroup": {
-  "fa/t4a..t4i": "QA PASS (M1; T4a–T4h PASS, T4i reverify 2 PASS 3356c2b4 / report 1f315a97; T4d re-record 831 after 2026-12-25 sybil roster update 422e87a2d)",
+  "fa/t4a..t4i": "QA PASS (M1; T4a–T4h PASS, T4i reverify 2 PASS 3356c2b4 / report 1f315a97; T4d re-record 829 (823 main + 6 manual) after 2026-12-25 daily sybil roster update 2dc88c559)",
   "strategy/conditions": "QA PASS (M1-T1; report qa-m1-T1-T2-verification.md)",
   "strategy/engine": "QA PASS (M1-T2; report qa-m1-T1-T2-verification.md)",
   "core/pure-8": "QA PASS (M1-T3; report qa-m1-T3-verification.md, 331 cases/325 compared/6 jsOnly)",
   "core/leaves": "QA PASS (jsnum/launch-price/fa-shared-constants/fa-pure-monitors; report qa-m1-core-leaves-verification.md)",
   "core/t3-extra": "recorded only — not wired into Rust parity (待补)",
-  "backtest": "QA PASS: M2 batch1 195b815a + batch2 reverify 3 b851982a + T2/T3/T4 reverify 2 01da182ca (B1–B5/B2/N1 closed); 6 old files/35 + 7 new M2-T2/T3/T4 fixtures registered; T5/T7 QA in-flight, T6 WIP unmerged",
+  "backtest": "QA PASS: M2 batch1 195b815a + batch2 reverify 3 b851982a + T2/T3/T4 reverify 2 01da182ca (B1–B5/B2/N1 closed) + T5/T6/T7 reverify 3 PASS (ec043f56a / qa-m2-t5-t7-reverify3.md; 已交付切片) + M2-T9 small oracle reverify PASS (83daede28 / qa-m2-t9-oracle-reverify.md; honest INCOMPLETE_DIFF 29/7/119/490); 20 files/49 fixtureCount = old 6/35 + M2-T2/T3/T4 7 + M2-T9 7; T5/T6/T7 专项 fixtures/coverage 仍缺",
   "analysis/point-type": "QA PASS (impl 269b3b42→6c6d6700; report qa-m3-point-type-routing-verification.md 019681a7)",
   "analysis/tpa-sell": "QA PASS (impl d2ac71ec / 1fd6582c; report qa-m3-tpa-sell-gate-reverify.md b53b1594)",
   "analysis/buy-point": "QA PASS (impl 9a4c35c6→544d99eb; report qa-m3-buy-point-verification.md f51047fa)",
@@ -354,7 +360,7 @@
   "collector/collector-core": "QA PASS reverify 2 (impl 51c1c5e4; report qa-m4-collector-core-verification.md 5c6a3724)",
   "collector/external-market": "QA PASS reverify 2 (impl fa2fad3e; report qa-m4-external-market-verification.md 60c5d221; B1–B4 closed; 8 files/453 cases = 7 richer-collector files 365 + wiring 88 (richer-engine) + sample anchor; large 1500 manifest registered)",
   "core.decimal": "QA PASS via M4 external-market reverify 2 (fa2fad3e / 60c5d221; 1614 fuzz vectors + 13,753 oracle cases 0 mismatches; B1/B2 closed)",
-  "engine/m5-t9": "QA PASS (6a92c8b88→e063f2620; report qa-m5-t9-harness-verification.md ccfafaa8e; 184 fixtures = 177 JS-oracle generated + 7 gate0 rust-spec; coverage diff=0 29/7/119/490; 3 JS test debts fixed; N1–N7 non-blocking)",
+  "engine/m5-t9": "QA PASS reverify (855933b96 / qa-m5-t9-harness-reverify.md; 6a92c8b88→71b8ed571/cea21e63a; 207 fixtures = 188 JS-oracle generated + 19 rust-spec [17 gate0 + e9 + default-projection-002]; coverage diff=0 29/7/119/490; 3 JS test debts fixed; N1–N6 non-blocking + 明确未完成缺口见报告 §7)",
   "web/w1": "QA PASS reverify 4 (64ebb057→d1be4c06→52a1b1f5→4407ac70; report qa-m6-w1-verification.md f5e85280; R3 closed; 8 files/324 cases)",
   "web/w2": "QA PASS reverify 4 (4f136c3b→0694c331→fea21ad5→4e65d1732; report qa-m6-w2-reverify4.md 1d3fa9d45; checked ToPrimitive 残留闭合; 6 files/282 cases: create_experiment_validation 120/data_read 55/delete_guard 14/experiment_crud 52/kline_refresh 16/position_analysis 25)",
   "web/w3": "QA PASS reverify 3 (a090de8f→790ce5b22→73d30e5bf→d07f2ed77; report qa-m6-w3-reverify3.md a78cfda93; B5/B6 closed; 3 files/505 cases: registries 28/strategy_library_endpoints 171/validate_pack 306)",
@@ -11823,7 +11829,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-case-001.json",
-   "sha256": "bf3dc8f6fc931e3e59ab426ae3658396ec554d08ba823c8e0d27b7653340d8d1",
+   "sha256": "e184b6f2ed4d0c1f0e95e8c8335494f7351157af7b0e32ee8da6171ca22aadae",
    "bytes": 180451,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11846,7 +11852,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-concentration-001.json",
-   "sha256": "1925fa05bc496cd497fd43c00a40c60c6e52c124d5ce3bd0ce9be0447a58e991",
+   "sha256": "860e38198c2fa416def4873b2b0b2f8658e61b42a4bea85d3bfdb878b795a2e0",
    "bytes": 105977,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11869,7 +11875,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-default-001.json",
-   "sha256": "0643ad4c48a500017962cc03858a4df26d5beb64bb1604b3f5b63b88686f4947",
+   "sha256": "9a77053d2e804d3d8fda3fc05d92ea7884e3480c8a01342a3a427c9c1ed61435",
    "bytes": 51020,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11892,7 +11898,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-defer-order-001.json",
-   "sha256": "221f37300ebc083833522877a5a423c0820ddab395886d547f1879e3db03304c",
+   "sha256": "b8d3fc4b6b98752d807f852bda1b705ba1ed926cdeafb5dc0195cd3c04b9022b",
    "bytes": 218396,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11915,7 +11921,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-dump-001.json",
-   "sha256": "28d086716a62513da2db29badcaa4369232bef79c6f110d654f58b29b3c8d40e",
+   "sha256": "c5266ea0822f9d4e13599c57d0efaa03508a7c5b1d6bd612995dc6ddd7437349",
    "bytes": 1135249,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11938,7 +11944,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-even-buckets-001.json",
-   "sha256": "b381e8d72f0a2ff8b6cb328b3fea8167b55e39bbc8ea4647f71bde7388ede943",
+   "sha256": "d124fa8ecb963db11b857162d825645ebd0149720fd74a75df679571fde2605f",
    "bytes": 34218,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11961,7 +11967,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-famous-001.json",
-   "sha256": "016eabd9ca0e0dd1c1e86a8ae9878ca0328909dd45ea9c9a19ff86596d6f8666",
+   "sha256": "92aa4976b4df3d216efe189672ad80c3f6d6e02adcd76a2db34f314f6cf5b858",
    "bytes": 283604,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -11984,7 +11990,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-inflow-001.json",
-   "sha256": "0d0f9f1e55446749a358c4529ecfcb7d6ecaa0bdcd2b72a017ce87c5d6827bf9",
+   "sha256": "8d08c6f08de3fe3168b7e44d4be21745f33fd830aa397ecc98693ffef3d2f06f",
    "bytes": 147431,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12007,7 +12013,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-machine-001.json",
-   "sha256": "0309bc5bc24999127186478f711fa42da4768e87b98802b3eda6e76f55745633",
+   "sha256": "93b42f88bb198d393b77fd6e399aad843daca88e51b6bd7c1d13a529c7b27af4",
    "bytes": 96126,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12030,7 +12036,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-misc-001.json",
-   "sha256": "cf6876e89ff7becd1f7a5d356197de3205a6ba7687e0b9041d98e07cec0cf162",
+   "sha256": "b7679aae9f976eb65ac1b70d54a1b4facc8d8b217ea22edb23e4b8f3a8c3427c",
    "bytes": 462075,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12053,7 +12059,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-no-supply-001.json",
-   "sha256": "3925a064d23e4a5c28bf551087884f436da28dbb9c7d3891e82a2eab41bfdecb",
+   "sha256": "ae10acabed0accd85daa961f06247a99c44c63071e76a64f00bf07fd158ebdc8",
    "bytes": 57740,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12076,7 +12082,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-params-001.json",
-   "sha256": "181da3927792c6ce34bb12214f1030776ad30d27a1f19902dcc284c5ceeea46e",
+   "sha256": "6faf8769a5a49eabde2f0cefb8dd77ef98dd70b27a36cec159439a159feb5135",
    "bytes": 409302,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12099,7 +12105,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-prune-multi-001.json",
-   "sha256": "5a9e1ae830b8f1f8938325a56efc1a577c51198d8faf1a6cac049246a7f7fd02",
+   "sha256": "bbe31fdeb211607bdc02eaee20ebdf8f9bb806b043173ee1203793c80edf861e",
    "bytes": 115286,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12122,7 +12128,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-random-001.json",
-   "sha256": "bef1aac8f50f4f9ba27deb9f1348037678b54218579743b1984fe1c988156c4a",
+   "sha256": "ce610bc5435e47f44bdb6fc56f03f8c07a388bba4f104031abb492c81e52da00",
    "bytes": 675302,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12145,7 +12151,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-random-002.json",
-   "sha256": "f1ad8cd687ca7762501bb9697e573150c38f14e24c0ad628fd61fa77fa6328eb",
+   "sha256": "1ccba7e80589d799d2ba1f0d9a8bd99b3e138f4c9efdea84acbb659a4b8409eb",
    "bytes": 735645,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12168,7 +12174,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-random-003.json",
-   "sha256": "3e31ac7eb6f7df049c7b6d172cbee5b0b76e4c6510dc127cfce884527300af02",
+   "sha256": "6a56cbb14d387f35551a6c6be8f82c6f26fd9d7f212b62add534c322186575b1",
    "bytes": 792586,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12191,7 +12197,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-rosters-filter-001.json",
-   "sha256": "6dac05dd3b5669a25d15493ee4d466444d86ae1a85fdf9a77d3d447f1a9b8457",
+   "sha256": "91cab9377245c749c128efa06709328c28c7c3a2e7520d1999a0ca69b305e6dc",
    "bytes": 261973,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12214,8 +12220,8 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-rosters-loader-001.json",
-   "sha256": "25578947fc45e723fdb80b55cb5df80192addb019ddb1a056443a1b5af4cc145",
-   "bytes": 553742,
+   "sha256": "874201892bc903c94761a8fa3820d765692dcaaed353c66e4f7f84c55e7a7a72",
+   "bytes": 553634,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
    "fixtureCount": 1,
@@ -12237,7 +12243,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-smart-001.json",
-   "sha256": "1fd322b41bf30dce3f7d6ad061322583c40ccc08cd306ee7d8ffc0d41c8f4a39",
+   "sha256": "a39ddaa1807121c86e147f2180191dd671de583056e4b4c3918eb89029c96c74",
    "bytes": 454451,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12260,7 +12266,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-subset-001.json",
-   "sha256": "e03f24c9386577d625a44a7dba2a32573c535ae651c8ec6643aa5c47c8e22ee1",
+   "sha256": "f7313133fe51736aeefff52cb804a0beb0dde101d7fb05d4ada71bbd5772eae3",
    "bytes": 292569,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12283,7 +12289,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-sweep-001.json",
-   "sha256": "4c28f2b25a8477511891a5d11fa40e83dab86723549deb534c3d8d090f148b92",
+   "sha256": "4d5ac3290b19867e9e7bf9e86c726d4b1802d0535db34a1a96e6a8973222001b",
    "bytes": 98390,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -12306,7 +12312,7 @@
    "slice": "M1-T4d",
    "scope": "slice",
    "path": "rust/fixtures/fa/t4d/fa-t4d-timems-001.json",
-   "sha256": "338afc7e96850011cf5c1bc511d749a7ddc096ce530c8cdba7d927b43a898bdd",
+   "sha256": "358c2541addc4b019a8be0e95bc7d5b0f4d7846db62580410e47399faaf3ad18",
    "bytes": 251416,
    "module": "richer-fa::t4d",
    "spec": "docs/rust-migration/specs/richer-fa/M1-T4d-spec.md",
@@ -21137,6 +21143,160 @@
    "note": "M2-T2/T3/T4 fixture; QA reverify2 PASS 01da182ca (registered by PM from rust/fixtures/backtest/fixture-index.json)"
   },
   {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-block-clock-001.json",
+   "fixtureId": "bt-t9-block-clock-001",
+   "fixtureIds": [
+    "bt-t9-block-clock-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "f6446ebf2bbb50f2f291918ed45e42f3ddf433879e8a9324aded07b7a13e1a50",
+   "bytes": 10977,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "f6446ebf2bbb50f2f291918ed45e42f3ddf433879e8a9324aded07b7a13e1a50",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-mainloop-failed-001.json",
+   "fixtureId": "bt-t9-mainloop-failed-001",
+   "fixtureIds": [
+    "bt-t9-mainloop-failed-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "e6e737e9dd9cdd04b61485f3175fae6a6eaf35090af34043928bcf1354ea77ca",
+   "bytes": 7881,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "e6e737e9dd9cdd04b61485f3175fae6a6eaf35090af34043928bcf1354ea77ca",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-mainloop-graduation-001.json",
+   "fixtureId": "bt-t9-mainloop-graduation-001",
+   "fixtureIds": [
+    "bt-t9-mainloop-graduation-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "a5e1594bf483d89c85fb0927ba9626e50358dd7dc02cc6c95215897177fea8b7",
+   "bytes": 10898,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "a5e1594bf483d89c85fb0927ba9626e50358dd7dc02cc6c95215897177fea8b7",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-mainloop-stages-001.json",
+   "fixtureId": "bt-t9-mainloop-stages-001",
+   "fixtureIds": [
+    "bt-t9-mainloop-stages-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "984750f565672bf4c9e3056c6392a31678d2cf0e72c2021845340b2f7857fb63",
+   "bytes": 25573,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "984750f565672bf4c9e3056c6392a31678d2cf0e72c2021845340b2f7857fb63",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-pure-chain-order-scope-001.json",
+   "fixtureId": "bt-t9-pure-chain-order-scope-001",
+   "fixtureIds": [
+    "bt-t9-pure-chain-order-scope-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "ae34978d0e61584a196fcc812a729b0adf679e4954d6557c909a85507f7456a3",
+   "bytes": 28778,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "ae34978d0e61584a196fcc812a729b0adf679e4954d6557c909a85507f7456a3",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-stop-semantics-001.json",
+   "fixtureId": "bt-t9-stop-semantics-001",
+   "fixtureIds": [
+    "bt-t9-stop-semantics-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "70d3976efbd2de65caba42a3bd323f3e82a1eb41ffae577167d82194f6d423cf",
+   "bytes": 6087,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "70d3976efbd2de65caba42a3bd323f3e82a1eb41ffae577167d82194f6d423cf",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9/bt-t9-tick-object-axes-001.json",
+   "fixtureId": "bt-t9-tick-object-axes-001",
+   "fixtureIds": [
+    "bt-t9-tick-object-axes-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9",
+   "scope": "backtest",
+   "sha256": "d24d12c04adba21296ae5178c3d4a84cf0b895055dddabb4aa65558709b3ff34",
+   "bytes": 29146,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "indexRecordedSha256": "d24d12c04adba21296ae5178c3d4a84cf0b895055dddabb4aa65558709b3ff34",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 small-slice fixture; QA oracle reverify PASS 83daede28 (qa-m2-t9-oracle-reverify.md); honest INCOMPLETE_DIFF 29/7/119/490"
+  },
+  {
    "path": "rust/fixtures/engine/fixtures/eng-arm-confirm_age_stale-001.json",
    "fixtureId": "eng-arm-confirm_age_stale-001",
    "fixtureIds": [
@@ -21166,7 +21326,7 @@
    ],
    "indexRecordedSha256": "1fd32e03ea20125726a33b7be76660d5c21d18cab533451d37393da1b21e5dc8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_confirm_age_stale__hit"
   },
@@ -21200,7 +21360,7 @@
    ],
    "indexRecordedSha256": "7e3fbfac565c15ded933c1792fcf93a1bffa2c15d90f3ce994410ba7ef8763be",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#add_unfired_crowd"
   },
@@ -21234,7 +21394,7 @@
    ],
    "indexRecordedSha256": "1f31b64d0235872dd300ad7d11b07ed2f71ab0048c29248804a2d32d04d9d31a",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_dev_unwound__hit"
   },
@@ -21268,7 +21428,7 @@
    ],
    "indexRecordedSha256": "01bad79a578e706dbcc676b4712cb7bae64ebf4cc6e780e1fc89d0e26a6af4e2",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_dust_padded_crowd__hit"
   },
@@ -21302,7 +21462,7 @@
    ],
    "indexRecordedSha256": "396bc77a5e72e6fc3756d4c7a192bd071bf87da0e097b1770b336a8b20bd83c0",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#allow_allow_armadd_both_allow_wins"
   },
@@ -21336,7 +21496,7 @@
    ],
    "indexRecordedSha256": "5d18802c2391db4cdbc20489bcc85057565c44d1fb45549ecc3dc62e061cd0ef",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_abs_max_block_buy_wallets_low__hit"
   },
@@ -21370,7 +21530,7 @@
    ],
    "indexRecordedSha256": "5847df1b132962fd05a55a14ddcd2f6a8b20e9e361af2e840fa76b9dc846471b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_abs_mcap_from_peak_high__hit"
   },
@@ -21404,7 +21564,7 @@
    ],
    "indexRecordedSha256": "b604fc76c326743efc26309f0a17bf7e442da1c9ec3b20027b8fd8e387022afa",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_first_block_pump__hit"
   },
@@ -21438,7 +21598,7 @@
    ],
    "indexRecordedSha256": "a5a2a47f49e49b4dc0a94e7466ce44da3c2950a9ef4a601badf1c310de97522f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_gmgn_crowd_high__hit"
   },
@@ -21472,7 +21632,7 @@
    ],
    "indexRecordedSha256": "52ae4c1eff7a2a189075aa6b5c8d80eb8d5ad807cb57b3d6649aa7cdde343f85",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_launch_above_240__hit"
   },
@@ -21506,7 +21666,7 @@
    ],
    "indexRecordedSha256": "7922d5ef9f4aa2cd8b64fd0d1b4a3e128b6ed7369d7555a0257f0d89f37e6226",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_launch_below_140__hit"
   },
@@ -21540,7 +21700,7 @@
    ],
    "indexRecordedSha256": "76c13668304139340eaffb31ca7e673b875825dbd5add5059e26c593a4623876",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_lifetime_volume_high__hit"
   },
@@ -21574,7 +21734,7 @@
    ],
    "indexRecordedSha256": "fab4fe14fb2a867cc249f38754522a4f2ac85db7d6663eb8de52a2bb33b04979",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_rebound_chase_5s_high__hit"
   },
@@ -21608,7 +21768,7 @@
    ],
    "indexRecordedSha256": "2614288c409f27e34b181c69243fad04156751b81ae056f93b2f5e5f98c3bc93",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#mode_fam_plus_holder_fam_row"
   },
@@ -21642,7 +21802,7 @@
    ],
    "indexRecordedSha256": "cb1cac9fbe10f50cfb5abdf48564284b16f5cd23c67328f3a1f817b17cc05b2d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_gap_split__hit"
   },
@@ -21676,7 +21836,7 @@
    ],
    "indexRecordedSha256": "ed838146049b0f9314474b69d183856992f7792f72df0015dc3bc4c87ae10d86",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hhr_price_vs_mean180_low__hit"
   },
@@ -21710,7 +21870,7 @@
    ],
    "indexRecordedSha256": "726a06946eef59802f1634a7b79f8fbebe6f444cda0648782f96ebf3687b4c3f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hhr_weak_rebound_low__hit"
   },
@@ -21744,7 +21904,7 @@
    ],
    "indexRecordedSha256": "19704f94ab04e5463fc63a930fc7a0d189dd12581695b01f34a560ba7609a182",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_60s_band__hit_low"
   },
@@ -21778,7 +21938,7 @@
    ],
    "indexRecordedSha256": "c6267564cba9673d3ed3ec44e06025afaf585cbbaba343def539e8e68642a66d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_act90_heavy__hit"
   },
@@ -21812,7 +21972,7 @@
    ],
    "indexRecordedSha256": "a37ef91a820d567a0593833d633aed5bd25c3d665c614ae6c801f8de7ac1d685",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_anchor_whale_buy__hit"
   },
@@ -21846,7 +22006,7 @@
    ],
    "indexRecordedSha256": "35ca5164e96f2e75014db47b7e55e8509120df8813529ebdcc754919c8847225",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_block_liquidity_heavy__hit"
   },
@@ -21880,7 +22040,7 @@
    ],
    "indexRecordedSha256": "44063f3c053016848a1a45b2d78dfbc1187b5750ab6bbd81453ec846944bd24d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_burst_wave_sell_heavy__hit"
   },
@@ -21914,7 +22074,7 @@
    ],
    "indexRecordedSha256": "41379e99c00501b46d45160c9e59a2647d757ea8069029d99cc6098e33b84cd7",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_gap90__hit"
   },
@@ -21948,7 +22108,7 @@
    ],
    "indexRecordedSha256": "858344b4ac3faa187b39ac79300845d502f7299868754f5a167afa526f863b68",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_holder_shrink__hit"
   },
@@ -21982,7 +22142,7 @@
    ],
    "indexRecordedSha256": "d9d179508c0443fa7b5b50c8a1fb34b1850d3049f7fb7dfc482c631255e5b457",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_launch_big_buy_thin__hit"
   },
@@ -22016,7 +22176,7 @@
    ],
    "indexRecordedSha256": "1adcace0a22644899ad20592cd00144fa93263e4179d5950db6a10806d88c34e",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_launch_mcap_dump__hit"
   },
@@ -22050,7 +22210,7 @@
    ],
    "indexRecordedSha256": "66893827f49dc6475576a39e0868b310cfaf963d88138fce1609de728482772e",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_long_gap__hit"
   },
@@ -22084,7 +22244,7 @@
    ],
    "indexRecordedSha256": "2d06d15b73efad972f52c5c24cd982aa80a44d13eca585a33a13ed3f359ce28c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_ma60_deep_fall__hit"
   },
@@ -22118,7 +22278,7 @@
    ],
    "indexRecordedSha256": "544396e683555d070d75d850e8b9cdcda1116bc28c29b3f9cbe04d48a68f103f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_machine_net_buy__hit"
   },
@@ -22152,7 +22312,7 @@
    ],
    "indexRecordedSha256": "2364eb69910beb61f0e3a507041329f522ea5fed987d60833073a80c92bb3b77",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_mean180_premium__hit"
   },
@@ -22186,7 +22346,7 @@
    ],
    "indexRecordedSha256": "2c2ea239970fcc7ba81285503597be9247a93b7b998981b886256d366d223ef4",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_near_peak_high_cap__hit"
   },
@@ -22220,7 +22380,7 @@
    ],
    "indexRecordedSha256": "cf6c8e6c513492b8c27a31ecee7cf4d07420ba7c32e83cd8150f55d315f532f7",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_net_buy_negative__hit"
   },
@@ -22254,7 +22414,7 @@
    ],
    "indexRecordedSha256": "c5fce92e95e9c3e93d79478cdb135ab33f842b2672915e4bc230b65105f2e292",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#allow_high_hold_peak_dry"
   },
@@ -22288,7 +22448,7 @@
    ],
    "indexRecordedSha256": "7d615cf8a65fa1fdaa4f8e9036bd8ff75c14aa1e6f3e7d9cb2e4097271bafc50",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_rise_concentration_low__hit"
   },
@@ -22322,7 +22482,7 @@
    ],
    "indexRecordedSha256": "acfe6d74629bd0e10a4dfbde9c6235eeb4f8a9bb87522d7bffbdde4b8f5d1c98",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_sell_tick_heavy__hit"
   },
@@ -22356,7 +22516,7 @@
    ],
    "indexRecordedSha256": "a87204f4168679a93653f3afbebee6e4890e86aba2d5b683c25cb7d68ed9439f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_sybil_cluster_overhang__hit"
   },
@@ -22390,7 +22550,7 @@
    ],
    "indexRecordedSha256": "a9ad509e45c6d9c4f7b98cf098967e66a4885831051b951d87c30d56a58f6118",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_thin_roundtrip__hit"
   },
@@ -22424,7 +22584,7 @@
    ],
    "indexRecordedSha256": "2e98aad7f0a30ac269a39562c6306fcbb5d6d54cf37fcb87d0093942d5191863",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_thin_turnover__hit"
   },
@@ -22458,7 +22618,7 @@
    ],
    "indexRecordedSha256": "5ef51b7e275447bd96701c088e9be38a49ff089bfc7d61740dfcb766c422f26c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hmct_chg30_overextended__hit"
   },
@@ -22492,7 +22652,7 @@
    ],
    "indexRecordedSha256": "0618c79112cda4656a4a61729291674e163face9c0b8f0217d0030847c20b7f4",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hmct_holders_ex_dust_low__hit"
   },
@@ -22526,7 +22686,7 @@
    ],
    "indexRecordedSha256": "f0e0a00bd3487aaad9abc909ea2a1d2870139cfb3a5720da0208a0cccb37cf3b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hmct_sybil_cluster_thin__hit_hes"
   },
@@ -22560,7 +22720,7 @@
    ],
    "indexRecordedSha256": "3c06afa1acc23d8ea16e3ab5c5cbab263a999605eed9757da9f758cd9df4f0cc",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#mode_holder_loss_default"
   },
@@ -22594,7 +22754,7 @@
    ],
    "indexRecordedSha256": "e5a85913477e620ef2a0bfc6a0316465bb7bc662ed52b9c80623e719b3403381",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_late_reheat__hit"
   },
@@ -22628,7 +22788,7 @@
    ],
    "indexRecordedSha256": "2d82dca06fd43788a207d4a03b2ea60bd298e3b81d0b6ca0056e5624c8c3a2ec",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_launch_bundle_dom__hit"
   },
@@ -22662,7 +22822,7 @@
    ],
    "indexRecordedSha256": "d4cb331d2bb61bb8bcae69f158b1f51a071c88e24f7c6ba6090b60c091c9ab5f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_market_newborn_hot__hit"
   },
@@ -22696,7 +22856,7 @@
    ],
    "indexRecordedSha256": "d87e0b89bac5f87e1f9206c9483f1b690d2965132dd773e447d21f381e3cad63",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_big_block_buy__hit"
   },
@@ -22730,7 +22890,7 @@
    ],
    "indexRecordedSha256": "829848a540515a948b512a2b9e00ca5144812146c890066a597f8c48f3ec34a7",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_big_buyer_dumping__hit"
   },
@@ -22764,7 +22924,7 @@
    ],
    "indexRecordedSha256": "5622fc2d4e426841abaa13b0ba400653dc7e6afaa797cd6af6a7cc54d6904f78",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_burst_then_dry__hit"
   },
@@ -22798,7 +22958,7 @@
    ],
    "indexRecordedSha256": "f04bfcdfe43ef2a456e85ed18eea19e49ee991b142f4282d9c142ba58b4a46e3",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_dev_partial_sell__hit"
   },
@@ -22832,7 +22992,7 @@
    ],
    "indexRecordedSha256": "e605fd269930712f0eb25516336f33e072d3e44cb6975a998948220af57a14dd",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_double_giant_block__hit"
   },
@@ -22866,7 +23026,7 @@
    ],
    "indexRecordedSha256": "b6de10ba5616fa07b2b449369ab6ccca745846a537f9efaf010ff84ab5e1a013",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_age_since_first_big_buy_recent__hit"
   },
@@ -22900,7 +23060,7 @@
    ],
    "indexRecordedSha256": "4eeb710556332b6fd9f3518b7f13673bdfd675b69e95cb94418ccd4bbadc7e45",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_block_liq_uniform__hit"
   },
@@ -22934,7 +23094,7 @@
    ],
    "indexRecordedSha256": "a630a69881dba54b2ba328b8d0b9f42dd9b0675d017d1d06641d4388da6954a5",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#allow_allow_armadd_both_allow_wins"
   },
@@ -22968,7 +23128,7 @@
    ],
    "indexRecordedSha256": "1fea9c36668317ae2d1b99e9d24e9290bd241d5dc4711d0d96786d3cce15188d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_first_block_pump__hit"
   },
@@ -23002,7 +23162,7 @@
    ],
    "indexRecordedSha256": "c817ebcea7de45401c30afee87a2a11adc4e322ef7bfdbc40a762015f022e252",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_first_block_share_high__hit"
   },
@@ -23036,7 +23196,7 @@
    ],
    "indexRecordedSha256": "eb79bf51c02d61642bd8d7d0c4d0a85f8ac15f477f406289e498eefeb5f4fbb9",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_high_ath__hit"
   },
@@ -23070,7 +23230,7 @@
    ],
    "indexRecordedSha256": "9007362c84d9179279e3c5342d02fbd2e6e76afc969af469f57c47c5575a4745",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_holders_crowded__hit"
   },
@@ -23104,7 +23264,7 @@
    ],
    "indexRecordedSha256": "73aa469b9497d5ee4138f0190bd17a77978d5771f072591b3db883cb45bd22be",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_huge_block_buy__hit"
   },
@@ -23138,7 +23298,7 @@
    ],
    "indexRecordedSha256": "b60acd3713878e0056eb86b6c8b60c9b2ee52178d64c4482b31a955d9a6296f7",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_low_block_net_buy__hit"
   },
@@ -23172,7 +23332,7 @@
    ],
    "indexRecordedSha256": "6297da7be406cdee08dc0195ad4606ffa6c59beaf738a35a115c6cf509e9c812",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_low_exact_sell__hit"
   },
@@ -23206,7 +23366,7 @@
    ],
    "indexRecordedSha256": "1791cb28e97d86619997bc0cea0541e69f728b2764edb7c49551c322e8b8b509",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_micro_bundle_single__hit"
   },
@@ -23240,7 +23400,7 @@
    ],
    "indexRecordedSha256": "3d9a0bb545f057af804142de8ef3d10e544ff592b4f388562dae8f32da59f50f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_never_dipped_floor__hit"
   },
@@ -23274,7 +23434,7 @@
    ],
    "indexRecordedSha256": "fb97776ae0566e34e2cacb2313368e487937e708048f0df78091be17c001cb2e",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_post_peak_liq_high__hit"
   },
@@ -23308,7 +23468,7 @@
    ],
    "indexRecordedSha256": "b83a7948e7cd3d9cc22d4fd28dce126f69bbf6d10f0e575f316d30f13bbb2e6c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_real_holders_thin__hit"
   },
@@ -23342,7 +23502,7 @@
    ],
    "indexRecordedSha256": "710b9a9fcb82d032d2a400c6a7285dea4adaef6ff8b68033dcd011f2d348d2b1",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_same_wallet_roundtrip__hit"
   },
@@ -23376,7 +23536,7 @@
    ],
    "indexRecordedSha256": "1e5a4c88798f48b309a13b9159db7406c6887c9e127c6a8404a7a2bcc8111dc6",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_sellpoint_famous_sell_high__hit"
   },
@@ -23410,7 +23570,7 @@
    ],
    "indexRecordedSha256": "f07110268b29d530f94de091c3fecac43c4a2f2c7a153a68e27378c7e4693861",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_wave_crowd__hit"
   },
@@ -23444,7 +23604,7 @@
    ],
    "indexRecordedSha256": "af05dbf3b5f842382e72272355511eb9fa43e605fdbf7e12b73cc245c76b7cae",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_weak_momentum__hit"
   },
@@ -23478,7 +23638,7 @@
    ],
    "indexRecordedSha256": "1bce75f80421ea3a0d1bfd6e87f9df7eb89fc03299b260db28f353585b4309e4",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_exact_roundtrip__hit"
   },
@@ -23512,7 +23672,7 @@
    ],
    "indexRecordedSha256": "91522783f91230bce4405f33e6ed119ab63e4604c2b1196cbd7b20386ff94a46",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_famous_heavy__hit"
   },
@@ -23546,7 +23706,7 @@
    ],
    "indexRecordedSha256": "6d34333831cead5ee83553a7c50e83b0ae3afa12c797040d35d7790f52615879",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_fast_block_pull__hit"
   },
@@ -23580,7 +23740,7 @@
    ],
    "indexRecordedSha256": "ff10ff171281fd1a616778cba3c0cfd30bfedcc6755f8b9df40be8387b4129ca",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_first_big_buy_blocks__hit_05"
   },
@@ -23614,7 +23774,7 @@
    ],
    "indexRecordedSha256": "bb72afa9895ee00f3e2e7e6ed55d9c35a5524e9a90e23daa338ebd9c240eab45",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_first_big_buy_stale__hit"
   },
@@ -23648,7 +23808,7 @@
    ],
    "indexRecordedSha256": "b76cb8952409bb9ca8c7b2b6f731e71170c5ec70d68120625e4b01332cf6d67c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_first_block_pump_fade__hit"
   },
@@ -23682,7 +23842,7 @@
    ],
    "indexRecordedSha256": "fe4553bd10762046680ecd1a6b1f82a7231c79ede291fed194fe23e959c675e9",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_first_block_small_bundle__hit"
   },
@@ -23716,7 +23876,7 @@
    ],
    "indexRecordedSha256": "66e9d2873e5c7e958425bfe6405b4aad4df69c99e78a8f9660fc0a31e3cc7bb2",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_giant_buy_block__hit"
   },
@@ -23750,7 +23910,7 @@
    ],
    "indexRecordedSha256": "6b8a4f94a407eb74152d5e601d1b24ca622f37987cb8111a68cdd246735ff56f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_heavy_sell_pressure__hit"
   },
@@ -23784,7 +23944,7 @@
    ],
    "indexRecordedSha256": "8de45651ffa6e0cb80b941103f6fba62e5760de3452198f5f7c384bebb866f2c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_holder_fast_drawdown_rebound__hit"
   },
@@ -23818,7 +23978,7 @@
    ],
    "indexRecordedSha256": "2e7f31ac9ef3f31c5290172f778daa4579d0ce99eab5caf33da254ec5fddfe76",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_holder_recent4_no_growth__hit"
   },
@@ -23852,7 +24012,7 @@
    ],
    "indexRecordedSha256": "f9701891eee5f4cb92bf2941fa03fc8fa6338b87886b205a07a8a0730b8e1eac",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_holder_recent4_weak__hit"
   },
@@ -23886,7 +24046,7 @@
    ],
    "indexRecordedSha256": "87fc5e41a20d52ab8de21866ec0e4a3507687c706f0abdb4077e39f8a6dc64ea",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_holder_stall__hit"
   },
@@ -23920,7 +24080,7 @@
    ],
    "indexRecordedSha256": "5cde956cf404649986bff171fd5b767567b71dc5186b2f35ea3f101ded3a6161",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_late_no_pit_drop__hit"
   },
@@ -23954,7 +24114,7 @@
    ],
    "indexRecordedSha256": "3c7473d4d7949eac2a24ffd47615a08799da78b2511b107c3cba431e7f58e52c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_late_shape_broken__hit"
   },
@@ -23988,7 +24148,7 @@
    ],
    "indexRecordedSha256": "fdb2ddb366c96cd2311829967d526ae762222a1b3a7d87a2d28bd0d740bacbfb",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_late_weak_rebound_pit__hit"
   },
@@ -24022,7 +24182,7 @@
    ],
    "indexRecordedSha256": "494453339acf66460eab7477336bfc1289e7edbe99259ee01de5e64d2e206167",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_launch_break_big_age__hit"
   },
@@ -24056,7 +24216,7 @@
    ],
    "indexRecordedSha256": "3d42bcc778e5d68724129e792569ddc154c80192eda3418b85035df6c3155612",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_low_block_liquidity__hit"
   },
@@ -24090,7 +24250,7 @@
    ],
    "indexRecordedSha256": "325133c25ab708ac90c3688b8044aaf28e8218c8d8f6a8a1f9acfef9283dd894",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_machine_net_buy_heavy__hit"
   },
@@ -24124,7 +24284,7 @@
    ],
    "indexRecordedSha256": "ec72b3670562dd765f9672ca8eec85cf73aa10b6db1577f6834a006a9fb9d06b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_micro_bundle_streak__hit"
   },
@@ -24158,7 +24318,7 @@
    ],
    "indexRecordedSha256": "1cfa376ae984c3632646000db287900ac01c1561c46e9bb8af2e85e9a9db1ab8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_multi_wallet_bundle__hit"
   },
@@ -24192,7 +24352,7 @@
    ],
    "indexRecordedSha256": "ca660d475cca1db0ba975770cb7afd27b2c3c80ba5f2e2ee0e31513b31ad02b6",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_no_buyer_after_first_wave__hit"
   },
@@ -24226,7 +24386,7 @@
    ],
    "indexRecordedSha256": "0e46dc0a0b0387d35bfd72c993b2bfa571d5b67c5a0daa075b96efabde3b3f19",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_notorious_holder__hit"
   },
@@ -24260,7 +24420,7 @@
    ],
    "indexRecordedSha256": "39462c1dd6161dd2262b137f8994dac025f9c34c325091fa52c0db41401f5f55",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_post_peak_dry__hit"
   },
@@ -24294,7 +24454,7 @@
    ],
    "indexRecordedSha256": "716c809a3780d881e05b1c3342c08cd9121988673d2feb43f3127a0c06f1cb60",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_post_peak_small_buy_dominant__hit"
   },
@@ -24328,7 +24488,7 @@
    ],
    "indexRecordedSha256": "8e9f03495087fa3b7fb3b47a6a340600614f3649875ed89fff547319e354baa8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_pulse_leg__hit"
   },
@@ -24362,7 +24522,7 @@
    ],
    "indexRecordedSha256": "9939ae44578f9a460c7a478694be5f2b20991d5adf18934e1d31758567720c42",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_pure_pair_share__hit"
   },
@@ -24396,7 +24556,7 @@
    ],
    "indexRecordedSha256": "6ad9987fce6d4447c4be9612d6346bc1be8105c3d4727e8e321b5ae56f6247cd",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_recent_block_rise__hit"
   },
@@ -24430,7 +24590,7 @@
    ],
    "indexRecordedSha256": "630e1d5c7fb2ae5deb1dfdd251a481e2b31786ecec2c1fc20f5d0f9090c08ffe",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_reg_act15s_overheated__hit"
   },
@@ -24464,7 +24624,7 @@
    ],
    "indexRecordedSha256": "c1c43662e7ba05d0972a1376f6aa42fb654a3203e23c4816fc40c2111eb19723",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_reg_blk_net_buy_weak__hit"
   },
@@ -24498,7 +24658,7 @@
    ],
    "indexRecordedSha256": "e8e258d842e16de5b32263d06bc61c62829c5df7a75bc6622b424e3beef535e0",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_reg_effective_buyers_thin__hit"
   },
@@ -24532,7 +24692,7 @@
    ],
    "indexRecordedSha256": "64abed30da25451c4bf44c52f95a23b87d2c371c2179bb6d84b30a04a03232d8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_reg_launch_bundle_cluster_dom__hit"
   },
@@ -24566,7 +24726,7 @@
    ],
    "indexRecordedSha256": "b7f27a1c44feda6ca895c57abcfcb6c1e787ac15b79bb080dedf1d21acbf4dcb",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_reg_post_gap_buy_thin__hit"
   },
@@ -24600,7 +24760,7 @@
    ],
    "indexRecordedSha256": "240ffef49e65c9aa3e1d122902f8600cade42618401d20cc1c45dd899b2c9b10",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_small_bundle_share_high__hit"
   },
@@ -24634,7 +24794,7 @@
    ],
    "indexRecordedSha256": "4f435510d4d8d6e056303e3e39cd7b34155cf15beb4a37029b69b750e67a13f9",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_tail_quiet__hit"
   },
@@ -24668,7 +24828,7 @@
    ],
    "indexRecordedSha256": "924dc3e096483618bef5dd4848662e8bb423555ad43ee4c85c312f2c7d13239b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_thin_main_blocks__hit"
   },
@@ -24702,7 +24862,7 @@
    ],
    "indexRecordedSha256": "74c9a182f4562a7aed02fe4d03bc2578d031fbf3a9e1aa41d9a64ce309afcd9c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_top2_bundle_hold_low__hit"
   },
@@ -24736,7 +24896,7 @@
    ],
    "indexRecordedSha256": "f43c1a6b50b377d934ba79c0b224d3e6a2dc4670ccc548b15f21f209dafe00ca",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_uniform_buy_amount__hit"
   },
@@ -24770,7 +24930,7 @@
    ],
    "indexRecordedSha256": "79770b6aa3c4aedd0b1d5b46a8852ee48cc6bc64776c18460cad071dacd592ff",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_organic_dev_selfbuy_high__hit"
   },
@@ -24804,7 +24964,7 @@
    ],
    "indexRecordedSha256": "7e33a212a781626606d22e932ec01c76db82658351dd7bfba03cebfe96f1d249",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_organic_max_block_buy_wallets_low__hit"
   },
@@ -24838,7 +24998,7 @@
    ],
    "indexRecordedSha256": "d8504a3f426465933d6fbef9fb9c1e5cf8416e543092f94a64a01fd69d056698",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_prior_buyers_gone__hit_5_1"
   },
@@ -24872,7 +25032,7 @@
    ],
    "indexRecordedSha256": "41c0dbf2f40df8a86380fce64be5da447aefb9d80928b9c62514e008d8ef6197",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_quiet_hold_mcap_low__hit"
   },
@@ -24906,7 +25066,7 @@
    ],
    "indexRecordedSha256": "93b9859c0212d86ede7f4875a4366260a5074c49b823e79800e4bdac9201fe25",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_quiet_hold_post_bigbuy_churn_high__hit"
   },
@@ -24940,7 +25100,7 @@
    ],
    "indexRecordedSha256": "93a761668ffa3779dfde574706896ec5e81593e5f65d5714ab613819399b6a98",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_quiet_hold_top2_concentrated__hit"
   },
@@ -24974,7 +25134,7 @@
    ],
    "indexRecordedSha256": "bfb284502751158d84f85280d6e41d7d334065ed59df57b0629c7918d50b343d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#allow_allow_plus_armadd_ignored"
   },
@@ -25008,7 +25168,7 @@
    ],
    "indexRecordedSha256": "81690c56f661660845eb874f4a0a72c3e1218da1b972014c40f1e75534e14102",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_rise_leg_start_high__hit"
   },
@@ -25042,7 +25202,7 @@
    ],
    "indexRecordedSha256": "6f45371e8651c7f8d475cb8499ed9a31adf3e00d387aaa9b25b6b42cb23d0dba",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#mode_trend_removed_no_trend_rows"
   },
@@ -25076,7 +25236,7 @@
    ],
    "indexRecordedSha256": "65f27a8133c2b0dc3859cda80d22703645f2a5aa8852a072eee5ee018d7a6e05",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#mode_family_tail_hit_unactivated"
   },
@@ -25110,7 +25270,7 @@
    ],
    "indexRecordedSha256": "5b7306f1688019979319953434f27623353b33531f4e98f7954f70445b077941",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_split_buy__hit"
   },
@@ -25144,7 +25304,7 @@
    ],
    "indexRecordedSha256": "8d4414965ffded19544c6234536e4ea5dd92ee777327d1e7aaca2689b8c2804a",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_tiny_buy_crowd__hit"
   },
@@ -25178,9 +25338,195 @@
    ],
    "indexRecordedSha256": "8abf71ae045580ec039786f9e09e9e88478af746eedc1e574b788f07f3e54206",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "arm_evaluate",
    "sourceTest": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json#mode_clean_cheat_class"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-e9-retired-stall-close.json",
+   "fixtureId": "eng-e9-retired-stall-close",
+   "fixtureIds": [
+    "eng-e9-retired-stall-close"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "72fbe7de104d7b24b5f0f669a6439174bdbeb282bea7245f227b6acc71a540bb",
+   "bytes": 1960,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E9: strategy pack carries retired definition.stallClose -> regular fail-fast [T233] (non-Gate0 error path)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "failfast"
+   ],
+   "tags": [
+    "failfast",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "72fbe7de104d7b24b5f0f669a6439174bdbeb282bea7245f227b6acc71a540bb",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 rust-spec fixture (failfast; 19 rust-spec of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e10-corpus-enrich-ok.json",
+   "fixtureId": "eng-gate0-e10-corpus-enrich-ok",
+   "fixtureIds": [
+    "eng-gate0-e10-corpus-enrich-ok"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "35f12cfa4d1b378c72d1869b5105bab4cad277dfbfca867501c6c7c449a34a64",
+   "bytes": 2190,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E10: corpusEnrich base/experiment true is active config and does NOT trigger Gate 0",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "35f12cfa4d1b378c72d1869b5105bab4cad277dfbfca867501c6c7c449a34a64",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e11-backtest-key-ignored-ok.json",
+   "fixtureId": "eng-gate0-e11-backtest-key-ignored-ok",
+   "fixtureIds": [
+    "eng-gate0-e11-backtest-key-ignored-ok"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "849382f30840142d787eb03ca8dcce8d4cd8bd58c50ef2083b618205b8542cec",
+   "bytes": 1960,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E11: experiment.config.backtest.knownFactorShortCircuit is ignored by M5 realtime/virtual",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "849382f30840142d787eb03ca8dcce8d4cd8bd58c50ef2083b618205b8542cec",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e2-module-non-v2.json",
+   "fixtureId": "eng-gate0-e2-module-non-v2",
+   "fixtureIds": [
+    "eng-gate0-e2-module-non-v2"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "8d53d30bbbc258842a7e3d6440a3b495b61b73ecc38efbe177123568249568eb",
+   "bytes": 2497,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E2: strategy pack factor-gate modules non-v2 (M3 helper messages in module key order)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "8d53d30bbbc258842a7e3d6440a3b495b61b73ecc38efbe177123568249568eb",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e2b-missing-factorcheck.json",
+   "fixtureId": "eng-gate0-e2b-missing-factorcheck",
+   "fixtureIds": [
+    "eng-gate0-e2b-missing-factorcheck"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "f39b15b548dcf8c42e71b5259812f00b4b7b805e4db7f6db326a1d7f89be7067",
+   "bytes": 2239,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E2b U1: three gate modules v2 but factorCheck absent -> fail-fast",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "f39b15b548dcf8c42e71b5259812f00b4b7b805e4db7f6db326a1d7f89be7067",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e2b-signalgate-no-gates.json",
+   "fixtureId": "eng-gate0-e2b-signalgate-no-gates",
+   "fixtureIds": [
+    "eng-gate0-e2b-signalgate-no-gates"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "f91fdff9b1b27cb06b0e82b195a514fea174a2e572dd10109e8d724cd43280a5",
+   "bytes": 2815,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E2b U2: signalGate buy leg with no gate modules -> missing gate keys + factorCheck + signalGate reason",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "f91fdff9b1b27cb06b0e82b195a514fea174a2e572dd10109e8d724cd43280a5",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-e4-prefetch-sell-leg.json",
@@ -25208,7 +25554,100 @@
    "tags": [],
    "indexRecordedSha256": "c53608e925d1234431d28cfd7dd76ff85051609f48477e2bf93b914667943336",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e5-base-prebuy-ok.json",
+   "fixtureId": "eng-gate0-e5-base-prebuy-ok",
+   "fixtureIds": [
+    "eng-gate0-e5-base-prebuy-ok"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "6ee3082168befa332257999abea988c201c0bbb75555f48e4b21568f7b2fa6c5",
+   "bytes": 1951,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E5 positive: base_config root preBuyCheck object does NOT trigger (experiment own key only)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "6ee3082168befa332257999abea988c201c0bbb75555f48e4b21568f7b2fa6c5",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e5-experiment-prebuy.json",
+   "fixtureId": "eng-gate0-e5-experiment-prebuy",
+   "fixtureIds": [
+    "eng-gate0-e5-experiment-prebuy"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "8cdf3763d5b131e9193e03ef74130403d3988e76c515c5c99835979639a35484",
+   "bytes": 2334,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E5: experiment.config.preBuyCheck present -> legacy preBuy chain fail-fast",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "8cdf3763d5b131e9193e03ef74130403d3988e76c515c5c99835979639a35484",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e6-permanent-block.json",
+   "fixtureId": "eng-gate0-e6-permanent-block",
+   "fixtureIds": [
+    "eng-gate0-e6-permanent-block"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "5415b2730481c43c56ee79bd62b0725b62346c7c380ca399e385cfc47b23967f",
+   "bytes": 2414,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E6: experiment.config.strategiesConfig.permanentBlockCondition non-empty -> fail-fast",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "5415b2730481c43c56ee79bd62b0725b62346c7c380ca399e385cfc47b23967f",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-e7-online-profile.json",
@@ -25236,7 +25675,69 @@
    "tags": [],
    "indexRecordedSha256": "ada8252a17453eb6afc51a3b88df6a4102f0e6d8c2d067dc5ce16a806fb9265f",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e8-default-off-services.json",
+   "fixtureId": "eng-gate0-e8-default-off-services",
+   "fixtureIds": [
+    "eng-gate0-e8-default-off-services"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "5b948fa7d05bddba3865044ec229db992600d91e1edb83eecc15f5d79c818dec",
+   "bytes": 3343,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E8: four default-off services explicitly enabled under fourmemeWs -> fail-fast (4 ordered items)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "5b948fa7d05bddba3865044ec229db992600d91e1edb83eecc15f5d79c818dec",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-gate0-e8-observation-exception-ok.json",
+   "fixtureId": "eng-gate0-e8-observation-exception-ok",
+   "fixtureIds": [
+    "eng-gate0-e8-observation-exception-ok"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "f9155ee5f4e74e5cd04cdacf52d336928a05b80351a05ba4db3d78b2f65af2b9",
+   "bytes": 2088,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "E8 exception: observationSignals.enabled=true does NOT fail-fast (in-scope default-off service)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "gate0"
+   ],
+   "tags": [
+    "gate0",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "f9155ee5f4e74e5cd04cdacf52d336928a05b80351a05ba4db3d78b2f65af2b9",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-gang-platform.json",
@@ -25264,7 +25765,7 @@
    "tags": [],
    "indexRecordedSha256": "c6c6c86cb6a605fea24fa7b8183cef05a52d8c6802c9bd3b10efd4a62510a8a4",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-legacy-leg-field.json",
@@ -25292,7 +25793,7 @@
    "tags": [],
    "indexRecordedSha256": "62bbdc3424c5361693966274aaab1ba61b983ccd2bb31c8e91c1e3c00a5405ad",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-positive-u3-observation-signals.json",
@@ -25320,7 +25821,7 @@
    "tags": [],
    "indexRecordedSha256": "2a7201736666b3ee816056071d362d4ecafd8f1148128a43ad8f012b2b3b829c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-u1-missing-module.json",
@@ -25348,7 +25849,7 @@
    "tags": [],
    "indexRecordedSha256": "0efbdc610b7a7dab57ad85c816cc94b49a6fe8ef37e94eea2b62357319e3b0e0",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-gate0-u2-signal-gate-only.json",
@@ -25376,7 +25877,7 @@
    "tags": [],
    "indexRecordedSha256": "de04ca1184fc572623905ffa881d6deb03a4cfc64a6b21a9f3ba292b844073e2",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 gate0 rust-spec fixture (7 of 184)"
+   "note": "M5-T9 gate0 rust-spec fixture (17 of 207)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-key-trend-factors-001.json",
@@ -25408,9 +25909,44 @@
    ],
    "indexRecordedSha256": "ab59cc80c9ec160d61fdf17fc9d99a1805a116923d9111ae96fe4e85dd12c123",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "rust/fixtures/fa/t4e/fa-t4e-keys-001.json + FactorBuilder.buildFactorValuesForTimeSeries"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-buy-execution-001.json",
+   "fixtureId": "eng-live-buy-execution-001",
+   "fixtureIds": [
+    "eng-live-buy-execution-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "eda80700cb54bd411205194ba528ac8cec974f08b39a0fc14b2016dd76f379bf",
+   "bytes": 25627,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "_executeBuyLive branch matrix (real JS engine + fake trader/PM): amount zero, card quota, manual amount, max positions, reserve balance gate, preflightReject, streak/breaker, fill estimate fallback, invalid qty, trader exception, bnbUsd zero",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "live",
+    "buy_execution"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "buy-execution"
+   ],
+   "indexRecordedSha256": "eda80700cb54bd411205194ba528ac8cec974f08b39a0fc14b2016dd76f379bf",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.4 buy_execution; m5_live_buy / _test_live_buy_amount_denomination"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-live-crypto-vectors-001.json",
@@ -25442,7 +25978,7 @@
    ],
    "indexRecordedSha256": "5c7c5d59b4d6b1f93cdc3742aa7370de2e1be3d12c25cbd4d614c78723ba63aa",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "traders-live.md §8.4 eng-live-crypto-vectors-*"
   },
@@ -25476,9 +26012,80 @@
    ],
    "indexRecordedSha256": "8324300c56fbc02b6d1d7c3b47b3175d5a2f7ed2227326331b37da8237ca5600",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_live_dust_close.cjs / test/_test_live_record_trade_clamp.cjs / traders-live §8.4"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-default-projection-zero-call-001.json",
+   "fixtureId": "eng-live-default-projection-zero-call-001",
+   "fixtureIds": [
+    "eng-live-default-projection-zero-call-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "84335fcf787b14602fecf84b185139e74b9c235f0484df763bda09f9bc5182c1",
+   "bytes": 1757,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "FA default projection 6 keys (issuerAccountState=null; gmgnEntryChecked=0; 4 gmgnEntry* null) + metadata marker keys absent (real JS FA)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract",
+    "live",
+    "default_projection"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "default-projection"
+   ],
+   "indexRecordedSha256": "84335fcf787b14602fecf84b185139e74b9c235f0484df763bda09f9bc5182c1",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.4 default_projection_zero_call; pointtype-arm-matrix factorKeys"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-default-projection-zero-call-002.json",
+   "fixtureId": "eng-live-default-projection-zero-call-002",
+   "fixtureIds": [
+    "eng-live-default-projection-zero-call-002"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "skeleton",
+   "sha256": "fcbbe7eba890f8d1eee60816d877f79e784a7bdeb8f54ddc8316faf701a4a93d",
+   "bytes": 2258,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "default-off services zero-call: observationSignals absent -> no ObservationSignalService constructed; gate services untouched at initialize (rust-spec engine scenario)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "rust-spec",
+   "areas": [
+    "live",
+    "default_projection"
+   ],
+   "tags": [
+    "engine-scenario",
+    "live",
+    "default-projection",
+    "rust-spec"
+   ],
+   "indexRecordedSha256": "fcbbe7eba890f8d1eee60816d877f79e784a7bdeb8f54ddc8316faf701a4a93d",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 rust-spec fixture (engine scenario; 19 rust-spec of 207)",
+   "kind": "engine_scenario"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-live-dust-close-001.json",
@@ -25511,7 +26118,7 @@
    ],
    "indexRecordedSha256": "356ff0756fdfdfa6569326a93d19384af6722fb84cb2ea5b7c4389a5dcbc8b01",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_dust_close.cjs"
   },
@@ -25546,9 +26153,45 @@
    ],
    "indexRecordedSha256": "d9170f12c802a6be49254968a79d78f8643979b8a31fe7b14d8ea3e1654dcc96",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_dust_close.cjs"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-flap-conversion-001.json",
+   "fixtureId": "eng-live-flap-conversion-001",
+   "fixtureIds": [
+    "eng-live-flap-conversion-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "1d3f5255a586970be47ecd8aebdc886efda2dcf4b83bbe3c3593b27cf3368974",
+   "bytes": 8478,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "Flap NativeToQuoteSwapNotSupported (0x6a855977) nested revert error candidate matrix (real JS FlapPortalTrader._isNativeToQuoteSwapNotSupported)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract",
+    "live",
+    "flap_conversion"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "flap-conversion"
+   ],
+   "indexRecordedSha256": "1d3f5255a586970be47ecd8aebdc886efda2dcf4b83bbe3c3593b27cf3368974",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.4 flap_conversion; _test_flap_quote_conversion A; T425"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-live-flap-tax-quote-001.json",
@@ -25580,7 +26223,7 @@
    ],
    "indexRecordedSha256": "bec45fe0b84a0f68bfffd5927f64bda4a709f675ea802ca864a2d2bd880000eb",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_flap_tax_guard.cjs / test/_test_flap_minout_signal_anchor.cjs"
   },
@@ -25614,7 +26257,7 @@
    ],
    "indexRecordedSha256": "4b8383447a50a4f916c606936f07f0f457e2f0cd83de82482077e57255762aac",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "traders-live.md §8.3 item 4"
   },
@@ -25648,7 +26291,7 @@
    ],
    "indexRecordedSha256": "a95970840edac14d7b331d88843c8db00c8b77010fcb76e9395bed0d481f01c8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_gas_dynamic.cjs"
   },
@@ -25682,9 +26325,43 @@
    ],
    "indexRecordedSha256": "a83d854e69f4cecb91a197736e8908add898a87699e120b3c09d3cf512ea60ab",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_manual_trade_queue.cjs [1][2]"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-nonce-recovery-001.json",
+   "fixtureId": "eng-live-nonce-recovery-001",
+   "fixtureIds": [
+    "eng-live-nonce-recovery-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "df661dc4098a06bbf61218bef8399dd534afcb7b9249cf137ccf37c91b36c383",
+   "bytes": 8017,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "BaseTrader nonce/already-known error classification + raw-tx extraction sources (real JS BaseTrader)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "live"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "nonce"
+   ],
+   "indexRecordedSha256": "df661dc4098a06bbf61218bef8399dd534afcb7b9249cf137ccf37c91b36c383",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.3 item 3; m5_traders_base nonce helpers"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-live-observation-001.json",
@@ -25716,7 +26393,7 @@
    ],
    "indexRecordedSha256": "e3e56002cb30ff83038d7c6ab640dca3203f0798c42509419a98354c9cefba0b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_observation_signals.cjs"
   },
@@ -25750,7 +26427,7 @@
    ],
    "indexRecordedSha256": "4a8db9968170a43b9d4509635a7a366499aeda1c14157123c12ef17098fa2d5c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_pancake_v2_sell_quote_units.cjs"
   },
@@ -25783,7 +26460,7 @@
    ],
    "indexRecordedSha256": "daec83b7b58b7385eb4393d3808cbf64bd40604cdef5b7bfab2adfab03dc69e8",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "module_contract",
    "sourceTest": "test/_test_live_hardening.cjs [1]"
   },
@@ -25818,7 +26495,7 @@
    ],
    "indexRecordedSha256": "26903be1c62eb9fc11a985e0498f897a9c0aa0ff7f444c3a41937d8e6abcb403",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_record_trade_clamp.cjs"
   },
@@ -25853,7 +26530,7 @@
    ],
    "indexRecordedSha256": "d12315e7157fe9a3c9f4036e5e8a19d406a6d647ee5212d440a029c16e96c65d",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_record_trade_clamp.cjs"
   },
@@ -25888,7 +26565,7 @@
    ],
    "indexRecordedSha256": "f2569d31572fd9b56882c52c97dca10128bf233a78a83d6fd734133aeb6b6d4e",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_record_trade_clamp.cjs"
   },
@@ -25923,7 +26600,7 @@
    ],
    "indexRecordedSha256": "92f4206f3f45b9a7215e4bf51da35421bb6b5eff715245360502e2551d6a0ccf",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_record_trade_clamp.cjs"
   },
@@ -25958,9 +26635,250 @@
    ],
    "indexRecordedSha256": "375cb5ab5fd35e59da8369b2e4948fbc24c22c837838dafa8cf08fe60ca7e2ae",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_live_record_trade_clamp.cjs"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-sell-execution-001.json",
+   "fixtureId": "eng-live-sell-execution-001",
+   "fixtureIds": [
+    "eng-live-sell-execution-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "e01aa1194c2cf48349b687d7c088b22fa307c12f1bb682c82d8dfe779839b4da",
+   "bytes": 27508,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "_executeSell/_executeSellLive branch matrix (real JS engine + fake trader/PM): no holding, partial sell card ledger, full sell, failure cooldown, 5-failure breaker, trader exception, externalDisposal, on-chain cap, success clears streak/cooldown, received fallback",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "live",
+    "sell_execution"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "sell-execution"
+   ],
+   "indexRecordedSha256": "e01aa1194c2cf48349b687d7c088b22fa307c12f1bb682c82d8dfe779839b4da",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.4 sell_execution; m5_live_sell"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-telegram-events-001.json",
+   "fixtureId": "eng-live-telegram-events-001",
+   "fixtureIds": [
+    "eng-live-telegram-events-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "e09841fae9790dbd78d6b00e1aafcea3d63f766195027ba412e7d698fe44a159",
+   "bytes": 12634,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "TelegramNotifier constructor/sendMessage/sendWithRetry backoff/testConnection (real JS, stub fetch; zero network)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "telegram"
+   ],
+   "indexRecordedSha256": "e09841fae9790dbd78d6b00e1aafcea3d63f766195027ba412e7d698fe44a159",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §4.10.4; m5_traders_support telegram_notifier_contract"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-telegram-events-002.json",
+   "fixtureId": "eng-live-telegram-events-002",
+   "fixtureIds": [
+    "eng-live-telegram-events-002"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "d74898c576b4a273a8859a9664c315d78d6031346efd4fb00566d8a2028f8418",
+   "bytes": 5545,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "TelegramNotifier buildGMGNUrl/shortenAddress/formatNumber/formatPercent/formatDate (real JS; TZ=UTC offset 0)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "telegram"
+   ],
+   "indexRecordedSha256": "d74898c576b4a273a8859a9664c315d78d6031346efd4fb00566d8a2028f8418",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "src/services/TelegramNotifier.js utility methods"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-telegram-events-003.json",
+   "fixtureId": "eng-live-telegram-events-003",
+   "fixtureIds": [
+    "eng-live-telegram-events-003"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "33cd827be4820efe4cbcb0e1d4baa262381dfaed9f44767907a4175286b90fec",
+   "bytes": 10871,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "ExperimentEventService.createEvent row shape (buy/sell/minimal/null experimentInfo; real JS + stub db)",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "telegram",
+    "event"
+   ],
+   "indexRecordedSha256": "33cd827be4820efe4cbcb0e1d4baa262381dfaed9f44767907a4175286b90fec",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §4.10.4; m5_traders_support experiment_event_service_contract"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-live-wallet-matrix-001.json",
+   "fixtureId": "eng-live-wallet-matrix-001",
+   "fixtureIds": [
+    "eng-live-wallet-matrix-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "56505ac38c424f8017b5b11452e063a44c74f66099e92e99e2df523c3058148c",
+   "bytes": 89216,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "live wallet/trader initialization matrix (real JS _initializeLiveTrader + fake trader factory): dual-source validation, executor load/decrypt/reserve, RPC resolution, dual-platform shareSigner, error passthrough",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "live",
+    "wallet_matrix"
+   ],
+   "tags": [
+    "module-contract",
+    "live",
+    "wallet-matrix"
+   ],
+   "indexRecordedSha256": "56505ac38c424f8017b5b11452e063a44c74f66099e92e99e2df523c3058148c",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "traders-live §8.4 wallet_matrix; _test_live_executor_loading / _test_live_dual_platform / m5_live_wallet"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-manual-executors-routes-001.json",
+   "fixtureId": "eng-manual-executors-routes-001",
+   "fixtureIds": [
+    "eng-manual-executors-routes-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "7cf8f6ecaf58561be47bfc97a6ce6b2c0c82aa261acd106ce0aa793727eb470f",
+   "bytes": 14988,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "executors routes (real JS express router + ExecutorService + in-memory DB mock): CRUD validation, safe columns (auth_token never returned), linked-live-experiment delete refusal",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract",
+    "manual_routes"
+   ],
+   "tags": [
+    "module-contract",
+    "executors-routes"
+   ],
+   "indexRecordedSha256": "7cf8f6ecaf58561be47bfc97a6ce6b2c0c82aa261acd106ce0aa793727eb470f",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "src/web/routes/executors.routes.js + src/web/services/ExecutorService.js"
+  },
+  {
+   "path": "rust/fixtures/engine/fixtures/eng-manual-trades-routes-001.json",
+   "fixtureId": "eng-manual-trades-routes-001",
+   "fixtureIds": [
+    "eng-manual-trades-routes-001"
+   ],
+   "crate": "richer-engine",
+   "slice": "M5-T9",
+   "scope": "oracle",
+   "sha256": "329197d036be32c0e6389bb9382c0912ac97fc7da501594512f2d8e5fbfd8293",
+   "bytes": 25104,
+   "module": "richer-engine::m5_fixture_runner",
+   "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md",
+   "schema": "m5-engine-case/v1",
+   "description": "manual-trades routes (real JS express router + in-memory DB mock): validation, backtest refusal, token pool check, 201 warning, GET history, sell/buy locks",
+   "fixtureCount": 1,
+   "opCount": 0,
+   "expectCount": 1,
+   "jsOnlyExpectIds": [],
+   "oracle": "js",
+   "areas": [
+    "module_contract",
+    "manual_routes"
+   ],
+   "tags": [
+    "module-contract",
+    "manual-trades-routes"
+   ],
+   "indexRecordedSha256": "329197d036be32c0e6389bb9382c0912ac97fc7da501594512f2d8e5fbfd8293",
+   "sha256MatchesIndex": true,
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
+   "kind": "module_contract",
+   "sourceTest": "src/web/routes/manual-trades.routes.js + _test_manual_trade_queue"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-pt-downtrend_recovery_reentry-001.json",
@@ -25992,7 +26910,7 @@
    ],
    "indexRecordedSha256": "2bde47d85a94e8bdc7acd889e385c714c10a13303ab2e20de04612527a3129c1",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26026,7 +26944,7 @@
    ],
    "indexRecordedSha256": "c46ce8a3043744a8b04e7b6bea7b216f8da5053457a69d7f4421754badf99975",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26060,7 +26978,7 @@
    ],
    "indexRecordedSha256": "49c1b57fba8b0b376e0cf8a20cf0a62dda8651afeaac4beb1c4c01eed5b6ce78",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26094,7 +27012,7 @@
    ],
    "indexRecordedSha256": "0a3dd06992e21f15a6df4af37b458b9046024c25082823c3e34a85d1bdbdd1c6",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26128,7 +27046,7 @@
    ],
    "indexRecordedSha256": "2592df4522c1dfd091f941abadc01fca69896c756a7df9d3203689b885707d6c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26162,7 +27080,7 @@
    ],
    "indexRecordedSha256": "a60a7f020bede97989a7b3203c2646d3fb040becc03b23e995d8d83d579f8ae4",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26196,7 +27114,7 @@
    ],
    "indexRecordedSha256": "6dd9154e8b37625bb8f577a71382d147abd3f75821f277994502b7266e82e1fc",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26230,7 +27148,7 @@
    ],
    "indexRecordedSha256": "b11d8e285324b776cbf3c6746d35be1d999df5708945d765c5dddbcf871e336c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26264,7 +27182,7 @@
    ],
    "indexRecordedSha256": "67dd2df5c738eb58182cbc7e77049e85074268f000ec33d6381242a803f52c7b",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26298,7 +27216,7 @@
    ],
    "indexRecordedSha256": "88750ab42c2b554c40204035bfe4c26e02c3e02bb58988b8a288146d7cb4f3cf",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26332,7 +27250,7 @@
    ],
    "indexRecordedSha256": "b4031ba094d2dba89fa54fff4faf892e78440b0b4afc80d0defce59f1c272cf3",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26366,7 +27284,7 @@
    ],
    "indexRecordedSha256": "917f44a6eebb80d22050b2fb8578563d2f65fbb26754d2f3a5c550cd503ade8e",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26400,7 +27318,7 @@
    ],
    "indexRecordedSha256": "5918c542fef2734f49abf5fc5be715fdd4a5fe9c93990c7b89cecc2a3605423c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26434,7 +27352,7 @@
    ],
    "indexRecordedSha256": "0a79b76058056f2dabbf176b1755c799b2fdc37e0d4a87cf418691a6478eee07",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26468,7 +27386,7 @@
    ],
    "indexRecordedSha256": "7b14e4b6615c0e41385e3c05a393e7c03f9d3ccf78a92ed6029376c0444645e0",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26502,7 +27420,7 @@
    ],
    "indexRecordedSha256": "6f83ffd3aa30f56b21c32ef3d603fe30124a75fea52da3ee0b7461bbfe233724",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26536,7 +27454,7 @@
    ],
    "indexRecordedSha256": "47e339fe0b632e13fe4d59df563163403053c32e8d038764dac31519a1ec9c2c",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26570,7 +27488,7 @@
    ],
    "indexRecordedSha256": "fa0cec0b096c6f56c1a1180012e12cb15d9e8e612481d9bf663a040829c02927",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26604,7 +27522,7 @@
    ],
    "indexRecordedSha256": "2284999cc5802d55cd6ae37fe6b0ca93622ce7fb5f0ef04f7ab54b98531defdb",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26638,7 +27556,7 @@
    ],
    "indexRecordedSha256": "dbf9e2dbb9b84fd9b10902ae3df7597864726c33e7a3e27655c99793cd5afc66",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26672,7 +27590,7 @@
    ],
    "indexRecordedSha256": "48ac22873ea749378d2450a54e01b11fc2b9451203faecb6d8a95f4fe9d37a29",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26706,7 +27624,7 @@
    ],
    "indexRecordedSha256": "9526ecb6cf3d3c06bdb2525f1ded35d75e2c34fd54bd84816270dcebd88ccf63",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26740,7 +27658,7 @@
    ],
    "indexRecordedSha256": "bf4ebfbb7146d2a0617460f6a01ed4d7de1d1292593cf4a79b143f8846ba0cae",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26774,7 +27692,7 @@
    ],
    "indexRecordedSha256": "6edce04b8e757d84baa67625bb78744f363c207c98a7261973a1d0ea5bd2ba95",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26808,7 +27726,7 @@
    ],
    "indexRecordedSha256": "908b4296de66aecf4eb676de3c955bbdc496275fbfaf2e92fdeb3d9469bda456",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26842,7 +27760,7 @@
    ],
    "indexRecordedSha256": "cb313845b505a1642281485c9a43762e47329cd13f1e71ebcf3a041e3ada5640",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26876,7 +27794,7 @@
    ],
    "indexRecordedSha256": "d0b4efc2f53f9d991777d9c8c381d2d2a7a71425bfcb1566e49de0a4c7d2c2b1",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26910,7 +27828,7 @@
    ],
    "indexRecordedSha256": "58b9f943d4a5b873e8da0b826ae68d8aca9250f83e85377ccb11d7c280b8c978",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26944,7 +27862,7 @@
    ],
    "indexRecordedSha256": "1826c77b0999616d6528c1697c7de64df1dfd6489026cb7382f393782efcf9a7",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router"
   },
@@ -26979,7 +27897,7 @@
    ],
    "indexRecordedSha256": "13d48ca5123fa8043d58719f8eeb163966a0aff333a6c671b033470edf528612",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_holdings_replay_precision.cjs"
   },
@@ -27014,7 +27932,7 @@
    ],
    "indexRecordedSha256": "fd296546dc5b2741a45bc3cd7efd25e71b19e085cc685730761b1513d43907da",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_holdings_replay_precision.cjs"
   },
@@ -27049,7 +27967,7 @@
    ],
    "indexRecordedSha256": "1e12981e32f9f6e00e542d38692e79bc3880ba298fbd975f8e0df5e712aee038",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "test/_test_holdings_replay_precision.cjs"
   },
@@ -27083,7 +28001,7 @@
    ],
    "indexRecordedSha256": "b89f6d1f05e7f5dadcfe6c363641fff1ea8529969e0f7111101488bd192e7990",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27117,7 +28035,7 @@
    ],
    "indexRecordedSha256": "4b37bfac99ef9672c6c7c72e61a088a2c0656e16c7e257a3c2719b6305815905",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27151,7 +28069,7 @@
    ],
    "indexRecordedSha256": "ce56ac62199ed52becb0fd26df6dbd71a316c3883592ff6b42697af849452472",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27185,7 +28103,7 @@
    ],
    "indexRecordedSha256": "100ee0799fd5d2ed6b8230e09c32d5f411671fdddf4778da363f606c3c825521",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27219,7 +28137,7 @@
    ],
    "indexRecordedSha256": "c15fc40e07c2d8e6fe3a994e391ecee5332b265f43d74ebb6cd22601050169fa",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27253,7 +28171,7 @@
    ],
    "indexRecordedSha256": "3205be266c41effe18c3f7c3e24dce30e97680bb6b2920fdd2097212e90d7e76",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27287,7 +28205,7 @@
    ],
    "indexRecordedSha256": "624402fc2bd76c37838aa43928590029497fb05737fac91518debe0184c0b097",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "sell_point_type_classify",
    "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router"
   },
@@ -27322,7 +28240,7 @@
    ],
    "indexRecordedSha256": "49421cf6eb617d3f0ffafb1f8fd27ba5259aeedc2cdb19302ee29280cedcdc07",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "abstract §7.2; test/_test_holdings_replay_precision.cjs"
   },
@@ -27357,7 +28275,7 @@
    ],
    "indexRecordedSha256": "9c7a46ba7478657c66caf76bda3a389fa0232cb6058567d5fc729123cee05106",
    "sha256MatchesIndex": true,
-   "note": "M5-T9 JS-oracle generated fixture (177 of 184; coverage diff=0 29/7/119/490)",
+   "note": "M5-T9 JS-oracle generated fixture (188 of 207; coverage diff=0 29/7/119/490)",
    "kind": "engine_scenario",
    "sourceTest": "abstract §7.2; test/_test_holdings_replay_precision.cjs"
   }
