@@ -65,7 +65,9 @@ pub struct GetOrFetchArgs<'a> {
 }
 
 struct PendingSlot {
-    state: Mutex<Option<Result<FetchOutcome, TickCacheError>>>,
+    /// TC-OQ-3: same-key waiters clone the shared `Arc`, so `r1 === r2` and
+    /// `r1.rows === r2.rows` hold as real pointer identity (not value equality).
+    state: Mutex<Option<Result<Arc<FetchOutcome>, TickCacheError>>>,
     cv: Condvar,
 }
 
@@ -228,7 +230,7 @@ impl<'c> TickCache<'c> {
         &self,
         args: &GetOrFetchArgs,
         source: &mut dyn TickSource,
-    ) -> Result<FetchOutcome, TickCacheError> {
+    ) -> Result<Arc<FetchOutcome>, TickCacheError> {
         Self::validate_args(args)?;
         let key = format!("{}::{}", args.source_experiment_id, args.platform);
         let (slot, is_owner) = {
@@ -259,7 +261,7 @@ impl<'c> TickCache<'c> {
                     .map_err(|_| TickCacheError::new("pending writes lock poisoned"))?;
             }
         }
-        let result = self.get_or_fetch_inner(args, source);
+        let result = self.get_or_fetch_inner(args, source).map(Arc::new);
         {
             let mut guard = slot
                 .state

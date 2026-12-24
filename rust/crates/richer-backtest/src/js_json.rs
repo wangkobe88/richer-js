@@ -209,6 +209,18 @@ pub fn stringify_string(s: &str) -> String {
     out
 }
 
+/// Maximum JSON nesting depth. Explicit guard prevents stack overflow on
+/// hostile input (`"[".repeat(100_000)` etc.); Node returns SyntaxError, we
+/// return `Err` instead of aborting the process.
+const MAX_JSON_DEPTH: usize = 512;
+
+/// DIV-M2-001 (Lead accepted 2026-12-24): JS preserves lone surrogates in
+/// strings (`"\ud800"`), while Rust `String` is valid UTF-8 and cannot
+/// represent them. Unpaired surrogate escapes / split UTF-16 slices are
+/// replaced lossily with U+FFFD (accepted difference, not an oracle rewrite;
+/// normal cache/DB data contains no lone surrogates).
+pub const DIV_M2_001_LONE_SURROGATE_REPLACEMENT: char = '\u{FFFD}';
+
 /// Parse JSON text with ECMAScript number semantics and key insertion order.
 /// Duplicate keys: value last-wins, key keeps first position (JS JSON.parse).
 pub fn parse_json(text: &str) -> Result<JsonValue, String> {
@@ -218,12 +230,32 @@ pub fn parse_json(text: &str) -> Result<JsonValue, String> {
         i: 0,
     };
     p.skip_ws();
-    let v = p.parse_value()?;
+    let v = p.parse_value(0)?;
     p.skip_ws();
     if p.i != p.bytes.len() {
         return Err(p.error());
     }
     Ok(v)
+}
+
+/// Strict 4-digit hex escape (uppercase/lowercase both valid; `+` rejected,
+/// matching JS `JSON.parse`). Operates on raw bytes so malformed UTF-8 / CJK
+/// bytes after `\u` never cause non-char-boundary slicing panics.
+fn hex4(bytes: &[u8]) -> Option<u32> {
+    if bytes.len() < 4 {
+        return None;
+    }
+    let mut v = 0u32;
+    for &b in &bytes[..4] {
+        let d = match b {
+            b'0'..=b'9' => (b - b'0') as u32,
+            b'a'..=b'f' => (b - b'a' + 10) as u32,
+            b'A'..=b'F' => (b - b'A' + 10) as u32,
+            _ => return None,
+        };
+        v = (v << 4) | d;
+    }
+    Some(v)
 }
 
 struct Parser<'a> {
@@ -234,9 +266,18 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn error(&self) -> String {
+        // `get` never panics on non-char-boundary offsets; malformed byte
+        // sequences always surface as Err, never panic.
         let rest = self.text.get(self.i..).unwrap_or("");
         let shown: String = rest.chars().take(16).collect();
         format!("Unexpected token in JSON at position {}: {}", self.i, shown)
+    }
+
+    fn depth_error(&self) -> String {
+        format!(
+            "Unexpected token in JSON at position {}: maximum nesting depth exceeded ({})",
+            self.i, MAX_JSON_DEPTH
+        )
     }
 
     fn skip_ws(&mut self) {
@@ -248,17 +289,20 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_value(&mut self) -> Result<JsonValue, String> {
+    fn parse_value(&mut self, depth: usize) -> Result<JsonValue, String> {
+        if depth > MAX_JSON_DEPTH {
+            return Err(self.depth_error());
+        }
         self.skip_ws();
         if self.i >= self.bytes.len() {
             return Err(self.error());
         }
         match self.bytes[self.i] {
-            b'{' => self.parse_object(),
-            b'[' => self.parse_array(),
+            b'{' => self.parse_object(depth + 1),
+            b'[' => self.parse_array(depth + 1),
             b'"' => Ok(JsonValue::String(self.parse_string()?)),
             b't' => {
-                if self.text[self.i..].starts_with("true") {
+                if self.bytes[self.i..].starts_with(b"true") {
                     self.i += 4;
                     Ok(JsonValue::Bool(true))
                 } else {
@@ -266,7 +310,7 @@ impl<'a> Parser<'a> {
                 }
             }
             b'f' => {
-                if self.text[self.i..].starts_with("false") {
+                if self.bytes[self.i..].starts_with(b"false") {
                     self.i += 5;
                     Ok(JsonValue::Bool(false))
                 } else {
@@ -274,7 +318,7 @@ impl<'a> Parser<'a> {
                 }
             }
             b'n' => {
-                if self.text[self.i..].starts_with("null") {
+                if self.bytes[self.i..].starts_with(b"null") {
                     self.i += 4;
                     Ok(JsonValue::Null)
                 } else {
@@ -359,20 +403,17 @@ impl<'a> Parser<'a> {
                     b'r' => out.push('\r'),
                     b't' => out.push('\t'),
                     b'u' => {
-                        if self.i + 4 > self.bytes.len() {
-                            return Err(self.error());
-                        }
-                        let hex = &self.text[self.i..self.i + 4];
-                        let code = u32::from_str_radix(hex, 16).map_err(|_| self.error())?;
+                        let code = match hex4(&self.bytes[self.i..]) {
+                            Some(v) => v,
+                            None => return Err(self.error()),
+                        };
                         self.i += 4;
                         if (0xD800..=0xDBFF).contains(&code) {
                             let mut combined = false;
                             if self.i + 6 <= self.bytes.len()
                                 && &self.bytes[self.i..self.i + 2] == b"\\u"
                             {
-                                if let Ok(lo) =
-                                    u32::from_str_radix(&self.text[self.i + 2..self.i + 6], 16)
-                                {
+                                if let Some(lo) = hex4(&self.bytes[self.i + 2..self.i + 6]) {
                                     if (0xDC00..=0xDFFF).contains(&lo) {
                                         self.i += 6;
                                         let cp =
@@ -385,12 +426,16 @@ impl<'a> Parser<'a> {
                                 }
                             }
                             if !combined {
-                                out.push('\u{FFFD}');
+                                // DIV-M2-001 accepted lossy replacement (see const doc).
+                                out.push(DIV_M2_001_LONE_SURROGATE_REPLACEMENT);
                             }
                         } else if (0xDC00..=0xDFFF).contains(&code) {
-                            out.push('\u{FFFD}');
+                            out.push(DIV_M2_001_LONE_SURROGATE_REPLACEMENT);
                         } else {
-                            out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
+                            out.push(
+                                char::from_u32(code)
+                                    .unwrap_or(DIV_M2_001_LONE_SURROGATE_REPLACEMENT),
+                            );
                         }
                     }
                     _ => return Err(self.error()),
@@ -402,6 +447,7 @@ impl<'a> Parser<'a> {
                 while self.i < self.bytes.len()
                     && self.bytes[self.i] != b'"'
                     && self.bytes[self.i] != b'\\'
+                    && self.bytes[self.i] >= 0x20
                 {
                     self.i += 1;
                 }
@@ -411,7 +457,7 @@ impl<'a> Parser<'a> {
         Err(self.error())
     }
 
-    fn parse_array(&mut self) -> Result<JsonValue, String> {
+    fn parse_array(&mut self, depth: usize) -> Result<JsonValue, String> {
         self.i += 1;
         let mut items = Vec::new();
         self.skip_ws();
@@ -420,7 +466,7 @@ impl<'a> Parser<'a> {
             return Ok(JsonValue::Array(items));
         }
         loop {
-            let v = self.parse_value()?;
+            let v = self.parse_value(depth)?;
             items.push(v);
             self.skip_ws();
             if self.i >= self.bytes.len() {
@@ -437,7 +483,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_object(&mut self) -> Result<JsonValue, String> {
+    fn parse_object(&mut self, depth: usize) -> Result<JsonValue, String> {
         self.i += 1;
         let mut entries: Vec<(String, JsonValue)> = Vec::new();
         self.skip_ws();
@@ -456,7 +502,7 @@ impl<'a> Parser<'a> {
                 return Err(self.error());
             }
             self.i += 1;
-            let val = self.parse_value()?;
+            let val = self.parse_value(depth)?;
             if let Some(slot) = entries.iter_mut().find(|(k, _)| *k == key) {
                 slot.1 = val;
             } else {
@@ -483,8 +529,9 @@ pub fn json_number_display(x: f64) -> String {
     jsnum::number_to_string(x)
 }
 
-/// JS `String.prototype.slice(0, n)` measured in UTF-16 code units (approximate
-/// for lone surrogate splits; sufficient for error-message truncation).
+/// JS `String.prototype.slice(0, n)` measured in UTF-16 code units. A split
+/// surrogate pair is replaced lossily with U+FFFD (`from_utf16_lossy`), same
+/// accepted DIV-M2-001 difference as lone surrogate escapes.
 pub fn slice_utf16(s: &str, n: usize) -> String {
     let units: Vec<u16> = s.encode_utf16().collect();
     if units.len() <= n {

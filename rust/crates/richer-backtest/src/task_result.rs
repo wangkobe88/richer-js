@@ -22,6 +22,11 @@ pub struct TaskResultInput {
     pub elapsed_ms: f64,
     pub log_files: Vec<TaskLogFile>,
     pub logs_dir: String,
+    /// Runner batch tag (`TAG` argv); real runner names the child output file
+    /// `logs/run-parallel-<TAG>-<task_id>.out`.
+    pub tag: String,
+    /// Optional explicit absolute outPath (takes precedence over tag formula).
+    pub out_path: Option<String>,
     pub timeout_s: f64,
     pub expect_pack: String,
     pub expect_pt: String,
@@ -93,8 +98,23 @@ pub fn collect_task_result(inp: &TaskResultInput) -> TaskResultOutput {
     }
     let rc_str = match inp.code {
         Some(c) => c.to_string(),
-        None => format!("signal:{}", inp.signal.as_deref().unwrap_or("?")),
+        None => format!(
+            "signal:{}",
+            match inp.signal.as_deref() {
+                Some(s) if !s.is_empty() => s,
+                _ => "?",
+            }
+        ),
     };
+    // Real runner: `const outPath = path.join(LOG_DIR, \`run-parallel-${TAG}-${task.id}.out\`)`
+    // (`scripts/run-backtests-parallel.cjs:270`).
+    let logs_dir = inp.logs_dir.trim_end_matches('/').to_string();
+    let out_path = inp.out_path.clone().unwrap_or_else(|| {
+        format!(
+            "{}/run-parallel-{}-{}.out",
+            logs_dir, inp.tag, inp.task_id
+        )
+    });
     // Newest log by mtime among files matching experiment-<id>-*.log
     let prefix = format!("experiment-{}-", id);
     let mut log_path: Option<String> = None;
@@ -105,13 +125,13 @@ pub fn collect_task_result(inp: &TaskResultInput) -> TaskResultOutput {
         }
         if f.mtime_ms >= newest_mtime {
             newest_mtime = f.mtime_ms;
-            log_path = Some(format!("{}/{}", inp.logs_dir, f.name));
+            log_path = Some(format!("{}/{}", logs_dir, f.name));
         }
     }
     let Some(log_path) = log_path else {
         note_lines.push(note(format!(
-            "FAIL {} 找不到日志（out: {}/{}.out）",
-            id, inp.logs_dir, id
+            "FAIL {} 找不到日志（out: {}）",
+            id, out_path
         )));
         let done_text = format!(
             "EXP={}\nHEAD={}\nRC={}\nMODE={}\nSCOPE={}\nLOG=NONE\n",
@@ -128,7 +148,7 @@ pub fn collect_task_result(inp: &TaskResultInput) -> TaskResultOutput {
     let content = inp
         .log_files
         .iter()
-        .find(|f| format!("{}/{}", inp.logs_dir, f.name) == log_path)
+        .find(|f| format!("{}/{}", logs_dir, f.name) == log_path)
         .map(|f| f.content.clone())
         .unwrap_or_default();
     let lines: Vec<&str> = content.split('\n').collect();
@@ -171,9 +191,19 @@ pub fn collect_task_result(inp: &TaskResultInput) -> TaskResultOutput {
     );
     let mut ok = true;
     if inp.code != Some(0) || inp.timed_out {
+        // path.relative(WT, outPath): WT is the parent of logs_dir.
+        let wt_prefix = match logs_dir.rfind('/') {
+            Some(pos) => format!("{}/", &logs_dir[..pos]),
+            None => String::new(),
+        };
+        let rel_out = if !wt_prefix.is_empty() && out_path.starts_with(&wt_prefix) {
+            out_path[wt_prefix.len()..].to_string()
+        } else {
+            out_path.clone()
+        };
         note_lines.push(note(format!(
-            "FAIL {} 引擎退出码 {}（见 logs/{}.out 尾部）",
-            id, rc_str, id
+            "FAIL {} 引擎退出码 {}（见 {} 尾部）",
+            id, rc_str, rel_out
         )));
         ok = false;
     }

@@ -2,7 +2,8 @@
 //! delta plain JSONL, meta, sidecar JSON, cleanup.
 
 use std::fs;
-use std::io;
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::gzip;
@@ -111,11 +112,25 @@ pub fn write_sorted(
                 max_id = id;
             }
         }
-        let payload = codec::build_jsonl_payload(rows);
-        let gz = gzip::gzip(&payload);
-        let size = gz.len();
-        fs::write(&tmp, &gz)
+        // Streaming gzip write: rows are compressed incrementally and compressed
+        // bytes are staged/flushed via DRAIN_THRESHOLD_BYTES (bounded memory; no
+        // full payload or full gzip buffer copy).
+        let file = File::create(&tmp)
             .map_err(|e| TickCacheError(format!("write base tmp {}: {}", tmp.display(), e)))?;
+        let mut writer = gzip::GzipWriter::new(file);
+        let write_ctx = |e: gzip::GzipError| {
+            TickCacheError(format!("write base tmp {}: {}", tmp.display(), e.0))
+        };
+        for row in rows.iter() {
+            writer
+                .write_bytes(row.raw.as_bytes())
+                .map_err(&write_ctx)?;
+            if !row.raw.ends_with('\n') {
+                writer.write_bytes(b"\n").map_err(&write_ctx)?;
+            }
+        }
+        let (_file, size) = writer.finish().map_err(&write_ctx)?;
+        let size = size as usize;
         fs::rename(&tmp, data_path).map_err(|e| {
             TickCacheError(format!(
                 "rename base {} -> {}: {}",
@@ -148,45 +163,100 @@ pub fn write_sorted(
     result
 }
 
-/// `_streamRead`: gzip (unless `plain`) JSONL reader; skips empty lines; stops
-/// at `max_rows` without parsing trailing lines; propagates gzip/JSON errors.
+/// Process one raw line (without trailing `\n`); empty (`""` / `"\r"`) lines
+/// are skipped. Returns `true` when a row was parsed.
+fn process_raw_line(raw: &[u8], file: &Path, rows: &mut Vec<TickRow>) -> Result<bool, TickCacheError> {
+    let text = std::str::from_utf8(raw)
+        .map_err(|e| TickCacheError(format!("invalid UTF-8 in {}: {}", file.display(), e)))?;
+    let line = text.strip_suffix('\r').unwrap_or(text);
+    if line.is_empty() {
+        return Ok(false);
+    }
+    let parsed = js_json::parse_json(line).map_err(TickCacheError::new)?;
+    rows.push(TickRow::from_parsed_parts(line.to_string(), &parsed));
+    Ok(true)
+}
+
+fn read_lines_streaming(
+    file: &Path,
+    max_rows: Option<f64>,
+    mut next_chunk: impl FnMut(&mut [u8]) -> Result<usize, TickCacheError>,
+) -> Result<Vec<TickRow>, TickCacheError> {
+    let mut rows: Vec<TickRow> = Vec::new();
+    let mut n = 0usize;
+    let mut pending: Vec<u8> = Vec::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let got = next_chunk(&mut buf)?;
+        if got == 0 {
+            if !pending.is_empty() {
+                let empty = pending.is_empty() || (pending.len() == 1 && pending[0] == b'\r');
+                if !empty {
+                    if let Some(mr) = max_rows {
+                        if n as f64 >= mr {
+                            return Ok(rows);
+                        }
+                    }
+                    let _ = process_raw_line(&pending, file, &mut rows)?;
+                }
+            }
+            break;
+        }
+        pending.extend_from_slice(&buf[..got]);
+        let mut start = 0usize;
+        loop {
+            let pos = match pending[start..].iter().position(|&b| b == b'\n') {
+                Some(p) => start + p,
+                None => break,
+            };
+            let raw = &pending[start..pos];
+            let empty = raw.is_empty() || (raw.len() == 1 && raw[0] == b'\r');
+            if !empty {
+                if let Some(mr) = max_rows {
+                    if n as f64 >= mr {
+                        return Ok(rows);
+                    }
+                }
+                if process_raw_line(raw, file, &mut rows)? {
+                    n += 1;
+                }
+            }
+            start = pos + 1;
+            if let Some(mr) = max_rows {
+                if n as f64 >= mr {
+                    return Ok(rows);
+                }
+            }
+        }
+        if start > 0 {
+            pending.drain(..start);
+        }
+    }
+    Ok(rows)
+}
+
+/// `_streamRead`: gzip (unless `plain`) JSONL reader; chunked UTF-8 bytes,
+/// skips empty lines, stops at `max_rows` without parsing trailing lines,
+/// propagates gzip/JSON errors. No full-file read / full decompressed copy.
 pub fn stream_read(
     file: &Path,
     plain: bool,
     max_rows: Option<f64>,
 ) -> Result<Vec<TickRow>, TickCacheError> {
-    let bytes = fs::read(file)
+    let f = File::open(file)
         .map_err(|e| TickCacheError(format!("read {}: {}", file.display(), e)))?;
-    let payload = if plain {
-        bytes
+    if plain {
+        let mut f = f;
+        read_lines_streaming(file, max_rows, |buf| {
+            f.read(buf)
+                .map_err(|e| TickCacheError(format!("read {}: {}", file.display(), e)))
+        })
     } else {
-        gzip::gunzip(&bytes).map_err(|e| TickCacheError(e.0))?
-    };
-    let text = String::from_utf8(payload)
-        .map_err(|e| TickCacheError(format!("invalid UTF-8 in {}: {}", file.display(), e)))?;
-    let mut rows = Vec::new();
-    let mut n = 0usize;
-    for raw_line in text.split('\n') {
-        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(mr) = max_rows {
-            if n as f64 >= mr {
-                break;
-            }
-        }
-        let parsed = js_json::parse_json(line).map_err(TickCacheError::new)?;
-        let row = TickRow::from_parsed_parts(line.to_string(), &parsed);
-        rows.push(row);
-        n += 1;
-        if let Some(mr) = max_rows {
-            if n as f64 >= mr {
-                break;
-            }
-        }
+        let mut gr = gzip::GzipReader::new(f).map_err(|e| TickCacheError(e.0))?;
+        read_lines_streaming(file, max_rows, |buf| {
+            gr.read_chunk(buf).map_err(|e| TickCacheError(e.0))
+        })
     }
-    Ok(rows)
 }
 
 /// `_readBaseAndDelta`: full base gzip + delta plain up to meta.deltaRows.

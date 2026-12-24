@@ -35,21 +35,95 @@ pub struct EngineLoadConfig {
     pub experiment_id: Option<String>,
 }
 
+/// Decoded replay tick (typed fields, compact memory vs ad-hoc JSON maps).
 #[derive(Debug, Clone)]
-pub struct EngineLoadOutcome {
-    pub ticks: Vec<Value>,
-    pub processed_data_points: usize,
+pub struct ReplayTick {
+    pub token_address: String,
+    pub trade_type: String,
+    pub trader_address: String,
+    pub sender_address: Option<String>,
+    pub price_bnb: f64,
+    pub price_usd: Option<f64>,
+    pub bnb_amount: f64,
+    pub token_amount: f64,
+    pub block_number: f64,
+    pub timestamp: f64,
+    pub tx_hash: String,
+    pub log_index: f64,
+    pub price_outlier: bool,
+    pub platform: String,
+    pub quote_token: Option<String>,
 }
 
-fn row_json(row: &TickRow) -> JsonValue {
-    if let Some(b) = &row.body {
-        return b.clone();
+fn num_json(x: f64) -> Value {
+    if !x.is_finite() {
+        return Value::Null;
     }
-    js_json::parse_json(&row.raw).unwrap_or(JsonValue::Null)
+    // Preserve integer formatting (serde_json::from_str on JS NumberToString).
+    serde_json::from_str(&js_json::json_number_display(x)).unwrap_or(Value::Null)
+}
+
+impl ReplayTick {
+    /// Fixture/JSON-compatible object (`_ticks` shape in JS engine).
+    pub fn to_json(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("token_address".into(), Value::String(self.token_address.clone()));
+        m.insert("trade_type".into(), Value::String(self.trade_type.clone()));
+        m.insert("trader_address".into(), Value::String(self.trader_address.clone()));
+        m.insert(
+            "sender_address".into(),
+            self.sender_address
+                .as_ref()
+                .map(|s| Value::String(s.clone()))
+                .unwrap_or(Value::Null),
+        );
+        m.insert("price_bnb".into(), num_json(self.price_bnb));
+        m.insert(
+            "price_usd".into(),
+            self.price_usd.map(num_json).unwrap_or(Value::Null),
+        );
+        m.insert("bnb_amount".into(), num_json(self.bnb_amount));
+        m.insert("token_amount".into(), num_json(self.token_amount));
+        m.insert("block_number".into(), num_json(self.block_number));
+        m.insert("timestamp".into(), num_json(self.timestamp));
+        m.insert("tx_hash".into(), Value::String(self.tx_hash.clone()));
+        m.insert("log_index".into(), num_json(self.log_index));
+        m.insert("price_outlier".into(), Value::Bool(self.price_outlier));
+        m.insert("platform".into(), Value::String(self.platform.clone()));
+        m.insert(
+            "quote_token".into(),
+            self.quote_token
+                .as_ref()
+                .map(|s| Value::String(s.clone()))
+                .unwrap_or(Value::Null),
+        );
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct EngineLoadOutcome {
+    pub ticks: Vec<ReplayTick>,
+    pub processed_data_points: usize,
 }
 
 fn js_truthy_f64(x: f64) -> bool {
     x.is_finite() && x != 0.0
+}
+
+fn row_token_address_lower(row: &TickRow) -> String {
+    if let Some(b) = &row.body {
+        return b
+            .get("token_address")
+            .map(|v| v.js_to_string())
+            .unwrap_or_default()
+            .to_lowercase();
+    }
+    js_json::parse_json(&row.raw)
+        .ok()
+        .and_then(|j| j.get("token_address").map(|v| v.js_to_string()))
+        .unwrap_or_default()
+        .to_lowercase()
 }
 
 pub fn filter_tick_rows_by_token_set(rows: Vec<TickRow>, filter: Option<&[String]>) -> Vec<TickRow> {
@@ -59,154 +133,117 @@ pub fn filter_tick_rows_by_token_set(rows: Vec<TickRow>, filter: Option<&[String
     };
     rows.into_iter()
         .filter(|r| {
-            let j = row_json(r);
-            let a = j
-                .get("token_address")
-                .map(|v| v.js_to_string())
-                .unwrap_or_default()
-                .to_lowercase();
+            let a = row_token_address_lower(r);
             want.iter().any(|w| *w == a)
         })
         .collect()
 }
 
-fn num_value(v: Option<&JsonValue>) -> Value {
+fn js_num_field(v: Option<&JsonValue>) -> f64 {
     match v {
-        None => {
-            // JS Number(undefined) = NaN -> JSON null
-            Value::Null
-        }
-        Some(x) => {
-            let n = x.js_to_number();
-            if n.is_finite() {
-                serde_json::Number::from_f64(n)
-                    .map(Value::Number)
-                    .unwrap_or(Value::Null)
-            } else {
-                Value::Null
-            }
-        }
+        None => f64::NAN,
+        Some(x) => x.js_to_number(),
     }
 }
 
-fn number_or_0_value(v: Option<&JsonValue>) -> Value {
+fn js_num_or_zero(v: Option<&JsonValue>) -> f64 {
     match v {
-        Some(x) if x.truthy() => num_value(Some(x)),
-        _ => Value::Number(serde_json::Number::from(0)),
+        Some(x) if x.truthy() => x.js_to_number(),
+        _ => 0.0,
     }
 }
 
-fn string_or_null(v: Option<&JsonValue>) -> Value {
+fn js_str_field(v: Option<&JsonValue>) -> String {
     match v {
-        Some(x) if x.truthy() => {
-            if let Some(s) = x.as_str() {
-                Value::String(s.to_string())
-            } else {
-                Value::String(x.js_to_string())
-            }
-        }
-        _ => Value::Null,
+        Some(JsonValue::String(s)) => s.clone(),
+        Some(x) => x.js_to_string(),
+        None => String::new(),
     }
 }
 
-fn build_tick(row: &TickRow, strip_sender: bool) -> Value {
-    let j = row_json(row);
+fn js_opt_str(v: Option<&JsonValue>) -> Option<String> {
+    match v {
+        Some(x) if x.truthy() => Some(match x {
+            JsonValue::String(s) => s.clone(),
+            other => other.js_to_string(),
+        }),
+        _ => None,
+    }
+}
+
+fn build_tick(j: &JsonValue, strip_sender: bool) -> ReplayTick {
     let sentinel = JsonValue::Null;
     let get = |k: &str| j.get(k).unwrap_or(&sentinel);
     let ts_val = get("block_time");
-    let ts_ms = if ts_val.truthy() {
-        crate::time_iso::js_date_value_ms(Some(ts_val))
-    } else {
-        crate::time_iso::js_date_value_ms(Some(ts_val))
-    };
-    let mut m = Map::new();
-    let raw_clone = |v: &JsonValue| -> Value {
-        match v {
-            JsonValue::Null => Value::Null,
-            JsonValue::Bool(b) => Value::Bool(*b),
-            JsonValue::Number(x) => serde_json::Number::from_f64(*x)
-                .map(Value::Number)
-                .unwrap_or(Value::Null),
-            JsonValue::String(s) => Value::String(s.clone()),
-            _ => Value::Null,
+    let ts_ms = crate::time_iso::js_date_value_ms(Some(ts_val));
+    let price_usd = match get("price_usd") {
+        JsonValue::Null => None,
+        v => {
+            let n = v.js_to_number();
+            if n.is_finite() {
+                Some(n)
+            } else {
+                None
+            }
         }
     };
-    m.insert("token_address".into(), raw_clone(get("token_address")));
-    m.insert("trade_type".into(), raw_clone(get("trade_type")));
-    m.insert("trader_address".into(), raw_clone(get("trader_address")));
-    m.insert(
-        "sender_address".into(),
-        if strip_sender {
-            Value::Null
+    let block_number = js_num_field(Some(get("block_number")));
+    let log_index = js_num_field(Some(get("log_index")));
+    ReplayTick {
+        token_address: js_str_field(Some(get("token_address"))),
+        trade_type: js_str_field(Some(get("trade_type"))),
+        trader_address: js_str_field(Some(get("trader_address"))),
+        sender_address: if strip_sender {
+            None
         } else {
-            string_or_null(Some(get("sender_address")))
+            js_opt_str(Some(get("sender_address")))
         },
-    );
-    m.insert("price_bnb".into(), num_value(Some(get("price_bnb"))));
-    m.insert(
-        "price_usd".into(),
-        match get("price_usd") {
-            JsonValue::Null => Value::Null,
-            v => {
-                let n = v.js_to_number();
-                if n.is_finite() {
-                    serde_json::Number::from_f64(n)
-                        .map(Value::Number)
-                        .unwrap_or(Value::Null)
-                } else {
-                    Value::Null
-                }
-            }
-        },
-    );
-    m.insert("bnb_amount".into(), number_or_0_value(Some(get("bnb_amount"))));
-    m.insert("token_amount".into(), number_or_0_value(Some(get("token_amount"))));
-    m.insert("block_number".into(), raw_clone(get("block_number")));
-    m.insert(
-        "timestamp".into(),
-        if ts_ms.is_finite() {
-            serde_json::Number::from_f64(ts_ms)
-                .map(Value::Number)
-                .unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        },
-    );
-    m.insert("tx_hash".into(), raw_clone(get("tx_hash")));
-    m.insert("log_index".into(), raw_clone(get("log_index")));
-    m.insert(
-        "price_outlier".into(),
-        if get("price_outlier").truthy() {
-            raw_clone(get("price_outlier"))
-        } else {
-            Value::Bool(false)
-        },
-    );
-    m.insert("platform".into(), raw_clone(get("platform")));
-    m.insert("quote_token".into(), string_or_null(Some(get("quote_token"))));
-    Value::Object(m)
+        price_bnb: js_num_field(Some(get("price_bnb"))),
+        price_usd,
+        bnb_amount: js_num_or_zero(Some(get("bnb_amount"))),
+        token_amount: js_num_or_zero(Some(get("token_amount"))),
+        block_number,
+        timestamp: ts_ms,
+        tx_hash: js_str_field(Some(get("tx_hash"))),
+        log_index,
+        price_outlier: get("price_outlier").truthy(),
+        platform: js_str_field(Some(get("platform"))),
+        quote_token: js_opt_str(Some(get("quote_token"))),
+    }
 }
 
 fn field_num(j: &JsonValue, k: &str) -> f64 {
     j.get(k).map(|v| v.js_to_number()).unwrap_or(f64::NAN)
 }
 
-fn compare_chain_order(a: &TickRow, b: &TickRow) -> std::cmp::Ordering {
-    let ja = row_json(a);
-    let jb = row_json(b);
-    let d_bn = field_num(&ja, "block_number") - field_num(&jb, "block_number");
+struct ChainSortKey {
+    block_number: f64,
+    log_index: f64,
+    id: f64,
+    idx: usize,
+}
+
+fn compare_chain_sort_key(a: &ChainSortKey, b: &ChainSortKey) -> std::cmp::Ordering {
+    let d_bn = a.block_number - b.block_number;
     if d_bn != 0.0 && !d_bn.is_nan() {
         return d_bn.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal);
     }
-    let d_li = field_num(&ja, "log_index") - field_num(&jb, "log_index");
+    let d_li = a.log_index - b.log_index;
     if d_li != 0.0 && !d_li.is_nan() {
         return d_li.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal);
     }
-    let d_id = a.id_number - b.id_number;
+    let d_id = a.id - b.id;
     if d_id != 0.0 && !d_id.is_nan() {
         return d_id.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal);
     }
     std::cmp::Ordering::Equal
+}
+
+fn own_row_json(row: TickRow) -> JsonValue {
+    if let Some(b) = row.body {
+        return b;
+    }
+    js_json::parse_json(&row.raw).unwrap_or(JsonValue::Null)
 }
 
 fn fetch_head_prefetch<C: TickQueryClient>(
@@ -242,9 +279,15 @@ pub fn load_wss_ticks<C: TickQueryClient>(
     now_ms: f64,
 ) -> Result<EngineLoadOutcome, TickCacheError> {
     let frozen = config.frozen_tick_cache || config.config_frozen_tick_cache || config.env_frozen;
-    if !config.cache_enabled && frozen {
+    if frozen && !config.cache_enabled {
         return Err(TickCacheError(
             "backtest.frozenTickCache 与 backtest.cacheEnabled=false 互斥（冻结只读模式需要 tick 缓存）".to_string(),
+        ));
+    }
+    if frozen && config.force_refresh_cache {
+        // JS BacktestEngine constructor fail-fast (before any cache probe).
+        return Err(TickCacheError(
+            "backtest.frozenTickCache 与 backtest.forceRefreshCache 互斥（冻结只读模式不能重建缓存）".to_string(),
         ));
     }
     let max_rows = resolve_max_tick_rows(config.max_tick_rows.as_ref());
@@ -361,15 +404,38 @@ pub fn load_wss_ticks<C: TickQueryClient>(
         }
     }
 
-    // Chain order sort + window filter + tick object assembly
-    raw.sort_by(compare_chain_order);
+    // Pre-decode only the chain-order sort keys (block_number/log_index/id) and
+    // sort by key values: avoids O(N log N) repeated full-row JSON parses while
+    // keeping memory O(N) compact keys (no full DOM retained for all rows).
+    let mut keys: Vec<ChainSortKey> = Vec::with_capacity(raw.len());
+    for (idx, row) in raw.iter().enumerate() {
+        let owned;
+        let j: &JsonValue = match &row.body {
+            Some(b) => b,
+            None => {
+                owned = js_json::parse_json(&row.raw).unwrap_or(JsonValue::Null);
+                &owned
+            }
+        };
+        keys.push(ChainSortKey {
+            block_number: field_num(j, "block_number"),
+            log_index: field_num(j, "log_index"),
+            id: row.id_number,
+            idx,
+        });
+    }
+    keys.sort_by(compare_chain_sort_key);
+    let mut slots: Vec<Option<TickRow>> = raw.into_iter().map(Some).collect();
     let start = config.start_time_filter.filter(|x| js_truthy_f64(*x));
     let end = config.end_time_filter.filter(|x| js_truthy_f64(*x));
-    let mut ticks: Vec<Value> = Vec::new();
+    let mut ticks: Vec<ReplayTick> = Vec::new();
     let mut ts_regressions = 0usize;
     let mut prev_ts: Option<f64> = None;
-    for row in &raw {
-        let j = row_json(row);
+    for key in keys {
+        let Some(row) = slots[key.idx].take() else {
+            continue;
+        };
+        let j = own_row_json(row);
         let ts = j
             .get("block_time")
             .map(|v| crate::time_iso::js_date_value_ms(Some(v)))
@@ -390,7 +456,7 @@ pub fn load_wss_ticks<C: TickQueryClient>(
             }
         }
         prev_ts = Some(ts);
-        ticks.push(build_tick(row, config.strip_sender_address));
+        ticks.push(build_tick(&j, config.strip_sender_address));
     }
     if ts_regressions > 0 {
         logger.log(

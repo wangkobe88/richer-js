@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 
 use richer_core::jsnum;
 
+use crate::logging::{LogLevel, Logger};
 use crate::runtime::Sleeper;
 use crate::stats::hourly_pure::{self, GradHourRow, HourPoint, HourSummary, TokenHourRow};
 use crate::time_iso::to_iso_string;
@@ -169,9 +170,48 @@ struct CacheEntry {
     data: Value,
 }
 
-#[derive(Default)]
-pub struct HourlyStatsService {
+/// Error carrying optional HTTP-like status (`_loadExperimentMeta` sets 404;
+/// token fetch failures stay status-less -> route maps to 500).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HourlyServiceError {
+    pub message: String,
+    pub status: Option<u16>,
+}
+
+impl HourlyServiceError {
+    pub fn new(message: impl Into<String>, status: Option<u16>) -> Self {
+        Self {
+            message: message.into(),
+            status,
+        }
+    }
+    pub fn status(&self) -> Option<u16> {
+        self.status
+    }
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl std::fmt::Display for HourlyServiceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::error::Error for HourlyServiceError {}
+
+impl From<String> for HourlyServiceError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            status: None,
+        }
+    }
+}
+
+pub struct HourlyStatsService<'a> {
     cache: Vec<(String, CacheEntry)>,
+    logger: &'a dyn Logger,
 }
 
 fn cell_json(new_tokens: f64, grad_total: Option<f64>, grad_discovered: Option<f64>) -> Value {
@@ -255,9 +295,12 @@ fn heat_thresholds_json() -> Value {
 }
 
 
-impl HourlyStatsService {
-    pub fn new() -> Self {
-        Self::default()
+impl<'a> HourlyStatsService<'a> {
+    pub fn new(logger: &'a dyn Logger) -> Self {
+        Self {
+            cache: Vec::new(),
+            logger,
+        }
     }
 
     pub fn get_hourly_stats(
@@ -266,7 +309,7 @@ impl HourlyStatsService {
         ctx: &HourlyCtx,
         experiment_id: &str,
         refresh: bool,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, HourlyServiceError> {
         let hit = self
             .cache
             .iter()
@@ -277,7 +320,8 @@ impl HourlyStatsService {
                 if ctx.now_ms - h.at < CACHE_TTL_MS {
                     return Ok(with_cache_fields(
                         &h.data,
-                        to_iso_string(h.at)?,
+                        to_iso_string(h.at)
+                            .map_err(|e| HourlyServiceError::new(e, None))?,
                         false,
                     ));
                 }
@@ -310,7 +354,11 @@ impl HourlyStatsService {
             }
             self.cache.remove(oldest_idx);
         }
-        Ok(with_cache_fields(&data, to_iso_string(at)?, true))
+        Ok(with_cache_fields(
+            &data,
+            to_iso_string(at).map_err(|e| HourlyServiceError::new(e, None))?,
+            true,
+        ))
     }
 
     fn build(
@@ -318,7 +366,7 @@ impl HourlyStatsService {
         backend: &mut dyn HourlyBackend,
         ctx: &HourlyCtx,
         experiment_id: &str,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, HourlyServiceError> {
         // experiments single
         let meta_call = call(
             "experiments",
@@ -338,9 +386,9 @@ impl HourlyStatsService {
                     Some(msg) => format!("（{}）", msg),
                     None => String::new(),
                 };
-                return Err(format!(
-                    "实验不存在或查询失败: {}{}",
-                    experiment_id, suffix
+                return Err(HourlyServiceError::new(
+                    format!("实验不存在或查询失败: {}{}", experiment_id, suffix),
+                    Some(404),
                 ));
             }
         };
@@ -480,6 +528,23 @@ impl HourlyStatsService {
             || !window_end_ms.is_finite()
             || window_end_ms <= window_start_ms
         {
+            let ws_disp = experiment_info
+                .get("windowStart")
+                .and_then(|v| v.as_str())
+                .unwrap_or("null");
+            let we_disp = experiment_info
+                .get("windowEnd")
+                .and_then(|v| v.as_str())
+                .unwrap_or("null");
+            self.logger.log(
+                LogLevel::Warn,
+                Some(experiment_id),
+                "ExperimentHourlyStatsService",
+                &format!(
+                    "时间窗不可用（start={} end={}），返回空序列",
+                    ws_disp, we_disp
+                ),
+            );
             let summary = hourly_pure::build_summary(&[], &initial_platforms);
             let mut out = Map::new();
             out.insert("experiment".to_string(), Value::Object(experiment_info));
@@ -518,10 +583,13 @@ impl HourlyStatsService {
             );
             let res = backend.execute(&q, QueryMode::Many);
             if let Some(msg) = &res.error {
-                return Err(format!(
-                    "experiment_tokens 拉取失败（offset={}）: {}",
-                    jsnum::number_to_string(offset),
-                    msg
+                return Err(HourlyServiceError::new(
+                    format!(
+                        "experiment_tokens 拉取失败（offset={}）: {}",
+                        jsnum::number_to_string(offset),
+                        msg
+                    ),
+                    None,
                 ));
             }
             let data = res.data.unwrap_or_default();
@@ -533,6 +601,19 @@ impl HourlyStatsService {
             page += 1;
         }
         warnings.insert("tokenRowsTruncated".to_string(), Value::Bool(truncated));
+        if truncated {
+            self.logger.log(
+                LogLevel::Warn,
+                Some(token_universe_id.as_str()),
+                "ExperimentHourlyStatsService",
+                &format!(
+                    "experiment_tokens 超过 {} 行保护上限，截断统计",
+                    jsnum::number_to_string(
+                        TOKEN_PAGE_CAP as f64 * TOKEN_PAGE_SIZE
+                    )
+                ),
+            );
+        }
 
         let token_rows: Vec<TokenHourRow> = token_rows_raw
             .iter()
@@ -584,6 +665,12 @@ impl HourlyStatsService {
             ) {
                 Ok(rows) => grad_rows.extend(rows),
                 Err(msg) => {
+                    self.logger.log(
+                        LogLevel::Error,
+                        Some(experiment_id),
+                        "ExperimentHourlyStatsService",
+                        &format!("毕业事件拉取失败（platform={}）: {}", platform, msg),
+                    );
                     failed.push(platform.clone());
                     platform_errors.push((platform.clone(), msg));
                 }

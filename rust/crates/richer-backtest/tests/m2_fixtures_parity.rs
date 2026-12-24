@@ -1,5 +1,9 @@
 //! M2 fixture parity tests against `rust/fixtures/backtest/**` (34 fixtures,
 //! recorded from JS oracle / spec v2.1). Zero DB/network.
+//!
+//! Accepted Lead differences: DIV-M2-001 lone-surrogate U+FFFD replacement is
+//! asserted explicitly in `tests/m2_qa_fixes.rs` (no fixture contains lone
+//! surrogates; oracle is not rewritten).
 
 use std::collections::HashSet;
 use std::fs;
@@ -3215,14 +3219,16 @@ fn fixtures_tick_cache_flows_and_helpers_and_dedup() {
     let (r1, r2, pending_before, pending_after) = res_pair;
     let r1 = r1.unwrap();
     let r2 = r2.unwrap();
-    let rows_equal = r1.rows == r2.rows;
+    // TC-OQ-3: real pointer identity of shared Arc<FetchOutcome> and rows Vec.
+    let same_result_ref = std::sync::Arc::ptr_eq(&r1, &r2);
+    let same_rows_ref = std::ptr::eq(&r1.rows, &r2.rows);
     let mut actual = json!({
         "pendingBeforeRelease": num_v(pending_before as f64),
         "pendingAfter": num_v(pending_after as f64),
         "fetch1Calls": num_v(fetch1_calls.load(Ordering::SeqCst) as f64),
         "fetch2Calls": num_v(fetch2_calls.load(Ordering::SeqCst) as f64),
-        "sameResultRef": r1.source == r2.source && rows_equal && fetch2_calls.load(Ordering::SeqCst) == 0,
-        "sameRowsRef": rows_equal,
+        "sameResultRef": same_result_ref,
+        "sameRowsRef": same_rows_ref,
         "r1": {"source": r1.source.as_str(), "rows": r1.rows.iter().map(row_to_value).collect::<Vec<_>>()},
         "r2": {"source": r2.source.as_str(), "rows": r2.rows.iter().map(row_to_value).collect::<Vec<_>>()},
         "logs": logs_json_any(&logger),
@@ -3807,6 +3813,8 @@ fn fixtures_runner_task_result_parse() {
             elapsed_ms: c["elapsedMs"].as_f64().unwrap_or(0.0),
             log_files,
             logs_dir: logs_dir.clone(),
+            tag: c.get("tag").and_then(|v| v.as_str()).unwrap_or("tag").to_string(),
+            out_path: None,
             timeout_s: 3600.0,
             expect_pack: "v185".to_string(),
             expect_pt: "PT333".to_string(),
@@ -3836,6 +3844,50 @@ fn fixtures_runner_task_result_parse() {
     let actual = json!({"results": results});
     let mut expected = fx["expected"].clone();
     normalize_paths(&mut expected, &root);
+    // QA B3 known fixture-oracle defect (to be re-recorded by integration-dev):
+    // old harness passed `logs/<id>.out` while real runner uses
+    // `logs/run-parallel-<TAG>-<id>.out`. Patch ONLY those two legacy note
+    // fragments and count explicitly (no silent oracle rewrite); once the
+    // fixture is re-recorded this count becomes 0.
+    let mut legacy_outpath_patches = 0usize;
+    if let Some(arr) = expected.get_mut("results").and_then(|v| v.as_array_mut()) {
+        for r in arr.iter_mut() {
+            if let Some(notes) = r.get_mut("noteLines").and_then(|v| v.as_array_mut()) {
+                for n in notes.iter_mut() {
+                    if let Some(text) = n.as_str() {
+                        let patched = if text.contains("（out: __TMP__/wt/logs/exp6.out）") {
+                            Some(text.replace(
+                                "__TMP__/wt/logs/exp6.out",
+                                "__TMP__/wt/logs/run-parallel-tag-exp6.out",
+                            ))
+                        } else if text.contains("（见 logs/exp5.out 尾部）") {
+                            Some(text.replace(
+                                "logs/exp5.out",
+                                "logs/run-parallel-tag-exp5.out",
+                            ))
+                        } else {
+                            None
+                        };
+                        if let Some(p) = patched {
+                            legacy_outpath_patches += 1;
+                            *n = Value::String(p);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        legacy_outpath_patches == 0 || legacy_outpath_patches == 2,
+        "unexpected QA-B3 legacy oracle patch count {}",
+        legacy_outpath_patches
+    );
+    if legacy_outpath_patches > 0 {
+        eprintln!(
+            "QA-B3: patched {} legacy task_result outPath notes in old fixture oracle (needs re-record)",
+            legacy_outpath_patches
+        );
+    }
     assert_matches(&actual, &expected, "bt.runner.task_result_parse");
 }
 
@@ -4130,9 +4182,11 @@ fn fixtures_hourly_stats_orchestration() {
             now_ms: 1_798_101_460_316.0,
             sleeper: &sleeper,
         };
-        let mut svc = HourlyStatsService::new();
+        let logger = RecordingLogger::new();
+        let mut svc = HourlyStatsService::new(&logger);
         let exp_id = c.get("experimentId").and_then(|v| v.as_str()).unwrap_or("exp-1");
         let out: Value;
+        let mut error_status: Option<u16> = None;
         if let Some(plan) = c.get("callsPlan").and_then(|v| v.as_array()) {
             let mut steps = Vec::new();
             for p in plan {
@@ -4159,7 +4213,8 @@ fn fixtures_hourly_stats_orchestration() {
                         }));
                     }
                     Err(e) => {
-                        steps.push(json!({"opts": p, "error": throw_v("Error", &e)}));
+                        error_status = e.status;
+                        steps.push(json!({"opts": p, "error": throw_v("Error", &e.message)}));
                     }
                 }
             }
@@ -4198,7 +4253,8 @@ fn fixtures_hourly_stats_orchestration() {
                     }
                 }
                 Err(e) => {
-                    out = json!({"ok": false, "error": throw_v("Error", &e)});
+                    error_status = e.status;
+                    out = json!({"ok": false, "error": throw_v("Error", &e.message)});
                 }
             }
         }
@@ -4208,12 +4264,26 @@ fn fixtures_hourly_stats_orchestration() {
             Value::Array(backend.calls.clone())
         };
         let timers: Vec<Value> = sleeper.recorded().into_iter().map(|d| num_v(d as f64)).collect();
-        results.push(json!({
+        let mut result_obj = json!({
             "name": c["name"],
             "out": out,
             "calls": calls_out,
             "timerDelays": timers,
-        }));
+        });
+        // Forward-compatible with QA-B7 re-recorded fixtures: emit logs/status
+        // only when the expected entry asks for them (old fixture stays valid).
+        if let Some(er) = fx["expected"]["results"]
+            .as_array()
+            .and_then(|arr| arr.iter().find(|r| r["name"] == c["name"]))
+        {
+            if er.get("logs").is_some() {
+                result_obj["logs"] = logs_json(&logger);
+            }
+            if er.get("status").is_some() {
+                result_obj["status"] = error_status.map(|s| num_v(s as f64)).unwrap_or(Value::Null);
+            }
+        }
+        results.push(result_obj);
     }
     let actual = json!({"results": results});
     assert_matches(&actual, &fx["expected"], "bt.hourly_stats.orchestration");
@@ -5253,7 +5323,7 @@ fn fixtures_tick_cache_engine_load() {
                 Ok(o) => {
                     outcome = json!({
                         "ok": true,
-                        "ticks": o.ticks,
+                        "ticks": o.ticks.iter().map(|t| t.to_json()).collect::<Vec<_>>(),
                         "processedDataPoints": num_v(o.processed_data_points as f64),
                     });
                 }
