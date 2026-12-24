@@ -1,0 +1,1145 @@
+//! M1-T4a JS↔Rust fixture parity: runs every `rust/fixtures/fa/t4a/*.json`
+//! fixture through the same op script as the JS harness and compares expected
+//! values + emitted events with `richer_core::compare`.
+
+use std::cell::RefCell;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use indexmap::{IndexMap, IndexSet};
+use richer_core::compare::{compare_json, CompareOptions};
+use richer_core::jsnum;
+use richer_fa::encode::is_allowed_state_field;
+use richer_fa::flap_p0::js_dirname;
+use richer_fa::prefilter::parse_age_ranges;
+use richer_fa::util::{
+    value_is_nullish, value_string_opt, value_to_number, value_to_opt_f64, value_to_opt_i64,
+    value_truthy,
+};
+use richer_fa::{
+    FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS,
+};
+use serde_json::{Map, Value};
+
+static TEMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+struct TempDir {
+    path: PathBuf,
+}
+impl TempDir {
+    fn new() -> Self {
+        let n = TEMP_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let path = std::env::temp_dir().join(format!(
+            "fa-t4a-rs-{}-{}",
+            std::process::id(),
+            n
+        ));
+        let _ = fs::create_dir_all(&path);
+        Self { path }
+    }
+    fn as_str(&self) -> String {
+        self.path.to_string_lossy().to_string()
+    }
+}
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+#[derive(Debug, Clone)]
+struct HarnessError {
+    name: String,
+    message: String,
+}
+impl HarnessError {
+    fn error(msg: impl Into<String>) -> Self {
+        Self {
+            name: "Error".to_string(),
+            message: msg.into(),
+        }
+    }
+    fn from_fa(e: FaError) -> Self {
+        Self {
+            name: e.name().to_string(),
+            message: e.message(),
+        }
+    }
+    fn to_json(&self) -> Value {
+        let mut inner = Map::new();
+        inner.insert("name".to_string(), Value::String(self.name.clone()));
+        inner.insert("message".to_string(), Value::String(self.message.clone()));
+        let mut outer = Map::new();
+        outer.insert("$jsThrow".to_string(), Value::Object(inner));
+        Value::Object(outer)
+    }
+}
+
+struct CaptureLogger {
+    warns: Rc<RefCell<Vec<String>>>,
+}
+impl FaLogger for CaptureLogger {
+    fn warn(&self, message: &str) {
+        self.warns.borrow_mut().push(message.to_string());
+    }
+}
+
+struct InstanceRec {
+    fa: FactorAggregator,
+    clock_now_ms: i64,
+    warnings: Rc<RefCell<Vec<String>>>,
+}
+
+struct Harness {
+    shared: Arc<Mutex<SharedFaState>>,
+    instances: IndexMap<String, InstanceRec>,
+    active: String,
+    default_config: FaConfig,
+    default_clock: i64,
+    tmp_dir: TempDir,
+    expect: Map<String, Value>,
+    events: Vec<Value>,
+}
+
+fn resolve_tmp(p: &str, tmp_dir: &str) -> String {
+    if let Some(rest) = p.strip_prefix("__TMP__") {
+        format!("{}{}", tmp_dir, rest)
+    } else {
+        p.to_string()
+    }
+}
+
+fn parse_config(v: Option<&Value>, tmp_dir: &str) -> FaConfig {
+    let mut cfg = match v {
+        Some(val) => FaConfig::from_json(val),
+        None => FaConfig::default(),
+    };
+    if let Some(p) = cfg.flap_p0_cache_path.take() {
+        cfg.flap_p0_cache_path = Some(resolve_tmp(&p, tmp_dir));
+    }
+    cfg
+}
+
+fn project_factors(factors: Option<&FactorMap>) -> Result<Value, HarnessError> {
+    let map = match factors {
+        None => return Ok(Value::Null),
+        Some(m) => m,
+    };
+    let mut out = Map::new();
+    for k in T4A_KEYS {
+        match map.get(k) {
+            Some(fv) => {
+                let enc = match fv {
+                    FactorValue::Number(x) => jsnum::encode_number(*x),
+                    FactorValue::Str(s) => Value::String((*s).to_string()),
+                    FactorValue::StrOwned(s) => Value::String(s.clone()),
+                    FactorValue::Null => Value::Null,
+                };
+                out.insert(k.to_string(), enc);
+            }
+            None => {
+                return Err(HarnessError::error(format!(
+                    "projectFactors: JS factors 缺少 T4a 键 {}",
+                    k
+                )))
+            }
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+fn js_undefined() -> Value {
+    jsnum::encode_value(&jsnum::JsValue::Undefined)
+}
+
+fn opt_num_json(v: Option<f64>) -> Value {
+    match v {
+        Some(x) => jsnum::encode_number(x),
+        None => Value::Null,
+    }
+}
+
+fn parse_pairs_winrates(v: &Value) -> Option<Vec<(String, f64)>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for pair in arr {
+        let p = pair.as_array()?;
+        if p.len() != 2 {
+            continue;
+        }
+        let addr = match &p[0] {
+            Value::String(s) => s.clone(),
+            other => jsnum::to_string_value(&jsnum::decode_value(other)),
+        };
+        let w = value_to_number(&p[1]);
+        out.push((addr, w));
+    }
+    Some(out)
+}
+
+fn parse_wallet_list(v: &Value) -> Option<Vec<String>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        match item {
+            Value::String(s) => out.push(s.clone()),
+            other => out.push(jsnum::to_string_value(&jsnum::decode_value(other))),
+        }
+    }
+    Some(out)
+}
+
+fn parse_state_fields(v: &Value) -> Result<Vec<String>, HarnessError> {
+    let arr = v
+        .as_array()
+        .ok_or_else(|| HarnessError::error("[harness] getTokenState.fields 须为数组"))?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let s = match item {
+            Value::String(s) => s.clone(),
+            _ => return Err(HarnessError::error("[harness] getTokenState.fields 须为数组")),
+        };
+        if !is_allowed_state_field(&s) {
+            return Err(HarnessError::error(format!(
+                "[harness] getTokenState 非白名单字段: {}",
+                s
+            )));
+        }
+        out.push(s);
+    }
+    Ok(out)
+}
+
+impl Harness {
+    fn new(def: &Value, tmp_dir: TempDir) -> Result<Self, HarnessError> {
+        let shared = Arc::new(Mutex::new(SharedFaState::default()));
+        let tmp_str = tmp_dir.as_str();
+        let default_config = parse_config(def.get("config"), &tmp_str);
+        let default_clock = def
+            .get("clock")
+            .and_then(|c| c.get("nowMs"))
+            .and_then(|v| value_to_opt_i64(Some(v)))
+            .unwrap_or(0);
+        let mut h = Harness {
+            shared,
+            instances: IndexMap::new(),
+            active: "default".to_string(),
+            default_config: default_config.clone(),
+            default_clock,
+            tmp_dir,
+            expect: Map::new(),
+            events: Vec::new(),
+        };
+        h.create_instance("default", default_config, default_clock);
+        h.apply_shared(def.get("shared"))?;
+        Ok(h)
+    }
+
+    fn create_instance(&mut self, name: &str, config: FaConfig, clock_now_ms: i64) {
+        let warnings = Rc::new(RefCell::new(Vec::new()));
+        let logger = CaptureLogger {
+            warns: Rc::clone(&warnings),
+        };
+        let fa = FactorAggregator::with_logger(
+            config,
+            Arc::clone(&self.shared),
+            Some(Box::new(logger)),
+        );
+        self.instances.insert(
+            name.to_string(),
+            InstanceRec {
+                fa,
+                clock_now_ms,
+                warnings,
+            },
+        );
+        self.active = name.to_string();
+    }
+
+    fn apply_shared(&mut self, shared_val: Option<&Value>) -> Result<(), HarnessError> {
+        let s = match shared_val {
+            Some(Value::Object(m)) => m,
+            _ => return Ok(()),
+        };
+        let mut guard = match self.shared.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        if let Some(v) = s.get("freshWalletProfiles") {
+            if !value_is_nullish(v) {
+                let pairs = parse_pairs_winrates(v)
+                    .ok_or_else(|| HarnessError::error("shared.freshWalletProfiles 须为 null / pairs 数组"))?;
+                guard.set_fresh_wallet_profiles_values(Some(pairs));
+            }
+        }
+        if let Some(v) = s.get("sybilClusters") {
+            if !value_is_nullish(v) {
+                let w = parse_wallet_list(v).unwrap_or_default();
+                guard.set_sybil_clusters_for_test(Some(w));
+            }
+        }
+        if let Some(Value::Object(rosters)) = s.get("rosters") {
+            for (key, val) in rosters {
+                if value_is_nullish(val) {
+                    continue;
+                }
+                match key.as_str() {
+                    "smartBot" => guard.set_smart_bot_wallets_for_test(parse_wallet_list(val)),
+                    "sniper" => guard.set_sniper_wallets_for_test(parse_wallet_list(val)),
+                    "copy" => guard.set_copy_wallets_for_test(parse_wallet_list(val)),
+                    "gmgnProfiled" => {
+                        guard.set_gmgn_profiled_wallets_for_test(parse_wallet_list(val))
+                    }
+                    "famousCopy" => guard.set_famous_copy_wallets_for_test(parse_wallet_list(val)),
+                    "notorious" => guard.set_notorious_wallets_for_test(parse_wallet_list(val)),
+                    "smartMoney" => {
+                        guard.set_smart_money_wallets_for_test(parse_wallet_list(val))
+                    }
+                    "machine" => guard.set_machine_wallets_for_test(parse_wallet_list(val)),
+                    "cheatCrew" => guard.set_cheat_crew_wallets_for_test(parse_wallet_list(val)),
+                    "famousBehavior" => {
+                        let entries = parse_famous_behavior(val);
+                        guard.set_famous_behavior_groups_for_test(entries);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn target_name(&self, op: &Value) -> String {
+        match op.get("instance") {
+            Some(Value::String(s)) => s.clone(),
+            _ => self.active.clone(),
+        }
+    }
+
+    fn drain_all_events(&mut self) -> Result<(), HarnessError> {
+        let names: Vec<String> = self.instances.keys().cloned().collect();
+        for name in names {
+            let evs = match self.instances.get_mut(&name) {
+                Some(rec) => rec.fa.drain_events(),
+                None => Vec::new(),
+            };
+            for ev in evs {
+                let factors = project_factors(Some(&ev.factors))?;
+                let mut obj = Map::new();
+                obj.insert("instance".to_string(), Value::String(name.clone()));
+                obj.insert(
+                    "name".to_string(),
+                    Value::String("factorsUpdated".to_string()),
+                );
+                obj.insert(
+                    "tokenAddress".to_string(),
+                    Value::String(ev.token_address.clone()),
+                );
+                obj.insert("tick".to_string(), ev.tick.to_json());
+                obj.insert("factors".to_string(), factors);
+                self.events.push(Value::Object(obj));
+            }
+        }
+        Ok(())
+    }
+
+    fn run(mut self, def: &Value) -> Result<(Map<String, Value>, Vec<Value>), HarnessError> {
+        let ops = def
+            .get("ops")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for (i, op) in ops.iter().enumerate() {
+            let kind = op.get("op").and_then(|v| v.as_str()).unwrap_or("");
+            if kind.is_empty() {
+                return Err(HarnessError::error(format!("[harness] ops[{}] 非法", i)));
+            }
+            let result = self.run_op(op);
+            self.drain_all_events()?;
+            if let Some(expect_id) = op.get("expectId").and_then(|v| v.as_str()) {
+                let encoded = match result {
+                    Ok(v) => v,
+                    Err(e) => e.to_json(),
+                };
+                self.expect.insert(expect_id.to_string(), encoded);
+            } else if let Err(e) = result {
+                return Err(HarnessError::error(format!(
+                    "[harness] op[{}] {} 未声明 expectId 但抛错: {}",
+                    i, kind, e.message
+                )));
+            }
+        }
+        Ok((self.expect, self.events))
+    }
+
+    fn run_op(&mut self, op: &Value) -> Result<Value, HarnessError> {
+        let kind = op.get("op").and_then(|v| v.as_str()).unwrap_or("");
+        match kind {
+            "newFa" => {
+                let name = op
+                    .get("instance")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("default")
+                    .to_string();
+                let cfg = match op.get("config") {
+                    Some(v) if !value_is_nullish(v) => {
+                        parse_config(Some(v), &self.tmp_dir.as_str())
+                    }
+                    _ => self.default_config.clone(),
+                };
+                let clock = match op.get("clockNowMs").and_then(|v| value_to_opt_i64(Some(v))) {
+                    Some(c) => c,
+                    None => self.default_clock,
+                };
+                self.create_instance(&name, cfg, clock);
+                Ok(js_undefined())
+            }
+            "useInstance" => {
+                let name = op
+                    .get("instance")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if !self.instances.contains_key(&name) {
+                    return Err(HarnessError::error(format!(
+                        "[harness] useInstance 不存在: {}",
+                        name
+                    )));
+                }
+                self.active = name;
+                Ok(js_undefined())
+            }
+            "resetShared" => {
+                self.shared = Arc::new(Mutex::new(SharedFaState::default()));
+                Ok(js_undefined())
+            }
+            _ => self.run_instance_op(op, kind),
+        }
+    }
+
+    fn run_instance_op(&mut self, op: &Value, kind: &str) -> Result<Value, HarnessError> {
+        let name = self.target_name(op);
+        if !self.instances.contains_key(&name) {
+            return Err(HarnessError::error(format!(
+                "[harness] 实例不存在: {}",
+                name
+            )));
+        }
+        let tmp_str = self.tmp_dir.as_str();
+        let rec = match self.instances.get_mut(&name) {
+            Some(r) => r,
+            None => return Err(HarnessError::error("[harness] 实例不存在")),
+        };
+        let now = if let Some(v) = op.get("now") {
+            match value_to_opt_i64(Some(v)) {
+                Some(n) => n,
+                None => rec.clock_now_ms,
+            }
+        } else {
+            rec.clock_now_ms
+        };
+
+        match kind {
+            "registerToken" => {
+                let token = match op.get("token") {
+                    Some(Value::String(s)) => s.clone(),
+                    _ => return Ok(js_undefined()),
+                };
+                let info = TokenInfo::from_json(op.get("info"));
+                let now_for_reg = if let Some(v) = op.get("now") {
+                    value_to_opt_i64(Some(v)).unwrap_or(rec.clock_now_ms)
+                } else {
+                    rec.clock_now_ms
+                };
+                rec.fa.register_token(&token, &info, now_for_reg);
+                Ok(js_undefined())
+            }
+            "setPreFilter" => {
+                let ranges = parse_age_ranges(op.get("ranges"));
+                rec.fa.set_pre_filter(ranges);
+                Ok(js_undefined())
+            }
+            "getPreFilter" => Ok(match rec.fa.get_pre_filter() {
+                None => Value::Null,
+                Some(ranges) => Value::Array(
+                    ranges
+                        .iter()
+                        .map(|r| {
+                            let mut m = Map::new();
+                            m.insert(
+                                "minAgeMinutes".to_string(),
+                                jsnum::encode_number(r.min_age_minutes),
+                            );
+                            m.insert(
+                                "maxAgeMinutes".to_string(),
+                                jsnum::encode_number(r.max_age_minutes),
+                            );
+                            Value::Object(m)
+                        })
+                        .collect(),
+                ),
+            }),
+            "getPreFilterSkipped" => Ok(Value::Number(rec.fa.get_pre_filter_skipped().into())),
+            "shouldSkipTickBuild" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let now_arg = if let Some(v) = op.get("now") {
+                    value_to_opt_i64(Some(v)).unwrap_or(now)
+                } else {
+                    now
+                };
+                Ok(Value::Bool(rec.fa.should_skip_tick_build(&token, now_arg)))
+            }
+            "setSubstantialTickBnb" => {
+                let val = op
+                    .get("value")
+                    .and_then(strict_number_value)
+                    .unwrap_or(f64::NAN);
+                rec.fa.set_substantial_tick_bnb(val);
+                Ok(js_undefined())
+            }
+            "setBurstCrewRingEnabled" => {
+                let strict = matches!(op.get("value"), Some(Value::Bool(true)));
+                rec.fa.set_burst_crew_ring_enabled(strict);
+                Ok(js_undefined())
+            }
+            "setMarketFeedEnabled" => {
+                let on = op.get("on").map(value_truthy).unwrap_or(false);
+                FactorAggregator::set_market_feed_enabled(&rec.fa.shared_handle(), on);
+                Ok(js_undefined())
+            }
+            "setFreshWalletProfiles" => {
+                let arg = match op.get("winrates") {
+                    None => None,
+                    Some(v) if value_is_nullish(v) => None,
+                    Some(v) => Some(
+                        parse_pairs_winrates(v)
+                            .ok_or_else(|| HarnessError::error("setFreshWalletProfiles.winrates 须为 null / pairs 数组"))?,
+                    ),
+                };
+                rec.fa.set_fresh_wallet_profiles(arg);
+                Ok(js_undefined())
+            }
+            "setSybilClustersForTest" => {
+                let arg = match op.get("wallets") {
+                    Some(v) if !value_is_nullish(v) => parse_wallet_list(v),
+                    _ => None,
+                };
+                rec.fa.set_sybil_clusters_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setSmartBotWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_smart_bot_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setSniperWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_sniper_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setCopyWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_copy_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setFamousCopyWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_famous_copy_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setNotoriousWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_notorious_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setSmartMoneyWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_smart_money_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setMachineWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_machine_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setGmgnProfiledWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_gmgn_profiled_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setCheatCrewWalletsForTest" => {
+                let arg = roster_arg(op);
+                rec.fa.set_cheat_crew_wallets_for_test(arg);
+                Ok(js_undefined())
+            }
+            "setFamousBehaviorGroupsForTest" => {
+                if let Some(g) = op.get("groups") {
+                    if !value_is_nullish(g) {
+                        rec.fa.set_famous_behavior_groups_for_test(parse_famous_behavior(g));
+                    } else if matches!(g, Value::Null) {
+                        rec.fa.set_famous_behavior_groups_for_test(None);
+                    }
+                }
+                Ok(js_undefined())
+            }
+            "setLaunchPriceBnb" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let p0 = op
+                    .get("p0Bnb")
+                    .and_then(|v| value_to_opt_f64(Some(v)))
+                    .unwrap_or(f64::NAN);
+                rec.fa.set_launch_price_bnb(&token, p0);
+                Ok(js_undefined())
+            }
+            "noteGraduation" => {
+                let token = op.get("token").and_then(|v| v.as_str());
+                let funds = op
+                    .get("fundsBnb")
+                    .and_then(|v| value_to_opt_f64(Some(v)));
+                let quote = op.get("quoteToken").and_then(|v| v.as_str());
+                rec.fa.note_graduation(token, funds, quote);
+                Ok(js_undefined())
+            }
+            "pruneStaleTokens" => {
+                let max_age = op
+                    .get("maxAgeMs")
+                    .map(value_to_number)
+                    .unwrap_or(f64::NAN);
+                let held: IndexSet<String> = match op.get("heldTokens") {
+                    Some(v) if !value_is_nullish(v) => {
+                        parse_wallet_list(v).unwrap_or_default().into_iter().collect()
+                    }
+                    _ => IndexSet::new(),
+                };
+                let now_ms = match op.get("nowMs").and_then(|v| value_to_opt_i64(Some(v))) {
+                    Some(n) => n,
+                    None => now,
+                };
+                let pruned = rec.fa.prune_stale_tokens(max_age, &held, now_ms);
+                Ok(Value::Number(pruned.into()))
+            }
+            "processTick" => {
+                let tick = match op.get("tick") {
+                    Some(v) => FaTick::from_json(v),
+                    None => return Err(HarnessError::error("[harness] processTick.tick 缺失")),
+                };
+                let opts = ProcessOptions::from_json(op.get("opts"));
+                match rec.fa.process_tick(&tick, opts) {
+                    None => Ok(Value::Null),
+                    Some(res) => {
+                        let mut m = Map::new();
+                        m.insert(
+                            "factors".to_string(),
+                            project_factors(res.factors.as_ref())?,
+                        );
+                        m.insert(
+                            "priceAccepted".to_string(),
+                            Value::Bool(res.price_accepted),
+                        );
+                        m.insert(
+                            "priceOutlier".to_string(),
+                            Value::Bool(res.price_outlier),
+                        );
+                        Ok(Value::Object(m))
+                    }
+                }
+            }
+            "applyWalletTick" => {
+                let tick = match op.get("tick") {
+                    Some(v) => FaTick::from_json(v),
+                    None => {
+                        return Err(HarnessError::error("[harness] applyWalletTick.tick 缺失"))
+                    }
+                };
+                let opts = ProcessOptions::from_json(op.get("opts"));
+                match rec.fa.apply_wallet_tick(&tick, opts) {
+                    Ok(None) => Ok(Value::Null),
+                    Ok(Some(fmap)) => project_factors(Some(&fmap)),
+                    Err(e) => Err(HarnessError::from_fa(e)),
+                }
+            }
+            "buildFactorMap" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let built = rec.fa.build_factor_map(&token, now);
+                project_factors(built.as_ref())
+            }
+            "buildTriggerFactorMap" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let needed = op.get("neededKeys");
+                let is_null_like = match needed {
+                    None => true,
+                    Some(v) => value_is_nullish(v),
+                };
+                if !is_null_like {
+                    return Err(HarnessError::error(
+                        "[harness] buildTriggerFactorMap 非 null neededKeys 属 M1-T4i，不进 T4a 运行集",
+                    ));
+                }
+                match rec.fa.build_trigger_factor_map(&token, now, None) {
+                    Ok(f) => project_factors(f.as_ref()),
+                    Err(e) => Err(HarnessError::from_fa(e)),
+                }
+            }
+            "getFactorKeys" => {
+                let keys = rec.fa.get_factor_keys(now);
+                let mut sorted: Vec<String> = keys.into_iter().collect();
+                sorted.sort();
+                let expected_sorted = if sorted.len() >= T4A_KEYS.len() {
+                    let set: IndexSet<&str> = sorted.iter().map(|s| s.as_str()).collect();
+                    for k in T4A_KEYS {
+                        if !set.contains(k) {
+                            return Err(HarnessError::error(format!(
+                                "[harness] JS getFactorKeys 缺 T4a 键 {}",
+                                k
+                            )));
+                        }
+                    }
+                    for k in richer_fa::GRADUAL_KEYS {
+                        if !set.contains(k) {
+                            return Err(HarnessError::error(format!(
+                                "[harness] JS getFactorKeys 缺渐进键 {}",
+                                k
+                            )));
+                        }
+                    }
+                    let mut union: Vec<String> = T4A_KEYS
+                        .iter()
+                        .chain(richer_fa::GRADUAL_KEYS.iter())
+                        .map(|s| (*s).to_string())
+                        .collect();
+                    union.sort();
+                    union
+                } else {
+                    if sorted.len() != 23 {
+                        return Err(HarnessError::error(format!(
+                            "[harness] getFactorKeys 非全量路径键数异常: {}",
+                            sorted.len()
+                        )));
+                    }
+                    sorted
+                };
+                let mut m = Map::new();
+                m.insert(
+                    "$jsSet".to_string(),
+                    Value::Array(
+                        expected_sorted
+                            .into_iter()
+                            .map(Value::String)
+                            .collect(),
+                    ),
+                );
+                Ok(Value::Object(m))
+            }
+            "getTokenState" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if let Some(fv) = op.get("fields") {
+                    let fields = parse_state_fields(fv)?;
+                    match rec.fa.snapshot_state_encoded(&token, Some(&fields)) {
+                        Some(v) => Ok(v),
+                        None => Ok(Value::Null),
+                    }
+                } else {
+                    match rec.fa.snapshot_state_encoded(&token, None) {
+                        Some(v) => Ok(v),
+                        None => Ok(Value::Null),
+                    }
+                }
+            }
+            "getInstanceState" => Ok(rec.fa.instance_snapshot_encoded()),
+            "getStats" => Ok(rec.fa.get_stats_json()),
+            "getTrackedTokens" => Ok(Value::Array(
+                rec.fa
+                    .get_tracked_tokens()
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            )),
+            "patchTokenState" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if rec.fa.get_token_state(&token).is_none() {
+                    return Err(HarnessError::error(format!(
+                        "[harness] patchTokenState: token {} 无 state",
+                        token
+                    )));
+                }
+                let fields_obj = match op.get("fields") {
+                    Some(Value::Object(m)) => m,
+                    _ => {
+                        return Err(HarnessError::error(
+                            "[harness] patchTokenState.fields 须为对象",
+                        ))
+                    }
+                };
+                for k in fields_obj.keys() {
+                    if !is_allowed_state_field(k) {
+                        return Err(HarnessError::error(format!(
+                            "[harness] patchTokenState 非白名单字段: {}",
+                            k
+                        )));
+                    }
+                }
+                let entries: Vec<(String, Value)> = fields_obj
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                match rec.fa.patch_state_encoded(&token, &entries) {
+                    Ok(_) => Ok(js_undefined()),
+                    Err(e) => Err(HarnessError::error(e)),
+                }
+            }
+            "fitFlapP0" => {
+                let ticks: Vec<FlapFitTick> = match op.get("ticks") {
+                    Some(Value::Array(a)) => a.iter().map(FlapFitTick::from_json).collect(),
+                    _ => Vec::new(),
+                };
+                let p0 = rec.fa.fit_flap_p0_ticks(&ticks);
+                Ok(opt_num_json(p0))
+            }
+            "perTokenLaunch" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let state = match rec.fa.get_token_state(&token) {
+                    Some(s) => s,
+                    None => {
+                        return Err(HarnessError::error(format!(
+                            "[harness] perTokenLaunch: token {} 无 state",
+                            token
+                        )))
+                    }
+                };
+                let launch = rec.fa.per_token_launch(state);
+                Ok(opt_num_json(launch))
+            }
+            "pruneRecentTicks" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if rec.fa.get_token_state(&token).is_none() {
+                    return Err(HarnessError::error(format!(
+                        "[harness] pruneRecentTicks: token {} 无 state",
+                        token
+                    )));
+                }
+                rec.fa.prune_recent_ticks(&token, now);
+                Ok(js_undefined())
+            }
+            "pruneActivityEvents" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if rec.fa.get_token_state(&token).is_none() {
+                    return Err(HarnessError::error(format!(
+                        "[harness] pruneActivityEvents: token {} 无 state",
+                        token
+                    )));
+                }
+                rec.fa.prune_activity_events(&token, now);
+                Ok(js_undefined())
+            }
+            "pruneBundleEvents" => {
+                let token = op
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if rec.fa.get_token_state(&token).is_none() {
+                    return Err(HarnessError::error(format!(
+                        "[harness] pruneBundleEvents: token {} 无 state",
+                        token
+                    )));
+                }
+                rec.fa.prune_bundle_events(&token, now);
+                Ok(js_undefined())
+            }
+            "readCacheFile" => {
+                let p = op.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                let resolved = resolve_tmp(p, &tmp_str);
+                match fs::read_to_string(&resolved) {
+                    Ok(txt) => Ok(Value::String(txt)),
+                    Err(e) => Err(HarnessError::error(e.to_string())),
+                }
+            }
+            "writeCacheFile" => {
+                let p = op.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                let resolved = resolve_tmp(p, &tmp_str);
+                let dir = js_dirname(&resolved);
+                let _ = fs::create_dir_all(&dir);
+                let text = op
+                    .get("text")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                match fs::write(&resolved, text) {
+                    Ok(_) => Ok(js_undefined()),
+                    Err(e) => Err(HarnessError::error(e.to_string())),
+                }
+            }
+            "getLoggerWarnCount" => Ok(Value::Number(
+                (rec.warnings.borrow().len() as i64).into(),
+            )),
+            _ => Err(HarnessError::error(format!("[harness] 未知 op: {}", kind))),
+        }
+    }
+}
+
+fn strict_number_value(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::Object(m) if m.len() == 1 && m.contains_key("$jsNumber") => {
+            richer_core::js::decode_js_number_encoding(v)
+        }
+        _ => None,
+    }
+}
+
+fn roster_arg(op: &Value) -> Option<Vec<String>> {
+    match op.get("wallets") {
+        Some(v) if !value_is_nullish(v) => parse_wallet_list(v),
+        _ => None,
+    }
+}
+
+fn parse_famous_behavior(v: &Value) -> Option<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    match v {
+        Value::Array(items) => {
+            for item in items {
+                if let Value::Array(p) = item {
+                    if p.len() == 2 {
+                        let a = value_string_opt(Some(&p[0])).unwrap_or_default();
+                        let g = value_string_opt(Some(&p[1])).unwrap_or_default();
+                        out.push((a, g));
+                    }
+                }
+            }
+        }
+        Value::Object(m) => {
+            for (k, val) in m {
+                let g = value_string_opt(Some(val)).unwrap_or_default();
+                out.push((k.clone(), g));
+            }
+        }
+        _ => {}
+    }
+    Some(out)
+}
+
+fn fixture_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fa/t4a")
+}
+
+
+fn check_rounded_keys_exact(js: &Value, rust: &Value, path: &str, out: &mut Vec<String>) {
+    const STRICT: [&str; 3] = [
+        "tradesPerSecSinceLaunch",
+        "freshWalletHoldPct",
+        "buyCountRatioPct",
+    ];
+    match (js, rust) {
+        (Value::Object(jm), Value::Object(rm)) => {
+            for k in STRICT {
+                if let (Some(jv), Some(rv)) = (jm.get(k), rm.get(k)) {
+                    if let (Some(jf), Some(rf)) = (jv.as_f64(), rv.as_f64()) {
+                        if jf.to_bits() != rf.to_bits() {
+                            out.push(format!(
+                                "{}.{}: rounded key not exact js={} rust={}",
+                                path, k, jf, rf
+                            ));
+                        }
+                    }
+                }
+            }
+            let mut keys: Vec<&String> = jm.keys().chain(rm.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            for k in keys {
+                if let (Some(jv), Some(rv)) = (jm.get(k), rm.get(k)) {
+                    check_rounded_keys_exact(jv, rv, &format!("{}.{}", path, k), out);
+                }
+            }
+        }
+        (Value::Array(ja), Value::Array(ra)) => {
+            if ja.len() == ra.len() {
+                for (i, (jv, rv)) in ja.iter().zip(ra.iter()).enumerate() {
+                    check_rounded_keys_exact(jv, rv, &format!("{}[{}]", path, i), out);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn run_fixture_file(path: &Path) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: read: {}", name, e))?;
+    let def: Value =
+        serde_json::from_str(&text).map_err(|e| format!("{}: parse: {}", name, e))?;
+    let tmp = TempDir::new();
+    let harness = Harness::new(&def, tmp).map_err(|e| format!("{}: init: {}", name, e.message))?;
+    let (expect_actual, events_actual) = harness
+        .run(&def)
+        .map_err(|e| format!("{}: run: {}", name, e.message))?;
+
+    let opts = CompareOptions {
+        float_abs_tol: 1e-9,
+        float_rel_tol: 1e-9,
+        max_diffs: 40,
+    };
+    let expect_js = def.get("expect").cloned().unwrap_or(Value::Null);
+    let actual_expect_val = Value::Object(expect_actual);
+    let diffs = compare_json(&expect_js, &actual_expect_val, &opts);
+    if !diffs.is_empty() {
+        let mut msg = format!("{}: expect diffs ({}):", name, diffs.len());
+        for d in diffs.iter().take(12) {
+            msg.push_str(&format!(
+                "\n  {} [{}] js={:?} rust={:?}",
+                d.path, d.reason, d.js, d.rust
+            ));
+        }
+        return Err(msg);
+    }
+
+    let mut exact_issues = Vec::new();
+    check_rounded_keys_exact(&expect_js, &actual_expect_val, "$", &mut exact_issues);
+    if !exact_issues.is_empty() {
+        return Err(format!(
+            "{}: rounded-key exact diffs:\n  {}",
+            name,
+            exact_issues.join("\n  ")
+        ));
+    }
+
+    let events_js = def
+        .get("events")
+        .cloned()
+        .unwrap_or(Value::Array(Vec::new()));
+    let events_actual_val = Value::Array(events_actual);
+    let ev_diffs = compare_json(&events_js, &events_actual_val, &opts);
+    if !ev_diffs.is_empty() {
+        let mut msg = format!("{}: events diffs ({}):", name, ev_diffs.len());
+        for d in ev_diffs.iter().take(12) {
+            msg.push_str(&format!(
+                "\n  {} [{}] js={:?} rust={:?}",
+                d.path, d.reason, d.js, d.rust
+            ));
+        }
+        return Err(msg);
+    }
+    let mut ev_exact = Vec::new();
+    check_rounded_keys_exact(&events_js, &events_actual_val, "$events", &mut ev_exact);
+    if !ev_exact.is_empty() {
+        return Err(format!(
+            "{}: events rounded-key exact diffs:\n  {}",
+            name,
+            ev_exact.join("\n  ")
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn t4a_all_fixtures_parity() {
+    let dir = fixture_dir();
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+        .expect("read fixture dir")
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().map(|x| x == "json").unwrap_or(false))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "no T4a fixtures found in {:?}", dir);
+    let mut failures = Vec::new();
+    let mut passed = 0usize;
+    for f in &files {
+        match run_fixture_file(f) {
+            Ok(()) => {
+                passed += 1;
+            }
+            Err(e) => failures.push(e),
+        }
+    }
+    if !failures.is_empty() {
+        panic!(
+            "T4a fixtures: {}/{} passed, failures:\n{}",
+            passed,
+            files.len(),
+            failures.join("\n")
+        );
+    }
+    eprintln!("T4a fixtures: {}/{} PASS", passed, files.len());
+}
+
+
+#[test]
+fn t4a_fixture_projection_metadata_matches_keys() {
+    let dir = fixture_dir();
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+        .expect("read fixture dir")
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().map(|x| x == "json").unwrap_or(false))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty());
+    let expected_sha = "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba";
+    for f in files {
+        let text = fs::read_to_string(&f).expect("read fixture");
+        let def: Value = serde_json::from_str(&text).expect("parse fixture");
+        let proj = def.get("projection").expect("projection");
+        let keys: Vec<String> = proj
+            .get("sliceKeys")
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let expected: Vec<String> = T4A_KEYS.iter().map(|s| (*s).to_string()).collect();
+        assert_eq!(keys, expected, "sliceKeys mismatch in {:?}", f);
+        assert_eq!(
+            proj.get("sliceKeySha256").and_then(|v| v.as_str()),
+            Some(expected_sha),
+            "sha mismatch in {:?}",
+            f
+        );
+        assert_eq!(def.get("schemaVersion").and_then(|v| v.as_i64()), Some(1));
+    }
+}

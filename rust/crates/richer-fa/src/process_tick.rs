@@ -1,0 +1,446 @@
+//! `processTick` price/flow segment (T4a write points + reserved hook order).
+
+use crate::factor_map::build_factor_map_inner;
+use crate::flap_p0::fit_flap_p0_with_cache;
+use crate::types::{
+    EventTick, FactorsUpdatedEvent, FlapFitTick, ProcessOptions, ProcessResult, TradedBlockPrice,
+    WashDir,
+};
+use crate::util::{js_max_i64, js_truthy_f64, js_truthy_str};
+use crate::wallet::{apply_wallet_aggregation, tick_wallet_addr, WalletVars, WASH_TICK_MIN_BNB};
+use crate::FactorAggregator;
+
+const TRADED_BLOCK_KEEP: usize = 40;
+const TRADED_BLOCK_PRUNE_AT: usize = 60;
+const OUTLIER_RATIO: f64 = 1000.0;
+
+/// `_acceptPrice(state, priceBnb)` — verbatim comparison network (spec §5.1).
+#[allow(unused_assignments)]
+pub(crate) fn accept_price(state: &mut crate::state::TokenState, price_bnb: f64) -> bool {
+    let recent = &mut state._recent_prices;
+    if recent.len() >= 3 {
+        let mid;
+        if recent.len() == 3 {
+            let a = recent[0];
+            let b = recent[1];
+            let c = recent[2];
+            mid = if a < b {
+                if b < c { b } else if a < c { c } else { a }
+            } else if a < c { a } else if b < c { c } else { b };
+        } else if recent.len() == 4 {
+            let mut a = recent[0];
+            let mut b = recent[1];
+            let mut c = recent[2];
+            let mut d = recent[3];
+            let mut t;
+            if a > b { t = a; a = b; b = t; }
+            if c > d { t = c; c = d; d = t; }
+            if a > c { t = a; a = c; c = t; }
+            if b > d { t = b; b = d; d = t; }
+            if b > c { t = b; b = c; c = t; }
+            mid = c;
+        } else {
+            let mut a = recent[0];
+            let mut b = recent[1];
+            let mut c = recent[2];
+            let mut d = recent[3];
+            let mut e = recent[4];
+            let mut t;
+            if a > b { t = a; a = b; b = t; }
+            if d > e { t = d; d = e; e = t; }
+            if c > e { t = c; c = e; e = t; }
+            if c > d { t = c; c = d; d = t; }
+            if a > d { t = a; a = d; d = t; }
+            if a > c { t = a; a = c; c = t; }
+            if b > e { t = b; b = e; e = t; }
+            if b > d { t = b; b = d; d = t; }
+            if b > c { t = b; b = c; c = t; }
+            mid = c;
+        }
+        if mid > 0.0 && (price_bnb > mid * OUTLIER_RATIO || price_bnb < mid / OUTLIER_RATIO) {
+            return false;
+        }
+    }
+    recent.push(price_bnb);
+    if recent.len() > 5 {
+        recent.remove(0);
+    }
+    true
+}
+
+impl FactorAggregator {
+    pub fn process_tick(
+        &mut self,
+        tick: &crate::types::FaTick,
+        opts: ProcessOptions,
+    ) -> Option<ProcessResult> {
+        let token_address = tick.token_address.clone();
+        let ts = tick.timestamp?;
+        if token_address.is_empty() || ts == 0 {
+            return None;
+        }
+        let emit_factors = opts.emit_factors;
+        let defer_wallet = opts.defer_wallet;
+
+        let FactorAggregator {
+            states,
+            stats,
+            fp,
+            pre_filter,
+            pre_filter_skipped,
+            shared,
+            lifetime_volumes,
+            grad_funds_thresholds,
+            traded_block_chains_by_token,
+            traded_block_counts_by_token,
+            flap_p0_cache_path,
+            flap_p0_cache,
+            logger,
+            events,
+            ignore_launch_price_bnb,
+            ..
+        } = self;
+        let shared_guard = crate::lock_shared(shared);
+
+        stats.ticks_processed += 1;
+        let wallet_addr = tick_wallet_addr(tick);
+
+        if !states.contains_key(&token_address) {
+            states.insert(
+                token_address.clone(),
+                crate::state::TokenState::new(token_address.clone(), ts),
+            );
+        }
+        let state = match states.get_mut(&token_address) {
+            Some(s) => s,
+            None => return None,
+        };
+        state.tick_count += 1;
+        if state.first_tick_at.is_none() {
+            state.first_tick_at = Some(ts);
+        }
+        if state.first_block_number.is_none() {
+            if let Some(bn) = tick.block_number {
+                state.first_block_number = Some(bn);
+            }
+        }
+
+        let is_buy = matches!(tick.trade_type.as_deref(), Some("buy"));
+        let bnb_amount = tick.bnb_amount;
+        let price_bnb = tick.price_bnb;
+        let token_amount = tick.token_amount;
+        let block_number = tick.block_number;
+
+        // Step 12: implied BNB/USD + funds/offers (raw > 0 guards).
+        if let Some(usd) = tick.price_usd {
+            if usd > 0.0 && price_bnb > 0.0 {
+                state.last_implied_bnb_usd = usd / price_bnb;
+            }
+        }
+        if let Some(funds) = tick.funds_bnb {
+            if funds > 0.0 {
+                state.last_funds_bnb = funds;
+            }
+        }
+        if let Some(offers) = tick.offers {
+            if offers > 0.0 {
+                state.last_offers = offers;
+            }
+        }
+
+        // Step 13: platform / quote token fill + pool inflow.
+        let state_platform_truthy = js_truthy_str(state.platform.as_ref()).is_some();
+        let tick_platform_truthy = js_truthy_str(tick.platform.as_ref()).is_some();
+        if !state_platform_truthy && tick_platform_truthy {
+            state.platform = tick.platform.clone();
+        }
+        let state_quote_truthy = js_truthy_str(state.quote_token.as_ref()).is_some();
+        if let Some(q) = js_truthy_str(tick.quote_token.as_ref()) {
+            if !state_quote_truthy {
+                state.quote_token = Some(q.to_lowercase());
+            }
+        }
+        let state_platform = state.platform.as_deref();
+        let tick_platform = tick.platform.as_deref();
+        if state_platform == Some("flap") || tick_platform == Some("flap") {
+            state.pool_inflow_bnb += if is_buy {
+                bnb_amount * fp.graduation_buy_keep
+            } else {
+                -bnb_amount * fp.graduation_sell_take
+            };
+        } else if state_platform == Some("gang") || tick_platform == Some("gang") {
+            state.pool_inflow_bnb += if is_buy {
+                bnb_amount
+            } else {
+                -bnb_amount
+            };
+        }
+
+        // Step 14: counts.
+        state.trade_count += 1;
+        if is_buy {
+            state.buy_count += 1;
+        } else {
+            state.sell_count += 1;
+        }
+
+        // Step 15: wash directions (direct path only).
+        if !defer_wallet && bnb_amount >= WASH_TICK_MIN_BNB {
+            if let Some(w) = wallet_addr.as_deref() {
+                let entry = state
+                    ._wash_dirs
+                    .entry(w.to_string())
+                    .or_insert(WashDir::default());
+                if is_buy {
+                    entry.b = true;
+                } else {
+                    entry.s = true;
+                }
+            }
+        }
+
+        // Step 16: amount/token totals + instance-level lifetime volumes.
+        state.total_buy_bnb += if is_buy { bnb_amount } else { 0.0 };
+        state.total_sell_bnb += if is_buy { 0.0 } else { bnb_amount };
+        if is_buy {
+            state.total_buy_tokens += token_amount;
+        } else {
+            state.total_sell_tokens += token_amount;
+        }
+        {
+            let lv = lifetime_volumes
+                .entry(token_address.clone())
+                .or_insert(crate::types::LifetimeVolume::default());
+            if is_buy {
+                lv.buy += bnb_amount;
+            } else {
+                lv.sell += bnb_amount;
+            }
+        }
+
+        // Step 20: first-block pulse.
+        if is_buy {
+            if state._first_buy_at.is_none() {
+                state._first_buy_at = Some(ts);
+            }
+            if let Some(fb_at) = state._first_buy_at {
+                if ((ts - fb_at) as f64) < fp.first_block_window_ms {
+                    state._first_block_buy_bnb += bnb_amount;
+                }
+            }
+        }
+
+        // Step 21: first-block buy token/BNB accumulation.
+        if is_buy && block_number.is_some() && block_number == state.first_block_number {
+            state._first_block_buy_tokens += token_amount;
+            state._first_block_buy_bnb_amount += bnb_amount;
+        }
+
+        // Step 22: unique traders (trader layer, raw case).
+        if let Some(tr) = js_truthy_str(tick.trader_address.as_ref()) {
+            state.unique_traders.insert(tr.to_string());
+        }
+
+        // Step 25: chain-late composite watermark.
+        let log_idx = tick.log_index;
+        let mut chain_late = false;
+        if let (Some(bn), Some(li)) = (block_number, log_idx) {
+            if let Some(last_block) = state._last_chain_block {
+                let last_log = state._last_chain_log_idx.unwrap_or(0);
+                if bn < last_block || (bn == last_block && li <= last_log) {
+                    chain_late = true;
+                    stats.chain_late_ticks = Some(stats.chain_late_ticks.unwrap_or(0) + 1);
+                } else {
+                    state._last_chain_block = Some(bn);
+                    state._last_chain_log_idx = Some(li);
+                }
+            } else {
+                state._last_chain_block = Some(bn);
+                state._last_chain_log_idx = Some(li);
+            }
+        }
+
+        // Step 27: outlier check (short-circuited exactly like JS).
+        let price_outlier = if !chain_late && price_bnb > 0.0 {
+            !accept_price(state, price_bnb)
+        } else {
+            false
+        };
+        // Step 28: reliable price.
+        let price_reliable = !chain_late
+            && price_bnb > 0.0
+            && !price_outlier
+            && bnb_amount >= fp.min_price_update_bnb;
+
+        // Step 31: wallet aggregation (direct path only; defer handled later).
+        if !defer_wallet {
+            apply_wallet_aggregation(
+                state,
+                tick,
+                WalletVars {
+                    is_buy,
+                    bnb_amount,
+                    token_amount,
+                    block_number,
+                    deferred: false,
+                    smart_bot_eligible: false,
+                },
+                fp,
+                &shared_guard,
+            );
+        }
+
+        // Step 32: price tracking (any accepted price).
+        let mut price_accepted = false;
+        if !chain_late && price_bnb > 0.0 && !price_outlier {
+            price_accepted = true;
+            stats.prices_accepted += 1;
+            if !js_truthy_f64(state.first_price_bnb) {
+                state.first_price_bnb = price_bnb;
+            }
+            state.current_price_bnb = price_bnb;
+            state.last_price_at = Some(ts);
+            if price_bnb > state.highest_price_bnb {
+                state.highest_price_bnb = price_bnb;
+                state.highest_price_at = Some(ts);
+            }
+        } else if price_outlier {
+            stats.prices_rejected_outlier += 1;
+        }
+
+        // Step 34: reliable-price block.
+        if price_reliable {
+            state._rel_price_bnb = price_bnb;
+            if let (Some(bn), Some(fb)) = (block_number, state.first_block_number) {
+                if bn == fb {
+                    state._first_block_last_rel_price_bnb = price_bnb;
+                }
+            }
+            if state._rel_first_price_bnb == 0.0 {
+                state._rel_first_price_bnb = price_bnb;
+                if fp.holder_dust_bnb > 0.0 {
+                    state._holder_dust_tokens = fp.holder_dust_bnb / price_bnb;
+                    let d = state._holder_dust_tokens;
+                    state.holder_count_ex_dust = state
+                        ._wallet_net_tokens
+                        .values()
+                        .filter(|v| **v > d)
+                        .count() as i64;
+                }
+            }
+            if state._first_buy_price_bnb == 0.0 && is_buy {
+                state._first_buy_price_bnb = price_bnb;
+                state._first_trade_at_ms = ts;
+            }
+            if state._min_rel_price_bnb == 0.0 || price_bnb < state._min_rel_price_bnb {
+                state._min_rel_price_bnb = price_bnb;
+            }
+
+            // flap lazy P0 fitting (first 35 reliable ticks with tokenAmount>0).
+            if !*ignore_launch_price_bnb
+                && state.platform.as_deref() == Some("flap")
+                && !(state.launch_price_bnb > 0.0)
+                && state._launch_fit_ticks.len() < 35
+                && token_amount > 0.0
+            {
+                state._launch_fit_ticks.push(FlapFitTick {
+                    trade_type: tick.trade_type.clone(),
+                    bnb_amount,
+                    token_amount,
+                    price_bnb,
+                });
+                if state._launch_fit_ticks.len() >= 35 {
+                    let ticks = std::mem::take(&mut state._launch_fit_ticks);
+                    let path = flap_p0_cache_path.as_ref().map(|s| s.as_str());
+                    let p0 = fit_flap_p0_with_cache(
+                        &ticks,
+                        path,
+                        flap_p0_cache,
+                        logger.as_deref(),
+                    );
+                    if let Some(v) = p0 {
+                        if v > 0.0 {
+                            state.launch_price_bnb = v;
+                        }
+                    }
+                }
+            }
+
+            // Step 34.2: traded-block closing-price chain.
+            let last_same = state
+                ._traded_block_prices
+                .last()
+                .map(|e| e.block_number == block_number)
+                .unwrap_or(false);
+            if last_same {
+                if let Some(last) = state._traded_block_prices.last_mut() {
+                    last.ts = ts;
+                    last.price = price_bnb;
+                }
+            } else {
+                state._traded_block_prices.push(TradedBlockPrice {
+                    block_number,
+                    ts,
+                    price: price_bnb,
+                });
+                state._traded_block_count += 1;
+                traded_block_counts_by_token
+                    .insert(token_address.clone(), state._traded_block_count);
+                if state._traded_block_prices.len() > TRADED_BLOCK_PRUNE_AT {
+                    let cut = state._traded_block_prices.len() - TRADED_BLOCK_KEEP;
+                    state._traded_block_prices.drain(0..cut);
+                }
+            }
+            if state.traded_chain_attached {
+                traded_block_chains_by_token
+                    .insert(token_address.clone(), state._traded_block_prices.clone());
+            }
+        }
+
+        // Step 41: lastTickAt with Math.max anti-rollback.
+        state.last_tick_at = match state.last_tick_at {
+            None => Some(ts),
+            Some(prev) => Some(js_max_i64(prev, ts)),
+        };
+
+        // Step 43: factor build/emit.
+        let mut factors = None;
+        if emit_factors {
+            let built = build_factor_map_inner(
+                state,
+                ts,
+                fp,
+                pre_filter,
+                pre_filter_skipped,
+                &shared_guard,
+                lifetime_volumes,
+                grad_funds_thresholds,
+                *ignore_launch_price_bnb,
+            );
+            if let Some(fmap) = built {
+                stats.factors_emitted += 1;
+                events.push(FactorsUpdatedEvent {
+                    token_address: token_address.clone(),
+                    factors: fmap.clone(),
+                    tick: EventTick {
+                        token_address: token_address.clone(),
+                        trade_type: tick.trade_type.clone(),
+                        price_bnb,
+                        price_usd: tick.event_price_usd(),
+                        block_number,
+                        timestamp: ts,
+                        tx_hash: tick.event_tx_hash(),
+                        log_index: tick.log_index,
+                    },
+                });
+                factors = Some(fmap);
+            }
+        }
+
+        Some(ProcessResult {
+            factors,
+            price_accepted,
+            price_outlier,
+        })
+    }
+}

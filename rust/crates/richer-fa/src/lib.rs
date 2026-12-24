@@ -1,5 +1,204 @@
-//! richer-fa — M0 workspace skeleton.
-//! Behavior specs live in docs/rust-migration/specs/richer-fa/ and are extracted from JS oracle.
+//! richer-fa — M1-T4a core skeleton + basic factor keys (38 keys).
+//!
+//! Baseline: commit 093732b3 (`rust-migration-base-20261224`).
+//! Spec: `docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`.
+//!
+//! Dependencies: only `richer-core` (jsnum / launch_price) + serde/serde_json
+//! + indexmap. Zero DB, zero network, no system clock reads.
 
-pub const CRATE_NAME: &str = "richer-fa";
-pub const MIGRATION_STATUS: &str = "M0-skeleton";
+pub mod config;
+pub mod encode;
+pub mod factor_map;
+pub mod flap_p0;
+pub mod lifecycle;
+pub mod prefilter;
+pub mod process_tick;
+pub mod shared;
+pub mod state;
+pub mod types;
+pub mod util;
+pub mod wallet;
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use indexmap::IndexMap;
+
+pub use config::{FaConfig, FactorParams};
+pub use prefilter::AgeRange;
+pub use shared::SharedFaState;
+pub use state::TokenState;
+pub use types::{
+    EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
+    LifetimeVolume, ProcessOptions, ProcessResult, Stats, TokenInfo, TradedBlockPrice, WashDir,
+    GRADUAL_KEYS, T4A_KEYS,
+};
+
+/// Logger sink for P0-cache warnings (JS `logger.warn`).
+pub trait FaLogger {
+    fn warn(&self, message: &str);
+}
+
+/// `FactorAggregator` instance (one per experiment/engine).
+pub struct FactorAggregator {
+    pub(crate) max_tracked_tokens: f64,
+    pub(crate) fp: FactorParams,
+    #[allow(dead_code)]
+    pub(crate) maintain_cls: bool,
+    pub(crate) ignore_launch_price_bnb: bool,
+    pub(crate) flap_p0_cache_path: Option<String>,
+    pub(crate) flap_p0_cache: Option<IndexMap<String, f64>>,
+    pub(crate) states: IndexMap<String, TokenState>,
+    pub(crate) traded_block_chains_by_token: IndexMap<String, Vec<TradedBlockPrice>>,
+    pub(crate) traded_block_counts_by_token: IndexMap<String, i64>,
+    pub(crate) lifetime_volumes: IndexMap<String, LifetimeVolume>,
+    pub(crate) grad_funds_thresholds: IndexMap<Option<String>, f64>,
+    pub(crate) pre_filter: Option<Vec<AgeRange>>,
+    pub(crate) pre_filter_skipped: u64,
+    pub(crate) substantial_tick_bnb: Option<f64>,
+    pub(crate) bc_ring_enabled: bool,
+    pub(crate) stats: Stats,
+    pub(crate) shared: Arc<Mutex<SharedFaState>>,
+    pub(crate) logger: Option<Box<dyn FaLogger>>,
+    pub(crate) events: Vec<FactorsUpdatedEvent>,
+}
+
+pub(crate) fn lock_shared(shared: &Arc<Mutex<SharedFaState>>) -> MutexGuard<'_, SharedFaState> {
+    match shared.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+impl FactorAggregator {
+    /// JS `new FourMemeFactorAggregator(config, logger)` with no logger sink.
+    pub fn new(config: FaConfig, shared: Arc<Mutex<SharedFaState>>) -> Self {
+        Self::with_logger(config, shared, None)
+    }
+
+    /// Constructor with an explicit logger sink (P0 cache warnings).
+    pub fn with_logger(
+        config: FaConfig,
+        shared: Arc<Mutex<SharedFaState>>,
+        logger: Option<Box<dyn FaLogger>>,
+    ) -> Self {
+        let fp = config.factor_params;
+        let mut fa = Self {
+            max_tracked_tokens: config.max_tracked_tokens,
+            substantial_tick_bnb: None,
+            fp,
+            maintain_cls: config.maintain_classifier_tracks,
+            ignore_launch_price_bnb: config.ignore_launch_price_bnb,
+            flap_p0_cache_path: config.flap_p0_cache_path,
+            flap_p0_cache: None,
+            states: IndexMap::new(),
+            traded_block_chains_by_token: IndexMap::new(),
+            traded_block_counts_by_token: IndexMap::new(),
+            lifetime_volumes: IndexMap::new(),
+            grad_funds_thresholds: IndexMap::new(),
+            pre_filter: None,
+            pre_filter_skipped: 0,
+            bc_ring_enabled: false,
+            stats: Stats::default(),
+            shared,
+            logger,
+            events: Vec::new(),
+        };
+        // Constructor's only setter call: setSubstantialTickBnb(_fp.substantialTickBnb).
+        let v = fa.fp.substantial_tick_bnb;
+        fa.set_substantial_tick_bnb(v);
+        fa
+    }
+
+    pub fn new_simple(config: FaConfig, shared: Arc<Mutex<SharedFaState>>) -> Self {
+        Self::new(config, shared)
+    }
+
+    pub fn shared_handle(&self) -> Arc<Mutex<SharedFaState>> {
+        Arc::clone(&self.shared)
+    }
+
+    pub fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    pub fn stats_ref(&self) -> &Stats {
+        &self.stats
+    }
+
+    pub fn lifetime_volumes_ref(&self) -> &IndexMap<String, LifetimeVolume> {
+        &self.lifetime_volumes
+    }
+
+    pub fn grad_funds_thresholds_ref(&self) -> &IndexMap<Option<String>, f64> {
+        &self.grad_funds_thresholds
+    }
+
+    /// JS `setSubstantialTickBnb(v)`: `Number.isFinite(v) && v > 0 ? v : null`.
+    /// Non-number callers (typed boundary) pass `NaN`.
+    pub fn set_substantial_tick_bnb(&mut self, value: f64) {
+        self.substantial_tick_bnb = if value.is_finite() && value > 0.0 {
+            Some(value)
+        } else {
+            None
+        };
+    }
+
+    pub fn set_burst_crew_ring_enabled(&mut self, value: bool) {
+        self.bc_ring_enabled = value;
+    }
+
+    pub fn set_market_feed_enabled(shared: &Arc<Mutex<SharedFaState>>, on: bool) {
+        lock_shared(shared).set_market_feed_enabled(on);
+    }
+
+    pub fn set_fresh_wallet_profiles(&self, winrates: Option<Vec<(String, f64)>>) {
+        lock_shared(&self.shared).set_fresh_wallet_profiles_values(winrates);
+    }
+
+    pub fn set_sybil_clusters_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_sybil_clusters_for_test(wallets);
+    }
+
+    pub fn set_smart_bot_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_smart_bot_wallets_for_test(wallets);
+    }
+
+    pub fn set_sniper_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_sniper_wallets_for_test(wallets);
+    }
+
+    pub fn set_copy_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_copy_wallets_for_test(wallets);
+    }
+
+    pub fn set_famous_copy_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_famous_copy_wallets_for_test(wallets);
+    }
+
+    pub fn set_notorious_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_notorious_wallets_for_test(wallets);
+    }
+
+    pub fn set_smart_money_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_smart_money_wallets_for_test(wallets);
+    }
+
+    pub fn set_machine_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_machine_wallets_for_test(wallets);
+    }
+
+    pub fn set_gmgn_profiled_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_gmgn_profiled_wallets_for_test(wallets);
+    }
+
+    pub fn set_cheat_crew_wallets_for_test(&self, wallets: Option<Vec<String>>) {
+        lock_shared(&self.shared).set_cheat_crew_wallets_for_test(wallets);
+    }
+
+    pub fn set_famous_behavior_groups_for_test(
+        &self,
+        groups: Option<Vec<(String, String)>>,
+    ) -> Option<IndexMap<String, String>> {
+        lock_shared(&self.shared).set_famous_behavior_groups_for_test(groups)
+    }
+}
