@@ -406,3 +406,58 @@ FP183 的判据与决策核主体质量高：119 门判据/阈值/优先级/豁�
 | R3 | B10 fixture 规则两处事实错误：`prune` 下 `rawHits` 会变（探针 false→['wash_wallet_cluster'] vs true→[]）；`compactCheatComputed` 只在 `sections.cheatCheck.computed` 的 not_reached/skipped_by_act_front 出现，`sections.actFrontGate.computed` 从无 compact | spec L1110、L1130；`factor-pre-buy-check.js` L5662–L5664；`gate-layer.js` L189–L190/L266/L286–L298 |
 
 修正 R1–R3（R1/R2 需 Lead 书面裁定并同步兄弟 spec；R3 为两处规范文本修正）后，建议做一次定向复验（核对 §5.3/§12.1/§13 Q4/Q10 文本、§3.5 actFrontRoute 完整规则表、§10.4/§10.6 fixture 规则与兄弟 spec 指针即可），无需重审已闭合的 119 条判据与其余 fixture 主体。
+
+---
+
+## 8. r2 定向复验（commit `f52fd093`，sha256 `c2533a0d336abd497b1beb56cf3aaebe8ba44a9f4aa7253b59b05e73ff783fa6`，1510 行）
+
+复验范围：R1（§5.3/§10.7/§12.1/§13 Q4 运行时 Gate 0 与 T2 纯解析）、R2（§3.5 AF3/`actFrontRoute` 权威恢复 + 兄弟 spec 引用）、R3（§4.4/§10.4/§10.6 prune/compact 修正）及 §7.3 非阻断项。核对源码：`src/market-analysis/act-judge.js`、`factor-responders.js`、`CheatCheckService.js`、`src/trading-engine/core/gate-layer.js`、`src/market-analysis/factor-pre-buy-check.js`；Rust/兄弟 spec 现状：`rust/crates/richer-strategy/src/strategy/{gate0.rs,module_registry.rs,pack.rs}`、`tests/point_type_routing_spec.rs`（工作区存在未提交实现）、`docs/rust-migration/specs/richer-analysis/point-type-routing.md`（HEAD `b8a4fe43`）、`docs/rust-migration/specs/richer-backtest/backtest-engine.md`、`docs/rust-migration/specs/richer-analysis/cheat-analysis.md`（工作区有未提交修改，sha `092237fe…`；HEAD `4e6e1228`）。
+
+### 8.1 R1 复验：T2 纯解析保真已闭合，运行时 Gate 0 仍有 3 处阻断
+
+**已闭合部分**：
+1. A 层明确 `resolve_strategy_pack` 签名/语义不变、内部不调 Gate 0、不在内部拒 v1；`strategy_engine_spec.rs` E1 的 `modules:{"cheatCheck":"v1","pointType":"v1"}` 合法用例继续通过（核对 L2122–L2142），依赖方向保持 `richer-engine/backtest → richer-strategy`、不反向依赖分析 crate；`Gate0V1Excluded`/`gate0_check_modules`/`resolve_strategy_pack_strict` 的签名与 `pack.rs` 现有 `PackResolveDeps`/`ResolvedStrategyPack.strategy_definition` 结构匹配（`pack.rs` L58、L420）。
+2. §10 前言已为 `runtime_v1_gate_table` 增加「非 JS oracle、规格权威手写」例外（spec L1197）；§10.7 标 `source:"spec-authoritative-rust-gate0"`；§4.8/§10.6 的 80,660 组合计数已改为 `37×(4×12×5×9 + 4×1×1×5×1)=80,660`，与 `_test_gate_layer` C 段口径一致。
+
+**残留阻断 R1-1（谓词范围与既有 helper/spec 冲突）**：
+- spec §5.3 L1060 规定 `gate0_check_modules` 只对 `name ∈ GATE0_EXCLUDED_JEV_V1_MODULES` 且 **`key` 严格等于字符串 `"v1"`** 返回 `Err`；`"v2"` 与「其它（`factorCheck:'v1'`、`pointType:'v1'`、缺席）」都通过；直接传非对象/Array 返回 `Ok(())`。
+- 仓库现有并行的 Gate 0 实现 `rust/crates/richer-strategy/src/strategy/gate0.rs` 与单测 `rust/crates/richer-strategy/tests/point_type_routing_spec.rs` L2280–L2345 按 **「三模块在场且值 `!== 'v2'`」** 拒绝，包括 `v3` / `null` / `1` / `["v1"]` 等非 `v2` 值；`point-type-routing.md` L108/L411/L809/L1058 同样写「值 ∉ `v2`（v1/未知）→ 显式报错」；`backtest-engine.md` L186/L342 写 `cheatCheck|actFrontGate|buyPointCheck` 在场且值非 `'v2'` → 抛 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`。按 spec L1060 直接调用 `gate0_check_modules({"cheatCheck":"v3"})` 得 `Ok(())`，与现有单测/兄弟 spec 期望相悖（`{"cheatCheck":"v1"}` 两边一致，分歧在非 v1 的非法/未知值）。
+
+**残留阻断 R1-2（入口顺序与兄弟 spec 相反，导致可观测行为差异）**：
+- spec L1065/L1071 写 `resolve_strategy_pack_strict` 实现为 **先调原 `resolve_strategy_pack` → 若 Ok → 再对 `def.prop("modules")` 调 `gate0_check_modules`**；L1070 写「纯解析完成后 gate」。
+- 兄弟 spec 明确要求 **先于 `resolveModules`**：`point-type-routing.md` L108/L411/L809/L1058（「先于 `resolveModules`、不解析 Jev 题集版本常量」）；`backtest-engine.md` L186/L342（「先于 `resolveModules`」）。`gate0.rs` 头注也写「fail fast BEFORE `resolveModules`」。
+- 可观测反例：策略包 `modules.cheatCheck='v1'` 另带非法卖腿 debounce（或其它 `resolve_strategy_pack` 后段校验错误）→ 按 spec L1065 先返回后者的纯解析错误；按兄弟 spec/现有 helper 的契约应先返回 Gate 0 拒绝，不得解析到 Jev 版本常量。另 `resolve_strategy_pack` 内部已调用 `resolve_modules` 并把 `cheatCheck:v1` 解析成 `D3.81`，即使最终拒绝也已违反「不解析 Jev 题集版本常量」。
+
+**残留阻断 R1-3（错误码/文案/API 与现有 `gate0.rs` 双份并存且互不一致）**：
+- spec L1067 规定主错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`，message 为 `Jev v1 模块已按 Gate 0 排除：modules.${module}="${key}" 不可用于运行时执行（仅纯解析/审计可读；现役执行须 "${module}":"v2"）`；`resolve_strategy_pack_strict` 的前缀 `[GATE0_JEV_V1_MODULE_EXCLUDED] `。
+- 现有 `rust/crates/richer-strategy/src/strategy/gate0.rs` L18–L105 已定义并导出 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`、`JEV_V1_MODULE_EXCLUDED_BY_GATE0='Jev v1 module excluded by Gate 0'`、`GATE0_JEV_MODULES`、`collect_gate0_jev_module_violations`、`gate0_jev_module_error_message`、`assert_gate0_jev_modules_allowed`；`point_type_routing_spec.rs` L2305–L2345 逐字断言消息含 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：...`；`point-type-routing.md` L411/L809/L1058 要求引擎错误「至少含 `Jev v1 module excluded by Gate 0` 与模块键定位」。
+- spec §1.0 L91、§5.3 L1053、§12.1 L1357–L1358 完全没有提及现有 `gate0.rs`/上述函数是退役、复用还是被替代，只新增另一套 `GATE0_EXCLUDED_JEV_V1_MODULES`/`Gate0V1Excluded`/`gate0_check_modules` 与另一个错误码/文案；会形成第二份 Gate 0 真相源并直接导致现有 `point_type_routing_spec` 测试失败（或需要双实现）。此外 `point-type-routing.md` HEAD `b8a4fe43` 仍写 `先于 resolveModules`/`值 ∉ v2`/`Jev v1 module excluded by Gate 0`；spec L1074/L1397 把这些差异留给「Lead 另行修正」，但当前仓库并无该修订，属于未落地的跨 spec 阻断。
+- 最小闭合要求（二选一并写死）：（a）若以现有 `gate0.rs`/兄弟 spec 为准：复用其谓词（`!== 'v2'`）、`GATE0_JEV_MODULES`、错误码/文案，并在 `resolve_strategy_pack_strict`/backtest 入口按「先于 `resolveModules`」调用；或（b）若 Lead 坚持新 API 名与只拒 `v1`：同步修订 `point-type-routing.md`/`backtest-engine.md` 对应行、明确 `gate0.rs` 的废弃/替换关系、提供旧单测迁移清单，并把 gate 调用前移到 `resolveModules` 之前（例如读 `pack_row.definition` 后先 gate 再纯解析）或书面裁定允许后置 gate 并说明可观测差异。未完成前 R1 不能判闭合。
+
+### 8.2 R2 复验：AF3/`actFrontRoute` 权威已恢复，内容与 JS 一致；cheat-analysis 需提交工作区版本
+
+- spec §3.5 已完整恢复 `actFrontRoute` 精确实现/返回 7 串全集/truthiness/默认参数/决策表/边界（L726–L761），与 `CheatCheckService.js` L159–L168 逐行一致；`judgeStallBurstWave`/`judgeActLevel` 的 LINES 28 键、证据门、7 步判序、17 arm、trace 26 键+coop_dump 3 extra、`opts.lines` 覆盖、cap/burst 反锚与 `act-judge.js` L38–L372 一致；`judgeActFrontFactorFull`/四键包装、`_actFrontFactorFromPrebuilt`/`_actFrontFactorChain` 的返回值键序、条件展开、fail 文案/warn 前缀与 `CheatCheckService.js` L666–L729 及 `factor-responders.js` 一致（仅 `_actFrontFactorFromPrebuilt` 行号范围 spec 写 L696–L727，实际至 L729，属非阻断行号）。
+- 兄弟 spec：当前工作区 `cheat-analysis.md` 已把 §8.2 改为「非本 spec 定义范围，owner factor-checks §3.5」，删除常量/判序重复，§8.4 也只留调用契约；§1 表 item 6/8/9/11 与 §12/§14 引用同步。注意 HEAD `4e6e1228` 中 §8.2 仍是旧全文重复（工作区变更为未提交 `M` 状态，sha `092237fe…`），需提交后才算跨 spec 落地；如只按 commit 验收，R2 仍为「工作区已修、提交未含」。`tpa-sell-gate.md` §3.6.5、`fa-shared-constants.md` §5 的 owner 段落均存在（`stall-restart`/`act-stage` 指针一致）。
+- 非阻断提示：§3.5.3 L798/L801 的 cap 判据省略了 JS 源码中的 `!== null` 守卫（`idlePct !== null && idlePct >= 60`、`tpm3 !== null`/`thr3 !== null`/`buyMedian !== null` 等；JS 里 `null < 10` 为 true）；建议在规格文本补齐，避免 Rust 实现按 `Option` 简写时与 JS 语义漂移。
+
+### 8.3 R3 复验：已闭合
+
+- §10.4 L1233 已明确 prune true/false 只有 `pass/reason/arms` 与拦截裁决不变，`famous/trace/rawHits` 可变，并记录实测 `rawHits:['wash_wallet_cluster']→[]`、`gates.length 119→2`；Node 复测一致（`factor-pre-buy-check.js` L5664 rawHits 从裁剪后 gates 计算）。§10.5 fuzz 目标与 §14 清单同步。
+- §4.4 L868 与 §10.6 L1255 已改为 compact 仅经 `decideGateLayer` 的 `sections.cheatCheck.computed` 两个分支（`not_reached`/`skipped_by_act_front`）录制，明确 `sections.actFrontGate.computed` 不含 compact；核对 `gate-layer.js` L189–L190/L266/L286–L298 与 `compactCheatComputed` L105–L119 一致。
+
+### 8.4 非阻断项核对
+
+已闭合：§4.8/§10.6 80,660 公式与「cheat 仍 5 态」写法（L993/L1253）；§7.1 删除 `evaluateFactorPreBuy` 的 `_factorMode` 分支描述（L1095，与 `BuyPointCheckService.js` L205–L245 一致）；§7.2 token 强转说明（L1114，`String(tokenAddress||'').toLowerCase()` 空串判定）；§3.5.4 方法名下划线（L814）；Q13 已签关闭并写入 `pvp`/`observe` 必出规则（L1406）；§10.7 非 JS oracle 例外（L1197）。仍余：§3.5.3 cap null 守卫简写（见 8.2 非阻断提示）；以及兄弟 spec 提交状态（`cheat-analysis` 工作区修正未提交、`point-type-routing`/`backtest-engine` 与 R1 冲突未同步）。
+
+### 8.5 r2 复验结论
+
+**FAIL（NEEDS-FIX）**。
+
+| 项目 | 结论 |
+|---|---|
+| R1（T2 纯解析保真 + 运行时 Gate 0） | T2 纯解析保真部分闭合；运行时 Gate 0 **未闭合**：谓词 `key==='v1'` vs 现有 `gate0.rs`/兄弟 spec 的 `!== 'v2'`、入口后置 vs「先于 `resolveModules`」、错误码/文案 `GATE0_JEV_V1_MODULE_EXCLUDED` vs `JEV_V1_MODULE_EXCLUDED_BY_GATE0`/`BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`，且未处理 `gate0.rs` 双实现（spec L1053–L1074/§12.1；`gate0.rs`；`point_type_routing_spec.rs` L2280–L2345；`point-type-routing.md` L108/L411/L809/L1058；`backtest-engine.md` L186/L342） |
+| R2（AF3/`actFrontRoute` 权威与归属） | 规格内容闭合（与 JS 核对一致）；待提交 `cheat-analysis.md` 工作区修正（HEAD 仍为重复版） |
+| R3（prune/compact） | 已闭合 |
+| 非阻断 | 已闭合，另留 §3.5.3 cap null 守卫文本建议与跨 spec 同步事项 |
+
+建议下一步：先以书面裁定统一 R1 的 Gate 0 谓词/调用时机/错误码，并同步 `point-type-routing.md`、`backtest-engine.md`、`gate0.rs` 与测试（或明确新 API 替换关系）；同时提交已修好的 `cheat-analysis.md`。修正后只需定向核对 §5.3/§10.7/§12.1/§13 Q4 与兄弟 spec 指针，无需重审已闭合的 119 门判据、AF3 规则与 R3 fixture。
