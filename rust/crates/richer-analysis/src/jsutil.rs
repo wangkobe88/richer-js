@@ -286,6 +286,64 @@ pub fn to_fixed_value(v: &JsVal, d: u32) -> Result<String, String> {
     }
 }
 
+/// JS `v || 0` preserving non-falsy raw values (strings/NaN quirk: NaN is falsy -> 0).
+pub fn js_or_zero(v: &JsVal) -> JsVal {
+    if v.js_truthy() {
+        v.clone()
+    } else {
+        JsVal::Number(0.0)
+    }
+}
+
+/// `+expr.toFixed(d)` at a JS source call site.
+///
+/// - Number receiver (incl. NaN/±Infinity): exact JS toFixed -> f64.
+/// - Null/undefined receiver: V8 "Cannot read properties of <v> (reading 'toFixed')".
+/// - Any other receiver (string/bool/object/array): V8
+///   `<expr>.toFixed is not a function`, where `expr` is the JS source expression
+///   text as V8 renders it (e.g. `buyAmts[Math.floor(...)]`).
+pub fn js_to_fixed_expr(
+    v: &JsVal,
+    d: u32,
+    expr: &str,
+) -> Result<f64, crate::engine_contract::JsThrowError> {
+    match v {
+        JsVal::Number(x) => Ok(to_fixed_num(*x, d)),
+        JsVal::Null | JsVal::Undefined => Err(crate::engine_contract::JsThrowError::type_error(
+            format!(
+                "Cannot read properties of {} (reading 'toFixed')",
+                if matches!(v, JsVal::Null) { "null" } else { "undefined" }
+            ),
+        )),
+        _ => Err(crate::engine_contract::JsThrowError::type_error(format!(
+            "{}.toFixed is not a function",
+            expr
+        ))),
+    }
+}
+
+/// `expr.toFixed(d)` string form at a JS source call site (same V8 throw contract
+/// as [`js_to_fixed_expr`]).
+pub fn js_to_fixed_str_expr(
+    v: &JsVal,
+    d: u32,
+    expr: &str,
+) -> Result<String, crate::engine_contract::JsThrowError> {
+    match v {
+        JsVal::Number(x) => Ok(to_fixed_str(*x, d)),
+        JsVal::Null | JsVal::Undefined => Err(crate::engine_contract::JsThrowError::type_error(
+            format!(
+                "Cannot read properties of {} (reading 'toFixed')",
+                if matches!(v, JsVal::Null) { "null" } else { "undefined" }
+            ),
+        )),
+        _ => Err(crate::engine_contract::JsThrowError::type_error(format!(
+            "{}.toFixed is not a function",
+            expr
+        ))),
+    }
+}
+
 /// Fixture encoder for an f64.
 pub fn jnum(x: f64) -> Value {
     jsnum::fixture::encode_number(x)

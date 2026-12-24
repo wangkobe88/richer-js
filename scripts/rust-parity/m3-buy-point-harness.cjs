@@ -93,6 +93,81 @@ function loadChipOracle() {
   return CHIP_ORACLE;
 }
 
+
+/** Fresh BuyPointCheckService module with a stub-able `evaluateFactorPreBuyJudge` seam
+ *  (module cache swap only during compile; real source never modified). */
+function loadSvcWithJudgeStub() {
+  const fpAbs = require.resolve(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'));
+  const svcAbs = path.join(ROOT, 'src/market-analysis/BuyPointCheckService.js');
+  const realFP = require(fpAbs);
+  const capture = { calls: [], snapshots: [], mode: 'verdict', verdict: { pass: true, reason: 'ok', version: 'FP1' }, errorMessage: 'judge boom' };
+  const stub = Object.assign({}, realFP, {
+    evaluateFactorPreBuy: (snapshot, opts) => {
+      capture.calls.push(opts);
+      capture.snapshots.push(snapshot);
+      if (capture.mode === 'throw') throw new Error(capture.errorMessage || 'judge boom');
+      return capture.verdict;
+    },
+  });
+  const prev = require.cache[fpAbs];
+  require.cache[fpAbs] = { id: fpAbs, filename: fpAbs, loaded: true, exports: stub };
+  let mod;
+  try {
+    const src = fs.readFileSync(svcAbs, 'utf8');
+    mod = new Module(svcAbs, module);
+    mod.filename = svcAbs;
+    mod.paths = Module._nodeModulePaths(path.dirname(svcAbs));
+    mod._compile(src, svcAbs);
+  } finally {
+    if (prev) require.cache[fpAbs] = prev; else delete require.cache[fpAbs];
+  }
+  return { SVC: mod.exports, capture };
+}
+
+function snapSummary(snap) {
+  if (!snap) return null;
+  const bd = snap.buyDerived || {};
+  const cd = snap.cheatDerived || {};
+  const w60 = bd.win && bd.win[60];
+  return {
+    tokenMeta: snap.tokenMeta,
+    anchor: snap.anchor,
+    capped: snap.capped,
+    dtBase: snap.dtBase,
+    ticks: (snap.ticks || []).map((t) => ({ dt: t.dt, side: t.side, bnb: t.bnb, tok: t.tok, priceBnb: t.priceBnb, wallet: t.wallet, block: t.block })),
+    bd: {
+      tokenAgeSec: bd.tokenAgeSec ?? null,
+      spanSec: bd.spanSec ?? null,
+      totalVolumeBnb: bd.totalVolumeBnb ?? null,
+      holdersNow: bd.holdersNow ?? null,
+      holdersDelta60: bd.holdersDelta60 ?? null,
+      launchPriceBnb: bd.launchPriceBnb ?? null,
+      currentVsLaunchPct: bd.currentVsLaunchPct ?? null,
+      mcapBnb: bd.mcapBnb ?? null,
+      firstBuyBnb: bd.firstBuyBnb ?? null,
+      firstBuySharePct: bd.firstBuySharePct ?? null,
+      firstBuyWallet: bd.firstBuyWallet ?? null,
+      win60BuyBnb: w60 ? w60.buyBnb : null,
+      win60SellBnb: w60 ? w60.sellBnb : null,
+      arbBotHoldCircPct: bd.arbBotHoldCircPct ?? null,
+      arbBotHolderN: bd.arbBotHolderN ?? null,
+      oversellBnb: bd.oversellBnb ?? null,
+      oversellerN: bd.oversellerN ?? null,
+      famousFollowBnb: bd.famousTraces ? (bd.famousTraces.famousFollowBnb ?? null) : null,
+    },
+    cd: {
+      totalBuyBnb: cd.totalBuyBnb ?? null,
+      totalSellBnb: cd.totalSellBnb ?? null,
+      buyN: cd.buyN ?? null,
+      sellN: cd.sellN ?? null,
+      activityLevel: cd.activityLevel ?? null,
+      walletCount: cd.walletCount ?? null,
+    },
+    signalInfo: snap.signalInfo,
+    cheatBurst: snap.cheatBurst,
+  };
+}
+
 // ───────────────────────── 通用工具 ─────────────────────────
 
 function sanitizeLogMsg(msg) {
@@ -717,6 +792,68 @@ async function executeOp(op, input) {
       };
     }
 
+    // ── evaluateFactorPreBuy（FP 门接缝） ──
+    case 'service.evaluateFactorPreBuy': {
+      const clockVal = I.clockMs !== undefined ? I.clockMs : FROZEN_NOW_MS;
+      const db = makeDb(I.dbSpec || {});
+      const logger = mkCaptureLogger();
+      const { SVC: FreshSvc, capture } = loadSvcWithJudgeStub();
+      const deps = { dbClient: db.client, now: () => clockVal };
+      const pullCalls = [];
+      if (I.arbBotSpec && I.arbBotSpec.mode === 'inject') deps.arbBotWallets = new Set(I.arbBotSpec.list || []);
+      if (I.pullSpec !== undefined) {
+        const pullFn = buildPullFn(I.pullSpec, pullCalls);
+        if (pullFn) deps.pullTicks = pullFn;
+      }
+      if (I.waitIdleSpec) {
+        if (I.waitIdleSpec.mode === 'immediate') deps.waitIdle = async () => true;
+        else if (I.waitIdleSpec.mode === 'hang') deps.waitIdle = () => new Promise(() => {});
+        else if (I.waitIdleSpec.mode === 'false') deps.waitIdle = async () => false;
+      }
+      const cfg = configWithDefaults(I.config || {});
+      const svc = new FreshSvc.BuyPointCheckService(cfg, logger, deps);
+      const jm = I.judgeMode || 'verdict';
+      if (jm === 'throw') {
+        capture.mode = 'throw';
+        capture.errorMessage = I.judgeErrorMessage || 'judge boom';
+      } else if (jm === 'verdict') {
+        capture.mode = 'verdict';
+        capture.verdict = Object.prototype.hasOwnProperty.call(I, 'judgeVerdict')
+          ? I.judgeVerdict
+          : { pass: true, reason: 'ok', version: 'FP1' };
+      } else {
+        throw new Error('harness: 未知 judgeMode ' + jm);
+      }
+      const opts = Object.assign({}, I.opts || {});
+      let prebuiltForCall;
+      if (Object.prototype.hasOwnProperty.call(I, 'prebuilt')) {
+        prebuiltForCall = I.prebuilt;
+      } else if (I.prebuiltFromPull) {
+        const pfp = I.prebuiltFromPull;
+        const pullFn = buildPullFn(pfp.pullSpec || { mode: 'ok', rows: pfp.rows || [] }, pullCalls);
+        const prep = await svc.prepareGateLayer(
+          pfp.tokenAddress || I.tokenAddress || '0x' + 'ab'.repeat(20),
+          pfp.tokenMeta || I.tokenMeta || {}, pfp.context || I.context || {},
+          pullFn ? { pullTicks: pullFn } : {});
+        prebuiltForCall = prep && prep.ok ? prep : prep;
+      } else {
+        prebuiltForCall = opts.prebuilt;
+      }
+      if (prebuiltForCall !== undefined) opts.prebuilt = prebuiltForCall;
+      const callFn = () => svc.evaluateFactorPreBuy(I.tokenAddress, I.tokenMeta || {}, I.context || {}, opts);
+      const result = I.timerMode === 'virtual' ? await withVirtualTimers(callFn) : await callFn();
+      return {
+        result,
+        stats: statsOf(svc),
+        judgeCalls: capture.calls.length,
+        judgeOpts: capture.calls,
+        snapshotSummary: snapSummary(capture.snapshots.length ? capture.snapshots[0] : null),
+        pullCalls,
+        dbCalls: db.summary(),
+        logs: logger.logs,
+      };
+    }
+
     // ── gate-layer BP 侧 ──
     case 'gateLayer.resolveActivation': {
       return mods().GL.resolveGateActivation(I.policy);
@@ -957,6 +1094,7 @@ const OP_CATALOG = {
   'pp.service': '输入 {config?, rows, dbSpec:{profiles?,profileError?,insertError?}, nowMs?}；构造 BuyPointCheckService 并直调 _participantProfile(rows)；输出 {result, stats{ppAggregated,ppErrors}, dbCalls, logs}（stub db 零网络）。',
   'service.prepareGateLayer': '输入 {config?, tokenAddress, tokenMeta?, context?, opts{anchorMs?}, pullSpec:{mode:ok|null|undefined|empty|rowsNotArray|throw|absent, rows?, anchorTickCount?, anchorTickCountOmitted?, capped?, partial?, message?}, arbBotSpec:{mode:inject,list}|absent, dbSpec, waitIdleSpec:{mode:immediate|hang|false}, timerMode:"virtual"|false, clockMs?}；输出 {result, stats, pullCalls, dbCalls, logs}。',
   'service.arbbotPreload': '输入 {config?, dbSpec:{profiles?,profileError?}, arbBotSpec?:{mode:inject,list}, clockMs?}；输出 {wallets(sorted), size, sameRef, stats, dbCalls, logs}。',
+  'service.evaluateFactorPreBuy': '输入 {config?, tokenAddress, tokenMeta?, context?, opts?, prebuilt?|prebuiltFromPull?{rows,tokenMeta?,context?,pullSpec,tokenAddress?}, judgeMode?:"verdict"|"throw", judgeVerdict?, judgeErrorMessage?, pullSpec?, arbBotSpec?, dbSpec?, waitIdleSpec?, timerMode?, clockMs?}；输出 {result, stats, judgeCalls, judgeOpts, snapshotSummary, dbCalls, logs}（judge 经 module-cache 替换 stub 捕获 opts/snapshot；dbClient stub 零网络）。',
   'service.evaluateFactorBp': '输入 {config?, prebuilt? | prebuiltFromPull?:{rows,tokenMeta?,context?,pullSpec}, mapperError?:{message}, chainError?:"meta_getter"|"token_getter", prebuiltNull?, context?, opts:{stuffingOnly?,writeRow?,deferWriteRow?}, dbSpec:{insertError?}, clockMs?}；输出 {result, stats, version, insertedRows, dbCalls, logs}（stub dbClient 零网络；deferWriteRow 等异步写完成后返回）。chainError:"meta_getter" → 外层 catch chain_error；"token_getter" → catch 日志再读 token 二次抛错（JS quirk，编码为 $jsThrow）。',
   'gateLayer.resolveActivation': '输入 {policy}；输出 resolveGateActivation。',
   'gateLayer.usage': '输入 {activation}；输出 gateUsage。',

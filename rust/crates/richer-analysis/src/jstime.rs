@@ -243,7 +243,7 @@ pub fn date_ms_of(v: &JsVal) -> f64 {
 
 /// JS `new Date(ms).toISOString()` (UTC). Returns Err("Invalid time value") for non-finite.
 pub fn to_iso_string(ms: f64) -> Result<String, String> {
-    if !ms.is_finite() {
+    if !ms.is_finite() || ms.abs() > 8_640_000_000_000_000.0 {
         return Err("Invalid time value".to_string());
     }
     let t = ms.trunc() as i64;

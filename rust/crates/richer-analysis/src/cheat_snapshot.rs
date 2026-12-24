@@ -12,10 +12,11 @@ use richer_strategy::JsVal;
 
 use crate::engine_contract::JsThrowError;
 use crate::jsutil::{
-    js_add, js_gt, js_lowercase, js_lt, prop, round, str_of, strict_eq, to_fixed_num,
-    to_fixed_str, to_num, truthy,
+    js_add, js_gt, js_lowercase, js_lt, js_to_fixed_expr, prop, round, str_of, strict_eq,
+    to_fixed_num, to_fixed_str, to_num, truthy,
 };
 use crate::jstime::date_parse_value;
+use crate::v8_sort::v8_sort_by;
 
 pub const AGGREGATOR_ROUTER_ADDRS: [&str; 9] = [
     "0x1de460f363af910f51726def188f9004276bf4bc",
@@ -109,19 +110,9 @@ fn to_fixed_str_of(v: &JsVal, d: u32) -> String {
 }
 
 /// `+expr.toFixed(d)` where `expr` is a JsVal; non-number receivers throw
-/// the V8-like TypeError at the JS call site (name = source expression).
+/// the V8-like TypeError at the JS call site (name = V8 source expression text).
 fn to_fixed_val(v: &JsVal, d: u32, name: &str) -> Result<f64, JsThrowError> {
-    match v {
-        JsVal::Number(x) => Ok(to_fixed_num(*x, d)),
-        JsVal::Null | JsVal::Undefined => Err(JsThrowError::type_error(format!(
-            "Cannot read properties of {} (reading 'toFixed')",
-            str_of(v)
-        ))),
-        _ => Err(JsThrowError::type_error(format!(
-            "{}.toFixed is not a function",
-            name
-        ))),
-    }
+    js_to_fixed_expr(v, d, name)
 }
 
 /// `+(expr).toFixed(d)` where the receiver expression is already numeric.
@@ -312,8 +303,8 @@ pub fn load_default_famous_roster() -> Option<Vec<String>> {
 }
 
 fn list_from_wallet_container(v: &JsVal) -> Option<Vec<String>> {
-    let items: &[JsVal] = match v {
-        JsVal::Array(a) => a.as_ref(),
+    let raw: Vec<String> = match v {
+        JsVal::Array(a) => a.iter().map(str_of).collect(),
         JsVal::Object(entries) => {
             let get_arr = |k: &str| -> Option<Vec<JsVal>> {
                 for (ek, ev) in entries.iter() {
@@ -326,16 +317,24 @@ fn list_from_wallet_container(v: &JsVal) -> Option<Vec<String>> {
                 None
             };
             if let Some(a) = get_arr("$jsSet") {
-                return Some(a.into_iter().map(|x| js_lowercase(&str_of(&x))).collect());
+                a.iter().map(str_of).collect()
+            } else if let Some(a) = get_arr("injected") {
+                a.iter().map(str_of).collect()
+            } else {
+                return None;
             }
-            if let Some(a) = get_arr("injected") {
-                return Some(a.into_iter().map(|x| js_lowercase(&str_of(&x))).collect());
-            }
-            return None;
         }
         _ => return None,
     };
-    Some(items.iter().map(|x| js_lowercase(&str_of(x))).collect())
+    // JS Set semantics: preserve insertion order, preserve case (no lowercase),
+    // SameValueZero dedupe (strings: exact equality).
+    let mut out: Vec<String> = Vec::with_capacity(raw.len());
+    for s in raw {
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    Some(out)
 }
 
 pub fn resolve_famous_roster(famous_roster_opt: &JsVal) -> Option<Vec<String>> {
@@ -662,7 +661,7 @@ fn aggregate_wallets_internal(ticks: &[Tick], token_meta: &JsVal) -> Vec<Wallet>
             None => false,
         };
     }
-    order.sort_by(|a, b| cmp_diff_desc(to_num(&a.buy_bnb), to_num(&b.buy_bnb)));
+    v8_sort_by(&mut order, |a, b| cmp_diff_desc(to_num(&a.buy_bnb), to_num(&b.buy_bnb)));
     order
 }
 
@@ -708,7 +707,7 @@ fn build_snapshot_data(
         _ => Vec::new(),
     };
     let mut sorted = raw_items;
-    sorted.sort_by(|a, b| {
+    v8_sort_by(&mut sorted, |a, b| {
         let ba = {
             let v = prop(a, "block_number");
             if is_nullish(&v) { jz() } else { v }
@@ -1050,7 +1049,7 @@ fn compute_derived_internal(
         .filter(|(_, a)| a.len() >= SAME_BLOCK_CLUSTER_MIN)
         .map(|(_, a)| (ticks[a[0]].block.clone(), a.clone()))
         .collect();
-    sb_pairs.sort_by(|a, b| cmp_diff_desc(a.1.len() as f64, b.1.len() as f64));
+    v8_sort_by(&mut sb_pairs, |a, b| cmp_diff_desc(a.1.len() as f64, b.1.len() as f64));
     sb_pairs.truncate(10);
     let same_block_clusters: Vec<JsVal> = sb_pairs
         .iter()
@@ -1096,7 +1095,7 @@ fn compute_derived_internal(
         .filter(|(_, a)| a.len() >= SAME_BLOCK_CLUSTER_MIN)
         .map(|(k, a)| (*k, a.clone()))
         .collect();
-    eq_list.sort_by(|a, b| cmp_diff_desc(a.1.len() as f64, b.1.len() as f64));
+    v8_sort_by(&mut eq_list, |a, b| cmp_diff_desc(a.1.len() as f64, b.1.len() as f64));
     eq_list.truncate(10);
     let equal_clusters: Vec<JsVal> = eq_list
         .iter()
@@ -1172,7 +1171,7 @@ fn compute_derived_internal(
     let mut exact_equal_block_max_wallets = 0.0f64;
     let mut exact_equal_block_clusters: Vec<JsVal> = Vec::new();
     if !exact_clusters.is_empty() {
-        exact_clusters.sort_by(|a, b| cmp_diff_desc(to_num(&a.sum_bnb), to_num(&b.sum_bnb)));
+        v8_sort_by(&mut exact_clusters, |a, b| cmp_diff_desc(to_num(&a.sum_bnb), to_num(&b.sum_bnb)));
         exact_equal_block_cluster_count = exact_clusters.len() as f64;
         let mut m = 0.0f64;
         for c in exact_clusters.iter() {
@@ -1225,7 +1224,7 @@ fn compute_derived_internal(
             sum,
         ));
     }
-    pulse_all.sort_by(|a, b| cmp_diff(to_num(&a.0), to_num(&b.0)));
+    v8_sort_by(&mut pulse_all, |a, b| cmp_diff(to_num(&a.0), to_num(&b.0)));
     let mut pulse_block_count: Option<f64> = None;
     let mut pulse_block_buy_pct: Option<f64> = None;
     let mut pulse_max_gap_blocks: Option<f64> = None;
@@ -1439,7 +1438,7 @@ fn compute_derived_internal(
             item.1 = e.w.clone();
         }
     }
-    pos_sorted.sort_by(|a, b| cmp_diff_desc(a.2, b.2));
+    v8_sort_by(&mut pos_sorted, |a, b| cmp_diff_desc(a.2, b.2));
     let top1_net_tok = if !pos_sorted.is_empty() {
         pos_sorted[0].2
     } else {
@@ -1661,7 +1660,7 @@ fn compute_derived_internal(
                     .iter()
                     .map(|w| js_max2(pos_net.get(w).copied().unwrap_or(0.0), 0.0))
                     .collect();
-                fol_pos_nets.sort_by(|a, b| cmp_diff_desc(*a, *b));
+                v8_sort_by(&mut fol_pos_nets, |a, b| cmp_diff_desc(*a, *b));
                 let fol_pos_sum: f64 = fol_pos_nets.iter().sum();
                 if fol_pos_sum > 0.0 {
                     let top3: f64 = fol_pos_nets.iter().take(3).sum();
@@ -1828,13 +1827,13 @@ fn compute_derived_internal(
             .filter(|t| t.is_buy)
             .map(|t| t.bnb_or_zero())
             .collect();
-        buy_amts.sort_by(|a, b| cmp_diff(to_num(a), to_num(b)));
+        v8_sort_by(&mut buy_amts, |a, b| cmp_diff(to_num(a), to_num(b)));
         if !buy_amts.is_empty() {
             let mid = js_floor((buy_amts.len() as f64 - 1.0) / 2.0) as usize;
             buy_median_bnb = Some(to_fixed_val(
                 &buy_amts[mid],
                 6,
-                "buyAmts[Math.floor((buyAmts.length - 1) / 2)]",
+                "buyAmts[Math.floor(...)]",
             )?);
         }
         let vol = js_add(tb, ts);
@@ -1911,13 +1910,13 @@ fn compute_derived_internal(
             near_seg_sell_n = Some(seg_sell_n);
             near_seg_buy_bnb = Some(to_fixed_val(&seg_buy_bnb_sum, 4, "segBuyBnbSum")?);
             near_seg_sell_bnb = Some(to_fixed_val(&seg_sell_bnb_sum, 4, "segSellBnbSum")?);
-            seg_buy_amts.sort_by(|a, b| cmp_diff(to_num(a), to_num(b)));
+            v8_sort_by(&mut seg_buy_amts, |a, b| cmp_diff(to_num(a), to_num(b)));
             if !seg_buy_amts.is_empty() {
                 let mid = js_floor((seg_buy_amts.len() as f64 - 1.0) / 2.0) as usize;
                 near_seg_buy_median_bnb = Some(to_fixed_val(
                     &seg_buy_amts[mid],
                     6,
-                    "segBuyAmts[Math.floor((segBuyAmts.length - 1) / 2)]",
+                    "segBuyAmts[Math.floor(...)]",
                 )?);
             }
             let mut sg = 0.0f64;
@@ -2294,7 +2293,7 @@ fn compute_derived_internal(
                     };
                     net = js_add(&net, &add);
                 }
-                burst_wave_net_bnb = Some(to_fixed_val(&net, 4, "_win.reduce")?);
+                burst_wave_net_bnb = Some(to_fixed_val(&net, 4, "_win.reduce(...)")?);
                 let buy_rows: Vec<usize> = win
                     .iter()
                     .copied()
@@ -2318,7 +2317,7 @@ fn compute_derived_internal(
                     buy_sum = js_add(&buy_sum, &ticks[ti].bnb_or_zero());
                 }
                 burst_exit_wave_buy_bnb =
-                    Some(to_fixed_val(&buy_sum, 4, "_buyRows.reduce")?);
+                    Some(to_fixed_val(&buy_sum, 4, "_buyRows.reduce(...)")?);
                 let mut wave_wallet_buys: IndexMap<MKey, JsVal> = IndexMap::new();
                 for &ti in buy_rows.iter() {
                     let t = &ticks[ti];
@@ -2332,13 +2331,13 @@ fn compute_derived_internal(
                 burst_exit_wave_wallets = Some(wave_wallet_buys.len() as f64);
                 if !buy_rows.is_empty() && !wave_wallet_buys.is_empty() {
                     let mut sums: Vec<JsVal> = wave_wallet_buys.values().cloned().collect();
-                    sums.sort_by(|a, b| cmp_diff(to_num(a), to_num(b)));
+                    v8_sort_by(&mut sums, |a, b| cmp_diff(to_num(a), to_num(b)));
                     let mid = js_floor(sums.len() as f64 / 2.0) as usize;
                     if sums.len() % 2 == 1 {
                         burst_wave_wallet_median_bnb = Some(to_fixed_val(
                             &sums[mid],
                             4,
-                            "burstWaveWalletMedianBnb",
+                            "(intermediate value)(intermediate value)(intermediate value)",
                         )?);
                     } else {
                         let pair = js_add(&sums[mid - 1], &sums[mid]);
@@ -2507,7 +2506,7 @@ fn compute_derived_internal(
                         (block.clone(), n)
                     })
                     .collect();
-                bl2.sort_by(|a, b| cmp_diff(to_num(&a.0), to_num(&b.0)));
+                v8_sort_by(&mut bl2, |a, b| cmp_diff(to_num(&a.0), to_num(&b.0)));
                 for b in bl2.iter() {
                     if b.1 > max_w {
                         max_w = b.1;
@@ -2601,12 +2600,8 @@ fn compute_derived_internal(
             }
             if !cluster_buy_rows.is_empty() && to_num(&cluster_buy) > 0.0 {
                 let mut buys = cluster_buy_rows.clone();
-                buys.sort_by(|&a, &b| {
-                    cmp_diff(
-                        ticks[a].dt.unwrap_or(f64::NAN),
-                        ticks[b].dt.unwrap_or(f64::NAN),
-                    )
-                });
+                let dt_of = |i: usize| ticks[i].dt.unwrap_or(0.0);
+                v8_sort_by(&mut buys, |&a, &b| cmp_diff(dt_of(a), dt_of(b)));
                 let mut j = 0usize;
                 let mut cur_buy = jz();
                 let mut cur_n = 0.0f64;
@@ -2753,7 +2748,7 @@ fn compute_derived_internal(
                     seg_buy_sum = js_add(&seg_buy_sum, &ticks[ti].bnb_or_zero());
                 }
                 let seg_buy_bnb_rounded =
-                    to_fixed_val(&seg_buy_sum, 4, "segBuys.reduce")?;
+                    to_fixed_val(&seg_buy_sum, 4, "segBuys.reduce(...)")?;
                 post_stall_buy_bnb = Some(seg_buy_bnb_rounded);
                 let mut seg_buyer_set: IndexSet<String> = IndexSet::new();
                 for &ti in seg_buys.iter() {
@@ -2907,7 +2902,7 @@ fn compute_derived_internal(
                 .iter()
                 .map(|(k, o)| (k.clone(), to_num(&o.block)))
                 .collect();
-            ordered.sort_by(|a, b| cmp_diff(a.1, b.1));
+            v8_sort_by(&mut ordered, |a, b| cmp_diff(a.1, b.1));
             if let Some(mk) = max_key {
                 if let Some(pos) = ordered.iter().position(|(k, _)| *k == mk) {
                     if pos > 0 {
@@ -3194,7 +3189,7 @@ fn compute_derived_internal(
                     sell_bnb: sb,
                 });
             }
-            blocks.sort_by(|a, b| cmp_diff(to_num(&a.block), to_num(&b.block)));
+            v8_sort_by(&mut blocks, |a, b| cmp_diff(to_num(&a.block), to_num(&b.block)));
             if blocks.is_empty() {
                 continue;
             }
@@ -3253,7 +3248,7 @@ fn compute_derived_internal(
                 }
             }
         }
-        trip_vals.sort_by(|a, b| cmp_diff_desc(a.sort_key, b.sort_key));
+        v8_sort_by(&mut trip_vals, |a, b| cmp_diff_desc(a.sort_key, b.sort_key));
         trip_vals.truncate(5);
         cluster_round_trips = trip_vals.into_iter().map(|x| x.js).collect();
         cluster_round_trip_blocks = counted_blocks.len() as f64;
@@ -3519,7 +3514,7 @@ fn compute_derived_internal(
         }
         if !block_agg.is_empty() {
             let mut bl: Vec<BlockAgg> = block_agg.values().cloned().collect();
-            bl.sort_by(|a, b| cmp_diff(to_num(&a.block), to_num(&b.block)));
+            v8_sort_by(&mut bl, |a, b| cmp_diff(to_num(&a.block), to_num(&b.block)));
             let mut suffix: Vec<JsVal> = vec![jz(); bl.len() + 1];
             for i in (0..bl.len()).rev() {
                 suffix[i] = js_add(&suffix[i + 1], &bl[i].buy_bnb);
@@ -3539,7 +3534,7 @@ fn compute_derived_internal(
                     continue;
                 }
                 qual_n += 1.0;
-                let absorb = to_fixed_val(&suffix[i + 1], 4, "_suffix[i + 1]")?;
+                let absorb = to_fixed_val(&suffix[i + 1], 4, "_suffix[(i + 1)]")?;
                 let better = match &worst {
                     None => true,
                     Some((_, w)) => absorb < *w,

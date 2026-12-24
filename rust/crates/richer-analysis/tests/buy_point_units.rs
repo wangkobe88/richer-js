@@ -20,7 +20,8 @@ use richer_analysis::buy_point::responder::{
     answer_buy_point_questions, BUY_POINT_FACTOR_VERSION, BUY_POINT_QUESTIONS_VERSION,
 };
 use richer_analysis::buy_point::service::{
-    defaults_jsval, BuyPointCheckService, DbClient, EvalBpHooks, PrepareOpts, PullTicks,
+    defaults_jsval, BuyPointCheckService, DbClient, DeferredWriteJob, DeferredWriteOutcome,
+    DeferredWriter, EvalBpHooks, FactorPreBuyJudge, LatencyTracer, PrepareOpts, PullTicks,
     ServiceDeps, WaitIdle,
 };
 use richer_analysis::buy_point::snapshot::build_buy_point_snapshot;
@@ -754,6 +755,7 @@ fn service_deps_with_arb(arb: Option<Vec<String>>) -> ServiceDeps {
         pull_ticks: None,
         factor_mode: false,
         prebuy_judge: None,
+        ..ServiceDeps::default()
     }
 }
 
@@ -1554,9 +1556,10 @@ fn production_redlines_and_export_metadata() {
         files.push(base.join("buy_point").join(name));
     }
     files.push(base.join("cheat_snapshot.rs"));
+    files.push(base.join("v8_sort.rs"));
     let forbidden = [
         "unwrap(", "expect(", "panic!", "unreachable!", "todo!", "unimplemented!",
-        "SystemTime", "std::time", ".round()", "Date.now",
+        "unsafe", "SystemTime", "std::time", ".round()", "Date.now",
     ];
     for f in files {
         let text = fs::read_to_string(&f).unwrap_or_else(|e| panic!("read {:?}: {e}", f));
@@ -1576,4 +1579,597 @@ fn production_redlines_and_export_metadata() {
     assert_eq!(keys, ["timeoutMs", "settleDelayMs", "minTicks", "failCooldownMs", "pullLimit", "headLimit", "gateAwaitMs", "settleFlushMs"]);
     assert!(!CHIP_GATE_ENABLED);
     assert_eq!(point_types().len(), 29);
+}
+
+
+// ───────────────────────── B2 deferred writes / N8 trace / B3 judge seam ─────────────────────────
+
+struct SharedDbState {
+    inserts: usize,
+    insert_err: Option<String>,
+    insert_rows: Vec<JsVal>,
+}
+#[derive(Clone)]
+struct SharedDb(std::rc::Rc<std::cell::RefCell<SharedDbState>>);
+impl SharedDb {
+    fn new() -> Self {
+        Self(std::rc::Rc::new(std::cell::RefCell::new(SharedDbState {
+            inserts: 0,
+            insert_err: None,
+            insert_rows: Vec::new(),
+        })))
+    }
+}
+impl DbClient for SharedDb {
+    fn query_arb_bot_page(&mut self, _: Option<&str>, _: usize) -> Result<Vec<JsVal>, String> {
+        Ok(vec![])
+    }
+    fn query_participant_profiles(&mut self, _: &[String]) -> Result<Vec<JsVal>, String> {
+        Ok(vec![])
+    }
+    fn insert_buy_point_analysis(&mut self, row: &JsVal) -> Result<(), String> {
+        let mut st = self.0.borrow_mut();
+        st.inserts += 1;
+        st.insert_rows.push(row.clone());
+        if let Some(e) = &st.insert_err {
+            Err(e.clone())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[derive(Clone)]
+struct SharedLogger(std::rc::Rc<std::cell::RefCell<Vec<(String, String)>>>);
+impl SharedLogger {
+    fn new() -> Self {
+        Self(std::rc::Rc::new(std::cell::RefCell::new(Vec::new())))
+    }
+    fn logs(&self) -> Vec<(String, String)> {
+        self.0.borrow().clone()
+    }
+}
+impl Logger for SharedLogger {
+    fn log(&mut self, level: &str, message: &str) {
+        self.0
+            .borrow_mut()
+            .push((level.to_string(), message.to_string()));
+    }
+}
+
+struct JournalWriterState {
+    jobs: Vec<DeferredWriteJob>,
+    outcomes: Vec<DeferredWriteOutcome>,
+    submitted: usize,
+}
+#[derive(Clone)]
+struct JournalWriter(std::rc::Rc<std::cell::RefCell<JournalWriterState>>);
+impl JournalWriter {
+    fn new() -> Self {
+        Self(std::rc::Rc::new(std::cell::RefCell::new(JournalWriterState {
+            jobs: Vec::new(),
+            outcomes: Vec::new(),
+            submitted: 0,
+        })))
+    }
+    fn complete_ok(&self) -> usize {
+        let mut st = self.0.borrow_mut();
+        if let Some(job) = st.jobs.pop() {
+            st.outcomes.push(DeferredWriteOutcome::Written {
+                prompt_key: job.prompt_key,
+                is_first: job.is_first,
+                has_raw: job.has_raw,
+            });
+        }
+        st.outcomes.len()
+    }
+    fn complete_err(&self, msg: &str) {
+        let mut st = self.0.borrow_mut();
+        if let Some(job) = st.jobs.pop() {
+            st.outcomes.push(DeferredWriteOutcome::Failed {
+                token: job.token,
+                message: msg.to_string(),
+            });
+        }
+    }
+    fn pending(&self) -> usize {
+        self.0.borrow().jobs.len()
+    }
+}
+impl DeferredWriter for JournalWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        let mut st = self.0.borrow_mut();
+        st.submitted += 1;
+        st.jobs.push(job);
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        self.0.borrow_mut().outcomes.drain(..).collect()
+    }
+    fn pending(&self) -> usize {
+        self.0.borrow().jobs.len()
+    }
+    fn drain(&mut self, insert: &mut dyn FnMut(&JsVal) -> Result<(), String>) -> Vec<DeferredWriteOutcome> {
+        let jobs: Vec<DeferredWriteJob> = self.0.borrow_mut().jobs.drain(..).collect();
+        let mut out = Vec::new();
+        for job in jobs {
+            match insert(&job.row) {
+                Ok(()) => out.push(DeferredWriteOutcome::Written {
+                    prompt_key: job.prompt_key,
+                    is_first: job.is_first,
+                    has_raw: job.has_raw,
+                }),
+                Err(message) => out.push(DeferredWriteOutcome::Failed {
+                    token: job.token,
+                    message,
+                }),
+            }
+        }
+        out
+    }
+}
+
+struct TraceRecorder(std::rc::Rc<std::cell::RefCell<Vec<(String, String, f64)>>>);
+impl LatencyTracer for TraceRecorder {
+    fn mark_active(&mut self, token: &str, name: &str, at_ms: f64) {
+        self.0
+            .borrow_mut()
+            .push((token.to_string(), name.to_string(), at_ms));
+    }
+}
+
+fn minimal_prebuilt_with_pull_rows(rows: JsVal) -> JsVal {
+    obj(vec![
+        ("token", JsVal::str("0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd")),
+        ("meta", obj(vec![("platform", JsVal::str("flap"))])),
+        (
+            "pull",
+            obj(vec![
+                ("anchorTickCount", JsVal::Number(8.0)),
+                ("capped", JsVal::Bool(false)),
+                ("watermark", JsVal::Null),
+                ("quoteToken", JsVal::Null),
+                ("rows", rows),
+            ]),
+        ),
+        ("snapshot", obj(vec![("buyDerived", JsVal::object())])),
+    ])
+}
+
+#[test]
+fn service_deferred_write_semantics() {
+    let cfg = obj(vec![
+        ("enabled", JsVal::Bool(true)),
+        ("minTicks", JsVal::Number(2.0)),
+        ("factorCheck", obj(vec![("enabled", JsVal::Bool(true))])),
+    ]);
+    let pre = eval_prebuilt(match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
+        ps => prop(&ps, "rows"),
+    });
+    let defer_opts = obj(vec![
+        ("writeRow", JsVal::Bool(true)),
+        ("deferWriteRow", JsVal::Bool(true)),
+    ]);
+
+    // 1) default queued writer: evaluate returns before any insert; flush performs the write
+    let db = SharedDb::new();
+    let logger = SharedLogger::new();
+    let deps = ServiceDeps {
+        db: Box::new(db.clone()),
+        clock: Box::new(FixedClock::new(1760000000000.0)),
+        logger: Box::new(logger.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc = make_service(cfg.clone(), deps);
+    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    assert_eq!(res.prop("status"), JsVal::str("assessed"));
+    assert_eq!(svc.stats.analyzed, 1);
+    assert_eq!(svc.stats.rows_written, 0);
+    assert_eq!(svc.stats.write_failed, 0);
+    assert_eq!(svc.pending_deferred_writes(), 1);
+    assert_eq!(db.0.borrow().inserts, 0, "deferWriteRow must not write before returning");
+    // poll alone cannot complete the queued writer
+    assert_eq!(svc.poll_deferred_writes(), 0);
+    assert_eq!(svc.stats.rows_written, 0);
+    // flush completes synchronously
+    assert_eq!(svc.flush_deferred_writes(), 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(svc.stats.write_failed, 0);
+    assert_eq!(svc.pending_deferred_writes(), 0);
+    assert_eq!(db.0.borrow().inserts, 1);
+    assert!(logger.logs().is_empty());
+    // flush again is a no-op (no retry/duplicate)
+    assert_eq!(svc.flush_deferred_writes(), 0);
+    assert_eq!(db.0.borrow().inserts, 1);
+
+    // 2) failure: writeFailed + error log (same observability as sync), no retry
+    db.0.borrow_mut().insert_err = Some("defer insert fail".into());
+    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    assert_eq!(res.prop("status"), JsVal::str("assessed"));
+    assert_eq!(svc.pending_deferred_writes(), 1);
+    assert_eq!(svc.stats.write_failed, 0);
+    assert_eq!(svc.flush_deferred_writes(), 1);
+    assert_eq!(svc.stats.write_failed, 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(db.0.borrow().inserts, 2);
+    let logs = logger.logs();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(logs[0].0, "error");
+    assert_eq!(
+        logs[0].1,
+        "落库失败（行丢，loud 留痕） | 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd defer insert fail"
+    );
+    // failed write can be retried only by caller re-submitting; no hidden retry
+    assert_eq!(svc.flush_deferred_writes(), 0);
+    assert_eq!(db.0.borrow().inserts, 2);
+    assert_eq!(svc.stats.write_failed, 1);
+
+    // 3) persist=false / writeRow=false -> no submit, no write, no persistSkipped
+    let db2 = SharedDb::new();
+    let mut cfg_no_persist_entries: Vec<(String, JsVal)> = Vec::new();
+    spread_js_obj(&mut cfg_no_persist_entries, &cfg);
+    cfg_no_persist_entries.push(("persist".to_string(), JsVal::Bool(false)));
+    let cfg_no_persist = JsVal::object_from(cfg_no_persist_entries);
+    let deps2 = ServiceDeps {
+        db: Box::new(db2.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(SharedLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc2 = make_service(cfg_no_persist, deps2);
+    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &obj(vec![("writeRow", JsVal::Bool(true)), ("deferWriteRow", JsVal::Bool(true))])).unwrap();
+    assert_eq!(svc2.pending_deferred_writes(), 0);
+    assert_eq!(svc2.stats.persist_skipped, 0);
+    assert_eq!(db2.0.borrow().inserts, 0);
+
+    // writeRow=false defer=true -> no submit
+    let deps3 = ServiceDeps {
+        db: Box::new(SharedDb::new()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(SharedLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc3 = make_service(cfg.clone(), deps3);
+    svc3.evaluate_factor_bp(&pre, &JsVal::object(), &obj(vec![("writeRow", JsVal::Bool(false)), ("deferWriteRow", JsVal::Bool(true))])).unwrap();
+    assert_eq!(svc3.pending_deferred_writes(), 0);
+    assert_eq!(svc3.stats.rows_written, 0);
+
+    // 4) row-build TypeError in deferred path: same sync writeFailed+error log as JS _writeRow try/catch
+    let string_rows = JsVal::array(vec![obj(vec![
+        ("trade_type", JsVal::str("sell")),
+        ("bnb_amount", JsVal::str("0.1")),
+        ("token_amount", JsVal::Number(1.0)),
+        ("price_bnb", JsVal::Number(1e-9)),
+    ])]);
+    let pre_bad = minimal_prebuilt_with_pull_rows(string_rows);
+    let db4 = SharedDb::new();
+    let logger4 = SharedLogger::new();
+    let deps4 = ServiceDeps {
+        db: Box::new(db4.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger4.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc4 = make_service(cfg.clone(), deps4);
+    let res = svc4.evaluate_factor_bp(&pre_bad, &JsVal::object(), &defer_opts).unwrap();
+    assert_eq!(res.prop("status"), JsVal::str("assessed"));
+    assert_eq!(svc4.pending_deferred_writes(), 0);
+    assert_eq!(svc4.stats.write_failed, 1);
+    assert_eq!(svc4.stats.rows_written, 0);
+    assert_eq!(db4.0.borrow().inserts, 0);
+    let l4 = logger4.logs();
+    assert_eq!(l4.len(), 1);
+    assert_eq!(l4[0].0, "error");
+    assert!(l4[0].1.contains("sellBnb.toFixed is not a function"), "{}", l4[0].1);
+}
+
+#[test]
+fn service_deferred_writer_poll_drop_shutdown() {
+    let cfg = obj(vec![
+        ("enabled", JsVal::Bool(true)),
+        ("minTicks", JsVal::Number(2.0)),
+        ("factorCheck", obj(vec![("enabled", JsVal::Bool(true))])),
+    ]);
+    let pre = eval_prebuilt(match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
+        ps => prop(&ps, "rows"),
+    });
+    let defer_opts = obj(vec![
+        ("writeRow", JsVal::Bool(true)),
+        ("deferWriteRow", JsVal::Bool(true)),
+    ]);
+
+    // 1) controlled executor: submit returns immediately; outcomes applied on poll
+    let writer = JournalWriter::new();
+    let db = SharedDb::new();
+    let logger = SharedLogger::new();
+    let deps = ServiceDeps {
+        db: Box::new(db.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        deferred_writer: Some(Box::new(writer.clone())),
+        ..ServiceDeps::default()
+    };
+    let mut svc = make_service(cfg.clone(), deps);
+    svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    assert_eq!(writer.0.borrow().submitted, 1);
+    assert_eq!(writer.pending(), 1);
+    assert_eq!(svc.stats.rows_written, 0);
+    assert_eq!(db.0.borrow().inserts, 0);
+    assert_eq!(svc.poll_deferred_writes(), 0);
+    writer.complete_ok();
+    assert_eq!(svc.poll_deferred_writes(), 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(svc.pending_deferred_writes(), 0);
+
+    // async failure via poll -> writeFailed + error log
+    svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    writer.complete_err("async boom");
+    assert_eq!(svc.poll_deferred_writes(), 1);
+    assert_eq!(svc.stats.write_failed, 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    let logs = logger.logs();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(logs[0].0, "error");
+    assert_eq!(
+        logs[0].1,
+        "落库失败（行丢，loud 留痕） | 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd async boom"
+    );
+
+    // 2) shutdown flushes pending default-queue job synchronously
+    let db2 = SharedDb::new();
+    let deps2 = ServiceDeps {
+        db: Box::new(db2.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(SharedLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc2 = make_service(cfg.clone(), deps2);
+    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    assert_eq!(svc2.pending_deferred_writes(), 1);
+    svc2.shutdown();
+    assert_eq!(svc2.pending_deferred_writes(), 0);
+    assert_eq!(svc2.stats.rows_written, 1);
+    assert_eq!(db2.0.borrow().inserts, 1);
+
+    // 3) Drop flushes pending default-queue job through the db
+    let db3 = SharedDb::new();
+    let logger3 = SharedLogger::new();
+    let deps3 = ServiceDeps {
+        db: Box::new(db3.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger3.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    {
+        let mut svc3 = make_service(cfg.clone(), deps3);
+        svc3.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+        assert_eq!(svc3.pending_deferred_writes(), 1);
+        assert_eq!(db3.0.borrow().inserts, 0);
+    }
+    assert_eq!(db3.0.borrow().inserts, 1, "Drop must flush pending deferred writes");
+    assert!(logger3.logs().is_empty());
+}
+
+#[test]
+fn service_prepare_latency_trace_and_arbbot_case_dedupe() {
+    // N8: latencyTrace.markActive at settleStartAt / settleDoneAt / prepareDoneAt
+    let trace = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let rows8 = match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
+        ps => prop(&ps, "rows"),
+    };
+    let mem = obj(vec![
+        ("rows", rows8.clone()),
+        ("anchorTickCount", JsVal::Number(8.0)),
+        ("capped", JsVal::Bool(false)),
+    ]);
+    let mut deps = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(123456.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        latency_tracer: Some(Box::new(TraceRecorder(trace.clone()))),
+        ..ServiceDeps::default()
+    };
+    deps.pull_ticks = Some(Box::new(TestPull { result: Ok(mem.clone()), calls: 0, last_anchor: None }));
+    let mut svc = make_service(obj(vec![("enabled", JsVal::Bool(true))]), deps);
+    let r = svc.prepare_gate_layer(&JsVal::str("0xAB"), &JsVal::object(), &JsVal::object(), &PrepareOpts::empty());
+    assert_eq!(r.prop("ok"), JsVal::Bool(true));
+    let marks = trace.borrow().clone();
+    assert_eq!(
+        marks.iter().map(|(_, n, _)| n.as_str()).collect::<Vec<_>>(),
+        vec!["settleStartAt", "settleDoneAt", "prepareDoneAt"]
+    );
+    assert!(marks.iter().all(|(t, _, at)| t == "0xab" && *at == 123456.0));
+
+    // invalid token: no trace marks; pullTicks absent: start+done only (no prepareDoneAt)
+    let trace2 = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let deps2 = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(7.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        latency_tracer: Some(Box::new(TraceRecorder(trace2.clone()))),
+        ..ServiceDeps::default()
+    };
+    let mut svc2 = make_service(obj(vec![("enabled", JsVal::Bool(true))]), deps2);
+    svc2.prepare_gate_layer(&JsVal::str(""), &JsVal::object(), &JsVal::object(), &PrepareOpts::empty());
+    assert!(trace2.borrow().is_empty());
+    svc2.prepare_gate_layer(&JsVal::str("0xab"), &JsVal::object(), &JsVal::object(), &PrepareOpts::empty());
+    assert_eq!(
+        trace2.borrow().iter().map(|(_, n, _)| n.as_str()).collect::<Vec<_>>(),
+        vec!["settleStartAt", "settleDoneAt"]
+    );
+
+    // N6: injected arbBot set preserves case and dedupes (JS Set semantics)
+    let mut deps3 = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec!["0xAA".to_string(), "0xAA".to_string()]),
+        ..ServiceDeps::default()
+    };
+    deps3.pull_ticks = Some(Box::new(TestPull {
+        result: Ok(obj(vec![
+            (
+                "rows",
+                JsVal::array(vec![
+                    obj(vec![
+                        ("block_time", JsVal::str("2026-11-03T10:00:00Z")),
+                        ("block_number", JsVal::Number(1.0)),
+                        ("log_index", JsVal::Number(0.0)),
+                        ("trade_type", JsVal::str("buy")),
+                        ("bnb_amount", JsVal::Number(0.1)),
+                        ("token_amount", JsVal::Number(100.0)),
+                        ("price_bnb", JsVal::Number(1e-9)),
+                        ("sender_address", JsVal::str("0xaa")),
+                        ("trader_address", JsVal::str("0xaa")),
+                    ]),
+                    obj(vec![
+                        ("block_time", JsVal::str("2026-11-03T10:00:10Z")),
+                        ("block_number", JsVal::Number(2.0)),
+                        ("log_index", JsVal::Number(0.0)),
+                        ("trade_type", JsVal::str("buy")),
+                        ("bnb_amount", JsVal::Number(0.2)),
+                        ("token_amount", JsVal::Number(200.0)),
+                        ("price_bnb", JsVal::Number(1e-9)),
+                        ("sender_address", JsVal::str("0xaa")),
+                        ("trader_address", JsVal::str("0xaa")),
+                    ]),
+                ]),
+            ),
+            ("anchorTickCount", JsVal::Number(2.0)),
+            ("capped", JsVal::Bool(false)),
+        ])),
+        calls: 0,
+        last_anchor: None,
+    }));
+    let mut svc3 = make_service(
+        obj(vec![("enabled", JsVal::Bool(true)), ("minTicks", JsVal::Number(2.0))]),
+        deps3,
+    );
+    let r3 = svc3.prepare_gate_layer(&JsVal::str("0xab"), &JsVal::object(), &JsVal::object(), &PrepareOpts::empty());
+    assert_eq!(r3.prop("ok"), JsVal::Bool(true));
+    let bd = prop(&r3.prop("snapshot"), "buyDerived");
+    // injected "0xAA" (preserved case) does not match lowercase wallet "0xaa"
+    assert_eq!(bd.prop("arbBotHolderN"), JsVal::Number(0.0));
+    assert_eq!(bd.prop("arbBotHoldCircPct"), JsVal::Number(0.0));
+    // load_arb_bot_wallets keeps injected order/case/Set dedupe
+    assert_eq!(svc3.load_arb_bot_wallets().unwrap(), vec!["0xAA".to_string()]);
+}
+
+#[test]
+fn service_factor_prebuy_judge_injection_contract() {
+    // missing judge is a loud wiring error (not a fail-open {status:'error'} result)
+    let cfg = obj(vec![("factorCheck", obj(vec![("enabled", JsVal::Bool(true))]))]);
+    let deps = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        ..ServiceDeps::default()
+    };
+    let mut svc = make_service(cfg.clone(), deps);
+    let err = svc
+        .evaluate_factor_pre_buy(
+            &JsVal::str("0xab"),
+            &JsVal::object(),
+            &JsVal::object(),
+            &JsVal::object(),
+        )
+        .unwrap_err();
+    assert_eq!(err.name, "Error");
+    assert_eq!(err.message, "factor_prebuy_judge_unavailable");
+    assert_eq!(svc.stats.factor_noted, 0);
+    assert_eq!(svc.stats.factor_errors, 0);
+
+    // disabled / invalid token still short-circuit before judge availability
+    let deps_dis = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        ..ServiceDeps::default()
+    };
+    let mut svc_dis = make_service(JsVal::object(), deps_dis);
+    let r = svc_dis
+        .evaluate_factor_pre_buy(&JsVal::str("0xab"), &JsVal::object(), &JsVal::object(), &JsVal::object())
+        .unwrap();
+    assert_eq!(r.prop("status"), JsVal::str("disabled"));
+    let deps_inv = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        ..ServiceDeps::default()
+    };
+    let mut svc_inv = make_service(cfg, deps_inv);
+    let r = svc_inv
+        .evaluate_factor_pre_buy(&JsVal::str(""), &JsVal::object(), &JsVal::object(), &JsVal::object())
+        .unwrap();
+    assert_eq!(r.prop("reason"), JsVal::str("invalid_token"));
+
+    // injected judge receives filtered opts + truthy pass semantics
+    struct CapJudge {
+        seen: std::rc::Rc<std::cell::RefCell<Vec<JsVal>>>,
+        verdict: JsVal,
+    }
+    impl FactorPreBuyJudge for CapJudge {
+        fn judge(&mut self, _snap: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
+            self.seen.borrow_mut().push(opts.clone());
+            Ok(self.verdict.clone())
+        }
+    }
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let cfg2 = obj(vec![("factorCheck", obj(vec![("enabled", JsVal::Bool(true))]))]);
+    let deps_j = ServiceDeps {
+        db: Box::new(TestDb::default()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(TestLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        prebuy_judge: Some(Box::new(CapJudge {
+            seen: seen.clone(),
+            verdict: obj(vec![("pass", JsVal::Number(1.0)), ("reason", JsVal::str("ok"))]),
+        })),
+        ..ServiceDeps::default()
+    };
+    let mut svc_j = make_service(cfg2, deps_j);
+    let prebuilt = obj(vec![
+        ("ok", JsVal::Bool(true)),
+        ("snapshot", obj(vec![("tokenMeta", JsVal::object())])),
+    ]);
+    let opts = obj(vec![
+        ("prebuilt", prebuilt),
+        ("armClass", JsVal::str("cheat")),
+        ("armExempt", JsVal::array(vec![JsVal::str("a")])),
+        ("armAllow", JsVal::array(vec![])),
+        ("pruneInactiveArms", JsVal::Bool(true)),
+        ("trendFactors", obj(vec![("x", JsVal::Number(1.0))])),
+        ("extra", JsVal::Number(9.0)),
+    ]);
+    let r = svc_j
+        .evaluate_factor_pre_buy(&JsVal::str("0xAB"), &JsVal::object(), &JsVal::object(), &opts)
+        .unwrap();
+    assert_eq!(r.prop("status"), JsVal::str("assessed"));
+    assert_eq!(svc_j.stats.factor_blocked, 0);
+    let got = seen.borrow()[0].clone();
+    let keys: Vec<String> = match &got {
+        JsVal::Object(es) => es.iter().map(|(k, _)| k.clone()).collect(),
+        _ => Vec::new(),
+    };
+    assert_eq!(keys, vec!["armClass", "armExempt", "pruneInactiveArms", "trendFactors"]);
+    assert_eq!(got.prop("armClass"), JsVal::str("cheat"));
+    assert_eq!(got.prop("extra"), JsVal::Undefined);
 }

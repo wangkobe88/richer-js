@@ -5,7 +5,7 @@
 
 use richer_strategy::JsVal;
 
-use crate::jsutil::prop;
+use crate::jsutil::{js_gt, js_gte, js_lte, prop, to_fixed_num, to_num};
 
 /// Near-window widths (seconds): 30 / 60 / 120.
 pub const BP_WINDOWS: [f64; 3] = [30.0, 60.0, 120.0];
@@ -123,22 +123,20 @@ fn dt_raw(t: &JsVal) -> JsVal {
 /// dt sets `tEnd = NaN` and later finite values cannot replace it (`NaN > NaN`
 /// and `finite > NaN` are both false).
 pub fn bp_t_end_of(ticks: &JsVal) -> JsVal {
-    let mut has: bool = false;
-    let mut t_end: f64 = 0.0;
+    let mut has = false;
+    let mut t_end = JsVal::Null;
     for t in items(ticks) {
         let d = dt_raw(t);
-        let dv = match &d {
-            JsVal::Null | JsVal::Undefined => continue,
-            JsVal::Number(n) => *n,
-            other => other.js_to_number(),
-        };
-        if !has || dv > t_end {
+        if matches!(d, JsVal::Null | JsVal::Undefined) {
+            continue;
+        }
+        if !has || js_gt(&d, &t_end) {
             has = true;
-            t_end = dv;
+            t_end = d;
         }
     }
     if has {
-        JsVal::Number(t_end)
+        t_end
     } else {
         JsVal::Null
     }
@@ -150,29 +148,13 @@ pub fn bp_in_win(t: &JsVal, t_end: &JsVal, w: f64) -> bool {
     if matches!(t_end, JsVal::Null) {
         return false;
     }
-    let te = match t_end {
-        JsVal::Number(n) => *n,
-        other => other.js_to_number(),
-    };
     let d = dt_raw(t);
-    let dt = match d {
-        JsVal::Null | JsVal::Undefined => return false,
-        JsVal::Number(n) => n,
-        other => other.js_to_number(),
-    };
-    dt > te - w && dt <= te
-}
-
-fn price_bnb(t: &JsVal) -> f64 {
-    prop(t, "priceBnb").js_to_number()
-}
-
-fn point_obj(dt: JsVal, price: JsVal, kind: &str) -> JsVal {
-    JsVal::object_pairs([
-        ("dt", dt),
-        ("price", price),
-        ("kind", JsVal::str(kind)),
-    ])
+    if matches!(d, JsVal::Null | JsVal::Undefined) {
+        return false;
+    }
+    let te_num = t_end.js_to_number();
+    let low = JsVal::Number(te_num - w);
+    js_gt(&d, &low) && js_lte(&d, t_end)
 }
 
 fn empty_swings() -> JsVal {
@@ -184,54 +166,93 @@ fn empty_swings() -> JsVal {
     ])
 }
 
-/// Zigzag swing detection (`detectSwings(rel, thrPct)`), delegating to the shared
-/// `richer_core::fa_pure_monitors::detect_swings_core` (same core as FA zigzag).
-///
-/// `rel` elements carry `priceBnb`/`dt`; points are `{dt, price, kind}`,
-/// `legs` are `{fromDt, toDt, amplPct}`; `ext` is the current extreme tick
-/// (original element clone). JS `thrPct` has no default parameter: omitted
-/// (`None`) means `undefined` -> every threshold comparison is false (`NaN`).
+/// Zigzag swing detection (`detectSwings(rel, thrPct)`) with JS value semantics
+/// (relational comparisons on raw `priceBnb` values, raw prices preserved in
+/// `points` / `legs` / `ext`, `thrPct` omitted -> NaN comparisons always false).
 pub fn detect_swings(rel: &JsVal, thr_pct: Option<f64>) -> JsVal {
     let arr = items(rel);
     if arr.len() < 2 {
         return empty_swings();
     }
     let thr = thr_pct.unwrap_or(f64::NAN);
-    let mut pts: Vec<(f64, f64)> = Vec::with_capacity(arr.len());
-    for t in arr.iter() {
-        let dt = dt_raw(t).js_to_number();
-        let price = price_bnb(t);
-        pts.push((dt, price));
+    let mut points: Vec<(JsVal, JsVal, &'static str)> = Vec::new(); // dt, price, kind
+    let mut dir: i64 = 0;
+    let mut ext: &JsVal = &arr[0];
+    let mut run_max: &JsVal = &arr[0];
+    let mut run_min: &JsVal = &arr[0];
+    for t in arr.iter().skip(1) {
+        let tp = prop(t, "priceBnb");
+        if dir == 0 {
+            let rmax_p = prop(run_max, "priceBnb");
+            let rmin_p = prop(run_min, "priceBnb");
+            if js_gte(&tp, &rmax_p) {
+                run_max = t;
+                ext = t;
+            } else if js_lte(&tp, &rmin_p) {
+                run_min = t;
+                ext = t;
+            } else {
+                let from_max = ((to_num(&tp) / to_num(&rmax_p)) - 1.0) * 100.0;
+                let from_min = ((to_num(&tp) / to_num(&rmin_p)) - 1.0) * 100.0;
+                if from_max <= -thr {
+                    points.push((prop(run_max, "dt"), rmax_p, "high"));
+                    dir = -1;
+                    ext = t;
+                } else if from_min >= thr {
+                    points.push((prop(run_min, "dt"), rmin_p, "low"));
+                    dir = 1;
+                    ext = t;
+                }
+            }
+        } else if dir == 1 {
+            let ep = prop(ext, "priceBnb");
+            if js_gte(&tp, &ep) {
+                ext = t;
+            } else if ((to_num(&tp) / to_num(&ep) - 1.0) * 100.0) <= -thr {
+                points.push((prop(ext, "dt"), ep, "high"));
+                dir = -1;
+                ext = t;
+            }
+        } else {
+            let ep = prop(ext, "priceBnb");
+            if js_lte(&tp, &ep) {
+                ext = t;
+            } else if ((to_num(&tp) / to_num(&ep) - 1.0) * 100.0) >= thr {
+                points.push((prop(ext, "dt"), ep, "low"));
+                dir = 1;
+                ext = t;
+            }
+        }
     }
-    let core = richer_core::fa_pure_monitors::detect_swings_core(&pts, thr);
-    let mut points: Vec<JsVal> = Vec::with_capacity(core.points.len());
-    for p in core.points.iter() {
-        let kind = match p.kind {
-            richer_core::fa_pure_monitors::SwingKind::High => "high",
-            richer_core::fa_pure_monitors::SwingKind::Low => "low",
-        };
-        points.push(point_obj(JsVal::Number(p.dt), JsVal::Number(p.price), kind));
-    }
-    let mut legs: Vec<JsVal> = Vec::with_capacity(core.legs.len());
-    for l in core.legs.iter() {
-        legs.push(JsVal::object_pairs([
-            ("fromDt", JsVal::Number(l.from_dt)),
-            ("toDt", JsVal::Number(l.to_dt)),
-            ("amplPct", JsVal::Number(l.ampl_pct)),
+    let mut seq: Vec<(JsVal, JsVal)> = points
+        .iter()
+        .map(|(dt, price, _)| (dt.clone(), price.clone()))
+        .collect();
+    seq.push((prop(ext, "dt"), prop(ext, "priceBnb")));
+    let mut points_js: Vec<JsVal> = Vec::with_capacity(points.len());
+    for (dt, price, kind) in points.iter() {
+        points_js.push(JsVal::object_pairs([
+            ("dt", dt.clone()),
+            ("price", price.clone()),
+            ("kind", JsVal::str(*kind)),
         ]));
     }
-    let ext = match core.ext_index {
-        Some(idx) => arr.get(idx).cloned().unwrap_or(JsVal::Null),
-        None => JsVal::Null,
-    };
-    let last_dir = match core.last_dir {
-        Some(d) => JsVal::Number(d as f64),
-        None => JsVal::Null,
-    };
+    let mut legs_js: Vec<JsVal> = Vec::with_capacity(seq.len().saturating_sub(1));
+    for i in 1..seq.len() {
+        let ampl = to_fixed_num(
+            ((to_num(&seq[i].1) / to_num(&seq[i - 1].1)) - 1.0) * 100.0,
+            2,
+        );
+        legs_js.push(JsVal::object_pairs([
+            ("fromDt", seq[i - 1].0.clone()),
+            ("toDt", seq[i].0.clone()),
+            ("amplPct", JsVal::Number(ampl)),
+        ]));
+    }
     JsVal::object_pairs([
-        ("points", JsVal::array(points)),
-        ("legs", JsVal::array(legs)),
-        ("lastDir", last_dir),
-        ("ext", ext),
+        ("points", JsVal::array(points_js)),
+        ("legs", JsVal::array(legs_js)),
+        ("lastDir", JsVal::Number(dir as f64)),
+        ("ext", ext.clone()),
     ])
 }

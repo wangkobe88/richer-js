@@ -22,8 +22,8 @@ use richer_analysis::buy_point::responder::{
     answer_buy_point_questions, BUY_POINT_FACTOR_VERSION,
 };
 use richer_analysis::buy_point::service::{
-    defaults_jsval, BuyPointCheckService, DbClient, EvalBpHooks, PrepareOpts, PullTicks,
-    ServiceDeps, Sleeper, WaitIdle,
+    defaults_jsval, BuyPointCheckService, DbClient, EvalBpHooks, FactorPreBuyJudge, PrepareOpts,
+    PullTicks, ServiceDeps, Sleeper, WaitIdle, TICK_SELECT_COLUMNS,
 };
 use richer_analysis::buy_point::snapshot::{
     build_buy_point_snapshot,
@@ -31,6 +31,8 @@ use richer_analysis::buy_point::snapshot::{
 use richer_analysis::buy_point::BpError;
 use richer_analysis::cheat_snapshot;
 use richer_analysis::jsutil::*;
+use richer_analysis::jstime::date_parse_ms;
+use richer_analysis::v8_sort::v8_sort_by;
 use richer_analysis::tpa_io::Logger;
 use richer_core::Clock;
 use richer_strategy::strategy::point_types;
@@ -106,6 +108,10 @@ struct FakeDb {
     profile_error: Option<String>,
     insert_error: Option<String>,
     from_throw: Option<String>,
+    ticks_asc: Vec<JsVal>,
+    events: Vec<JsVal>,
+    ticks_error: Option<String>,
+    events_error: Option<String>,
     from: Vec<String>,
     table_counts: Vec<(String, f64)>,
     queries: Vec<JsVal>,
@@ -117,6 +123,14 @@ impl FakeDb {
     fn from_spec(spec: &JsVal) -> Self {
         let get_prof = prop(spec, "profiles");
         let profiles = match get_prof {
+            JsVal::Array(a) => a.as_ref().clone(),
+            _ => Vec::new(),
+        };
+        let ticks_asc = match prop(spec, "ticksAsc") {
+            JsVal::Array(a) => a.as_ref().clone(),
+            _ => Vec::new(),
+        };
+        let events = match prop(spec, "events") {
             JsVal::Array(a) => a.as_ref().clone(),
             _ => Vec::new(),
         };
@@ -133,6 +147,10 @@ impl FakeDb {
             profile_error: opt_str("profileError"),
             insert_error: opt_str("insertError"),
             from_throw: opt_str("fromThrow"),
+            ticks_asc,
+            events,
+            ticks_error: opt_str("ticksError"),
+            events_error: opt_str("eventsError"),
             from: Vec::new(),
             table_counts: Vec::new(),
             queries: Vec::new(),
@@ -332,6 +350,208 @@ impl DbClient for FakeDbHandle {
             return Err(e.clone());
         }
         Ok(())
+    }
+
+    fn query_ticks_tail(
+        &mut self,
+        token: &str,
+        anchor_iso: Option<&str>,
+        limit: f64,
+    ) -> Result<Vec<JsVal>, String> {
+        self.query_ticks_common(token, anchor_iso, limit, false)
+    }
+
+    fn query_ticks_head(
+        &mut self,
+        token: &str,
+        anchor_iso: Option<&str>,
+        limit: f64,
+    ) -> Result<Vec<JsVal>, String> {
+        self.query_ticks_common(token, anchor_iso, limit, true)
+    }
+
+    fn query_token_create_event(&mut self, token: &str) -> Result<Option<JsVal>, String> {
+        let mut db = self.0.borrow_mut();
+        if let Some(msg) = &db.from_throw {
+            return Err(msg.clone());
+        }
+        if !db.touch_from("wss_events") {
+            return Err(db.from_throw.clone().unwrap_or_default());
+        }
+        let ops = vec![
+            JsVal::object_pairs([
+                ("op", JsVal::str("select")),
+                ("cols", JsVal::str("payload")),
+            ]),
+            JsVal::object_pairs([
+                ("op", JsVal::str("eq")),
+                ("col", JsVal::str("token_address")),
+                ("val", JsVal::String(token.to_string())),
+            ]),
+            JsVal::object_pairs([
+                ("op", JsVal::str("eq")),
+                ("col", JsVal::str("kind")),
+                ("val", JsVal::str("token_create")),
+            ]),
+            JsVal::object_pairs([
+                ("op", JsVal::str("limit")),
+                ("n", JsVal::Number(1.0)),
+            ]),
+        ];
+        db.queries.push(JsVal::object_pairs([
+            ("table", JsVal::str("wss_events")),
+            ("ops", JsVal::array(ops)),
+        ]));
+        if let Some(e) = &db.events_error {
+            return Err(e.clone());
+        }
+        let tok_v = JsVal::String(token.to_string());
+        let kind_v = JsVal::str("token_create");
+        let rows: Vec<JsVal> = db
+            .events
+            .iter()
+            .filter(|r| {
+                strict_eq(&prop(r, "token_address"), &tok_v)
+                    && strict_eq(&prop(r, "kind"), &kind_v)
+            })
+            .take(1)
+            .cloned()
+            .collect();
+        Ok(rows.first().map(|r| prop(r, "payload")))
+    }
+}
+
+fn js_date_ms_val(v: &JsVal) -> f64 {
+    match v {
+        JsVal::Number(n) => {
+            if !n.is_finite() || *n == 0.0 {
+                if *n == 0.0 { 0.0 } else { f64::NAN }
+            } else {
+                let t = n.trunc();
+                if t.abs() > 8_640_000_000_000_000.0 { f64::NAN } else { t }
+            }
+        }
+        JsVal::String(s) => date_parse_ms(s),
+        JsVal::Null => 0.0,
+        JsVal::Bool(b) => {
+            if *b { 1.0 } else { 0.0 }
+        }
+        JsVal::Undefined => f64::NAN,
+        other => date_parse_ms(&other.js_to_string()),
+    }
+}
+
+fn js_slice_limit(len: usize, limit: f64) -> usize {
+    let l = if limit.is_nan() {
+        0.0
+    } else if limit.is_infinite() {
+        if limit > 0.0 { len as f64 } else { 0.0 }
+    } else {
+        limit.trunc()
+    };
+    let l = if l < 0.0 { (len as f64) + l } else { l };
+    if l <= 0.0 {
+        0
+    } else if l >= len as f64 {
+        len
+    } else {
+        l as usize
+    }
+}
+
+impl FakeDbHandle {
+    fn query_ticks_common(
+        &mut self,
+        token: &str,
+        anchor_iso: Option<&str>,
+        limit: f64,
+        ascending: bool,
+    ) -> Result<Vec<JsVal>, String> {
+        let mut db = self.0.borrow_mut();
+        if let Some(msg) = &db.from_throw {
+            return Err(msg.clone());
+        }
+        if !db.touch_from("wss_price_ticks") {
+            return Err(db.from_throw.clone().unwrap_or_default());
+        }
+        let mut ops: Vec<JsVal> = vec![
+            JsVal::object_pairs([
+                ("op", JsVal::str("select")),
+                ("cols", JsVal::str(TICK_SELECT_COLUMNS)),
+            ]),
+            JsVal::object_pairs([
+                ("op", JsVal::str("eq")),
+                ("col", JsVal::str("token_address")),
+                ("val", JsVal::String(token.to_string())),
+            ]),
+        ];
+        if let Some(iso) = anchor_iso {
+            ops.push(JsVal::object_pairs([
+                ("op", JsVal::str("lte")),
+                ("col", JsVal::str("block_time")),
+                ("val", JsVal::String(iso.to_string())),
+            ]));
+        }
+        for col in ["block_number", "log_index"] {
+            ops.push(JsVal::object_pairs([
+                ("op", JsVal::str("order")),
+                ("col", JsVal::str(col)),
+                (
+                    "opts",
+                    JsVal::object_pairs([("ascending", JsVal::Bool(ascending))]),
+                ),
+            ]));
+        }
+        ops.push(JsVal::object_pairs([
+            ("op", JsVal::str("limit")),
+            ("n", JsVal::Number(limit)),
+        ]));
+        db.queries.push(JsVal::object_pairs([
+            ("table", JsVal::str("wss_price_ticks")),
+            ("ops", JsVal::array(ops)),
+        ]));
+        if let Some(e) = &db.ticks_error {
+            return Err(e.clone());
+        }
+        let tok_v = JsVal::String(token.to_string());
+        let anchor_ms: Option<f64> = anchor_iso.map(|s| date_parse_ms(s));
+        let mut rows: Vec<JsVal> = db
+            .ticks_asc
+            .iter()
+            .filter(|r| {
+                if !strict_eq(&prop(r, "token_address"), &tok_v) {
+                    return false;
+                }
+                if let Some(am) = anchor_ms {
+                    let rm = js_date_ms_val(&prop(r, "block_time"));
+                    if !(rm <= am) {
+                        return false;
+                    }
+                }
+                true
+            })
+            .cloned()
+            .collect();
+        let order_cols: Vec<&str> = vec!["block_number", "log_index"];
+        v8_sort_by(&mut rows, |a, b| {
+            for col in order_cols.iter() {
+                let av = prop(a, col);
+                let bv = prop(b, col);
+                if strict_eq(&av, &bv) {
+                    continue;
+                }
+                let cmp = if js_lt(&av, &bv) {
+                    std::cmp::Ordering::Less
+                } else {
+                    std::cmp::Ordering::Greater
+                };
+                return if ascending { cmp } else { cmp.reverse() };
+            }
+            std::cmp::Ordering::Equal
+        });
+        let take = js_slice_limit(rows.len(), limit);
+        rows.truncate(take);
+        Ok(rows)
     }
 }
 
@@ -545,6 +765,7 @@ pub fn run_bp_op(op: &str, input_raw: &Value) -> Option<Result<Value, OpErr>> {
         "service.prepareGateLayer" => Some(service_prepare(input_raw)),
         "service.arbbotPreload" => Some(service_arbbot_preload(input_raw)),
         "service.evaluateFactorBp" => Some(service_evaluate_factor_bp(input_raw)),
+        "service.evaluateFactorPreBuy" => Some(service_evaluate_factor_pre_buy(input_raw)),
         "gateLayer.resolveActivation" => Some(gate_resolve_activation(input_raw)),
         "gateLayer.usage" => Some(gate_usage_op(input_raw)),
         "gateLayer.bpPlan" => Some(gate_bp_plan(input_raw)),
@@ -1221,6 +1442,8 @@ fn pp_service(input_raw: &Value) -> Result<Value, OpErr> {
         pull_ticks: None,
         factor_mode: false,
         prebuy_judge: None,
+        deferred_writer: None,
+        latency_tracer: None,
     };
     let mut svc = service_from_config(&cfg, deps);
     let rows_raw = prop(&i, "rows");
@@ -1310,6 +1533,8 @@ fn service_prepare(input_raw: &Value) -> Result<Value, OpErr> {
         pull_ticks,
         factor_mode: matches!(prop(&i, "factorMode"), JsVal::Bool(true)),
         prebuy_judge: None,
+        deferred_writer: None,
+        latency_tracer: None,
     };
     let mut svc = service_from_config(&cfg, deps);
     let token_address = prop(&i, "tokenAddress");
@@ -1407,6 +1632,8 @@ fn service_arbbot_preload(input_raw: &Value) -> Result<Value, OpErr> {
         pull_ticks: None,
         factor_mode: false,
         prebuy_judge: None,
+        deferred_writer: None,
+        latency_tracer: None,
     };
     let mut svc = service_from_config(&cfg, deps);
     let set = svc.load_arb_bot_wallets().unwrap_or_default();
@@ -1471,6 +1698,8 @@ fn service_evaluate_factor_bp(input_raw: &Value) -> Result<Value, OpErr> {
         pull_ticks: None,
         factor_mode: true,
         prebuy_judge: None,
+        deferred_writer: None,
+        latency_tracer: None,
     };
     let mut svc = service_from_config(&cfg, deps);
 
@@ -1571,6 +1800,10 @@ fn service_evaluate_factor_bp(input_raw: &Value) -> Result<Value, OpErr> {
         Ok(v) => v,
         Err(e) => return Err(jerr(e)),
     };
+    if matches!(prop(&opts, "deferWriteRow"), JsVal::Bool(true)) {
+        // Harness mirrors JS `await setImmediate x2` wait for background write completion.
+        svc.flush_deferred_writes();
+    }
     let stats = svc.stats.to_jsval();
     let version = svc.version();
     let out = json!({
@@ -1580,6 +1813,308 @@ fn service_evaluate_factor_bp(input_raw: &Value) -> Result<Value, OpErr> {
         "insertedRows": db.borrow().inserted_rows(),
         "dbCalls": db.borrow().summary_value(),
         "logs": logger.borrow().logs_value()
+    });
+    Ok(out)
+}
+
+// ───────────────────────── evaluateFactorPreBuy ─────────────────────────
+
+struct JudgeStub {
+    mode: String,
+    verdict: JsVal,
+    error_message: String,
+    calls: Rc<RefCell<Vec<JsVal>>>,
+    snapshots: Rc<RefCell<Vec<JsVal>>>,
+}
+
+impl FactorPreBuyJudge for JudgeStub {
+    fn judge(&mut self, snapshot: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
+        self.calls.borrow_mut().push(opts.clone());
+        self.snapshots.borrow_mut().push(snapshot.clone());
+        if self.mode == "throw" {
+            Err(self.error_message.clone())
+        } else {
+            Ok(self.verdict.clone())
+        }
+    }
+}
+
+fn snap_summary(snap: &JsVal) -> JsVal {
+    if !snap.js_truthy() {
+        return JsVal::Null;
+    }
+    let bd_raw = prop(snap, "buyDerived");
+    let bd = if bd_raw.js_truthy() { bd_raw } else { JsVal::object() };
+    let cd_raw = prop(snap, "cheatDerived");
+    let cd = if cd_raw.js_truthy() { cd_raw } else { JsVal::object() };
+    let ticks_v = prop(snap, "ticks");
+    let ticks: Vec<JsVal> = match &ticks_v {
+        JsVal::Array(a) => a
+            .iter()
+            .map(|t| {
+                JsVal::object_pairs([
+                    ("dt", prop(t, "dt")),
+                    ("side", prop(t, "side")),
+                    ("bnb", prop(t, "bnb")),
+                    ("tok", prop(t, "tok")),
+                    ("priceBnb", prop(t, "priceBnb")),
+                    ("wallet", prop(t, "wallet")),
+                    ("block", prop(t, "block")),
+                ])
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let w60_raw = prop(&bd, "win");
+    let w60 = if w60_raw.js_truthy() {
+        prop(&w60_raw, "60")
+    } else {
+        JsVal::Undefined
+    };
+    let (win60_buy, win60_sell) = if w60.js_truthy() {
+        (prop(&w60, "buyBnb"), prop(&w60, "sellBnb"))
+    } else {
+        (JsVal::Null, JsVal::Null)
+    };
+    let ft = prop(&bd, "famousTraces");
+    let famous_follow = if ft.js_truthy() {
+        nullish_coalesce(&prop(&ft, "famousFollowBnb"), JsVal::Null)
+    } else {
+        JsVal::Null
+    };
+    let nc = |v: &JsVal, k: &str| nullish_coalesce(&prop(v, k), JsVal::Null);
+    JsVal::object_pairs([
+        ("tokenMeta", prop(snap, "tokenMeta")),
+        ("anchor", prop(snap, "anchor")),
+        ("capped", prop(snap, "capped")),
+        ("dtBase", prop(snap, "dtBase")),
+        ("ticks", JsVal::array(ticks)),
+        (
+            "bd",
+            JsVal::object_pairs([
+                ("tokenAgeSec", nc(&bd, "tokenAgeSec")),
+                ("spanSec", nc(&bd, "spanSec")),
+                ("totalVolumeBnb", nc(&bd, "totalVolumeBnb")),
+                ("holdersNow", nc(&bd, "holdersNow")),
+                ("holdersDelta60", nc(&bd, "holdersDelta60")),
+                ("launchPriceBnb", nc(&bd, "launchPriceBnb")),
+                ("currentVsLaunchPct", nc(&bd, "currentVsLaunchPct")),
+                ("mcapBnb", nc(&bd, "mcapBnb")),
+                ("firstBuyBnb", nc(&bd, "firstBuyBnb")),
+                ("firstBuySharePct", nc(&bd, "firstBuySharePct")),
+                ("firstBuyWallet", nc(&bd, "firstBuyWallet")),
+                ("win60BuyBnb", win60_buy),
+                ("win60SellBnb", win60_sell),
+                ("arbBotHoldCircPct", nc(&bd, "arbBotHoldCircPct")),
+                ("arbBotHolderN", nc(&bd, "arbBotHolderN")),
+                ("oversellBnb", nc(&bd, "oversellBnb")),
+                ("oversellerN", nc(&bd, "oversellerN")),
+                ("famousFollowBnb", famous_follow),
+            ]),
+        ),
+        (
+            "cd",
+            JsVal::object_pairs([
+                ("totalBuyBnb", nc(&cd, "totalBuyBnb")),
+                ("totalSellBnb", nc(&cd, "totalSellBnb")),
+                ("buyN", nc(&cd, "buyN")),
+                ("sellN", nc(&cd, "sellN")),
+                ("activityLevel", nc(&cd, "activityLevel")),
+                ("walletCount", nc(&cd, "walletCount")),
+            ]),
+        ),
+        ("signalInfo", prop(snap, "signalInfo")),
+        ("cheatBurst", prop(snap, "cheatBurst")),
+    ])
+}
+
+fn service_evaluate_factor_pre_buy(input_raw: &Value) -> Result<Value, OpErr> {
+    let i = js(input_raw.clone());
+    let clock_val = match prop(&i, "clockMs") {
+        JsVal::Number(n) => n,
+        JsVal::Undefined => FROZEN_NOW_MS,
+        other => to_num(&other),
+    };
+    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let logger = Rc::new(RefCell::new(BpLogger::new()));
+    let pull_calls = Rc::new(RefCell::new(Vec::new()));
+    let arb_spec = prop(&i, "arbBotSpec");
+    let injected: Option<Vec<String>> = if arb_spec.js_truthy()
+        && matches!(prop(&arb_spec, "mode"), JsVal::String(m) if m == "inject")
+    {
+        match prop(&arb_spec, "list") {
+            JsVal::Array(items) => Some(items.iter().map(|x| x.js_to_string()).collect()),
+            _ => Some(Vec::new()),
+        }
+    } else {
+        None
+    };
+    let wait_idle: Option<Box<dyn WaitIdle>> = {
+        let ws = prop(&i, "waitIdleSpec");
+        if ws.js_truthy() {
+            match prop(&ws, "mode") {
+                JsVal::String(m) if m == "immediate" => {
+                    Some(Box::new(WaitIdleStub { resolved: true }))
+                }
+                JsVal::String(m) if m == "false" => {
+                    Some(Box::new(WaitIdleStub { resolved: true }))
+                }
+                JsVal::String(m) if m == "hang" => {
+                    Some(Box::new(WaitIdleStub { resolved: false }))
+                }
+                _ => None,
+            }
+        } else {
+            None
+        }
+    };
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let snapshots = Rc::new(RefCell::new(Vec::new()));
+    let jm = match prop(&i, "judgeMode") {
+        JsVal::String(s) if !s.is_empty() => s,
+        _ => "verdict".to_string(),
+    };
+    let error_message = match prop(&i, "judgeErrorMessage") {
+        JsVal::String(s) if !s.is_empty() => s,
+        _ => "judge boom".to_string(),
+    };
+    let verdict = if has_own(&i, "judgeVerdict") {
+        prop(&i, "judgeVerdict")
+    } else {
+        JsVal::object_pairs([
+            ("pass", JsVal::Bool(true)),
+            ("reason", JsVal::str("ok")),
+            ("version", JsVal::str("FP1")),
+        ])
+    };
+    if jm != "verdict" && jm != "throw" {
+        return Err(OpErr::Error(format!("harness: 未知 judgeMode {}", jm)));
+    }
+    let cfg = config_with_defaults(Some(&prop(&i, "config")));
+    let deps = ServiceDeps {
+        db: Box::new(FakeDbHandle(db.clone())),
+        clock: Box::new(FixedBpClock(clock_val)),
+        logger: Box::new(BpLoggerHandle(logger.clone())),
+        arb_bot_wallets: injected,
+        wait_idle,
+        sleeper: Box::new(NoopSleeper),
+        pull_ticks: None,
+        factor_mode: false,
+        prebuy_judge: Some(Box::new(JudgeStub {
+            mode: jm.clone(),
+            verdict,
+            error_message,
+            calls: calls.clone(),
+            snapshots: snapshots.clone(),
+        })),
+        deferred_writer: None,
+        latency_tracer: None,
+    };
+    let mut svc = service_from_config(&cfg, deps);
+    let mut opts_entries: Vec<(String, JsVal)> = Vec::new();
+    let opts_in = prop(&i, "opts");
+    if opts_in.js_truthy() {
+        spread_js_obj(&mut opts_entries, &opts_in);
+    }
+    let set_opt = |entries: &mut Vec<(String, JsVal)>, k: &str, v: JsVal| {
+        if let Some(pos) = entries.iter().position(|(ek, _)| ek == k) {
+            entries[pos].1 = v;
+        } else {
+            entries.push((k.to_string(), v));
+        }
+    };
+    if has_own(&i, "prebuilt") {
+        let pb = prop(&i, "prebuilt");
+        set_opt(&mut opts_entries, "prebuilt", pb);
+    } else if prop(&i, "prebuiltFromPull").js_truthy() {
+        let pfp = prop(&i, "prebuiltFromPull");
+        let pspec_raw = prop(&pfp, "pullSpec");
+        let pspec = if pspec_raw.js_truthy() {
+            pspec_raw
+        } else {
+            let rows_raw = prop(&pfp, "rows");
+            let rows = if rows_raw.js_truthy() {
+                rows_raw
+            } else {
+                JsVal::array(Vec::new())
+            };
+            JsVal::object_pairs([
+                ("mode", JsVal::str("ok")),
+                ("rows", rows),
+            ])
+        };
+        let pmode_absent = matches!(prop(&pspec, "mode"), JsVal::String(ref s) if s == "absent");
+        if !pmode_absent {
+            svc.set_pull_ticks(Some(Box::new(PullStub::from_spec(
+                &pspec,
+                pull_calls.clone(),
+            ))));
+        }
+        let ta = prop(&pfp, "tokenAddress");
+        let token_address = if ta.js_truthy() {
+            ta
+        } else {
+            let ita = prop(&i, "tokenAddress");
+            if ita.js_truthy() {
+                ita
+            } else {
+                JsVal::String(format!("0x{}", "ab".repeat(20)))
+            }
+        };
+        let tm_raw = prop(&pfp, "tokenMeta");
+        let tm = if tm_raw.js_truthy() {
+            tm_raw
+        } else {
+            let itm = prop(&i, "tokenMeta");
+            if itm.js_truthy() { itm } else { JsVal::object() }
+        };
+        let ctx_raw = prop(&pfp, "context");
+        let ctx = if ctx_raw.js_truthy() {
+            ctx_raw
+        } else {
+            let ic = prop(&i, "context");
+            if ic.js_truthy() { ic } else { JsVal::object() }
+        };
+        let prep = svc.prepare_gate_layer(&token_address, &tm, &ctx, &PrepareOpts::empty());
+        set_opt(&mut opts_entries, "prebuilt", prep);
+        svc.set_pull_ticks(None);
+    }
+    let pull_spec = prop(&i, "pullSpec");
+    if !matches!(pull_spec, JsVal::Undefined) {
+        let mode_absent = matches!(prop(&pull_spec, "mode"), JsVal::String(ref s) if s == "absent");
+        if !mode_absent {
+            svc.set_pull_ticks(Some(Box::new(PullStub::from_spec(
+                &pull_spec,
+                pull_calls.clone(),
+            ))));
+        }
+    }
+    let opts = JsVal::object_from(opts_entries);
+    let token_address = prop(&i, "tokenAddress");
+    let tm_raw = prop(&i, "tokenMeta");
+    let token_meta = if tm_raw.js_truthy() { tm_raw } else { JsVal::object() };
+    let ctx_raw = prop(&i, "context");
+    let context = if ctx_raw.js_truthy() { ctx_raw } else { JsVal::object() };
+    let result = svc
+        .evaluate_factor_pre_buy(&token_address, &token_meta, &context, &opts)
+        .map_err(jerr)?;
+    let stats = svc.stats.to_jsval();
+    let calls_v = calls.borrow().clone();
+    let snaps_v = snapshots.borrow().clone();
+    let summary = if snaps_v.is_empty() {
+        JsVal::Null
+    } else {
+        snap_summary(&snaps_v[0])
+    };
+    let out = json!({
+        "result": jval(&result),
+        "stats": jval(&stats),
+        "judgeCalls": jnum(calls_v.len() as f64),
+        "judgeOpts": jval(&JsVal::array(calls_v)),
+        "snapshotSummary": jval(&summary),
+        "pullCalls": pull_calls_value(&pull_calls),
+        "dbCalls": db.borrow().summary_value(),
+        "logs": logger.borrow().logs_value(),
     });
     Ok(out)
 }

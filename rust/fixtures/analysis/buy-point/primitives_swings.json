@@ -39,6 +39,8 @@
     "end_finite_then_nan_keeps_finite",
     "end_zero",
     "end_reverse_order",
+    "end_string_dt_raw",
+    "end_string_dt_lexicographic",
     "win_lower_exclusive",
     "win_lower_plus1",
     "win_upper_inclusive",
@@ -47,6 +49,8 @@
     "win_dt_nan_end_finite",
     "win_end_nan",
     "win_end_null",
+    "win_string_both",
+    "win_string_lex_10_vs_5",
     "swings_spec_thr20_float_neg",
     "swings_spec_thr15_peak_priority",
     "swings_default_thr",
@@ -56,7 +60,12 @@
     "swings_equal_prices",
     "swings_up_down_up",
     "swings_zero_prices",
-    "swings_nan_price"
+    "swings_nan_price",
+    "swings_string_prices",
+    "swings_string_lexicographic",
+    "swings_mixed_string_number",
+    "swings_null_undefined_price",
+    "swings_string_zero"
   ],
   "fixtures": [
     {
@@ -160,6 +169,34 @@
           }
         },
         {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_string_dt_raw",
+          "input": {
+            "ticks": [
+              {
+                "dt": "5"
+              },
+              {
+                "dt": 10
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_string_dt_lexicographic",
+          "input": {
+            "ticks": [
+              {
+                "dt": "5"
+              },
+              {
+                "dt": "10"
+              }
+            ]
+          }
+        },
+        {
           "op": "primitives.bpInWin",
           "expectId": "win_lower_exclusive",
           "input": {
@@ -248,6 +285,28 @@
               "dt": 10
             },
             "tEnd": null,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_string_both",
+          "input": {
+            "tick": {
+              "dt": "5"
+            },
+            "tEnd": "5",
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_string_lex_10_vs_5",
+          "input": {
+            "tick": {
+              "dt": "10"
+            },
+            "tEnd": "5",
             "W": 30
           }
         },
@@ -475,6 +534,124 @@
             ],
             "thrPct": 20
           }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_string_prices",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": "1.0"
+              },
+              {
+                "dt": 1,
+                "priceBnb": "1.25"
+              },
+              {
+                "dt": 2,
+                "priceBnb": "0.75"
+              },
+              {
+                "dt": 3,
+                "priceBnb": "1.0"
+              }
+            ],
+            "thrPct": 15
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_string_lexicographic",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": "10"
+              },
+              {
+                "dt": 1,
+                "priceBnb": "2"
+              },
+              {
+                "dt": 2,
+                "priceBnb": "5"
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_mixed_string_number",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": "10"
+              },
+              {
+                "dt": 1,
+                "priceBnb": 2
+              },
+              {
+                "dt": 2,
+                "priceBnb": "5"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 3
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_null_undefined_price",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": null
+              },
+              {
+                "dt": 1,
+                "priceBnb": {
+                  "$jsUndefined": true
+                }
+              },
+              {
+                "dt": 2,
+                "priceBnb": "1e-9"
+              },
+              {
+                "dt": 3,
+                "priceBnb": "2e-9"
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_string_zero",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": "0"
+              },
+              {
+                "dt": 1,
+                "priceBnb": "1"
+              },
+              {
+                "dt": 2,
+                "priceBnb": "0.5"
+              }
+            ],
+            "thrPct": 20
+          }
         }
       ],
       "expect": {
@@ -486,6 +663,8 @@
         "end_finite_then_nan_keeps_finite": 20,
         "end_zero": 0,
         "end_reverse_order": 50,
+        "end_string_dt_raw": 10,
+        "end_string_dt_lexicographic": "5",
         "win_lower_exclusive": false,
         "win_lower_plus1": true,
         "win_upper_inclusive": true,
@@ -494,6 +673,8 @@
         "win_dt_nan_end_finite": false,
         "win_end_nan": false,
         "win_end_null": false,
+        "win_string_both": true,
+        "win_string_lex_10_vs_5": true,
         "swings_spec_thr20_float_neg": {
           "points": [
             {
@@ -637,6 +818,87 @@
           "ext": {
             "dt": 2,
             "priceBnb": 0.5
+          }
+        },
+        "swings_string_prices": {
+          "points": [
+            {
+              "dt": 1,
+              "price": "1.25",
+              "kind": "high"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 1,
+              "toDt": 3,
+              "amplPct": -20
+            }
+          ],
+          "lastDir": -1,
+          "ext": {
+            "dt": 3,
+            "priceBnb": "1.0"
+          }
+        },
+        "swings_string_lexicographic": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 2,
+            "priceBnb": "5"
+          }
+        },
+        "swings_mixed_string_number": {
+          "points": [
+            {
+              "dt": 2,
+              "price": "5",
+              "kind": "high"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 2,
+              "toDt": 3,
+              "amplPct": -40
+            }
+          ],
+          "lastDir": -1,
+          "ext": {
+            "dt": 3,
+            "priceBnb": 3
+          }
+        },
+        "swings_null_undefined_price": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 3,
+            "priceBnb": "2e-9"
+          }
+        },
+        "swings_string_zero": {
+          "points": [
+            {
+              "dt": 1,
+              "price": "1",
+              "kind": "high"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 1,
+              "toDt": 2,
+              "amplPct": -50
+            }
+          ],
+          "lastDir": -1,
+          "ext": {
+            "dt": 2,
+            "priceBnb": "0.5"
           }
         }
       }
