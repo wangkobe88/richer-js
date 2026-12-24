@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * M6 W1+W2 richer-web JS oracle fixture recorder (zero DB / zero external network).
+ * M6 W1+W2+W3 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
+ *   node scripts/rust-parity/record-web-fixtures.cjs --w3-oracle
  *
- * Records `rust/fixtures/web/w1/*.json` and `rust/fixtures/web/w2/*.json`
+ * Records `rust/fixtures/web/w1/*.json`, `rust/fixtures/web/w2/*.json` and
+ * `rust/fixtures/web/w3/*.json`
  * (schema `web-case/v1`; W2 `fake_db.errors` values may also be arrays for
  * per-call error sequences, and `fake_db.responses` overrides upsert results)
  * from the real JS baseline (`src/web-server.js` at commit 093732b3) served on
@@ -56,7 +58,17 @@ function git(args) {
 }
 
 function assertBaselineClean() {
-  const paths = ['src/web-server.js', 'src/web/templates', 'src/web/static', 'src/web/services', 'src/trading-engine/entities', 'src/trading-engine/factories/ExperimentFactory.js'];
+  const paths = [
+    'src/web-server.js', 'src/web/templates', 'src/web/static', 'src/web/services',
+    'src/web/routes/strategy-library.routes.js',
+    'src/trading-engine/entities', 'src/trading-engine/factories/ExperimentFactory.js',
+    'src/market-analysis/point-type-router.js', 'src/market-analysis/sell-point-type-router.js',
+    'src/market-analysis/module-registry.js',
+    'src/trading-engine/core/sell-gate-layer.js', 'src/trading-engine/core/FactorBuilder.js',
+    'src/strategies/ConditionEvaluator.js', 'src/strategies/StrategyEngine.js',
+    'src/trading-engine/pre-check/PreBuyCheckService.js',
+    'src/trading-engine/pre-check/GmgnRiskCheckService.js',
+  ];
   const diff = git(['diff', '--name-only', BASELINE, '--', ...paths]).trim();
   if (diff) throw new Error(`baseline drift vs ${BASELINE}: ${diff}`);
   const status = git(['status', '--porcelain', '--', ...paths]).trim();
@@ -2771,6 +2783,1157 @@ function runW2Oracle() {
   if (!ok) process.exit(1);
 }
 
+// ===========================================================================
+// W3: strategy library routes + registries + pure validation fixtures
+// ===========================================================================
+const W3_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w3');
+
+const W3_VALID_PACK_DEF = {
+  buyLegs: [{ condition: 'tokenAgeSec >= 0' }],
+  sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+  modules: { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2' },
+};
+const W3_PT_PACK_DEF = {
+  buyLegs: [{ condition: 'tokenAgeSec >= 0', pointType: 'market_maker_regular_pit' }],
+  sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+  modules: { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2', pointType: 'v1' },
+};
+
+function w3LibRow(over = {}) {
+  return Object.assign({
+    id: 'pack-1',
+    name: 'Pack One',
+    description: 'first pack',
+    definition: W3_VALID_PACK_DEF,
+    version: 1,
+    created_at: '2026-12-25T00:00:10.000Z',
+    updated_at: '2026-12-25T00:00:20.000Z',
+  }, over);
+}
+
+function w3ExpectFromChild(result) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try {
+    json = JSON.parse(result.body_text);
+    hasJson = true;
+  } catch (e) {
+    hasJson = false;
+  }
+  const expect = { status: result.status, headers_subset: headers };
+  if (hasJson) expect.json = json;
+  else expect.raw_body = result.body_text;
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  expect.db_calls = result.db_calls || [];
+  return expect;
+}
+
+function writeW3Fixture(file, id, description, cases, pending) {
+  const doc = { schema: 'web-case/v1', id, slice: 'w3', description, cases };
+  pending.push({ file, content: JSON.stringify(doc, null, 2) + '\n' });
+  return cases.length;
+}
+
+function buildW3EndpointCases() {
+  const defs = [];
+  const add = (d) => { defs.push(d); return d; };
+  const R = (body) => JSON.stringify(body);
+  const okResp = (id, name, version) => ({ 'strategy_library.insert': [{ id, name, version }] });
+  const lib2 = [
+    w3LibRow({ id: 'pack-b', name: 'Pack B', created_at: '2026-12-25T00:02:00.000Z',
+      definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }, { condition: 'tokenAgeSec >= 5' }],
+        sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }),
+    w3LibRow({ id: 'pack-a', name: 'Pack A', created_at: '2026-12-25T00:01:00.000Z',
+      definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }],
+        sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true },
+          { condition: 'profitPercent >= 200', cards: 1, bypassDebounce: true }] } }),
+    w3LibRow({ id: 'pack-c', name: 'Pack C', created_at: '2026-12-25T00:03:00.000Z', definition: null, version: 2 }),
+  ];
+  const usageExps = [
+    { id: 'e1', config: { strategyId: 'pack-a' } },
+    { id: 'e2', config: { strategyId: 'pack-a' } },
+    { id: 'e3', config: { strategyId: 'pack-b' } },
+    { id: 'e4', config: { strategyId: '' } },
+    { id: 'e5', config: { strategyId: 123 } },
+    { id: 'e6', config: null },
+    { id: 'e7' },
+    { id: 'e8', config: { strategyId: 'pack-c' } },
+    { id: 'e9', config: { strategyId: 'unknown' } },
+  ];
+
+  // ---- list ----
+  add({ id: 'w3-list-basic', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: lib2, experiments: usageExps } });
+  add({ id: 'w3-list-empty', method: 'GET', path: '/api/strategy-library', state: {} });
+  add({ id: 'w3-list-config-shapes', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: [w3LibRow({ id: 'pack-x' })], experiments: [
+      { id: 'c1', config: ['pack-x'] },
+      { id: 'c2', config: 'pack-x' },
+      { id: 'c3', config: 7 },
+      { id: 'c4', config: true },
+      { id: 'c5', config: { strategyId: 'pack-x' } },
+    ] } });
+  add({ id: 'w3-list-definition-shapes', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: [
+      w3LibRow({ id: 'd1', definition: 'str', created_at: '2026-12-25T00:01:00.000Z' }),
+      w3LibRow({ id: 'd2', definition: [], created_at: '2026-12-25T00:02:00.000Z' }),
+      w3LibRow({ id: 'd3', definition: { buyLegs: 'not-array', sellLegs: [1, 2] }, created_at: '2026-12-25T00:03:00.000Z' }),
+      w3LibRow({ id: 'd4', definition: { buyLegs: [], sellLegs: [] }, created_at: '2026-12-25T00:04:00.000Z' }),
+    ] } });
+  add({ id: 'w3-list-trailing-slash', method: 'GET', path: '/api/strategy-library/',
+    state: { strategy_library: [w3LibRow()], experiments: [{ id: 'e1', config: { strategyId: 'pack-1' } }] } });
+  add({ id: 'w3-list-head', method: 'HEAD', path: '/api/strategy-library',
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-list-db-error', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.select': { message: 'list-boom', code: 'XX000', details: 'd' } } });
+  add({ id: 'w3-list-usage-db-error', method: 'GET', path: '/api/strategy-library',
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'experiments.select': { message: 'usage-boom', code: 'XX000' } } });
+
+  // ---- get by id ----
+  add({ id: 'w3-get-basic', method: 'GET', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-get-missing', method: 'GET', path: '/api/strategy-library/missing',
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-get-two-rows-same-id', method: 'GET', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow(), w3LibRow({ name: 'Dup' })] } });
+  add({ id: 'w3-get-db-error', method: 'GET', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.select': { message: 'get-boom', code: 'XX000' } } });
+  add({ id: 'w3-get-usage-segment-as-id', method: 'GET', path: '/api/strategy-library/usage',
+    state: { strategy_library: [w3LibRow({ id: 'usage', name: 'Usage Row' })] } });
+  add({ id: 'w3-get-encoded-space-id', method: 'GET', path: '/api/strategy-library/a%20b',
+    state: { strategy_library: [w3LibRow({ id: 'a b', name: 'Space Row' })] } });
+  add({ id: 'w3-get-encoded-slash-id', method: 'GET', path: '/api/strategy-library/a%2Fb',
+    state: { strategy_library: [w3LibRow({ id: 'a/b', name: 'Slash Row' })] } });
+  add({ id: 'w3-get-trailing-slash', method: 'GET', path: '/api/strategy-library/pack-1/',
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-get-extra-segment', method: 'GET', path: '/api/strategy-library/pack-1/extra',
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-head-get', method: 'HEAD', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()] } });
+
+  // ---- create ----
+  add({ id: 'w3-create-ok', method: 'POST', path: '/api/strategy-library',
+    body: { name: '  pack-new  ', description: 'desc', definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-1', 'pack-new', 1) });
+  add({ id: 'w3-create-ok-pt-module', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'pt-pack', definition: W3_PT_PACK_DEF },
+    state: {}, responses: okResp('new-2', 'pt-pack', 1) });
+  add({ id: 'w3-create-ok-no-modules', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'plain', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 1, bypassDebounce: true }] } },
+    state: {}, responses: okResp('new-3', 'plain', 1) });
+  add({ id: 'w3-create-modules-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'null-mod', definition: Object.assign({}, W3_VALID_PACK_DEF, { modules: null }) },
+    state: {}, responses: okResp('new-4', 'null-mod', 1) });
+  add({ id: 'w3-create-desc-number', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'd-num', description: 5, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-5', 'd-num', 1) });
+  add({ id: 'w3-create-desc-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'd-null', description: null, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-6', 'd-null', 1) });
+  add({ id: 'w3-create-desc-object', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'd-obj', description: { a: 1 }, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-7', 'd-obj', 1) });
+  add({ id: 'w3-create-desc-false', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'd-false', description: false, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-8', 'd-false', 1) });
+  add({ id: 'w3-create-desc-empty-string', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'd-empty', description: '', definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-9', 'd-empty', 1) });
+  add({ id: 'w3-create-name-unicode-trim', method: 'POST', path: '/api/strategy-library',
+    body: { name: '\u3000x\u00a0', description: 'u', definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('new-10', 'x', 1) });
+  add({ id: 'w3-create-name-missing', method: 'POST', path: '/api/strategy-library',
+    body: { definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-empty', method: 'POST', path: '/api/strategy-library',
+    body: { name: '', definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-spaces', method: 'POST', path: '/api/strategy-library',
+    body: { name: '   ', definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-unicode-spaces', method: 'POST', path: '/api/strategy-library',
+    body: { name: '\u3000\u00a0', definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-number', method: 'POST', path: '/api/strategy-library',
+    body: { name: 123, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: null, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-name-array', method: 'POST', path: '/api/strategy-library',
+    body: { name: ['a'], definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-create-body-array', method: 'POST', path: '/api/strategy-library',
+    body: [1, 2], state: {} });
+  add({ id: 'w3-create-body-empty-object', method: 'POST', path: '/api/strategy-library',
+    body: {}, state: {} });
+  add({ id: 'w3-create-no-body', method: 'POST', path: '/api/strategy-library', state: {} });
+  add({ id: 'w3-create-def-missing', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'x' }, state: {} });
+  add({ id: 'w3-create-def-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'x', definition: null }, state: {} });
+  add({ id: 'w3-create-def-array', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'x', definition: [] }, state: {} });
+  add({ id: 'w3-create-def-string', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'x', definition: 'pack' }, state: {} });
+  add({ id: 'w3-create-invalid-pack-multi', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'bad', definition: {
+      buyLegs: [], sellLegs: [{ condition: '', cards: 0, sellPercentage: 1 }],
+      stallClose: {}, burstCooldown: { check1Sec: 0, check2Sec: 1 }, gatePolicy: {},
+      modules: { unknownMod: 'v1', cheatCheck: 'v9', pointType: null }, zzz: 1, aaa: 2,
+    } }, state: {} });
+  add({ id: 'w3-create-invalid-leg-errors', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'bad-leg', definition: {
+      buyLegs: [
+        { condition: 'tokenAgeSec >=', pointType: 'normal' },
+        { condition: 'zzzUnknown > 1', preBuyCheckCondition: 'earlyTradesRouterPct >=', gmgnCheckCondition: 'gmgnNope > 1' },
+      ],
+      sellLegs: [
+        { condition: 'profitPercent >= 1' },
+        { condition: 'profitPercent >= 2', cards: 'all', bypassDebounce: true, sellPercentage: 0,
+          factorSellFilter: {}, signalGate: { maxTriggers: 1 }, cheatCheckCondition: ' cheat ', pointType: 'x' },
+      ],
+    } }, state: {} });
+  add({ id: 'w3-create-dup-23505', method: 'POST', path: '/api/strategy-library',
+    body: { name: '  same  ', definition: W3_VALID_PACK_DEF }, state: {},
+    errors: { 'strategy_library.insert': { code: '23505', message: 'duplicate key value violates unique constraint "strategy_library_name_key"' } } });
+  add({ id: 'w3-create-db-error', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'err', definition: W3_VALID_PACK_DEF }, state: {},
+    errors: { 'strategy_library.insert': { message: 'insert-boom', code: 'XX000' } } });
+  add({ id: 'w3-create-insert-pgrst116', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'err116', definition: W3_VALID_PACK_DEF }, state: {},
+    errors: { 'strategy_library.insert': { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' } } });
+
+  // ---- update ----
+  add({ id: 'w3-update-ok', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: '  New Name  ', description: 'new desc', definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-ok-desc-number', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', description: 7, definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-ok-pt-module', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'pt2', definition: W3_PT_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-version-mismatch', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 0 },
+    state: { strategy_library: [w3LibRow({ version: 1 })] } });
+  add({ id: 'w3-update-version-41', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n41', definition: W3_VALID_PACK_DEF, expectedVersion: 41 },
+    state: { strategy_library: [w3LibRow({ version: 41 })] } });
+  add({ id: 'w3-update-version-negative', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'neg', definition: W3_VALID_PACK_DEF, expectedVersion: -1 },
+    state: { strategy_library: [w3LibRow({ version: -1 })] } });
+  add({ id: 'w3-update-version-string', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: '1' },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-version-float', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1.5 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-version-null', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: null },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-version-bool', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: true },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-name-missing', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { expectedVersion: 1, definition: W3_VALID_PACK_DEF }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-name-blank', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: '  ', expectedVersion: 1, definition: W3_VALID_PACK_DEF }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-expected-missing', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-def-missing', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', expectedVersion: 1 }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-def-null', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: null, expectedVersion: 1 }, state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-invalid-pack', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: { buyLegs: [], sellLegs: [] }, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-update-row-missing', method: 'PUT', path: '/api/strategy-library/missing',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1 }, state: {} });
+  add({ id: 'w3-update-row-missing-bad-def', method: 'PUT', path: '/api/strategy-library/missing',
+    body: { name: 'n', definition: { buyLegs: [], sellLegs: [] }, expectedVersion: 1 }, state: {} });
+  add({ id: 'w3-update-def-null-missing-row', method: 'PUT', path: '/api/strategy-library/missing',
+    body: { name: 'n', definition: null, expectedVersion: 1 }, state: {} });
+  add({ id: 'w3-update-two-rows-same-id', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow(), w3LibRow({ name: 'Dup' })] } });
+  add({ id: 'w3-update-dup-23505', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: '  dup  ', definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.update': { code: '23505', message: 'duplicate key' } } });
+  add({ id: 'w3-update-db-error', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.update': { code: 'XX000', message: 'upd-boom' } } });
+  add({ id: 'w3-update-getbyid-db-error', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.select': { code: 'XX000', message: 'get-boom' } } });
+
+  // ---- delete ----
+  add({ id: 'w3-delete-basic', method: 'DELETE', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow(), w3LibRow({ id: 'pack-2', name: 'Pack Two' })],
+      experiments: [
+        { id: 'e1', config: { strategyId: 'pack-1' } },
+        { id: 'e2', config: { strategyId: 'pack-1' } },
+        { id: 'e3', config: { strategyId: 'pack-2' } },
+      ] } });
+  add({ id: 'w3-delete-nonexistent', method: 'DELETE', path: '/api/strategy-library/missing',
+    state: { strategy_library: [], experiments: [] } });
+  add({ id: 'w3-delete-usage-error', method: 'DELETE', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'experiments.select': { message: 'usage-boom', code: 'XX000' } } });
+  add({ id: 'w3-delete-error', method: 'DELETE', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()] },
+    errors: { 'strategy_library.delete': { message: 'del-boom', code: 'XX000' } } });
+  add({ id: 'w3-delete-config-shapes', method: 'DELETE', path: '/api/strategy-library/pack-1',
+    state: { strategy_library: [w3LibRow()], experiments: [
+      { id: 'c1', config: ['pack-1'] }, { id: 'c2', config: 'pack-1' },
+      { id: 'c3', config: 1 }, { id: 'c4', config: null }, { id: 'c5' },
+    ] } });
+  add({ id: 'w3-delete-collection-path', method: 'DELETE', path: '/api/strategy-library', state: {} });
+  add({ id: 'w3-delete-encoded-id', method: 'DELETE', path: '/api/strategy-library/a%2Fb',
+    state: { strategy_library: [w3LibRow({ id: 'a/b' })], experiments: [] } });
+
+  // ---- usage ----
+  add({ id: 'w3-usage-basic', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+    state: { experiments: [
+      { id: 'e1', config: { strategyId: 'pack-a' } },
+      { id: 'e2', config: { strategyId: 'pack-a' } },
+      { id: 'e3', config: { strategyId: 'pack-b' } },
+      { id: 'e4', config: { strategyId: 'pack-a' } },
+    ] } });
+  add({ id: 'w3-usage-none', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+    state: { experiments: [] } });
+  add({ id: 'w3-usage-error', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+    state: {}, errors: { 'experiments.select': { message: 'usage-err', code: 'XX000' } } });
+  add({ id: 'w3-usage-strict-equality', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+    state: { experiments: [
+      { id: 'e1', config: { strategyId: 'pack-a ' } },
+      { id: 'e2', config: { strategyId: 'pack-a' } },
+      { id: 'e3', config: { strategyId: 1 } },
+      { id: 'e4', config: { strategyId: ['pack-a'] } },
+      { id: 'e5', config: 'pack-a' },
+      { id: 'e6', config: { strategyId: null } },
+    ] } });
+  add({ id: 'w3-usage-missing-id-row', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+    state: { experiments: [{ config: { strategyId: 'pack-a' } }] } });
+  add({ id: 'w3-usage-trailing-slash', method: 'GET', path: '/api/strategy-library/pack-a/usage/',
+    state: { experiments: [{ id: 'e1', config: { strategyId: 'pack-a' } }] } });
+  add({ id: 'w3-usage-post-method', method: 'POST', path: '/api/strategy-library/pack-a/usage',
+    body: {}, state: {} });
+  add({ id: 'w3-usage-unknown-id', method: 'GET', path: '/api/strategy-library/unknown/usage',
+    state: { experiments: [{ id: 'e1', config: { strategyId: 'pack-a' } }] } });
+  add({ id: 'w3-usage-head', method: 'HEAD', path: '/api/strategy-library/pack-a/usage',
+    state: { experiments: [{ id: 'e1', config: { strategyId: 'pack-a' } }] } });
+
+  // ---- method / shape guards ----
+  add({ id: 'w3-patch-collection', method: 'PATCH', path: '/api/strategy-library', body: {}, state: {} });
+  add({ id: 'w3-post-id', method: 'POST', path: '/api/strategy-library/pack-1', body: {}, state: {} });
+  add({ id: 'w3-put-collection', method: 'PUT', path: '/api/strategy-library', body: {}, state: {} });
+  add({ id: 'w3-deep-unknown', method: 'GET', path: '/api/strategy-library/a/b/c', state: {} });
+  return defs;
+}
+
+function buildW3RegistryCases() {
+  const defs = [];
+  const add = (d) => { defs.push(d); return d; };
+  const rowAsLiteral = (id) => ({ strategy_library: [w3LibRow({ id, name: 'Row ' + id })] });
+  const errBoom = { 'strategy_library.select': { message: 'registry-db-boom', code: 'XX000' } };
+
+  add({ id: 'w3-module-versions', method: 'GET', path: '/api/strategy-library/module-versions', state: {} });
+  add({ id: 'w3-module-versions-trailing-slash', method: 'GET', path: '/api/strategy-library/module-versions/', state: {} });
+  add({ id: 'w3-module-versions-case-insensitive', method: 'GET', path: '/api/strategy-library/MODULE-VERSIONS', state: {} });
+  add({ id: 'w3-module-versions-head', method: 'HEAD', path: '/api/strategy-library/module-versions', state: {} });
+  add({ id: 'w3-module-versions-precedence-db-row', method: 'GET', path: '/api/strategy-library/module-versions', state: rowAsLiteral('module-versions') });
+  add({ id: 'w3-module-versions-ignore-db-error', method: 'GET', path: '/api/strategy-library/module-versions', state: rowAsLiteral('module-versions'), errors: errBoom });
+
+  add({ id: 'w3-point-types', method: 'GET', path: '/api/strategy-library/point-types', state: {} });
+  add({ id: 'w3-point-types-include-condition', method: 'GET', path: '/api/strategy-library/point-types', query: { include: 'condition' }, state: {} });
+  add({ id: 'w3-point-types-include-multi', method: 'GET', path: '/api/strategy-library/point-types', query: { include: 'x,condition' }, state: {} });
+  add({ id: 'w3-point-types-include-array', method: 'GET', path: '/api/strategy-library/point-types', query: { include: ['x', 'condition'] }, state: {} });
+  add({ id: 'w3-point-types-include-other', method: 'GET', path: '/api/strategy-library/point-types', query: { include: 'foo' }, state: {} });
+  add({ id: 'w3-point-types-include-empty', method: 'GET', path: '/api/strategy-library/point-types', query: { include: '' }, state: {} });
+  add({ id: 'w3-point-types-include-trailing-comma', method: 'GET', path: '/api/strategy-library/point-types', query: { include: 'condition,' }, state: {} });
+  add({ id: 'w3-point-types-trailing-slash', method: 'GET', path: '/api/strategy-library/point-types/', state: {} });
+  add({ id: 'w3-point-types-case-insensitive', method: 'GET', path: '/api/strategy-library/POINT-TYPES', state: {} });
+  add({ id: 'w3-point-types-head', method: 'HEAD', path: '/api/strategy-library/point-types', state: {} });
+  add({ id: 'w3-point-types-precedence-db-row', method: 'GET', path: '/api/strategy-library/point-types', state: rowAsLiteral('point-types') });
+  add({ id: 'w3-point-types-ignore-db-error', method: 'GET', path: '/api/strategy-library/point-types', state: rowAsLiteral('point-types'), errors: errBoom });
+
+  add({ id: 'w3-sell-point-types', method: 'GET', path: '/api/strategy-library/sell-point-types', state: {} });
+  add({ id: 'w3-sell-point-types-include-condition', method: 'GET', path: '/api/strategy-library/sell-point-types', query: { include: 'condition' }, state: {} });
+  add({ id: 'w3-sell-point-types-include-multi', method: 'GET', path: '/api/strategy-library/sell-point-types', query: { include: 'x,condition' }, state: {} });
+  add({ id: 'w3-sell-point-types-include-array', method: 'GET', path: '/api/strategy-library/sell-point-types', query: { include: ['condition', 'x'] }, state: {} });
+  add({ id: 'w3-sell-point-types-include-other', method: 'GET', path: '/api/strategy-library/sell-point-types', query: { include: 'foo' }, state: {} });
+  add({ id: 'w3-sell-point-types-trailing-slash', method: 'GET', path: '/api/strategy-library/sell-point-types/', state: {} });
+  add({ id: 'w3-sell-point-types-case-insensitive', method: 'GET', path: '/api/strategy-library/SELL-POINT-TYPES', state: {} });
+  add({ id: 'w3-sell-point-types-head', method: 'HEAD', path: '/api/strategy-library/sell-point-types', state: {} });
+  add({ id: 'w3-sell-point-types-precedence-db-row', method: 'GET', path: '/api/strategy-library/sell-point-types', state: rowAsLiteral('sell-point-types') });
+  add({ id: 'w3-sell-point-types-ignore-db-error', method: 'GET', path: '/api/strategy-library/sell-point-types', state: rowAsLiteral('sell-point-types'), errors: errBoom });
+  return defs;
+}
+
+function buildW3ValidateCases() {
+  const svc = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
+  const cases = [];
+  let seq = 0;
+  const add = (slug, target, args, run) => {
+    const result = run(args);
+    let expect;
+    if (target === 'validateBurstCooldownSection') {
+      expect = { valid: result.length === 0, errors: result };
+    } else {
+      expect = { valid: result.valid, errors: result.errors };
+    }
+    const id = `w3-val-${String(seq++).padStart(3, '0')}-${slug}`;
+    cases.push({ id, target, args, expect });
+  };
+  const VP = (slug, definition) => add(slug, 'validatePack', { definition }, (a) => svc.validatePack(a.definition));
+  const VL = (slug, side, legs) => add(slug, 'validateLegs', { side, legs }, (a) => svc.validateLegs(a.side, a.legs));
+  const VB = (slug, bc) => add(slug, 'validateBurstCooldownSection', { bc }, (a) => svc.validateBurstCooldownSection(a.bc));
+  const VE = (slug, pointTypes, packDefinition, omitPack) => {
+    const args = omitPack ? { pointTypes } : { pointTypes, packDefinition };
+    add(slug, 'validateExperimentPointTypes', args,
+      () => svc.validateExperimentPointTypes(pointTypes, omitPack ? undefined : packDefinition));
+  };
+  const buyLeg = (over = {}) => Object.assign({ condition: 'tokenAgeSec >= 0' }, over);
+  const sellLeg = (over = {}) => Object.assign({ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }, over);
+  const pack = (over = {}) => Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, over);
+
+  // ---- validatePack shell / top-level keys ----
+  VP('pack-null', null);
+  VP('pack-array', []);
+  VP('pack-string', 'pack');
+  VP('pack-number', 1);
+  VP('pack-bool', true);
+  VP('pack-empty-object', {});
+  VP('pack-missing-buy', { sellLegs: [sellLeg()] });
+  VP('pack-missing-sell', { buyLegs: [buyLeg()] });
+  VP('pack-buy-not-array', { buyLegs: {}, sellLegs: [sellLeg()] });
+  VP('pack-sell-empty', { buyLegs: [buyLeg()], sellLegs: [] });
+  VP('pack-buy-empty-sell-empty', { buyLegs: [], sellLegs: [] });
+  VP('pack-unknown-top-keys', { zzz: 1, aaa: 2, buyLegs: [buyLeg()], sellLegs: [sellLeg()] });
+  VP('pack-valid-minimal', { buyLegs: [buyLeg()], sellLegs: [sellLeg()] });
+  VP('pack-valid-with-modules', pack({ modules: { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2', pointType: 'v1', factorCheck: 'v1' } }));
+  VP('pack-modules-null', pack({ modules: null }));
+  VP('pack-valid-burst-empty', pack({ burstCooldown: {} }));
+  VP('pack-valid-burst-defaults', pack({ burstCooldown: { check1Sec: 15, check1MinAbsorbBnb: 0.1, check2ConfirmSec: 8, check2Sec: 30, check2MinAbsorbBnb: 0.05 } }));
+  VP('pack-retired-stallClose', pack({ stallClose: { enabled: true } }));
+  VP('pack-retired-gatePolicy', pack({ gatePolicy: {} }));
+  VP('pack-retired-both-and-unknown', { zzz: 1, buyLegs: [buyLeg()], sellLegs: [sellLeg()], stallClose: {}, gatePolicy: {}, aaa: 2 });
+  VP('pack-modules-array', pack({ modules: [] }));
+  VP('pack-modules-string', pack({ modules: 'v1' }));
+  VP('pack-modules-number', pack({ modules: 1 }));
+  VP('pack-modules-unknown-and-bad-version', pack({ modules: { unknownMod: 'v1', cheatCheck: 'v9', actFrontGate: 'v3', pointType: 'v2' } }));
+  VP('pack-modules-known-bad-version', pack({ modules: { cheatCheck: 'v3', pointType: 'v2' } }));
+  VP('pack-pointtype-enabled-valid', {
+    buyLegs: [buyLeg({ pointType: 'market_maker_regular_pit' })], sellLegs: [sellLeg()],
+    modules: { pointType: 'v1' },
+  });
+  VP('pack-pointtype-disabled-binding', {
+    buyLegs: [buyLeg({ pointType: 'market_maker_regular_pit' })], sellLegs: [sellLeg()],
+    modules: { cheatCheck: 'v2' },
+  });
+  VP('pack-pointtype-module-null-binding', {
+    buyLegs: [buyLeg({ pointType: 'market_maker_regular_pit' })], sellLegs: [sellLeg()],
+    modules: { pointType: null },
+  });
+  VP('pack-pointtype-invalid-id', {
+    buyLegs: [buyLeg({ pointType: 'normal' })], sellLegs: [sellLeg()],
+    modules: { pointType: 'v1' },
+  });
+  VP('pack-burst-bad', pack({ burstCooldown: { check1Sec: 0, check2Sec: 1 } }));
+  VP('pack-multi-errors-order', {
+    zzz: 1, buyLegs: [], sellLegs: [{ condition: 'tokenAgeSec >=', cards: 0 }],
+    stallClose: {}, burstCooldown: [], gatePolicy: { a: 1 }, modules: { pointType: null },
+  });
+
+  // ---- validateLegs shell / leg shape ----
+  for (const [slug, side] of [['both', 'both'], ['upper', 'BUY'], ['null', null], ['number', 1], ['bool', true], ['spaced', ' buy ']]) {
+    VL(`legs-side-${slug}`, side, [buyLeg()]);
+  }
+  VL('legs-null', 'buy', null);
+  VL('legs-object', 'buy', {});
+  VL('legs-empty', 'buy', []);
+  VL('legs-null-leg', 'buy', [null]);
+  VL('legs-string-leg', 'buy', ['x']);
+  VL('legs-number-leg', 'buy', [1]);
+  VL('legs-condition-missing', 'buy', [{}]);
+  VL('legs-condition-empty', 'buy', [{ condition: '' }]);
+  VL('legs-condition-space', 'buy', [{ condition: '   ' }]);
+  VL('legs-condition-number', 'buy', [{ condition: 1 }]);
+  VL('legs-buy-valid-minimal', 'buy', [buyLeg()]);
+  VL('legs-sell-valid-minimal', 'sell', [sellLeg()]);
+
+  // sell sizing / retired fields
+  VL('legs-sell-percentage-zero', 'sell', [sellLeg({ sellPercentage: 0 })]);
+  VL('legs-sell-percentage-empty', 'sell', [sellLeg({ sellPercentage: '' })]);
+  VL('legs-sell-percentage-null', 'sell', [sellLeg({ sellPercentage: null })]);
+  VL('legs-sell-cards-missing', 'sell', [{ condition: 'profitPercent >= 1', bypassDebounce: true }]);
+  VL('legs-sell-cards-zero', 'sell', [sellLeg({ cards: 0 })]);
+  VL('legs-sell-cards-negative', 'sell', [sellLeg({ cards: -1 })]);
+  VL('legs-sell-cards-float', 'sell', [sellLeg({ cards: 1.5 })]);
+  VL('legs-sell-cards-string', 'sell', [sellLeg({ cards: '1' })]);
+  VL('legs-sell-cards-one', 'sell', [sellLeg({ cards: 1 })]);
+  VL('legs-sell-cards-bool', 'sell', [sellLeg({ cards: true })]);
+  VL('legs-sell-multi-shaped-errors', 'sell', [{ condition: '', cards: 0, sellPercentage: 1, narrativeTriggerCondition: 'a', narrativeCallCondition: 'b' }]);
+
+  // C84 mutual exclusion
+  VL('legs-narrative-mutex-both', 'buy', [buyLeg({ narrativeTriggerCondition: 'tokenAgeSec >= 0', narrativeCallCondition: 'tokenAgeSec >= 1' })]);
+  VL('legs-narrative-mutex-trigger-only', 'buy', [buyLeg({ narrativeTriggerCondition: 'tokenAgeSec >= 0' })]);
+  VL('legs-narrative-mutex-empty-call', 'buy', [buyLeg({ narrativeTriggerCondition: 'tokenAgeSec >= 0', narrativeCallCondition: '  ' })]);
+  VL('legs-narrative-mutex-whitespace-trigger', 'buy', [buyLeg({ narrativeTriggerCondition: '   ', narrativeCallCondition: 'tokenAgeSec >= 1' })]);
+
+  // buyPhase
+  VL('legs-buyphase-first', 'buy', [buyLeg({ buyPhase: 'first' })]);
+  VL('legs-buyphase-repeat', 'buy', [buyLeg({ buyPhase: 'repeat' })]);
+  VL('legs-buyphase-invalid-upper', 'buy', [buyLeg({ buyPhase: 'FIRST' })]);
+  VL('legs-buyphase-invalid-number', 'buy', [buyLeg({ buyPhase: 1 })]);
+  VL('legs-buyphase-empty', 'buy', [buyLeg({ buyPhase: '' })]);
+  VL('legs-buyphase-null', 'buy', [buyLeg({ buyPhase: null })]);
+  VL('legs-buyphase-sell', 'sell', [sellLeg({ buyPhase: 'first' })]);
+
+  // debounce
+  VL('legs-sell-debounce-missing', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all' }]);
+  VL('legs-sell-debounce-bypass-true', 'sell', [sellLeg({ bypassDebounce: true })]);
+  VL('legs-sell-debounce-bypass-false', 'sell', [sellLeg({ bypassDebounce: false })]);
+  VL('legs-sell-debounce-both', 'sell', [sellLeg({ bypassDebounce: true, sellDebounce: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000 } })]);
+  VL('legs-sell-debounce-window', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000 } }]);
+  VL('legs-sell-debounce-missing-key', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: 100, minTicks: 1 } }]);
+  VL('legs-sell-debounce-zero-ms', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: 0, minTicks: 1, maxWaitMs: 1000 } }]);
+  VL('legs-sell-debounce-zero-ticks', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: 100, minTicks: 0, maxWaitMs: 1000 } }]);
+  VL('legs-sell-debounce-null', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: null }]);
+  VL('legs-sell-debounce-string', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: 'x' }]);
+  VL('legs-buy-debounce-carried-valid', 'buy', [buyLeg({ sellDebounce: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000 } })]);
+  VL('legs-buy-debounce-carried-invalid', 'buy', [buyLeg({ sellDebounce: {} })]);
+  VL('legs-buy-bypass-only', 'buy', [buyLeg({ bypassDebounce: true })]);
+
+  // factorSellFilter retired
+  VL('legs-fsf-null', 'buy', [buyLeg({ factorSellFilter: null })]);
+  VL('legs-fsf-false', 'buy', [buyLeg({ factorSellFilter: false })]);
+  VL('legs-fsf-empty-object', 'buy', [buyLeg({ factorSellFilter: {} })]);
+  VL('legs-fsf-zero', 'buy', [buyLeg({ factorSellFilter: 0 })]);
+  VL('legs-fsf-empty-string', 'buy', [buyLeg({ factorSellFilter: '' })]);
+
+  // sellKind / passGate
+  VL('legs-sellkind-bad', 'sell', [sellLeg({ sellKind: 'bad' })]);
+  VL('legs-sellkind-detection-no-gate', 'sell', [sellLeg({ sellKind: 'detection' })]);
+  VL('legs-sellkind-detection-good-gate', 'sell', [sellLeg({ sellKind: 'detection', passGate: 'weak_zhuang' })]);
+  VL('legs-sellkind-detection-bad-gate', 'sell', [sellLeg({ sellKind: 'detection', passGate: 'famous_hold' })]);
+  VL('legs-sellkind-proactive', 'sell', [sellLeg({ sellKind: 'proactive' })]);
+  VL('legs-sellkind-buy-leg', 'buy', [buyLeg({ sellKind: 'detection' })]);
+
+  // cheatCheckCondition only-buy
+  VL('legs-cheat-sell-nonempty', 'sell', [sellLeg({ cheatCheckCondition: 'cheatGrade >= 0' })]);
+  VL('legs-cheat-sell-space', 'sell', [sellLeg({ cheatCheckCondition: '   ' })]);
+  VL('legs-cheat-buy-valid', 'buy', [buyLeg({ cheatCheckCondition: 'cheatGrade >= 0' })]);
+  VL('legs-cheat-buy-unknown', 'buy', [buyLeg({ cheatCheckCondition: 'cheatNope >= 0' })]);
+
+  // pointType binding
+  VL('legs-pointtype-sell', 'sell', [sellLeg({ pointType: 'high_hold_retail' })]);
+  VL('legs-pointtype-normal', 'buy', [buyLeg({ pointType: 'normal' })]);
+  VL('legs-pointtype-unknown', 'buy', [buyLeg({ pointType: 'does_not_exist' })]);
+  VL('legs-pointtype-valid', 'buy', [buyLeg({ pointType: 'market_maker_regular_pit' })]);
+  VL('legs-pointtype-number', 'buy', [buyLeg({ pointType: 123 })]);
+  VL('legs-pointtype-empty-string', 'buy', [buyLeg({ pointType: '' })]);
+  VL('legs-pointtype-null', 'buy', [buyLeg({ pointType: null })]);
+
+  // signalGate
+  VL('legs-signalgate-string', 'buy', [buyLeg({ signalGate: 'bad' })]);
+  VL('legs-signalgate-null', 'buy', [buyLeg({ signalGate: null })]);
+  VL('legs-signalgate-empty', 'buy', [buyLeg({ signalGate: {} })]);
+  VL('legs-signalgate-max-zero', 'buy', [buyLeg({ signalGate: { maxTriggers: 0 } })]);
+  VL('legs-signalgate-valid', 'buy', [buyLeg({ signalGate: { maxTriggers: 1 } })]);
+  VL('legs-signalgate-sell', 'sell', [sellLeg({ signalGate: { maxTriggers: 1 } })]);
+  VL('legs-signalgate-conflict-trigger', 'buy', [buyLeg({ signalGate: { maxTriggers: 1 }, narrativeTriggerCondition: 'tokenAgeSec >= 0' })]);
+  VL('legs-signalgate-conflict-all', 'buy', [buyLeg({
+    signalGate: { maxTriggers: 1 },
+    narrativeTriggerCondition: 'tokenAgeSec >= 0',
+    narrativeCallCondition: 'tokenAgeSec >= 1',
+    narrativePrefetchCondition: 'tokenAgeSec >= 2',
+    preBuyCheckCondition: 'earlyTradesRouterPct >= 0',
+    repeatBuyCheckCondition: 'earlyTradesRouterPct >= 0',
+    gmgnCheckCondition: 'gmgnRiskCovered >= 0',
+    cheatCheckCondition: 'cheatGrade >= 0',
+  })]);
+  VL('legs-signalgate-recheck-syntax', 'buy', [buyLeg({ signalGate: { maxTriggers: 1, recheckCondition: 'tokenAgeSec >=' } })]);
+  VL('legs-signalgate-recheck-unknown', 'buy', [buyLeg({ signalGate: { maxTriggers: 1, recheckCondition: 'notAFactor > 1' } })]);
+  VL('legs-signalgate-recheck-valid', 'buy', [buyLeg({ signalGate: { maxTriggers: 1, recheckCondition: 'tokenAgeSec >= 1' } })]);
+  VL('legs-signalgate-recheck-empty', 'buy', [buyLeg({ signalGate: { maxTriggers: 1, recheckCondition: '' } })]);
+  VL('legs-signalgate-bp-level-bad', 'buy', [buyLeg({ signalGate: { maxTriggers: 1, bpPassLevels: ['good', 'bad'] } })]);
+
+  // CONDITION_FIELDS: eight fields × (valid / syntax / unknown)
+  const fieldSpecs = [
+    ['condition', 'tokenAgeSec >= 0'],
+    ['narrativeCallCondition', 'tokenAgeSec >= 0'],
+    ['narrativePrefetchCondition', 'tokenAgeSec >= 0'],
+    ['narrativeTriggerCondition', 'tokenAgeSec >= 0'],
+    ['cheatCheckCondition', 'cheatGrade >= 0'],
+    ['preBuyCheckCondition', 'earlyTradesRouterPct >= 0'],
+    ['repeatBuyCheckCondition', 'earlyTradesRouterPct >= 0'],
+    ['gmgnCheckCondition', 'gmgnRiskCovered >= 0'],
+  ];
+  for (const [field, validExpr] of fieldSpecs) {
+    if (field !== 'condition') {
+      VL(`legs-field-${field}-valid`, 'buy', [buyLeg({ [field]: validExpr })]);
+    }
+    VL(`legs-field-${field}-syntax`, 'buy', [buyLeg({ [field]: 'tokenAgeSec >=' })]);
+    VL(`legs-field-${field}-unknown`, 'buy', [buyLeg({ [field]: 'zzzNotAFactor >= 0' })]);
+  }
+  VL('legs-condition-and-operator', 'buy', [buyLeg({ condition: 'tokenAgeSec >= 0 && tokenAgeSec >= 1' })]);
+  VL('legs-condition-is-null-valid', 'buy', [buyLeg({ condition: 'tokenAgeSec IS NULL OR tokenAgeSec >= 0' })]);
+  VL('legs-condition-is-invalid', 'buy', [buyLeg({ condition: 'tokenAgeSec IS' })]);
+  VL('legs-multi-leg-errors-order', 'buy', [buyLeg({ condition: '' }), 'x', buyLeg({ buyPhase: 'bad' })]);
+
+  // ---- validateBurstCooldownSection ----
+  VB('burst-null', null);
+  VB('burst-array', []);
+  VB('burst-string', 'x');
+  VB('burst-number', 1);
+  VB('burst-bool', true);
+  VB('burst-empty', {});
+  VB('burst-c1-min', { check1Sec: 1 });
+  VB('burst-c1-max', { check1Sec: 600 });
+  VB('burst-c1-zero', { check1Sec: 0 });
+  VB('burst-c1-over', { check1Sec: 601 });
+  VB('burst-c1-float', { check1Sec: 1.5 });
+  VB('burst-c1-string', { check1Sec: '15' });
+  VB('burst-c1-null', { check1Sec: null });
+  VB('burst-c1-bool', { check1Sec: true });
+  VB('burst-absorb1-min', { check1MinAbsorbBnb: 0 });
+  VB('burst-absorb1-max', { check1MinAbsorbBnb: 100 });
+  VB('burst-absorb1-neg', { check1MinAbsorbBnb: -0.1 });
+  VB('burst-absorb1-over', { check1MinAbsorbBnb: 100.1 });
+  VB('burst-absorb1-string', { check1MinAbsorbBnb: '1' });
+  VB('burst-absorb1-bool', { check1MinAbsorbBnb: true });
+  VB('burst-absorb1-null', { check1MinAbsorbBnb: null });
+  VB('burst-confirm-min', { check2ConfirmSec: 1 });
+  VB('burst-confirm-max', { check2ConfirmSec: 600 });
+  VB('burst-confirm-zero', { check2ConfirmSec: 0 });
+  VB('burst-confirm-over', { check2ConfirmSec: 601 });
+  VB('burst-confirm-float', { check2ConfirmSec: 1.5 });
+  VB('burst-c2-min', { check2Sec: 2 });
+  VB('burst-c2-max', { check2Sec: 3600 });
+  VB('burst-c2-low', { check2Sec: 1 });
+  VB('burst-c2-over', { check2Sec: 3601 });
+  VB('burst-c2-float', { check2Sec: 2.5 });
+  VB('burst-absorb2-min', { check2MinAbsorbBnb: 0 });
+  VB('burst-absorb2-max', { check2MinAbsorbBnb: 100 });
+  VB('burst-absorb2-neg', { check2MinAbsorbBnb: -1 });
+  VB('burst-absorb2-over', { check2MinAbsorbBnb: 101 });
+  VB('burst-absorb2-string', { check2MinAbsorbBnb: '1' });
+  VB('burst-order-default-c1', { check1Sec: 30 });
+  VB('burst-order-default-c2', { check2Sec: 10 });
+  VB('burst-order-equal', { check1Sec: 20, check2Sec: 20 });
+  VB('burst-order-adjacent-ok', { check1Sec: 20, check2Sec: 21 });
+  VB('burst-order-max-both', { check1Sec: 600, check2Sec: 600 });
+  VB('burst-order-wide', { check1Sec: 600, check2Sec: 3600 });
+  VB('burst-order-invalid-both', { check1Sec: 700, check2Sec: 1 });
+  VB('burst-order-zero-c1', { check1Sec: 0, check2Sec: 2 });
+  VB('burst-order-string-c1', { check1Sec: '5' });
+  VB('burst-order-float-c2', { check1Sec: 30, check2Sec: 30.5 });
+
+  // ---- validateExperimentPointTypes ----
+  VE('pt-null-types-missing-pack', null, undefined, true);
+  VE('pt-null-types-pack-null', null, null);
+  VE('pt-null-types-pack-ok', null, { modules: { pointType: 'v1' } });
+  VE('pt-array-types', [], { modules: { pointType: 'v1' } });
+  VE('pt-empty-object', {}, { modules: { pointType: 'v1' } });
+  VE('pt-empty-active', { active: {} }, { modules: { pointType: 'v1' } });
+  VE('pt-array-active', { active: [] }, { modules: { pointType: 'v1' } });
+  VE('pt-normal-false', { active: { normal: false } }, { modules: { pointType: 'v1' } });
+  VE('pt-normal-true', { active: { normal: true } }, { modules: { pointType: 'v1' } });
+  VE('pt-valid-override', { active: { normal: true, high_hold_retail: false } }, { modules: { pointType: 'v1' } });
+  VE('pt-unknown-key', { active: { normal: true }, foo: 1 }, { modules: { pointType: 'v1' } });
+  VE('pt-unknown-type', { active: { normal: true, nope_type: true } }, { modules: { pointType: 'v1' } });
+  VE('pt-non-boolean', { active: { normal: true, high_hold_retail: 'yes' } }, { modules: { pointType: 'v1' } });
+  VE('pt-pack-null', { active: { normal: true } }, null);
+  VE('pt-pack-empty', { active: { normal: true } }, {});
+  VE('pt-pack-modules-null', { active: { normal: true } }, { modules: null });
+  VE('pt-pack-modules-array', { active: { normal: true } }, { modules: [] });
+  VE('pt-pack-modules-empty', { active: { normal: true } }, { modules: {} });
+  VE('pt-pack-pointtype-null', { active: { normal: true } }, { modules: { pointType: null } });
+  VE('pt-pack-pointtype-v1', { active: { normal: true } }, { modules: { pointType: 'v1' } });
+  VE('pt-pack-pointtype-v2', { active: { normal: true } }, { modules: { pointType: 'v2' } });
+  VE('pt-both-invalid', { active: { normal: false } }, { buyLegs: [], sellLegs: [] });
+  VE('pt-invalid-types-and-missing-modules', { active: { nope: true } }, { modules: { cheatCheck: 'v2' } });
+  return cases;
+}
+
+function w3ExpectFromManual(def, rustExpect) {
+  const bodyStr = JSON.stringify(rustExpect.json);
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': String(Buffer.byteLength(bodyStr)),
+    vary: 'Origin',
+    'access-control-allow-credentials': 'true',
+  };
+  return {
+    status: rustExpect.status,
+    headers_subset: headers,
+    json: rustExpect.json,
+    body_sha256: sha256(Buffer.from(bodyStr, 'utf8')),
+    body_length: Buffer.byteLength(bodyStr, 'utf8'),
+    db_calls: rustExpect.db_calls || [],
+  };
+}
+
+function recordW3() {
+  assertBaselineClean();
+  fs.mkdirSync(W3_OUT_DIR, { recursive: true });
+  const pending = [];
+  const counts = {};
+
+  const endpointDefs = buildW3EndpointCases();
+  const registryDefs = buildW3RegistryCases();
+  const buckets = [
+    ['strategy_library_endpoints.json', 'w3-strategy-library-endpoints', 'W3 strategy library CRUD/usage/validation HTTP fixtures', endpointDefs],
+    ['registries.json', 'w3-registries', 'W3 point-types / sell-point-types / module-versions registry fixtures', registryDefs],
+  ];
+  for (const [file, docId, desc, defs] of buckets) {
+    const built = defs.map((d) => w2BuildCase(d));
+    const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
+    const cases = [];
+    for (const b of built) {
+      const result = results[b.child.id];
+      if (!result) throw new Error(`missing w3 child result for ${b.child.id}`);
+      const caseObj = b.caseObj;
+      caseObj.expect = w3ExpectFromChild(result);
+      cases.push(caseObj);
+    }
+    counts[file] = writeW3Fixture(file, docId, desc, cases, pending);
+  }
+
+  const validateCases = buildW3ValidateCases();
+  const validateDoc = {
+    schema: 'w3-validate/v1',
+    id: 'w3-validate-pack',
+    slice: 'w3',
+    description: 'W3 validatePack / validateLegs / validateBurstCooldownSection / validateExperimentPointTypes pure-function fixtures',
+    cases: validateCases,
+  };
+  pending.push({ file: 'validate_pack_cases.json', content: JSON.stringify(validateDoc, null, 2) + '\n' });
+  counts['validate_pack_cases.json'] = validateCases.length;
+
+  if (CHECK_MODE) {
+    let ok = true;
+    for (const { file, content } of pending) {
+      const target = path.join(W3_OUT_DIR, file);
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== content) {
+        console.error(`fixture diff: w3/${file}`);
+        ok = false;
+      }
+    }
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W3_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    for (const { file, content } of pending) {
+      fs.writeFileSync(path.join(W3_OUT_DIR, file), content);
+    }
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W3_OUT_DIR), counts }));
+  }
+}
+
+// Independent W3 JS oracle: runs targeted probes against the real JS baseline
+// (via the same fake DB injection, WITHOUT reading fixture files) and asserts
+// the documented W3 quirks. Exit 0 = all oracle assertions hold.
+function runW3Oracle() {
+  const svc = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
+  const packDef = {
+    buyLegs: [{ condition: 'tokenAgeSec >= 0' }],
+    sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }],
+    modules: { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2' },
+  };
+  const row = (over = {}) => Object.assign({
+    id: 'pack-1', name: 'Pack One', description: 'desc', definition: packDef, version: 1,
+    created_at: '2026-12-25T00:00:10.000Z', updated_at: '2026-12-25T00:00:20.000Z',
+  }, over);
+  const defs = [
+    { id: 'o-literal-precedence', method: 'GET', path: '/api/strategy-library/module-versions',
+      state: { strategy_library: [row({ id: 'module-versions' })] } },
+    { id: 'o-point-types', method: 'GET', path: '/api/strategy-library/point-types', state: {} },
+    { id: 'o-point-types-cond', method: 'GET', path: '/api/strategy-library/point-types',
+      query: { include: 'x,condition' }, state: {} },
+    { id: 'o-sell-point-types', method: 'GET', path: '/api/strategy-library/sell-point-types', state: {} },
+    { id: 'o-sell-point-types-cond', method: 'GET', path: '/api/strategy-library/sell-point-types',
+      query: { include: 'condition' }, state: {} },
+    { id: 'o-list-order', method: 'GET', path: '/api/strategy-library',
+      state: { strategy_library: [
+        row({ id: 'b', created_at: '2026-12-25T00:02:00.000Z', definition: { buyLegs: [1, 2], sellLegs: [1] } }),
+        row({ id: 'a', created_at: '2026-12-25T00:01:00.000Z' }),
+      ], experiments: [
+        { id: 'e1', config: { strategyId: 'a' } },
+        { id: 'e2', config: { strategyId: 'a' } },
+        { id: 'e3', config: { strategyId: 'b' } },
+        { id: 'e4', config: 'a' },
+      ] } },
+    { id: 'o-list-db-error', method: 'GET', path: '/api/strategy-library', state: {},
+      errors: { 'strategy_library.select': { message: 'boom', code: 'XX000' } } },
+    { id: 'o-get-missing', method: 'GET', path: '/api/strategy-library/missing', state: {} },
+    { id: 'o-get-db-error', method: 'GET', path: '/api/strategy-library/pack-1', state: { strategy_library: [row()] },
+      errors: { 'strategy_library.select': { message: 'get-boom', code: 'XX000' } } },
+    { id: 'o-get-usage-as-id', method: 'GET', path: '/api/strategy-library/usage',
+      state: { strategy_library: [row({ id: 'usage' })] } },
+    { id: 'o-update-ok', method: 'PUT', path: '/api/strategy-library/pack-1',
+      body: { name: '  New  ', description: 'nd', definition: packDef, expectedVersion: 1 },
+      state: { strategy_library: [row()] } },
+    { id: 'o-update-mismatch', method: 'PUT', path: '/api/strategy-library/pack-1',
+      body: { name: 'n', definition: packDef, expectedVersion: 0 }, state: { strategy_library: [row()] } },
+    { id: 'o-update-missing-row', method: 'PUT', path: '/api/strategy-library/missing',
+      body: { name: 'n', definition: packDef, expectedVersion: 1 }, state: {} },
+    { id: 'o-update-order-select-first', method: 'PUT', path: '/api/strategy-library/pack-1',
+      body: { name: 'n', definition: { buyLegs: [], sellLegs: [] }, expectedVersion: 1 },
+      state: { strategy_library: [row()] } },
+    { id: 'o-update-dup', method: 'PUT', path: '/api/strategy-library/pack-1',
+      body: { name: '  dup  ', definition: packDef, expectedVersion: 1 },
+      state: { strategy_library: [row()] },
+      errors: { 'strategy_library.update': { code: '23505', message: 'duplicate key' } } },
+    { id: 'o-create-ok', method: 'POST', path: '/api/strategy-library',
+      body: { name: '  new  ', description: 5, definition: packDef },
+      state: {}, responses: { 'strategy_library.insert': [{ id: 'new-id', name: 'new', version: 1 }] } },
+    { id: 'o-create-bad-pack', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'x', definition: { buyLegs: [], sellLegs: [], stallClose: {} } }, state: {} },
+    { id: 'o-create-def-null', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'x', definition: null }, state: {} },
+    { id: 'o-create-def-missing', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'x' }, state: {} },
+    { id: 'o-create-desc-null', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'n', description: null, definition: packDef }, state: {},
+      responses: { 'strategy_library.insert': [{ id: 'id2', name: 'n', version: 1 }] } },
+    { id: 'o-create-dup', method: 'POST', path: '/api/strategy-library',
+      body: { name: '  dup  ', definition: packDef }, state: {},
+      errors: { 'strategy_library.insert': { code: '23505', message: 'dup' } } },
+    { id: 'o-create-db-error', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'n', definition: packDef }, state: {},
+      errors: { 'strategy_library.insert': { code: 'XX000', message: 'insert-boom' } } },
+    { id: 'o-delete-basic', method: 'DELETE', path: '/api/strategy-library/pack-1',
+      state: { strategy_library: [row()], experiments: [
+        { id: 'e1', config: { strategyId: 'pack-1' } }, { id: 'e2', config: { strategyId: 'pack-1' } },
+      ] } },
+    { id: 'o-delete-missing', method: 'DELETE', path: '/api/strategy-library/missing', state: {} },
+    { id: 'o-delete-usage-error', method: 'DELETE', path: '/api/strategy-library/pack-1',
+      state: { strategy_library: [row()] },
+      errors: { 'experiments.select': { message: 'usage-boom', code: 'XX000' } } },
+    { id: 'o-delete-error', method: 'DELETE', path: '/api/strategy-library/pack-1',
+      state: { strategy_library: [row()] },
+      errors: { 'strategy_library.delete': { message: 'del-boom', code: 'XX000' } } },
+    { id: 'o-usage-basic', method: 'GET', path: '/api/strategy-library/pack-a/usage',
+      state: { experiments: [
+        { id: 'e1', config: { strategyId: 'pack-a' } },
+        { id: 'e2', config: { strategyId: 'pack-a ' } },
+        { config: { strategyId: 'pack-a' } },
+        { id: 'e4', config: 'pack-a' },
+      ] } },
+    { id: 'o-usage-error', method: 'GET', path: '/api/strategy-library/pack-a/usage', state: {},
+      errors: { 'experiments.select': { message: 'usage-err', code: 'XX000' } } },
+    { id: 'o-head-list', method: 'HEAD', path: '/api/strategy-library',
+      state: { strategy_library: [row()] } },
+    { id: 'o-post-id-404', method: 'POST', path: '/api/strategy-library/pack-1', body: {}, state: {} },
+    { id: 'o-patch-404', method: 'PATCH', path: '/api/strategy-library', body: {}, state: {} },
+  ];
+  const built = defs.map((d) => w2BuildCase(d));
+  const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
+  const checks = [];
+  const check = (name, cond, detail) => checks.push({ name, ok: !!cond, detail: cond ? undefined : detail });
+  const get = (id) => {
+    const r = results[id];
+    let json = null;
+    try { json = JSON.parse(r.body_text); } catch (e) {}
+    return { r, json };
+  };
+  {
+    const { r, json } = get('o-literal-precedence');
+    check('route order: /module-versions literal wins over :id, 0 DB calls',
+      r.status === 200 && json && json.data && Array.isArray(json.data.factorCheck) && r.db_calls.length === 0,
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-point-types');
+    const types = json && json.data && json.data.types;
+    const keys = types && Object.keys(types[0]);
+    check('point-types shape: PT333 29 types {id,label,active}, no condition key',
+      r.status === 200 && json.data.version === 'PT333' && types.length === 29
+        && keys.join(',') === 'id,label,active' && types[28].id === 'normal' && types[28].active === true,
+      { status: r.status, version: json && json.data && json.data.version, len: types && types.length, keys });
+    check('point-types raw key order',
+      r.body_text.startsWith('{"success":true,"data":{"version":"PT333","types":[{"id":"'),
+      r.body_text.slice(0, 120));
+  }
+  {
+    const { r, json } = get('o-point-types-cond');
+    const types = json && json.data && json.data.types;
+    check('point-types include=x,condition adds condition (normal null)',
+      r.status === 200 && types && Object.keys(types[0]).join(',') === 'id,label,active,condition'
+        && typeof types[0].condition === 'string' && types[28].condition === null,
+      { status: r.status, first: types && types[0], normal: types && types[28] });
+  }
+  {
+    const { r, json } = get('o-sell-point-types');
+    const d = json && json.data;
+    const types = d && d.types;
+    const gates = d && d.gates;
+    check('sell-point-types: SPT8 7 types no condition, gates 7, weak_zhuang pass/null',
+      r.status === 200 && d.version === 'SPT8' && types.length === 7
+        && Object.keys(types[0]).join(',') === 'id,label,active,policy,note'
+        && gates.length === 7 && gates[0].id === 'weak_zhuang' && gates[0].policyKey === null && gates[0].kind === 'pass'
+        && gates[1].kind === 'filter',
+      { status: r.status, keys: types && Object.keys(types[0]), gates });
+    check('sell-point-types lines/labels',
+      d && d.lines.megaCapBnb === 40 && d.lines.ultraCapBnb === 27 && d.lines.highCapBnb === 13.4
+        && d.lines.midCapBnb === 8.1 && d.lines.lowCapBnb === 6 && d.lines.usdPerBnb === 745
+        && d.labels.exempt.mm_loss_broken && d.labels.offBy.policy_skip
+        && Object.keys(d.labels.exempt).length === 9 && Object.keys(d.labels.offBy).length === 4,
+      { status: r.status, d });
+  }
+  {
+    const { r, json } = get('o-sell-point-types-cond');
+    const types = json && json.data && json.data.types;
+    check('sell-point-types include=condition: keys order + normal null',
+      r.status === 200 && Object.keys(types[0]).join(',') === 'id,label,active,policy,note,condition'
+        && typeof types[0].condition === 'string' && types[6].condition === null,
+      { status: r.status, first: types && types[0], normal: types && types[6] });
+  }
+  {
+    const { r, json } = get('o-list-order');
+    const items = json && json.data;
+    check('list: created_at asc + buy/sell/usage counts; key order',
+      r.status === 200 && items.length === 2 && items[0].id === 'a' && items[0].usageCount === 2
+        && items[1].buyLegCount === 2 && items[1].sellLegCount === 1 && items[1].usageCount === 1
+        && Object.keys(items[0]).join(',') === 'id,name,description,definition,version,created_at,updated_at,buyLegCount,sellLegCount,usageCount'
+        && r.db_calls.length === 2
+        && r.db_calls[0].columns === 'id, name, description, definition, version, created_at, updated_at'
+        && r.db_calls[0].filters.some((f) => f[0] === 'order' && f[1] === 'created_at' && f[2] === 'asc')
+        && r.db_calls[1].table === 'experiments' && r.db_calls[1].columns === 'id, config',
+      { status: r.status, items, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-list-db-error');
+    check('list DB error → 500 策略库列表查询失败: boom',
+      r.status === 500 && json && json.success === false && json.error === '策略库列表查询失败: boom' && r.db_calls.length === 1,
+      { status: r.status, json, calls: r.db_calls.length });
+  }
+  {
+    const { r, json } = get('o-get-missing');
+    check('GET :id missing → 404 (fallback) 策略库条目查询失败 PGRST116',
+      r.status === 404 && json && json.error === '策略库条目查询失败: JSON object requested, multiple (or no) rows returned',
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-get-db-error');
+    check('GET :id DB error → 404 with 策略库条目查询失败: get-boom (fallback 404 quirk)',
+      r.status === 404 && json && json.error === '策略库条目查询失败: get-boom',
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-get-usage-as-id');
+    check('GET /usage resolves to :id (row id=usage returned)', r.status === 200 && json && json.data && json.data.id === 'usage',
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-update-ok');
+    const upd = r.db_calls.find((c) => c.table === 'strategy_library' && c.op === 'update');
+    check('update success: version+1, updated_at clock ISO, name trim, filters id+version, 200 id/name/version',
+      r.status === 200 && json && json.data && json.data.id === 'pack-1' && json.data.name === 'New' && json.data.version === 2
+        && Object.keys(json.data).join(',') === 'id,name,version'
+        && upd && upd.body.name === 'New' && upd.body.description === 'nd' && upd.body.version === 2
+        && upd.body.updated_at === '2026-12-25T00:00:00.000Z'
+        && upd.filters.map((f) => f[0] + ':' + f[1] + ':' + String(f[2])).join('|') === 'eq:id:pack-1|eq:version:1'
+        && r.db_calls.length === 2 && r.db_calls[0].op === 'select',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-update-mismatch');
+    check('update version mismatch → 500 PGRST116 (quirk, not 409)',
+      r.status === 500 && json && json.error === '策略库条目更新失败: JSON object requested, multiple (or no) rows returned'
+        && r.db_calls.length === 2,
+      { status: r.status, json, calls: r.db_calls.length });
+  }
+  {
+    const { r, json } = get('o-update-missing-row');
+    check('update missing row → 500 策略库条目查询失败 (not 404)',
+      r.status === 500 && json && json.error === '策略库条目查询失败: JSON object requested, multiple (or no) rows returned'
+        && r.db_calls.length === 1 && r.db_calls[0].op === 'select',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-update-order-select-first');
+    check('update validates pack AFTER getById (row exists → 400, 1 select no update)',
+      r.status === 400 && json && json.error === 'buyLegs 必须是非空数组; sellLegs 必须是非空数组'
+        && r.db_calls.length === 1 && r.db_calls[0].op === 'select',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-update-dup');
+    check('update 23505 → 409 条目名已存在 raw name',
+      r.status === 409 && json && json.error === '条目名已存在:   dup  ', { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-create-ok');
+    const ins = r.db_calls.find((c) => c.op === 'insert');
+    check('create 201: trimmed name, String(desc||\'\') coercion, insert payload, response id/name/version keys',
+      r.status === 201 && json && json.data && json.data.id === 'new-id'
+        && Object.keys(json.data).join(',') === 'id,name,version'
+        && ins && ins.body.name === 'new' && ins.body.description === '5'
+        && ins.columns === 'id, name, version' && ins.single === 'single'
+        && Object.keys(ins.body).join(',') === 'name,description,definition',
+      { status: r.status, json, ins });
+  }
+  {
+    const { r, json } = get('o-create-bad-pack');
+    check('create validates pack BEFORE insert → 400 joined errors, 0 DB calls',
+      r.status === 400 && json && json.error === 'definition 携带未知顶层键 stallClose（可用：buyLegs/sellLegs/burstCooldown/modules）; buyLegs 必须是非空数组; sellLegs 必须是非空数组; stallClose: 已退役（T233 腿化——断流卖出改为 stall 签名卖腿〔condition 含 idleSecSinceLastSubstantialTick〕，请将包升级为 stall 卖腿形态）'
+        && r.db_calls.length === 0,
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-create-def-null');
+    check('create definition:null → 400 object error (not definition-required), 0 calls',
+      r.status === 400 && json && json.error === 'definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）'
+        && r.db_calls.length === 0, { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-create-def-missing');
+    check('create definition missing → 400 definition 必填..., 0 calls',
+      r.status === 400 && json && json.error === 'definition 必填（策略包：buyLegs/sellLegs/burstCooldown/modules——断流卖出=T233 腿化卖腿）'
+        && r.db_calls.length === 0, { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-create-desc-null');
+    const ins = r.db_calls.find((c) => c.op === 'insert');
+    check('create description:null → insert description "" (same as missing)',
+      r.status === 201 && ins && ins.body.description === '' && json && json.data.name === 'n',
+      { status: r.status, json, ins });
+  }
+  {
+    const { r, json } = get('o-create-dup');
+    check('create 23505 → 409 条目名已存在 raw name',
+      r.status === 409 && json && json.error === '条目名已存在:   dup  ', { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-create-db-error');
+    check('create DB error → 500 策略库条目创建失败: insert-boom',
+      r.status === 500 && json && json.error === '策略库条目创建失败: insert-boom', { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-delete-basic');
+    check('delete: experiments select BEFORE strategy_library delete; 200 usageCount 2',
+      r.status === 200 && json && json.data && json.data.usageCount === 2
+        && r.db_calls.length === 2 && r.db_calls[0].table === 'experiments'
+        && r.db_calls[0].op === 'select' && r.db_calls[0].columns === 'id, config'
+        && r.db_calls[1].table === 'strategy_library' && r.db_calls[1].op === 'delete'
+        && r.db_calls[1].filters.length === 1 && r.db_calls[1].filters[0][0] === 'eq' && r.db_calls[1].filters[0][1] === 'id',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-delete-missing');
+    check('delete nonexistent → 200 usageCount 0 (no 404)',
+      r.status === 200 && json && json.data && json.data.usageCount === 0, { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-delete-usage-error');
+    check('delete usage query error → 500 被引用统计查询失败, no delete call',
+      r.status === 500 && json && json.error === '被引用统计查询失败: usage-boom'
+        && r.db_calls.length === 1 && r.db_calls[0].op === 'select',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-delete-error');
+    check('delete DB error → 500 策略库条目删除失败: del-boom',
+      r.status === 500 && json && json.error === '策略库条目删除失败: del-boom'
+        && r.db_calls.length === 2 && r.db_calls[1].op === 'delete',
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-usage-basic');
+    check('usage: strict config.strategyId === id, missing row id → null',
+      r.status === 200 && json && json.data && json.data.usageCount === 2
+        && JSON.stringify(json.data.experimentIds) === '["e1",null]'
+        && Object.keys(json.data).join(',') === 'experimentIds,usageCount',
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-usage-error');
+    check('usage query error → 500 被引用明细查询失败: usage-err',
+      r.status === 500 && json && json.error === '被引用明细查询失败: usage-err', { status: r.status, json });
+  }
+  {
+    const { r } = get('o-head-list');
+    check('HEAD list: 200 empty body with Content-Length > 0 and 2 DB calls',
+      r.status === 200 && r.body_text === '' && Number(r.headers['content-length']) > 0 && r.db_calls.length === 2,
+      { status: r.status, len: r.headers['content-length'], body: r.body_text, calls: r.db_calls.length });
+  }
+  {
+    const { r, json } = get('o-post-id-404');
+    check('POST /api/strategy-library/:id → 404 Not found', r.status === 404 && json && json.error === 'Not found' && r.db_calls.length === 0,
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-patch-404');
+    check('PATCH /api/strategy-library → 404 Not found', r.status === 404 && json && json.error === 'Not found',
+      { status: r.status, json });
+  }
+  // Pure validation oracle (direct JS functions, no fixture files).
+  {
+    const r = svc.validatePack(null);
+    check('validatePack null → object error', r.valid === false && r.errors.length === 1
+      && r.errors[0] === 'definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）', r);
+  }
+  {
+    const r = svc.validatePack({ buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }], stallClose: {}, gatePolicy: {} });
+    check('validatePack retired keys texts',
+      r.valid === false && r.errors.length === 3
+        && r.errors[0] === 'definition 携带未知顶层键 stallClose/gatePolicy（可用：buyLegs/sellLegs/burstCooldown/modules）'
+        && r.errors[1].startsWith('stallClose: 已退役（T233 腿化')
+        && r.errors[2].startsWith('gatePolicy: 已退役（T216'),
+      r);
+  }
+  {
+    const r = svc.validateLegs(123, [{ condition: 'tokenAgeSec >= 0' }]);
+    check('validateLegs invalid side → JSON.stringify text',
+      r.valid === false && r.errors[0] === "side 必须是 'buy' 或 'sell'，实际 123", r);
+  }
+  {
+    const r = svc.validateLegs('sell', [{ condition: 'profitPercent >= 1', cards: 'all', bypassDebounce: true, sellPercentage: 0 }]);
+    check('validateLegs sellPercentage retired',
+      r.valid === false && r.errors[0] === '腿[0] 携带已退役字段 sellPercentage（2026-10-24：卡牌 cards 是唯一卖出 sizing）', r);
+  }
+  {
+    const r = svc.validateLegs('sell', [{ condition: 'profitPercent >= 1', cards: 'all' }]);
+    check('validateLegs sell leg missing debounce config exact text',
+      r.valid === false && r.errors[0] === '腿[0] 卖腿未配置去抖（T263：卖腿去抖是卖出策略的一部分，无引擎级缺省）——二选一：bypassDebounce:true（立即卖）或 sellDebounce:{debounceMs,minTicks,maxWaitMs}（确认窗）（T109/T263 卖腿去抖）',
+      r);
+  }
+  {
+    const r = svc.validateLegs('buy', [{ condition: 'tokenAgeSec >= 0', pointType: 'normal' }]);
+    check('validateLegs pointType normal rejected',
+      r.valid === false && r.errors[0].startsWith('腿[0] pointType 绑定非法 "normal"（T242'), r);
+  }
+  {
+    const r = svc.validateLegs('buy', [{ condition: 'tokenAgeSec >= 0', signalGate: { maxTriggers: 1 }, narrativeTriggerCondition: 'tokenAgeSec >= 0' }]);
+    check('validateLegs signalGate conflict exact text',
+      r.valid === false && r.errors[0] === '腿[0] signalGate 与 narrativeTriggerCondition 互斥（T117：纯盘面门链 vs 旧链路门字段，并存行为未定义）', r);
+  }
+  {
+    const r = svc.validateLegs('buy', [{ condition: 'zzzNotAFactor >= 0' }]);
+    check('validateLegs unknown factor message',
+      r.valid === false && r.errors[0] === '腿[0] condition 未知因子: zzzNotAFactor', r);
+  }
+  {
+    const r = svc.validateBurstCooldownSection({ check1Sec: 30 });
+    check('validateBurstCooldown c2<=c1 text',
+      r.length === 1 && r[0] === 'burstCooldown.check2Sec(30) 必须大于 check1Sec(30)——批2 观察段为空则快线/兜底永不可达', r);
+  }
+  {
+    const r = svc.validateExperimentPointTypes(null, { modules: { cheatCheck: 'v2' } });
+    check('validateExperimentPointTypes missing modules.pointType exact text',
+      r.valid === false && r.errors.length === 1
+        && r.errors[0] === '引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）', r);
+  }
+  const ok = checks.every((c) => c.ok);
+  console.log(JSON.stringify({ ok, mode: 'w3-oracle', total: checks.length, passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok) }, null, 2));
+  if (!ok) process.exit(1);
+}
+
 function parseSliceArg() {
   const i = process.argv.indexOf('--slice');
   if (i < 0 || i + 1 >= process.argv.length) return 'all';
@@ -2789,6 +3952,13 @@ if (process.argv.includes('--child')) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);
   }
+} else if (process.argv.includes('--w3-oracle')) {
+  try {
+    runW3Oracle();
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  }
 } else if (process.argv.includes('--child-w2')) {
   runChildW2().catch((err) => {
     console.error(err && err.stack ? err.stack : String(err));
@@ -2799,6 +3969,7 @@ if (process.argv.includes('--child')) {
   try {
     if (slice === 'w1' || slice === 'all') record();
     if (slice === 'w2' || slice === 'all') recordW2();
+    if (slice === 'w3' || slice === 'all') recordW3();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);

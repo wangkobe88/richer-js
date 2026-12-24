@@ -130,7 +130,7 @@ pub fn qv_truthy(req: &Request, key: &str) -> Option<Value> {
 /// Match path segments against a pattern with `:param` captures. Literal
 /// segments are matched case-insensitively (Express default); captures are
 /// percent-decoded without `+` → space.
-fn match_pattern(path: &str, pattern: &[&str]) -> Option<Vec<String>> {
+pub(crate) fn match_pattern(path: &str, pattern: &[&str]) -> Option<Vec<String>> {
     let path = crate::pages::strip_optional_trailing_slash(path);
     let stripped = path.strip_prefix('/').unwrap_or(path);
     let segs: Vec<&str> = stripped.split('/').collect();
@@ -152,7 +152,7 @@ fn match_pattern(path: &str, pattern: &[&str]) -> Option<Vec<String>> {
     Some(params)
 }
 
-fn is_get(req: &Request) -> bool {
+pub(crate) fn is_get(req: &Request) -> bool {
     req.method_is("GET") || req.method_is("HEAD")
 }
 

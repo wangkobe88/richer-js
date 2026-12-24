@@ -1,4 +1,4 @@
-//! `richer-web` local server binary (M6 W1+W2). Local-only deployment contract:
+//! `richer-web` local server binary (M6 W1+W2+W3). Local-only deployment contract:
 //! binds loopback by default; remote hosts must not start the web server
 //! (`no-web-server-on-remote`). Startup validates DB env exactly like JS
 //! `dbManager.getClient()` (fail-fast) and checks the system `curl` dependency
@@ -111,6 +111,6 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
 
 fn print_help() {
     println!(
-        "richer-web — richer-js Web server core (M6 W1+W2)\n\n用法: richer-web [--env-file <path>] [--repo-root <path>] [--host <addr>]\n\n默认 env 文件: <repo-root>/config/.env（已存在的环境变量不被覆盖）；默认端口 WEB_PORT，缺省 3000；默认只监听 127.0.0.1（本地部署红线）。"
+        "richer-web — richer-js Web server core (M6 W1+W2+W3)\n\n用法: richer-web [--env-file <path>] [--repo-root <path>] [--host <addr>]\n\n默认 env 文件: <repo-root>/config/.env（已存在的环境变量不被覆盖）；默认端口 WEB_PORT，缺省 3000；默认只监听 127.0.0.1（本地部署红线）。"
     );
 }

@@ -218,7 +218,7 @@ pub fn load_spec(path: &Path) -> SpecFile {
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
-        spec.slice == "w1" || spec.slice == "w2",
+        spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3",
         "fixture slice {}",
         path.display()
     );
