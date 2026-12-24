@@ -11,7 +11,7 @@
 
 | 项目 | 结果 | 摘要 |
 |---|---|---|
-| **总体判定** | **FAIL** | 主体实现与 469 个可重放 fixture ops 逐位一致、crate 测试全绿且零 warning；但仍有 **3 项阻断（B1–B3）**：非数值字符串字段的 JS TypeError 语义未逐位复刻（且有 V8 错误文案截断差异）、`deferWriteRow` 被同步执行阻塞、`evaluateFactorPreBuy` 选项过滤未按 spec 且零测试覆盖。 |
+| **总体判定** | **FAIL（复验 2 后）** | 首验 **B1 字符串/TypeError/V8 文案主体**与 **B3** 已闭合；B2 即时返回闭合但仍存异步收口缺陷（B5）；另发现 ±Infinity 累加 NaN 重置差异（B4）。详见 §7「复验 2」。 |
 | `cargo test -p richer-analysis --offline` | PASS | 53 个测试函数全部通过（含 BP 469 ops、TPA 805 ops 两套 fixture parity）；crate 编译/测试 0 warning。 |
 | `cargo test --workspace --offline` | PASS（4 条既有 manifest warning） | 9a4c35c6 快照全 workspace 0 failed；`richer-collector/config/engine/web` 共 4 条 `unused dependency richer-core` manifest warning，属其它 crate 既有问题，非本提交引入。 |
 | 静态红线（生产 src） | PASS | 新增 `buy_point/*`、`cheat_snapshot.rs` 无 `unwrap(` / `expect(` / `panic!` / `unreachable!` / `SystemTime` / `Date.now` / `.round()` / `unsafe`；整 crate 仅两处既有注释提到 `Date.now`。无停用依赖。 |
@@ -232,3 +232,87 @@ if matches!(prop(opts, "writeRow"), JsVal::Bool(true)) && self.persist {
 
 - 主体质量良好：138 snapshot ops、87 mapper ops、117 gateLayer ops、63 service ops、35 judges、36 participant-profile、24 primitives 等 469 个非 legacy fixture ops 在 Rust 侧与 JS oracle 逐位一致；严格契约域 600 例随机 snapshot 差分 0 失败；crate 单测零 warning；静态红线干净；fixtures 字节/meta/source hash 全部可重算；workspace 无回归。
 - 但按 spec 逐位 parity 与现行契约，**B1（非数值字符串字段 TypeError/错误文案）、B2（deferWriteRow 同步阻塞）、B3（evaluateFactorPreBuy 选项过滤/无测试/无默认 judge）** 必须修正并由 QA 复验；B1/B2 另需 Lead 明确是修实现还是修订 spec/登记 divergence（按现有 spec 文本应修实现）。非阻断项 N1–N10 建议同轮清理，尤其 N2/N3 涉及后续 cheat/factor-checks 切片的复用与单点归属，避免重复实现。
+
+## 7. 复验 2（commit `d889285a`）
+
+- 复验对象：`d889285a335a7dc3039928a713a87ed31177a91a`（`fix(richer-analysis): buy-point QA B1-B3`；parent `e8272e8a`；`9a4c35c6` 为其祖先，rc=0）。
+- 隔离快照：`/tmp/qa-m3-bp2`（`git archive d889285a rust src config scripts docs/rust-migration/specs/richer-analysis`）。全部构建、测试、recorder、独立 Node/Rust 探针仅在 `/tmp` 快照与外部探针工程执行；未修改仓库代码 / spec / fixtures，未 commit。
+- 基线与范围：spec 仍为 r2 sha256 `6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97`（`git diff 9a4c35c6 d889285a -- docs/rust-migration/specs/richer-analysis` 为空）；目标 JS 与 roster `git diff 093732b3 d889285a -- src/market-analysis/{BuyPointCheckService,buy-point-snapshot,buy-point-result-mapper,participant-profile,cheat-snapshot,factor-pre-buy-check,factor-responders}.js src/trading-engine/core/gate-layer.js config/rosters/famous-copy-wallets.json` = 0 行。
+
+### 7.1 复验结论
+
+**FAIL（复验 2 后仍为 FAIL：2 项阻断 B4、B5）。**
+
+| 首验阻断 | 复验 2 判定 | 摘要 |
+|---|---|---|
+| B1 非数值字符串 TypeError / V8 文案 | **主体闭合，但发现 B1 域残余 B4** | 单 SELL/BUY 字符串 `bnb_amount`、单字符串 `price_bnb`、`buyAmts[...]` 等 V8 截断文案均已与 JS 逐字一致；1820 例独立 fuzz 中 1819 例一致，1 例 `±Infinity` 累加触发 `map.get(...)||0` 的 NaN 重置差异（B4）。`v8_sort` 对非 undefined 的 NaN/字符串 comparator 排序 684/684 一致；undefined 元素为契约外差异（N11）。 |
+| B2 `deferWriteRow` 同步阻塞 | **即时返回闭合；异步收口残余 B5** | `evaluate_factor_bp(deferWriteRow:true)` 返回时 `rowsWritten=0`、inserts=0、后台 flush/poll/失败日志/不重试/persist=false 基本成立；但注入执行器把任务完成后，`flush/shutdown/Drop` 不收集已完成的 poll 结果，完成结果（含失败日志/统计）被丢弃；默认 `QueuedDeferredWriter` 也无后台执行器（B5）。 |
+| B3 `evaluateFactorPreBuy` | **闭合** | 选项白名单过滤、空数组/false 剔除、`trendFactors` truthy、`pass` truthy（1/'yes'）、`status` spread 覆盖、verdict null/undefined 抛错、judge throw fail-open、缺 judge fail-loud、非 prebuilt 全链路（含 mem 命中、DB tail/head 合并）均逐项对拍一致；唯一测试缺口 `fp_nonprebuilt_db_capped` 配置无效（N13，代码经 QA 独立验证正确）。 |
+
+### 7.2 证据表
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| 回归单测（隔离快照） | PASS（0 failed / 0 warning） | `cd /tmp/qa-m3-bp2/rust && CARGO_BUILD_JOBS=2 cargo test -p richer-analysis -p richer-core -p richer-strategy --offline`：richer-analysis 12 个 test binary 共 74 个测试函数全绿；`m3_buy_point_fixtures_parity` 内部 `run=605 passed=605 failed=0 skipped_jsOnly=12`；TPA `m3_tpa_sell_fixtures_parity` 内部 `run=805 passed=805 failed=0 skipped_jsOnly=6`（并新增断言 total_run=805）；richer-core 135 passed + 1 ignored、richer-strategy 105 passed。 |
+| workspace 编译/API 回归 | PASS（4 条既有 warning） | `cargo check --workspace --offline` RC=0；仅 `richer-collector/config/engine/web` 4 条既有 `unused dependency richer-core` manifest warning。全 workspace 无 `ServiceDeps`/`DeferredWriter` 等新 API 的使用方，无调用方破坏；本轮未重跑全 workspace tests（9a4c35c6 首验已全过）。 |
+| fixtures 统计与 recorder | PASS | 磁盘 24 文件 / 123 fixtures / 617 ops / 12 jsOnly / 7,407,682 bytes；index `files=24`、逐文件 bytes/sha256/fixtureCount/opCount/jsOnly 零差异；`sourceSha256` 14/14 匹配；recorder `--check` RC=0，输出「617 expectIds 全部重放一致 + 字节不变 + 无路径泄漏」。新增 `snapshot_strings.json` 95 ops、`service_evaluate_factor_pre_buy.json` 28 ops 均由主 BP parity（605 ops）全量重放断言。 |
+| 静态红线 / 依赖 | PASS | 修改生产文件（`service.rs`/`snapshot.rs`/`primitives.rs`/`cheat_snapshot.rs`/`v8_sort.rs`/`jsutil.rs`/`jstime.rs`/`lib.rs`）无 `unsafe`/`.unwrap(`/`.expect(`/`panic!`/`SystemTime`/`Instant::now`/`sort_unstable`；相对 parent 未改 `Cargo.toml`/依赖（无新增停用依赖）。 |
+| 独立 JS↔Rust snapshot fuzz（自写 codec/runner + 外部 Rust 探针） | 1819/1820 PASS，1 FAIL（B4） | 1820 例：300 严格数值 + 1200 含字符串/NaN/±Infinity/缺失 + 80 深 weird（60–239 行）+ 120 深 strict + 20 定向 + 100 meta weird。单 SELL `bnb_amount:"0.1"` / 单 BUY `bnb_amount:"0.1"` / 单 `price_bnb:"1e-9"`（未知平台）三例 JS/Rust 均为同名同文案 `TypeError`（`sellBnb.toFixed`/`buyBnb.toFixed`/`rel[0].priceBnb.toFixed`）；失败例见 B4。 |
+| `v8_sort` 与 V8 TimSort | 684/684 非 undefined PASS；undefined 39 例 FAIL（N11） | 1209 例直接对拍 `Array.prototype.sort`：primitive/对象字段，comparator 含 `a-b`、`b-a`、`<`/`>` 字典序，值含 NaN/±Infinity/-0/数字串/非数字串/null，长度 2..1000，含大量 tie/反向/非传递比较。过滤含 undefined 元素后 684/684 全一致；39 个失败全部数组含 undefined（与 V8 的 undefined 后置规则不一致，B1 目标 NaN/字符串 comparator 本身一致）。 |
+| B2 异步 defer 探针 | 即时 PASS；收口 FAIL（B5） | 立即返回/rowsWritten=0/inserts=0/pending=1 PASS；`persist:false` 零 submit/零写/persistSkipped=0 PASS；失败日志/统计/无重试在 flush 路径 PASS。注入执行器已完成场景失败见 B5。 |
+| B3 独立直接对拍（非 harness） | 12/12 PASS + 非 prebuilt 2 场景 PASS | 自建 JS `BuyPointCheckService`（module-cache stub judge）与 Rust `BuyPointCheckService`（FactorPreBuyJudge stub）：12 个 prebuilt 用例 result/seen judgeOpts/stats 全部一致（仅 QA 自写 logger 前缀空格差异）；非 prebuilt 直接对拍 25 行（tail 10+head 10，capped=true, anchor=10, 20 行）与 15 行（head/tail 重叠去重）均与 JS 逐字段一致。 |
+| 首轮 N5/N6/N8 消化 | 已修 | N5 `participant_profile` 改为 `decode_fixture(...)?` 进 catch；N6 注入 roster/arbBot 保序去重且保留大小写（单测断言 `0xAA` 不匹配 `0xaa`）；N8 已加 `LatencyTracer` 并在 prepareGateLayer 记录 `settleStartAt/settleDoneAt/prepareDoneAt`。 |
+
+### 7.3 Blocking（复验 2）
+
+#### B4（阻断，B1 域残余）：`map.get(k) || 0` 的 NaN 重置语义未复刻——±Infinity 累加最小反例
+
+**spec 依据**：`buy-point-analysis.md` §6.2 差分 fuzz 明确将「**NaN/±Infinity**/非数值的 `bnb_amount`」纳入验收；§0.2 裁定 5「JS quirk 默认逐位复刻」。
+
+**最小反例（4 行，合法 `$jsNumber` 数值；其余字段齐全，`tokenMeta={}`、`options={}`）**
+```js
+const T0 = '2026-11-03T10:00:00Z';
+rows = [
+  { block_time: at(10), block_number: 1, log_index: 0, trade_type: 'buy',  bnb_amount: Infinity,  token_amount: 1000, price_bnb: 1e-9, ...wallet '0xaa' },
+  { block_time: at(11), block_number: 2, log_index: 0, trade_type: 'sell', bnb_amount: -Infinity, token_amount: 1000, price_bnb: 1e-9, ...wallet '0xaa' },
+  { block_time: at(12), block_number: 3, log_index: 0, trade_type: 'buy',  bnb_amount: 0.05,      token_amount: 1000, price_bnb: 1e-9, ...wallet '0xaa' },
+  { block_time: at(40), block_number: 4, log_index: 0, trade_type: 'buy',  bnb_amount: 0.1,       token_amount: 1000, price_bnb: 1e-9, ...wallet '0xbb' },
+]
+```
+- **JS** `buildBuyPointSnapshot(rows, {}, {})`：`ok=true`，`cheatDerived.nearPre10Wallets = 1`。
+- **Rust** `build_buy_point_snapshot_checked`：`ok=true`，`cheatDerived.nearPre10Wallets = 0`（其它 1819 例一致）。
+- **根因**：`src/market-analysis/cheat-snapshot.js:1224` 为 `_preBgBnb.set(t.wallet, (_preBgBnb.get(t.wallet) || 0) + (t.bnb || 0))`；累加为 `Infinity + (-Infinity) = NaN` 后，下一次 `NaN || 0` 归 0，再 `+0.05 = 0.05`（`>= 0.02` 计数 1）。`cheat_snapshot.rs:2003-2004` 取 `prev = pre_bg_bnb.get(&k).cloned().unwrap_or_else(jz)` 后 `js_add(&prev, &t.bnb_or_zero())`，NaN 永不自复位 → 计数 0。
+- **范围**：同型 JS `map.get(...) || 0` 累加点在 `cheat-snapshot.js`/`buy-point-snapshot.js` 共 38 处（Rust 对应 `unwrap_or_else(jz)` / `unwrap_or(jz())` 多处）；字符串/普通数值不触发，但 NaN 值可传染后续累加。
+- **修复方向**：Rust 取旧值时用 `js_or_zero(prev)`（对齐 `prev || 0`；同时覆盖 NaN/空串/null/falsy 归 0），并补 `±Infinity` 序列的 snapshot fixture 与 `nearPre10Wallets` 断言。
+
+#### B5（阻断，B2 残余）：异步 `DeferredWriter` 的已完成 poll 结果在 `flush/shutdown/Drop` 丢失；默认队列无后台执行
+
+**spec 依据**：`buy-point-analysis.md` §3.5.3 第 4 步（LAT-11，`deferWriteRow:true` 异步写、失败仅告警不回滚判定）、§4 Q-BP-21、§7.4「`deferWriteRow` 异步且不阻塞结果」；新增 `DeferredWriter` 文档自身承诺 `pending()`=已提交未收集结果数、`flush_deferred_writes()`=刷完所有 pending、`Drop` 刷 pending。
+
+**最小反例（注入后台执行器模型：`submit` 立即完成并把 `Written` 结果放入 `poll` 队列；`drain` 只处理尚未完成任务）**
+```text
+after eval:  status=assessed analyzed=1 rows_written=0 pending=1 submitted=1 inserts=0   # 即时返回正确
+after flush: returned=0 rows_written=0 pending=1 drained=1 polls=0 inserts=0             # flush 未收集已完成结果
+after poll:  returned=1 rows_written=1 pending=0
+caseB (不 poll 直接 Drop): drained=1 polls=0 outcomes_len=1 inserts=0 logs=[]             # 完成结果（含失败日志）丢弃
+```
+- Rust 实测输出（外部探针 `defer2`；`ImmediateWriter` 模拟后台线程已完成、结果待 `poll` 收集）：`flush_deferred_writes()` 仅调 `deferred.drain(...)`，从不调用 `deferred.poll()`；`shutdown()`/`Drop` 同样只 `flush`。完成但未收集的结果（成功依赖统计 `rowsWritten`、失败依赖 error log/`writeFailed`）在 `Drop` 后永久丢失。
+- 现有单测 `service_deferred_writer_poll_drop_shutdown` 只覆盖「先 poll 再 drop / 仅默认队列 drop」，未覆盖「任务已完成但未 poll 即 flush/shutdown/drop」；`JournalWriter` 的 `drain` 也不返回已完成 outcomes，存在测试盲区。
+- **附带设计问题**：默认 `QueuedDeferredWriter` 不是后台执行器——`poll()` 恒空，任务只能等显式 `flush` 或 `Drop` 才写；若 M5 引擎不注入执行器/不周期 poll，live 路径的 `deferWriteRow` 行会在长生命周期进程内无限滞留（与 JS 立即发起 `_writeRow` fire-and-forget 不等价）。文档虽注明「M5 可注入」，但当前 crate 默认行为会静默排队。
+- **修复方向**：`flush_deferred_writes`/`shutdown`/`Drop` 先 `poll()` 收集已完成结果再 `drain()`（或明确 trait 契约要求 `drain` 返回全部已提交未收集结果，并补两种 writer 的单测）；默认路径提供真正的后台线程/异步执行器，或明确 fail-fast 要求注入 writer 并在 spec/变更说明登记；补成功/失败两种「completed-unpolled → flush/drop」断言。
+
+### 7.4 非阻断遗留 / 新发现
+
+| # | 项 | 证据/现状 | 建议 |
+|---|---|---|---|
+| N11 | `v8_sort` 的 undefined 语义与原始 row 元素的越界差异 | JS `Array.prototype.sort` 在调用 comparator 前把 `undefined` 移到末尾；`v8_sort_by` 仅按 caller `cmp` 处理。1209 例中 39 例（全部含 undefined）不一致，例：`["2","10",undefined,"1","NaN","NaN",-0]` sub_asc JS `[0,"1","2","10","NaN","NaN",undefined]` vs Rust `["2","10",undefined,"1","NaN","NaN",0]`。另 rows 数组元素为 `undefined`/`null` 时 JS `buildBuyPointSnapshot` 抛 `TypeError: Cannot read properties of undefined (reading 'block_time')`/`null (reading 'block_number')`，Rust 返回 Ok 快照。生产 DB 行不会含 undefined/null 元素，且非 undefined 的 NaN/字符串 comparator 684/684 一致。 | 在 `v8_sort_by` 包装层把 undefined 元素分离到末尾（对齐 V8 SortCompare 前置规则）或至少文档化「不含 undefined」；若需全面 parity，row 元素 null/undefined 应抛同文案 TypeError。 |
+| N12 | `cheat_snapshot_units` 的 32 个 skip 仍无断言 | 复验输出 `cheat_snapshot snapshot.build parity: ran=201 failed=0 buyDerivedThrowSkipped=32`；这些用例在 `buy_point_fixtures_parity` 605 ops 中已全量覆盖（95 个 `snapshot_strings` ops 属主 parity），故非静默漏测，但单看 cheat 单测会误以为未测。 | 在 cheat 单测对 skipped 数量断言/留注释说明主 parity 覆盖，或改由调用完整 BP snapshot 断言。 |
+| N13 | `fp_nonprebuilt_db_capped` fixture 配置无效（测试缺口） | 该 case 传 `config.pullLimit=3, headLimit=10`；JS/Rust 构造器对 pullLimit 的 min 为 10（`num(v,dflt,min)`），3 被丢弃回落 3000。fixture 实际 db 查询 `limit.n=3000`、5 行全尾段，`capped=false`——**capped tail+head 分支未被 fixture 执行**。QA 独立直接对拍（pullLimit=10/headLimit=10，25 行与 15 行）与 JS 均一致（anchorTickCount=10、capped=true、行数 20/15、去重/顺序一致）。 | 将 fixture 改为 `pullLimit:10, headLimit:10` 且 DB 行 ≥10（并包含 head/tail 重叠块），使该分支真正被断言。 |
+| N14 | 首轮其余非阻断项状态 | N1（spec detectSwings 措辞）、N2（cheat 导出常量/官方 fixture 接线/布局）、N3（gate_layer 归属/TPA 注入）、N4（famous roster `include_str!` 构建期快照）、N7 部分越界、N9 `WaitIdle` bool 建模仍遗留；N5/N6/N8 已修，N10 中 TPA 已补 `total_run=805`、BP 主 parity 已补 605 断言。 | 按首轮建议收口；N5/N6/N8 可从待办移除。 |
+
+### 7.5 复验 2 最终判定
+
+**FAIL（2 项 blocking：B4、B5）。**
+
+- 首验 B1 的字符串 TypeError/V8 文案、B3 的选项过滤/非 prebuilt/judge fail-loud 均已修复并取得独立对拍证据；回归测试、recorder、fixtures 字节、静态红线、workspace API 编译全部通过。
+- 但 B1 域 fuzz 仍能稳定复现 `±Infinity` 累加时 JS `||0` NaN 复位 vs Rust 保留 NaN 的输出差异（`nearPre10Wallets` 1 vs 0，B4）；B2 新异步 API 在后台任务已完成但未 poll 时，`flush/shutdown/Drop` 丢弃结果与日志统计（B5），且默认 `QueuedDeferredWriter` 无后台落库。上述两项均给出最小复现与修复方向，需修复并复验后再判 PASS。
