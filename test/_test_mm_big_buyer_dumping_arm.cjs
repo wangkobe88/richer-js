@@ -66,13 +66,13 @@ const SF_ADDR = '0x3c0e463c95e721df0bcc8267867dadab09287777';
 
 console.log('A. 纯函数真值表 armMmBigBuyerDumping');
 check('A1 版本=FP75（本臂落地时 FP74；FP75=T313 续十三 前期买家已跑光臂在其后追加）+ 常量（1.5 / 10）+ 注册三件（显式激活臂集次末位、门码、类别=出货）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MIN_BNB, 1.5);
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MAX_LAST_SELL_SEC, 10);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'dumping');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(83))[0], ARM, '显式激活臂集倒数第九位（其后 FP75 prior_buyers_gone / FP76 mm_pure_pair_share / FP77 mm_fast_block_pull、mm_pulse_leg / FP78 steady_big_order / FP79 steady_low_density / FP80 mm_burst_then_dry / FP81 mm_holder_stall）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(84))[0], ARM, '显式激活臂集倒数第九位（其后 FP75 prior_buyers_gone / FP76 mm_pure_pair_share / FP77 mm_fast_block_pull、mm_pulse_leg / FP78 steady_big_order / FP79 steady_low_density / FP80 mm_burst_then_dry / FP81 mm_holder_stall）');
 });
 check('A2 金额线：1.5 → 命中；1.4999 → 不命中；案源 1.9943 / 4.0 / 1.5014 → 命中', () => {
   const hit = (mb, ls) => FP.armMmBigBuyerDumping({ dumpingBuyerMaxBuyBnb: mb, dumpingBuyerLastSellSec: ls }).hit;

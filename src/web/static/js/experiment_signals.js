@@ -287,6 +287,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   epr_rebound_chase_5s_high: 'entry', // P-20261224-0009Z-wp-combo-k early_pullback 显式激活臂·买前5s垂直脉冲追高（chg5Pct>=20；点位形态；显式激活，仅 early_pullback_hold_refined）
   mm_late_shape_broken: 'entry', // P-20261224-0009Z-wp-combo-k late_pit 显式激活臂·严格做市形态连续破位（mmShapeBrokenStrictSec>=5；点位形态；显式激活，仅 market_maker_late_pit）
   mm_late_no_pit_drop: 'entry', // P-20261224-0009Z-wp-combo-k late_pit 显式激活臂·全程无回调坑（maxBlockDropPct<=5；点位形态；显式激活，仅 market_maker_late_pit）
+  mm_late_famous_follow_crowd: 'participation', // P-20261224-1510 late_pit 显式激活臂·famous 跟单拥挤污点（famousFollowSlotMaxWallets>=13；参与结构；显式激活，仅 market_maker_late_pit）
   organic_max_block_buy_wallets_low: 'participation', // P-20261224-0009Z mm_early_organic_momentum 显式激活臂·单块买方广度不足（maxBlockBuyWallets<=4；参与结构；显式激活，仅 mm_early_organic_momentum）
   organic_dev_selfbuy_high: 'participation', // P-20261223-1340 mm_early_organic_momentum 显式激活臂·dev开盘自买仓过重（devSelfBuySupplyPct>=7.5；参与结构；显式激活，仅 mm_early_organic_momentum）
   hmct_holders_ex_dust_low: 'participation', // P-20261223-1340 high_momentum_cool_turnover 显式激活臂·剔尘真实持币人过少（holdersExDust<=21；参与结构；显式激活，仅 high_momentum_cool_turnover）

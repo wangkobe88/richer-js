@@ -48,12 +48,12 @@ const triple = (r, id) => { const row = r.gates.find((g) => g.id === id); return
 
 console.log('A. 纯函数真值表 armMmGiantBuyBlock');
 check('A1 版本=FP75（本臂落地时 FP73；FP74=T313 续十 大单钱包出货臂、FP75=T313 续十三 前期买家已跑光臂在其后追加）/ 常量 3 + 注册三件（显式激活臂集第三位、门码、类别=组织性）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3.2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'organized');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(85))[0], ARM, '显式激活臂集倒数第十一位（其后 FP83 mm_double_giant_block / FP74 mm_big_buyer_dumping / FP75 prior_buyers_gone / FP76 mm_pure_pair_share / FP77 两条点位形态臂 / FP78 steady_big_order / FP79 steady_low_density / FP80 mm_burst_then_dry / FP81 mm_holder_stall）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(86))[0], ARM, '显式激活臂集倒数第十一位（其后 FP83 mm_double_giant_block / FP74 mm_big_buyer_dumping / FP75 prior_buyers_gone / FP76 mm_pure_pair_share / FP77 两条点位形态臂 / FP78 steady_big_order / FP79 steady_low_density / FP80 mm_burst_then_dry / FP81 mm_holder_stall）');
 });
 check('A2 恰线边界（G3 线 3.2）：3.2 → 命中；3.19 → 不命中；旧线 3 → 不命中；案源 5.9702 → 命中；线附近最大 2.59 → 不命中', () => {
   assert.strictEqual(FP.armMmGiantBuyBlock({ maxBlockBuyBnb: 3.2 }).hit, true);

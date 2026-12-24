@@ -97,16 +97,16 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
-check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(13))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(12))[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 120);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(13))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -266,6 +266,9 @@ check('C1 ★激活面 = 做市系六类型（每类型本臂末位）；其余�
       assert.strictEqual(list[list.length - 4], ARM, `${id} 本臂倒数第四（P-20261224 追加）`);
     } else if (id === 'market_maker_rhythm_pit' || id === 'market_maker_low_pit') {
       assert.strictEqual(list[list.length - 1], ARM, `${id} 本臂末位（rhythm/low 已移除 post_peak）`);
+    } else if (id === 'market_maker_late_pit') {
+      assert.strictEqual(list[list.length - 3], ARM, `${id} 本臂 T448 后一 位（P-20261224-1510 末位追加 mm_late_famous_follow_crowd）`);
+      assert.strictEqual(list[list.length - 1], 'mm_late_famous_follow_crowd', `${id} 末位=famous-follow-crowd`);
     } else {
       assert.strictEqual(list[list.length - 2], ARM, `${id} 本臂 T448 前一 位`);
     }
@@ -351,7 +354,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP183';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP184';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));
@@ -362,7 +365,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fp.includes('mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, armMmSmallBundleShareHigh,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT333';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT334';/.test(rsrc));
   assert.strictEqual((rsrc.match(/'mm_small_bundle_share_high'/g) || []).length, 8, '注册表做市系七类型各 1 处（含停用 low_pit；PT322 卖点早买空 FP 臂）');
 });
 
