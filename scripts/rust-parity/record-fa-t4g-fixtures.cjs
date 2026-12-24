@@ -3059,6 +3059,9 @@ function selfCheck(fixture, filePath) {
     validateEncoded(fixture.projection, `projection[${fixture.fixtureId}]`);
     if (fixture.jsOracle) validateEncoded(fixture.jsOracle, `jsOracle[${fixture.fixtureId}]`);
     const text = fs.readFileSync(filePath, 'utf8');
+    if (text !== JSON.stringify(fixture, null, 2) + '\n') {
+        throw new Error(`${fixture.fixtureId}: 落盘字节与规范序列化不一致（字节稳定性）`);
+    }
     const parsed = JSON.parse(text);
     const parsedCopy = Object.assign({}, parsed);
     const parsedSha = parsedCopy.fixtureSha256;
@@ -3089,12 +3092,47 @@ function selfCheck(fixture, filePath) {
         clock: decode(fixture.clock),
         shared: decode(fixture.shared),
     };
+    // spec §9.1 item 6：禁止 patchTokenState 同时种结构相同的 firstBuyKey 与 pendingHeap key
+    for (const op of def.ops) {
+        if (op.op !== 'patchTokenState' || !op.fields) continue;
+        const fb = op.fields._eprWalletFirstBuyKey;
+        const hp = op.fields._eprPendingHeap;
+        if (!fb || !hp) continue;
+        const mapKeys = fb instanceof Map ? [...fb.values()] : [];
+        const heapKeys = hp.map((e) => e && e.key ? e.key : null);
+        const sameKey = (a, b) => a && b && ['bn', 'li', 'ts', 'seq'].every((k) => {
+            const av = a[k] === undefined ? null : a[k];
+            const bv = b[k] === undefined ? null : b[k];
+            return Object.is(av, bv);
+        });
+        for (const mk of mapKeys) {
+            for (const hk of heapKeys) {
+                if (sameKey(mk, hk)) throw new Error(`${fixture.fixtureId}: 违反禁用 patch 组合（firstBuyKey 与 pendingHeap 结构相同 key）`);
+            }
+        }
+    }
     const out = H.executeFixture(def, { slice: 'M1-T4g', expectIds: fixture.expectIds });
     if (JSON.stringify(out.expect) !== JSON.stringify(fixture.expect)) throw new Error(`${fixture.fixtureId}: 重放 expect 不确定`);
     const evEnc = JSON.stringify(roundtripJson(encode(out.events)));
     if (evEnc !== JSON.stringify(fixture.events)) throw new Error(`${fixture.fixtureId}: 重放 events 不确定`);
     if (out.jsOracle && JSON.stringify(encode(out.jsOracle)) !== JSON.stringify(fixture.jsOracle)) {
         throw new Error(`${fixture.fixtureId}: 重放 jsOracle 不确定`);
+    }
+    // 确定性二次重放（从编码态重新解码，独立临时目录）
+    const def2 = {
+        ...fixture,
+        ops: decode(fixture.ops),
+        config: decode(fixture.config),
+        clock: decode(fixture.clock),
+        shared: decode(fixture.shared),
+    };
+    const out2 = H.executeFixture(def2, { slice: 'M1-T4g', expectIds: fixture.expectIds });
+    if (JSON.stringify(out2.expect) !== JSON.stringify(fixture.expect)) throw new Error(`${fixture.fixtureId}: 二次重放 expect 不确定`);
+    if (JSON.stringify(roundtripJson(encode(out2.events))) !== JSON.stringify(fixture.events)) {
+        throw new Error(`${fixture.fixtureId}: 二次重放 events 不确定`);
+    }
+    if ((out2.jsOracle ? JSON.stringify(encode(out2.jsOracle)) : undefined) !== (fixture.jsOracle ? JSON.stringify(fixture.jsOracle) : undefined)) {
+        throw new Error(`${fixture.fixtureId}: 二次重放 jsOracle 不确定`);
     }
     return { id: fixture.fixtureId, scope: fixture.scope, requires: fixture.requires, ops: fixture.ops.length, expectIds: actual.size, events: fixture.events.length };
 }
