@@ -532,7 +532,7 @@ check('D1 清单（T440 按当前在役做市系 6 类重列，含后段做市�
 });
 check('D2 包内做市卖腿/回补/破位即卖条件字面量 ≡ 清单辅助函数（含新类型）；hardStopLoss 排除含新类型', () => {
     const g = (id) => PACK.sellLegs.find((l) => l.id === id);
-    assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`);
+    assert.strictEqual(g('mmShapeBreak').condition, `(${MM.marketMakerBuyTypeCondition()}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40)) AND fallLegSecAfterEntry >= 10`);
     assert.strictEqual(g('mmStopLoss'), undefined, 'T373：做市币止损腿 mmStopLoss 已从主包删除（下跌止损臂接管）');
     assert.strictEqual(g('hardStopLoss').condition, `profitPercent <= -30 AND ((${MM.notMarketMakerBuyTypeCondition()}) OR boughtByPointType IS NULL)`);
     assert.ok(g('mmBreakdownExit').condition.startsWith(`(${MM.marketMakerBuyTypeCondition()}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND `), 'mmBreakdownExit 含新类型 + T396 低位门槛');
@@ -542,7 +542,7 @@ check('D2 包内做市卖腿/回补/破位即卖条件字面量 ≡ 清单辅助
 check('D3 新类型卖侧真值表：形态破位 / 硬止损排除与其它做市类型逐位相同', () => {
     const ev = new ConditionEvaluator();
     const g = (id) => PACK.sellLegs.find((l) => l.id === id).condition;
-    const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
+    const mk = (bpt, pp, gap, anchor, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, anchorTickIsBuy: anchor, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd, fallLegSecAfterEntry: 10 });
     for (const bpt of ['market_maker_rhythm_pit', 'market_maker_regular_pit', 'mm_early_confirm', LATE_ID, 'mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, -25, 70, 0)), true, `${bpt} 形态破位`);
         assert.strictEqual(ev.evaluate(g('mmShapeBreak'), mk(bpt, 5, 70, 0)), false, `${bpt} 盈利不破位卖`);

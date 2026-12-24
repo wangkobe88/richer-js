@@ -281,13 +281,13 @@ check('E3 P22/P23/mmShapeBreak/mmBreakdownExit/hardStopLoss/downtrendStop Mm 条
         assert.ok(c.includes(`(${mmC}) AND profitPercent <= -25`), `downtrendStop${fam}Mm 须含 7 类做市豁免`);
     }
     // 卖侧真值表：新类型与 mm_early_confirm 逐位等价
-    const shape = { boughtByPointType: null, blockGapLe1Pct64: 70, marketCap: 20, profitPercent: -25, drawdownFromHighestSinceLastBuy: -10 };
+    const shape = { boughtByPointType: null, blockGapLe1Pct64: 70, marketCap: 20, profitPercent: -25, drawdownFromHighestSinceLastBuy: -10, fallLegSecAfterEntry: 10 };
     for (const t of [ID, 'mm_early_confirm']) {
         assert.strictEqual(ce.evaluate(byId('mmShapeBreak').condition, { ...shape, boughtByPointType: t }), true, `${t} mmShapeBreak`);
         assert.strictEqual(ce.evaluate(byId('hardStopLoss').condition, { ...shape, profitPercent: -35, boughtByPointType: t }), false, `${t} hardStopLoss 排除`);
     }
     assert.strictEqual(ce.evaluate(byId('hardStopLoss').condition, { boughtByPointType: 'normal', profitPercent: -35 }), true, '非做市硬止损照兜底');
-    const brk = { boughtByPointType: null, currentVsLaunchPct: 50, profitPercent: -15, actTotalBnb: 1.0 };
+    const brk = { boughtByPointType: null, currentVsLaunchPct: 50, profitPercent: -15, actTotalBnb: 1.0, anchorTickIsBuy: 0 };
     assert.strictEqual(ce.evaluate(byId('mmBreakdownExit').condition, { ...brk, boughtByPointType: ID }), true, '新类型 mmBreakdownExit 生效');
     assert.strictEqual(ce.evaluate(byId('mmBreakdownExit').condition, { ...brk, boughtByPointType: ID }), ce.evaluate(byId('mmBreakdownExit').condition, { ...brk, boughtByPointType: 'mm_early_confirm' }), 'mmBreakdownExit 与 target 等价');
     const dA = { boughtByPointType: null, marketCap: 16, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 15, profitPercent: -25 };
