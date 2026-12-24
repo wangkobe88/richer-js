@@ -1,0 +1,1787 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4a-accum-001",
+  "slice": "M1-T4a",
+  "file": "fa-t4a-accum-001.json",
+  "module": "richer-fa::t4a",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4a-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945"
+  },
+  "description": "买卖混排 lifetime*/tradeCount/_totalTrades/buyCountRatioPct/tradesPerSecSinceLaunch/_circTokens；prune 后复流 register 重挂块链（Q16 边界）+ lifetime 留存；双实例隔离；龄 0/负龄 null",
+  "projection": {
+    "sliceKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch"
+    ],
+    "sliceKeyCount": 38,
+    "sliceKeySha256": "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba",
+    "fullFactorsProjected": true
+  },
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "faReflow 使用 substantialTickBnb:0 避免 T4b _recentCum 写点干扰；prune 后自动建 state 的新块链被 register 重挂的旧块链覆盖（JS 事实，Q16）",
+  "ops": [
+    {
+      "op": "registerToken",
+      "token": "0xacc",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc",
+        "trade_type": "buy",
+        "trader_address": "0xa1",
+        "sender_address": "0xa1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xac1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc",
+        "trade_type": "buy",
+        "trader_address": "0xa2",
+        "sender_address": "0xa2",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.02,
+        "token_amount": 2000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 101,
+        "timestamp": 1700000002000,
+        "tx_hash": "0xac2",
+        "log_index": 2
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc",
+        "trade_type": "sell",
+        "trader_address": "0xa1",
+        "sender_address": "0xa1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.005,
+        "token_amount": 500,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 102,
+        "timestamp": 1700000003000,
+        "tx_hash": "0xac3",
+        "log_index": 3
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc",
+        "trade_type": "buy",
+        "trader_address": "0xa3",
+        "sender_address": "0xa3",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.015,
+        "token_amount": 1500,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 103,
+        "timestamp": 1700000004000,
+        "tx_hash": "0xac4",
+        "log_index": 4
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc",
+        "trade_type": "sell",
+        "trader_address": "0xa2",
+        "sender_address": "0xa2",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.002,
+        "token_amount": 200,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 104,
+        "timestamp": 1700000005000,
+        "tx_hash": "0xac5",
+        "log_index": 5
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xacc",
+      "now": 1700000010000,
+      "expectId": "f1"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xacc",
+      "fields": [
+        "tokenAddress",
+        "registered",
+        "createdAtMs",
+        "totalSupply",
+        "name",
+        "symbol",
+        "creatorAddress",
+        "createTxHash",
+        "_devSelfBuyTokens",
+        "_devWallets",
+        "platform",
+        "graduated",
+        "quoteToken",
+        "launchPriceBnb",
+        "_launchFitTicks",
+        "poolInflowBnb",
+        "graduationThresholdBnb",
+        "firstTickAt",
+        "firstBlockNumber",
+        "lastTickAt",
+        "tickCount",
+        "firstPriceBnb",
+        "currentPriceBnb",
+        "highestPriceBnb",
+        "highestPriceAt",
+        "lastPriceAt",
+        "lastImpliedBnbUsd",
+        "lastFundsBnb",
+        "lastOffers",
+        "_recentPrices",
+        "tradeCount",
+        "buyCount",
+        "sellCount",
+        "totalBuyBnb",
+        "totalSellBnb",
+        "totalBuyTokens",
+        "totalSellTokens",
+        "uniqueTraders",
+        "_walletNetTokens",
+        "_washDirs",
+        "holderCount",
+        "_holderDustTokens",
+        "holderCountExDust",
+        "_totalTrades",
+        "_buyerAddresses",
+        "_buyerVolume",
+        "_sellerAddresses",
+        "_sellerVolume",
+        "_tradedBlockPrices",
+        "_tradedBlockCount",
+        "_circTokens",
+        "_relPriceBnb",
+        "_relFirstPriceBnb",
+        "_firstBuyPriceBnb",
+        "_firstTradeAtMs",
+        "_minRelPriceBnb",
+        "_firstBuyAt",
+        "_firstBlockBuyBnb",
+        "_firstBlockBuyTokens",
+        "_firstBlockBuyBnbAmount",
+        "_firstBlockLastRelPriceBnb",
+        "_bcRing",
+        "_bcArm",
+        "_lastChainBlock",
+        "_lastChainLogIdx",
+        "dataCollectionRound"
+      ],
+      "expectId": "state1"
+    },
+    {
+      "op": "getInstanceState",
+      "expectId": "inst1"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xacc2",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xacc2",
+        "trade_type": "buy",
+        "trader_address": "0xb1",
+        "sender_address": null,
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.03,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 110,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xad1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false,
+        "deferWallet": true
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xacc2",
+      "now": 1700000002000,
+      "expectId": "fLag"
+    },
+    {
+      "op": "applyWalletTick",
+      "tick": {
+        "token_address": "0xacc2",
+        "trade_type": "buy",
+        "trader_address": "0xb1",
+        "sender_address": "0xb1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.03,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 110,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xad1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xacc2",
+      "now": 1700000002000,
+      "expectId": "fBoth"
+    },
+    {
+      "op": "getStats",
+      "expectId": "statsDeferred"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xage0",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xage0",
+      "now": 1700000000000,
+      "expectId": "fAge0"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xageneg",
+      "info": {
+        "createdAtMs": 1700000005000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xageneg",
+      "now": 1700000000000,
+      "expectId": "fAgeNeg"
+    },
+    {
+      "op": "newFa",
+      "instance": "faA",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "newFa",
+      "instance": "faB",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faA",
+      "token": "0xiso",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "registerToken",
+      "instance": "faB",
+      "token": "0xiso",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faA",
+      "tick": {
+        "token_address": "0xiso",
+        "trade_type": "buy",
+        "trader_address": "0xi1",
+        "sender_address": "0xi1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.02,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xis1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faB",
+      "tick": {
+        "token_address": "0xiso",
+        "trade_type": "buy",
+        "trader_address": "0xi2",
+        "sender_address": "0xi2",
+        "price_bnb": 0.00002,
+        "price_usd": 0.012,
+        "bnb_amount": 0.03,
+        "token_amount": 2000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xis2",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "buildFactorMap",
+      "instance": "faA",
+      "token": "0xiso",
+      "now": 1700000005000,
+      "expectId": "fA"
+    },
+    {
+      "op": "buildFactorMap",
+      "instance": "faB",
+      "token": "0xiso",
+      "now": 1700000005000,
+      "expectId": "fB"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faA",
+      "expectId": "instA"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faB",
+      "expectId": "instB"
+    },
+    {
+      "op": "newFa",
+      "instance": "faReflow",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": 0
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faReflow",
+      "token": "0xref",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faReflow",
+      "tick": {
+        "token_address": "0xref",
+        "trade_type": "buy",
+        "trader_address": "0xr1",
+        "sender_address": "0xr1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xrf1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faReflow",
+      "tick": {
+        "token_address": "0xref",
+        "trade_type": "buy",
+        "trader_address": "0xr2",
+        "sender_address": "0xr2",
+        "price_bnb": 0.000011,
+        "price_usd": 0.0066,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 101,
+        "timestamp": 1700000002000,
+        "tx_hash": "0xrf2",
+        "log_index": 2
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "getTokenState",
+      "instance": "faReflow",
+      "token": "0xref",
+      "fields": [
+        "_tradedBlockPrices",
+        "_tradedBlockCount",
+        "_circTokens"
+      ],
+      "expectId": "stBeforePrune"
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faReflow",
+      "maxAgeMs": 1000,
+      "heldTokens": [],
+      "nowMs": 1700000010000,
+      "expectId": "prune1"
+    },
+    {
+      "op": "getTokenState",
+      "instance": "faReflow",
+      "token": "0xref",
+      "fields": [
+        "createdAtMs"
+      ],
+      "expectId": "stPruned"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faReflow",
+      "expectId": "instPruned"
+    },
+    {
+      "op": "processTick",
+      "instance": "faReflow",
+      "tick": {
+        "token_address": "0xref",
+        "trade_type": "buy",
+        "trader_address": "0xr3",
+        "sender_address": "0xr3",
+        "price_bnb": 0.000012,
+        "price_usd": 0.0072,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 200,
+        "timestamp": 1700000005000,
+        "tx_hash": "0xrf3",
+        "log_index": 3
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "getTokenState",
+      "instance": "faReflow",
+      "token": "0xref",
+      "fields": [
+        "registered",
+        "createdAtMs",
+        "tickCount",
+        "_tradedBlockPrices",
+        "_tradedBlockCount"
+      ],
+      "expectId": "stReflowAuto"
+    },
+    {
+      "op": "buildFactorMap",
+      "instance": "faReflow",
+      "token": "0xref",
+      "now": 1700000006000,
+      "expectId": "fReflowAuto"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faReflow",
+      "token": "0xref",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "symbol": "REF"
+      },
+      "expectId": "regReflow"
+    },
+    {
+      "op": "getTokenState",
+      "instance": "faReflow",
+      "token": "0xref",
+      "fields": [
+        "registered",
+        "createdAtMs",
+        "tickCount",
+        "_tradedBlockPrices",
+        "_tradedBlockCount"
+      ],
+      "expectId": "stReflowRegistered"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faReflow",
+      "expectId": "instReflowFinal"
+    },
+    {
+      "op": "buildFactorMap",
+      "instance": "faReflow",
+      "token": "0xref",
+      "now": 1700000060000,
+      "expectId": "fReflowRegistered"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faReflow",
+      "token": "0xref2",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faReflow",
+      "tick": {
+        "token_address": "0xref2",
+        "trade_type": "buy",
+        "trader_address": "0xr21",
+        "sender_address": "0xr21",
+        "price_bnb": 0.00001,
+        "price_usd": 0.006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xrf21",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faReflow",
+      "tick": {
+        "token_address": "0xref2",
+        "trade_type": "buy",
+        "trader_address": "0xr22",
+        "sender_address": "0xr22",
+        "price_bnb": 0.000011,
+        "price_usd": 0.0066,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 101,
+        "timestamp": 1700000002000,
+        "tx_hash": "0xrf22",
+        "log_index": 2
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faReflow",
+      "maxAgeMs": 1000,
+      "heldTokens": [],
+      "nowMs": 1700000010000,
+      "expectId": "prune2"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faReflow",
+      "token": "0xref2",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "getTokenState",
+      "instance": "faReflow",
+      "token": "0xref2",
+      "fields": [
+        "registered",
+        "createdAtMs",
+        "_tradedBlockPrices",
+        "_tradedBlockCount"
+      ],
+      "expectId": "stReflow2"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faReflow",
+      "expectId": "instReflow2"
+    }
+  ],
+  "expect": {
+    "f1": {
+      "platform": null,
+      "age": 0.16666666666666666,
+      "tokenAgeSec": 10,
+      "sinceFirstTradeSec": 9,
+      "currentPrice": 0.006,
+      "currentPriceBnb": 0.00001,
+      "firstPrice": 0.006,
+      "firstPriceBnb": 0.00001,
+      "highestPrice": 0.006,
+      "highestPriceTimestamp": 1700000001000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.006,
+      "launchPrice": 0.006,
+      "marketCap": 10000,
+      "fdv": 10000,
+      "txVolumeU24h": 31.2,
+      "tvl": 0,
+      "tradeCount": 5,
+      "buyCount": 3,
+      "sellCount": 2,
+      "uniqueTraderCount": 3,
+      "buyVolumeBnb": 0.045,
+      "buyWallets": 3,
+      "lifetimeBuyVolumeBnb": 0.045,
+      "lifetimeTradeVolumeBnb": 0.052,
+      "freshWalletHoldPct": null,
+      "holders": 3,
+      "holdersExDust": 2,
+      "holdersExSybil": 3,
+      "graduationProgress": 138.88888888888889,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 60,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 5,
+      "tradesPerSecSinceLaunch": 0.5
+    },
+    "state1": {
+      "tokenAddress": "0xacc",
+      "registered": true,
+      "createdAtMs": 1700000000000,
+      "totalSupply": 1000000000,
+      "name": null,
+      "symbol": null,
+      "creatorAddress": null,
+      "createTxHash": null,
+      "_devSelfBuyTokens": 0,
+      "_devWallets": {
+        "$jsSet": []
+      },
+      "platform": null,
+      "graduated": false,
+      "quoteToken": null,
+      "launchPriceBnb": 0,
+      "_launchFitTicks": [],
+      "poolInflowBnb": 0,
+      "graduationThresholdBnb": null,
+      "firstTickAt": 1700000001000,
+      "firstBlockNumber": 100,
+      "lastTickAt": 1700000005000,
+      "tickCount": 5,
+      "firstPriceBnb": 0.00001,
+      "currentPriceBnb": 0.00001,
+      "highestPriceBnb": 0.00001,
+      "highestPriceAt": 1700000001000,
+      "lastPriceAt": 1700000005000,
+      "lastImpliedBnbUsd": 600,
+      "lastFundsBnb": 0,
+      "lastOffers": 0,
+      "_recentPrices": [
+        0.00001,
+        0.00001,
+        0.00001,
+        0.00001,
+        0.00001
+      ],
+      "tradeCount": 5,
+      "buyCount": 3,
+      "sellCount": 2,
+      "totalBuyBnb": 0.045,
+      "totalSellBnb": 0.007,
+      "totalBuyTokens": 4500,
+      "totalSellTokens": 700,
+      "uniqueTraders": {
+        "$jsSet": [
+          "0xa1",
+          "0xa2",
+          "0xa3"
+        ]
+      },
+      "_walletNetTokens": {
+        "$jsMap": [
+          [
+            "0xa1",
+            500
+          ],
+          [
+            "0xa2",
+            1800
+          ],
+          [
+            "0xa3",
+            1500
+          ]
+        ]
+      },
+      "_washDirs": {
+        "$jsMap": [
+          [
+            "0xa2",
+            {
+              "b": true,
+              "s": false
+            }
+          ]
+        ]
+      },
+      "holderCount": 3,
+      "_holderDustTokens": 1499.9999999999998,
+      "holderCountExDust": 2,
+      "_totalTrades": 5,
+      "_buyerAddresses": {
+        "$jsSet": [
+          "0xa1",
+          "0xa2",
+          "0xa3"
+        ]
+      },
+      "_buyerVolume": {
+        "$jsMap": [
+          [
+            "0xa1",
+            0.01
+          ],
+          [
+            "0xa2",
+            0.02
+          ],
+          [
+            "0xa3",
+            0.015
+          ]
+        ]
+      },
+      "_sellerAddresses": {
+        "$jsSet": [
+          "0xa1",
+          "0xa2"
+        ]
+      },
+      "_sellerVolume": {
+        "$jsMap": [
+          [
+            "0xa1",
+            0.005
+          ],
+          [
+            "0xa2",
+            0.002
+          ]
+        ]
+      },
+      "_tradedBlockPrices": [
+        {
+          "blockNumber": 100,
+          "ts": 1700000001000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 101,
+          "ts": 1700000002000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 102,
+          "ts": 1700000003000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 103,
+          "ts": 1700000004000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 104,
+          "ts": 1700000005000,
+          "price": 0.00001
+        }
+      ],
+      "_tradedBlockCount": 5,
+      "_circTokens": 3800,
+      "_relPriceBnb": 0.00001,
+      "_relFirstPriceBnb": 0.00001,
+      "_firstBuyPriceBnb": 0.00001,
+      "_firstTradeAtMs": 1700000001000,
+      "_minRelPriceBnb": 0.00001,
+      "_firstBuyAt": 1700000001000,
+      "_firstBlockBuyBnb": 0.03,
+      "_firstBlockBuyTokens": 1000,
+      "_firstBlockBuyBnbAmount": 0.01,
+      "_firstBlockLastRelPriceBnb": 0.00001,
+      "_bcRing": {
+        "$jsUndefined": true
+      },
+      "_bcArm": {
+        "$jsUndefined": true
+      },
+      "_lastChainBlock": 104,
+      "_lastChainLogIdx": 5,
+      "dataCollectionRound": 1
+    },
+    "inst1": {
+      "stats": {
+        "ticksProcessed": 5,
+        "pricesAccepted": 5,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 1,
+        "prunedTokens": 0,
+        "trackedTokens": 1
+      },
+      "trackedTokens": [
+        "0xacc"
+      ],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xacc",
+            {
+              "buy": 0.045,
+              "sell": 0.007
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xacc",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 101,
+                "ts": 1700000002000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 102,
+                "ts": 1700000003000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 103,
+                "ts": 1700000004000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 104,
+                "ts": 1700000005000,
+                "price": 0.00001
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xacc",
+            5
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "fLag": {
+      "platform": null,
+      "age": 0.03333333333333333,
+      "tokenAgeSec": 2,
+      "sinceFirstTradeSec": 1,
+      "currentPrice": 0.006,
+      "currentPriceBnb": 0.00001,
+      "firstPrice": 0.006,
+      "firstPriceBnb": 0.00001,
+      "highestPrice": 0.006,
+      "highestPriceTimestamp": 1700000001000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.006,
+      "launchPrice": 0.006,
+      "marketCap": 10000,
+      "fdv": 10000,
+      "txVolumeU24h": 18,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.03,
+      "buyWallets": 0,
+      "lifetimeBuyVolumeBnb": 0.03,
+      "lifetimeTradeVolumeBnb": 0.03,
+      "freshWalletHoldPct": null,
+      "holders": 0,
+      "holdersExDust": 0,
+      "holdersExSybil": 0,
+      "graduationProgress": 138.88888888888889,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 0,
+      "tradesPerSecSinceLaunch": 0
+    },
+    "fBoth": {
+      "platform": null,
+      "age": 0.03333333333333333,
+      "tokenAgeSec": 2,
+      "sinceFirstTradeSec": 1,
+      "currentPrice": 0.006,
+      "currentPriceBnb": 0.00001,
+      "firstPrice": 0.006,
+      "firstPriceBnb": 0.00001,
+      "highestPrice": 0.006,
+      "highestPriceTimestamp": 1700000001000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.006,
+      "launchPrice": 0.006,
+      "marketCap": 10000,
+      "fdv": 10000,
+      "txVolumeU24h": 18,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.03,
+      "buyWallets": 1,
+      "lifetimeBuyVolumeBnb": 0.03,
+      "lifetimeTradeVolumeBnb": 0.03,
+      "freshWalletHoldPct": null,
+      "holders": 1,
+      "holdersExDust": 0,
+      "holdersExSybil": 1,
+      "graduationProgress": 138.88888888888889,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 1,
+      "tradesPerSecSinceLaunch": 0.5
+    },
+    "statsDeferred": {
+      "ticksProcessed": 6,
+      "pricesAccepted": 6,
+      "pricesRejectedOutlier": 0,
+      "factorsEmitted": 0,
+      "tokensRegistered": 2,
+      "prunedTokens": 0,
+      "walletDeferredApplied": 1,
+      "trackedTokens": 2
+    },
+    "fAge0": {
+      "platform": null,
+      "age": 0,
+      "tokenAgeSec": 0,
+      "sinceFirstTradeSec": null,
+      "currentPrice": 0,
+      "currentPriceBnb": 0,
+      "firstPrice": 0,
+      "firstPriceBnb": 0,
+      "highestPrice": 0,
+      "highestPriceTimestamp": null,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0,
+      "launchPrice": 0,
+      "marketCap": 0,
+      "fdv": 0,
+      "txVolumeU24h": 0,
+      "tvl": 0,
+      "tradeCount": 0,
+      "buyCount": 0,
+      "sellCount": 0,
+      "uniqueTraderCount": 0,
+      "buyVolumeBnb": 0,
+      "buyWallets": 0,
+      "lifetimeBuyVolumeBnb": 0,
+      "lifetimeTradeVolumeBnb": 0,
+      "freshWalletHoldPct": null,
+      "holders": 0,
+      "holdersExDust": 0,
+      "holdersExSybil": 0,
+      "graduationProgress": null,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": null,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 0,
+      "tradesPerSecSinceLaunch": null
+    },
+    "fAgeNeg": {
+      "platform": null,
+      "age": -0.08333333333333333,
+      "tokenAgeSec": -5,
+      "sinceFirstTradeSec": null,
+      "currentPrice": 0,
+      "currentPriceBnb": 0,
+      "firstPrice": 0,
+      "firstPriceBnb": 0,
+      "highestPrice": 0,
+      "highestPriceTimestamp": null,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0,
+      "launchPrice": 0,
+      "marketCap": 0,
+      "fdv": 0,
+      "txVolumeU24h": 0,
+      "tvl": 0,
+      "tradeCount": 0,
+      "buyCount": 0,
+      "sellCount": 0,
+      "uniqueTraderCount": 0,
+      "buyVolumeBnb": 0,
+      "buyWallets": 0,
+      "lifetimeBuyVolumeBnb": 0,
+      "lifetimeTradeVolumeBnb": 0,
+      "freshWalletHoldPct": null,
+      "holders": 0,
+      "holdersExDust": 0,
+      "holdersExSybil": 0,
+      "graduationProgress": null,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": null,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 0,
+      "tradesPerSecSinceLaunch": null
+    },
+    "fA": {
+      "platform": null,
+      "age": 0.08333333333333333,
+      "tokenAgeSec": 5,
+      "sinceFirstTradeSec": 4,
+      "currentPrice": 0.006,
+      "currentPriceBnb": 0.00001,
+      "firstPrice": 0.006,
+      "firstPriceBnb": 0.00001,
+      "highestPrice": 0.006,
+      "highestPriceTimestamp": 1700000001000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.006,
+      "launchPrice": 0.006,
+      "marketCap": 10000,
+      "fdv": 10000,
+      "txVolumeU24h": 12,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.02,
+      "buyWallets": 1,
+      "lifetimeBuyVolumeBnb": 0.02,
+      "lifetimeTradeVolumeBnb": 0.02,
+      "freshWalletHoldPct": null,
+      "holders": 1,
+      "holdersExDust": 0,
+      "holdersExSybil": 1,
+      "graduationProgress": 138.88888888888889,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 1,
+      "tradesPerSecSinceLaunch": 0.2
+    },
+    "fB": {
+      "platform": null,
+      "age": 0.08333333333333333,
+      "tokenAgeSec": 5,
+      "sinceFirstTradeSec": 4,
+      "currentPrice": 0.012,
+      "currentPriceBnb": 0.00002,
+      "firstPrice": 0.012,
+      "firstPriceBnb": 0.00002,
+      "highestPrice": 0.012,
+      "highestPriceTimestamp": 1700000001000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.012,
+      "launchPrice": 0.012,
+      "marketCap": 20000,
+      "fdv": 20000,
+      "txVolumeU24h": 18,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.03,
+      "buyWallets": 1,
+      "lifetimeBuyVolumeBnb": 0.03,
+      "lifetimeTradeVolumeBnb": 0.03,
+      "freshWalletHoldPct": null,
+      "holders": 1,
+      "holdersExDust": 1,
+      "holdersExSybil": 1,
+      "graduationProgress": 277.77777777777777,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 1,
+      "tradesPerSecSinceLaunch": 0.2
+    },
+    "instA": {
+      "stats": {
+        "ticksProcessed": 1,
+        "pricesAccepted": 1,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 1,
+        "prunedTokens": 0,
+        "trackedTokens": 1
+      },
+      "trackedTokens": [
+        "0xiso"
+      ],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xiso",
+            {
+              "buy": 0.02,
+              "sell": 0
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xiso",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xiso",
+            1
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "instB": {
+      "stats": {
+        "ticksProcessed": 1,
+        "pricesAccepted": 1,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 1,
+        "prunedTokens": 0,
+        "trackedTokens": 1
+      },
+      "trackedTokens": [
+        "0xiso"
+      ],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xiso",
+            {
+              "buy": 0.03,
+              "sell": 0
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xiso",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00002
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xiso",
+            1
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "stBeforePrune": {
+      "_tradedBlockPrices": [
+        {
+          "blockNumber": 100,
+          "ts": 1700000001000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 101,
+          "ts": 1700000002000,
+          "price": 0.000011
+        }
+      ],
+      "_tradedBlockCount": 2,
+      "_circTokens": 2000
+    },
+    "prune1": 1,
+    "stPruned": null,
+    "instPruned": {
+      "stats": {
+        "ticksProcessed": 2,
+        "pricesAccepted": 2,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 1,
+        "prunedTokens": 1,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xref",
+            {
+              "buy": 0.02,
+              "sell": 0
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 101,
+                "ts": 1700000002000,
+                "price": 0.000011
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            2
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "stReflowAuto": {
+      "registered": false,
+      "createdAtMs": 1700000005000,
+      "tickCount": 1,
+      "_tradedBlockPrices": [
+        {
+          "blockNumber": 200,
+          "ts": 1700000005000,
+          "price": 0.000012
+        }
+      ],
+      "_tradedBlockCount": 1
+    },
+    "fReflowAuto": {
+      "platform": null,
+      "age": 0.016666666666666666,
+      "tokenAgeSec": 1,
+      "sinceFirstTradeSec": 1,
+      "currentPrice": 0.0072,
+      "currentPriceBnb": 0.000012,
+      "firstPrice": 0.0072,
+      "firstPriceBnb": 0.000012,
+      "highestPrice": 0.0072,
+      "highestPriceTimestamp": 1700000005000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.0072,
+      "launchPrice": 0.0072,
+      "marketCap": 0,
+      "fdv": 0,
+      "txVolumeU24h": 6,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.01,
+      "buyWallets": 1,
+      "lifetimeBuyVolumeBnb": 0.03,
+      "lifetimeTradeVolumeBnb": 0.03,
+      "freshWalletHoldPct": null,
+      "holders": 1,
+      "holdersExDust": 0,
+      "holdersExSybil": 1,
+      "graduationProgress": null,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 1,
+      "tradesPerSecSinceLaunch": 1
+    },
+    "regReflow": {
+      "$jsUndefined": true
+    },
+    "stReflowRegistered": {
+      "registered": true,
+      "createdAtMs": 1700000000000,
+      "tickCount": 1,
+      "_tradedBlockPrices": [
+        {
+          "blockNumber": 100,
+          "ts": 1700000001000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 101,
+          "ts": 1700000002000,
+          "price": 0.000011
+        }
+      ],
+      "_tradedBlockCount": 1
+    },
+    "instReflowFinal": {
+      "stats": {
+        "ticksProcessed": 3,
+        "pricesAccepted": 3,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 2,
+        "prunedTokens": 1,
+        "trackedTokens": 1
+      },
+      "trackedTokens": [
+        "0xref"
+      ],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xref",
+            {
+              "buy": 0.03,
+              "sell": 0
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 101,
+                "ts": 1700000002000,
+                "price": 0.000011
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            1
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "fReflowRegistered": {
+      "platform": null,
+      "age": 1,
+      "tokenAgeSec": 60,
+      "sinceFirstTradeSec": 55,
+      "currentPrice": 0.0072,
+      "currentPriceBnb": 0.000012,
+      "firstPrice": 0.0072,
+      "firstPriceBnb": 0.000012,
+      "highestPrice": 0.0072,
+      "highestPriceTimestamp": 1700000005000,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0.0072,
+      "launchPrice": 0.0072,
+      "marketCap": 12000,
+      "fdv": 12000,
+      "txVolumeU24h": 6,
+      "tvl": 0,
+      "tradeCount": 1,
+      "buyCount": 1,
+      "sellCount": 0,
+      "uniqueTraderCount": 1,
+      "buyVolumeBnb": 0.01,
+      "buyWallets": 1,
+      "lifetimeBuyVolumeBnb": 0.03,
+      "lifetimeTradeVolumeBnb": 0.03,
+      "freshWalletHoldPct": null,
+      "holders": 1,
+      "holdersExDust": 0,
+      "holdersExSybil": 1,
+      "graduationProgress": 166.66666666666666,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": 100,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 1,
+      "tradesPerSecSinceLaunch": 0.0167
+    },
+    "prune2": 2,
+    "stReflow2": {
+      "registered": true,
+      "createdAtMs": 1700000000000,
+      "_tradedBlockPrices": [
+        {
+          "blockNumber": 100,
+          "ts": 1700000001000,
+          "price": 0.00001
+        },
+        {
+          "blockNumber": 101,
+          "ts": 1700000002000,
+          "price": 0.000011
+        }
+      ],
+      "_tradedBlockCount": 2
+    },
+    "instReflow2": {
+      "stats": {
+        "ticksProcessed": 5,
+        "pricesAccepted": 5,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 4,
+        "prunedTokens": 3,
+        "trackedTokens": 1
+      },
+      "trackedTokens": [
+        "0xref2"
+      ],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": [
+          [
+            "0xref",
+            {
+              "buy": 0.03,
+              "sell": 0
+            }
+          ],
+          [
+            "0xref2",
+            {
+              "buy": 0.02,
+              "sell": 0
+            }
+          ]
+        ]
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 101,
+                "ts": 1700000002000,
+                "price": 0.000011
+              }
+            ]
+          ],
+          [
+            "0xref2",
+            [
+              {
+                "blockNumber": 100,
+                "ts": 1700000001000,
+                "price": 0.00001
+              },
+              {
+                "blockNumber": 101,
+                "ts": 1700000002000,
+                "price": 0.000011
+              }
+            ]
+          ]
+        ]
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": [
+          [
+            "0xref",
+            1
+          ],
+          [
+            "0xref2",
+            2
+          ]
+        ]
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    }
+  },
+  "events": [],
+  "fixtureSha256": "ddb6cef8fd7b1a4e39ea8bdf3c5b18f60aaeb96733919613e19bab31cf6633b3"
+}

@@ -1,0 +1,509 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4a-prune-001",
+  "slice": "M1-T4a",
+  "file": "fa-t4a-prune-001.json",
+  "module": "richer-fa::t4a",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4a-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945"
+  },
+  "description": "pruneStaleTokens：超龄严格 >/恰等不删、heldTokens 大小写敏感保护、容量最久淘汰（稳定排序并列保持 Map 插入序）、保护集占满不越删、nowMs 缺省注入钟；prunedTokens/trackedTokens",
+  "projection": {
+    "sliceKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch"
+    ],
+    "sliceKeyCount": 38,
+    "sliceKeySha256": "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba",
+    "fullFactorsProjected": true
+  },
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "ops": [
+    {
+      "op": "newFa",
+      "instance": "faP1",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 3,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP1",
+      "token": "0xpa",
+      "info": {
+        "createdAtMs": 1699999990000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faP1",
+      "tick": {
+        "token_address": "0xpa",
+        "trade_type": "buy",
+        "trader_address": "0xpa1",
+        "sender_address": "0xpa1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.000006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1699999995000,
+        "tx_hash": "0xpr1",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP1",
+      "token": "0xpb",
+      "info": {
+        "createdAtMs": 1699999980000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP1",
+      "token": "0xpc",
+      "info": {
+        "createdAtMs": 1699999990000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faP1",
+      "tick": {
+        "token_address": "0xpc",
+        "trade_type": "buy",
+        "trader_address": "0xpc1",
+        "sender_address": "0xpc1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.000006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 101,
+        "timestamp": 1699999995000,
+        "tx_hash": "0xpr2",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP1",
+      "token": "0xpd",
+      "info": {
+        "createdAtMs": 1699999999000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP1",
+      "expectId": "trk0"
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP1",
+      "maxAgeMs": 10000,
+      "heldTokens": [],
+      "nowMs": 1700000000000,
+      "expectId": "pr1"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP1",
+      "expectId": "trk1"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP1",
+      "token": "0xpe",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP1",
+      "maxAgeMs": 100000,
+      "heldTokens": [],
+      "nowMs": 1700000000000,
+      "expectId": "pr2"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP1",
+      "expectId": "trk2"
+    },
+    {
+      "op": "getStats",
+      "instance": "faP1",
+      "expectId": "statsP1"
+    },
+    {
+      "op": "newFa",
+      "instance": "faBoundary",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 10,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faBoundary",
+      "token": "0xexact",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "processTick",
+      "instance": "faBoundary",
+      "tick": {
+        "token_address": "0xexact",
+        "trade_type": "buy",
+        "trader_address": "0xex1",
+        "sender_address": "0xex1",
+        "price_bnb": 0.00001,
+        "price_usd": 0.000006,
+        "bnb_amount": 0.01,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 102,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xpr3",
+        "log_index": 1
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faBoundary",
+      "maxAgeMs": 5000,
+      "heldTokens": [],
+      "nowMs": 1700000006000,
+      "expectId": "prExactEqual"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faBoundary",
+      "expectId": "trkExactEqual"
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faBoundary",
+      "maxAgeMs": 5000,
+      "heldTokens": [],
+      "nowMs": 1700000006001,
+      "expectId": "prExactOver"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faBoundary",
+      "expectId": "trkExactOver"
+    },
+    {
+      "op": "newFa",
+      "instance": "faP2",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 2,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP2",
+      "token": "0xh1",
+      "info": {
+        "createdAtMs": 1699999950000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP2",
+      "token": "0xh2",
+      "info": {
+        "createdAtMs": 1699999950000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP2",
+      "maxAgeMs": 1,
+      "heldTokens": [
+        "0xh1",
+        "0xh2"
+      ],
+      "nowMs": 1700000000000,
+      "expectId": "prHeld0"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP2",
+      "token": "0xh3",
+      "info": {
+        "createdAtMs": 1699999960000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP2",
+      "maxAgeMs": 1,
+      "heldTokens": [
+        "0xh1",
+        "0xh2"
+      ],
+      "nowMs": 1700000000000,
+      "expectId": "prHeldFull"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP2",
+      "expectId": "trkHeldFull"
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP2",
+      "maxAgeMs": 1,
+      "heldTokens": [],
+      "nowMs": 1700000000000,
+      "expectId": "prNoHold"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP2",
+      "expectId": "trkNoHold"
+    },
+    {
+      "op": "newFa",
+      "instance": "faP3",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP3",
+      "token": "0xHOLD",
+      "info": {
+        "createdAtMs": 1699999950000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP3",
+      "maxAgeMs": 1000,
+      "heldTokens": [
+        "0xhold"
+      ],
+      "nowMs": 1700000000000,
+      "expectId": "prCaseSensitive"
+    },
+    {
+      "op": "getTrackedTokens",
+      "instance": "faP3",
+      "expectId": "trkCaseSensitive"
+    },
+    {
+      "op": "registerToken",
+      "instance": "faP3",
+      "token": "0xNOWDEF",
+      "info": {
+        "createdAtMs": 1699999950000,
+        "totalSupply": 1000000000
+      }
+    },
+    {
+      "op": "pruneStaleTokens",
+      "instance": "faP3",
+      "maxAgeMs": 1000,
+      "heldTokens": [],
+      "expectId": "prDefaultNow"
+    },
+    {
+      "op": "getStats",
+      "instance": "faP3",
+      "expectId": "statsP3"
+    }
+  ],
+  "expect": {
+    "trk0": [
+      "0xpa",
+      "0xpb",
+      "0xpc",
+      "0xpd"
+    ],
+    "pr1": 1,
+    "trk1": [
+      "0xpa",
+      "0xpc",
+      "0xpd"
+    ],
+    "pr2": 1,
+    "trk2": [
+      "0xpc",
+      "0xpd",
+      "0xpe"
+    ],
+    "statsP1": {
+      "ticksProcessed": 2,
+      "pricesAccepted": 2,
+      "pricesRejectedOutlier": 0,
+      "factorsEmitted": 0,
+      "tokensRegistered": 5,
+      "prunedTokens": 2,
+      "trackedTokens": 3
+    },
+    "prExactEqual": 0,
+    "trkExactEqual": [
+      "0xexact"
+    ],
+    "prExactOver": 1,
+    "trkExactOver": [],
+    "prHeld0": 0,
+    "prHeldFull": 1,
+    "trkHeldFull": [
+      "0xh1",
+      "0xh2"
+    ],
+    "prNoHold": 2,
+    "trkNoHold": [],
+    "prCaseSensitive": 1,
+    "trkCaseSensitive": [],
+    "prDefaultNow": 1,
+    "statsP3": {
+      "ticksProcessed": 0,
+      "pricesAccepted": 0,
+      "pricesRejectedOutlier": 0,
+      "factorsEmitted": 0,
+      "tokensRegistered": 2,
+      "prunedTokens": 2,
+      "trackedTokens": 0
+    }
+  },
+  "events": [],
+  "fixtureSha256": "6bef610794df8e20c54786862ddb8495c7cf404952ae723e8f880c4492deaf5a"
+}

@@ -1,0 +1,2048 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4a-p0-cache-001",
+  "slice": "M1-T4a",
+  "file": "fa-t4a-p0-cache-001.json",
+  "module": "richer-fa::t4a",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4a-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945"
+  },
+  "description": "flap P0 缓存：path=null 直算；ENOENT 静默建目录；目录路径读/写失败只 warn（p0 返回+内存 cache 已 set）；非法行（len<43、line[40] tab、NaN/0/Infinity、0x10/1e-3 接受、重复 hash 后者覆盖）；预置指纹命中返回缓存值且不重写；行格式 `${sha1} ${p0}\\n`",
+  "projection": {
+    "sliceKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch"
+    ],
+    "sliceKeyCount": 38,
+    "sliceKeySha256": "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba",
+    "fullFactorsProjected": true
+  },
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "ticks35=mkTicks(1) 前 35 笔；指纹 sha1=19cb3cadefc9dbe3941e2ce6b02e34739654b5a4（输入预置缓存行使用）",
+  "ops": [
+    {
+      "op": "fitFlapP0",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "directP0"
+    },
+    {
+      "op": "getInstanceState",
+      "expectId": "instDirect"
+    },
+    {
+      "op": "newFa",
+      "instance": "faNoent",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__/newdir/p0.cache"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faNoent",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "noentP0"
+    },
+    {
+      "op": "readCacheFile",
+      "instance": "faNoent",
+      "path": "__TMP__/newdir/p0.cache",
+      "expectId": "noentText"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faNoent",
+      "expectId": "instNoent"
+    },
+    {
+      "op": "getLoggerWarnCount",
+      "instance": "faNoent",
+      "expectId": "warnNoent"
+    },
+    {
+      "op": "newFa",
+      "instance": "faBad",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faBad",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "badP0"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faBad",
+      "expectId": "instBad"
+    },
+    {
+      "op": "getLoggerWarnCount",
+      "instance": "faBad",
+      "expectId": "warnBad"
+    },
+    {
+      "op": "writeCacheFile",
+      "path": "__TMP__/afile",
+      "text": "not a dir"
+    },
+    {
+      "op": "newFa",
+      "instance": "faBad2",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__/afile/p0.cache"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faBad2",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "bad2P0"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faBad2",
+      "expectId": "instBad2"
+    },
+    {
+      "op": "getLoggerWarnCount",
+      "instance": "faBad2",
+      "expectId": "warnBad2"
+    },
+    {
+      "op": "writeCacheFile",
+      "path": "__TMP__/pre.cache",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2.5\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 5\ncccccccccccccccccccccccccccccccccccccccc\t5.5\ndddddddddddddddddddddddddddddddddddddddd NaN\neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee 0.0\nffffffffffffffffffffffffffffffffffffffff 0x10\ngggggggggggggggggggggggggggggggggggggggg Infinity\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 2.5\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 3.5\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii 1e-3\njjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj 1\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 1.0\n"
+    },
+    {
+      "op": "newFa",
+      "instance": "faParse",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__/pre.cache"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faParse",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "parseP0"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faParse",
+      "expectId": "instParse"
+    },
+    {
+      "op": "readCacheFile",
+      "instance": "faParse",
+      "path": "__TMP__/pre.cache",
+      "expectId": "parseText"
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faParse",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "parseHit"
+    },
+    {
+      "op": "readCacheFile",
+      "instance": "faParse",
+      "path": "__TMP__/pre.cache",
+      "expectId": "parseText2"
+    },
+    {
+      "op": "newFa",
+      "instance": "faNullFit",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__/nullfit.cache"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faNullFit",
+      "ticks": [],
+      "expectId": "nullFit0"
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faNullFit",
+      "ticks": [
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.1,
+          "token_amount": 10000000,
+          "price_bnb": 5e-9
+        }
+      ],
+      "expectId": "nullFit1"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faNullFit",
+      "expectId": "instNullFit"
+    },
+    {
+      "op": "getLoggerWarnCount",
+      "instance": "faNullFit",
+      "expectId": "warnNullFit"
+    },
+    {
+      "op": "writeCacheFile",
+      "path": "__TMP__/hit.cache",
+      "text": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 9.99\n"
+    },
+    {
+      "op": "newFa",
+      "instance": "faHit",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": "__TMP__/hit.cache"
+      },
+      "clockNowMs": 1700000000000
+    },
+    {
+      "op": "fitFlapP0",
+      "instance": "faHit",
+      "ticks": [
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 9090909090909.092,
+          "price_bnb": 5.5e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 12791228871630.883,
+          "price_bnb": 5.4725e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 16202823341967.34,
+          "price_bnb": 5.554587499999999e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 19510788917530.46,
+          "price_bnb": 5.637906312499998e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 23174075461662.496,
+          "price_bnb": 5.609716780937498e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8781385169254.452,
+          "price_bnb": 5.69386253265156e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 12112255405868.21,
+          "price_bnb": 5.779270470641333e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 15651155585472.203,
+          "price_bnb": 5.750374118288126e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18846492768494.17,
+          "price_bnb": 5.836629730062447e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 21943968292917.535,
+          "price_bnb": 5.924179176013383e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 8482399803988.224,
+          "price_bnb": 5.894558280133316e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11699861798604.447,
+          "price_bnb": 5.982976654335315e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 14820373847634.064,
+          "price_bnb": 6.0727213041503445e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 18204814329868.758,
+          "price_bnb": 6.042357697629593e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 21196828149421.75,
+          "price_bnb": 6.132993063094036e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 8032144050557.694,
+          "price_bnb": 6.224987959040446e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 11301509216865.098,
+          "price_bnb": 6.193863019245244e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 14315775221926.232,
+          "price_bnb": 6.286770964533922e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 17238481383819.219,
+          "price_bnb": 6.38107252900193e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 20475126358122.414,
+          "price_bnb": 6.349167166356921e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7758668570717.098,
+          "price_bnb": 6.444404673852274e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.07,
+          "token_amount": 10701611821678.758,
+          "price_bnb": 6.541070743960057e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 13828356984222.37,
+          "price_bnb": 6.5083653902402565e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16651551924077.293,
+          "price_bnb": 6.60599087109386e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.13,
+          "token_amount": 19388282580654.26,
+          "price_bnb": 6.7050807341602676e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.05,
+          "token_amount": 7494504283206.131,
+          "price_bnb": 6.671555330489466e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 10337247287180.873,
+          "price_bnb": 6.771628660446807e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.09,
+          "token_amount": 13094331539004.623,
+          "price_bnb": 6.873203090353509e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.11,
+          "token_amount": 16084606022227.902,
+          "price_bnb": 6.8388370749017415e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18728157482217.89,
+          "price_bnb": 6.941419631025267e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.05,
+          "token_amount": 7096687185380.026,
+          "price_bnb": 7.045540925490646e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.07,
+          "token_amount": 9985288502042.248,
+          "price_bnb": 7.0103132208631926e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.09,
+          "token_amount": 12648500565570.758,
+          "price_bnb": 7.11546791917614e-9
+        },
+        {
+          "trade_type": "sell",
+          "bnb_amount": 0.11,
+          "token_amount": 15230816225646.236,
+          "price_bnb": 7.222199937963781e-9
+        },
+        {
+          "trade_type": "buy",
+          "bnb_amount": 0.13,
+          "token_amount": 18090508079799.094,
+          "price_bnb": 7.186088938273962e-9
+        }
+      ],
+      "expectId": "hitP0"
+    },
+    {
+      "op": "readCacheFile",
+      "instance": "faHit",
+      "path": "__TMP__/hit.cache",
+      "expectId": "hitText"
+    }
+  ],
+  "expect": {
+    "directP0": 2.91637548546756e-10,
+    "instDirect": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "noentP0": 2.91637548546756e-10,
+    "noentText": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 2.91637548546756e-10\n",
+    "instNoent": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": {
+        "$jsMap": [
+          [
+            "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4",
+            2.91637548546756e-10
+          ]
+        ]
+      },
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "warnNoent": 0,
+    "badP0": 2.91637548546756e-10,
+    "instBad": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": {
+        "$jsMap": [
+          [
+            "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4",
+            2.91637548546756e-10
+          ]
+        ]
+      },
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "warnBad": 2,
+    "bad2P0": 2.91637548546756e-10,
+    "instBad2": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": {
+        "$jsMap": [
+          [
+            "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4",
+            2.91637548546756e-10
+          ]
+        ]
+      },
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "warnBad2": 3,
+    "parseP0": 2.91637548546756e-10,
+    "instParse": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": {
+        "$jsMap": [
+          [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            2.5
+          ],
+          [
+            "ffffffffffffffffffffffffffffffffffffffff",
+            16
+          ],
+          [
+            "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+            3.5
+          ],
+          [
+            "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+            0.001
+          ],
+          [
+            "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+            1
+          ],
+          [
+            "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4",
+            2.91637548546756e-10
+          ]
+        ]
+      },
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "parseText": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2.5\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 5\ncccccccccccccccccccccccccccccccccccccccc\t5.5\ndddddddddddddddddddddddddddddddddddddddd NaN\neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee 0.0\nffffffffffffffffffffffffffffffffffffffff 0x10\ngggggggggggggggggggggggggggggggggggggggg Infinity\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 2.5\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 3.5\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii 1e-3\njjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj 1\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 1.0\n19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 2.91637548546756e-10\n",
+    "parseHit": 2.91637548546756e-10,
+    "parseText2": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2.5\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 5\ncccccccccccccccccccccccccccccccccccccccc\t5.5\ndddddddddddddddddddddddddddddddddddddddd NaN\neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee 0.0\nffffffffffffffffffffffffffffffffffffffff 0x10\ngggggggggggggggggggggggggggggggggggggggg Infinity\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 2.5\nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 3.5\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii 1e-3\njjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj 1\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 1.0\n19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 2.91637548546756e-10\n",
+    "nullFit0": null,
+    "nullFit1": null,
+    "instNullFit": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": {
+        "$jsMap": []
+      },
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    },
+    "warnNullFit": 0,
+    "hitP0": 9.99,
+    "hitText": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 9.99\n"
+  },
+  "events": [],
+  "fixtureSha256": "4847b2e689dd56be342591cb7c993f2aaf376236497bbab1d9de231232437ad3"
+}
