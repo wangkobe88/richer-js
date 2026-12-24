@@ -276,3 +276,50 @@ factors.gmgnEntrySmartWallets = _ge && _ge.state !== 'unknown' ? _ge.smartWallet
 | B6 | 测试锚漏列 `_test_since_entry_factors.cjs`（K/M/N 直接测 T4d 键，109/0）与 `_test_mm_notorious_holder_arm.cjs`（9/0 plan 列出）；harness 异步 loader/E2E 缺口（同步 executeFixture vs async loaders）、loader 异常 `$jsThrow` 文案口径、T4b harness 复用与 T4e 全路径边界须写清 | spec §9/§11、§10.3/§10.4、L1102/L1105/L1106/L1113 |
 
 修正上述项并完成 T4h/T4e/T4a spec 同步后，可进入 rust-dev 实现与 fixture 录制；建议复审重点复核 B1 的跨路径例外表、B3 的 neededKeys 交叉副作用矩阵、B5 的跨切片签字以及 B6 的 harness 改动清单（无需重审已核对一致的公式主体）。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `cc785897`，spec sha256 `18ce7a00bff97ddb0f3f327ff64f38f8b4f0299125f15a4cc60e4c586492f349`）
+
+- 复验对象：`M1-T4d-spec.md` r2（cc785897，1410 行；75 键 sha 仍 `5d975f90…`）；核对 `git diff 6c70b333..cc785897` 全部 hunk。
+- 复验时仓库 HEAD 已由并行会话推进至 `16ada285`（T4b/T4e/T4f/T4g 后续 spec 修订在此之后）；以下同时核对当前跨切片 spec 与 T4b/T4e/T4g 后续裁定，避免 r2 文档承诺与现状脱节。
+- 方法：独立 Node 零 DB 探针重跑 P21/P22/低额卖单/loader 文案/JSON.parse 文案/neededKeys 交叉表；逐项对照 T4a/T4b/T4e/T4f/T4g/T4h 当前 spec 与 T4b/T4e/T4g 最新 commit；未改 spec/代码，仅更新本报告。
+
+### 7.1 r1 B1–B6 闭合核对
+
+| 项 | 复验结果 | 独立证据 |
+|---|---|---|
+| **B1** smartInflow 跨路径 | **闭合** | 按 r2 P21 脚本实测：direct `["sm1","sm2","sm3"] / 1700000003000 / ready 1`，defer `["sm1","sm3"] / null / ready 0`；低额卖单（.001/0.5e6）direct `soldTok=500000` vs defer `0`；§2.5 例外表、§4.5 L661、§4.6 `smartInflowReady`、§10.2 `defer-order-001`（五类）、§10.5 item7 均已改写为直接≠defer 逐路径录制 |
+| **B2** gmgnEntry unknown | **闭合** | Node 实测：无快照 `checked0/present null/三计数 null`；`{state:'unknown'}` `checked1/present null/三计数 null`；`{}` `checked1/present null/三计数 undefined`；`entered`→`1/1/2/1/0`，`none`→`1/0/0/0/0`；§6.2 #17、§5.4 #69–#73、§7 均已改，并注明 JS L12160 注释陈旧 |
+| **B3** neededKeys/共享门 | **大部分闭合，残留 1 项（R1）** | 实测 `neededKeys:['age']` 445 键（T4d 75 键 0 缺）、空态 full 467、`getFactorKeys()` 490；P22 脚本输出与 r2 L1119/§8 P22 逐项一致（`counts 445 467 490`、`fgrp 0 1 0.3 100 1`、`top1Supply→top1C200`、`top2Supply→top2C200`、`leak 100/1.5/66.67/0.5`、`bundle 100/5·0/0·100/0·100/5`）；另独立探针核对表行 4（famousCopy 共享/独立）、行 6（notorious supply0→null/noRoster→0/supply1e9→3）、行 7（sybil 100/0/0 与 0/1/0.3）、行 8（smartBigPos 100/1 与 null/0）、行 9（cheatCrew .3/1）、行 10（sweep 1/null 与 0/null）、行 12（bigHolder/counterparty 分组独立）全部与 JS 一致；**但表行 13（L886）仍把 `sniperHolderShare` 列为「单键 `_need` 门（不触及其他 T4d 键）」——实测请求 `sniperHolderShare` 会触发 top20 趟，输出 `top2HolderCircPct=200, top2HolderSupplyPct=1, top3/5=0.01`（与表行 1 矛盾），见 R1** |
+| **B4** 数值例/前提 | **闭合** | P3 已补 notorious 名单激活前提并注明无名单为 0；P7 已改 SM/FAM1/FAM2 三不同钱包并注明同钱包只有 2 实体/ready0；P12 已分列正/负 tokenAmount 两套实测值（positive：`base net=129000000/pk=129500000/pc=2.5900000000000016/bt=172000000/bb=3.4400000000000026`，`cur net=200500000/pk=200500000/pc=4.009999999999981/bt=267000000/bb=5.339999999999974`；negative：`base net=215000000...`、`cur net=333500000...`，均与独立探针一致）；§2.1 已改为仅 `blockNumber===null` 回退到达序、有块无 li 加 0；`dumpingBuyerLastSellSec` 已单列 parseFloat |
+| **B5** 跨切片归属 | **部分闭合；新增/后续裁定残留 3 项（R2–R4）** | 已实测当前稿：T4h spec 已同步排除 gmgnEntry 5 键（`T4d 单一实现`，提交 `67745af5`/`cc265079`）；T4e r2（`e289fb0a`）已同步 T4d 提供 `sweep_block_stats`/`max_block_buy_circ_pct`、T4e 不实现/不复制；T4a spec 已加 `holdersExSybil` neededKeys 补注（`7484ab2a`）；T4d Q1/Q7/Q13 已关闭，298 已参数化为 218/298。**但**：① T4e r2 把 `_evenBuyBuckets` 写点判给 T4d（T4e 只读），T4d r2 仍归 T4e 且未列写点契约（R2）；② T4b QA 提交 `800396d2`（晚于 cc785897）题述「Lead 签 `_walletEvents`/`_firstBigBuyer` 写点归 T4b」，T4b Rust `wallet.rs` 已实现两点，而 T4d r2 仍把 `_firstBigBuyer` 列为 T4d 写点、`_walletEvents` 列 T4f（R3，双写/覆盖风险）；③ T4e r2/T4g r2 统一 `TimeMs=f64` 并点名 T4d 时间字段须改 f64，T4d r2 全部时间字段/事件仍 `i64`（R4） |
+| **B6** 测试锚/harness/loader 文案 | **闭合（外加 1 处文案澄清）** | spec §9/§11 已补 `_test_since_entry_factors.cjs`（实测 109/0，K/M/N 直测 T4d 键）、`_test_mm_notorious_holder_arm.cjs`（9/0）、`_test_gmgn_router_share.cjs`（7/0 归 T4b）；§10.3 已改为基于 `fa-t4b-fixture-harness.cjs` 扩 slice、新增 `executeFixtureAsync` await 9 个 async loader、DB loaders 不塞 JS fixture、`fsStub` ENOENT 带 code；loader schema/DB 缺失 client 文案与 JSON.parse 固定 payload 文案已逐条 Node 实测**逐字一致**（见 7.2）；**澄清**：`loadSmartMoneyWallets` 的「无 sources 段」throw 模板对应 `{}`（无 sources 键）；`{"sources":{}}` 按 loader 语义返回空 Set 不抛，fixture 须用 `{}` 触发错误分支 |
+
+### 7.2 r2 新增文案/探针独立实测
+
+- **loader schema/DB 文案（Node v23.4.0，逐字对照 r2 §3.3 模板）**：
+  - copy/famousCopy/notorious/machine/gmgnProfiled/sybil/manual/cheat 的 schema 错、famous behavior schema 与非法分组、cheat 元素 `42`、DB 两个缺 client、ENOENT message 全部与 r2 表一致；`{}` 触发 smartmoney：`[FourMemeFA] loadSmartMoneyWallets: 名单 schema 不符（<P>/smartmoney-accum.json 无 sources 段）`，一致。
+  - JSON.parse 固定 payload：`""` / `"{ \"wallets\": ["` → `Unexpected end of JSON input`；`"{bad}"` → `Expected property name or '}' in JSON at position 1 (line 1 column 2)`；`"{\"wallets\": [}"` / `[1,` → `Unexpected token '}', "{"wallets": [1,}" is not valid JSON`（对应）；`"not json"` → `Unexpected token 'o', "not json" is not valid JSON`——全部与 r2 L107–111 一致。
+- **P22 全表**：除 R1 行 13 外逐行与实测一致（行 1/2/3/4/5/6/7/8/9/10/11/12/14；含 `famousHoldShare` 独立、notorious/famousCopy/sybil 共享、bundle 分支）。
+- **未发现 r2 引入其它公式回归**：75 键空态 55/20、E1、P2–P20 主体未改动或仅文字澄清；`_test_*` 文件未改，原重放结果继续有效。
+
+### 7.3 剩余阻断项（r2 修订/跨切片同步后即可放行）
+
+| 编号 | 内容 | 位置与证据 |
+|---|---|---|
+| **R1（B3 残留）** | §5.5 B 表行 13 把 `sniperHolderShare` 列为「单键 `_need` 门（不触及其他 T4d 键）」，与表行 1 及 JS 矛盾。实测请求 `sniperHolderShare`（场景 A 买 10M / B 卖 5M、circTokens=5M）→ `top2HolderCircPct=200, top2HolderSupplyPct=1, top3HolderShare=0.01, top5HolderShare=0.01, gmgnUserPct=0, devHoldSupplyPct=0`（sniper 自身为 0）。须把 sniper 移入行 1/注明触发 top20 趟+自身 `_need` 门；另建议行 13 注明 `maxCopyWalletHolderCircPct`/`smartCopyWalletCircPct` 也在门 2（会触发 Σ正净累加，虽不产生其他 T4d 真值）；`fa-t4d-subset-001` 补 sniper 用例 | spec r2 L886、L863（行 1）、L865（行 2）；JS L9870–9899 |
+| **R2（B5 残留：`_evenBuyBuckets`）** | T4e r2（`e289fb0a`，Lead 已裁）明确「`_evenBuyBuckets` 写点归 T4d 钱包段（L4258–4265，条件 `isBuy && walletAddr && bnbAmount >= fp.earlyUniformDustBnb`，无 block 门；`_ek = (Math.round(bnbAmount*1e4)/1e4).toFixed(4)`；`get||=new Set(); add(walletAddr)` raw；全史不裁），T4e 只读」；T4d r2 仍把 `_evenBuyBuckets` 归 T4e（§1.3 L56、§3.1 L251、§4.1 L383）且 §4.1 无 T4d 钱包段写行、§10.4 wallet.rs 未列。须由 Lead 确认最新归属并同步：若归 T4d，在 §4.1/§4.2 增加 T4d 写点契约（含 state `_evenBuyBuckets` 类型/白名单/encode），若归 T4e则改回 T4e spec；当前 T4d L1324「已核对 T4e 已同步」不成立 | T4e spec L139/L155/L165/L897；T4d r2 L56/L69/L251/L383/L1324；JS L4258–4265 |
+| **R3（B5 残留：`_firstBigBuyer`/`_walletEvents` 归 T4b）** | T4b QA 验证提交 `800396d2` 题述「Lead 签 `_walletEvents`/`_firstBigBuyer` 写点归 T4b」，报告 §5 N1 要求「T4d/T4f 开工前由 Lead 在 ledger+spec 签归 T4b、后续切片勿重复实现」；T4b Rust `rust/crates/richer-fa/src/wallet.rs:49/123–128` 已实现两点。T4d r2 仍写 `_firstBigBuyer` 写点归 T4d（§1.3 L53、§3.1 L231、§4.1 row13i L334、§4.2.6、§10.4 wallet.rs）与 `_walletEvents` T4f（row10）。若 T4d 照 spec 再实现 `_firstBigBuyer`/若 T4f 实现 `_walletEvents`，与 T4b 双写（`_walletEvents` 双 push 直接破坏 quietExit 计数；`_firstBigBuyer` 虽 write-once 但归属冲突）。须在 T4d spec 删除/改引 T4b 实现、同步 T4f/ledger | r2 L53/L231/L334/L341–345/L1296；T4b 提交 `800396d2` 与 `qa-m1-T4b-verification.md` §4.1/§5 N1；`wallet.rs:49/123–128` |
+| **R4（B5 残留：TimeMs=f64）** | T4e r2（`e289fb0a`）§2.4 明确 Lead 裁定统一 `pub type TimeMs = f64`、**禁止整数 ms 截断/仅整数 fixture 回退**；T4g r2（`524d85c8`）§3.2/时间表明确点名 T4d 字段 `_famous_big_buy_last_at/_smart_big_buy_last_at/_smart_any_buy_last_at/_inflow_event_at` 等由 T4d 落地时同步改 `f64`。T4d r2 §3.1 仍全用 `i64`：`DumpSell.ts`、`DumpBest.last_sell_ts`、`_famousBigBuyLastAt/_famousAnyBuyLastAt/_famousSellPendAt/_smartBigBuyLastAt/_smartAnyBuyLastAt/_inflowEventAt`、`SellEvent.ts`、`FollowAnchor.ts`、`MachineFlowEv.ts`、`InflowEntity.ts`、`SlowDevBuyEv.ts`、`_famousGrpLastBuyAt` Map 值、`buildFactorMap(now)` 等；T4e/T4g fixture 含小数 `TimeMs` 时会截断导致 T4d 窗口/事件排序/`since*`/`ready`/`dumping*` 与 JS 差异。须把 T4d 全部时间字段/事件 `ts`/`now` 改为 `TimeMs=f64`（state/encode/patch/fixture 同步），并让 `DumpSell`/`SmartPosEv`/`SlowDevBuyEv` 等跨片契约按 f64 对齐 | r2 L214–240（§3.1）、L1173–1175、L1296；T4e r2 §2.4 L243–245；T4g r2 时间表 L269/L139 |
+
+### 7.4 r2 非阻断残留与建议
+
+1. **§3.3 loader 错误表补充触发 payload**：`loadSmartMoneyWallets` 的 `无 sources 段` 错误需 `{}`/无 `sources` 键触发；`{"sources":{}}` 是空 Set 非错误（已在 §3.3 #7 描述但错误表可加注）。
+2. **§10.5 item 11 的「已核对 T4a/T4e/T4h 均已按 Lead 裁定同步」** 在当前并行演进下已过时：T4b/T4e/T4g 后续 commit/工作树又产生 R2–R4 归属/类型变更；建议改为「当前稿已知同步项逐项列出，开工前按最新 ledger/commit 再核对」。
+3. **T4e/T4b/T4f/T4g 工作树存在并行未提交修改**（复验时 `docs/.../M1-T4f-spec.md`、`M1-T4g-spec.md` 为 M；T4b/T4e 最新 commit 已进入 HEAD）：R2–R4 的最终口径建议由 Lead 在 ledger 统一签字并写入相关切片 spec 后再派 T4d 实现。
+4. 其余 r1 非阻断勘误（§4.3 顺序、§2.1 fallback、§5.1 名单读门措辞、dumping parseFloat、plan fixture 映射、§11 测试锚）均已在 r2 闭合。
+
+### 7.5 r2 最终结论
+
+**FAIL（NEEDS-FIX；轻量但阻断）**：r2 已使 **B1 / B2 / B4 / B6 全部闭合**、**B3 主表与 P22 实测闭合（仅残余 R1 一行表错）**、**B5 的 gmgnEntry/sweep/sybil 三项闭合**；但仍有 **4 项剩余阻断（R1–R4）**：neededKeys 表行 13 的 sniper 共享门错误（R1），以及 T4e/T4b/T4g 后续 Lead 裁定/实现带来的跨切片归属与类型冲突（`_evenBuyBuckets` 写点 R2、`_firstBigBuyer`/`_walletEvents` 归 T4b 的双写风险 R3、`TimeMs=f64` R4）。修正 R1–R4 并在 ledger/T4d/T4e/T4f/T4b spec 签字同步后，建议仅做轻量复验（无需重审已闭合的 B1/B2/B4/B6 与公式主体），即可转为 PASS。
