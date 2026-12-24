@@ -14,6 +14,7 @@
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
     "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
     "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
@@ -161,6 +162,18 @@
       "expectId": "fast_no_args",
       "input": {
         "input": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_below_null",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 101,
+          "belowBlocks": null
+        }
       },
       "expect": false
     },
@@ -374,6 +387,96 @@
         "opts": {}
       },
       "expect": [
+        {
+          "address": "a",
+          "category": "quality",
+          "max_change_percent": 600,
+          "peak_mcap_usd": 1,
+          "categoryLabel": "优质"
+        },
+        {
+          "address": "f",
+          "category": "normal",
+          "max_change_percent": "500",
+          "peak_mcap_usd": 6,
+          "categoryLabel": "普通"
+        }
+      ]
+    },
+    {
+      "op": "gd.selectGoldenDogs",
+      "expectId": "select_exclude_string",
+      "input": {
+        "profiles": [
+          {
+            "address": "a",
+            "category": "quality",
+            "max_change_percent": 600,
+            "peak_mcap_usd": 1
+          },
+          {
+            "address": "b",
+            "category": "wash",
+            "max_change_percent": 1000,
+            "peak_mcap_usd": 2
+          },
+          {
+            "address": "c",
+            "category": "quality",
+            "max_change_percent": 499.9,
+            "peak_mcap_usd": 3
+          },
+          {
+            "address": "d",
+            "category": null,
+            "max_change_percent": 900,
+            "peak_mcap_usd": 4
+          },
+          {
+            "address": "e",
+            "category": "",
+            "max_change_percent": 900,
+            "peak_mcap_usd": 5
+          },
+          {
+            "address": "f",
+            "category": "normal",
+            "max_change_percent": "500",
+            "peak_mcap_usd": 6,
+            "categoryLabel": "old"
+          },
+          {
+            "address": "g",
+            "category": "low_activity",
+            "max_change_percent": "not-num",
+            "peak_mcap_usd": 7
+          },
+          {
+            "address": "h",
+            "category": "pump_dump",
+            "max_change_percent": 5000,
+            "peak_mcap_usd": 8
+          }
+        ],
+        "opts": {
+          "excludeCategories": "wash"
+        }
+      },
+      "expect": [
+        {
+          "address": "h",
+          "category": "pump_dump",
+          "max_change_percent": 5000,
+          "peak_mcap_usd": 8,
+          "categoryLabel": "拉高出货"
+        },
+        {
+          "address": "b",
+          "category": "wash",
+          "max_change_percent": 1000,
+          "peak_mcap_usd": 2,
+          "categoryLabel": "流水盘"
+        },
         {
           "address": "a",
           "category": "quality",
@@ -1019,6 +1122,38 @@
               }
             ]
           ]
+        }
+      }
+    },
+    {
+      "op": "gd.legsForReplay",
+      "expectId": "replay_leg_null_throws",
+      "input": {
+        "buyLegs": [
+          null
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of null (reading 'priority')"
+        }
+      }
+    },
+    {
+      "op": "gd.legsForReplay",
+      "expectId": "replay_leg_undef_throws",
+      "input": {
+        "buyLegs": [
+          {
+            "$jsUndefined": true
+          }
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'priority')"
         }
       }
     },

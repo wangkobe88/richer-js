@@ -8,7 +8,7 @@ use richer_strategy::JsVal;
 
 use crate::cheat_regression_lib::anchor_count_at;
 use crate::engine_contract::JsThrowError;
-use crate::jsutil::{num_str, prop, to_fixed_num, to_num};
+use crate::jsutil::{prop, to_fixed_num, to_num};
 use crate::jstime::{date_parse_value, to_iso_string};
 use crate::v8_sort::v8_sort_by;
 
@@ -177,7 +177,7 @@ fn reliable_price(r: &JsVal) -> Option<f64> {
 pub fn compute_forward_returns(
     rows_asc: &JsVal,
     anchor_count: &JsVal,
-    horizons_sec: Option<&[f64]>,
+    horizons_sec: Option<&JsVal>,
 ) -> JsVal {
     let is_int = matches!(anchor_count, JsVal::Number(x) if x.is_finite() && x.fract() == 0.0);
     let ac_num = to_num(anchor_count);
@@ -210,12 +210,18 @@ pub fn compute_forward_returns(
     if !ta.is_finite() {
         return JsVal::Null;
     }
-    let horizons: Vec<f64> = match horizons_sec {
-        Some(h) => h.to_vec(),
-        None => FWD_HORIZONS_SEC.to_vec(),
+    // JS preserves the raw `horizonsSec` array (e.g. string elements) in output
+    // while arithmetic coerces each element via `H * 1000` / `tA + H`.
+    let horizons_raw: Vec<JsVal> = match horizons_sec {
+        Some(h) => match h {
+            JsVal::Array(items) => items.to_vec(),
+            _ => Vec::new(),
+        },
+        None => FWD_HORIZONS_SEC.iter().map(|&x| JsVal::Number(x)).collect(),
     };
     let mut by_entries: Vec<(String, JsVal)> = Vec::new();
-    for &h in &horizons {
+    for h_item in &horizons_raw {
+        let h = to_num(h_item);
         let mut win: Vec<f64> = Vec::new();
         for r in rows {
             let bt_v = if r.js_truthy() {
@@ -231,7 +237,7 @@ pub fn compute_forward_returns(
                 win.push(p);
             }
         }
-        let key = num_str(h);
+        let key = h_item.js_to_string();
         if win.len() < 2 {
             by_entries.push((key, JsVal::Null));
             continue;
@@ -267,7 +273,7 @@ pub fn compute_forward_returns(
     obj(vec![
         ("entryPriceBnb", JsVal::Number(entry)),
         ("anchorTimeIso", anchor_iso),
-        ("horizonsSec", JsVal::array(horizons.iter().map(|&x| JsVal::Number(x)).collect())),
+        ("horizonsSec", JsVal::array(horizons_raw.clone())),
         ("byHorizon", JsVal::object_from(by_entries)),
     ])
 }
@@ -513,11 +519,8 @@ pub fn filter_by_cheat_grades(points: &JsVal, grade_map: &JsVal) -> JsVal {
         let g = if gv.js_truthy() { gv } else { JsVal::Null };
         let is_bad = matches!(&g, JsVal::String(s) if s == "cheat" || s == "unhealthy");
         if is_bad {
-            let tok_lower = if tok_v.js_truthy() {
-                tok_v.js_to_string().to_lowercase()
-            } else {
-                "undefined".to_string()
-            };
+            // JS: String(p.token_address).toLowerCase() (undefined → "undefined", "" → "").
+            let tok_lower = tok_v.js_to_string().to_lowercase();
             excluded.push(obj(vec![
                 ("token", JsVal::String(tok_lower)),
                 ("grade", g),

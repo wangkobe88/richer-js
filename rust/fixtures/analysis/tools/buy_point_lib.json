@@ -14,6 +14,7 @@
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
     "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
     "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
@@ -740,6 +741,68 @@
     },
     {
       "op": "bp.computeForwardReturns",
+      "expectId": "fwd_string_horizon",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 2,
+        "horizonsSec": [
+          "60"
+        ]
+      },
+      "expect": {
+        "entryPriceBnb": 2,
+        "anchorTimeIso": "2026-01-01T00:00:01.000Z",
+        "horizonsSec": [
+          "60"
+        ],
+        "byHorizon": {
+          "60": {
+            "maxRisePct": 100,
+            "lastPct": 100,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          }
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
       "expectId": "fwd_half_open_boundary",
       "input": {
         "rows": [
@@ -1203,6 +1266,41 @@
           }
         ],
         "excluded": []
+      }
+    },
+    {
+      "op": "bp.filterByCheatGrades",
+      "expectId": "filter_empty_token_grade",
+      "input": {
+        "points": [
+          {
+            "token_address": ""
+          },
+          {
+            "token_address": "0xAA"
+          }
+        ],
+        "gradeMap": {
+          "$jsMap": [
+            [
+              "",
+              "cheat"
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "kept": [
+          {
+            "token_address": "0xAA"
+          }
+        ],
+        "excluded": [
+          {
+            "token": "",
+            "grade": "cheat"
+          }
+        ]
       }
     }
   ]

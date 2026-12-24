@@ -34,6 +34,7 @@ const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const REQ = (rel) => require(path.join(ROOT, rel));
 const TC = REQ('scripts/shared/token-classifier.js');
 const CONST = REQ('scripts/shared/classifier-constants.js');
+const DAILY = REQ('scripts/daily-model-update/lib/parse.js');
 
 // ESM modules via dynamic import (top-level async main).
 let CHEAT, BP, GD, CE, PTR, ML;
@@ -342,6 +343,44 @@ function buildTokenClassifierFixture() {
   });
   o(ops, `${f}.classifyToken`, 'ct_key_order', { ticks: twelve, config: { totalSupply: 1000 }, options: {} });
 
+  // N1 Value/type boundaries (direct JS oracle: throws / SameValueZero / raw undefined)
+  o(ops, `${f}.computeTickMetrics`, 'metrics_empty_throws', { ticks: [], totalSupply: 0 });
+  o(ops, `${f}.computeTickMetrics`, 'metrics_unique_traders_svz', {
+    ticks: [
+      tk(0, { px: 1, trader: 1 }), tk(1000, { px: 1.1, trader: '1' }),
+      tk(2000, { px: 1.2, trader: 1 }), tk(3000, { px: 1.3, trader: true }),
+    ], totalSupply: 10,
+  });
+  o(ops, `${f}.computeViolentCrashBlocks`, 'violent_blocks_nan_bn', {
+    ticks: [tk(0, { bn: NaN, px: 1.0 }), tk(100, { bn: NaN, px: 0.7 })],
+    period: { peakTime: 0, peakPrice: 1, floorTime: 100, floorPrice: 0.7 },
+  });
+  o(ops, `${f}.computeMaxBlockDropPct`, 'max_block_drop_nan_bn', {
+    ticks: [tk(0, { bn: NaN, px: 1.0 }), tk(100, { bn: NaN, px: 0.7 })],
+    period: { peakTime: 0, peakPrice: 1, floorTime: 100, floorPrice: 0.7 },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_string_mcap_throws', {
+    metrics: baseMetrics({ maxMarketCap: '15000' }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_string_ratio_throws', {
+    metrics: baseMetrics({ maxMarketCap: 16000, hasFlashCrash: true, beforePeakMaxMinRatio: '2.5', maxBlockDropPct: 0 }),
+    config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_string_mcap_nondiag', {
+    metrics: baseMetrics({ maxMarketCap: '15000' }), config: {}, options: {},
+  });
+  o(ops, `${f}.classifyToken`, 'ct_lowact_missing_ts', {
+    ticks: [
+      tk(0, { px: 1 }), tk(1000, { px: 1.1 }), tk(2000, { px: 1.2 }),
+    ].map((t, i) => (i === 0 ? { ...t, ts: undefined } : { ...t, ts: undefined })),
+    config: { totalSupply: 100 }, options: {},
+  });
+  const fcMissingTs = [
+    { ts: undefined, isBuy: true, bnbAmount: 0.01, priceBnb: 1, priceUsd: 1, traderAddress: 'w', blockNumber: 1, priceReliable: true },
+    { ts: 8000, isBuy: true, bnbAmount: 0.01, priceBnb: 0.4, priceUsd: 0.4, traderAddress: 'w', blockNumber: 2, priceReliable: true },
+  ];
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_missing_ts', { ticks: fcMissingTs, peakTimeMs: 0 });
+
   // computeFirstIdleVisibleAt
   o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_empty', { ticks: [], cfg: {} });
   o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_below_min', { ticks: [tk(0), tk(100000)], cfg: {} });
@@ -410,6 +449,18 @@ function buildCheatFixture() {
   o(ops, `${f}.loadAndValidateFixtures`, 'val_missing_trace', { doc: { cases: [{ ...goodCase, expectSince: '' }] } });
   o(ops, `${f}.loadAndValidateFixtures`, 'val_null_doc', { doc: null });
 
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_non_ascii_caseid', {
+    doc: { cases: [{ ...goodCase, caseId: 'C€' }] },
+  });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_non_ascii_addr', {
+    doc: { cases: [{ ...goodCase, addr: 'é' + 'a'.repeat(40) }] },
+  });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_non_ascii_addr2', {
+    doc: { cases: [{ ...goodCase, addr: '0x' + 'é' + 'a'.repeat(39) }] },
+  });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_non_ascii_both', {
+    doc: { cases: [{ ...goodCase, caseId: '€', addr: '0x' + 'a'.repeat(39) + 'é' }] },
+  });
   o(ops, `${f}.interpret`, 'interp_full', { obs: {
     phenomena: { a: 'none' }, extLevels: { b: 'burst' }, activityLevel: { bucket: 'high', prob: 0.9 },
     bundledDominance: { bucket: 'low', prob: 0.2 }, abnormalBehavior: { bucket: 'x' }, anchors: { sameBlockHoldPct: 1 },
@@ -510,6 +561,7 @@ function buildBuyPointFixture() {
   o(ops, `${f}.computeForwardReturns`, 'fwd_bad_anchor', { rows, anchorCount: 0 });
   o(ops, `${f}.computeForwardReturns`, 'fwd_no_entry', { rows: [{ block_time: '2026-01-01T00:00:00.000Z', price_bnb: 0, price_outlier: false }], anchorCount: 1 });
   o(ops, `${f}.computeForwardReturns`, 'fwd_anchor_past_rows', { rows, anchorCount: 4 });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_string_horizon', { rows, anchorCount: 2, horizonsSec: ['60'] });
   o(ops, `${f}.computeForwardReturns`, 'fwd_half_open_boundary', {
     rows: [
       { block_time: '2026-01-01T00:00:00.000Z', price_bnb: 1 },
@@ -557,6 +609,10 @@ function buildBuyPointFixture() {
   const gradeMap = new Map([['0xaa', 'cheat'], ['0xbb', 'healthy'], ['0xcc', 'unhealthy'], ['0xdd', null]]);
   o(ops, `${f}.filterByCheatGrades`, 'filter_grades', { points, gradeMap });
   o(ops, `${f}.filterByCheatGrades`, 'filter_default_map', { points });
+  o(ops, `${f}.filterByCheatGrades`, 'filter_empty_token_grade', {
+    points: [{ token_address: '' }, { token_address: '0xAA' }],
+    gradeMap: new Map([['', 'cheat']]),
+  });
 
   return [fx('buy_point_lib', 'buy-point lib.mjs pure functions', 'test/_test_buy_point_lib.cjs G/H/I/J/K', ops)];
 }
@@ -575,6 +631,7 @@ function buildGoldenDogFixture() {
   o(ops, `${f}.isFastGraduation`, 'fast_strings', { input: { createBlock: '100', graduationBlock: '101' } });
   o(ops, `${f}.isFastGraduation`, 'fast_below_override', { input: { createBlock: 100, graduationBlock: 104, belowBlocks: 5 } });
   o(ops, `${f}.isFastGraduation`, 'fast_no_args', { input: {} });
+  o(ops, `${f}.isFastGraduation`, 'fast_below_null', { input: { createBlock: 100, graduationBlock: 101, belowBlocks: null } });
 
   const profiles = [
     { address: 'a', category: 'quality', max_change_percent: 600, peak_mcap_usd: 1 },
@@ -591,6 +648,7 @@ function buildGoldenDogFixture() {
     profiles, opts: { minGain: 550, excludeCategories: ['wash'] },
   });
   o(ops, `${f}.selectGoldenDogs`, 'select_empty_opts', { profiles, opts: {} });
+  o(ops, `${f}.selectGoldenDogs`, 'select_exclude_string', { profiles, opts: { excludeCategories: 'wash' } });
 
   const leg = (cond) => ({ condition: cond });
   o(ops, `${f}.computeLegsAgeUnion`, 'age_union_two', {
@@ -664,6 +722,8 @@ function buildGoldenDogFixture() {
     { id: 'dup', priority: 2, condition: 'c5' },
   ];
   o(ops, `${f}.legsForReplay`, 'replay_legs', { buyLegs });
+  o(ops, `${f}.legsForReplay`, 'replay_leg_null_throws', { buyLegs: [null] });
+  o(ops, `${f}.legsForReplay`, 'replay_leg_undef_throws', { buyLegs: [null].map(() => undefined) });
   const replay = GD.legsForReplay(buyLegs);
   o(ops, `${f}.pickEarliestShouldBuy`, 'pick_hit', {
     hits: [{ legId: 'P26', priority: 26, tsIso: '2026-01-01T00:00:00.000Z', priceBnb: 1.2, anchorTickCount: 5 }],
@@ -729,6 +789,65 @@ function buildMineLadderFixture() {
   return [fx('mine_ladder', 'mine-ladder.mjs mineLadderPoints (FA replay ladder trigger mining)', 'test/_test_buy_point_lib.cjs L', ops)];
 }
 
+// ─────────────────────── daily parse cases (N3) ───────────────────────
+function buildDailyParseFixture() {
+  const ops = [];
+  const step3 = [
+    '[build-token-profiles] virtual 实验 572033ad-xxxx 处理中（sc=bsc-v2）',
+    'token 全集 1234',
+    'ticks 456789 / 1200 token（34567ms）',
+    '── 分类分布 ──',
+    '  wash             123',
+    '  high_mcap_wash    45',
+    '写入 token_profiles 1234 行（source=offline, bsc-v2.4）',
+  ].join('\n');
+  o(ops, 'dp.token', 'dp_token_protocol', { out: step3 });
+  o(ops, 'dp.token', 'dp_token_crlf', { out: step3.replace(/\n/g, '\r\n') });
+  o(ops, 'dp.token', 'dp_token_progress_and_cat', {
+    out: '  wash   4\n   bad\n -- wash   9\n  wash 12   \n写入 token_profiles 7 行（source=offline,  bsc-v3 ）',
+  });
+  const step4 = [
+    '[阶段1] stale 1234567 行 / 45.6 万 trader / HF(count≥3)=12345 / 89s',
+    '[阶段3] 8901 token → 有分类行 7654（85.9%）/ 1s',
+    '[阶段4] 12345 个 HF 钱包 profile / 45s',
+    '  upsert 200/12345',
+    '=== 完成 === upsert 12345 行（threshold=3 days=14）',
+  ].join('\n');
+  o(ops, 'dp.wallet', 'dp_wallet_protocol', { out: step4 });
+  o(ops, 'dp.wallet', 'dp_wallet_crlf', { out: step4.replace(/\n/g, '\r\n') });
+  o(ops, 'dp.wallet', 'dp_wallet_no_ws', { out: '[阶段1]stale 10 行 / x HF(count≥3)=5\n[阶段3]1 token → 有分类行 2\n[阶段4]3个 HF 钱包 profile\n=== 完成 === upsert 4 行' });
+  o(ops, 'dp.wallet', 'dp_wallet_newline_ws', { out: '[阶段1]\nstale 10 行 / x HF(count≥3)=5' });
+  o(ops, 'dp.wallet', 'dp_wallet_progress_only', { out: '[阶段4] 100 个 HF 钱包 profile / 1s\n  upsert 50/100' });
+  const scan = [
+    '[拉取] 完成：DB 4494487 行 → 内存 3628398 行（362.8 万，3.8 min）',
+    '[Pass1] 钱包 81167 → 活跃（>= 5 token）19895',
+    '[Pass2] token 首买索引 34644，配对评估 1,573,556 次，pair 总数 827,188',
+    '[缓存] pair 统计 dump → /home/ubuntu/richer-js/data/copy-trade-pairs.json.gz（827,188 对，12.8 MB）',
+  ].join('\n');
+  o(ops, 'dp.sybilScan', 'dp_scan_protocol', { out: scan });
+  o(ops, 'dp.sybilScan', 'dp_scan_spaces', { out: scan.replace('[拉取] 完成：DB', '[拉取]完成：DB') });
+  o(ops, 'dp.sybilScan', 'dp_scan_nodump', {
+    out: '[拉取] 完成：DB 10 行 → 内存 5 行\n[Pass1] 钱包 3 → 活跃（>= 2 token）1\n[Pass2] token 首买索引 1，配对评估 2 次，pair 总数 1\n[缓存] pair 统计 dump →（9 对，1.5 MB）',
+  });
+  const build = [
+    'pair 缓存: 827188 条（days=14，wallets 统计 19895 个）',
+    '判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)',
+    '一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 768 条',
+    '二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 617 条',
+    '分发号(零买入纯卖 tokens>=50): 148 个',
+    '大簇(size>=3): 149 个，钱包并集（含分发号）798 个',
+    '已写入 /home/ubuntu/richer-js/config/rosters/sybil-clusters.json（149 簇 + 148 分发号 / 798 钱包）',
+  ].join('\n');
+  o(ops, 'dp.sybilBuild', 'dp_build_protocol', { out: build });
+  o(ops, 'dp.sybilBuild', 'dp_build_bad_days', { out: 'pair 缓存: 10 条（days=abc，wallets 统计 5 个）\n判据模式: edgeMode=or' });
+  o(ops, 'dp.sybilBuild', 'dp_build_bad_wallets', { out: 'pair 缓存: 10 条（days=14，wallets 统计 abc个）' });
+  o(ops, 'dp.sybilBuild', 'dp_build_old_cache', { out: 'pair 缓存: 10 条（days=14，wallets 统计 无（老缓存））\n判据模式: edgeMode=and' });
+  o(ops, 'dp.sybilBuild', 'dp_build_no_unit', {
+    out: '一档强边(x): 12 只\n二档强边(x): 3 只\n分发号(零买入纯卖 tokens>=4): 5 只\n大簇(size>=3): 2 个，钱包并集（含分发号）6 只\n已写入 p（1 簇 + 2 分发号 / 3 只）',
+  });
+  return [fx('daily_parse', 'daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)', 'test/_test_daily_parse_summary.cjs + QA N3', ops)];
+}
+
 // ─────────────────────── dispatcher (shared by recording + check) ───────────────────────
 function runOp(op, input) {
   switch (op) {
@@ -787,6 +906,10 @@ function runOp(op, input) {
     case 'gd.toCsv': return GD.toCsv(input.rows, input.columns);
     case 'gd.fmtGateRow': return GD.fmtGateRow(input.g);
     case 'ml.mineLadderPoints': return ML.mineLadderPoints(input);
+    case 'dp.token': return DAILY.parseTokenProfileRun(input.out);
+    case 'dp.wallet': return DAILY.parseWalletProfilesRun(input.out);
+    case 'dp.sybilScan': return DAILY.parseSybilScanRun(input.out);
+    case 'dp.sybilBuild': return DAILY.parseSybilBuildRun(input.out);
     default:
       throw new Error(`unknown op ${op}`);
   }
@@ -805,6 +928,7 @@ async function main() {
     ...buildBuyPointFixture(),
     ...buildGoldenDogFixture(),
     ...buildMineLadderFixture(),
+    ...buildDailyParseFixture(),
   ].map((f) => ({
     ...f,
     ops: f.ops.map((e) => ({
@@ -823,6 +947,7 @@ async function main() {
     'scripts/buy-point/lib.mjs',
     'scripts/buy-point/mine-ladder.mjs',
     'scripts/golden-dog-miss/lib.mjs',
+    'scripts/daily-model-update/lib/parse.js',
   ];
   const sourceSha256 = {};
   for (const rel of SOURCE_FILES.slice().sort()) {

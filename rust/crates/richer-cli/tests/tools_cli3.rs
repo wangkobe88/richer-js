@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use richer_analysis::jsutil::{decode_fixture, jval, prop};
+use richer_cli::build_token_profiles::{build_profile_row, TokenProfileGateway};
 use richer_cli::buy_point::{build_set_signals, BuyPointEnv, BuyPointSignalsGateway};
 use richer_cli::exp_tools::{
     run_exp_types, run_exp_window, ExpTypesEnv, ExpTypesGateway, ExpWindowEnv, ExpWindowGateway,
@@ -126,7 +127,7 @@ fn exp_types_paths() {
     // missing experiment
     let (c, _, e) = run(vec!["exp-x".into(), "normal".into()], None);
     assert_eq!(c, 4);
-    assert_eq!(e[0], "EXP_MISSING undefined");
+    assert_eq!(e[0], "EXP_MISSING null");
     // matching
     let (c, logs, _) = run(vec!["exp-1".into(), csv.clone()], Some(exp_row.clone()));
     assert_eq!(c, 0);
@@ -489,4 +490,125 @@ fn buy_point_build_set_signals_marks() {
     };
     assert_eq!(build_set_signals(&[], &mut env4), 1);
     assert!(env4.stderr[0].starts_with("用法: node scripts/buy-point/build-set-signals.cjs"));
+}
+
+#[test]
+fn buy_point_build_set_signals_corrupt_ticks_fail_loud() {
+    let root = tmp_dir("bp-sig-bad");
+    let tok = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let sets = root.join("scripts/buy-point/sets");
+    fs::create_dir_all(sets.join("badset-ticks")).unwrap();
+    fs::write(
+        sets.join("badset.json"),
+        json!({"setName":"badset","points":[{"pointId":"BP-S001","experimentId":"exp-1","tokenAddress":tok}]}).to_string(),
+    )
+    .unwrap();
+    fs::write(sets.join("badset-ticks").join(format!("{}.json", tok)), "{not json").unwrap();
+    let sig = jv("x", json!({"id": 1, "created_at": "2026-01-01T00:00:00Z", "token_address": tok, "metadata": {}}));
+    let gw = FakeBpGw {
+        count: 1.0,
+        pages: vec![vec![sig]],
+        fail_count: None,
+        calls: Rc::new(RefCell::new(Vec::new())),
+    };
+    let mut env = BuyPointEnv {
+        root: root.clone(),
+        clock: fixed_clock(),
+        gateway: Box::new(gw),
+        logs: Vec::new(),
+        stderr: Vec::new(),
+    };
+    let code = build_set_signals(&["--set".into(), "badset".into()], &mut env);
+    assert_eq!(code, 1, "corrupt ticks JSON must fail-loud (N4); logs={:?} stderr={:?}", env.logs, env.stderr);
+    assert!(!env.stderr.is_empty());
+    assert!(!env.stderr[0].is_empty());
+    assert!(!env.stderr[0].starts_with("warn:"));
+    assert!(!env.logs.iter().any(|l| l.contains("warn: ticks 文件缺")));
+}
+
+#[test]
+fn btp_error_paths_align_js() {
+    struct ErrExpGw;
+    impl TokenProfileGateway for ErrExpGw {
+        fn experiment_row(&mut self, _id: &str) -> Result<Option<JsVal>, String> {
+            Err("pg boom".into())
+        }
+        fn experiment_tokens_page(&mut self, _e: &str, _o: usize, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn latest_tick(&mut self) -> Result<Option<JsVal>, String> { Ok(None) }
+        fn token_create_page(&mut self, _f: &str, _t: &str, _c: Option<&(String, String)>, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn ticks_page(&mut self, _b: &[String], _o: usize, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn upsert_token_profiles(&mut self, _b: &[JsVal]) -> Result<(), String> { Ok(()) }
+    }
+    let mut env = richer_cli::build_token_profiles::BuildEnv {
+        clock: fixed_clock(),
+        gateway: Box::new(ErrExpGw),
+        logs: Vec::new(),
+        stderr: Vec::new(),
+    };
+    // experiment query error → direct `实验不存在: <msg>` (no FATAL prefix), exit 1
+    let code = richer_cli::build_token_profiles::run_with_opts(
+        &["--experiment".into(), "exp-x".into()], Some(2000), &mut env,
+    );
+    assert_eq!(code, 1);
+    assert_eq!(env.stderr[0], "实验不存在: pg boom");
+    assert!(!env.stderr[0].starts_with("FATAL"));
+
+    // experiment row missing → `实验不存在: null`
+    struct NoneExpGw;
+    impl TokenProfileGateway for NoneExpGw {
+        fn experiment_row(&mut self, _id: &str) -> Result<Option<JsVal>, String> { Ok(None) }
+        fn experiment_tokens_page(&mut self, _e: &str, _o: usize, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn latest_tick(&mut self) -> Result<Option<JsVal>, String> { Ok(None) }
+        fn token_create_page(&mut self, _f: &str, _t: &str, _c: Option<&(String, String)>, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn ticks_page(&mut self, _b: &[String], _o: usize, _l: usize) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn upsert_token_profiles(&mut self, _b: &[JsVal]) -> Result<(), String> { Ok(()) }
+    }
+    let mut env2 = richer_cli::build_token_profiles::BuildEnv {
+        clock: fixed_clock(),
+        gateway: Box::new(NoneExpGw),
+        logs: Vec::new(),
+        stderr: Vec::new(),
+    };
+    let c2 = richer_cli::build_token_profiles::run_with_opts(
+        &["--experiment".into(), "exp-x".into()], Some(2000), &mut env2,
+    );
+    assert_eq!(c2, 1);
+    assert_eq!(env2.stderr[0], "实验不存在: null");
+
+    // latest_tick missing → FATAL `wss_price_ticks 最新行查询失败: null`
+    let mut env3 = richer_cli::build_token_profiles::BuildEnv {
+        clock: fixed_clock(),
+        gateway: Box::new(NoneExpGw),
+        logs: Vec::new(),
+        stderr: Vec::new(),
+    };
+    let c3 = richer_cli::build_token_profiles::run_with_opts(
+        &["--days".into(), "1".into()], Some(2000), &mut env3,
+    );
+    assert_eq!(c3, 1);
+    assert_eq!(env3.stderr[0], "FATAL wss_price_ticks 最新行查询失败: null");
+}
+
+#[test]
+fn btp_profile_row_tick_time_truthy_zero() {
+    // JS `r.firstTickTime ? new Date(...).toISOString() : null` → 0 is falsy → null.
+    let r = jv("x", json!({
+        "category": "normal", "maxMarketCap": 100, "maxChangePercent": 1.0,
+        "finalChangePercent": 2.0, "classInfo": null, "reason": null,
+        "flashCrashPeriod": null, "blockDump": null, "violentCrashBlocks": [],
+        "firstTickTime": 0, "lastTickTime": 1767225600000.0
+    }));
+    let row = build_profile_row("0xabc", &r, &JsVal::Null, "2026-01-01T00:00:00.000Z");
+    let prof = prop(&row, "profile");
+    assert!(matches!(prop(&prof, "first_tick_time"), JsVal::Null));
+    assert_eq!(
+        prop(&prof, "last_tick_time").js_to_string(),
+        "2026-01-01T00:00:00.000Z"
+    );
+    // category_visible_at uses `visMs != null` (0 is NOT nullish → epoch ISO)
+    let row2 = build_profile_row("0xabc", &r, &JsVal::Number(0.0), "2026-01-01T00:00:00.000Z");
+    assert_eq!(
+        prop(&row2, "category_visible_at").js_to_string(),
+        "1970-01-01T00:00:00.000Z"
+    );
 }

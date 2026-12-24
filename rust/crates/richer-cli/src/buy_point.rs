@@ -285,15 +285,20 @@ pub fn build_set_signals(args: &[String], env: &mut BuyPointEnv) -> i32 {
             }
             continue;
         }
-        let tick_doc = match parse_ordered(&fs::read_to_string(&ticks_file).unwrap_or_default()) {
+        // File exists (checked above): read/parse errors are fail-loud like JS
+        // readFileSync/JSON.parse throwing into the top-level catch (exit 1).
+        let raw_ticks = match fs::read_to_string(&ticks_file) {
+            Ok(t) => t,
+            Err(e) => {
+                env.stderr.push(e.to_string());
+                return 1;
+            }
+        };
+        let tick_doc = match parse_ordered(&raw_ticks) {
             Ok(d) => d,
-            Err(_) => {
-                env.logs.push(format!(
-                    "warn: ticks 文件缺 {} 信号 {} 条跳过",
-                    token,
-                    sigs.len()
-                ));
-                continue;
+            Err(e) => {
+                env.stderr.push(e);
+                return 1;
             }
         };
         let rows_v = prop(&tick_doc, "rows");
@@ -413,7 +418,10 @@ pub fn build_set_signals(args: &[String], env: &mut BuyPointEnv) -> i32 {
         ("marks", JsVal::object_from(marks_entries.clone())),
     ]);
     let out_file = sets_dir.join(format!("{}-signals.json", set_name));
-    let _ = fs::write(&out_file, compact_stringify(&out));
+    if let Err(e) = fs::write(&out_file, compact_stringify(&out)) {
+        env.stderr.push(e.to_string());
+        return 1;
+    }
     env.logs.push(format!(
         "输出: {} | tokens 带标记: {} | 信号标记总数: {}",
         out_file.display(),

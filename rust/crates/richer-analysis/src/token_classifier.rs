@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use richer_core::jsnum;
 use richer_strategy::JsVal;
 
+use crate::engine_contract::JsThrowError;
 use crate::jsutil::{prop, to_num};
 use crate::jstime::{date_parse_value, to_iso_string};
 use crate::v8_sort::v8_sort_by;
@@ -217,6 +218,40 @@ fn or_diff(parts: &[f64]) -> f64 {
     0.0
 }
 
+fn f64_same_value_zero(a: f64, b: f64) -> bool {
+    a == b || (a.is_nan() && b.is_nan())
+}
+
+/// JS `Set`/`Map` key equality (SameValueZero) for primitive JsVals.
+fn js_same_value_zero(a: &JsVal, b: &JsVal) -> bool {
+    match (a, b) {
+        (JsVal::Undefined, JsVal::Undefined) => true,
+        (JsVal::Null, JsVal::Null) => true,
+        (JsVal::Bool(x), JsVal::Bool(y)) => x == y,
+        (JsVal::Number(x), JsVal::Number(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (JsVal::String(x), JsVal::String(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// `expr.toFixed(d)` at a JS source call site: non-Number receivers throw
+/// V8 TypeError (`Number.prototype.toFixed` does not exist on string/null/…).
+fn metric_to_fixed(v: &JsVal, d: u32, expr: &str) -> Result<String, JsThrowError> {
+    match v {
+        JsVal::Number(x) => Ok(js_to_fixed(*x, d)),
+        JsVal::Null => Err(JsThrowError::type_error(
+            "Cannot read properties of null (reading 'toFixed')",
+        )),
+        JsVal::Undefined => Err(JsThrowError::type_error(
+            "Cannot read properties of undefined (reading 'toFixed')",
+        )),
+        _ => Err(JsThrowError::type_error(format!(
+            "{}.toFixed is not a function",
+            expr
+        ))),
+    }
+}
+
 // ───────────────────────── mapDbTickRow ─────────────────────────
 
 /// `mapDbTickRow(t)` — DB row → slim tick, or JS `null`.
@@ -279,12 +314,16 @@ pub fn map_db_tick_row(t: &JsVal) -> JsVal {
 /// `findFlashCrashPeriod(ticks, {peakTimeMs})`. Returns object or `null`.
 /// `peak_time_ms = None` corresponds to JS `null` (disabled).
 pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVal {
-    let mut pts: Vec<(f64, f64)> = Vec::new();
+    // Each point keeps the raw `ts` JsVal (JS emits it verbatim; missing ts →
+    // undefined) plus numeric coercions for arithmetic.
+    let mut pts: Vec<(JsVal, f64, f64)> = Vec::new();
     for tk in arr(ticks) {
         if !price_usable(tk) {
             continue;
         }
-        pts.push((tick_ts(tk), tick_price_bnb(tk)));
+        let t_raw = prop(tk, "ts");
+        let t_num = to_num(&t_raw);
+        pts.push((t_raw, t_num, tick_price_bnb(tk)));
     }
     let n = pts.len();
     if n < 2 {
@@ -292,8 +331,8 @@ pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVa
     }
     let mut suffix_max = vec![0.0f64; n + 1];
     for k in (0..n).rev() {
-        suffix_max[k] = if pts[k].1 > suffix_max[k + 1] {
-            pts[k].1
+        suffix_max[k] = if pts[k].2 > suffix_max[k + 1] {
+            pts[k].2
         } else {
             suffix_max[k + 1]
         };
@@ -301,15 +340,16 @@ pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVa
     let w = FLASH_CRASH_WINDOW_MS;
     let mut start = 0usize;
     if let Some(pm) = peak_time_ms {
-        while start < n && pts[start].0 < pm {
+        while start < n && pts[start].1 < pm {
             start += 1;
         }
     }
     let mut left = 0usize;
     let mut deque: VecDeque<usize> = VecDeque::new();
     for j in 0..n {
-        let (tj, pj) = pts[j];
-        while left < j && pts[left].0 < tj - w {
+        let tj = pts[j].1;
+        let pj = pts[j].2;
+        while left < j && pts[left].1 < tj - w {
             left += 1;
         }
         while let Some(&front) = deque.front() {
@@ -320,7 +360,7 @@ pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVa
             }
         }
         while let Some(&back) = deque.back() {
-            if pts[back].1 <= pj {
+            if pts[back].2 <= pj {
                 deque.pop_back();
             } else {
                 break;
@@ -330,8 +370,8 @@ pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVa
         if j < start {
             continue;
         }
-        let window_max = pts[*deque.front().unwrap_or(&j)].1;
-        let inherit = if left > 0 { pts[left - 1].1 } else { 0.0 };
+        let window_max = pts[*deque.front().unwrap_or(&j)].2;
+        let inherit = if left > 0 { pts[left - 1].2 } else { 0.0 };
         let high = if inherit > window_max { inherit } else { window_max };
         if (pj - high) / high * 100.0 <= FLASH_CRASH_DROP_THRESHOLD
             && suffix_max[j + 1] <= FLASH_CRASH_REBOUND_K * pj
@@ -342,9 +382,9 @@ pub fn find_flash_crash_period(ticks: &JsVal, peak_time_ms: Option<f64>) -> JsVa
                 *deque.front().unwrap_or(&j)
             };
             return obj(vec![
-                ("peakTime", num(pts[hi_idx].0)),
-                ("peakPrice", num(pts[hi_idx].1)),
-                ("floorTime", num(tj)),
+                ("peakTime", pts[hi_idx].0.clone()),
+                ("peakPrice", num(pts[hi_idx].2)),
+                ("floorTime", pts[j].0.clone()),
                 ("floorPrice", num(pj)),
             ]);
         }
@@ -390,7 +430,7 @@ fn compute_block_drops(ticks: &JsVal, period: &JsVal) -> Vec<BlockDrop> {
         }
         let price = tick_price_bnb(tk);
         let bn = to_num(&bn_v);
-        if let Some(idx) = map.iter().position(|(b, _, _)| *b == bn) {
+        if let Some(idx) = map.iter().position(|(b, _, _)| f64_same_value_zero(*b, bn)) {
             map[idx].2 = price;
         } else {
             map.push((bn, price, price));
@@ -535,19 +575,24 @@ pub fn find_block_dump_default(ticks: &JsVal) -> JsVal {
 
 // ───────────────────────── metrics ─────────────────────────
 
-/// `computeTickMetrics(ticks, totalSupply)` — caller ensures `ticks` non-empty
-/// (JS dereferences `ticks[peakIdx]`; empty input yields JS `null` here).
-pub fn compute_tick_metrics(ticks: &JsVal, total_supply: f64) -> JsVal {
+/// `computeTickMetrics(ticks, totalSupply)` — empty ticks throws JS TypeError
+/// (`ticks[peakIdx].ts` dereference), matching V8 verbatim.
+pub fn compute_tick_metrics(
+    ticks: &JsVal,
+    total_supply: f64,
+) -> Result<JsVal, JsThrowError> {
     let ticks_arr = arr(ticks);
     if ticks_arr.is_empty() {
-        return JsVal::Null;
+        return Err(JsThrowError::type_error(
+            "Cannot read properties of undefined (reading 'ts')",
+        ));
     }
     let mut highest_price_bnb = 0.0f64;
     let mut highest_price_usd = 0.0f64;
     let mut peak_idx = 0usize;
     let mut last_price_bnb = 0.0f64;
     let mut first_usable_price_bnb = 0.0f64;
-    let mut unique_traders: Vec<String> = Vec::new();
+    let mut unique_traders: Vec<JsVal> = Vec::new();
     let mut total_buy_bnb = 0.0f64;
     let mut total_sell_bnb = 0.0f64;
     let mut buy_count = 0.0f64;
@@ -561,11 +606,12 @@ pub fn compute_tick_metrics(ticks: &JsVal, total_supply: f64) -> JsVal {
 
     for (i, tick) in ticks_arr.iter().enumerate() {
         let trader = prop(tick, "traderAddress");
-        if trader.js_truthy() {
-            let key = trader.js_to_string();
-            if !unique_traders.contains(&key) {
-                unique_traders.push(key);
-            }
+        if trader.js_truthy()
+            && !unique_traders
+                .iter()
+                .any(|x| js_same_value_zero(x, &trader))
+        {
+            unique_traders.push(trader);
         }
         if price_usable(tick) {
             let price_bnb = tick_price_bnb(tick);
@@ -636,7 +682,7 @@ pub fn compute_tick_metrics(ticks: &JsVal, total_supply: f64) -> JsVal {
             JsVal::Null
         };
 
-    obj(vec![
+    Ok(obj(vec![
         ("highestPriceBnb", num(highest_price_bnb)),
         ("highestPriceUsd", num(highest_price_usd)),
         ("peakIdx", num(peak_idx as f64)),
@@ -658,7 +704,7 @@ pub fn compute_tick_metrics(ticks: &JsVal, total_supply: f64) -> JsVal {
         ("maxChangePercent", max_change_percent),
         ("finalChangePercent", final_change_percent),
         ("beforePeakMaxMinRatio", before_peak_max_min_ratio),
-    ])
+    ]))
 }
 
 // ───────────────────────── pump & dump ─────────────────────────
@@ -717,8 +763,13 @@ fn metrics_field(metrics: &JsVal, key: &str) -> f64 {
 }
 
 /// `classifyFromMetrics(metrics, config, options)` → `{ category, reason }`
-/// (`reason` key always present; `undefined` unless `diagnostic`).
-pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal {
+/// (`reason` key always present; `undefined` unless `diagnostic`). Diagnostic
+/// formatting calls `metrics.<field>.toFixed(d)` (TypeError on non-Number).
+pub fn classify_from_metrics(
+    metrics: &JsVal,
+    config: &JsVal,
+    diagnostic: bool,
+) -> Result<JsVal, JsThrowError> {
     let quality_threshold = cfg_or(
         config,
         "qualityMarketCapThreshold",
@@ -746,27 +797,28 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
         DEFAULT_HIGH_MCAP_WASH_BLOCK_DROP_THRESHOLD,
     );
 
-    let max_mc = metrics_field(metrics, "maxMarketCap");
+    let max_mc_raw = prop(metrics, "maxMarketCap");
+    let max_mc = to_num(&max_mc_raw);
     let block_dump = prop(metrics, "blockDump");
 
     // 1. blockDump → wash (must run before high_mcap_wash)
     if block_dump.js_truthy() && max_mc >= wash_min_mcap {
-        let drop_pct = to_num(&prop(&block_dump, "dropPct"));
+        let drop_v = prop(&block_dump, "dropPct");
         let reason = if diagnostic {
             JsVal::String(format!(
                 "blockDump(≤{}块 自上一block末价跌 {}% ≤ {}%, 不看回弹, mcap=${})",
                 js_num_str(BLOCK_DUMP_MAX_BLOCKS),
-                js_to_fixed(drop_pct, 1),
+                metric_to_fixed(&drop_v, 1, "metrics.blockDump.dropPct")?,
                 js_num_str(BLOCK_DUMP_DROP_THRESHOLD),
-                js_to_fixed(max_mc, 0)
+                metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?
             ))
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("wash".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 2. high_mcap_wash
@@ -789,24 +841,29 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
         && max_block_drop > high_mcap_wash_block_drop_threshold
     {
         let reason = if diagnostic {
+            let mbd_v = if max_block_drop_raw.is_nullish() {
+                JsVal::Number(0.0)
+            } else {
+                max_block_drop_raw.clone()
+            };
             JsVal::String(format!(
                 "high_mcap_wash: flashCrash(peak rel急跌≤{}% + 谷底后起不来[反弹<{}]) + mcap=${} >= ${} + 扣前9秒ratio={} >= {} + maxBlockDrop={}% > {}%",
                 js_num_str(FLASH_CRASH_DROP_THRESHOLD),
                 js_num_str(FLASH_CRASH_REBOUND_K),
-                js_to_fixed(max_mc, 0),
+                metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?,
                 js_num_str(high_mcap_wash_threshold),
-                js_to_fixed(to_num(&ratio_v), 2),
+                metric_to_fixed(&ratio_v, 2, "metrics.beforePeakMaxMinRatio")?,
                 js_num_str(high_mcap_wash_ratio_threshold),
-                js_to_fixed(max_block_drop, 1),
+                metric_to_fixed(&mbd_v, 1, "(metrics.maxBlockDropPct ?? 0)")?,
                 js_num_str(high_mcap_wash_block_drop_threshold)
             ))
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("high_mcap_wash".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 3. wash
@@ -816,15 +873,15 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
                 "flashCrash(peak rel急跌≤{}% + 谷底后起不来[反弹<{}], mcap=${})",
                 js_num_str(FLASH_CRASH_DROP_THRESHOLD),
                 js_num_str(FLASH_CRASH_REBOUND_K),
-                js_to_fixed(max_mc, 0)
+                metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?
             ))
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("wash".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 4. pump_dump
@@ -846,13 +903,14 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
                     "pumpDumpGraduationMinDrawdownPct",
                     DEFAULT_PUMP_DUMP_GRADUATION_MIN_DRAWDOWN_PCT,
                 );
+                let dd_v = prop(metrics, "drawdownFromHighestPct");
                 JsVal::String(format!(
                     "pump_dump[graduation断流]: maxMC=${}>${}, tickCount={}<{}断流, dd={}≥{}末价≈峰, 砸盘在PancakeSwap不可见",
-                    js_to_fixed(max_mc, 0),
+                    metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?,
                     to_locale_string(grad_min_mc),
                     js_num_str(metrics_field(metrics, "tickCount")),
                     js_num_str(grad_max_ticks),
-                    js_to_fixed(metrics_field(metrics, "drawdownFromHighestPct"), 1),
+                    metric_to_fixed(&dd_v, 1, "metrics.drawdownFromHighestPct")?,
                     js_num_str(grad_min_dd)
                 ))
             } else {
@@ -869,10 +927,10 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("pump_dump".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 5. high_mcap
@@ -880,84 +938,89 @@ pub fn classify_from_metrics(metrics: &JsVal, config: &JsVal, diagnostic: bool) 
         let reason = if diagnostic {
             JsVal::String(format!(
                 "high_mcap: maxMarketCap=${} >= ${}",
-                js_to_fixed(max_mc, 0),
+                metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?,
                 js_num_str(high_mcap_threshold)
             ))
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("high_mcap".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 6. quality (with hard-coded < 9000 early-peak → normal)
     if max_mc >= quality_threshold {
         let peak_seconds = cfg_or(config, "pumpDumpPeakSeconds", DEFAULT_PUMP_DUMP_PEAK_SECONDS);
         if max_mc < 9000.0 && metrics_field(metrics, "peakTimeSeconds") <= peak_seconds {
+            let pt_v = prop(metrics, "peakTimeSeconds");
             let reason = if diagnostic {
                 JsVal::String(format!(
                     "$8K-$9K early peak ({}s) → normal",
-                    js_to_fixed(metrics_field(metrics, "peakTimeSeconds"), 1)
+                    metric_to_fixed(&pt_v, 1, "metrics.peakTimeSeconds")?
                 ))
             } else {
                 JsVal::Undefined
             };
-            return obj(vec![
+            return Ok(obj(vec![
                 ("category", JsVal::String("normal".into())),
                 ("reason", reason),
-            ]);
+            ]));
         }
         let reason = if diagnostic {
             JsVal::String(format!(
                 "maxMarketCap=${} >= ${}",
-                js_to_fixed(max_mc, 0),
+                metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?,
                 js_num_str(quality_threshold)
             ))
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("quality".into())),
             ("reason", reason),
-        ]);
+        ]));
     }
 
     // 7. hard-coded low_quality < 6000
     if max_mc < 6000.0 {
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("low_quality".into())),
             ("reason", JsVal::Undefined),
-        ]);
+        ]));
     }
 
     // 8. normal
     let reason = if diagnostic {
         JsVal::String(format!(
             "noWash(flash=false) noPumpDump, maxMarketCap=${} < ${}",
-            js_to_fixed(max_mc, 0),
+            metric_to_fixed(&max_mc_raw, 0, "metrics.maxMarketCap")?,
             js_num_str(quality_threshold)
         ))
     } else {
         JsVal::Undefined
     };
-    obj(vec![
+    Ok(obj(vec![
         ("category", JsVal::String("normal".into())),
         ("reason", reason),
-    ])
+    ]))
 }
 
 // ───────────────────────── classifyToken ─────────────────────────
 
 /// `classifyToken(ticks, config, options)`.
-pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal {
+pub fn classify_token(
+    ticks: &JsVal,
+    config: &JsVal,
+    diagnostic: bool,
+) -> Result<JsVal, JsThrowError> {
     let total_supply = num_or_zero(&prop(config, "totalSupply"));
     let ticks_arr = arr(ticks);
     let n = ticks_arr.len();
     if (n as f64) < MIN_TICKS {
         let metrics = if n > 0 {
-            compute_tick_metrics(ticks, total_supply)
+            compute_tick_metrics(ticks, total_supply)?
         } else {
             JsVal::Null
         };
@@ -971,7 +1034,12 @@ pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal 
                 if b.is_nullish() { JsVal::Null } else { b },
             )
         };
-        let first_tick = if n > 0 { prop(&ticks_arr[0], "ts") } else { JsVal::Null };
+        // JS: `firstTickTime: ticks.length ? ticks[0].ts : null` (missing ts → undefined).
+        let first_tick = if n > 0 {
+            prop(&ticks_arr[0], "ts")
+        } else {
+            JsVal::Null
+        };
         let last_tick = if n > 0 {
             prop(&ticks_arr[n - 1], "ts")
         } else {
@@ -986,22 +1054,22 @@ pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal 
         } else {
             JsVal::Undefined
         };
-        return obj(vec![
+        return Ok(obj(vec![
             ("category", JsVal::String("low_activity".into())),
             ("maxMarketCap", num(0.0)),
             ("classInfo", JsVal::Null),
             ("flashCrashPeriod", JsVal::Null),
             ("blockDump", JsVal::Null),
             ("violentCrashBlocks", JsVal::array(Vec::new())),
-            ("firstTickTime", if first_tick.is_nullish() { JsVal::Null } else { first_tick }),
-            ("lastTickTime", if last_tick.is_nullish() { JsVal::Null } else { last_tick }),
+            ("firstTickTime", first_tick),
+            ("lastTickTime", last_tick),
             ("maxChangePercent", max_change),
             ("finalChangePercent", final_change),
             ("reason", reason),
-        ]);
+        ]));
     }
 
-    let mut metrics = compute_tick_metrics(ticks, total_supply);
+    let mut metrics = compute_tick_metrics(ticks, total_supply)?;
     let peak_idx = to_num(&prop(&metrics, "peakIdx")) as usize;
     let peak_time_ms = tick_ts(&ticks_arr[peak_idx.min(n - 1)]);
     let flash_crash_period = find_flash_crash_period(ticks, Some(peak_time_ms));
@@ -1023,7 +1091,7 @@ pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal 
     crate::jsutil::obj_set(&mut metrics, "violentCrashBlocks", JsVal::array(violent.clone()));
     crate::jsutil::obj_set(&mut metrics, "maxBlockDropPct", num(max_block_drop));
 
-    let cls = classify_from_metrics(&metrics, config, diagnostic);
+    let cls = classify_from_metrics(&metrics, config, diagnostic)?;
     let category = prop(&cls, "category");
     let reason = prop(&cls, "reason");
     let max_mc = prop(&metrics, "maxMarketCap");
@@ -1052,7 +1120,7 @@ pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal 
     } else {
         block_dump
     };
-    obj(vec![
+    Ok(obj(vec![
         ("category", category),
         ("maxMarketCap", max_mc),
         ("classInfo", class_info),
@@ -1064,7 +1132,7 @@ pub fn classify_token(ticks: &JsVal, config: &JsVal, diagnostic: bool) -> JsVal 
         ("lastTickTime", prop(&metrics, "lastTickTime")),
         ("maxChangePercent", prop(&metrics, "maxChangePercent")),
         ("finalChangePercent", prop(&metrics, "finalChangePercent")),
-    ])
+    ]))
 }
 
 // ───────────────────────── firstIdle visible at ─────────────────────────

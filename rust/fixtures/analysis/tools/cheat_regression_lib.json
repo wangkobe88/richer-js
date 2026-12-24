@@ -14,6 +14,7 @@
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
     "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
     "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
@@ -814,6 +815,187 @@
         "cases": [],
         "errors": [
           "cases 为空"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_non_ascii_caseid",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "C€",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "C€",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "C€: caseId 须为 CD<n>"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_non_ascii_addr",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "éaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "éaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: addr 须为 0x+40hex"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_non_ascii_addr2",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xéaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xéaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: addr 须为 0x+40hex"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_non_ascii_both",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "€",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "€",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "€: caseId 须为 CD<n>",
+          "€: addr 须为 0x+40hex"
         ]
       }
     },

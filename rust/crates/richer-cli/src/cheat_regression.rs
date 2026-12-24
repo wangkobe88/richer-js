@@ -323,7 +323,10 @@ fn cmd_list(env: &mut CheatEnv, cases: &[JsVal]) {
 }
 
 fn load_token_meta(env: &mut CheatEnv, token: &str) -> Result<JsVal, String> {
-    let rows = env.gateway.load_token_meta_rows(token)?;
+    let rows = env
+        .gateway
+        .load_token_meta_rows(token)
+        .map_err(|e| format!("wss_events 查询失败: {}", e))?;
     let hit = rows.iter().find(|r| {
         let p = prop(r, "payload");
         if !p.js_truthy() {
@@ -630,7 +633,7 @@ fn cmd_run(env: &mut CheatEnv, args: &CheatArgs, cases: &[JsVal]) -> i32 {
         env.logs.push(format!(
             "▶ {} {} {} @{}{}",
             case_id,
-            if symbol.is_nullish() { "undefined".to_string() } else { symbol.js_to_string() },
+            symbol.js_to_string(),
             addr,
             num_display(&prop(&anchor, "tickCount")),
             if capped { "+" } else { "" }
@@ -684,7 +687,10 @@ fn cmd_run(env: &mut CheatEnv, args: &CheatArgs, cases: &[JsVal]) -> i32 {
         ]);
         let ts = env.now_iso().replace([':', '.'], "-");
         let path = data_dir.join(format!("cd-run-{}.json", ts));
-        let _ = fs::write(&path, pretty_stringify(&doc).as_bytes());
+        if let Err(e) = fs::write(&path, pretty_stringify(&doc).as_bytes()) {
+            env.stderr.push(format!("❌ {}", e));
+            return 1;
+        }
     }
     env.logs.push(String::new());
     env.logs.push(format!(
@@ -926,7 +932,10 @@ fn cmd_experiment(env: &mut CheatEnv, args: &CheatArgs, doc: &JsVal, cases: &[Js
         ("dry", JsVal::Bool(args.dry)),
         ("results", JsVal::array(results.clone())),
     ]);
-    let _ = fs::write(&arch_path, pretty_stringify(&arch_doc).as_bytes());
+    if let Err(e) = fs::write(&arch_path, pretty_stringify(&arch_doc).as_bytes()) {
+        env.stderr.push(format!("❌ {}", e));
+        return 1;
+    }
 
     let mut dist: Vec<(String, f64)> = Vec::new();
     for r in results.iter() {
@@ -1118,9 +1127,11 @@ fn cmd_replay(env: &mut CheatEnv, args: &CheatArgs, cases: &[JsVal]) -> i32 {
         _ => {
             let rd = match fs::read_dir(&data_dir) {
                 Ok(r) => r,
-                Err(_) => {
-                    env.stderr.push("data/ 无 cd-run 存档".to_string());
-                    return 2;
+                Err(e) => {
+                    // JS replay.mjs readdirSync uncaught ENOENT → exit 1.
+                    env.stderr
+                        .push(format!("❌ Error: ENOENT: no such file or directory, scandir '{}': {}", data_dir.display(), e));
+                    return 1;
                 }
             };
             let mut names: Vec<String> = rd
@@ -1507,7 +1518,7 @@ fn cmd_replay(env: &mut CheatEnv, args: &CheatArgs, cases: &[JsVal]) -> i32 {
                     let a = prop(obs, "anchors");
                     if a.js_truthy() {
                         let v = prop(&a, k);
-                        if v.is_nullish() { "-".to_string() } else { compact_stringify(&v) }
+                        if v.is_nullish() { "-".to_string() } else { v.js_to_string() }
                     } else {
                         "-".to_string()
                     }
@@ -1553,7 +1564,15 @@ pub fn run_with_env(cli_args: &[String], env: &mut CheatEnv) -> i32 {
             return 2;
         }
     };
-    // Live-LLM guards (before fixtures read / DB / writes).
+    // JS main order: parse → load/validate fixtures → --list → --add → --experiment → --update-expect → run.
+    let (doc, cases) = match read_fixtures(env) {
+        Ok((d, c, _)) => (d, c),
+        Err(code) => return code,
+    };
+    if args.list {
+        cmd_list(env, &cases);
+        return 0;
+    }
     if let Some(add) = &args.add {
         if add.is_empty() {
             env.stderr
@@ -1570,37 +1589,22 @@ pub fn run_with_env(cli_args: &[String], env: &mut CheatEnv) -> i32 {
         }
         return live_llm_guard(env, "cheat-regression --add");
     }
+    if args.replay {
+        return cmd_replay(env, &args, &cases);
+    }
     if let Some(exp_id) = &args.experiment {
         if !exp_id.is_empty() && !args.dry {
             return live_llm_guard(env, "cheat-regression --experiment");
         }
-    }
-    if !args.list
-        && !args.replay
-        && args.update_expect.is_empty()
-        && args.experiment.as_deref().unwrap_or("").is_empty()
-        && args.add.is_none()
-        && !args.dry
-    {
-        return live_llm_guard(env, "cheat-regression run");
-    }
-
-    let (doc, cases) = match read_fixtures(env) {
-        Ok((d, c, _)) => (d, c),
-        Err(code) => return code,
-    };
-    if args.list {
-        cmd_list(env, &cases);
-        return 0;
-    }
-    if args.replay {
-        return cmd_replay(env, &args, &cases);
+        if !exp_id.is_empty() {
+            return cmd_experiment(env, &args, &doc, &cases);
+        }
     }
     if !args.update_expect.is_empty() {
         return cmd_update_expect(env, &args, &doc, &cases);
     }
-    if !args.experiment.as_deref().unwrap_or("").is_empty() {
-        return cmd_experiment(env, &args, &doc, &cases);
+    if !args.dry {
+        return live_llm_guard(env, "cheat-regression run");
     }
     cmd_run(env, &args, &cases)
 }

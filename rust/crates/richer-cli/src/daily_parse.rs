@@ -140,13 +140,21 @@ fn match_category_line(line: &str) -> Option<(String, i64)> {
     Some((name, n as i64))
 }
 
+fn split_lines(out: &str) -> Vec<&str> {
+    // JS `/m` `$` matches before `\r` in CRLF input; strip CR so line-local
+    // matchers see the same logical line.
+    out.split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+        .collect()
+}
+
 /// `parseTokenProfileRun(out)`.
 pub fn parse_token_profile_run(out: &str) -> Value {
     let mut tokens: Option<u64> = None;
     let mut ticks: Option<(u64, u64, u64)> = None;
     let mut written: Option<(u64, String)> = None;
     let mut cat = Map::new();
-    for line in out.split('\n') {
+    for line in split_lines(out) {
         if tokens.is_none() {
             tokens = match_token_line(line);
         }
@@ -177,6 +185,42 @@ fn find_literal(s: &str, pat: &str) -> Option<usize> {
     s.find(pat)
 }
 
+/// Stage1 is matched against the whole output (JS regex `\s` spans newlines:
+/// `[阶段1]\s*(\w+)\s+(\d+)\s+行.*?HF(count≥(\d+))=(\d+)`; `.` does not cross lines).
+fn try_wallet_stage1(rest: &str) -> Option<(String, u64, u64, u64)> {
+    let (r, _) = skip_ws(rest); // \s* (zero allowed)
+    let bytes = r.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() && is_word_char(bytes[i] as char) {
+        i += 1;
+    }
+    if i == 0 {
+        return None;
+    }
+    let src = r[..i].to_string();
+    let (r2, ws1) = skip_ws(&r[i..]);
+    if ws1 == 0 {
+        return None;
+    }
+    let (rows, ln) = parse_u64_prefix(r2)?;
+    let (r3, ws2) = skip_ws(&r2[ln..]);
+    if ws2 == 0 {
+        return None;
+    }
+    let r3 = r3.strip_prefix("行")?;
+    let seg = match r3.find('\n') {
+        Some(e) => &r3[..e],
+        None => r3,
+    };
+    let hf_key = "HF(count≥";
+    let hp = seg.find(hf_key)?;
+    let after = &seg[hp + hf_key.len()..];
+    let (thr, lt) = parse_u64_prefix(after)?;
+    let after2 = after[lt..].strip_prefix(")=")?;
+    let (hff, _) = parse_u64_prefix(after2)?;
+    Some((src, rows, thr, hff))
+}
+
 /// `parseWalletProfilesRun(out)`.
 pub fn parse_wallet_profiles_run(out: &str) -> Value {
     let mut cache_source: Option<String> = None;
@@ -187,33 +231,35 @@ pub fn parse_wallet_profiles_run(out: &str) -> Value {
     let mut tp_hit: Option<u64> = None;
     let mut hf_profiles: Option<u64> = None;
     let mut upserted: Option<u64> = None;
-    for line in out.split('\n') {
-        if cache_source.is_none() {
-            if let Some(p) = find_literal(line, "[阶段1]") {
-                let rest = skip_ws0(&line[p + "[阶段1]".len()..]);
-                // (\w+)
-                let bytes = rest.as_bytes();
-                let mut i = 0usize;
-                while i < bytes.len() && is_word_char(bytes[i] as char) {
-                    i += 1;
-                }
-                if i > 0 {
-                    let src = rest[..i].to_string();
-                    let rest2 = skip_ws0(&rest[i..]);
-                    if let Some((rows, ln)) = parse_u64_prefix(rest2) {
-                        let rest3 = skip_ws0(&rest2[ln..]);
-                        if let Some(r3) = rest3.strip_prefix("行") {
-                            let hf_key = "HF(count≥";
-                            if let Some(hp) = r3.find(hf_key) {
-                                let after = &r3[hp + hf_key.len()..];
-                                if let Some((thr, lt)) = parse_u64_prefix(after) {
-                                    if let Some(after2) = after[lt..].strip_prefix(")=") {
-                                        if let Some((hff, _)) = parse_u64_prefix(after2) {
-                                            cache_source = Some(src);
-                                            rows_scanned = Some(rows);
-                                            threshold = Some(thr);
-                                            high_freq_found = Some(hff);
-                                        }
+    {
+        let needle = "[阶段1]";
+        let mut pos = 0usize;
+        while let Some(rel) = out[pos..].find(needle) {
+            let start = pos + rel + needle.len();
+            if let Some((src, rows, thr, hff)) = try_wallet_stage1(&out[start..]) {
+                cache_source = Some(src);
+                rows_scanned = Some(rows);
+                threshold = Some(thr);
+                high_freq_found = Some(hff);
+                break;
+            }
+            pos = start;
+        }
+    }
+    for line in split_lines(out) {
+        if tp_tokens.is_none() {
+            if let Some(p) = find_literal(line, "[阶段3]") {
+                let (rest, ws0) = skip_ws(&line[p + "[阶段3]".len()..]);
+                if ws0 > 0 {
+                    if let Some((toks, ln)) = parse_u64_prefix(rest) {
+                        let (rest2, ws1) = skip_ws(&rest[ln..]);
+                        if ws1 > 0 {
+                            if let Some(r2) = rest2.strip_prefix("token → 有分类行") {
+                                let (r3, ws2) = skip_ws(r2);
+                                if ws2 > 0 {
+                                    if let Some((hit, _)) = parse_u64_prefix(r3) {
+                                        tp_tokens = Some(toks);
+                                        tp_hit = Some(hit);
                                     }
                                 }
                             }
@@ -222,34 +268,20 @@ pub fn parse_wallet_profiles_run(out: &str) -> Value {
                 }
             }
         }
-        if tp_tokens.is_none() {
-            if let Some(p) = find_literal(line, "[阶段3]") {
-                let rest = skip_ws0(&line[p + "[阶段3]".len()..]);
-                if let Some((toks, ln)) = parse_u64_prefix(rest) {
-                    let rest2 = skip_ws0(&rest[ln..]);
-                    if let Some(r2) = rest2.strip_prefix("token → 有分类行") {
-                        let r3 = skip_ws0(r2);
-                        if let Some((hit, _)) = parse_u64_prefix(r3) {
-                            tp_tokens = Some(toks);
-                            tp_hit = Some(hit);
+        if hf_profiles.is_none() {
+            if let Some(p) = find_literal(line, "[阶段4]") {
+                let (rest, ws0) = skip_ws(&line[p + "[阶段4]".len()..]);
+                if ws0 > 0 {
+                    if let Some((n, ln)) = parse_u64_prefix(rest) {
+                        let (rest2, ws1) = skip_ws(&rest[ln..]);
+                        if ws1 > 0 && rest2.starts_with("个 HF 钱包 profile") {
+                            hf_profiles = Some(n);
                         }
                     }
                 }
             }
         }
-        if hf_profiles.is_none() {
-            if let Some(p) = find_literal(line, "[阶段4]") {
-                let rest = skip_ws0(&line[p + "[阶段4]".len()..]);
-                if let Some((n, ln)) = parse_u64_prefix(rest) {
-                    let rest2 = skip_ws0(&rest[ln..]);
-                    if rest2.starts_with("个 HF 钱包 profile") {
-                        hf_profiles = Some(n);
-                    }
-                }
-            }
-        }
         if upserted.is_none() {
-            // ===\s*完成\s*===\s*upsert\s+(\d+)\s+行
             if let Some(p) = line.find("===") {
                 let rest = skip_ws0(&line[p + 3..]);
                 if let Some(r1) = rest.strip_prefix("完成") {
@@ -260,8 +292,8 @@ pub fn parse_wallet_profiles_run(out: &str) -> Value {
                             let (r6, sp) = skip_ws(r5);
                             if sp > 0 {
                                 if let Some((n, ln)) = parse_u64_prefix(r6) {
-                                    let after = skip_ws0(&r6[ln..]);
-                                    if after.starts_with('行') {
+                                    let (after, ws) = skip_ws(&r6[ln..]);
+                                    if ws > 0 && after.starts_with('行') {
                                         upserted = Some(n);
                                     }
                                 }
@@ -272,8 +304,6 @@ pub fn parse_wallet_profiles_run(out: &str) -> Value {
             }
         }
     }
-    let thr = threshold.unwrap_or(3);
-    let _ = thr;
     json!({
         "cache_source": cache_source.map(Value::String).unwrap_or(Value::Null),
         "rows_scanned": rows_scanned.map(|v| json!(v)).unwrap_or(Value::Null),
@@ -297,25 +327,31 @@ pub fn parse_sybil_scan_run(out: &str) -> Value {
     let mut pair_evals: Option<i64> = None;
     let mut pairs: Option<i64> = None;
     let mut cache_mb: Option<f64> = None;
-    for line in out.split('\n') {
+    for line in split_lines(out) {
         if rows_db.is_none() {
             if let Some(p) = line.find("[拉取]") {
                 let rest = skip_ws0(&line[p + "[拉取]".len()..]);
                 if let Some(r1) = rest.strip_prefix("完成：DB") {
-                    let r2 = skip_ws0(r1);
-                    if let Some((a, la)) = parse_u64_prefix(r2) {
-                        let r3 = skip_ws0(&r2[la..]);
-                        if let Some(r4) = r3.strip_prefix("行") {
-                            let r5 = skip_ws0(r4);
-                            if let Some(r6) = r5.strip_prefix("→") {
-                                let r7 = skip_ws0(r6);
-                                if let Some(r8) = r7.strip_prefix("内存") {
-                                    let r9 = skip_ws0(r8);
-                                    if let Some((b, lb)) = parse_u64_prefix(r9) {
-                                        let after = skip_ws0(&r9[lb..]);
-                                        if after.starts_with('行') {
-                                            rows_db = Some(a);
-                                            rows_memory = Some(b);
+                    let (r2, ws1) = skip_ws(r1);
+                    if ws1 > 0 {
+                        if let Some((a, la)) = parse_u64_prefix(r2) {
+                            let (r3, ws2) = skip_ws(&r2[la..]);
+                            if ws2 > 0 {
+                                if let Some(r4) = r3.strip_prefix("行") {
+                                    let r5 = skip_ws0(r4);
+                                    if let Some(r6) = r5.strip_prefix("→") {
+                                        let r7 = skip_ws0(r6);
+                                        if let Some(r8) = r7.strip_prefix("内存") {
+                                            let (r9, ws3) = skip_ws(r8);
+                                            if ws3 > 0 {
+                                                if let Some((b, lb)) = parse_u64_prefix(r9) {
+                                                    let (after, ws4) = skip_ws(&r9[lb..]);
+                                                    if ws4 > 0 && after.starts_with('行') {
+                                                        rows_db = Some(a);
+                                                        rows_memory = Some(b);
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -327,22 +363,28 @@ pub fn parse_sybil_scan_run(out: &str) -> Value {
         }
         if wallets_seen.is_none() {
             if let Some(p) = line.find("[Pass1]") {
-                let rest = skip_ws0(&line[p + "[Pass1]".len()..]);
-                if let Some(r1) = rest.strip_prefix("钱包") {
-                    let r2 = skip_ws0(r1);
-                    if let Some((w, lw)) = parse_u64_prefix(r2) {
-                        let r3 = skip_ws0(&r2[lw..]);
-                        if let Some(r4) = r3.strip_prefix("→") {
-                            let r5 = skip_ws0(r4);
-                            if let Some(r6) = r5.strip_prefix("活跃（>=") {
-                                let r7 = skip_ws0(r6);
-                                if let Some((m, lm)) = parse_u64_prefix(r7) {
-                                    let r8 = skip_ws0(&r7[lm..]);
-                                    if let Some(r9) = r8.strip_prefix("token）") {
-                                        if let Some((a, _)) = parse_u64_prefix(r9) {
-                                            wallets_seen = Some(w);
-                                            min_tokens = Some(m);
-                                            active_wallets = Some(a);
+                let (rest, ws0) = skip_ws(&line[p + "[Pass1]".len()..]);
+                if ws0 > 0 {
+                    if let Some(r1) = rest.strip_prefix("钱包") {
+                        let (r2, ws1) = skip_ws(r1);
+                        if ws1 > 0 {
+                            if let Some((w, lw)) = parse_u64_prefix(r2) {
+                                let (r3, ws2) = skip_ws(&r2[lw..]);
+                                if ws2 > 0 {
+                                    if let Some(r4) = r3.strip_prefix("→") {
+                                        let r5 = skip_ws0(r4);
+                                        if let Some(r6) = r5.strip_prefix("活跃（>=") {
+                                            let r7 = skip_ws0(r6);
+                                            if let Some((m, lm)) = parse_u64_prefix(r7) {
+                                                let r8 = skip_ws0(&r7[lm..]);
+                                                if let Some(r9) = r8.strip_prefix("token）") {
+                                                    if let Some((a, _)) = parse_u64_prefix(r9) {
+                                                        wallets_seen = Some(w);
+                                                        min_tokens = Some(m);
+                                                        active_wallets = Some(a);
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -354,26 +396,44 @@ pub fn parse_sybil_scan_run(out: &str) -> Value {
         }
         if tokens_indexed.is_none() {
             if let Some(p) = line.find("[Pass2]") {
-                let rest = skip_ws0(&line[p + "[Pass2]".len()..]);
-                if let Some(r1) = rest.strip_prefix("token 首买索引") {
-                    let r2 = skip_ws0(r1);
-                    if let Some((t, lt)) = parse_u64_prefix(r2) {
-                        let r3 = &r2[lt..];
-                        if let Some(r4) = r3.strip_prefix("，配对评估") {
-                            let r5 = skip_ws0(r4);
-                            let end = r5.find(|c: char| !(c.is_ascii_digit() || c == ','));
-                            if let Some(e) = end {
-                                if let Some(pe) = parse_comma_int(&r5[..e]) {
-                                    let r6 = skip_ws0(&r5[e..]);
-                                    if let Some(r7) = r6.strip_prefix("次，pair 总数") {
-                                        let r8 = skip_ws0(r7);
-                                        let e2 = r8
-                                            .find(|c: char| !(c.is_ascii_digit() || c == ','))
-                                            .unwrap_or(r8.len());
-                                        if let Some(pc) = parse_comma_int(&r8[..e2]) {
-                                            tokens_indexed = Some(t);
-                                            pair_evals = Some(pe);
-                                            pairs = Some(pc);
+                let (rest, ws0) = skip_ws(&line[p + "[Pass2]".len()..]);
+                if ws0 > 0 {
+                    if let Some(r1) = rest.strip_prefix("token 首买索引") {
+                        let (r2, ws1) = skip_ws(r1);
+                        if ws1 > 0 {
+                            if let Some((t, lt)) = parse_u64_prefix(r2) {
+                                let r3 = &r2[lt..];
+                                if let Some(r4) = r3.strip_prefix("，配对评估") {
+                                    let (r5, ws2) = skip_ws(r4);
+                                    if ws2 > 0 {
+                                        let end = r5
+                                            .find(|c: char| !(c.is_ascii_digit() || c == ','));
+                                        if let Some(e) = end {
+                                            if let Some(pe) = parse_comma_int(&r5[..e]) {
+                                                let (r6, ws3) = skip_ws(&r5[e..]);
+                                                if ws3 > 0 {
+                                                    if let Some(r7) = r6.strip_prefix("次，pair 总数")
+                                                    {
+                                                        let (r8, ws4) = skip_ws(r7);
+                                                        if ws4 > 0 {
+                                                            let e2 = r8
+                                                                .find(|c: char| {
+                                                                    !(c.is_ascii_digit() || c == ',')
+                                                                })
+                                                                .unwrap_or(r8.len());
+                                                            if e2 > 0 {
+                                                                if let Some(pc) =
+                                                                    parse_comma_int(&r8[..e2])
+                                                                {
+                                                                    tokens_indexed = Some(t);
+                                                                    pair_evals = Some(pe);
+                                                                    pairs = Some(pc);
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -385,26 +445,49 @@ pub fn parse_sybil_scan_run(out: &str) -> Value {
         }
         if cache_mb.is_none() {
             if let Some(p) = line.find("[缓存]") {
-                let rest = skip_ws0(&line[p + "[缓存]".len()..]);
-                if let Some(r1) = rest.strip_prefix("pair 统计 dump →") {
-                    let r2 = skip_ws0(r1);
-                    // \S+（
-                    if let Some(open) = r2.find('（') {
-                        let inside = &r2[open + '（'.len_utf8()..];
-                        let e = inside
-                            .find(|c: char| !(c.is_ascii_digit() || c == ','))
-                            .unwrap_or(inside.len());
-                        if let Some(n) = parse_comma_int(&inside[..e]) {
-                            let r3 = skip_ws0(&inside[e..]);
-                            if let Some(r4) = r3.strip_prefix("对，") {
-                                let r5 = skip_ws0(r4);
-                                let e2 = r5
-                                    .find(|c: char| !(c.is_ascii_digit() || c == '.'))
-                                    .unwrap_or(r5.len());
-                                if let Ok(mb) = r5[..e2].parse::<f64>() {
-                                    cache_mb = Some(mb);
-                                    if pairs.is_none() {
-                                        pairs = Some(n);
+                let (rest, ws0) = skip_ws(&line[p + "[缓存]".len()..]);
+                if ws0 > 0 {
+                    if let Some(r1) = rest.strip_prefix("pair 统计 dump →") {
+                        let (r2, ws1) = skip_ws(r1);
+                        if ws1 > 0 {
+                            let path_len = r2
+                                .chars()
+                                .take_while(|c| !c.is_whitespace() && *c != '（')
+                                .map(|c| c.len_utf8())
+                                .sum::<usize>();
+                            if path_len > 0 {
+                                if let Some(open) = r2[path_len..].find('（') {
+                                    let inside = &r2[path_len + open + '（'.len_utf8()..];
+                                    let e = inside
+                                        .find(|c: char| !(c.is_ascii_digit() || c == ','))
+                                        .unwrap_or(inside.len());
+                                    if e > 0 {
+                                        if let Some(n) = parse_comma_int(&inside[..e]) {
+                                            let (r3, ws2) = skip_ws(&inside[e..]);
+                                            if ws2 > 0 {
+                                                if let Some(r4) = r3.strip_prefix("对，") {
+                                                    let r5 = skip_ws0(r4);
+                                                    let e2 = r5
+                                                        .find(|c: char| {
+                                                            !(c.is_ascii_digit() || c == '.')
+                                                        })
+                                                        .unwrap_or(r5.len());
+                                                    if e2 > 0 {
+                                                        if let Ok(mb) = r5[..e2].parse::<f64>() {
+                                                            let (r6, ws3) = skip_ws(&r5[e2..]);
+                                                            if ws3 > 0
+                                                                && r6.starts_with("MB")
+                                                            {
+                                                                cache_mb = Some(mb);
+                                                                if pairs.is_none() {
+                                                                    pairs = Some(n);
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -469,7 +552,7 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
     let mut written_clusters: Option<u64> = None;
     let mut written_distributors: Option<u64> = None;
     let mut written_wallets: Option<u64> = None;
-    for line in out.split('\n') {
+    for line in split_lines(out) {
         if cache_pairs.is_none() {
             if let Some(p) = line.find("pair 缓存:") {
                 let rest = skip_ws0(&line[p + "pair 缓存:".len()..]);
@@ -479,16 +562,30 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
                         if let Some(q) = r2.find('，') {
                             let days_part = &r2[..q];
                             let after = &r2[q + '，'.len_utf8()..];
-                            if let Some(w) = after.strip_prefix("wallets 统计") {
-                                let w2 = skip_ws0(w);
-                                cache_pairs = Some(cp);
-                                if days_part != "?" {
-                                    source_days = parse_u64_all(days_part);
-                                }
-                                if let Some((n, ln)) = parse_u64_prefix(w2) {
-                                    let r = skip_ws0(&w2[ln..]);
-                                    if r.starts_with("个") {
-                                        wallets_stat_count = Some(n);
+                            let days_ok = days_part == "?"
+                                || (!days_part.is_empty()
+                                    && days_part.bytes().all(|b| b.is_ascii_digit()));
+                            if days_ok {
+                                if let Some(w) = after.strip_prefix("wallets 统计") {
+                                    let w2 = skip_ws0(w);
+                                    let wallets_ok = if let Some((n, ln)) = parse_u64_prefix(w2) {
+                                        let (r, _) = skip_ws(&w2[ln..]);
+                                        if r.starts_with("个") {
+                                            Some(Some(n))
+                                        } else {
+                                            None
+                                        }
+                                    } else if w2.starts_with("无（老缓存）") {
+                                        Some(None)
+                                    } else {
+                                        None
+                                    };
+                                    if let Some(ws_count) = wallets_ok {
+                                        cache_pairs = Some(cp);
+                                        if days_part != "?" {
+                                            source_days = parse_u64_all(days_part);
+                                        }
+                                        wallets_stat_count = ws_count;
                                     }
                                 }
                             }
@@ -515,8 +612,11 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
                     let after_paren = p + "一档强边(".len() + close + 1;
                     if let Some(r) = line[after_paren..].strip_prefix(":") {
                         let r2 = skip_ws0(r);
-                        if let Some((n, _)) = parse_u64_prefix(r2) {
-                            tier1_edges = Some(n);
+                        if let Some((n, ln)) = parse_u64_prefix(r2) {
+                            let (tail, _) = skip_ws(&r2[ln..]);
+                            if tail.starts_with("条") {
+                                tier1_edges = Some(n);
+                            }
                         }
                     }
                 }
@@ -528,8 +628,11 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
                     let after_paren = p + "二档强边(".len() + close + 1;
                     if let Some(r) = line[after_paren..].strip_prefix(":") {
                         let r2 = skip_ws0(r);
-                        if let Some((n, _)) = parse_u64_prefix(r2) {
-                            tier2_edges = Some(n);
+                        if let Some((n, ln)) = parse_u64_prefix(r2) {
+                            let (tail, _) = skip_ws(&r2[ln..]);
+                            if tail.starts_with("条") {
+                                tier2_edges = Some(n);
+                            }
                         }
                     }
                 }
@@ -542,9 +645,12 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
                     let after = &rest[ldt..];
                     if let Some(r1) = after.strip_prefix("):") {
                         let r2 = skip_ws0(r1);
-                        if let Some((d, _)) = parse_u64_prefix(r2) {
-                            dist_tokens = Some(dt);
-                            distributors = Some(d);
+                        if let Some((d, ld)) = parse_u64_prefix(r2) {
+                            let (tail, _) = skip_ws(&r2[ld..]);
+                            if tail.starts_with("个") {
+                                dist_tokens = Some(dt);
+                                distributors = Some(d);
+                            }
                         }
                     }
                 }
@@ -558,13 +664,16 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
                     if let Some(r1) = after.strip_prefix("):") {
                         let r2 = skip_ws0(r1);
                         if let Some((c, lc)) = parse_u64_prefix(r2) {
-                            let r3 = skip_ws0(&r2[lc..]);
+                            let (r3, _) = skip_ws(&r2[lc..]);
                             if let Some(r4) = r3.strip_prefix("个，钱包并集（含分发号）") {
                                 let r5 = skip_ws0(r4);
-                                if let Some((w, _)) = parse_u64_prefix(r5) {
-                                    min_size = Some(ms);
-                                    clusters = Some(c);
-                                    wallets = Some(w);
+                                if let Some((w, lw)) = parse_u64_prefix(r5) {
+                                    let (tail, _) = skip_ws(&r5[lw..]);
+                                    if tail.starts_with("个") {
+                                        min_size = Some(ms);
+                                        clusters = Some(c);
+                                        wallets = Some(w);
+                                    }
                                 }
                             }
                         }
@@ -574,28 +683,32 @@ pub fn parse_sybil_build_run(out: &str) -> Value {
         }
         if written_clusters.is_none() {
             if let Some(p) = line.find("已写入") {
-                let rest = skip_ws0(&line[p + "已写入".len()..]);
-                if let Some(open) = rest.find('（') {
-                    // \S+ before （ means preceding chars must have no whitespace
-                    let path_part = &rest[..open];
-                    if !path_part.is_empty() && !path_part.chars().any(is_ws_char) {
-                        let inside = &rest[open + '（'.len_utf8()..];
-                        if let Some((c, lc)) = parse_u64_prefix(inside) {
-                            let r1 = skip_ws0(&inside[lc..]);
-                            if let Some(r2) = r1.strip_prefix("簇") {
-                                let r3 = skip_ws0(r2);
-                                if let Some(r4) = r3.strip_prefix("+") {
-                                    let r5 = skip_ws0(r4);
-                                    if let Some((d, ld)) = parse_u64_prefix(r5) {
-                                        let r6 = skip_ws0(&r5[ld..]);
-                                        if let Some(r7) = r6.strip_prefix("分发号") {
-                                            let r8 = skip_ws0(r7);
-                                            if let Some(r9) = r8.strip_prefix("/") {
-                                                let r10 = skip_ws0(r9);
-                                                if let Some((w, _)) = parse_u64_prefix(r10) {
-                                                    written_clusters = Some(c);
-                                                    written_distributors = Some(d);
-                                                    written_wallets = Some(w);
+                let (rest, ws0) = skip_ws(&line[p + "已写入".len()..]);
+                if ws0 > 0 {
+                    if let Some(open) = rest.find('（') {
+                        let path_part = &rest[..open];
+                        if !path_part.is_empty() && !path_part.chars().any(is_ws_char) {
+                            let inside = &rest[open + '（'.len_utf8()..];
+                            if let Some((c, lc)) = parse_u64_prefix(inside) {
+                                let r1 = skip_ws0(&inside[lc..]);
+                                if let Some(r2) = r1.strip_prefix("簇") {
+                                    let r3 = skip_ws0(r2);
+                                    if let Some(r4) = r3.strip_prefix("+") {
+                                        let r5 = skip_ws0(r4);
+                                        if let Some((d, ld)) = parse_u64_prefix(r5) {
+                                            let r6 = skip_ws0(&r5[ld..]);
+                                            if let Some(r7) = r6.strip_prefix("分发号") {
+                                                let r8 = skip_ws0(r7);
+                                                if let Some(r9) = r8.strip_prefix("/") {
+                                                    let r10 = skip_ws0(r9);
+                                                    if let Some((w, lw)) = parse_u64_prefix(r10) {
+                                                        let (tail, _) = skip_ws(&r10[lw..]);
+                                                        if tail.starts_with("钱包）") {
+                                                            written_clusters = Some(c);
+                                                            written_distributors = Some(d);
+                                                            written_wallets = Some(w);
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }

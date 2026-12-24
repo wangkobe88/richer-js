@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use richer_analysis::jsutil::prop;
 use richer_cli::cheat_regression::{
     parse_args as cheat_parse_args, run_with_env as cheat_run, CheatEnv, CheatGateway,
 };
@@ -715,7 +716,42 @@ fn cheat_experiment_dry_baseline_archive() {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
-    assert!(files.iter().any(|f| f.starts_with("cd-baseline-exp-1234-")), "files={:?}", files);
+    let arch_name = files
+        .iter()
+        .find(|f| f.starts_with("cd-baseline-exp-1234-"))
+        .unwrap();
+    assert!(!files.is_empty());
+    let arch = richer_cli::tools_json::parse_ordered(
+        &fs::read_to_string(data_dir.join(arch_name)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        prop(&arch, "experimentId").js_to_string(),
+        "exp-12345678-abcd"
+    );
+    assert_eq!(prop(&arch, "dry"), JsVal::Bool(true));
+    let results = prop(&arch, "results");
+    let r0 = match results {
+        JsVal::Array(a) => a[0].clone(),
+        _ => panic!("results"),
+    };
+    let digest = prop(&r0, "digest");
+    for k in [
+        "totalBuyBnb", "totalSellBnb", "buyN", "sellN", "walletCount", "top1BuyPct",
+        "top2BuyPct", "routerPct", "unresolvedSenderTickCount", "churn60sWalletCount",
+        "sameBlockClusterCount", "equalClusterCount", "sameBlockHoldPct", "equalBandHoldPct",
+        "top1HoldSupplyPct", "top1HoldCircPct", "ticksPerMin", "avgTradeBnb", "maxGapSec",
+        "idlePct", "activityLevel", "activityCv", "activityUneven", "famousHoldPct",
+        "famousTop1Pct", "famousFollowerPct", "famousDominancePct", "famousDominanceLevel",
+        "spike", "priceArc",
+    ] {
+        assert!(
+            matches!(digest.own_entries().iter().find(|(x, _)| x == k), Some(_)),
+            "digest missing key {}",
+            k
+        );
+    }
+    assert!(prop(&r0, "dry").js_truthy(), "entry dry flag");
 }
 
 #[test]
@@ -776,10 +812,110 @@ fn cheat_replay_distribution_and_show() {
     let mut env2 = cheat_env(root.clone(), dummy_gw());
     let code2 = cheat_run(&["--replay".into(), "cd-run-2026-01-02T00-00-00-000Z.json".into(), "--show".into(), "CD404".into()], &mut env2);
     assert_eq!(code2, 2);
-    // no archive default → exit 2
+    // data/ dir missing → JS readdirSync ENOENT uncaught exit 1 (N5⑤)
     let root3 = tmp_root("cheat-replay-empty");
     write_fixtures(&root3, &json!({"cases": [sample_case("CD1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "cheat")]}));
-    let mut env3 = cheat_env(root3, dummy_gw());
+    let mut env3 = cheat_env(root3.clone(), dummy_gw());
     let code3 = cheat_run(&["--replay".into()], &mut env3);
+    assert_eq!(code3, 1);
+    // data/ dir exists but no cd-run archive → exit 2
+    fs::create_dir_all(root3.join("scripts/cheat-detection/data")).unwrap();
+    let mut env4 = cheat_env(root3, dummy_gw());
+    let code4 = cheat_run(&["--replay".into()], &mut env4);
+    assert_eq!(code4, 2);
+}
+
+#[test]
+fn cheat_non_ascii_fixtures_validate_exit2() {
+    let root = tmp_root("cheat-nonascii");
+    write_fixtures(
+        &root,
+        &json!({"cases": [
+            {"caseId":"C€","symbol":"S","addr":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","anchor":{"tickCount":1},"expect":{"verdict":"cheat"},"expectSince":"s","expectBecause":"b"}
+        ]}),
+    );
+    let mut env = cheat_env(root.clone(), dummy_gw());
+    let code = cheat_run(&["--list".to_string()], &mut env);
+    assert_eq!(code, 2);
+    assert!(env.stderr[0].contains("fixtures 校验失败:"));
+    assert!(env.stderr[0].contains("caseId 须为 CD<n>"));
+    write_fixtures(
+        &root,
+        &json!({"cases": [
+            {"caseId":"CD1","symbol":"S","addr":format!("é{}", "a".repeat(40)),"anchor":{"tickCount":1},"expect":{"verdict":"cheat"},"expectSince":"s","expectBecause":"b"}
+        ]}),
+    );
+    let mut env2 = cheat_env(root.clone(), dummy_gw());
+    let code2 = cheat_run(&["--list".to_string()], &mut env2);
+    assert_eq!(code2, 2);
+    assert!(env2.stderr[0].contains("addr 须为 0x+40hex"));
+    // run mode (dry) also validates first → exit 2, no panic
+    let mut env3 = cheat_env(root, dummy_gw());
+    let code3 = cheat_run(&["--dry".to_string()], &mut env3);
     assert_eq!(code3, 2);
+}
+
+#[test]
+fn cheat_list_precedence_and_meta_error_and_undefined_verdict() {
+    let root = tmp_root("cheat-prec");
+    write_fixtures(
+        &root,
+        &json!({"cases": [
+            {"caseId":"CD1","symbol":"S","addr":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","anchor":{"tickCount":1},"expect":{"cheatProbGte":5},"expectSince":"s","expectBecause":"b"}
+        ]}),
+    );
+    // --list wins over non-dry --experiment / --add (JS main order)
+    let mut env = cheat_env(root.clone(), dummy_gw());
+    let code = cheat_run(
+        &["--list".into(), "--experiment".into(), "exp1".into()],
+        &mut env,
+    );
+    assert_eq!(code, 0, "stderr={:?}", env.stderr);
+    assert_eq!(env.logs[0], "作弊盘回归集共 1 票：");
+    let mut env2 = cheat_env(root.clone(), dummy_gw());
+    let code2 = cheat_run(
+        &["--list".into(), "--add".into(), "0xabc".into(), "--case".into(), "CD2".into(), "--note".into(), "n".into()],
+        &mut env2,
+    );
+    assert_eq!(code2, 0);
+
+    // --update-expect with missing old expect.verdict → JSON.stringify(undefined) → "undefined"
+    write_archive(
+        &root,
+        "cd-run-2026-01-03T00-00-00-000Z.json",
+        &json!({"ranAt":"2026-01-03T00:00:00Z","results":[{"caseId":"CD1","interp":{"phenomena":null,"extLevels":null,"activityLevel":null,"bundledDominance":null,"abnormalBehavior":null,"anchors":null}}]}),
+    );
+    let mut env3 = cheat_env(root.clone(), dummy_gw());
+    let code3 = cheat_run(
+        &["--update-expect".into(), "CD1".into(), "--because".into(), "b".into()],
+        &mut env3,
+    );
+    assert_eq!(code3, 0, "stderr={:?}", env3.stderr);
+    assert!(env3.logs[0].contains("expect.verdict 人工改写：undefined"));
+
+    // loadTokenMeta gateway error prefix wss_events 查询失败
+    struct ErrMetaGw;
+    impl CheatGateway for ErrMetaGw {
+        fn pull_ticks_to_anchor(&mut self, _t: &str, _n: usize) -> Result<Vec<JsVal>, String> {
+            Ok((0..2).map(mk_tick).collect())
+        }
+        fn pull_full(&mut self, _t: &str) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+        fn load_token_meta_rows(&mut self, _t: &str) -> Result<Vec<JsVal>, String> {
+            Err("meta boom".into())
+        }
+        fn fetch_first_buys(&mut self, _e: &str) -> Result<Vec<JsVal>, String> { Ok(vec![]) }
+    }
+    write_fixtures(
+        &root,
+        &json!({"cases": [sample_case("CD1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "cheat")]}),
+    );
+    let clock: Rc<dyn Clock> = Rc::new(FixedClock::new(1_767_225_600_000.0));
+    let mut env4 = CheatEnv::new(root.clone(), clock, Box::new(ErrMetaGw));
+    let code4 = cheat_run(&["--dry".to_string()], &mut env4);
+    assert_eq!(code4, 0);
+    assert!(
+        env4.stderr.iter().any(|l| l.contains("wss_events 查询失败: meta boom")),
+        "stderr={:?}",
+        env4.stderr
+    );
 }

@@ -14,6 +14,7 @@
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
     "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
     "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
@@ -3464,6 +3465,349 @@
         "lastTickTime": 11000,
         "maxChangePercent": 100,
         "finalChangePercent": -9.999999999999998
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_empty_throws",
+      "input": {
+        "ticks": [],
+        "totalSupply": 0
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'ts')"
+        }
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_unique_traders_svz",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": 1,
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1,
+            "traderAddress": "1",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1,
+            "traderAddress": 1,
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.3,
+            "priceUsd": 1,
+            "traderAddress": true,
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 10
+      },
+      "expect": {
+        "highestPriceBnb": 1.3,
+        "highestPriceUsd": 1,
+        "peakIdx": 3,
+        "peakTimeSeconds": 3,
+        "firstTickTime": 0,
+        "lastTickTime": 3000,
+        "lastPriceBnb": 1.3,
+        "uniqueTraders": 3,
+        "totalBuyBnb": 0.04,
+        "totalSellBnb": 0,
+        "buyCount": 4,
+        "sellCount": 0,
+        "tickCount": 4,
+        "ageSeconds": 3,
+        "drawdownFromHighestPct": 0,
+        "maxMarketCap": 10,
+        "priceChangePct": 30.000000000000004,
+        "firstUsablePriceBnb": 1,
+        "maxChangePercent": 30.000000000000004,
+        "finalChangePercent": 30.000000000000004,
+        "beforePeakMaxMinRatio": null
+      }
+    },
+    {
+      "op": "tc.computeViolentCrashBlocks",
+      "expectId": "violent_blocks_nan_bn",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 100,
+          "floorPrice": 0.7
+        }
+      },
+      "expect": [
+        {
+          "$jsNumber": "NaN"
+        }
+      ]
+    },
+    {
+      "op": "tc.computeMaxBlockDropPct",
+      "expectId": "max_block_drop_nan_bn",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 100,
+          "floorPrice": 0.7
+        }
+      },
+      "expect": -30.000000000000004
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_mcap_throws",
+      "input": {
+        "metrics": {
+          "maxMarketCap": "15000",
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "metrics.maxMarketCap.toFixed is not a function"
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_ratio_throws",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 16000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": "2.5",
+          "maxBlockDropPct": 0
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "metrics.beforePeakMaxMinRatio.toFixed is not a function"
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_mcap_nondiag",
+      "input": {
+        "metrics": {
+          "maxMarketCap": "15000",
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {}
+      },
+      "expect": {
+        "category": "high_mcap",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_lowact_missing_ts",
+      "input": {
+        "ticks": [
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "config": {
+          "totalSupply": 100
+        },
+        "options": {}
+      },
+      "expect": {
+        "category": "low_activity",
+        "maxMarketCap": 0,
+        "classInfo": null,
+        "flashCrashPeriod": null,
+        "blockDump": null,
+        "violentCrashBlocks": [],
+        "firstTickTime": {
+          "$jsUndefined": true
+        },
+        "lastTickTime": {
+          "$jsUndefined": true
+        },
+        "maxChangePercent": 19.999999999999996,
+        "finalChangePercent": 19.999999999999996,
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_missing_ts",
+      "input": {
+        "ticks": [
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "w",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 0.4,
+            "traderAddress": "w",
+            "blockNumber": 2,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": {
+          "$jsUndefined": true
+        },
+        "peakPrice": 1,
+        "floorTime": 8000,
+        "floorPrice": 0.4
       }
     },
     {

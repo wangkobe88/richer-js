@@ -35,13 +35,6 @@ fn get_or<'a>(input: &'a JsVal, key: &str, default: JsVal) -> JsVal {
     }
 }
 
-fn opt_f64_vec(v: &JsVal) -> Option<Vec<f64>> {
-    match v {
-        JsVal::Array(items) => Some(items.iter().map(to_num).collect()),
-        _ => None,
-    }
-}
-
 type OpResult = Result<JsVal, richer_analysis::engine_contract::JsThrowError>;
 
 fn run_op(op: &str, input: &JsVal) -> OpResult {
@@ -83,7 +76,7 @@ fn run_op(op: &str, input: &JsVal) -> OpResult {
         "tc.computeTickMetrics" => {
             let ticks = get(input, "ticks");
             let ts = get_or(input, "totalSupply", JsVal::Number(0.0));
-            Ok(tc::compute_tick_metrics(&ticks, to_num(&ts)))
+            tc::compute_tick_metrics(&ticks, to_num(&ts))
         }
         "tc.computeViolentCrashBlocks" => {
             let ticks = get(input, "ticks");
@@ -110,14 +103,14 @@ fn run_op(op: &str, input: &JsVal) -> OpResult {
             let config = get_or(input, "config", JsVal::object());
             let options = get_or(input, "options", JsVal::object());
             let diag = prop(&options, "diagnostic").js_truthy();
-            Ok(tc::classify_from_metrics(&metrics, &config, diag))
+            tc::classify_from_metrics(&metrics, &config, diag)
         }
         "tc.classifyToken" => {
             let ticks = get(input, "ticks");
             let config = get_or(input, "config", JsVal::object());
             let options = get_or(input, "options", JsVal::object());
             let diag = prop(&options, "diagnostic").js_truthy();
-            Ok(tc::classify_token(&ticks, &config, diag))
+            tc::classify_token(&ticks, &config, diag)
         }
         "tc.computeFirstIdleVisibleAt" => {
             let ticks = get(input, "ticks");
@@ -154,9 +147,9 @@ fn run_op(op: &str, input: &JsVal) -> OpResult {
             let hs = if matches!(hs_v, JsVal::Undefined) {
                 None
             } else {
-                opt_f64_vec(&hs_v).or(Some(bp::FWD_HORIZONS_SEC.to_vec()))
+                Some(hs_v)
             };
-            Ok(bp::compute_forward_returns(&rows, &ac, hs.as_deref()))
+            Ok(bp::compute_forward_returns(&rows, &ac, hs.as_ref()))
         }
         "bp.buildEpisodes" => Ok(bp::build_episodes(&get(input, "trades"))),
         "bp.episodePnlBnb" => {
@@ -206,7 +199,7 @@ fn run_op(op: &str, input: &JsVal) -> OpResult {
             Ok(gd::classify_zero_signal_sub_bucket(&get(input, "input")))
         }
         "gd.normalizeSignal" => Ok(gd::normalize_signal(&get(input, "sig"))),
-        "gd.legsForReplay" => Ok(gd::legs_for_replay(&get(input, "buyLegs"))),
+        "gd.legsForReplay" => gd::legs_for_replay(&get(input, "buyLegs")),
         "gd.pickEarliestShouldBuy" => Ok(gd::pick_earliest_should_buy(
             &get(input, "hits"),
             &get(input, "byId"),
@@ -232,7 +225,7 @@ fn tools_fixtures_parity() {
         .get("fixtures")
         .and_then(|v| v.as_array())
         .expect("fixtures array");
-    assert_eq!(fixtures.len(), 5, "5 tools fixtures expected");
+    assert_eq!(fixtures.len(), 6, "6 tools fixtures expected");
     let mut total_ops = 0usize;
     let mut js_only = 0usize;
     let opts = CompareOptions {
@@ -242,7 +235,7 @@ fn tools_fixtures_parity() {
     for f in fixtures {
         let file = f.get("file").and_then(|v| v.as_str()).unwrap();
         // mine_ladder is exercised by richer-cli tests (needs richer-fa).
-        if file == "mine_ladder.json" {
+        if file == "mine_ladder.json" || file == "daily_parse.json" {
             continue;
         }
         let text = fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("read {file}: {e}"));
@@ -305,7 +298,7 @@ fn class_info_key_order_locked() {
             .collect(),
     );
     let cfg = JsVal::object_pairs([("totalSupply", JsVal::Number(1000.0))]);
-    let out = tc::classify_token(&ticks, &cfg, false);
+    let out = tc::classify_token(&ticks, &cfg, false).expect("classify_token");
     let ci = prop(&out, "classInfo");
     let keys: Vec<String> = match &ci {
         JsVal::Object(es) => es.iter().map(|(k, _)| k.clone()).collect(),

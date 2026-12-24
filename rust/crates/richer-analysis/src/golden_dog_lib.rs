@@ -144,7 +144,8 @@ pub fn is_fast_graduation(input: &JsVal) -> bool {
     let create_block = prop(input, "createBlock");
     let graduation_block = prop(input, "graduationBlock");
     let below_v = prop(input, "belowBlocks");
-    let below_blocks = if below_v.is_nullish() {
+    // JS default parameter applies only to `undefined`; null → Number(null)=0.
+    let below_blocks = if matches!(below_v, JsVal::Undefined) {
         FAST_GRADUATION_BELOW_BLOCKS
     } else {
         to_num(&below_v)
@@ -175,6 +176,8 @@ pub fn select_golden_dogs(profiles: &JsVal, opts: &JsVal) -> JsVal {
             .iter()
             .map(|s| JsVal::String((*s).to_string()))
             .collect()
+    } else if let JsVal::String(st) = &exclude_v {
+        st.chars().map(|c| JsVal::String(c.to_string())).collect()
     } else {
         arr_of(&exclude_v).to_vec()
     };
@@ -493,10 +496,24 @@ fn map_get_entry(map: &JsVal, key: &JsVal) -> JsVal {
 }
 
 /// `legsForReplay(buyLegs)` → `{ legs, byId }` (`byId` encoded as `$jsMap` markers).
-pub fn legs_for_replay(buy_legs: &JsVal) -> JsVal {
+/// `null`/`undefined` legs throw JS TypeError on `leg.priority`.
+pub fn legs_for_replay(buy_legs: &JsVal) -> Result<JsVal, crate::engine_contract::JsThrowError> {
     let mut legs: Vec<JsVal> = Vec::new();
     let mut map_entries: Vec<(JsVal, JsVal)> = Vec::new();
     for leg in arr_of(buy_legs) {
+        match leg {
+            JsVal::Null => {
+                return Err(crate::engine_contract::JsThrowError::type_error(
+                    "Cannot read properties of null (reading 'priority')",
+                ))
+            }
+            JsVal::Undefined => {
+                return Err(crate::engine_contract::JsThrowError::type_error(
+                    "Cannot read properties of undefined (reading 'priority')",
+                ))
+            }
+            _ => {}
+        }
         let id_v = if leg.js_truthy() {
             prop(leg, "id")
         } else {
@@ -581,10 +598,10 @@ pub fn legs_for_replay(buy_legs: &JsVal) -> JsVal {
                 .collect(),
         ),
     )]);
-    obj(vec![
+    Ok(obj(vec![
         ("legs", JsVal::array(legs)),
         ("byId", by_id),
-    ])
+    ]))
 }
 
 /// `pickEarliestShouldBuy(mineHits, byId)`.

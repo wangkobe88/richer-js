@@ -470,6 +470,29 @@ fn gd_arg_parse_contract() {
     assert!(a.deep && a.dry);
     assert_eq!(a.pack, "trading-standard-v1");
     assert_eq!(a.exclude, vec!["wash", "high_mcap_wash", "pump_dump"]);
+    // N8: empty strings are falsy like JS `argVal(k) || default`
+    assert_eq!(
+        gd_parse_args(&["--exp".into(), "".into()]).unwrap_err(),
+        "usage"
+    );
+    assert_eq!(
+        gd_parse_args(&["--window".into(), "".into(), "".into()]).unwrap_err(),
+        "usage"
+    );
+    let b = gd_parse_args(&[
+        "--exp".into(),
+        "e".into(),
+        "--pack".into(),
+        "".into(),
+        "--exclude-cat".into(),
+        "".into(),
+        "--min-gain".into(),
+        "".into(),
+    ])
+    .unwrap();
+    assert_eq!(b.pack, "trading-standard-v1");
+    assert_eq!(b.exclude, vec!["wash", "high_mcap_wash", "pump_dump"]);
+    assert_eq!(b.min_gain, 500.0);
 }
 
 fn gd_fixture_gateway() -> FakeGdGateway {
@@ -528,8 +551,13 @@ fn gd_exp_dry_buckets_and_fast_graduation() {
         "== 宇宙 == exp 实验 exp-1234；token 数=3（去重 3）"
     );
     let gold_line = "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：1 只（快出内盘剔除 1 只）";
+    // JS run.mjs prints the golden-dog banner exactly once (B1).
+    assert_eq!(env.logs.iter().filter(|l| *l == gold_line).count(), 1);
     assert_eq!(env.logs[1], gold_line);
-    assert_eq!(env.logs[2], gold_line, "banner printed twice (JS parity)");
+    assert_eq!(
+        env.logs[2],
+        "   0xcccccccccccccccccccccccccccccccccccccccc  CCC        800%  quality [discovered]"
+    );
     assert!(env.logs.iter().any(|l| l.contains("[剔除·快出内盘 2块]")));
     assert!(env.logs.iter().any(|l| l.contains("== 分桶汇总 ==")));
     assert!(env.logs.iter().any(|l| l.contains("D·D3_OR_D4: 1")));

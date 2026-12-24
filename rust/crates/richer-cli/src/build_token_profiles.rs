@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use richer_analysis::jsutil::{prop, to_num};
-use richer_analysis::jstime::{date_parse_value, to_iso_string};
+use richer_analysis::jstime::{date_ms_of, to_iso_string};
 use richer_analysis::token_classifier::{
     classify_token, compute_first_idle_visible_at, map_db_tick_row, CLASSIFIER_VERSION,
     DEFAULT_QUALITY_MARKET_CAP_THRESHOLD,
@@ -213,6 +213,15 @@ fn opt_iso(v: &JsVal) -> JsVal {
     }
 }
 
+/// JS truthy gate (`r.firstTickTime ? new Date(...).toISOString() : null`).
+fn opt_iso_truthy(v: &JsVal) -> JsVal {
+    if !v.js_truthy() {
+        JsVal::Null
+    } else {
+        opt_iso(v)
+    }
+}
+
 /// `buildProfileRow(addr, r, visMs, nowIso)`.
 pub fn build_profile_row(addr: &str, r: &JsVal, vis_ms: &JsVal, now_iso: &str) -> JsVal {
     let max_mc_raw = prop(r, "maxMarketCap");
@@ -274,8 +283,8 @@ pub fn build_profile_row(addr: &str, r: &JsVal, vis_ms: &JsVal, now_iso: &str) -
         ("flash_crash_period", flash),
         ("block_dump", block_dump),
         ("violent_crash_blocks", violent),
-        ("first_tick_time", opt_iso(&prop(r, "firstTickTime"))),
-        ("last_tick_time", opt_iso(&prop(r, "lastTickTime"))),
+        ("first_tick_time", opt_iso_truthy(&prop(r, "firstTickTime"))),
+        ("last_tick_time", opt_iso_truthy(&prop(r, "lastTickTime"))),
         ("conflict", JsVal::Null),
     ]);
     obj(vec![
@@ -380,10 +389,14 @@ fn run_main(args: &BuildArgs, chunk_tokens: usize, env: &mut BuildEnv) -> Result
     if let Some(exp_id_raw) = &args.experiment {
         let exp_id = exp_id_raw.clone();
         if !exp_id.is_empty() {
-            let exp = match env.gateway.experiment_row(&exp_id)? {
-                Some(e) => e,
-                None => {
-                    env.stderr.push("实验不存在: undefined".to_string());
+            let exp = match env.gateway.experiment_row(&exp_id) {
+                Ok(Some(e)) => e,
+                Ok(None) => {
+                    env.stderr.push("实验不存在: null".to_string());
+                    return Err("__DIRECT_EXIT__".to_string());
+                }
+                Err(msg) => {
+                    env.stderr.push(format!("实验不存在: {}", msg));
                     return Err("__DIRECT_EXIT__".to_string());
                 }
             };
@@ -435,12 +448,17 @@ fn run_main(args: &BuildArgs, chunk_tokens: usize, env: &mut BuildEnv) -> Result
         }
     }
     if let Some(days) = args.days {
-        let latest = match env.gateway.latest_tick()? {
-            Some(l) => l,
-            None => return Err("wss_price_ticks 最新行查询失败: undefined".to_string()),
+        let latest = match env.gateway.latest_tick() {
+            Ok(Some(l)) => l,
+            Ok(None) => {
+                return Err("wss_price_ticks 最新行查询失败: null".to_string())
+            }
+            Err(msg) => {
+                return Err(format!("wss_price_ticks 最新行查询失败: {}", msg))
+            }
         };
         let latest_bt = prop(&latest, "block_time");
-        let latest_ms = date_parse_value(&latest_bt);
+        let latest_ms = date_ms_of(&latest_bt);
         let since_ms = latest_ms - days * DAY_MS;
         let since_iso = to_iso_string(since_ms)?;
         let mut n = 0usize;
@@ -619,7 +637,7 @@ fn run_main(args: &BuildArgs, chunk_tokens: usize, env: &mut BuildEnv) -> Result
             let ticks_v = JsVal::array(slim_ticks.clone());
             let supply = meta.get(addr).copied().unwrap_or(0.0);
             let cfg = obj(vec![("totalSupply", JsVal::Number(supply))]);
-            let r = classify_token(&ticks_v, &cfg, true);
+            let r = classify_token(&ticks_v, &cfg, true).map_err(|e| e.message)?;
             let vis = compute_first_idle_visible_at(&ticks_v, &JsVal::object());
             let cat = prop(&r, "category").js_to_string();
             if let Some(pos) = dist.iter().position(|(k, _)| *k == cat) {
@@ -654,14 +672,16 @@ fn run_main(args: &BuildArgs, chunk_tokens: usize, env: &mut BuildEnv) -> Result
         tokens_with_ticks += slim_by_tok.len();
         if let Some(resume_file) = &args.resume {
             use std::io::Write;
-            if let Ok(mut f) = fs::OpenOptions::new().append(true).open(resume_file) {
-                let _ = writeln!(f, "{}", c);
-            }
+            let mut f = fs::OpenOptions::new()
+                .append(true)
+                .open(resume_file)
+                .map_err(|e| format!("续跑文件追加失败: {}", e))?;
+            writeln!(f, "{}", c).map_err(|e| format!("续跑文件追加失败: {}", e))?;
         }
         let el = (env.clock.now_ms() - t0) / 1000.0;
         let done_le = done.iter().filter(|x| **x <= c as i64).count();
         let done_chunks = (c + 1) - done_le;
-        let done_total = chunk_count.saturating_sub(done.len());
+        let done_total = chunk_count as i64 - done.len() as i64;
         let cum = (((c + 1) * chunk_tokens).min(token_list.len())) as f64;
         let el_s = {
             let dv = jsnum::JsValue::Number(0.0);

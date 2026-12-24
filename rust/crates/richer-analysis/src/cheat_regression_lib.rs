@@ -54,7 +54,7 @@ pub fn patterns_jsval() -> JsVal {
 
 fn is_valid_cd(s: &str) -> bool {
     let bytes = s.as_bytes();
-    if bytes.len() < 3 || &s[..2] != "CD" {
+    if bytes.len() < 3 || !bytes.starts_with(b"CD") {
         return false;
     }
     bytes[2..].iter().all(|b| b.is_ascii_digit())
@@ -62,8 +62,10 @@ fn is_valid_cd(s: &str) -> bool {
 
 fn is_addr(s: &str) -> bool {
     let bytes = s.as_bytes();
+    // JS regex /^0x[0-9a-fA-F]{40}$/ on UTF-16 code units: only ASCII hex
+    // passes, so any non-ASCII input fails length/hex checks without slicing.
     bytes.len() == 42
-        && &s[..2] == "0x"
+        && bytes.starts_with(b"0x")
         && bytes[2..].iter().all(|b| b.is_ascii_hexdigit())
 }
 

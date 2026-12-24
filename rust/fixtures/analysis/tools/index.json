@@ -14,6 +14,7 @@
     "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
     "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
     "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
     "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
     "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
@@ -23,7 +24,7 @@
       "id": "token_classifier",
       "file": "token_classifier.json",
       "description": "token-classifier bsc-v3 pure functions (constants/map/deriver/classify/visible-at)",
-      "opCount": 87,
+      "opCount": 96,
       "expectIds": [
         "const_constants",
         "const_scoring",
@@ -103,6 +104,15 @@
         "ct_flash_crash_token",
         "ct_block_dump_token",
         "ct_key_order",
+        "metrics_empty_throws",
+        "metrics_unique_traders_svz",
+        "violent_blocks_nan_bn",
+        "max_block_drop_nan_bn",
+        "cm_string_mcap_throws",
+        "cm_string_ratio_throws",
+        "cm_string_mcap_nondiag",
+        "ct_lowact_missing_ts",
+        "fc_missing_ts",
         "vis_empty",
         "vis_below_min",
         "vis_idle_60s",
@@ -118,7 +128,7 @@
       "id": "cheat_regression_lib",
       "file": "cheat_regression_lib.json",
       "description": "cheat-detection lib.mjs pure functions",
-      "opCount": 31,
+      "opCount": 35,
       "expectIds": [
         "val_valid_multi",
         "val_empty_cases",
@@ -135,6 +145,10 @@
         "val_missing_expect",
         "val_missing_trace",
         "val_null_doc",
+        "val_non_ascii_caseid",
+        "val_non_ascii_addr",
+        "val_non_ascii_addr2",
+        "val_non_ascii_both",
         "interp_full",
         "interp_missing_keys",
         "interp_null",
@@ -157,7 +171,7 @@
       "id": "buy_point_lib",
       "file": "buy_point_lib.json",
       "description": "buy-point lib.mjs pure functions",
-      "opCount": 27,
+      "opCount": 29,
       "expectIds": [
         "dedupe_exact_window_dropped",
         "dedupe_unsorted_same_ms_id",
@@ -172,6 +186,7 @@
         "fwd_bad_anchor",
         "fwd_no_entry",
         "fwd_anchor_past_rows",
+        "fwd_string_horizon",
         "fwd_half_open_boundary",
         "episodes_two_closed_one_open",
         "episodes_sell_first",
@@ -185,14 +200,15 @@
         "quote_none",
         "trade_points_mixed",
         "filter_grades",
-        "filter_default_map"
+        "filter_default_map",
+        "filter_empty_token_grade"
       ]
     },
     {
       "id": "golden_dog_lib",
       "file": "golden_dog_lib.json",
       "description": "golden-dog-miss lib.mjs pure functions",
-      "opCount": 45,
+      "opCount": 49,
       "expectIds": [
         "consts",
         "fast_0",
@@ -203,9 +219,11 @@
         "fast_strings",
         "fast_below_override",
         "fast_no_args",
+        "fast_below_null",
         "select_default",
         "select_opts",
         "select_empty_opts",
+        "select_exclude_string",
         "age_union_two",
         "age_union_open",
         "age_union_or",
@@ -230,6 +248,8 @@
         "ns_no_meta",
         "ns_gateLayer_no_ptype",
         "replay_legs",
+        "replay_leg_null_throws",
+        "replay_leg_undef_throws",
         "pick_hit",
         "pick_hit_known",
         "pick_hit_unknown_leg",
@@ -254,8 +274,32 @@
         "ml_bad_cond",
         "ml_sorted_by_priority"
       ]
+    },
+    {
+      "id": "daily_parse",
+      "file": "daily_parse.json",
+      "description": "daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)",
+      "opCount": 16,
+      "expectIds": [
+        "dp_token_protocol",
+        "dp_token_crlf",
+        "dp_token_progress_and_cat",
+        "dp_wallet_protocol",
+        "dp_wallet_crlf",
+        "dp_wallet_no_ws",
+        "dp_wallet_newline_ws",
+        "dp_wallet_progress_only",
+        "dp_scan_protocol",
+        "dp_scan_spaces",
+        "dp_scan_nodump",
+        "dp_build_protocol",
+        "dp_build_bad_days",
+        "dp_build_bad_wallets",
+        "dp_build_old_cache",
+        "dp_build_no_unit"
+      ]
     }
   ],
-  "totalOps": 196,
-  "totalExpectIds": 196
+  "totalOps": 231,
+  "totalExpectIds": 231
 }

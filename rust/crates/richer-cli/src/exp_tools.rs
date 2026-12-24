@@ -62,7 +62,7 @@ pub fn run_exp_types(argv: &[String], env: &mut ExpTypesEnv) -> i32 {
     let row = match env.gateway.experiment_row(&exp) {
         Ok(Some(r)) => r,
         Ok(None) => {
-            env.stderr.push("EXP_MISSING undefined".to_string());
+            env.stderr.push("EXP_MISSING null".to_string());
             return 4;
         }
         Err(msg) => {
@@ -290,10 +290,19 @@ pub fn run_exp_window(argv: &[String], env: &mut ExpWindowEnv) -> i32 {
     }
     let got = &written[0];
     let got_cfg = prop(got, "config");
-    let g = {
-        let b = prop(&got_cfg, "backtest");
-        if b.js_truthy() { b } else { JsVal::object() }
+    let bt_readback = if got_cfg.js_truthy() {
+        prop(&got_cfg, "backtest")
+    } else {
+        JsVal::Undefined
     };
+    if !bt_readback.js_truthy() {
+        // JS `got.config.backtest.startTime` throws TypeError into top-level catch → FATAL exit 1.
+        env.stderr.push(
+            "FATAL TypeError: Cannot read properties of undefined (reading 'startTime')".to_string(),
+        );
+        return 1;
+    }
+    let g = bt_readback;
     let g_start = prop(&g, "startTime");
     let g_end = prop(&g, "endTime");
     let g_start_ok = matches!(&g_start, JsVal::String(x) if *x == start);

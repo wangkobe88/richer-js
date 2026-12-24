@@ -99,7 +99,9 @@ fn write_pretty(v: &JsVal, level: usize, out: &mut String) {
 /// `JSON.stringify(v)` compact.
 pub fn compact_stringify(v: &JsVal) -> String {
     match v {
-        JsVal::Null | JsVal::Undefined => "null".to_string(),
+        // JS `JSON.stringify(undefined)` returns undefined; template `${...}` renders "undefined".
+        JsVal::Undefined => "undefined".to_string(),
+        JsVal::Null => "null".to_string(),
         other => other.js_json_stringify(),
     }
 }

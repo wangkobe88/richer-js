@@ -3,7 +3,7 @@
 //!
 //! DIV-M3-TOOLS-002 (Lead 2026-12-24): Rust uses ≤100-token `.in` batches
 //! (JS=200) and paginates `.range(off, off+999)` for token_profiles /
-//! wss_events / signals / ticks. DIV-M3-TOOLS-004 quirk: JS async `main()`
+//! wss_events / signals / ticks. OQ-5 / spec §2.3.2 B4 quirk: JS async `main()`
 //! return value is discarded → process always exits 0 even with partialFail;
 //! Rust default reproduces exit 0 (usage/FATAL still exit 1).
 
@@ -157,18 +157,24 @@ fn arg_val(argv: &[String], key: &str) -> Option<String> {
         .and_then(|i| argv.get(i + 1).cloned())
 }
 
+/// JS `argVal(k) || default` — empty string is falsy and falls back.
+fn arg_val_truthy(argv: &[String], key: &str) -> Option<String> {
+    arg_val(argv, key).filter(|s| !s.is_empty())
+}
+
 fn has_flag(argv: &[String], key: &str) -> bool {
     argv.iter().any(|a| a == key)
 }
 
 /// Manual arg parse mirroring `run.mjs` (`argVal`/`has`; unknown args ignored).
 pub fn parse_args(argv: &[String]) -> Result<GoldenDogArgs, String> {
-    let exp = arg_val(argv, "--exp");
-    let win_start = arg_val(argv, "--window");
+    let exp = arg_val_truthy(argv, "--exp");
+    let win_start = arg_val_truthy(argv, "--window");
     let win_end = if win_start.is_some() {
         argv.iter()
             .position(|a| a == "--window")
             .and_then(|i| argv.get(i + 2).cloned())
+            .filter(|s| !s.is_empty())
     } else {
         None
     };
@@ -181,15 +187,16 @@ pub fn parse_args(argv: &[String]) -> Result<GoldenDogArgs, String> {
     if exp.is_some() && win_start.is_some() {
         return Err("__mutex__".to_string());
     }
-    let pack = arg_val(argv, "--pack").unwrap_or_else(|| "trading-standard-v1".to_string());
+    let pack = arg_val_truthy(argv, "--pack")
+        .unwrap_or_else(|| "trading-standard-v1".to_string());
     let min_gain = {
-        let raw = arg_val(argv, "--min-gain");
+        let raw = arg_val_truthy(argv, "--min-gain");
         match raw {
-            Some(s) if !s.is_empty() => jsnum::string_to_number(&s),
-            _ => 500.0,
+            Some(s) => jsnum::string_to_number(&s),
+            None => 500.0,
         }
     };
-    let exclude: Vec<String> = match arg_val(argv, "--exclude-cat") {
+    let exclude: Vec<String> = match arg_val_truthy(argv, "--exclude-cat") {
         Some(s) => s
             .split(',')
             .map(|x| x.trim().to_string())
@@ -629,7 +636,10 @@ fn print_summary(env: &mut GoldenDogEnv, report: &[JsVal]) {
                 pad_end(&prop(r, "symbol").js_to_string(), 10),
                 prop(r, "max_change_percent").js_to_string(),
                 prop(r, "should_buy_leg").js_to_string(),
-                opt_or_null(prop(r, "should_buy_type")).js_to_string(),
+                {
+                    let sbt = prop(r, "should_buy_type");
+                    if sbt.is_nullish() { String::new() } else { sbt.js_to_string() }
+                },
                 prop(r, "should_buy_ts").js_to_string()
             ));
         }
@@ -676,7 +686,7 @@ fn build_report_markdown(
             excluded
                 .iter()
                 .map(|g| format!(
-                    "{}({}块, {})",
+                    "{}({}块, {}%)",
                     prop(g, "address").js_to_string(),
                     prop(g, "blocksToGraduation").js_to_string(),
                     prop(g, "max_change_percent").js_to_string()
@@ -689,25 +699,29 @@ fn build_report_markdown(
     l.push(String::new());
     for r in report {
         let addr = prop(r, "address").js_to_string();
-        let sym = prop(r, "symbol").js_to_string();
-        l.push(format!(
-            "## {} `{}`",
-            if sym.is_empty() { slice_utf16(&addr, 10) } else { sym },
-            addr
-        ));
+        let sym_v = prop(r, "symbol");
+        let sym = if sym_v.js_truthy() {
+            sym_v.js_to_string()
+        } else {
+            slice_utf16(&addr, 10)
+        };
+        l.push(format!("## {} `{}`", sym, addr));
         l.push(String::new());
+        let dash = |v: &JsVal| -> String {
+            if v.is_nullish() { "-".to_string() } else { v.js_to_string() }
+        };
         l.push(format!(
             "- 最高涨幅 {}% / 最终 {}% / 分类 {} / 峰值市值 ${}",
             prop(r, "max_change_percent").js_to_string(),
-            opt_or_null(prop(r, "final_change_percent")).js_to_string(),
-            opt_or_null(prop(r, "category")).js_to_string(),
-            opt_or_null(prop(r, "peak_mcap_usd")).js_to_string()
+            dash(&prop(r, "final_change_percent")),
+            dash(&prop(r, "category")),
+            dash(&prop(r, "peak_mcap_usd"))
         ));
         let label = prop(r, "label");
         l.push(format!(
             "- 分桶：**{}** {}",
             prop(r, "bucket").js_to_string(),
-            if label.is_nullish() { String::new() } else { label.js_to_string() }
+            if label.js_truthy() { label.js_to_string() } else { String::new() }
         ));
         let pc = prop(r, "primary_code");
         if pc.js_truthy() {
@@ -972,8 +986,6 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
         golden_dogs.len(),
         fast_excluded.len()
     );
-    // Source prints this banner twice (kept for parity).
-    env.logs.push(gold_line.clone());
     env.logs.push(gold_line);
     for g in &golden_dogs {
         let status = prop(g, "status");
@@ -982,7 +994,10 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
             prop(g, "address").js_to_string(),
             pad_end(&prop(g, "symbol").js_to_string(), 10),
             prop(g, "max_change_percent").js_to_string(),
-            opt_or_null(prop(g, "category")).js_to_string(),
+            {
+                let cat = prop(g, "category");
+                if cat.is_nullish() { "-".to_string() } else { cat.js_to_string() }
+            },
             if status.js_truthy() {
                 format!(" [{}]", status.js_to_string())
             } else {
@@ -1006,11 +1021,17 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
     let out_dir = data_dir.join(&ts);
     if args.list {
         if !args.dry {
-            let _ = fs::create_dir_all(&out_dir);
-            let _ = fs::write(
+            if let Err(e) = fs::create_dir_all(&out_dir) {
+                env.stderr.push(format!("FATAL {}", e));
+                return 1;
+            }
+            if let Err(e) = fs::write(
                 out_dir.join("excluded-fast-graduation.json"),
                 pretty_stringify(&JsVal::array(fast_excluded.clone())),
-            );
+            ) {
+                env.stderr.push(format!("FATAL {}", e));
+                return 1;
+            }
             env.logs.push(String::new());
             env.logs.push(format!(
                 "== 快出内盘排除清单 == {}/excluded-fast-graduation.json",
@@ -1137,7 +1158,13 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
     let mut report: Vec<JsVal> = Vec::new();
     let mut partial_fail = 0usize;
     let replay_legs = if args.deep {
-        Some(legs_for_replay(&JsVal::array(buy_legs.clone())))
+        match legs_for_replay(&JsVal::array(buy_legs.clone())) {
+            Ok(v) => Some(v),
+            Err(e) => {
+                env.stderr.push(format!("FATAL {}", e.message));
+                return 1;
+            }
+        }
     } else {
         None
     };
@@ -1290,15 +1317,24 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
         // B4/divergence: JS discards async main() return value → exit 0 always.
         return 0;
     }
-    let _ = fs::create_dir_all(&out_dir);
-    let _ = fs::write(
+    if let Err(e) = fs::create_dir_all(&out_dir) {
+        env.stderr.push(format!("FATAL {}", e));
+        return 1;
+    }
+    if let Err(e) = fs::write(
         out_dir.join("excluded-fast-graduation.json"),
         pretty_stringify(&JsVal::array(fast_excluded.clone())),
-    );
-    let _ = fs::write(
+    ) {
+        env.stderr.push(format!("FATAL {}", e));
+        return 1;
+    }
+    if let Err(e) = fs::write(
         out_dir.join("golden-dogs.json"),
         pretty_stringify(&JsVal::array(report.clone())),
-    );
+    ) {
+        env.stderr.push(format!("FATAL {}", e));
+        return 1;
+    }
     let cols = JsVal::array(
         CSV_COLUMNS
             .iter()
@@ -1306,9 +1342,15 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
             .collect(),
     );
     let csv = to_csv(&JsVal::array(report.clone()), &cols);
-    let _ = fs::write(out_dir.join("golden-dogs.csv"), csv.as_bytes());
+    if let Err(e) = fs::write(out_dir.join("golden-dogs.csv"), csv.as_bytes()) {
+        env.stderr.push(format!("FATAL {}", e));
+        return 1;
+    }
     let md = build_report_markdown(env, &report, &args, &pack_row, &fast_excluded);
-    let _ = fs::write(out_dir.join("report.md"), md.as_bytes());
+    if let Err(e) = fs::write(out_dir.join("report.md"), md.as_bytes()) {
+        env.stderr.push(format!("FATAL {}", e));
+        return 1;
+    }
     env.logs.push(String::new());
     env.logs.push(format!("== 输出 == {}/", out_dir.display()));
     env.logs.push("   golden-dogs.json / golden-dogs.csv / report.md".to_string());
