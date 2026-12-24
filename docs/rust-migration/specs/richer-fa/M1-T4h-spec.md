@@ -1,7 +1,7 @@
 # M1-T4h 实现规格：richer-fa 注入投影与停用模块耦合（67 键）
 
 - 编制：rm-js-archaeologist（2026-12-24）
-- 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；`git diff 093732b3..HEAD -- src/services/FourMemeFactorAggregator.js src/market-analysis/cheat-grade.js src/market-analysis/holder-concentration-factor.js` 为空（当前工作区 HEAD `77bacfed`，基线文件未变）
+- 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；`git diff 093732b3..HEAD -- src/services/FourMemeFactorAggregator.js src/market-analysis/cheat-grade.js src/market-analysis/holder-concentration-factor.js` 为空（编制时 HEAD `77bacfed`；QA 预审时工作区 HEAD `7bc8860c`；所列基线文件未变）
 - 目标 JS：`/Users/nobody1/Desktop/Codes/richer-js/src/services/FourMemeFactorAggregator.js`（12,349 行；源 sha256 `46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f`）
 - 关联常量/纯函数源：
   - `/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/cheat-grade.js`（sha256 `1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd`，FA 仅取 `CHEAT_LEVEL_SCORES`）
@@ -54,7 +54,7 @@
 | P8 | `cheat` 退化：`{}` / `{grade:'healthy'}` / `{grade:'bogus'}` / `{grade:'cheat',blocked:true,unhealthyGrades:3,strongbackerLike:1}` / `{blocked:1}` / `{strongbackerLike:true}` | `{}`→cheatGrade null/unhealthyGrades 0/blocked 0/strongbackerLike 0/其余 null；`'healthy'`→0、preCheatResult `'healthy'`；`'bogus'`→cheatGrade null 但 preCheatResult `'bogus'`；cheat→2/3/1/1；`blocked:1`→cheatBlocked **0**（严格 `===true`）；`strongbackerLike:true`→0（严格 `===1`） |
 | P9 | `bpHolderConcentration`（AN：posHolderCount 23/top1 53.4/前二 76.1/前三 78.5，vsLaunch=+60 / 换票 +5） | `3`（monopoly_sat）/ `2`（price_exempt，level 3→2）；`anchors:{}`→null；`anchors:{posHolderCount:2,top1HoldCircPct:95,buyerWalletCount:12}` at vsLaunch null → `3`（solo_control） |
 | P10 | 锚轨迹（CD381，fourmeme 常量 `FM=4496173469e-18`）：无锚 +60 → `mark(60)` → tick +8 → tick +60 → `mark(60)` → `mark(null)` → 清锚 | `null` → `0` → `1`（min=8）→ `1`（min 只减不增）→ `0`（重锚复位）→ `0`（min 由首个可靠价 60 接管）→ `null`；`mark(10)` → `1`（`<=10` 含等）；`mark(10.000001)` → `0`；`mark(-3)` 存 -3 ≤10 → `1` |
-| P11 | 锚 API 退化：`mark('',5)`/`mark(null,5)`/`mark(123,5)`/`mark('0xAbC',60)` 后 `get('0xAbC')`/`get('0xabc')`/大写 token state 构建 | false/false/false；`get` 两种大小写均返回 `{minVsLaunch:60}`；`mark(123,5)` 存 key `'123'`；**大写 state `0xAbC`/`0xRL` 构建查锚恒 miss**（`priceBackToAlmostLaunch=null`） |
+| P11 | 锚 API 退化：`mark('',5)` / `mark(null,5)` / `mark(0,5)` → false；`mark(123,5)` → **true**（存 key `'123'`）；`mark('0xAbC',60)` 后 `get('0xAbC')`/`get('0xabc')`；大写 token state 构建 | `mark('',5)=false`、`mark(null,5)=false`、`mark(0,5)=false`；`mark(123,5)=true` 且 `get('123')={minVsLaunch:5}`；`get` 两种大小写均返回 `{minVsLaunch:60}`；**大写 state `0xAbC`/`0xRL` 构建查锚恒 miss**（`priceBackToAlmostLaunch=null`） |
 | P12 | `factorPreBuy`: `{blocked:1,reason:'fam_holding_thin'}` / `{blocked:0,reason:null}` / `{}` / `{reason:'x'}` / `{blocked:false,reason:''}` | `1/'fam_holding_thin'` / `0/null` / **undefined/undefined（own-property 存在）** / `undefined/'x'` / `false/''` |
 | P13 | 跨实例共享与覆盖：fa1/fa2 共用模块级 Map；`setCheatFactors(addr,{grade:'cheat',blocked:true})` → fa2 见 2；二次 `{grade:'healthy'}` 整包替换 → 0/unhealthyGrades 0；clear 后 fa1 见 null；`clearCheatFactors('0xnone')`=false | 共享成立；整包替换；clear 返回 bool；`set*( '', ...)` 全 false、`get*` 未知 token null、`clear*` 未知 false（T4h 四组快照 API 矩阵一致；`gmgnEntry` 3 API 归 T4d 另测） |
 | P14 | prune 与复流：set narrative rating=3 + mark(60) → prune 旧 state → build null → 重新 register → build | 旧 state build 返回 null；re-register 后仍得 `narrativeRating=3`、anchor `{minVsLaunch:60}`、`priceBackToAlmostLaunch=0`（**override 不随 prune/清空**） |
@@ -91,7 +91,7 @@
 | `_buildFactorMap` CD381 双键 | 12028–12052（代码块 12037–12052） | `preCheatResult` + `priceBackToAlmostLaunch`（跨切片键） |
 | `_buildFactorMap` FP 投影 | 12054–12065（代码块 12060–12065） | `factorPreBuyBlocked`/`factorPreBuyReason` |
 | （不属于 T4h，但必须保持顺序）T4g 尾三键 | 12067–12086 | `mmShapeBrokenSec`/`mmShapeBrokenStrictSec`/`secSinceOrganicShape`；T4h 必须在其**之前**执行 |
-| 静态 API | 12091–12299 | 20 个 static 方法：T4h 实现 14（4 快照通道×3 + config 2）；锚 API 3 归 T4b；`gmgnEntry` API 3 归 T4d（§3.2） |
+| 静态 API | 12091–12299（方法体 12108–12295；12091 为注释起，12299 为静态挂载行） | 20 个 static 方法：T4h 实现 14（4 快照通道×3 + config 2）；锚 API 3 归 T4b；`gmgnEntry` API 3 归 T4d（§3.2） |
 | 动态 `require` | 11980 | 每次 build 内 lazy `require('../market-analysis/holder-concentration-factor').judgeHolderConcentration`（Rust 改为静态依赖 core/私有模块，无 DB/网络） |
 
 > `plan §5.3` 的"反证/弱覆盖"对 T4h 的实测细化见 §7.5。
@@ -171,8 +171,8 @@
 | 56 | `cheatWashPairSellPct` | number\|null | null | `_an.washPairSellPct ?? null` | 作弊 / 是（cheat） | OBS |
 | 57 | `preCheatResult` | string\|null | null | `_cgPc && _cgPc.grade ? _cgPc.grade : null`（truthy 判定，未知字符串原样透传） | 作弊 / 是（cheat） | RC |
 | 58 | `bpHolderConcentration` | 0\|1\|2\|3\|null | null | `_an ? judgeHolderConcentration({7 锚 ?? null}, currentVsLaunchPct ?? null).level : null` | 作弊派生 / 是（cheat snapshot 派生） | B |
-| 59 | `factorPreBuyBlocked` | 0\|1\|null | null | `_fp ? _fp.blocked : null`（快照在场但缺字段→undefined） | FP 门 / 是（FP 门） | FP-OBS |
-| 60 | `factorPreBuyReason` | string\|null | null | `_fp ? _fp.reason : null`（快照在场但缺字段→undefined） | FP 门 / 是（FP 门） | FP-OBS |
+| 59 | `factorPreBuyBlocked` | 0\|1\|null\|undefined（缺字段/非对象 truthy→own-property undefined） | null | `_fp ? _fp.blocked : null`（快照在场但缺字段→undefined） | FP 门 / 是（FP 门） | FP-OBS |
+| 60 | `factorPreBuyReason` | string\|null\|undefined（缺字段/非对象 truthy→own-property undefined） | null | `_fp ? _fp.reason : null`（快照在场但缺字段→undefined） | FP 门 / 是（FP 门） | FP-OBS |
 | 61 | `narrativeCategory` | string\|null | null | `_nar ? (_nar.category ?? null) : null` | 叙事 / 是（叙事） | NAR |
 | 62 | `narrativeRating` | 1\|2\|3\|9\|null | null | `_nar ? (_nar.rating ?? null) : null` | 叙事 / 是（叙事） | NAR |
 | 63 | `narrativeRetryDue` | 0\|1 | 0 | §4.2 六合取公式（`now` = build 入参） | 叙事 / 是（叙事） | NAR |
@@ -195,7 +195,7 @@
 | `priceBackToAlmostLaunch`（1 键）+ `_cheatGatePriceAnchor` + `markCheatGateEvaluated/getCheatGatePriceAnchor/clearCheatGatePriceAnchor` | 键清单属 **T4b**（82 键列表）；**T4b r3 分片**（`M1-T4b-spec.md` §5.15 已更新）：T4b 实现锚 API + 纯 helper `compute_price_back_to_almost_launch(vs_launch: Option<f64>, token: &str, anchors: &mut ...) -> Option<i64>`，返回键域 integer `0|1|null`；`fa-t4b-priceback-001` 锁默认 null/锚 API/JS 可达 null/helper 0/1 | **T4h 只做 full build 集成**：在 L12037–12052 调用 T4b 同一 helper/锚状态（含 min 写副作用），不另实现锚/helper/不复制公式；`fa-t4h-cheat-anchor-001`（T4c `currentVsLaunchPct` 接线后）验收 full build 级 0/1 与 min 推进；两份验收各自必过 |
 | `mmShapeBrokenSec`/`mmShapeBrokenStrictSec`/`secSinceOrganicShape` | **T4g**（L12067–12086） | T4h 必须在它们之前执行；不得在 T4h 发射/推进其状态 |
 | `currentVsLaunchPct`（T4c 键） | **T4c** | T4h 读 `factors.currentVsLaunchPct` 作为 `bpHolderConcentration` 第二参（`?? null`）与 `priceBack` 的 `_vsL`；T4h 不起算该键 |
-| `_buildSubsetFactorMap` 锚推进副作用（L9309–9330） | **T4i**（子集快路径） | 子集路径不发 `priceBackToAlmostLaunch` 键，但若 `state.tokenAddress` 命中锚（raw 大小写）仍会更新 `anchor.minVsLaunch`；T4i 必须保持该副作用（§4.6） |
+| `_buildSubsetFactorMap` 锚推进副作用（L9305–9328） | **T4i**（子集快路径） | 子集路径不发 `priceBackToAlmostLaunch` 键，但若 `state.tokenAddress` 命中锚（raw 大小写）仍会更新 `anchor.minVsLaunch`；T4i 必须保持该副作用（§4.6） |
 | `state.tokenAddress`/`_positions` 等 token 状态 | T4a/T4f | T4h 不新增/不写 `TokenState` 字段；T4h 集成只能经 T4b helper 触发 `_cheatGatePriceAnchor[...].minVsLaunch` 更新，不得改其它 shared 字段 |
 | `tweetAuthorType`(恒 0)、`dataCollectionRound` | T4a（§5.2 已归 T4a） | 叙事耦合的另两键已由 T4a 实现；T4h 不重复发射 |
 
@@ -292,7 +292,7 @@
 - **注意**：JS `_narrativeFactorOverrides` 等初始 `null`（不是空 Map）——影响 `clear*` 在"从未 set 过"时返回 `false`（`if (!map) return false;`）；首次有效 `set` 才创建 `Map`。Rust 用 `Option<IndexMap>` 复刻懒建与返回值差异。
 - **锚 Map 独立**：不随 cheat snapshot 清理而清；`clearCheatFactors` 不清锚；引擎 stop 两者同批调用仅因同生命周期。
 
-### 3.2 静态 API 全量语义（JS L12091–12299；20 个 static 方法：T4h 实现 14 / 锚 3 归 T4b / gmgnEntry 3 归 T4d）
+### 3.2 静态 API 全量语义（JS L12091–12299；方法体 12108–12295；20 个 static 方法：T4h 实现 14 / 锚 3 归 T4b / gmgnEntry 3 归 T4d）
 
 > **通道优先级与覆盖**：全模块六类（T4h 四通道 narrative / accountHealth / cheat / factorPreBuy；锚归 T4b；gmgnEntry 归 T4d）键集互斥，**通道间无优先级、互不覆盖**；同通道后 `set` **整包覆盖**（不合并、不保留旧字段），`clear` 后回到默认。`bpHolderConcentration` 只读 cheat 的 `anchors` 与本帧 `currentVsLaunchPct`；`preCheatResult` 只读 cheat 的 `grade`；`priceBackToAlmostLaunch` 只读独立锚 Map；`factorPreBuy*` 独立于 cheat（`setCheatFactors` 不会清 FP，反之亦然）。
 
@@ -358,7 +358,13 @@ let _narrativeFactorConfig = { ..._NARRATIVE_FACTOR_DEFAULTS };
   - `set_*_factors(&mut self, token: &str, snapshot: Value) -> bool`：`token.is_empty()` → false；`get_or_insert_with(IndexMap::new).insert(token.to_string(), snapshot)`；true。
   - `get_*_factors(&self, token: &str) -> Option<&Value>`：lookup 后 `value_truthy(v)` 为真才 `Some`，否则 `None`（复刻 `|| null`）。
   - `clear_*_factors(&mut self, token: &str) -> bool`：`map.as_mut().map(|m| m.shift_remove(token)).unwrap_or(false)`（或 `swap_remove`? **必须保插入序 → 用 `shift_remove`**；JS Map.delete 不重排剩余插入序）。
-  - 锚 3 方法（T4b 实现、T4h 调用；接口契约）：`mark_cheat_gate_evaluated(&mut self, token: &str, vs: &Value) -> bool`（`token.is_empty()` false；数值有限判定用 `value_strict_number_opt(Some(vs)).filter(|x| x.is_finite())`；key `token.to_lowercase()`）；`get_cheat_gate_price_anchor(&self, token: &str) -> Option<Value>`（key `token.to_lowercase()`；返回 `{"minVsLaunch": encode_number(min) 或 null}`）；`clear_cheat_gate_price_anchor(&mut self, token: &str) -> bool`（key `token.to_lowercase()`）。注意 JS `String(token || '')`：Rust `&str` 传 `""` 对应；`null` 输入由 fixture 层转 `""` 或标 `jsOnly`（`mark(null)` 为 false；`get(null)`→查空 key）。
+  - 锚 3 方法（**T4b r3 实现、T4h 集成调用；以下与工作树 `shared.rs`/`price_back.rs` 实际签名一致，T4h 不实现/不改签名**）：
+    - `SharedFaState::mark_cheat_gate_evaluated(&mut self, token_address: Option<&str>, vs_launch_pct: f64) -> bool`：`None` 或 `Some("")` → `false`；`vs_launch_pct.is_finite()` 才写 `Some(vs)`，非有限（NaN/±Infinity）→ `min_vs_launch=None`；key `token.to_lowercase()`；`true`。`FactorAggregator::mark_cheat_gate_evaluated(&self, Option<&str>, f64) -> bool` 锁 shared 转调。
+    - `SharedFaState::get_cheat_gate_price_anchor(&self, token_address: Option<&str>) -> Option<&CheatGatePriceAnchor>` / `FactorAggregator::get_cheat_gate_price_anchor(&self, Option<&str>) -> Option<CheatGatePriceAnchor>`（克隆；`CheatGatePriceAnchor { min_vs_launch: Option<f64> }`）；key `token_address.unwrap_or("").to_lowercase()`。
+    - `SharedFaState::clear_cheat_gate_price_anchor(&mut self, token_address: Option<&str>) -> bool` / `FactorAggregator` 同名锁 shared 转调；key 同上，无 map/键不存在→`false`。
+    - helper（T4b `price_back.rs`）：`compute_price_back_to_almost_launch(vs_launch: Option<f64>, token: &str, anchors: &mut Option<IndexMap<String, CheatGatePriceAnchor>>) -> Option<i64>`，返回 integer `0|1|null`；`vs_launch: Some(NaN)` 参与 `Math.min`（JS 语义），`None` 不更新 min；token raw 查（大小写不匹配 miss）；mutates `anchor.min_vs_launch`。
+    - **Harness 映射**：T4h op 层把 fixture 的 `token: null/undefined/""` → `None`（非字符串数字等边界标 `jsOnly`）；`vsLaunchPct` 按 JS `typeof number` 取数（含 `$jsNumber` 的 NaN/Infinity/-0，finite 保留），其它（`null`/`undefined`/字符串/bool）按 `Number.isFinite=false` 语义映射为 `f64::NAN` 再调用 T4b API（`-0` 保留）。
+    - **集成注意**：工作树 `t4b_factors.rs` 当前在 T4b 段以 `current_vs_launch_pct=None` 调用 helper 并写入 `priceBackToAlmostLaunch` 占位；**T4h 集成时必须用 T4c 因子表实际 `currentVsLaunchPct`（finite→`Some(v)`；null→`None`）调用同一 helper 并覆盖该键**，不得留下占位 null（min 单调/NaN 传播下重复调用幂等，但漏覆盖会恒 null）。
   - `set_narrative_factor_config(&mut self, cfg: &Value)`：按 §3.2.3 精确条件；`cfg` 非对象/falsy → no-op（JS `if (!cfg) return`；Rust `value_truthy` false 即返回）。
   - `narrative_factor_defaults() -> NarrativeFactorConfig`（返回常量副本）。
 - **借用/锁改动（必须）**：`build_factor_map_inner` 增加 `&mut SharedFaState`（锚 min 更新）；`FactorAggregator::build_factor_map`（`lifecycle.rs` L364）、`get_factor_keys`（L407）、`process_tick.rs` L105/L413、`wallet.rs` L169/L199 的 `shared_guard` 改为 `let mut shared_guard = crate::lock_shared(shared);` 并传 `&mut *shared_guard`；`wallet.rs` 签名 `shared: &SharedFaState` 相应改 `&mut SharedFaState` 或保持 Arc 锁入口（`apply_wallet_tick` 从 `self.shared` 取锁）。T4h 投影只能经 T4b helper 触发 `cheat_gate_price_anchor` 的 min 更新，不得改其它 shared 字段。
@@ -444,7 +450,7 @@ factors.issuerAccountState = _ah && _ah.state !== 'unknown' ? _ah.state : null;
 - **裁定（Lead；§9.1 已关闭 OPEN-Q2）**：`gmgnEntryChecked/Present/SmartWallets/WhaleWallets/RenownedWallets` 5 键的键定义/默认值/投影公式、模块级 `_gmgnEntryOverrides` Map、`setGmgnEntryFactors/getGmgnEntryFactors/clearGmgnEntryFactors` 静态 API **全部归 T4d 单一实现**（`docs/rust-migration/specs/richer-fa/M1-T4d-spec.md` §5 #69–#73、§7、§8 fixtures）。规范快照、`unknown`/缺字段/默认（checked 0 / present null / 三计数 null）、探针与测试锚（`_test_gmgn_entry_check.cjs` B 段）均以 T4d spec 为准。
 - **T4h 排除这 5 键**：T4h 不实现该 5 键投影与默认值、不实现 `_gmgnEntryOverrides` 与三静态 API、不在 T4h 67 键表/哈希、`fa-t4h-*` fixtures/ops/expect 中录入；`fa-t4h-gmgnentry-001` 取消（归 T4d fixtures，如 `fa-t4d-*`）。
 - **顺序槽引用（唯一集成义务）**：JS `_buildFactorMap` 中 L11834–11856 位于 `issuerAccountState`（L11818–11832）与作弊块（L11858 起）之间。T4h 的 `factor_map.rs`/`project_injections` **不得包含 gmgnEntry 分支**，但完整 build 必须在该同序位置调用 T4d 模块提供的 gmgnEntry 投影（或由 T4d 在等价顺序位置填键），以保证全量 490 键输出与 JS 顺序一致；不得漏调、不得在本 crate 复制第二份公式/默认值。
-- **对拍边界**：T4h fixtures 的 `projectFactors` 仅投影 T4h 67 键（加 §4.6 的 T4b 跨切片 `priceBackToAlmostLaunch` 集成项）；`gmgnEntry*` 不要求出现在 T4h 期望中、也不得因缺键而报错；若需整表联合对拍，由 T4d slice 负责该 5 键的期望与断言。
+- **对拍边界**：T4h fixtures 的 `projectFactors` 投影键集 = 67 键 `sliceKeys` ∪ 可选顶层 `integrationKeys`（仅 `["priceBackToAlmostLaunch"]` 用于 §4.6 的 T4b 跨切片集成；即 67 或 68 键，`sliceKeyCount`/sha 始终按 67 键清单）；`gmgnEntry*` 不要求出现在 T4h 期望中、也不得因缺键而报错；若需整表联合对拍，由 T4d slice 负责该 5 键的期望与断言。
 
 ### 4.5 作弊投影（56 键 + `bpHolderConcentration`，L11906–12026）
 
@@ -512,7 +518,7 @@ factors.bpHolderConcentration = _an ? (() => {
     7. 返回 `{level, bucket: LEVEL_BUCKETS[level], branch, trace}`；FA 只取 `.level`（number|null；`bucket` 映射 `none=0/weak=1/moderate=2/strong=3`）。
   - 探针 P9：vsLaunch=+60、AN（posHolderCount=23、top1=53.4、前二=76.1、前三=78.5）→ `3`；同 AN 但 vsLaunch=+5 → `2`（price_exempt）；`anchors:{}`→null；`{posHolderCount:2, top1HoldCircPct:95, buyerWalletCount:12}` + vsLaunch null → `3`（solo_control）。
   - 只读 `_an` 7 键；`_an` 里其它字段（`posHolderCount` 以外的锚、`top3HoldCircPct` 等）除上述 7 个外不参与 judge，且 `posHolderCount/top1Top2HoldCircPct/top3HoldCircPct` 不发射为 FA 键。
-  - fixture：core `fa-shared-constants.json` 的 `holder_concentration_constants_exact` 与 `holder_concentration_judge_table`（A1–A7/B1–B4/C1–C4/D1–D5/E1–E4 全分支含 trace）为 judge 表唯一录制；T4h 只补 `bpHolderConcentration` 端到端（含 vsLaunch 从 FA 取值的耦合）用例，不复制 judge 全表。
+  - fixture：core `fa-shared-constants.json` 的 `holder_concentration_constants_exact` 与 `holder_concentration_judge_table`（A1–A9/B1–B5/C1–C6/D1–D7/E1–E4 共 31 例全分支含 trace，含 `D2_price_exempt_negative_5`）为 judge 表唯一录制；T4h 只补 `bpHolderConcentration` 端到端（含 vsLaunch 从 FA 取值的耦合）用例，不复制 judge 全表。
 
 #### 4.5.4 `preCheatResult`（L12037–12040）
 
@@ -567,7 +573,7 @@ if (state.tokenAddress && _cheatGatePriceAnchor && _cheatGatePriceAnchor.has(sta
 4. **写副作用时序**：min 更新发生在**输出取值之前**，且发生在每次完整 build（`buildFactorMap`、`buildTriggerFactorMap` 完整路径、`processTick`/`applyWalletTick` emit 的 build、`getFactorKeys` 探针 build）。第一次 build 用当前 `currentVsLaunchPct` 推 min 并以此算输出（例如 mark(60) 后现价 8 → min=8 → 1；mark(60) 后现价 60 → min=60 → 0）。
 5. **重锚/清锚**：`markCheatGateEvaluated(token, vs)` 整项覆盖为 `{minVsLaunch: finite?vs:null}`（回落史清零；探针 P10）；`mark(null)` 置 min=null，之后首个可靠 `currentVsLaunchPct` 接管（probe: mark(null)+现价 60 → 0；无 tick/无可靠价 + min null → 仍 null）；`clearCheatGatePriceAnchor(token)` 删除 key → 之后 build null。
 6. **大小写 quirk**：锚 Map 写/读 API lowercase key；build 用 raw `state.tokenAddress` 查 → 大写 token 地址永远不命中（§2.3、探针 P11）。不修。
-7. **子集快路径副作用（T4i 责任）**：`_buildSubsetFactorMap` L9305–9330 在 `state.tokenAddress && _cheatGatePriceAnchor && _cheatGatePriceAnchor.has(state.tokenAddress)` 时也会计算 `_curVsLaunchVal` 并更新 `anchor.minVsLaunch`（但不发射 `priceBackToAlmostLaunch` 键）；T4i 实现子集路径时必须保持此副作用（与 T4b §5.15 一致）。
+7. **子集快路径副作用（T4i 责任）**：`_buildSubsetFactorMap` L9305–9328 在 `state.tokenAddress && _cheatGatePriceAnchor && _cheatGatePriceAnchor.has(state.tokenAddress)` 时也会计算 `_curVsLaunchVal` 并更新 `anchor.minVsLaunch`（但不发射 `priceBackToAlmostLaunch` 键）；T4i 实现子集路径时必须保持此副作用（与 T4b §5.15 一致）。
 8. **Rust（按 T4b r3）**：锚状态/API/纯 helper 的唯一实现归 **T4b**：`compute_price_back_to_almost_launch(vs_launch: Option<f64>, token: &str, anchors: &mut ...) -> Option<i64>`（`price_back.rs` / `SharedFaState.cheat_gate_price_anchor`；内部锚 `minVsLaunch: Option<f64>`，helper 返回键域 **integer `0|1|null`**，见 `M1-T4b-spec.md` §5.15）。**T4h 只做 full build 集成**：在 L12037–12052 调用同一 helper/锚状态取得 0/1/null 并映射为 `FactorValue::Number(0/1)` / `Null`（`build_factor_map_inner` 的 `shared` 需 `&mut SharedFaState` 以允许 min 写回）；不另实现/不复制锚 Map/API/公式。JS 语义不变：`Math.min` 用 JS 语义（任一 NaN→NaN；-0 规则），min 只减不增。T4h `fa-t4h-cheat-anchor-001` 只验收 full build 集成（T4c `currentVsLaunchPct` 接线后），不替代 T4b `fa-t4b-priceback-001`（各自必过）。
 
 ### 4.7 FP 因子买前门投影（2 键，L12060–12065）
@@ -739,13 +745,15 @@ preCheatResult='unhealthy', bpHolderConcentration=3
 | `_an` 关键输入 | vsLaunch（factors.currentVsLaunchPct） | 输出 |
 |---|---:|---:|
 | 完整 AN（posHolderCount 23，top1 53.4，前二 76.1，前三 78.5） | 60 | **3**（monopoly_sat） |
-| 同 AN | 5（或 -5、10） | **2**（price_exempt，level 3→2） |
+| 同 AN | 5 / 10（fourmeme 平台可构造；0 亦豁免） | **2**（price_exempt，level 3→2） |
 | 同 AN | null | **3**（缺席不豁免） |
 | `{posHolderCount:2, top1HoldCircPct:95, buyerWalletCount:12}` | null | **3**（solo_control） |
 | `{posHolderCount:3, top1HoldCircPct:95, buyerWalletCount:5}` | 60 | **2**（≤5 豁免域：small_pool_over） |
 | `{posHolderCount:7, top1HoldCircPct:50, sameBlockHoldCircPct:55}` | 60 | **3**（monopoly_cluster） |
 | `{posHolderCount:7, top1HoldCircPct:50}` | 60 | **2**（monopoly_unsupported） |
 | `{}` / `anchors:null` / `{posHolderCount:20}`（top1/2/3 全 null） | 任意 | **null**（unrated） |
+
+> 负值 vsLaunch（如 -5）注意：fourmeme 平台 `_floorLaunchPriceBnb` 取滚动最低价，回落 tick 的 `currentVsLaunchPct` 不会为负（实测先 `1.6×FM` 再 `0.95×FM` → `currentVsLaunchPct=0` 而非 -5）；负值用例须用未知/gang 平台（走首可靠价回落，实测可得负值如 -40.63，恰 -5 需按首/次价比例构造）。`judgeHolderConcentration` 的负值豁免分支（`D2_price_exempt_negative_5`）已由 core fixture `holder_concentration_judge_table` 覆盖；T4h 端到端用 fourmeme 的 0/正值 + null 验证耦合。
 
 ### 5.6 锚轨迹数值例（CD381，探针 P10/P11）
 
@@ -854,7 +862,7 @@ preCheatResult='unhealthy', bpHolderConcentration=3
   - `src/market-analysis/cheat-grade.js`: `1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd`
   - `src/market-analysis/holder-concentration-factor.js`: `1a88f1d2882588f6576347f0b26948aaa2f1dfc6fe4f87afea2f359f0471a227`
   - 可选（快照形态来源）：`cheat-shadow-judge.js` `5f2fe79fa2e6b90b273dc3f4b8f0e381c78d23aa066224c6f801925011abf0ae`、`CheatCheckService.js` `f4e3d83e42daa30fd6e3a57763d8358a8c43147b14025f87162e3b9144236fa9`
-- `projection`：`{sliceKeys: <§1.2 67 键顺序>, sliceKeyCount: 67, sliceKeySha256:"8246f95e…0a00", fullFactorsProjected: true}`；`fullFactorsProjected: true` 表示录制时逐键断言 JS `factors` own-property 全 67 存在（值为 `undefined` 时编码 `$jsUndefined`，不视为缺席）；`expect[snap]` 是 67 键投影对象。
+- `projection`：`{sliceKeys: <§1.2 67 键顺序>, sliceKeyCount: 67, sliceKeySha256:"8246f95e…0a00", fullFactorsProjected: true}`；**跨切片 T4b 键 `priceBackToAlmostLaunch` 不进 `sliceKeys`**（67 键 sha 不变），如需在 fixture 中断言它，在**顶层另设** `integrationKeys:["priceBackToAlmostLaunch"]`（缺省/`[]`=不投影跨切片键）；投影键集恒为 `projectionKeys = sliceKeys ∪ integrationKeys`（67 或 68 键），`expect[snap]` 与 `events[].factors` 的键集都必须**精确等于** `projectionKeys`（`compare.cjs` 键集严格一致）。`fullFactorsProjected: true` 表示录制时逐键断言 JS `factors` 对 `projectionKeys` 全部 own-property 存在（值为 `undefined` 时编码 `$jsUndefined`，不视为缺席）。`fa-t4h-cheat-anchor-001` 等依赖 T4c 的 fixture 另在头部记 `dependsOn:["M1-T4c"]` 与录制时 T4c 源 sha/版本（`currentVsLaunchPct` 接线后录制）。
 - 编码协议：`$jsNumber`（NaN/±Infinity/-0）、`$jsUndefined`、`$jsSet`、`$jsMap`、`$jsThrow`；snapshot 输入可含 `$jsNumber`/`$jsUndefined`；期望输出 `undefined` 必须 `$jsUndefined`；缺失键 ≠ null。
 - `clock.nowMs` 固定；所有 build op 显式给 `now`；`narrativeRetryDue` 由 op `now` 驱动。
 
@@ -884,7 +892,7 @@ preCheatResult='unhealthy', bpHolderConcentration=3
 **沿用 ops**：`registerToken`、`processTick`（emitFactors/deferWallet）、`applyWalletTick`、`buildFactorMap`、`buildTriggerFactorMap`（T4h fixture 用 `neededKeys=null`；非 null 用例归 T4i 或联调）、`getFactorKeys`、`getStats`、`getTokenState`（可选）、`patchTokenState`、`pruneStaleTokens`、`newFa`、`useInstance`、`resetShared`。
 
 **参数化/行为要点**：
-- `projectFactors(factors, sliceKeys)` 对所有 slice 键检查 `hasOwnProperty`（**不是 `!== undefined`**），值为 `undefined` 时编码 `$jsUndefined`；`events[].factors` 与 build/processTick/applyWalletTick 返回值用同一投影。
+- `projectFactors(factors, projectionKeys)` 对 `projectionKeys = sliceKeys ∪ integrationKeys` 全部键检查 `hasOwnProperty`（**不是 `!== undefined`**），值为 `undefined` 时编码 `$jsUndefined`；`events[].factors` 与 build/processTick/applyWalletTick 返回值用同一投影。`integrationKeys` 缺省 `[]`（T4h 67 键）；仅 `fa-t4h-projections-001` 与 `fa-t4h-cheat-anchor-001` 显式声明 `["priceBackToAlmostLaunch"]`（68 键）。`sliceKeyCount:67` / `sliceKeySha256` 始终指向 67 键清单。
 - `getFactorKeys`：记录 JS oracle `fullKeyCount=490`、`fullKeysSha256=07d95b24…`；T4h fixture 的 slice 断言仅检查 `set.has(k)` ∀67（不硬断言 61/143 等其它切片并集键数）；preFilter/feed off 空实例条件保持（T4h `getFactorKeys` 用例限空实例）。
 - `resetShared`：JS 无清 override API；现有 T4a `resetShared` 只 reload 模块并清 fresh/market/rosters，**不会清旧实例闭包里的旧模块 Map**。T4h 规定：fixture 内跨用例隔离以「每 fixture fresh module reload + 显式 `clear*` ops」为准；若 `resetShared` 后还需使用 override 状态，必须重新 `newFa`（新实例使用 reload 后的新类/module）并断言旧实例不再被使用；或对已知 token 显式 clear。Rust `SharedFaState::reset_for_test()` 一次清全部（等价 fresh 模块），在 fixture runner 每例新建 shared 即可；Rust harness 不得依赖 JS `resetShared` 的 reload 细节做 override 清理对拍。
 - 多实例共享：同一 fixture 内 `newFa faA` / `faB` 共用同一 `SharedFaState`（JS 同模块）；`fa-t4h-shared-001` 断言两实例看到同一 snapshot/锚；Rust 每 fixture 新建 `Arc<Mutex<SharedFaState>>` 供全部实例共享。
@@ -906,20 +914,22 @@ preCheatResult='unhealthy', bpHolderConcentration=3
 | fixture id | 场景 | 关键断言 / 覆盖 |
 |---|---|---|
 | `fa-t4h-default-001` | **全停用默认快照 golden**：仅 `registerToken`（createdAtMs=T0）后 `buildFactorMap(T0+60000)`；另加一有 tick 无注入的检查点对照 | §5.1 67 键 golden（62 null + 5 zero）；全部 own-property 存在；`getFactorKeys` 含 67 键（oracle 490/sha） |
-| `fa-t4h-projections-001` | 单 token 同时注入叙事/账号/cheat(含 LV/AN/codeLevels/SB1)/FP + `markCheatGateEvaluated`（setup）→ build（§5.4 形状）；不注入/不期望 `gmgnEntry` 5 键（归 T4d） | T4h 67 键 + `priceBackToAlmostLaunch`（跨切片 T4b 键，T4h 集成投影）逐键值（§5.4/§5.1）；事件 factors 用 T4h slice 投影（不含 gmgnEntry）；gmgnEntry 期望归 T4d fixture |
+| `fa-t4h-projections-001` | 单 token `0xfull`（全小写）fourmeme 平台：tick `FM`@T0+1000、`1.6×FM`@T0+2000，`markCheatGateEvaluated('0xfull', 60)`@T0+2500（setup），build@T0+3000 → `currentVsLaunchPct=60`；同时注入叙事/账号/cheat(§5.4 LV/AN/codeLevels/SB1)/FP；不注入/不期望 `gmgnEntry` 5 键（归 T4d）。**`projection.integrationKeys:["priceBackToAlmostLaunch"]`** | 投影 68 键 = T4h 67 键 + `priceBackToAlmostLaunch`（此处期望 `0`，因 min=60>10）逐键值（§5.4/§5.1）；事件 factors 用同一 68 键投影（不含 gmgnEntry）；gmgnEntry 期望归 T4d fixture |
 | `fa-t4h-narrative-001` | 叙事 set/get/clear 生命周期、覆盖、isolated token、retryDue 真值表（P3/P15）、config 启/锁/部分注入/非法拒绝/默认值副本（P4/P16）、`$jsUndefined`/falsy snapshot | narrative 6 键全值/边界（§5.2）；getter 返回值；`narrativeRetryDue` 0/1 全表；config 四键独立与 Infinity |
 | `fa-t4h-issuer-001` | active/deleted/tweets_gone/unknown/null/missing/非对象 truthy/空串/数字；getter 保留 unknown 原值；clear | `issuerAccountState` 全值 + `$jsUndefined`（§5.3）；set/get/clear 返回 |
 | `fa-t4h-cheat-001` | 典型 LV/AN/codeLevels/SB1（§5.4）；`{}`/grade 三档/未知/null/空串/0/`__proto__`(jsOnly)；blocked 严格；strongbackerLike 严格；levels/anchors null vs `{}`；levels/anchors 值 0/null/缺字段/字符串；codeLevels 变体；退役键携带 vs 缺席；get/clear | 56 cheat 键全值（§5.4/P8）；`preCheatResult` truthy 透传；bpHolder 见下 |
-| `fa-t4h-bpholder-001` | `bpHolderConcentration` 端到端：`_an` 7 锚在/缺/`{}`/null/非对象；vsLaunch（T4c currentVsLaunchPct）60/5/-5/10/10.5/null；分支垄断/佐证/豁免域/一人控盘/不可评 | 输出 0–3/null（§5.5）；core fixture `holder_concentration_judge_table` 引用不重录（只验 FA 取 `.level` + vsLaunch 耦合） |
-| `fa-t4h-cheat-anchor-001` | **T4h full build 集成验收**（T4b r3 分片）：以 T4b 锚 API `mark/clear` 作 setup，跑 §5.6 全轨迹的 full build 集成（无锚/60→0/+8→1/min 单调/重锚/清锚/无 tick/无可靠价/边界 10/大写 raw lookup miss/共享实例）；价格 `currentVsLaunchPct` 依赖 T4c 接线 | full build 级 `priceBackToAlmostLaunch` null/0/1/边界与 anchor min 推进副作用；锚 API 返回/helper 真值表归 T4b `fa-t4b-priceback-001`（各自必过，不替代）；T4h 不重写 helper/锚逻辑 |
+| `fa-t4h-bpholder-001` | `bpHolderConcentration` 端到端：`_an` 7 锚在/缺/`{}`/null/非对象；vsLaunch（T4c currentVsLaunchPct）60/5/0/10/10.5/null（fourmeme 可构造的 0/正值与 null）；**负值豁免分支不靠 fourmeme 构造**（fourmeme `_floorLaunchPriceBnb` 取滚动最低价，回落 tick 的 currentVsLaunchPct 不为负；需求负值须未知/gang 平台按首/次价比例构造），负值由 core fixture `holder_concentration_judge_table` 的 `D2_price_exempt_negative_5` 覆盖 | 输出 0–3/null（§5.5）；core fixture `holder_concentration_judge_table` 引用不重录（只验 FA 取 `.level` + vsLaunch 耦合；fourmeme 下 0/正值 + null） |
+| `fa-t4h-cheat-anchor-001` | **T4h full build 集成验收**（T4b r3 分片；头部 `dependsOn:["M1-T4c"]` 并记 T4c 源 sha/版本，**须在 T4c `currentVsLaunchPct` 接线后录制**）：以 T4b 锚 API `mark/clear` 作 setup，跑 §5.6 全轨迹的 full build 集成（无锚/60→0/+8→1/min 单调/重锚/清锚/无 tick/无可靠价/边界 10/大写 raw lookup miss/共享实例）。**`projection.integrationKeys:["priceBackToAlmostLaunch"]`** | 投影 68 键 = T4h 67 键 + `priceBackToAlmostLaunch`：full build 级 null/0/1/边界与 anchor min 推进副作用；锚 API 返回/helper 真值表归 T4b `fa-t4b-priceback-001`（各自必过，不替代）；T4h 不重写 helper/锚逻辑 |
 | ~~`fa-t4h-gmgnentry-001`~~ | **取消（归 T4d）** | `gmgnEntry*` 5 键投影/默认/API/fixtures 全部由 `M1-T4d-spec.md` 实现与验收；T4h 不录该 fixture、ops、期望 |
 | `fa-t4h-factorprebuy-001` | pass/blocked/`{}`/缺字段/`{blocked:false,reason:''}`/非对象 truthy；set/get/clear；与 cheat 通道互不覆盖（先 set cheat 再 set FP、反向） | 2 键值 + `$jsUndefined`（§5.3）；独立通道性 |
 | `fa-t4h-malformed-001` | 各通道 `{}`/缺字段/null 字段/`$jsUndefined` 字段/整体 falsy snapshot/整体真值非对象/`levels` 非对象/`rounds` null/''/false/`completedAt` NaN/Inf/字符串；`$jsNumber`/`$jsUndefined` 编码输出 | §5.8 全表；own-property/undefined 编码；非规范对象字段标 `jsOnly` |
 | `fa-t4h-shared-lifecycle-001` | `newFa faA/faB` 共享；覆盖整包替换；getter 引用/truthy；T4h 四通道 clear 返回矩阵（map null vs empty）；`pruneStaleTokens` 后 re-register 保留 override；`setNarrativeFactorConfig` 跨实例共享（不含 gmgnEntry/锚测试） | §5.7（gmgnEntry 行归 T4d）；两实例同值；clear bool；prune 保留 |
-| `fa-t4h-neededkeys-001`（T4i 联调/可标 slice:"M1-T4i"） | `buildTriggerFactorMap(token,now,['cheatGrade'])`（完整带 neededKeys）→ 67 键全在且值同完整 build；`['age']` 未持仓子集 → 无 T4h 键；有锚时子集路径更新 min（副作用） | §0.1 实测 + §4.6 #7；T4i 验收口径 |
+| `fa-t4h-neededkeys-001`（T4i 联调/可标 slice:"M1-T4i"；`integrationKeys: []` 仅 67 键，避免子集路径无 `priceBackToAlmostLaunch` 的键集歧义） | `buildTriggerFactorMap(token,now,['cheatGrade'])`（完整带 neededKeys）→ 67 键全在且值同完整 build；`['age']` 未持仓子集 → 返回恰 `['age']` 无 T4h 键；有锚时子集路径更新 min（副作用，经 `getCheatGatePriceAnchor` 或后续完整 build 单独检查） | §0.1 实测 + §4.6 #7；T4i 验收口径（不在此 fixture 混入 priceBack 期望槽） |
 | `fa-t4h-keys-001` | 空实例 `getFactorKeys()`（preFilter=null/feed off） | 67 键全在探针集；oracle 490/sha 记录 |
 | `fa-t4h-random-001..N`（可选） | 确定性 PRNG 注入快照 + build 交错；覆盖 nil/边界/多 token | 与 JS 逐键对拍；排除对象字段/原型的 `jsOnly` 值；非有限编码 `$jsNumber` |
 | `fa-large-t4h-001..`（可选，182） | 真实窗口 token 流 + 注入快照检查点 | 大文件不进 git，登记 `fixture-index.json` |
+
+> 投影槽位约定汇总：所有 `fa-t4h-*` fixture 顶层 `projection.sliceKeys`=/§1.2 67 键、`sliceKeyCount:67`、`sliceKeySha256:8246f95e…0a00`；`projection.integrationKeys` 缺省 `[]`（投影 67 键），仅 `fa-t4h-projections-001` 与 `fa-t4h-cheat-anchor-001` 为 `["priceBackToAlmostLaunch"]`（投影 68 键）；`expect` 键集必须精确等于 `sliceKeys ∪ integrationKeys`。
 
 ### 7.5 现有 JS 测试锚（实测重放范围与基线红）
 
@@ -936,7 +946,7 @@ preCheatResult='unhealthy', bpHolderConcentration=3
 | `_test_cheat_detection_service.cjs` | 200 断言全过 | M3 service/Jev 链；仅 L972/984 注释提及两个退役 FA 键；T4h 不重放 service 行为 |
 | `_test_cheat_detection_lib.cjs` | 660 断言全过 | Jev 观测/levels/buckets 生成（M3）；参考 |
 | `_test_cheat_shadow_judge.cjs` | 22 通过 / 0 失败 | `codeLevels` 产物形状（`{washPair:{level},insiderSupplySell:{level}}`）来源；FA 只是消费方 |
-| `_test_holder_concentration_factor.cjs` | 24 通过 / 0 失败（exit 0） | judge 纯函数 A1–A7/B1–B4/C1–C4/D1–D5/E1–E4；Rust 重放用 core fixture `holder_concentration_judge_table`（与 core spec 对锁，不双录） |
+| `_test_holder_concentration_factor.cjs` | 24 通过 / 0 失败（exit 0） | judge 纯函数 A1–A9/B1–B5/C1–C6/D1–D7/E1–E4（31 例）；Rust 重放用 core fixture `holder_concentration_judge_table`（与 core spec 对锁，不双录） |
 | `_test_signal_gate_engine.cjs` | 143 通过 / 0 失败 | A4b `markCheatGateEvaluated`（fire vsLaunch 透传、factorResults 缺席重锚 min:null、insufficient 不重锚）、recheckCondition 组合、清锚；行为重放锚 API 生命周期 |
 | `_test_factor_responders.cjs` | 136 通过 / 0 失败 | L463–475/L573 `clearCheatGatePriceAnchor`/`clearCheatFactors` 清态与投影重置；锚生命周期辅助 |
 | `_test_gmgn_entry_check.cjs` | 43 通过 / 0 失败 | **归 T4d 行为重放**：B 段（L145–184）验 `gmgnEntry*` 5 键投影/条件真值，D9 静态 API 形状；**T4h 不重放/不拥有这 5 键**（Lead 裁定，§1.4/§9.1） |
@@ -948,6 +958,7 @@ preCheatResult='unhealthy', bpHolderConcentration=3
 | `_test_factor_prebuy_check.cjs` | 19 通过 / 0 失败 | FP 判据纯函数（M3）；非 FA |
 | `_test_strategy_library_validate_legs.cjs` | 81 通过 / 0 失败 | `cheatGrade == 0`/`cheatGrade IS NULL OR cheatGrade == 0` 条件校验（消费侧） |
 | `_test_backtest_trigger_leg.cjs` | 12 通过 / 0 失败 | 回测 trigger 腿（narrativeRetryDue 条件） |
+| `_test_backtest_trigger_factor_subset.cjs` | 18 通过 / 0 失败 | 提及 `cheatGrade/narrativeRating/cheatBlocked/issuerAccountState` 4 个 T4h 键；覆盖 `buildTriggerFactorMap(token, now, neededKeys)` 全量/子集路径语义；T4i 联调/参考（补列） |
 | `_test_high_hold_gate_arms.cjs` | 58 通过 / **9 失败（exit 1）** | **与 T4h 无关**：0 个 T4h 键提及；基线红为 C2/C3/C5/E7/F5/G7/H5/I7/J7（注册表策略/模板版本/源码锁，T345/T405 等），QA T4b 报告亦记录 58/9 |
 | `_test_qhlt_filter_arms.cjs` | 18 通过 / 0 失败 | 0 个 T4h 键提及（仅策略字段 `cheatCheck:'skip'`）；非 T4h 锚 |
 | `_test_cheat_crew_roster.cjs` | 17 通过 / 0 失败 | 键 `cheatCrewBuyBnb`/`cheatCrewWallets` 属 T4d（不在 T4h 67）；非 T4h 锚 |
@@ -985,13 +996,13 @@ rust/crates/richer-fa/src/
 
 1. `cargo test -p richer-fa` 全绿、零警告；零 DB/零网络；生产代码无 `SystemTime::now()`/`std::time::SystemTime`/`Date.now` 等价；数值输出遵循 `jsnum`（无 `format!("%.2f")`/`f64::round()` 替代）。
 2. 67 键全在完整路径输出（空态与正常态均 own-property 在场）；清单 sha 复核 `8246f95e…0a00`；全量 `getFactorKeys` 490/sha `07d95b24…539` 不变（T4i 最终锁定；T4h 记录 oracle）。
-3. JS↔Rust 对拍：§7.4 全部 `fa-t4h-*` fixtures 通过 `compare.cjs`（编码协议；缺失≠null；`$jsUndefined`/`$jsNumber`）；`fa-t4h-default-001` golden 逐键一致（62 null + 5 zero）。
+3. JS↔Rust 对拍：§7.4 全部 `fa-t4h-*` fixtures 通过 `compare.cjs`（编码协议；缺失≠null；`$jsUndefined`/`$jsNumber`）；投影键集严格按 `sliceKeys ∪ integrationKeys`（默认 67 键；`projections-001`/`cheat-anchor-001` 为 68 键含 `priceBackToAlmostLaunch`）；`fa-t4h-default-001` golden 逐键一致（62 null + 5 zero）。
 4. T4h 四快照通道（narrative/accountHealth/cheat/factorPreBuy）静态 API 行为逐项：set/get/clear 返回值矩阵（空 token/未知 token/map null vs empty）、整包替换、truthy 过滤、config 精确校验/默认值副本；跨实例共享与 `prune` 持久性。锚 API/helper 真值归 T4b（T4h 仅集成 setup）；`gmgnEntry` 3 API 归 T4d（T4h 不实现/不验收）。
 5. 投影逐分支：narrative retryDue 六合取 + 双臂优先级 + 边界 9999/10000 + 畸形类型（null/undefined/''/false/string rating/inFlight 非 true）；issuer/FP 的 unknown/缺失/`$jsUndefined`；cheat 等级映射/透传/严格判定/退役键旧快照；bpHolder 全分支 + vsLaunch 豁免；锚 min 单调/重锚/清锚/无 tick/无可靠价/大写 quirk 的 **full build 集成**（helper/API 真值归 T4b）；`preCheatResult` truthy 透传；`gmgnEntry*` 5 键不在 T4h 验收（归 T4d）。
 6. 所有权与接口：**`gmgnEntry*` 5 键按 Lead 裁定归 T4d 单一实现，T4h 排除**（不实现/不重写/不双份/无 T4h fixture/op/期望；仅在顺序槽 11834–11856 调用 T4d 投影）；**`priceBackToAlmostLaunch` 按 T4b r3**：T4b 实现锚 API+helper（返回 integer `0|1|null`），T4h 只做 full build 集成调用（无第二套锚/helper）；`build_factor_map_inner` `&mut SharedFaState` 贯通 `lifecycle/process_tick/wallet`；T4g 顺序（T4h 在 T4g 尾三键之前）；`neededKeys` 完整路径 67 键全发射、子集路径不发 T4h 键但保持锚推进副作用（T4i 联调确认）。
 7. 停用服务默认值：不得删键/改 0；`fa-t4h-default-001` 与无注入场景通过；回测零接线形状不因 T4h 改写。
 8. 现有 JS 行为 oracle 重放（§7.5 逐段）：重放行为段；基线红/源码锁改结构断言并报告列明；`_test_fourmeme_fa_factors` 的 `git show` 依赖不得进入 Rust fixtures。
-9. 夹具/harness：新增 T4h 快照/config 14 op（4 通道×3 + config 2）与锚 setup 3 op（共 17；不含 gmgnEntry 3 op）及 slice 投影参数化落地（`fullFactorsProjected:true` 用 own-property 判定；T4h 投影 67 键不含 gmgnEntry）；`fa-t4h-*` 全录制并登记 `fixture-index.json`（**无 `fa-t4h-gmgnentry-001`**，该 5 键 fixture 归 T4d）；`sourceSha256` 与基线 commit 写入每个 fixture 头部。
+9. 夹具/harness：新增 T4h 快照/config 14 op（4 通道×3 + config 2）与锚 setup 3 op（共 17；不含 gmgnEntry 3 op）及 slice 投影参数化落地（`projection.sliceKeys`=67 + `integrationKeys`=可选 `["priceBackToAlmostLaunch"]`；`fullFactorsProjected:true` 用 own-property 判定；T4h 投影不含 gmgnEntry）；`fa-t4h-*` 全录制并登记 `fixture-index.json`（**无 `fa-t4h-gmgnentry-001`**，该 5 键 fixture 归 T4d）；`sourceSha256` 与基线 commit 写入每个 fixture 头部。
 10. 文档/台账：发现的新古怪行为回填 §9/`divergence.json`；Lead 同步 `ledger.json`/`test-matrix.json`（本 spec 不改 JSON）；T4h 67 键/接口进入 `active-surface.md` 由 Lead 维护。
 
 ---
