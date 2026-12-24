@@ -11,7 +11,10 @@
 
 ## 结论摘要
 
-**结论：FAIL（1 项 blocking：B1 `flexFallSwingPct` 非 number 类型语义与 spec/JS 不符；其余全部通过）**
+> **状态更新（2026-12-24 增量复验，commit `29cd1957`）**：初始 blocking B1 已修复；**增量复验结论 = PASS**（详见 §9）。以下 §0–§8 为针对 `235edb33` 的初始验证记录，保留作历史依据。
+
+**初始结论（`235edb33`）：FAIL（1 项 blocking：B1 `flexFallSwingPct` 非 number 类型语义与 spec/JS 不符；其余全部通过）**
+**增量结论（`29cd1957`）：PASS（B1 闭合；20 T4c fixtures / T4a 32 / T4b 20 / T4d 22 / workspace 356 全绿；独立探针主 10+反例 1 全部 PASS）**
 
 | 项 | 结果 | 证据 |
 |---|---|---|
@@ -257,3 +260,86 @@ grep -rnE '\.unwrap\(\)|\.expect\(|panic!|unreachable!|todo!|unimplemented!|Syst
 - **Blocking（1）**：**B1** `factorParams.flexFallSwingPct` 非 number 类型（字符串/布尔/数组等）JS 按 `typeof === 'number'` 回落 8，Rust 在 `FactorParams::with_overrides` 提前 ToNumber 强转 → 4 个 flex 腿键数值/空值不同；最小反例与 12 处差异已在干净快照复现（§5）。违反 `M1-T4c-spec.md` §4 L386 / §6.9 #69/#64/#70/#65 / §7.4 #4 及 T4a spec §7.3 #3。
 - **其余验收项均通过**：干净快照 `richer-fa` 70 测试与 workspace 297 passed 全绿；三套 JS oracle 重算逐字节一致；fixture 元数据 19/19；独立 Node 探针 10/10（1496 ops，80/80 键非 null 覆盖）；空态 57/23 与 getFactorKeys 200 键；无禁用项/依赖红线；T4a/T4b 无回归；基线 JS `src/` 零改动。
 - **转 PASS 条件**：修复 B1（最小改动：`flexFallSwingPct` 按严格 number 读取，非 number 回落 8）并补 `"12"`/`true`/`[1]` 真实 JS 录制用例；其余非阻塞项（N1–N10）按建议在 T4e/T4f/T4g 接线时处置即可。修复后建议复核现 19 fixtures + 反例 fixture 转绿即可放行。
+
+---
+
+## 9. 增量复验：B1 修复（commit `29cd1957`）—— **增量结论 PASS**
+
+- 增量验证对象：commit `29cd1957`（`feat(richer-fa): M1-T4d 集中度/钱包/名单族 75 键实现 + T4c flexFallSwingPct 严格类型修复`）
+- 隔离说明：验证时并行会话已将 HEAD 推进到文档提交 `4e6e1228`；本轮最终证据仍全部取自 **`git archive 29cd1957 rust src config`** 干净快照（`/tmp/qa-t4c-inc-clean`，独立 `CARGO_TARGET_DIR=/tmp/qa-t4c-inc-target`）；`git diff 093732b3..29cd1957 -- src/` = 0 行；未改仓库代码/spec/fixtures，仅更新本报告，未 commit。
+- **增量结论：PASS**（B1 关闭；T4c 全量 20 fixtures / T4a 32 / T4b 20 / workspace 全绿；独立探针主 10 + 反例 1 全部 PASS；无新增 blocking）。
+
+### 9.1 B1 修复核对（`config.rs` + 新 fixture）
+
+- **代码修复**（`29cd1957 rust/crates/richer-fa/src/config.rs:218-229`）：`FactorParams::with_overrides` 新增 `flexFallSwingPct` 特判，与 `substantialTickBnb` 同款按严格 number 读取：
+  ```rust
+  params.flex_fall_swing_pct = match value_strict_number_opt(Some(v)) {
+      Some(n) if n.is_finite() && n > 0.0 => n,
+      _ => 8.0,
+  };
+  ```
+  语义核对：`"12"` / `"8"` / `true` / `false` / `[1]` / `{}` / `["12"]` / `null` → 严格数 None → **8.0**；`0`/`-1` → finite>0 不满足 → **8.0**；`$jsNumber:"NaN"/"Infinity"` → **8.0**；数值 `12` → **12.0**；缺键走默认 **8.0**。与 JS `typeof === 'number' && Number.isFinite && > 0` 逐位一致。（同提交把 `flex_fall_leg_factors/trend_cognition_factors/rsi buckets/push_price_series_point/update_rel_highest_peak` 等时间参数切为 `TimeMs=f64`，见 §9.4。）
+- **新增 fixture** `fa-t4c-flex-nonnumber-001.json`：66 ops / 36 expectIds；6 组非 number 配置 `"12"` / `true` / `[1]` / `{}` / `false` / `["12"]` × 3 个走势（noRebound/rebound10/rebound5）× helper + build 投影。元数据独立复核：`fixtureSha256` 复算一致、`expectIds` 与 ops 同序、`baselineCommit=093732b3`、`projection.sliceKeyCount=80/sha 62cec884…fa86/projectionKeyCount=200`、`sourceSha256` 4 文件与基线 `093732b3` blob 及工作区一致。
+- **独立 JS 重放**：用自写 runner `/tmp/qa-t4c-runner.cjs`（不依赖研发 harness）独立执行新 fixture 的 ops，逐键对比录制 `expect`：**36/36 ids，0 diffs**。
+- **独立反例复核**：本报告 §5 B1 的独立反例 fixture（`/tmp/qa-t4c-probes-cx/qa-t4c-adv-flex-nonnumber.json`，35 ops / 10 expectIds：`"12"`,`"8"`,`true`,`false`,`[1]`）此前在 `235edb33` 上为 **0/1 PASS、12 diffs**；在 `29cd1957` 干净快照上现为 **1/1 PASS（exit 0）**。
+- **新增单测**：`t4d_units::flex_fall_swing_pct_strict_number_fallback` 覆盖 `"12"/true/[1]/null/0/-1/NaN/Infinity` → 8、数值 12 → 12、缺键 → 8，并行为验证 `flexFallSwingPct:"12"` 走回落 8。
+
+### 9.2 增量测试结果
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 干净快照 `29cd1957` `cargo test -p richer-fa --offline -- --nocapture` | **全绿** | T4a fixtures **32/32** + units **23**；T4b fixtures **20/20** + units **12**；T4c fixtures **20/20**（4173 ops / 459 expectIds / 2 events）+ units **29**；T4d fixtures **22/22** + units **11**；合计 **83 个测试函数**通过、0 failed / 0 ignored；richer-fa 零 warning |
+| 干净快照 `--workspace --offline` | **全绿** | **356 passed / 0 failed / 1 ignored**（唯一 ignored = richer-core 既有 `jsnum_fixtures_parity` 1 项）；exit 0 |
+| JS oracle 重算（3 套） | **字节一致** | T4c **20 文件 / 4173 ops / 459 expectIds / 2 events**、T4a **32 / 3065 / 564 / 17**、T4b **20 / 3121 / 317 / 36** 全部 `diff -rq` 与仓内 fixture 逐字节一致；T4a/T4b 目录文件数保持 32/20 未变 |
+| T4c fixture 元数据（20/20） | **通过** | 全部 `fixtureSha256`/`expectIds` 顺序/`expect` 键序/`eventsExpectCount`/`baselineCommit`/`projection`（80 键 sha `62cec884…fa86`、200 键）逐项通过，`metadata bad = 0` |
+| 独立探针主集（10 fixtures / 1496 ops / 396 expectIds / 2 events） | **10/10 PASS** | `RICER_FA_T4C_FIXTURES=/tmp/qa-t4c-probes-main` 跑 `t4c_all_fixtures_parity`：**10/10 PASS**（相对 `235edb33` 无回归） |
+| 独立反例 fixture（35 ops / 10 expectIds） | **1/1 PASS** | 原 B1 反例现全绿（`"12"/true/[1]` 全部按 8% 回落） |
+| 源码/静态红线 | **通过** | `29cd1957` 的 `richer-fa/src/` 全量禁用模式扫描 0 命中；T4c 相关 10 个文件逐文件 0 命中；基线 `src/` diff 0 行 |
+
+### 9.3 T4c 测试改动审计（无弱化）
+
+- `t4c_units.rs`（diff 335 行）：**仅** `TimeMs: f64` 字面量/类型迁移 + 总键数期望 `200 → 275`（因 T4d 新增 75 键：`38+82+57+23+75=275`）；**空态断言原样保留**：`t4c_empty_state_shape_57_present_23_absent` 仍断言 10 个 0 / 47 个 null / 23 渐进缺席 / present 57（lines 329–343）；`t4c_key_list_sha_and_probe` 仍断言 T4c 80 键 sha `62cec884…fa86`；无测试函数增删、无用例期望值被改小。
+- `t4c_fixtures_parity.rs`（diff 35 行）：`clock_now_ms` 改 `f64`（TimeMs）+ `Value::Undefined` 编码分支；`getFactorKeys` 的「恰 200 全等」断言改为「先校验 T4A∪T4B∪T4C 200 键全部在场 → 投影回 200 键集对照 JS」（因 Rust `get_factor_keys` 现恒返回 275 = 200+75）；总键数 275 由 `t4c_units` 锁死（T4b 同款适配，见 §6 N7；T4i 最终 490 锁仍待做）。
+- 新 fixture 覆盖 `{}` 与 `["12"]` 两个此前未测的非 number 形态；`t4d_units` 另覆盖 null/0/-1/NaN/Infinity/数字 12/缺键。
+
+### 9.4 跨切片项随 `29cd1957` 的状态更新
+
+| 前序项 | 现状（`29cd1957`） | 结论 |
+|---|---|---|
+| N3 `TimeMs=f64` 延后 T4f | **已落地**（`types.rs::pub type TimeMs = f64`；`FaTick.timestamp: Option<TimeMs>`；`register_token/build_factor_map/build_trigger_factor_map/get_factor_keys/should_skip_tick_build/processTick/applyWalletTick` 等 `now_ms: TimeMs`；`rsi::update_rsi_buckets(ts: TimeMs)`、`trend_cognition/rsi/t4c_factors` 时间参数 `TimeMs`；state `_rel_highest_at: TimeMs = 0.0`；`PositionSeed.buy_time: Option<TimeMs>`；t4c_units 与 T4c parity harness 同步 f64） | **N3 关闭**（T4f §1.4#15 要求的 T4a 接口补丁已提前合入；T4c 侧已适配，独立探针 10/10 与 T4c 20 fixtures 均通过） |
+| N1 T4e `_blockBuyAgg` 写点 | `29cd1957` 已在 `wallet.rs::apply_block_buy_write_points` 写入 `_blockBuyAgg`（键 `t/b/bnbB/wallets`） | **部分/实质改善**：独立探针去掉 `_blockBuyAgg` patch 并以自写 JS runner 重算 expect 后，`qa-t4c-anchors` 在 `29cd1957` 上 **1/1 PASS**（真实 tick 的 `legGap*` 5 键现已与 JS 一致）；prune/其它 T4e 写点由 T4d/T4e 各自验收负责。T4c 自有 fixtures 仍按 spec 保留 patch 隔离 |
+| N2 T4g `_postPeakReset` hook 位置 | **未变**：`post_peak_accum_hook` 仍在 `if price_reliable { … }` 块内（`process_tick.rs:595`），JS T448 累计在块外 | 仍留 T4g 接线提醒（见 §3.6/§6 N2） |
+| N4 `PositionSeed` 形态 | `buy_time` 已改 `Option<TimeMs>`，仍为 raw `fields: IndexMap<String,Value>` + `buy_at_nullish/buy_price_bnb_strict` 访问器 | 行为不变；T4f `JsField<TimeMs>` 重写时保持 accessor 语义 |
+| N6 T4f pending-fire 槽位 | 仍未插入 `process_tick.rs` | 仍留 T4f 接线提醒 |
+| N5 raw Value typed 边界 | `_relPriceTrend` 仍 raw `Vec<Value>`；`_blockBuyAgg` 仍 raw `(Value,Value)`（writer 用数值 encode） | 规范输入一致；畸形 patch 边界同前，非阻塞 |
+
+### 9.5 增量复验命令（可复现）
+
+```bash
+git archive 29cd1957 rust src config | tar -x -C /tmp/qa-t4c-inc-clean
+export PATH="$HOME/.cargo/bin:$PATH"
+CARGO_TARGET_DIR=/tmp/qa-t4c-inc-target cargo test --manifest-path /tmp/qa-t4c-inc-clean/rust/Cargo.toml -p richer-fa --offline -- --nocapture
+CARGO_TARGET_DIR=/tmp/qa-t4c-inc-target cargo test --manifest-path /tmp/qa-t4c-inc-clean/rust/Cargo.toml --workspace --offline
+
+node scripts/rust-parity/record-fa-t4c-fixtures.cjs --out /tmp/qa-t4c-inc-recompute   # 20 fixtures byte-identical
+node scripts/rust-parity/record-fa-t4a-fixtures.cjs --out /tmp/qa-t4c-inc-t4a         # 32 byte-identical
+node scripts/rust-parity/record-fa-t4b-fixtures.cjs --out /tmp/qa-t4c-inc-t4b         # 20 byte-identical
+
+RICER_FA_T4C_FIXTURES=/tmp/qa-t4c-probes-main CARGO_TARGET_DIR=/tmp/qa-t4c-inc-target \
+  cargo test --manifest-path /tmp/qa-t4c-inc-clean/rust/Cargo.toml -p richer-fa --offline \
+  --test t4c_fixtures_parity t4c_all_fixtures_parity -- --nocapture                     # 10/10 PASS
+RICER_FA_T4C_FIXTURES=/tmp/qa-t4c-probes-cx CARGO_TARGET_DIR=/tmp/qa-t4c-inc-target \
+  cargo test --manifest-path /tmp/qa-t4c-inc-clean/rust/Cargo.toml -p richer-fa --offline \
+  --test t4c_fixtures_parity t4c_all_fixtures_parity -- --nocapture                     # 1/1 PASS（原 B1 反例）
+```
+
+增量临时产物：`/tmp/qa-t4c-inc-clean`、`/tmp/qa-t4c-inc-target`、`/tmp/qa-t4c-inc-recompute`（20）、`/tmp/qa-t4c-inc-t4a`（32）、`/tmp/qa-t4c-inc-t4b`（20）；日志 `/tmp/qa-t4c-inc-fa.log`、`/tmp/qa-t4c-inc-workspace.log`、`/tmp/qa-t4c-inc-probe-main.log`、`/tmp/qa-t4c-inc-probe-cx.log`。
+
+### 9.6 增量最终结论
+
+**PASS**（commit `29cd1957`）。
+
+- **B1**：已闭合（`config.rs` 严格 number 判定 + `fa-t4c-flex-nonnumber-001` 36 expectIds + `t4d_units` 单测；独立反例 fixture 12 diffs → 0 diff）。
+- **T4c 验收面**：20/20 fixtures（4173 ops / 459 expectIds / 2 events）、29 units 全绿；T4a 32/32 + 23、T4b 20/20 + 12 无回归；workspace 356 passed / 0 failed / 1 ignored。
+- **独立探针**：主集 10/10 PASS、原反例 1/1 PASS；新 fixture 独立重放 0 diff。
+- **剩余非阻塞**：§6 N2/N4/N5/N6/N7/N9/N10 等协调项与 T4e/T4f/T4g/T4i 接线提醒继续有效；无新增 blocking。
