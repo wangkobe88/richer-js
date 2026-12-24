@@ -9,9 +9,9 @@
 
 ## 结论摘要
 
-**结论：FAIL。**
+**最终结论：PASS（复验 2，commit `fa2fad3e`；初验 commit `51c1c5e4` 为 FAIL，B1–B4 已于 `fa2fad3e` 全部闭合且无新回归）。**
 
-M4 的主体收口质量较高：450 cases 在 Rust 侧全部可重放、独立 JS 源校验一致；`richer-core` Decimal 方案 A 大部分语义（构造不截断、20/60 每步舍入、恰线 tie、`toString` 科学计数边界、`toNumber`、`toFixed`、`pow(192)`/48 位平方、比较）与 decimal.js 对拍通过；无禁用构造、无新第三方依赖、零网络/零 DB/零墙钟（注入 Clock/Timer/Logger/WS/RPC）成立；workspace 729 tests 全绿、collector-core 167 scenarios 回归通过。
+**初验（`51c1c5e4`）结论：FAIL。** M4 的主体收口质量较高：450 cases 在 Rust 侧全部可重放、独立 JS 源校验一致；`richer-core` Decimal 方案 A 大部分语义（构造不截断、20/60 每步舍入、恰线 tie、`toString` 科学计数边界、`toNumber`、`toFixed`、`pow(192)`/48 位平方、比较）与 decimal.js 对拍通过；无禁用构造、无新第三方依赖、零网络/零 DB/零墙钟（注入 Clock/Timer/Logger/WS/RPC）成立；workspace 729 tests 全绿、collector-core 167 scenarios 回归通过。
 
 但独立 oracle fuzz 与边界探针发现 **Decimal 方案 A 存在明确的算术/幂运算语义偏差（§2.2.5 / §8.4 硬约束未满足）**，并发现 `external-trailing-exit` 的 Decimal60 峰值输入可翻转 `shouldSell`、`discoverMainPool` 缓存共享/调用次数与 JS 不一致。故按 spec §8.4（「方案 A 任一项未满足…不得静默降级」）判 **FAIL**，需修复 blocking 后复验。
 
@@ -121,3 +121,62 @@ M4 的主体收口质量较高：450 cases 在 Rust 侧全部可重放、独立 
 2. 修复 B3：`state_peak_decimal` 统一 D20 spec；追加 `/tmp` 最小反例为 fixture（或测试）并复跑 `external-trailing-exit` 90+。
 3. 修复 B4：缓存共享语义对齐 JS（caller cache/quoteRates 回写或至少同调用内初始读与 ctx 共用）；补 empty-seed / quoteRates seed 的 provider 调用次数断言。
 4. 处理 N1/N2 元数据（specSha/hardcoded check / core codec）与其余非阻塞项后，再由 M5 QA 对真实 engine 接线与网络 adapter slice 分别验收。
+
+---
+
+## 复验 2（基于 `fa2fad3e`；2026-12-25）
+
+- 复验对象：commit **`fa2fad3e`**（`fix(rust-core,rust-collector): external QA B1-B4 (Decimal rounding/pow/cache) + fixtures 453 (r4 spec)`；当前主分支 HEAD 在其后且有 PM 同步/M5 提交，本文复验固定该 commit 的隔离快照）
+- Spec：`docs/rust-migration/specs/richer-collector/external-market.md` r4（快照 sha256 = `c8e653cd…`，与 fixture `specSha256` 一致）
+- Fixtures：`rust/fixtures/collector/external-market/**`，**8 文件 / 453 cases**（原 450 + B3 1 + B4 2）
+- 方法：`git archive fa2fad3e` → `/tmp/m4-qa-fa2fad3e` 独立快照（不碰工作树）；`/tmp` 内 `CARGO_BUILD_JOBS=2 --offline`；只读复用 ethers 6.16.0/ws/decimal.js 10.6.0；独立 Decimal oracle、collector/pool 探针、JS 行为探针；只改本报告，未改代码/spec/fixtures，未 commit。
+
+### 复验结论
+
+**PASS**。B1–B4 全部闭合，证据如下；同一提交的回归、红线、fixtures 与独立反例均通过，未发现新的 blocking 问题。初验非阻塞遗留中 N1/N3/N4/N5/N6/N7/N9 已在本提交修补，其余遗留维持非阻塞（见下）。
+
+### 复验证据表
+
+| 项 | 复验方法/命令 | 结果 |
+|---|---|---|
+| 隔离快照 | `git archive fa2fad3e` → `/tmp/m4-qa-fa2fad3e` | 完整快照；spec r4 sha `c8e653cd…` = fixture `specSha256` |
+| `richer-core` | `CARGO_BUILD_JOBS=2 cargo test -p richer-core --offline` | **149 passed / 0 failed / 1 ignored**（122 unit + 27 parity；decimal **16 tests**，含 `decimal_zero_operand_and_pow_edges`、`decimal_parse_edges_match_decimal_js`、`decimal_fuzz_oracle_vectors` **1614 vectors**）；**0 warning** |
+| `richer-collector` | `CARGO_BUILD_JOBS=2 cargo test -p richer-collector --offline` | **109 passed / 0 failed**（external_pool 7、external_pure 5、external_watcher 2、external_wiring_contract 7、external_wiring_parity 1、external_ws 1、m4_collector_replay 2、collector_fixture_replay 4、collector_units 27、core_units 10、sender_resolver 10、spec_gaps 20、writer_backfill 10、cli 3）；**0 warning** |
+| collector-core 回归 | `cargo test -p richer-collector --test m4_collector_fixture_replay --offline -- --nocapture` | `m4 collector fixtures: **167 scenarios OK**` |
+| 全 workspace | `CARGO_BUILD_JOBS=2 cargo test --workspace --offline --no-fail-fast`（完整快照） | **789 passed / 0 failed / 3 ignored**；无 FAILED；仅既有 richer-config/richer-engine/richer-web 3 条 `unused dependency richer-core` manifest warning（M4 crate 0 warning） |
+| JS 回归锚 | `node test/_test_external_market_watcher.cjs`、`node test/_test_external_trailing_exit.cjs` | **8/8**、**8/8**（rc=0） |
+| recorder `--check`（当前 r4） | 快照内 `GIT_DIR=<repo>/.git M4_ETHERS_DIR=... NODE_PATH=... node scripts/rust-parity/record-m4-external-fixtures.cjs --check`（无临时替换 spec） | **RC=0**：`OK --check：8 files + index + sample + large-manifest 字节一致`；逐文件 21/96/91/75/35/46/88/1 = **453 cases**；pool 257,410 B / watcher 255,968 B 均 <256 KiB |
+| 453 fixtures 元数据 | 自写脚本核对 8 文件 + index | 8 文件 453 cases；expectIds 453；divergence 14；jsOnly 1；baseline `093732b3`、sourceSha256 逐项匹配、index files/sha256/bytes/caseCount 全一致；`specSha256=c8e653cd…`；无偏差 |
+| 独立 pure/pool/JS 校验 | 自写脚本（已切到 `fa2fad3e` 快照） | chain 20/20、swap 86/86、trailing **72/72**（含新增 B3 case）、pool 选定 66/66 + utils/constants 一致；9/9 watcher 行为探针、7/7 ws 行为探针全通过 |
+| 红线/依赖/禁用项 | 自扫生产源 + `git diff 51c1c5e4 fa2fad3e -- Cargo.*` | 未新增依赖（Cargo.toml/Cargo.lock 相对 51c1c5e4 无 diff）；`external_market/*.rs`、`external_trailing_exit.rs`、`decimal.rs` 非测试段、`abi.rs`、`timer_trace.rs` 无 `.unwrap()/.expect(/panic!/unreachable!/SystemTime/Date.now/.round()/unsafe`；新增 `catch_unwind` 仅用于吞 logger panic；无新 DB/网络/墙钟路径 |
+
+### B1–B4 闭合核对
+
+| 项 | 修复核验（源码 + 独立反例） | 复验判定 |
+|---|---|---|
+| **B1** Decimal 零操作数舍入 | `decimal.rs` `add_signed` 零分支改走 `round_finite`。独立 probe：`D20('0.123456789012345678901234567890').plus(0)` / `minus(0)` / `0.plus(x)` 均得 `0.1234567890123456789`；D60 61 位 +0 得 `1e+60`。独立 oracle **8753 cases 0 mismatches** | **闭合** |
+| **B2** Decimal pow 边界 | `pow_int` 先判 `exp==0 → 1`（含 NaN/±0/±Inf）；零底数正幂符号 `neg && exp%2!=0`。独立 probe：`D20('-0').pow(2)` → `str "0"`、`valueOf "0"`、toNumber bits `0`；`D20('NaN').pow(0)` → `"1"`。oracle **8753 + 5000 = 13,753 cases 0 mismatches** | **闭合** |
+| **B3** trailing Decimal60 峰值 | `external_trailing_exit.rs` `state_peak_decimal` 的 `$jsDecimal` 改按 `DECIMAL20` 构造（保留全部位数、spec=20）。独立 probe 最小反例（peak `0.6378773463318433359352635126916864` / price `0.4784080097488825019514476345187648` / 阈值25）：`shouldSell=false`、无 `triggeredAt`、`drawdownPct=25`、`lastAt=7`，与真实 JS 一致；新增 fixture `ete.peak_decimal60_full_digits_reconstruct_d20`（trailing 90→91）通过 | **闭合** |
+| **B4** `discoverMainPool` 缓存共享/回写/复用 | 签名改 `&mut DiscoverOptions`（`discover_main_pool` / `discover_native_rate`），caller `decimals_cache`/`quote_rates` 共享并在返回/错误路径回写；`discover_native_rate` 临时改 `is_native/bnb_usd` 后恢复。独立 Rust probe vs 独立 JS：① 空 `decimalsCache`：Rust `decimals@TOKEN=1`、总 decimals=2、caller cache len=2；JS 相同（原 2/3/0 → 现 1/2/2）；② 预填 token cache：Rust 总 decimals=1、caller len=2；JS 相同；③ 无 cache：Rust 总 decimals=3、token=2；JS 相同；④ 跨币 quoteRates：首 discover T 调 `getPair(Q,WBNB)` 且 `cacheDec=3, cacheQ=1, rate=0.5`；第二次 discover T2 不再调 `getPair(Q,WBNB)`（false）、调用 `getPair(T2,Q)`（true）、`T2 decimals=1`、`cacheDec=4, cacheQ=1, rate=0.5`、chosen=Q，与独立 JS 完全一致；新增 2 fixtures（pool 73→75）通过 | **闭合** |
+
+### N3–N9 修补抽查（fa2fad3e）
+
+- `decimal` parse：独立 8753 oracle 的 24 条 parse 差全部闭合；另加 45 条边界串（`-abc/+NaN/-NaN/-0x0/+0b0/-0o0/0x1_f/1e2_3/1e_2/±超长指数/0e超长指数` 等）独立对比 **45/45 一致**。
+- `watcher` 地址 truthiness：`on_client_notification` 改 JS truthiness（0/false/""/null 早退不计 stat；`[]`/`{}` 为 truthy 走 droppedForeignLogs）；新增 `watcher_falsy_address_truthiness_matches_js` 覆盖 6 形态并通过。**注**：初验 N4 括号中把「数组」列为早退项不准确，JS 空数组为 truthy，本次按 truthiness 复验为准。
+- `logger` 吞错：生产 `_log` 加 `catch_unwind`；fixture harness `FakeLogger` 按 `input.logger.throwLevels` 真实 panic，`emw.logger_throws_swallowed` 及 watcher parity 通过。
+- `parseBlockNumber`/`parseLogIndex` 缺键：返回 `undefined` 文案（显式 null 仍 `null`）；probe 与新增 contract test 通过。
+- `mask_ws_url`：URL 以 `/ws/` 或 `/ws/?...` 结尾保持原串；`/ws/key`、`/ws/key?x=1`、`/ws//ws/abc` 与 JS regex 一致；probe 与 contract test 通过。
+- `create_provider`：超时字段改 f64，`null→8000`、`0→0`、`-5→-5`、`1.5→1.5`（JS `??` 语义）；probe 与 `create_provider_flags` 通过。
+
+### 复验后仍为非阻塞遗留（不阻断 PASS）
+
+- **N2** `$jsDecimal` 仍在 m4 harness 侧实现，未合入 `scripts/rust-parity/core-fixture-codec.cjs`（GAP-M4EXT-3 / spec §10.2 item7 仍待落实）。
+- **N8** `WatcherInitInfo` 未承载 heartbeat/rpcTimeout/subAck/reconnect 等透传、watcher 无 `get_stats`；真实 adapter/M5 对接时需确保同一 ack 不双重锚定。
+- **N10** `json_number` 对 NaN 仍返回 `{"$jsNumber":"NaN"}` marker（仅非法峰值 NaN 状态路径）。
+- **N11** `enumerateCandidates`/`evaluateCandidate` 仍为同步顺序调用（Spec §2.3.4 Promise.all 并行语义；错误路径调用集合/性能不同，结果一致；fixture 未锁并行时序）。
+- **N12** M4 新增 `richer-collector::external_market::wiring` 纯 helper 超出 §8.1 建议布局，engine wiring 仍归 M5；M5 需复用/避免双实现。
+- **N13** 文档/元数据：T322 spec 笔误（fixture 已按实测）、`EvmRpc::get_pool` factory 参数偏差；ledger/test-matrix/active-surface 同步在 fa2fad3e 快照仍待 PM（后续主分支已有 PM sync 提交，不在本复验对象内）。
+- **N14** 真实网络 adapter 未实现、large replay 为合成序列且本地未远程核验 182；均在 spec §8.4/§7.3 允许边界内（M5/后续 adapter slice 验收）。
+- `453 fixtures` 独立 JS 源校验与 Rust parity 均绿；未发现新回归。
+
+**复验 2 结论：PASS（基于 `fa2fad3e`；初验 B1–B4 已闭合、无新回归）。**
