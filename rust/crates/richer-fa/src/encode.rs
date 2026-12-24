@@ -5,6 +5,9 @@ use indexmap::{IndexMap, IndexSet};
 use richer_core::jsnum::{self, decode_value, encode_number, to_number_value, JsValue};
 use serde_json::{Map, Value};
 
+use crate::cls_tracks::ClsTick;
+use crate::dip::{DipHighPoint, DipState, ShakeoutState};
+use crate::epr::{EprChainKey, EprDequePoint, EprHeapEntry};
 use crate::state::TokenState;
 use crate::types::{
     Bar5mCurrent, BcRingEntry, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent,
@@ -282,6 +285,45 @@ pub const EXTRA_STATE_FIELDS: &[&str] = &[
     "_lastExitAt",
     "_rebought",
     "_lastExitWeakZhuang",
+    // T4g fields (spec §9.1 #2; 42 fields, 4 postPeak already listed above)
+    "_secVol",
+    "_dipHighDeque",
+    "_dipState",
+    "_dipLastTriggerTs",
+    "_shakeoutState",
+    "_mmShapeBrokenSinceMs",
+    "_mmShapeLastEvalMs",
+    "_mmShapeStrictBrokenSinceMs",
+    "_mmShapeStrictLastEvalMs",
+    "_organicShapeLastMs",
+    "_organicShapeLastEvalMs",
+    "_eprHasPeak",
+    "_eprPeakPrice",
+    "_eprPeakAt",
+    "_eprPeakSeq",
+    "_eprPeakKey",
+    "_eprPostPeakLow",
+    "_eprPostPeakLowAt",
+    "_eprRowSeq",
+    "_eprCumBuy",
+    "_eprCumSell",
+    "_eprRelDeque",
+    "_eprUpLegNetBnb",
+    "_eprPendingWallet",
+    "_eprPendingCount",
+    "_eprWalletNet",
+    "_eprWalletFirstBuyKey",
+    "_eprWaveMembers",
+    "_eprWaveBuyerCount",
+    "_eprWaveStillLongCount",
+    "_eprPendingHeap",
+    "_clsTicks",
+    "_relHighestPriceUsd",
+    "_afterFirst9sPeakPriceBnb",
+    "_runningMinAfterFirst9sBnb",
+    "_beforeFirst9sPeakMinBnb",
+    "_afterFirst9sReliableCount",
+    "_lastBigTickAt",
 ];
 
 pub fn is_allowed_state_field(field: &str) -> bool {
@@ -2053,9 +2095,196 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_lastExitAt" => opt_time_json(state._last_exit_at),
         "_rebought" => opt_i64_json(state._rebought),
         "_lastExitWeakZhuang" => opt_i64_json(state._last_exit_weak_zhuang),
+        // ── T4g fields ──
+        "_secVol" => Value::Array(
+            state
+                ._sec_vol
+                .iter()
+                .map(|v| match v {
+                    Some(x) => encode_number(*x),
+                    None => Value::Null,
+                })
+                .collect(),
+        ),
+        "_dipHighDeque" => dip_high_deque_json(&state._dip_high_deque),
+        "_dipState" => match &state._dip_state {
+            None => Value::Null,
+            Some(d) => dip_state_json(d),
+        },
+        "_dipLastTriggerTs" => opt_time_json(state._dip_last_trigger_ts),
+        "_shakeoutState" => match &state._shakeout_state {
+            None => Value::Null,
+            Some(s) => shakeout_state_json(s),
+        },
+        "_mmShapeBrokenSinceMs" => opt_time_json(state._mm_shape_broken_since_ms),
+        "_mmShapeLastEvalMs" => opt_time_json(state._mm_shape_last_eval_ms),
+        "_mmShapeStrictBrokenSinceMs" => opt_time_json(state._mm_shape_strict_broken_since_ms),
+        "_mmShapeStrictLastEvalMs" => opt_time_json(state._mm_shape_strict_last_eval_ms),
+        "_organicShapeLastMs" => opt_time_json(state._organic_shape_last_ms),
+        "_organicShapeLastEvalMs" => opt_time_json(state._organic_shape_last_eval_ms),
+        "_eprHasPeak" => Value::Bool(state._epr_has_peak),
+        "_eprPeakPrice" => encode_number(state._epr_peak_price),
+        "_eprPeakAt" => encode_number(state._epr_peak_at),
+        "_eprPeakSeq" => Value::Number(state._epr_peak_seq.into()),
+        "_eprPeakKey" => match &state._epr_peak_key {
+            None => Value::Null,
+            Some(k) => encode_epr_chain_key(k),
+        },
+        "_eprPostPeakLow" => encode_number(state._epr_post_peak_low),
+        "_eprPostPeakLowAt" => encode_number(state._epr_post_peak_low_at),
+        "_eprRowSeq" => Value::Number(state._epr_row_seq.into()),
+        "_eprCumBuy" => encode_number(state._epr_cum_buy),
+        "_eprCumSell" => encode_number(state._epr_cum_sell),
+        "_eprRelDeque" => Value::Array(
+            state
+                ._epr_rel_deque
+                .iter()
+                .map(encode_epr_deque_point)
+                .collect(),
+        ),
+        "_eprUpLegNetBnb" => opt_f64_json(state._epr_up_leg_net_bnb),
+        "_eprPendingWallet" => map_string_i64_json(&state._epr_pending_wallet),
+        "_eprPendingCount" => Value::Number(state._epr_pending_count.into()),
+        "_eprWalletNet" => map_f64_json(&state._epr_wallet_net),
+        "_eprWalletFirstBuyKey" => map_string_chain_key_json(&state._epr_wallet_first_buy_key),
+        "_eprWaveMembers" => set_json(&state._epr_wave_members),
+        "_eprWaveBuyerCount" => Value::Number(state._epr_wave_buyer_count.into()),
+        "_eprWaveStillLongCount" => Value::Number(state._epr_wave_still_long_count.into()),
+        "_eprPendingHeap" => Value::Array(
+            state
+                ._epr_pending_heap
+                .iter()
+                .map(encode_epr_heap_entry)
+                .collect(),
+        ),
+        "_clsTicks" => cls_ticks_json(&state._cls_ticks),
+        "_relHighestPriceUsd" => encode_number(state._rel_highest_price_usd),
+        "_afterFirst9sPeakPriceBnb" => encode_number(state._after_first9s_peak_price_bnb),
+        "_runningMinAfterFirst9sBnb" => encode_number(state._running_min_after_first9s_bnb),
+        "_beforeFirst9sPeakMinBnb" => encode_number(state._before_first9s_peak_min_bnb),
+        "_afterFirst9sReliableCount" => Value::Number(state._after_first9s_reliable_count.into()),
+        "_lastBigTickAt" => opt_time_json(state._last_big_tick_at),
         _ => return None,
     };
     Some(v)
+}
+
+fn dip_high_deque_json(arr: &[DipHighPoint]) -> Value {
+    Value::Array(
+        arr.iter()
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert("ts".to_string(), encode_number(p.ts));
+                m.insert("price".to_string(), encode_number(p.price));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+fn dip_state_json(d: &DipState) -> Value {
+    let mut m = Map::new();
+    m.insert("trigTs".to_string(), encode_number(d.trig_ts));
+    m.insert("preHighPrice".to_string(), encode_number(d.pre_high_price));
+    m.insert("dropPct".to_string(), encode_number(d.drop_pct));
+    m.insert("troughPrice".to_string(), encode_number(d.trough_price));
+    m.insert("reboundPct".to_string(), encode_number(d.rebound_pct));
+    Value::Object(m)
+}
+
+fn shakeout_state_json(s: &ShakeoutState) -> Value {
+    let mut m = Map::new();
+    m.insert("trigTs".to_string(), encode_number(s.trig_ts));
+    m.insert("preHighPrice".to_string(), encode_number(s.pre_high_price));
+    m.insert("reclaimedAt".to_string(), opt_f64_json(s.reclaimed_at));
+    m.insert("holdUntil".to_string(), opt_f64_json(s.hold_until));
+    m.insert("lastPrice".to_string(), encode_number(s.last_price));
+    Value::Object(m)
+}
+
+fn encode_epr_chain_key(k: &EprChainKey) -> Value {
+    let mut m = Map::new();
+    m.insert("bn".to_string(), opt_f64_json(k.bn));
+    m.insert("li".to_string(), opt_f64_json(k.li));
+    m.insert("ts".to_string(), encode_number(k.ts));
+    m.insert("seq".to_string(), Value::Number(k.seq.into()));
+    Value::Object(m)
+}
+
+fn encode_epr_deque_point(p: &EprDequePoint) -> Value {
+    let mut m = Map::new();
+    m.insert("ts".to_string(), encode_number(p.ts));
+    m.insert("price".to_string(), encode_number(p.price));
+    m.insert("seq".to_string(), Value::Number(p.seq.into()));
+    m.insert(
+        "cumBuyBefore".to_string(),
+        encode_number(p.cum_buy_before),
+    );
+    m.insert(
+        "cumSellBefore".to_string(),
+        encode_number(p.cum_sell_before),
+    );
+    m.insert("key".to_string(), encode_epr_chain_key(&p.key));
+    Value::Object(m)
+}
+
+fn encode_epr_heap_entry(e: &EprHeapEntry) -> Value {
+    let mut m = Map::new();
+    m.insert("w".to_string(), Value::String(e.w.clone()));
+    m.insert("key".to_string(), encode_epr_chain_key(&e.key));
+    Value::Object(m)
+}
+
+fn map_string_i64_json(map: &IndexMap<String, i64>) -> Value {
+    let mut m = Map::new();
+    m.insert(
+        "$jsMap".to_string(),
+        Value::Array(
+            map.iter()
+                .map(|(k, v)| {
+                    Value::Array(vec![
+                        Value::String(k.clone()),
+                        Value::Number((*v).into()),
+                    ])
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+fn map_string_chain_key_json(map: &IndexMap<String, EprChainKey>) -> Value {
+    let mut m = Map::new();
+    m.insert(
+        "$jsMap".to_string(),
+        Value::Array(
+            map.iter()
+                .map(|(k, v)| {
+                    Value::Array(vec![Value::String(k.clone()), encode_epr_chain_key(v)])
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+fn cls_ticks_json(ticks: &[ClsTick]) -> Value {
+    Value::Array(
+        ticks
+            .iter()
+            .map(|t| {
+                let mut m = Map::new();
+                m.insert("ts".to_string(), encode_number(t.ts));
+                m.insert("isBuy".to_string(), Value::Bool(t.is_buy));
+                m.insert("bnbAmount".to_string(), encode_number(t.bnb_amount));
+                m.insert("priceBnb".to_string(), encode_number(t.price_bnb));
+                m.insert("priceUsd".to_string(), opt_f64_json(t.price_usd));
+                m.insert("blockNumber".to_string(), opt_i64_json(t.block_number));
+                m.insert("priceReliable".to_string(), Value::Bool(t.price_reliable));
+                Value::Object(m)
+            })
+            .collect(),
+    )
 }
 
 fn decode_f64(v: &Value) -> f64 {
@@ -3978,7 +4207,240 @@ pub fn patch_state_field(
         "_lastExitAt" => state._last_exit_at = decode_opt_f64(value),
         "_rebought" => state._rebought = decode_opt_i64(value),
         "_lastExitWeakZhuang" => state._last_exit_weak_zhuang = decode_opt_i64(value),
+        // ── T4g fields ──
+        "_secVol" => {
+            let arr = value.as_array().ok_or("bad _secVol")?;
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr {
+                if value_is_nullish(item) {
+                    out.push(None);
+                } else {
+                    out.push(Some(decode_f64(item)));
+                }
+            }
+            state._sec_vol = out;
+        }
+        "_dipHighDeque" => {
+            state._dip_high_deque = decode_dip_high_deque(value).ok_or("bad _dipHighDeque")?;
+        }
+        "_dipState" => {
+            state._dip_state = if matches!(value, Value::Null) || value_is_js_undefined(value) {
+                None
+            } else {
+                Some(decode_dip_state(value).ok_or("bad _dipState")?)
+            };
+        }
+        "_dipLastTriggerTs" => state._dip_last_trigger_ts = decode_opt_f64(value),
+        "_shakeoutState" => {
+            state._shakeout_state = if matches!(value, Value::Null) || value_is_js_undefined(value) {
+                None
+            } else {
+                Some(decode_shakeout_state(value).ok_or("bad _shakeoutState")?)
+            };
+        }
+        "_mmShapeBrokenSinceMs" => state._mm_shape_broken_since_ms = decode_opt_f64(value),
+        "_mmShapeLastEvalMs" => state._mm_shape_last_eval_ms = decode_opt_f64(value),
+        "_mmShapeStrictBrokenSinceMs" => {
+            state._mm_shape_strict_broken_since_ms = decode_opt_f64(value)
+        }
+        "_mmShapeStrictLastEvalMs" => {
+            state._mm_shape_strict_last_eval_ms = decode_opt_f64(value)
+        }
+        "_organicShapeLastMs" => state._organic_shape_last_ms = decode_opt_f64(value),
+        "_organicShapeLastEvalMs" => state._organic_shape_last_eval_ms = decode_opt_f64(value),
+        "_eprHasPeak" => state._epr_has_peak = decode_bool(value),
+        "_eprPeakPrice" => state._epr_peak_price = decode_f64(value),
+        "_eprPeakAt" => state._epr_peak_at = decode_f64(value),
+        "_eprPeakSeq" => state._epr_peak_seq = decode_i64(value),
+        "_eprPeakKey" => {
+            state._epr_peak_key = if matches!(value, Value::Null) || value_is_js_undefined(value) {
+                None
+            } else {
+                Some(decode_epr_chain_key(value).ok_or("bad _eprPeakKey")?)
+            };
+        }
+        "_eprPostPeakLow" => state._epr_post_peak_low = decode_f64(value),
+        "_eprPostPeakLowAt" => state._epr_post_peak_low_at = decode_f64(value),
+        "_eprRowSeq" => state._epr_row_seq = decode_i64(value),
+        "_eprCumBuy" => state._epr_cum_buy = decode_f64(value),
+        "_eprCumSell" => state._epr_cum_sell = decode_f64(value),
+        "_eprRelDeque" => {
+            state._epr_rel_deque = decode_epr_rel_deque(value).ok_or("bad _eprRelDeque")?;
+        }
+        "_eprUpLegNetBnb" => state._epr_up_leg_net_bnb = decode_opt_f64(value),
+        "_eprPendingWallet" => {
+            state._epr_pending_wallet =
+                decode_map_string_i64(value).ok_or("bad _eprPendingWallet")?;
+        }
+        "_eprPendingCount" => state._epr_pending_count = decode_i64(value),
+        "_eprWalletNet" => {
+            state._epr_wallet_net = decode_map_f64(value).ok_or("bad _eprWalletNet")?;
+        }
+        "_eprWalletFirstBuyKey" => {
+            state._epr_wallet_first_buy_key =
+                decode_map_string_chain_key(value).ok_or("bad _eprWalletFirstBuyKey")?;
+        }
+        "_eprWaveMembers" => {
+            state._epr_wave_members = decode_set_strings(value).ok_or("bad $jsSet")?;
+        }
+        "_eprWaveBuyerCount" => state._epr_wave_buyer_count = decode_i64(value),
+        "_eprWaveStillLongCount" => state._epr_wave_still_long_count = decode_i64(value),
+        "_eprPendingHeap" => {
+            state._epr_pending_heap = decode_epr_heap(value).ok_or("bad _eprPendingHeap")?;
+        }
+        "_clsTicks" => {
+            state._cls_ticks = decode_cls_ticks(value).ok_or("bad _clsTicks")?;
+        }
+        "_relHighestPriceUsd" => state._rel_highest_price_usd = decode_f64(value),
+        "_afterFirst9sPeakPriceBnb" => {
+            state._after_first9s_peak_price_bnb = decode_f64(value)
+        }
+        "_runningMinAfterFirst9sBnb" => {
+            state._running_min_after_first9s_bnb = decode_f64(value)
+        }
+        "_beforeFirst9sPeakMinBnb" => {
+            state._before_first9s_peak_min_bnb = decode_f64(value)
+        }
+        "_afterFirst9sReliableCount" => {
+            state._after_first9s_reliable_count = decode_i64(value)
+        }
+        "_lastBigTickAt" => state._last_big_tick_at = decode_opt_f64(value),
         _ => return Err(format!("[harness] patchTokenState 非白名单字段: {}", field)),
     }
     Ok(())
+}
+
+fn str_key(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        other => jsnum::to_string_value(&decode_value(other)),
+    }
+}
+
+fn decode_dip_high_deque(v: &Value) -> Option<Vec<DipHighPoint>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_object()?;
+        let ts = obj.get("ts")?;
+        let price = obj.get("price")?;
+        out.push(DipHighPoint {
+            ts: decode_f64(ts),
+            price: decode_f64(price),
+        });
+    }
+    Some(out)
+}
+
+fn decode_dip_state(v: &Value) -> Option<DipState> {
+    let obj = v.as_object()?;
+    Some(DipState {
+        trig_ts: decode_f64(obj.get("trigTs")?),
+        pre_high_price: decode_f64(obj.get("preHighPrice")?),
+        drop_pct: decode_f64(obj.get("dropPct")?),
+        trough_price: decode_f64(obj.get("troughPrice")?),
+        rebound_pct: decode_f64(obj.get("reboundPct")?),
+    })
+}
+
+fn decode_shakeout_state(v: &Value) -> Option<ShakeoutState> {
+    let obj = v.as_object()?;
+    Some(ShakeoutState {
+        trig_ts: decode_f64(obj.get("trigTs")?),
+        pre_high_price: decode_f64(obj.get("preHighPrice")?),
+        reclaimed_at: obj.get("reclaimedAt").and_then(decode_opt_f64),
+        hold_until: obj.get("holdUntil").and_then(decode_opt_f64),
+        last_price: decode_f64(obj.get("lastPrice")?),
+    })
+}
+
+fn decode_epr_chain_key(v: &Value) -> Option<EprChainKey> {
+    let obj = v.as_object()?;
+    let bn = match obj.get("bn") {
+        None => None,
+        Some(x) if value_is_nullish(x) => None,
+        Some(x) => Some(decode_f64(x)),
+    };
+    let li = match obj.get("li") {
+        None => None,
+        Some(x) if value_is_nullish(x) => None,
+        Some(x) => Some(decode_f64(x)),
+    };
+    let ts = match obj.get("ts") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let seq = match obj.get("seq") {
+        Some(x) => decode_i64(x),
+        None => 0,
+    };
+    Some(EprChainKey { bn, li, ts, seq })
+}
+
+fn decode_epr_rel_deque(v: &Value) -> Option<Vec<EprDequePoint>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_object()?;
+        out.push(EprDequePoint {
+            ts: decode_f64(obj.get("ts")?),
+            price: decode_f64(obj.get("price")?),
+            seq: decode_i64(obj.get("seq")?),
+            cum_buy_before: decode_f64(obj.get("cumBuyBefore")?),
+            cum_sell_before: decode_f64(obj.get("cumSellBefore")?),
+            key: decode_epr_chain_key(obj.get("key")?)?,
+        });
+    }
+    Some(out)
+}
+
+fn decode_map_string_i64(v: &Value) -> Option<IndexMap<String, i64>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        out.insert(str_key(&k), decode_i64(&val));
+    }
+    Some(out)
+}
+
+fn decode_map_string_chain_key(v: &Value) -> Option<IndexMap<String, EprChainKey>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        out.insert(str_key(&k), decode_epr_chain_key(&val)?);
+    }
+    Some(out)
+}
+
+fn decode_epr_heap(v: &Value) -> Option<Vec<EprHeapEntry>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_object()?;
+        let w = str_key(obj.get("w")?);
+        let key = decode_epr_chain_key(obj.get("key")?)?;
+        out.push(EprHeapEntry { w, key });
+    }
+    Some(out)
+}
+
+fn decode_cls_ticks(v: &Value) -> Option<Vec<ClsTick>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_object()?;
+        out.push(ClsTick {
+            ts: decode_f64(obj.get("ts")?),
+            is_buy: obj.get("isBuy").map(decode_bool).unwrap_or(false),
+            bnb_amount: obj.get("bnbAmount").map(decode_f64).unwrap_or(0.0),
+            price_bnb: obj.get("priceBnb").map(decode_f64).unwrap_or(0.0),
+            price_usd: obj.get("priceUsd").and_then(decode_opt_f64),
+            block_number: obj.get("blockNumber").and_then(decode_opt_i64),
+            price_reliable: obj
+                .get("priceReliable")
+                .map(decode_bool)
+                .unwrap_or(false),
+        });
+    }
+    Some(out)
 }

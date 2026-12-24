@@ -106,6 +106,7 @@ impl FactorAggregator {
             ignore_launch_price_bnb,
             substantial_tick_bnb,
             bc_ring_enabled,
+            maintain_cls,
             trend_detector,
             holder_trend_detector,
             ..
@@ -128,6 +129,12 @@ impl FactorAggregator {
         state.tick_count += 1;
         if state.first_tick_at.is_none() {
             state.first_tick_at = Some(ts);
+            crate::market::register_birth(
+                &mut shared_guard,
+                &token_address,
+                state.created_at_ms,
+                ts,
+            );
         }
         if state.first_block_number.is_none() {
             if let Some(bn) = tick.block_number {
@@ -246,6 +253,9 @@ impl FactorAggregator {
                 lv.sell += bnb_amount;
             }
         }
+
+        // T4g (JS L2568–2574): postPeakLiqPct per-second volume accumulator.
+        crate::post_peak::accumulate_sec_vol(state, ts, bnb_amount);
 
         // Step 19: router buy accumulators (T4b, JS L2600–2609).
         if is_buy {
@@ -394,6 +404,28 @@ impl FactorAggregator {
             );
         }
 
+        // Step 30 (T4g, JS L2695–2729): EPR data-plane/reliable classification +
+        // price row (before wallet aggregation / pending registration).
+        let epr_row_outlier = match tick.price_outlier {
+            Some(true) => true,
+            _ => price_outlier && tick.price_outlier != Some(false),
+        };
+        let epr_data_plane =
+            !epr_row_outlier && price_bnb > 0.0 && bnb_amount >= crate::epr::EPR_DUST_BNB;
+        let epr_reliable = price_reliable && !epr_row_outlier;
+        let mut epr_row_seq: i64 = -1;
+        if epr_data_plane {
+            epr_row_seq = crate::epr::epr_on_price_row(
+                state,
+                tick,
+                is_buy,
+                bnb_amount,
+                ts,
+                price_bnb,
+                epr_reliable,
+            );
+        }
+
         // Step 31: wallet aggregation (direct path only; defer handled later).
         if !defer_wallet {
             let res = apply_wallet_aggregation(
@@ -407,12 +439,20 @@ impl FactorAggregator {
                     deferred: false,
                     smart_bot_eligible: false,
                     bc_ring_enabled: *bc_ring_enabled,
+                    epr_data_plane,
+                    epr_row_seq,
                 },
                 fp,
                 &shared_guard,
                 *ignore_launch_price_bnb,
             );
             res?;
+        } else if epr_data_plane {
+            let key = crate::epr::epr_tick_key(tick);
+            if !state._epr_pending_wallet.contains_key(&key) {
+                state._epr_pending_wallet.insert(key, epr_row_seq);
+                state._epr_pending_count += 1;
+            }
         }
 
         // Step 32: price tracking (any accepted price).
@@ -453,6 +493,7 @@ impl FactorAggregator {
         }
 
         // Step 34: reliable-price block.
+        let mut post_peak_reset = false;
         if price_reliable {
             state._rel_price_bnb = price_bnb;
             if let (Some(bn), Some(fb)) = (block_number, state.first_block_number) {
@@ -512,8 +553,8 @@ impl FactorAggregator {
 
             // Step 34.1a: reliable-price trend push (T4b, JS L2861).
             crate::momentum::push_rel_price_trend(state, ts, price_bnb, block_number);
-            // Step 34.1b: T4g _updateDipState hook slot (no-op in T4b).
-            crate::momentum::update_dip_state_hook(state, ts, price_bnb);
+            // Step 34.1b: T4g _updateDipState (JS L2863; after push, before block chain).
+            crate::dip::update_dip_state(state, ts, price_bnb);
 
             // Step 34.2: traded-block closing-price chain (T4a, unchanged).
             let last_same = state
@@ -639,29 +680,39 @@ impl FactorAggregator {
                 }
             }
 
+            // Step 34.2cls (T4g, JS L2971–2984): classifier peak-USD snapshot +
+            // afterFirst9s family (before RSI, using OLD _relHighestPriceBnb).
+            crate::cls_tracks::note_rel_highest_price_usd(
+                state,
+                *maintain_cls,
+                price_bnb,
+                tick.price_usd,
+            );
+            crate::cls_tracks::note_after_first9s(state, *maintain_cls, ts, price_bnb, fp);
+
             // Step 34.2f/34.2g: T4c RSI second / 5m bar close buckets (JS L2988–3010).
             crate::rsi::update_rsi_buckets(state, ts, price_bnb, fp);
 
             // Step 34.2h: T4c reliable-price peak chain + _postPeak* reset (JS L3014–3023).
-            let post_peak_reset =
-                crate::t4c_factors::update_rel_highest_peak(state, ts, price_bnb);
+            post_peak_reset = crate::t4c_factors::update_rel_highest_peak(state, ts, price_bnb);
 
             // Step 34.7 (T4f, JS L3025-3027): pending fire reliable-price peak.
             crate::position::pending_fire_peak_rel(state, price_bnb);
 
             // Step 34.8: block closing-price / rise-drop chain (T4b, JS L3029–3087).
             crate::block_window::update_block_chain(state, ts, price_bnb, block_number);
-
-            // Step 34.9: T4g post-peak buy liquidity accumulator slot (no-op; JS L3092–3098).
-            crate::t4c_factors::post_peak_accum_hook(
-                state,
-                ts,
-                price_bnb,
-                is_buy,
-                bnb_amount,
-                post_peak_reset,
-            );
         }
+
+        // Step 35 (T4g, JS L3090–3098): post-peak buy liquidity accumulator
+        // (outside priceReliable; T4c's post_peak_reset excludes the peak tick).
+        crate::post_peak::accumulate_post_peak_buy(
+            state,
+            ts,
+            is_buy,
+            bnb_amount,
+            chain_late,
+            post_peak_reset,
+        );
 
         // Step 36: recent-ticks sliding window push + prune (JS L3100–3102).
         {
@@ -683,6 +734,32 @@ impl FactorAggregator {
             state._recent_ticks.push(Value::Object(tk));
             state.prune_recent_ticks_at(ts);
         }
+
+        // Step 37 (T4g, JS L3104–3117): classifier `_clsTicks` push + `_lastBigTickAt` + prune.
+        crate::cls_tracks::note_cls_tick(
+            state,
+            *maintain_cls,
+            tick,
+            ts,
+            is_buy,
+            bnb_amount,
+            price_bnb,
+            block_number,
+            price_reliable,
+            fp,
+        );
+
+        // Step 38 (T4g, JS L3119–3124): market-regime accumulator (before quiet).
+        crate::market::on_tick(
+            &mut shared_guard,
+            &token_address,
+            ts,
+            is_buy,
+            bnb_amount,
+            price_bnb,
+            price_reliable,
+            if defer_wallet { None } else { wallet_addr.as_deref() },
+        )?;
 
         // Step 39: quiet state machine (T4b, JS L3126–3153).
         crate::quiet_burst::quiet_state_update(

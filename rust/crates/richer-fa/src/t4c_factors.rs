@@ -88,19 +88,6 @@ pub fn update_rel_highest_peak(
     }
 }
 
-/// T4g post-peak buy liquidity accumulator hook slot (no-op in T4c; must run
-/// after block closing chain and skip the peak tick when `post_peak_reset`).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn post_peak_accum_hook(
-    _state: &mut TokenState,
-    _ts: TimeMs,
-    _price_bnb: f64,
-    _is_buy: bool,
-    _bnb_amount: f64,
-    _post_peak_reset: bool,
-) {
-}
-
 pub(crate) fn per_token_launch(state: &TokenState, ignore_launch_price_bnb: bool) -> Option<f64> {
     if ignore_launch_price_bnb {
         return resolve_launch_price_bnb(state.platform.as_deref(), state.quote_token.as_deref());

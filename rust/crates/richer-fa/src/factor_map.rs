@@ -157,6 +157,26 @@ pub fn build_factor_map_inner(
         None
     };
 
+    // T4g: `_neededKeys` effective set — requesting `secSinceOrganicShape` on
+    // the slow path unions the 12 organic dependency keys so upstream builders
+    // materialize their real values (JS L9749–9759). Full path = None.
+    let need_organic_shape_raw = match needed_keys {
+        None => true,
+        Some(set) => set.contains("secSinceOrganicShape"),
+    };
+    let effective_needed_storage: Option<IndexSet<String>> = match needed_keys {
+        None => None,
+        Some(set) if need_organic_shape_raw => {
+            let mut coll = set.clone();
+            for k in crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS {
+                coll.insert(k.to_string());
+            }
+            Some(coll)
+        }
+        Some(set) => Some(set.clone()),
+    };
+    let needed_keys: Option<&IndexSet<String>> = effective_needed_storage.as_ref();
+
     let need_sybil = match needed_keys {
         None => true,
         Some(set) => SYBIL_FACTOR_KEYS.iter().any(|k| set.contains(*k)),
@@ -344,17 +364,23 @@ pub fn build_factor_map_inner(
         factors.fields.insert(k, v);
     }
 
+    // T4g 31 keys (spec §5): group-level slow-path gating + tail state
+    // advancement (mmShape/organic) after T4h's future projection slot.
+    crate::t4g_factors::build_t4g_factors(state, now_ms, fp, shared, &mut factors, needed_keys);
+
     let base_len = T4A_KEYS.len()
         + T4B_KEYS.len()
         + T4C_KEYS.len()
         - GRADUAL_KEYS.len()
         + T4D_KEYS.len()
         + T4E_KEYS.len()
-        + T4F_KEYS.len();
+        + T4F_KEYS.len()
+        + crate::types::T4G_KEYS.len();
     // neededKeys slow path omits 9 conditional T4c keys (holderHistory 7 +
-    // holderTrendDataPoints/ExSniper) and up to 12 T4e firstBigBuy keys.
+    // holderTrendDataPoints/ExSniper), up to 12 T4e firstBigBuy keys, and
+    // secSinceOrganicShape when not requested.
     let min_len = if needed_keys.is_some() {
-        base_len - 9 - 12
+        base_len - 9 - 12 - 1
     } else {
         base_len
     };

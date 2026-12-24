@@ -5,15 +5,9 @@
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
 
+use crate::market::MarketRegime;
 use crate::rosters::{RosterLoader, RosterStub};
 use crate::types::CheatGatePriceAnchor;
-
-/// Minimal placeholder for the market-regime singleton (T4g fills fields).
-#[derive(Debug, Clone, Default)]
-pub struct MarketRegimePlaceholder {
-    pub snap_minute: Option<Value>,
-    pub snap: Option<Value>,
-}
 
 #[derive(Debug, Clone, Default)]
 pub struct SharedFaState {
@@ -26,7 +20,7 @@ pub struct SharedFaState {
 
     // ── market feed singleton ──
     pub market_feed_enabled: bool,
-    pub market_regime: Option<MarketRegimePlaceholder>,
+    pub market_regime: Option<MarketRegime>,
 
     // ── 11 roster slots (9 file loaders + 2 DB loaders) ──
     pub smart_bot_wallets: Option<IndexSet<String>>,
@@ -172,7 +166,7 @@ impl SharedFaState {
     pub fn set_market_feed_enabled(&mut self, on: bool) {
         self.market_feed_enabled = on;
         if on && self.market_regime.is_none() {
-            self.market_regime = Some(MarketRegimePlaceholder::default());
+            self.market_regime = Some(MarketRegime::new());
         }
         if !on {
             self.market_regime = None;

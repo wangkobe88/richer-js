@@ -120,7 +120,7 @@ fn t4f_keys_hash_empty_defaults_and_probe() {
 
     let mut fa = make_fa();
     let probe = fa.get_factor_keys(T0);
-    assert_eq!(probe.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36);
+    assert_eq!(probe.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31);
     for k in T4F_KEYS.iter() {
         assert!(probe.contains(*k), "probe missing T4f key {}", k);
     }

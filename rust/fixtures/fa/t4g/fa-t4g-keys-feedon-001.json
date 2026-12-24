@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4g-keys-feedon-001",
+  "slice": "M1-T4g",
+  "scope": "independent",
+  "requires": [
+    "T4a"
+  ],
+  "segmentExpectIds": {
+    "independent": [
+      "keysFeed",
+      "reg0",
+      "snapFrozen",
+      "buildFrozen",
+      "snapNext",
+      "buildNext"
+    ],
+    "integration": []
+  },
+  "file": "fa-t4g-keys-feedon-001.json",
+  "module": "richer-fa::t4g",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4g-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2"
+  },
+  "description": "getFactorKeys 探针在 feed on 下写 _marketRegime.snapMinute/snap 副作用：先 getFactorKeys(now=TM) 冻结空快照 → 同分钟 tick → computeMarketSnapshot/build 仍读冻结空快照（newborn0/buy0/tradeCount0/wallets0）；下一分钟解冻见 0.3/1/1",
+  "projection": {
+    "slice": "M1-T4g",
+    "mode": "slice",
+    "sliceKeys": [
+      "dipActive",
+      "dipPreHighMcap",
+      "dipReboundPct",
+      "dipTriggerDropPct",
+      "shakeoutReclaim",
+      "mmShapeBrokenSec",
+      "mmShapeBrokenStrictSec",
+      "secSinceOrganicShape",
+      "postPeakBuyBnb",
+      "postPeakLiqPct",
+      "postPeakLowAgeSec",
+      "postPeakSmallBuyShareBnbPct",
+      "postPeakSmallBuyShareCntPct",
+      "reboundFromPostPeakLowPct",
+      "maxDrawdownFromPeakPct",
+      "upLegNetBnb",
+      "waveBuyerStillLongPct",
+      "marketActiveBuyers10m",
+      "marketActiveSellers10m",
+      "marketActiveWallets10m",
+      "marketAvgTradeBnb10m",
+      "marketBnbPerWallet10m",
+      "marketBuyBnb10m",
+      "marketDeathRate30m",
+      "marketFlowBsRatio10m",
+      "marketNewbornCount1h",
+      "marketRocketRate30m",
+      "marketSellBnb10m",
+      "marketTotalBnb10m",
+      "marketTradeCount10m",
+      "marketYoungMeanRet30m"
+    ],
+    "sliceKeyCount": 31,
+    "sliceKeySha256": "90bbeb6b5eab24a41cab49a43eddf0119caa22f1c1d7a51f4ed45b1898e39fbf",
+    "fullFactorsProjected": false,
+    "projectionKeys": [
+      "dipActive",
+      "dipPreHighMcap",
+      "dipReboundPct",
+      "dipTriggerDropPct",
+      "shakeoutReclaim",
+      "mmShapeBrokenSec",
+      "mmShapeBrokenStrictSec",
+      "secSinceOrganicShape",
+      "postPeakBuyBnb",
+      "postPeakLiqPct",
+      "postPeakLowAgeSec",
+      "postPeakSmallBuyShareBnbPct",
+      "postPeakSmallBuyShareCntPct",
+      "reboundFromPostPeakLowPct",
+      "maxDrawdownFromPeakPct",
+      "upLegNetBnb",
+      "waveBuyerStillLongPct",
+      "marketActiveBuyers10m",
+      "marketActiveSellers10m",
+      "marketActiveWallets10m",
+      "marketAvgTradeBnb10m",
+      "marketBnbPerWallet10m",
+      "marketBuyBnb10m",
+      "marketDeathRate30m",
+      "marketFlowBsRatio10m",
+      "marketNewbornCount1h",
+      "marketRocketRate30m",
+      "marketSellBnb10m",
+      "marketTotalBnb10m",
+      "marketTradeCount10m",
+      "marketYoungMeanRet30m"
+    ],
+    "projectionKeyCount": 31,
+    "factorKeysProjection": "T4g(31)",
+    "getFactorKeysMode": "subset",
+    "expectIds": [
+      "keysFeed",
+      "reg0",
+      "snapFrozen",
+      "buildFrozen",
+      "snapNext",
+      "buildNext"
+    ]
+  },
+  "expectIds": [
+    "keysFeed",
+    "reg0",
+    "snapFrozen",
+    "buildFrozen",
+    "snapNext",
+    "buildNext"
+  ],
+  "eventsExpectCount": 0,
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 400,
+      "factorParams": {
+        "marketMinCohort": 1
+      }
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1758900000000
+  },
+  "shared": {
+    "marketFeedEnabled": true,
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "严格复刻探针路径（不做纯函数化）：探针完整 build 调 _getMarketSnapshot(Date.now=固定钟) 冻结分钟快照。",
+  "jsOnlyExpectIds": [],
+  "ops": [
+    {
+      "op": "getFactorKeys",
+      "expectId": "keysFeed"
+    },
+    {
+      "op": "getMarketRegistrySize",
+      "expectId": "reg0"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xkf",
+      "info": {
+        "createdAtMs": 1758899999000,
+        "totalSupply": 1000000000,
+        "platform": "flap",
+        "symbol": "T4G"
+      }
+    },
+    {
+      "op": "processTick",
+      "tick": {
+        "token_address": "0xkf",
+        "trade_type": "buy",
+        "trader_address": "wk",
+        "sender_address": "wk",
+        "price_bnb": 1e-8,
+        "price_usd": 0.00000745,
+        "bnb_amount": 0.3,
+        "token_amount": 30,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 100,
+        "timestamp": 1758900001000,
+        "tx_hash": "0xt4g9c",
+        "log_index": 244,
+        "platform": "flap"
+      },
+      "opts": {
+        "emitFactors": false
+      }
+    },
+    {
+      "op": "computeMarketSnapshot",
+      "now": 1758900002000,
+      "expectId": "snapFrozen"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xkf",
+      "now": 1758900002000,
+      "expectId": "buildFrozen"
+    },
+    {
+      "op": "computeMarketSnapshot",
+      "now": 1758900061000,
+      "expectId": "snapNext"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xkf",
+      "now": 1758900061000,
+      "expectId": "buildNext"
+    }
+  ],
+  "expect": {
+    "keysFeed": {
+      "$jsSet": [
+        "dipActive",
+        "dipPreHighMcap",
+        "dipReboundPct",
+        "dipTriggerDropPct",
+        "marketActiveBuyers10m",
+        "marketActiveSellers10m",
+        "marketActiveWallets10m",
+        "marketAvgTradeBnb10m",
+        "marketBnbPerWallet10m",
+        "marketBuyBnb10m",
+        "marketDeathRate30m",
+        "marketFlowBsRatio10m",
+        "marketNewbornCount1h",
+        "marketRocketRate30m",
+        "marketSellBnb10m",
+        "marketTotalBnb10m",
+        "marketTradeCount10m",
+        "marketYoungMeanRet30m",
+        "maxDrawdownFromPeakPct",
+        "mmShapeBrokenSec",
+        "mmShapeBrokenStrictSec",
+        "postPeakBuyBnb",
+        "postPeakLiqPct",
+        "postPeakLowAgeSec",
+        "postPeakSmallBuyShareBnbPct",
+        "postPeakSmallBuyShareCntPct",
+        "reboundFromPostPeakLowPct",
+        "secSinceOrganicShape",
+        "shakeoutReclaim",
+        "upLegNetBnb",
+        "waveBuyerStillLongPct"
+      ]
+    },
+    "reg0": 0,
+    "snapFrozen": {
+      "minuteKey": 29315000,
+      "fedAgeMs": 0,
+      "newborn1h": 0,
+      "cohortN": 0,
+      "rocketRate": null,
+      "youngMeanRetPct": null,
+      "deathRate": null,
+      "flowBuyBnb": 0,
+      "flowSellBnb": 0,
+      "flowBsRatio": null,
+      "totalBnb": 0,
+      "tradeCount": 0,
+      "activeWallets": 0,
+      "activeBuyers": 0,
+      "activeSellers": 0,
+      "avgTradeBnb": null,
+      "bnbPerWallet": null
+    },
+    "buildFrozen": {
+      "dipActive": 0,
+      "dipPreHighMcap": null,
+      "dipReboundPct": 0,
+      "dipTriggerDropPct": 0,
+      "shakeoutReclaim": 0,
+      "mmShapeBrokenSec": 0,
+      "mmShapeBrokenStrictSec": 0,
+      "secSinceOrganicShape": null,
+      "postPeakBuyBnb": 0,
+      "postPeakLiqPct": null,
+      "postPeakLowAgeSec": 1,
+      "postPeakSmallBuyShareBnbPct": null,
+      "postPeakSmallBuyShareCntPct": null,
+      "reboundFromPostPeakLowPct": 0,
+      "maxDrawdownFromPeakPct": 0,
+      "upLegNetBnb": 0.3,
+      "waveBuyerStillLongPct": 100,
+      "marketActiveBuyers10m": 0,
+      "marketActiveSellers10m": 0,
+      "marketActiveWallets10m": 0,
+      "marketAvgTradeBnb10m": null,
+      "marketBnbPerWallet10m": null,
+      "marketBuyBnb10m": 0,
+      "marketDeathRate30m": null,
+      "marketFlowBsRatio10m": null,
+      "marketNewbornCount1h": 0,
+      "marketRocketRate30m": null,
+      "marketSellBnb10m": 0,
+      "marketTotalBnb10m": 0,
+      "marketTradeCount10m": 0,
+      "marketYoungMeanRet30m": null
+    },
+    "snapNext": {
+      "minuteKey": 29315001,
+      "fedAgeMs": 60000,
+      "newborn1h": 1,
+      "cohortN": 0,
+      "rocketRate": null,
+      "youngMeanRetPct": null,
+      "deathRate": null,
+      "flowBuyBnb": 0.3,
+      "flowSellBnb": 0,
+      "flowBsRatio": null,
+      "totalBnb": 0.3,
+      "tradeCount": 1,
+      "activeWallets": 1,
+      "activeBuyers": 1,
+      "activeSellers": 0,
+      "avgTradeBnb": 0.3,
+      "bnbPerWallet": 0.3
+    },
+    "buildNext": {
+      "dipActive": 0,
+      "dipPreHighMcap": null,
+      "dipReboundPct": 0,
+      "dipTriggerDropPct": 0,
+      "shakeoutReclaim": 0,
+      "mmShapeBrokenSec": 0,
+      "mmShapeBrokenStrictSec": 0,
+      "secSinceOrganicShape": null,
+      "postPeakBuyBnb": 0,
+      "postPeakLiqPct": null,
+      "postPeakLowAgeSec": 60,
+      "postPeakSmallBuyShareBnbPct": null,
+      "postPeakSmallBuyShareCntPct": null,
+      "reboundFromPostPeakLowPct": 0,
+      "maxDrawdownFromPeakPct": 0,
+      "upLegNetBnb": 0.3,
+      "waveBuyerStillLongPct": 100,
+      "marketActiveBuyers10m": 1,
+      "marketActiveSellers10m": 0,
+      "marketActiveWallets10m": 1,
+      "marketAvgTradeBnb10m": 0.3,
+      "marketBnbPerWallet10m": 0.3,
+      "marketBuyBnb10m": 0.3,
+      "marketDeathRate30m": null,
+      "marketFlowBsRatio10m": null,
+      "marketNewbornCount1h": 1,
+      "marketRocketRate30m": null,
+      "marketSellBnb10m": 0,
+      "marketTotalBnb10m": 0.3,
+      "marketTradeCount10m": 1,
+      "marketYoungMeanRet30m": null
+    }
+  },
+  "events": [],
+  "jsOracle": {
+    "getFactorKeys": [
+      {
+        "expectId": "keysFeed",
+        "fullKeyCount": 490,
+        "fullKeysSha256": "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039"
+      }
+    ]
+  },
+  "fixtureSha256": "fdb53c7d0c1dade1ca7a2eaffcbd1b9b949115d9ad470fafddab212f3a1e40e1"
+}

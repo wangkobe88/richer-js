@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4G_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -1466,10 +1466,20 @@ impl Harness {
                             .keys()
                             .filter(|k| T4F_KEYS.contains(&k.as_str()))
                             .count();
+                        // T4g slice also emits into the probe map; subtract it too.
+                        let t4g_present = map
+                            .keys()
+                            .filter(|k| T4G_KEYS.contains(&k.as_str()))
+                            .count();
                         m.insert(
                             "count".to_string(),
                             Value::Number(
-                                (map.len() - t4e_present - t4f_present + overhead).into(),
+                                (map.len()
+                                    - t4e_present
+                                    - t4f_present
+                                    - t4g_present
+                                    + overhead)
+                                    .into(),
                             ),
                         );
                         Ok(Value::Object(m))

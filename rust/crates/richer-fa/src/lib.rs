@@ -10,11 +10,14 @@ pub mod activity;
 pub mod block_tables;
 pub mod block_window;
 pub mod concentration;
+pub mod cls_tracks;
 pub mod config;
 pub mod cur_block;
+pub mod dip;
 pub mod dump;
 pub mod entry_small_sell;
 pub mod encode;
+pub mod epr;
 pub mod factor_map;
 pub mod famous;
 pub mod flap_p0;
@@ -26,7 +29,11 @@ pub mod holder_trend_detector;
 pub mod inflow;
 pub mod launch;
 pub mod lifecycle;
+pub mod market;
+pub mod mm_shape;
 pub mod momentum;
+pub mod organic;
+pub mod post_peak;
 pub mod price_back;
 pub mod quiet_burst;
 pub mod position;
@@ -44,6 +51,7 @@ pub mod t4c_factors;
 pub mod t4d_factors;
 pub mod t4e_factors;
 pub mod t4f_factors;
+pub mod t4g_factors;
 pub mod trend_cognition;
 pub mod trend_detector;
 pub mod types;
@@ -65,8 +73,9 @@ pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TimeMs, TokenInfo, TradedBlockPrice,
     WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
-    T4F_KEY_HASH,
+    T4F_KEY_HASH, T4G_KEYS, T4G_KEY_HASH,
 };
+pub use market::{MarketRec, MarketRegime, MarketSnapshot};
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
 pub trait FaLogger {
@@ -77,7 +86,6 @@ pub trait FaLogger {
 pub struct FactorAggregator {
     pub(crate) max_tracked_tokens: f64,
     pub(crate) fp: FactorParams,
-    #[allow(dead_code)]
     pub(crate) maintain_cls: bool,
     pub(crate) ignore_launch_price_bnb: bool,
     pub(crate) flap_p0_cache_path: Option<String>,
@@ -200,6 +208,22 @@ impl FactorAggregator {
 
     pub fn set_market_feed_enabled(shared: &Arc<Mutex<SharedFaState>>, on: bool) {
         lock_shared(shared).set_market_feed_enabled(on);
+    }
+
+    pub fn is_market_feed_enabled(&self) -> bool {
+        lock_shared(&self.shared).market_feed_enabled
+    }
+
+    /// JS static `getMarketRegistrySize()` bound to this instance's shared module state.
+    pub fn get_market_registry_size(&self) -> usize {
+        let guard = lock_shared(&self.shared);
+        market::registry_size(&guard)
+    }
+
+    /// JS `computeMarketSnapshot(now)` / `_getMarketSnapshot(now)` (memo side effect).
+    pub fn compute_market_snapshot(&self, now: TimeMs) -> Option<MarketSnapshot> {
+        let mut guard = lock_shared(&self.shared);
+        market::get_market_snapshot(&mut guard, now, &self.fp)
     }
 
     pub fn set_fresh_wallet_profiles(&self, winrates: Option<Vec<(String, f64)>>) {

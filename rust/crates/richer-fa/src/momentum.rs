@@ -50,9 +50,6 @@ pub(crate) fn push_rel_price_trend(
     state._rel_price_trend.push(Value::Object(entry));
 }
 
-/// T4g `_updateDipState` hook slot (step 34.1b). No-op for T4b.
-pub(crate) fn update_dip_state_hook(_state: &mut TokenState, _ts: TimeMs, _price_bnb: f64) {}
-
 /// `_max5sRiseOfLast(arr, curMax)` (JS L602–618).
 pub fn max5s_rise_of_last(arr: &[Value], cur_max: f64) -> f64 {
     let mut best = js_or_zero(cur_max);

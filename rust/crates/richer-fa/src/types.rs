@@ -550,6 +550,73 @@ pub const T4F_KEYS: [&str; 36] = [
 /// sha256(sorted(T4F_KEYS).join("\n")) (spec §0.1).
 pub const T4F_KEY_HASH: &str = "212e9eda0ffb03fb51d73d9d29ae2d46f2303c06265c6fee52fb01edf4eb87e7";
 
+/// M1-T4g 31 factor keys (spec §1.1, fixed order).
+pub const T4G_KEYS: [&str; 31] = [
+    "dipActive",
+    "dipPreHighMcap",
+    "dipReboundPct",
+    "dipTriggerDropPct",
+    "shakeoutReclaim",
+    "mmShapeBrokenSec",
+    "mmShapeBrokenStrictSec",
+    "secSinceOrganicShape",
+    "postPeakBuyBnb",
+    "postPeakLiqPct",
+    "postPeakLowAgeSec",
+    "postPeakSmallBuyShareBnbPct",
+    "postPeakSmallBuyShareCntPct",
+    "reboundFromPostPeakLowPct",
+    "maxDrawdownFromPeakPct",
+    "upLegNetBnb",
+    "waveBuyerStillLongPct",
+    "marketActiveBuyers10m",
+    "marketActiveSellers10m",
+    "marketActiveWallets10m",
+    "marketAvgTradeBnb10m",
+    "marketBnbPerWallet10m",
+    "marketBuyBnb10m",
+    "marketDeathRate30m",
+    "marketFlowBsRatio10m",
+    "marketNewbornCount1h",
+    "marketRocketRate30m",
+    "marketSellBnb10m",
+    "marketTotalBnb10m",
+    "marketTradeCount10m",
+    "marketYoungMeanRet30m",
+];
+
+/// sha256(sorted(T4G_KEYS).join("\n")) (spec §0.1).
+pub const T4G_KEY_HASH: &str = "90bbeb6b5eab24a41cab49a43eddf0119caa22f1c1d7a51f4ed45b1898e39fbf";
+
+/// T4g keys present in the JS `_SUBSET_FAST_KEY_LIST` (25 keys; T4i subset face).
+pub const SUBSET_FAST_T4G_KEYS: [&str; 25] = [
+    "dipActive",
+    "dipPreHighMcap",
+    "dipReboundPct",
+    "dipTriggerDropPct",
+    "shakeoutReclaim",
+    "postPeakLowAgeSec",
+    "reboundFromPostPeakLowPct",
+    "maxDrawdownFromPeakPct",
+    "upLegNetBnb",
+    "waveBuyerStillLongPct",
+    "marketActiveBuyers10m",
+    "marketActiveSellers10m",
+    "marketActiveWallets10m",
+    "marketAvgTradeBnb10m",
+    "marketBnbPerWallet10m",
+    "marketBuyBnb10m",
+    "marketDeathRate30m",
+    "marketFlowBsRatio10m",
+    "marketNewbornCount1h",
+    "marketRocketRate30m",
+    "marketSellBnb10m",
+    "marketTotalBnb10m",
+    "marketTradeCount10m",
+    "marketYoungMeanRet30m",
+    "secSinceOrganicShape",
+];
+
 /// T4f keys present in JS `_SUBSET_FAST_KEY_LIST` (7 latch keys; T4i owns the
 /// full fast-list maintenance, the subset projection path uses this for the
 /// T4f surface so `build_trigger_factor_map` matches JS).

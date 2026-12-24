@@ -10,7 +10,10 @@ use indexmap::{IndexMap, IndexSet};
 use richer_core::jsnum::JsValue;
 use serde_json::Value;
 
+use crate::cls_tracks::ClsTick;
 use crate::config::FactorParams;
+use crate::dip::{DipHighPoint, DipState, ShakeoutState};
+use crate::epr::{EprChainKey, EprDequePoint, EprHeapEntry};
 use crate::types::{
     Bar5mCurrent, BcRingEntry, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent,
     BurstArmState, BuyBlockEntry, DumpBest, EntryPremise, EntrySmallSellBlock, FirstBigBuyer,
@@ -80,7 +83,7 @@ define_token_state! {
     _first_block_buy_tokens: f64 = 0.0,
     _first_block_buy_bnb_amount: f64 = 0.0,
     _first_block_last_rel_price_bnb: f64 = 0.0,
-    _sec_vol: Vec<Value> = Vec::new(),
+    _sec_vol: Vec<Option<f64>> = Vec::new(),
     _post_peak_buy_bnb: f64 = 0.0,
     _post_peak_buy_cnt: f64 = 0.0,
     _post_peak_small_buy_bnb08: f64 = 0.0,
@@ -112,10 +115,10 @@ define_token_state! {
     _price_series: Vec<PriceSeriesPoint> = Vec::new(),
     _rel_price_trend: Vec<Value> = Vec::new(),
     _rel_price_trend_last_pruned: Option<Value> = None,
-    _dip_high_deque: Vec<Value> = Vec::new(),
-    _dip_state: Option<Value> = None,
+    _dip_high_deque: Vec<DipHighPoint> = Vec::new(),
+    _dip_state: Option<DipState> = None,
     _dip_last_trigger_ts: Option<TimeMs> = None,
-    _shakeout_state: Option<Value> = None,
+    _shakeout_state: Option<ShakeoutState> = None,
     _mm_shape_broken_since_ms: Option<TimeMs> = None,
     _mm_shape_last_eval_ms: Option<TimeMs> = None,
     _mm_shape_strict_broken_since_ms: Option<TimeMs> = None,
@@ -182,22 +185,22 @@ define_token_state! {
     _epr_peak_price: f64 = 0.0,
     _epr_peak_at: TimeMs = 0.0,
     _epr_peak_seq: i64 = -1,
-    _epr_peak_key: Option<Value> = None,
+    _epr_peak_key: Option<EprChainKey> = None,
     _epr_post_peak_low: f64 = 0.0,
     _epr_post_peak_low_at: TimeMs = 0.0,
     _epr_row_seq: i64 = 0,
     _epr_cum_buy: f64 = 0.0,
     _epr_cum_sell: f64 = 0.0,
-    _epr_rel_deque: Vec<Value> = Vec::new(),
+    _epr_rel_deque: Vec<EprDequePoint> = Vec::new(),
     _epr_up_leg_net_bnb: Option<f64> = None,
     _epr_pending_wallet: IndexMap<String, i64> = IndexMap::new(),
     _epr_pending_count: i64 = 0,
     _epr_wallet_net: IndexMap<String, f64> = IndexMap::new(),
-    _epr_wallet_first_buy_key: IndexMap<String, Value> = IndexMap::new(),
+    _epr_wallet_first_buy_key: IndexMap<String, EprChainKey> = IndexMap::new(),
     _epr_wave_members: IndexSet<String> = IndexSet::new(),
     _epr_wave_buyer_count: i64 = 0,
     _epr_wave_still_long_count: i64 = 0,
-    _epr_pending_heap: Vec<Value> = Vec::new(),
+    _epr_pending_heap: Vec<EprHeapEntry> = Vec::new(),
 
     _recent_ticks: Vec<Value> = Vec::new(),
     _activity_events: Vec<Value> = Vec::new(),
@@ -354,7 +357,7 @@ define_token_state! {
     _last_chain_log_idx: Option<i64> = None,
     _holder_events: Vec<HolderEvent> = Vec::new(),
     _holder_series_dirty: bool = false,
-    _cls_ticks: Vec<Value> = Vec::new(),
+    _cls_ticks: Vec<ClsTick> = Vec::new(),
     _rel_highest_price_usd: f64 = 0.0,
     _after_first9s_peak_price_bnb: f64 = 0.0,
     _running_min_after_first9s_bnb: f64 = f64::INFINITY,

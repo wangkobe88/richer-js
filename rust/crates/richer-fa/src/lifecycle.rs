@@ -414,6 +414,8 @@ impl FactorAggregator {
                     crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str())
                         || crate::types::SUBSET_FAST_T4E_KEYS.contains(&k.as_str())
                         || crate::types::SUBSET_FAST_T4F_KEYS.contains(&k.as_str())
+                        || crate::types::SUBSET_FAST_T4G_KEYS.contains(&k.as_str())
+                        || k == "platform"
                 });
                 let no_positions = self
                     .states
@@ -424,14 +426,91 @@ impl FactorAggregator {
                     if self.should_skip_tick_build(token, now_ms) {
                         return Ok(None);
                     }
+                    // T4g subset semantics: the JS `_buildSubsetFactorMap` path does
+                    // NOT advance mmShape state, only advances organic when
+                    // `secSinceOrganicShape` is requested, and only touches the
+                    // market minute memo when a market key is requested. The
+                    // current placeholder computes via the full build then projects,
+                    // so snapshot/restore those side effects around it (T4i will
+                    // replace this with a dedicated subset builder).
+                    let want_organic = key_set.contains("secSinceOrganicShape");
+                    let want_market = crate::market::MARKET_SNAPSHOT_FACTOR_KEYS
+                        .iter()
+                        .any(|k| key_set.contains(*k));
+                    let saved_state = self.states.get(token).map(|st| {
+                        (
+                            st._mm_shape_broken_since_ms,
+                            st._mm_shape_last_eval_ms,
+                            st._mm_shape_strict_broken_since_ms,
+                            st._mm_shape_strict_last_eval_ms,
+                            st._organic_shape_last_ms,
+                            st._organic_shape_last_eval_ms,
+                        )
+                    });
+                    let saved_market = if want_market {
+                        None
+                    } else {
+                        let mut guard = crate::lock_shared(&self.shared);
+                        match guard.market_regime.as_mut() {
+                            Some(m) => Some((m.snap_minute, m.snap.clone())),
+                            None => None,
+                        }
+                    };
                     let full = match self.build_factor_map(token, now_ms) {
                         Some(f) => f,
-                        None => return Ok(None),
+                        None => {
+                            if let Some((snap_minute, snap)) = saved_market {
+                                let mut guard = crate::lock_shared(&self.shared);
+                                if let Some(m) = guard.market_regime.as_mut() {
+                                    m.snap_minute = snap_minute;
+                                    m.snap = snap;
+                                }
+                            }
+                            if let (Some(st), Some(saved)) =
+                                (self.states.get_mut(token), saved_state)
+                            {
+                                st._mm_shape_broken_since_ms = saved.0;
+                                st._mm_shape_last_eval_ms = saved.1;
+                                st._mm_shape_strict_broken_since_ms = saved.2;
+                                st._mm_shape_strict_last_eval_ms = saved.3;
+                                if !want_organic {
+                                    st._organic_shape_last_ms = saved.4;
+                                    st._organic_shape_last_eval_ms = saved.5;
+                                }
+                            }
+                            return Ok(None);
+                        }
                     };
+                    if let Some((snap_minute, snap)) = saved_market {
+                        let mut guard = crate::lock_shared(&self.shared);
+                        if let Some(m) = guard.market_regime.as_mut() {
+                            m.snap_minute = snap_minute;
+                            m.snap = snap;
+                        }
+                    }
+                    if let (Some(st), Some(saved)) = (self.states.get_mut(token), saved_state) {
+                        st._mm_shape_broken_since_ms = saved.0;
+                        st._mm_shape_last_eval_ms = saved.1;
+                        st._mm_shape_strict_broken_since_ms = saved.2;
+                        st._mm_shape_strict_last_eval_ms = saved.3;
+                        if !want_organic {
+                            st._organic_shape_last_ms = saved.4;
+                            st._organic_shape_last_eval_ms = saved.5;
+                        }
+                    }
                     let mut out = FactorMap::new();
                     for k in key_set.iter() {
                         if let Some(v) = full.get(k.as_str()) {
                             out.fields.insert(k.clone(), v.clone());
+                        }
+                    }
+                    if want_organic {
+                        for dep in crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS {
+                            if !out.fields.contains_key(dep) {
+                                if let Some(v) = full.get(dep) {
+                                    out.fields.insert(dep.to_string(), v.clone());
+                                }
+                            }
                         }
                     }
                     return Ok(Some(out));

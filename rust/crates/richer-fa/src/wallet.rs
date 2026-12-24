@@ -35,6 +35,8 @@ pub(crate) struct WalletVars {
     pub deferred: bool,
     pub smart_bot_eligible: bool,
     pub bc_ring_enabled: bool,
+    pub epr_data_plane: bool,
+    pub epr_row_seq: i64,
 }
 
 pub(crate) fn even_bucket_key(bnb_amount: f64) -> String {
@@ -75,6 +77,18 @@ pub(crate) fn apply_wallet_aggregation(
 ) -> Result<(), crate::types::FaError> {
     let wallet_addr = tick_wallet_addr(tick);
     let ts = tick.timestamp.unwrap_or(0.0);
+
+    // Slot 1 (T4g, JS L3680–3684): EPR wallet row runs at the very top of
+    // `_applyWalletAggregation` (before all T4d/T4e/T4f wallet writes).
+    if vars.epr_data_plane {
+        crate::epr::epr_on_wallet_row(
+            state,
+            tick,
+            vars.is_buy,
+            vars.token_amount,
+            vars.epr_row_seq,
+        );
+    }
 
     // Step 2 (T4e, JS L3687): max single buy tick BNB (before walletAddr gate).
     if vars.is_buy && vars.bnb_amount > state._max_single_buy_tick_bnb {
@@ -780,6 +794,29 @@ impl crate::FactorAggregator {
         let smart_bot_eligible = matches!(tick.price_accepted, Some(true))
             && bnb_amount >= fp.min_price_update_bnb;
 
+        // T4g (JS L4394–4395): market wallet-participation backfill (only wallet
+        // mask; flow/count were already accumulated in the price segment).
+        let mkt_wallet = tick_wallet_addr(tick);
+        crate::market::on_wallet_tick(
+            &mut shared_guard,
+            ts,
+            is_buy,
+            mkt_wallet.as_deref(),
+        )?;
+
+        // T4g (JS L4397–4408): EPR pending wallet dequeue by tick key.
+        let epr_key = crate::epr::epr_tick_key(tick);
+        let (epr_data_plane, epr_row_seq) = match state._epr_pending_wallet.get(&epr_key).copied() {
+            Some(seq) => {
+                state._epr_pending_wallet.shift_remove(&epr_key);
+                if state._epr_pending_count > 0 {
+                    state._epr_pending_count -= 1;
+                }
+                (true, seq)
+            }
+            None => (false, -1),
+        };
+
         apply_wallet_aggregation(
             state,
             tick,
@@ -791,6 +828,8 @@ impl crate::FactorAggregator {
                 deferred: true,
                 smart_bot_eligible,
                 bc_ring_enabled: *bc_ring_enabled,
+                epr_data_plane,
+                epr_row_seq,
             },
             fp,
             &shared_guard,
