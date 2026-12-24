@@ -326,21 +326,21 @@
    "id": "M1-T1",
    "title": "richer-strategy ConditionEvaluator 完整迁移",
    "crate": "richer-strategy",
-   "status": "spec-fix-in-progress(after-qa-needs-fix)",
+   "status": "implemented-fixture-parity-0diff-pending-QA",
    "owner": "rm-js-archaeologist"
   },
   {
    "id": "M1-T2",
    "title": "richer-strategy StrategyEngine 加载/校验/腿组装",
    "crate": "richer-strategy",
-   "status": "pending-spec",
+   "status": "implementation-in-progress-title-pending-fixtures",
    "owner": null
   },
   {
    "id": "M1-T3",
    "title": "richer-core 纯模块（Decimal/单位/时间/block-clock/去抖等）",
    "crate": "richer-core",
-   "status": "spec-fix-in-progress(after-qa-needs-fix)",
+   "status": "implementation-in-progress",
    "owner": "rm-js-archaeologist"
   },
   {
@@ -483,7 +483,9 @@
     979,
     500
    ],
-   "knownJsDivergence": "公开 evaluateTri 与内部 _evaluateNodeTri 在 knownKeys falsy 时不等价：以公开 API 为准"
+   "knownJsDivergence": "公开 evaluateTri 与内部 _evaluateNodeTri 在 knownKeys falsy 时不等价：以公开 API 为准",
+   "parityTest": "rust/crates/richer-strategy/tests/condition_fixtures_parity.rs",
+   "result": "1578 cases: 1552 passed, 26 jsOnly skipped, 0 diff"
   },
   "core_pure": {
    "files": [
