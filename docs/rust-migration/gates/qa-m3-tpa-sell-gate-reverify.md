@@ -14,9 +14,11 @@
 
 ## 1. 结论摘要
 
-**结论：FAIL（NEEDS-FIX）**
+**最终结论：PASS（复验 2，基于 commit `d2ac71ec`；本 Gate 可放行）**
 
-此前 4 项 blocking 中，B1 的 13 个 evaluate 掩码与 stub 掩盖、B2 的共享常量、B4 的假并发均已实质修复，且 O-2 真实 builder/scorer 已在 TPA 端到端生效（含未缓存 holder 路径、缓存命中、DB fallback）。但存在 **2 项 blocking**：
+> 注：以下 §1–§8 保留初验（`fc50c5c1`）的 FAIL 记录，其中 B3-R / B5 已在 `d2ac71ec` 修复并由文末「复验 2」独立复验关闭；最终结论以文末「复验 2」为准。
+
+此前 4 项 blocking 中，B1 的 13 个 evaluate 掩码与 stub 掩盖、B2 的共享常量、B4 的假并发均已实质修复，且 O-2 真实 builder/scorer 已在 TPA 端到端生效（含未缓存 holder 路径、缓存命中、DB fallback）。但初验存在 **2 项 blocking**：
 
 1. **B3 修复不完整**：`sgl.typeMatrix`（`type_matrix_policy_override`）仍有与 B3 完全同类的 `policyById` 位置参数错绑；4/5 个 case 的 fixture 期望是用错误绑定录出来的（记录值与正确 5 参 JS 结果不符），Rust handler 也复刻了同一 bug，因此 parity 绿是自洽假绿。
 2. **O-2 `mergeOfflineProfile` Value 层键存在性不一致**：`offline` 缺字段时 JS 返回对象仍保留这些自有键（值为 `undefined`，按 codec 编码为 `$jsUndefined`），Rust 直接省略键；`mergeOfflineProfile({}, {})` 缺 9 个键。按 spec §0.3「缺失 ≠ null ≠ undefined」与 fixture codec 协议这是可观测对拍差异（spec §11 fixture #3 明确要求缺字段用例）。TPA 运行时不调用 merge，故对 TPA 现网零影响；在完整的 wallet-profile-scoring fixture 录制时会直接失败。
@@ -306,3 +308,79 @@ Rust `tests/support/ops.rs:857-870` 用 `else if has_p { active = policy_raw; }`
 - 全部 Rust 构建/测试在 `git archive fc50c5c1 rust src config scripts test docs package.json` 解包快照 `/tmp/qa-m3-tpa-reverify-snap` 内完成（`CARGO_BUILD_JOBS=2`），未使用工作树未提交的并行会话改动。
 - 独立验证脚本与临时探针位于 `/tmp/qa-m3-reverify-b3.cjs`、`/tmp/qa-m3-reverify-typematrix.cjs`、`/tmp/qa-m3-wallet-diff.cjs`、`/tmp/qa-m3-target-edges.cjs`、`/tmp/qa-m3-tpa-eval-diff.cjs` 与快照内临时 `examples/qa_probe.rs`（均非仓库文件，不入 git）。
 - 仅创建本报告；未修改任何代码、spec、fixture、脚本；未 commit。
+
+---
+
+## 复验 2（commit `d2ac71ec`：B3-R / B5 闭合复验）
+
+- 复验对象：commit `d2ac71ec`（`fix(richer-analysis): TPA reverify B3 typeMatrix binding + B5 merge undefined keys`，父 `1fd8dc67`）
+- 隔离快照：`git archive d2ac71ec rust src config scripts test docs package.json` → `/tmp/qa-m3-tpa-reverify2-snap`（全部构建/测试/自检/独立 JS 对拍在快照内完成，未碰工作树）
+- 方法：独立直接 JS 调用验证 `sgl.typeMatrix` 全 5 case 新期望（不经 harness）；harness/ops 全部 `judgeSellGateLayer` 调用点参数绑定审计；fixture 全量元数据/字节/sha/self-check；`mergeOfflineProfile` 键集合与 1620 例 JS↔Rust 差分探针；Date.parse/TimeClip 1128+12 例差分；`cargo test -p richer-analysis --offline`、`-p richer-core --offline`、`--workspace --offline`；JS 基线 6 单测；静态红线与依赖隔离；仅修改本报告，未改代码/spec/fixtures，未 commit。
+
+### R2.1 最终结论
+
+**复验 2 结论：PASS（本 Gate 可放行）**
+
+初验的 2 项 blocking 均已闭合，且未引入新 blocking：
+- **B3-R 已闭合**：`sgl.typeMatrix` 的 policyById-only 位置参数错绑已修，fixture `type_matrix_policy_override` 已重录为正确 5 参结果；独立 JS 5/5 case 逐字段一致；harness / ops 所有 `judgeSellGateLayer` 调用点已无同类错绑。
+- **B5 已闭合**：`mergeOfflineProfile` 保留全部 29 个自有键（含 9 个 `$jsUndefined`），与 JS 输出逐键逐序一致；`mergeOfflineProfile({}, {})`、partial、字符串拼接等用例与 JS 完全一致。
+- 附带修复（Date.parse 日历溢出、`date_ms_of(-0.5) -> +0`、`point_type.rs` 常量引用）均已独立差分验证，无回归。
+
+### R2.2 B3-R 复验（`sgl.typeMatrix`）
+
+- 代码修复核对：
+  - `scripts/rust-parity/m3-tpa-sell-harness.cjs:1276-1285`：`activeById !== undefined` 优先传第 4 参；否则若 `policyById !== undefined` 显式 push `null` 作第 4 参；之后 push `policyById` 作第 5 参。
+  - `rust/crates/richer-analysis/tests/support/ops.rs:857-871`：`activeById` 与 `policyById` 独立赋值（`active` 缺省 `Null`、`policy` 缺省 `Null`），不再将 policy 写入 active。
+  - 新增回归测试 `sell_gate_layer_units.rs::judge_sell_gate_layer_typematrix_policy_only_b3r`（覆盖 case 0–4，断言 pointType/blocked/rule/summary/rows 的 activated/offBy），`sell_gate_layer_units` 由 10→11 测全过。
+- 全调用点审计（无残留同类错绑）：
+  - harness：`:970`（固定 3 参）、`:1207-1213`（`sgl.judge`）、`:1222-1228`（`sgl.judgeSummary`）、`:1279-1285`（`sgl.typeMatrix`）均符合 `judgeSellGateLayer(cfg, factors, leg, activeById, policyById)` 5 参位置语义。
+  - ops.rs：`:618-633`（`sgl.judge`/`judgeSummary`）、`:857-871`（`sgl.typeMatrix`）已对齐；`:1680`（`engineInit`）经对象字段传 `policyById`、`:1745-1746`（`engineEvaluateScript`）为对象字段、`:3182`（不变量抽样）固定 `None,None`，均无位置错绑。
+  - 全 fixture 扫描：`policyById` 存在且 `activeById` 缺失的 op 仅 `sgl.judge`（3）、`sgl.judgeSummary`（3）、`sgl.typeMatrix` cases 0–3、`tpaGate.engineInit`（非位置参数对象字段），前三类已逐一确认绑定正确。
+- 独立直接 JS 验证（自写 `/tmp/qa-m3-reverify2-typematrix.cjs`，直接 require 快照 `src/trading-engine/core/sell-gate-layer.js`，按 `judgeSellGateLayer(cfg,factors,leg,activeById??null,policyById??null)` 调用并逐字段比较 rows/summary/pointType/rule/infoKeyCount）：
+
+| case | 输入 | 独立 JS 结果 | 与新 expect 全字段一致 |
+|---|---|---|---|
+| 0 | policyById only `{high_cap:{famousHold:'skip'},'*':{recoveryHold:'skip'}}`, marketCap=20 | `pointType=high_cap, blocked=false, rule=null, summary={total:7,activated:2,hit:1,exempt:0,blocked:0}`；famous/recovery `offBy=["policy_skip"]` | 是 |
+| 1 | policyById only `{'*':{famousHold:'skip'},high_cap:{famousHold:'active'}}`, marketCap=20 | `pointType=high_cap, blocked=true, rule=famous_hold, summary={total:7,activated:4,hit:1,exempt:0,blocked:1}` | 是 |
+| 2 | policyById only `{'*':{stallQuietHold:{mode:'extend',extendIdleSec:120}}}`, marketCap=10 | `pointType=mid_cap, blocked=true, rule=famous_hold, summary={total:7,activated:3,hit:3,exempt:0,blocked:1}`；stall_quiet_hold activated=true | 是 |
+| 3 | policyById only `{'*':{activityHold:{minActBnb30s:0.5,maxLossPct:20}}}`, marketCap=10 | `pointType=mid_cap, blocked=true, rule=famous_hold, summary={total:7,activated:3,hit:3,exempt:0,blocked:1}`；activity_hold activated=true | 是 |
+| 4 | activeById only `{market_maker_loss:false,low_cap:true,normal:true}`, marketCap=20 | `pointType=high_cap, blocked=true, rule=famous_hold, summary={total:7,activated:4,hit:1,exempt:0,blocked:1}` | 是 |
+
+- fixture 变更核对：
+  - 相对 `fc50c5c1`，整个 `sell-gate-layer.json` 仅 `type_matrix_policy_override` 这 1 个 expectId 变化（输入未变）；5 case 中 4/5 期望变化（case 0–3），与上述正确 5 参 JS 结果一致；case 4 未变且一致；其余 320 个 op 期望全部逐字未变。
+  - `tpa-conviction.json` / `tpa-gate.json` / `sell-side-analysis.json` 字节完全未变（同长度同 sha）。
+  - `index.json`：`sell-gate-layer.json` bytes `1,280,241`、sha256 `e43531816a9c1f3732bc4d782a0880fc65228ffea92e51b22d5606b5d94ba4e3`；`totalBytes 2,598,306`；总 ops/expectIds 仍 811、jsOnly 6、fixtures 34。
+  - 独立元数据校验（`/tmp/qa-m3-reverify2` 逻辑）：spec sha256、24 个 sourceSha256、5 文件 bytes/sha/index、811 expectIds、6 jsOnly 全部 0 fail；快照内 recorder `--self-check` exit 0：811 expectIds 全重放一致 + 5 产物与仓库逐字节相同 + 无路径泄漏。
+  - 快照内 `fixtures_parity`：`tpa-conviction 153/153`、`tpa-gate 204/204`、`sell-gate-layer 321/321`、`sell-side-analysis 127/127 + 6 jsOnly`；TOTAL run=805 passed=805 failed=0 skipped_jsOnly=6。
+
+### R2.3 B5 复验（`mergeOfflineProfile` 键集合 / undefined 编码）
+
+- 代码核对：`rust/crates/richer-analysis/src/wallet/profile_builder.rs:523-529` 的 `push` 已去掉 `if !matches!(v, JsVal::Undefined)` 跳过，所有 29 个键按 JS 顺序写入（含 undefined 值）；`wallet_units.rs::builder_empty_and_merge_offline` 新增断言：`mergeOfflineProfile({}, {})` 对象 29 键、9 个指定键为 `{"$jsUndefined": true}`、`firstSeenMs/tier2Ratio=null`、`avgBnb=0`、`badAction=false`；partial offline 保留已有键且 `effectiveTokenCount` 为 `$jsUndefined`；共 29 键。
+- 独立直接 JS↔Rust 复核（快照 example 探针）：
+  - `mergeOfflineProfile({}, {})`：JS 29 键 / Rust 29 键；9 个 `$jsUndefined` 键（`rawTotal, tokenCount, effectiveTokenCount, buckets, dustRatio, lowRatio, lowTinyRatio, avgHoldSeconds, medianHoldSeconds`）完全一致；`JSON.stringify(enc(JS)) === JSON.stringify(Rust)` 为 **true**（键序也一致）。
+  - 另 3 组用例（partial offline、present+missing 混合、字符串拼接 `'2'+'3'="23"`）均 `same=true`、29 键。
+  - 1620 例 JS↔Rust 差分复跑：mismatch 由初验 71 例（其中 60 例 merge 键存在性）降至 **4 例**——2 例 `mergeOfflineProfile.firstSeenMs` 畸形复合类型（对象/数组与字符串混合，非生产形状）+ 2 例 JS 可解析的 legacy RFC 日期串（`Mon, 01 Jan 2026 00:00:00 GMT`，属 DIV-M3-WALLET-003 已登记不支持范围）；builder/observable/scorer/classifier/zhuang/pack/slice 全部无差异。
+
+### R2.4 附带修复核对
+
+- `jstime.rs`：`date_parse_ms` 取消 `days_in_month` 严格拒绝，改为 DD 01–31 + MakeDay 归一化（`days_from_civil(year,month,1)+(day-1)`），`day=00/32` 仍 NaN；`date_ms_of` 对 trunc 后 `0` 归一 `+0`（修复 `-0.5 -> -0.0`）。独立差分：1128 条日期串（年 0/1900/2000/2024/2025/2026/2100/9999 × 月 × 日 1/28/29/30/31 × 4 种时间/时区后缀 + 扩展年/非法日）对 JS `Date.parse` **0 mismatch**；12 个 `date_ms_of` 值（含 `-0.5/-0.0/1.9/-1.9/±TimeClip 边界/溢出日`）**0 mismatch**（符号亦为 +0）；`wallet_units.rs::jstime_timeclip_and_date_ms` 已补符号与溢出断言。
+- `richer-strategy/src/strategy/point_type.rs:6,772`：`is_premise_fail_leg` 改用 `richer_core::wallet_profile::PREMISE_FAIL_FACTOR`，不再复制字面量；`pack.rs:321`/`validate.rs:37` 仅剩错误文案内的 `idleSec...` 文本（非逻辑常量，列非阻塞）。
+- 没有新增 stub/兜底/吞错；改动文件仅 9 个（2 个 src、3 个 tests、1 个 strategy src、2 个 fixture + harness）。
+
+### R2.5 回归测试 / 红线 / 依赖
+
+- 快照 `cargo test -p richer-analysis --offline`：**70 passed / 0 failed / 0 ignored / 0 warning**（12 个 binary；sell_gate_layer_units 由 10→11，含新增 B3-R 回归测试；wallet_units 11 含 B5 与 jstime 新断言）；`fixtures_parity` 1 passed（805/805/6）。
+- 快照 `cargo test -p richer-core --offline`：**135 passed / 0 failed / 1 ignored / 0 warning**（既有 `dump_fuzz_samples` ignored）。
+- 快照 `cargo test --workspace --offline`：**679 passed / 0 failed / 3 ignored**（62 个测试 binary；3 ignored=既有 `m2_perf` 2 + `jsnum` 1）；exit 0。warning 共 29 行，全部来自父提交已引入的 `richer-collector` lib/tests（M4，unused/mut/unreachable 等）与 `richer-config/engine/web` manifest `unused dependency richer-core`；**d2ac71ec 改动范围（richer-analysis / richer-strategy / richer-core）0 warning**。
+- 基线 JS 6 单测（快照内）：`wallet_profile_builder` 103/0、`wallet_scorer` 214/0、`tpa_gate` 29/0、`sell_gate_layer` 164/0、`factor_sell_filter` 242 断言、`sell_point_type_router` 107/0，全部 exit 0。
+- 红线/依赖：`richer-analysis/src` + `richer-core/src/wallet_profile.rs` + `richer-strategy/src/strategy/point_type.rs` 无禁用项代码命中（仅 2 处注释 `Date.now()`）；`git diff d2ac71ec^ d2ac71ec -- '*.toml' rust/Cargo.lock` 为空（无新增依赖/停用依赖）；`src/`、`config/` 相对上一提交无改动。
+
+### R2.6 仍存非阻塞遗留（不阻断本 Gate 放行）
+
+1. `mergeOfflineProfile.firstSeenMs` 复合类型（对象/数组 vs 字符串）比较仍与 JS ToPrimitive 字典序不同（2/1620 畸形随机例；生产为 number/null）。
+2. `Date.parse` legacy RFC 串（`Mon, 01 Jan 2026 00:00:00 GMT`）JS 可解析而 Rust NaN，属 DIV-M3-WALLET-003 已登记范围；`holdFlatScore` 为字符串覆盖时的 Value TypeError 边界未变（DIV-M3-WALLET-002 范畴；生产数值）。
+3. `richer-strategy/src/strategy/{pack,validate}.rs` 错误文案中仍含 `idleSecSinceLastSubstantialTick` 字面量（仅文案/提示，非逻辑常量）。
+4. wallet-profile-scoring 完整切片仍未建：W6 CLI / `GlobalTickCache`、`wallet-profile-scoring.json` fixture parity、W5 `wallet-tpa-batch-metrics` fixture、`ledger.json`/`test-matrix.json` wallet 条目、`divergence.json` DIV-M3-WALLET-004..011；`TpaGateService` 仍无 `bad_human` 快照注入与 `_getClient()` 无条件句柄语义；`tpa_gate_layer.rs` 仍为 TPA 子集占位；`FakeDb` 池 override 与测试强度小项同初验 §6。
+5. `preload_token_profiles` 对自定义 repo 返回短 results Vec 仍会静默少处理尾部批（默认/FakeDb 均等长；防御性小项）。
+
+**复验 2 最终裁定：PASS（B3-R、B5 关闭；无新增 blocking；非阻塞遗留见 R2.6，另开 wallet-profile-scoring Gate 跟踪）。**
