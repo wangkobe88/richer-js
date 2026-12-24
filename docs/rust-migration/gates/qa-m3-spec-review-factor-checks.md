@@ -318,3 +318,91 @@ FP183 的判据与决策核主体质量高：119 门判据/阈值/优先级/豁�
 ---
 
 **审阅完成：2026-12-24（rm-qa 独立预审；零 DB/零网络本地 Node 探针 + JS 源码逐行核对 + 129 个 `_test_*.cjs` 全量重放；未改 spec/JS/Rust/其它 docs，未 commit）**
+
+---
+
+## 7. r1 复验（2026-12-24，commit `96bc9eb0`）
+
+- 复验对象：`docs/rust-migration/specs/richer-analysis/factor-checks.md`（**1378 行**；sha256 `bc16c4a020d1c1d343a889c843abc28a6674b8ba5c61c6a5c9721e2441dd2f5f`，与协调消息一致）
+- 复验时工作区 HEAD：`7da8fb98`（r1 提交 `96bc9eb0` 之后并行会话继续推进）；5 个目标 JS 文件相对 `093732b3` 仍为空 diff
+- 方法：读 r1 全文与 r0→r1 diff；重跑关键 Node 探针（`stripConfirmGateSkipArms`、dormant 并集、prune rawHits、`evaluateFactorPreBuy` 坏输入、module-registry JS v1 值、fixture codec、hash 6 条公式）；核对现有 Rust `richer-strategy/src/strategy/module_registry.rs`、`src/strategy/pack.rs`、`tests/strategy_engine_spec.rs`；核对兄弟 spec `cheat-analysis.md`（工作树存在并行会话未提交修改）、`tpa-sell-gate.md`、`buy-point-analysis.md`。只更新本报告，不改 spec/JS/Rust/其它 docs，不 commit。
+
+### 7.1 B1–B10 闭合核对
+
+| 编号 | r1 核验结果 | 证据/说明 |
+|---|---|---|
+| B1 FA 投影 | **已闭合** | §4.6 L787/L823/L826/L830/L883 统一为 assessed pass → `{blocked:0,reason:null}`；仅 skip 非 armed/prep 失败/error/null 为 null。与 `gate-layer.js` L207–L214 及探针一致；AF 拒样例已改为保留 blocked:0 投影。 |
+| B2 80,660 组口径 | **基本闭合（仅 L880 措辞小误，见 §7.3）** | §4.8 L880–L882、§10.6 L1127–L1128、§11.1 L1157 均改为 37 policy（29+8、无 tpa active）/ 5 取数态 / 80,660 组；明确 `fpOptsOf` 传 `armAllow` 与引擎 non-skip 传 `armAdd` 区别；`gl_policy_resolution` 29+9 与 C 段 37 分列；新增 tpa active 须扩维声明。 |
+| B3 strip/行 20 | **已闭合** | §8 #20 L1039 改为 8 做市门、含 3 个 CONFIRM_GATE_SKIP 码、其余 9 不在；§8 L1054、§14 L1297 改为 `mm_early_confirm` 35→32（3 码清单）、普通做市币 28→17（11 码清单）；Node 复测值一致。 |
+| B4 dormant 标注 | **已闭合** | L390/L413 `(dormant)` 已删；row 39 `mm_pure_pair_share` 补 `(dormant)`；脚本复核全部实际 10 个 dormant 在 §2.4 表均带标注，现役激活门无误标（row 1 的「RH1/RH2/hhr_weak dormant」是对他臂注记，非本行误标）。 |
+| B5 module-registry | **未闭合（残留见 R1）** | 纯解析归 T2 `richer-strategy::strategy::module_registry`、JS REGISTRY 形状（`{ resolve: ... }`）、v1 值 D3.81/AF1/BP69/FP183/PT333 均与 JS 实测一致；但运行时 gate 归属/入口与「既有 T2 测试不改」直接矛盾，fixture 录制口径也缺例外（§7.2 R1）。 |
+| B6 跨 spec 归属 | **未闭合（残留见 R2）** | §1.0 归属表已建、§3.5 已删重复阈值/路由、§4.7 TPA 行改注入接口；但 `actFrontRoute` 在 factor-checks 与 cheat-analysis 互相指向且权威规则表已从本 spec 删除；`stall-restart`/`act-stage` 指针与兄弟 spec/Lead 口述不一致（§7.2 R2）。 |
+| B7 模板/键数 | **已闭合** | L482 改为 `d(Number(holdPct.toFixed(1)),'%')` 并补 5/1→`（20%）`、4/1→`（25%）`、21/5→`（23.8%）`、5/5→`（100%）`、5/0→`（0%）`、null→`（-）` 及缺失分支 `pg && pg.reason`；L367 改为 typical_mm **5 键**并说明 `bundle2WalletBnbSharePct` 外层门槛；§10.3 L1101 同步。 |
+| B8 allow+cheat | **已闭合** | §2.3 L321 改为 allow 分支优先、差集后保留任意 allow 码（含常规码）；仅无 allow 才走 cheat 过滤（CHEAT_CLASS 空 ∪ add）；与 Node 实测一致。 |
+| B9 non-finite | **已闭合** | §2.1.2 L192–L193 改为 6 个无 finite 臂（5 legacy + `launch_bundle_dom`，Infinity hit/value 文案）并禁用 `serde_json::Value` 承载非有限/缺失三态；§10 前言/§10.9/§12.2 定义 `$jsNumber`（NaN/±Inf/-0）/`$jsUndefined` 编码且实测复用 `scripts/rust-parity/core-fixture-codec.cjs` 支持；L188/L1247 修正 null/undefined/opts=null 抛 TypeError（Node message 一致）；§10.3 L1100 列 6 臂 Infinity/NaN 边界。 |
+| B10 fixture/hash | **未闭合（残留见 R3）** | §10.1 L1081–L1083 6 条 hash 序列化公式已补并 Node 逐条复算一致（`JSON.stringify(GATE_ARM_CODES)` / `[...Set].join("\n")` / `ids.join("\n")` / `id:label.join("\n")` / `JSON.stringify(CATEGORIES)` / `JSON.stringify(BY_ID)`）；`armCodes` 顺序、多码门反查映射、固定种子 fuzz、80,660 投影存储与 `compactCheatComputed` 改经 `decideGateLayer` 路径均补；但 prune 对拍的 rawHits 不变表述错误、compact 的 actFrontGate.computed 路径表述错误（§7.2 R3）。 |
+
+### 7.2 剩余阻断（R1–R3）
+
+#### R1（B5 残留）运行时 v1 fail-fast 的归属/入口自相矛盾，并与既有 T2 测试和 crate 依赖方向冲突
+
+**位置**：spec L931–L952（尤其 L936「既有 T2 测试不改（`strategy_engine_spec.rs` 中 `modules:{"cheatCheck":"v1","pointType":"v1"}` 合法用例继续通过）」、L939「建议放 `richer_analysis::module_registry_gate` 或由 `richer-strategy` 提供谓词…」、L949「1. `richer-strategy::strategy::pack::resolve_strategy_pack` / 引擎启动… 纯解析 + 合法性校验后立即调 gate，拒则引擎启动失败」）、L1227/§12.1「`module_registry_gate.rs` 在 richer-analysis」、§10 前言 L1074「所有 fixture 由真实 JS 导出/服务录制，不得手写期望」、§10.7 L1136 `runtime_v1_gate_table`、Q4 L1270。
+
+**实测/源码反例**：
+1. 既有测试 `rust/crates/richer-strategy/tests/strategy_engine_spec.rs` L2000–L2001 `resolve_cfg → resolve_strategy_pack`，L2122–L2142 E1 构造 `modules: {"cheatCheck":"v1","pointType":"v1"}` 并 `resolve_cfg(...).unwrap()` 断言成功、`point_type_disabled_legs=[16,19]`。若按 L949 在 `resolve_strategy_pack` 内「纯解析后立即调 gate」拒 `cheatCheck:'v1'`，该测试必然返回 `Err(Gate0V1Excluded)`，与 L936 声称「既有 T2 测试不改、该合法用例继续通过」直接矛盾。
+2. 依赖方向冲突：`design/crate-dependency-adjudication.md` §3.1/L154 规定 `richer-strategy` 不依赖 `richer-analysis`。若 `module_registry_gate.rs` 按 §12.1 放在 `richer-analysis`，`richer-strategy::strategy::pack::resolve_strategy_pack` 无法调用它（反向依赖/环）；若按 L939 的备选放 `richer-strategy`，则 §12.1 的模块清单、§1.0 归属「M3/M2 运行时入口」及 T-F 需改，且现有 `resolve_strategy_pack` 测试仍会被 gate 破坏（除非 gate 仅在引擎/M5 入口且默认不注入 `resolve_strategy_pack`）。
+3. `runtime_v1_gate_table`（错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`/message 模板）是**纯 Rust 新策略、JS 无对应实现**：JS `resolveModules({'cheatCheck':'v1'})` 实测返回 `{"cheatCheck":"D3.81"}`，不拒绝。§10 前言「所有 fixture 由真实 JS 导出/服务录制，不得手写期望」与之冲突；须明确该 fixture 是规格权威 Rust 单测/手写契约，还是提供 JS oracle harness，不能笼统归入 JS 录制。
+4. L939 本身仍写「建议放 A 或由 B 提供」，且 §5.3（A 纯解析/B 运行时 gate）与 §12.1、§13 Q4 的「入口含 `resolveStrategyPack`」未形成单一可实施落点；Q13 仍「待 Lead 签字」也需随 Gate 一并处理。
+
+**正确期望（二选一并写死）**：
+- **方案 A（推荐，不改既有 T2 测试/依赖方向）**：`gate0_check(modules)` 谓词放 `richer-strategy::strategy::module_registry`（或 `richer-core`），`resolve_strategy_pack` 保持纯解析+现有语义（可选仅在 `PackResolveDeps` 显式开启 gate 时调用）；Gate 0 运行时拒 v1 由 M5 引擎启动 / M2 BacktestEngine 配置校验 / M3 服务构造入口在解析成功后显式调用，现有 `resolve_cfg` 用例保持 Ok；
+- **方案 B（若必须在 resolve_strategy_pack 内硬拒）**：明确修订 T2 测试清单与 `resolve_cfg` 期望、把 gate 放 `richer-strategy`（非 analysis）、同步 §1.0/§12.1/§13 Q4/§14，并说明既有「合法 v1「用例改为审计/纯解析层」。
+- 同时把 `runtime_v1_gate_table` 标为「规格权威/Rust 单测表（无 JS oracle）」或补 JS oracle；给出 `pack.rs` 签名改动、错误传播形状与入口调用顺序（纯解析 → gate → 引擎启动拒绝）的可执行契约。
+
+#### R2（B6 残留）跨 spec 归属指针与兄弟 spec 互相矛盾，`actFrontRoute` 权威规则无落点
+
+**位置**：spec §1.0 L92、§3.5 L711–L712、§13 Q10 L1276；兄弟 spec：`cheat-analysis.md` 当前工作树 §1 表 item 8（stall-restart 非本 spec、owner `tpa-sell-gate.md`）/item 23（act-stage 归 `richer-core`）/§8.3（stall-restart owner tpa-sell-gate）/§8.4（**actFrontRoute 非本 spec、owner `factor-checks.md` §3.5**，仅给「Node 64 组合实测摘要（非规范，以 owner spec 为准）」）；`tpa-sell-gate.md` L10/L47/§3.6.5（stall-restart 全量权威）；`buy-point-analysis.md` L18–L20（factor-responders/gate-layer/pre-buy 权威归 factor-checks，已一致）。
+
+**问题**：
+1. **actFrontRoute 语义空洞/循环指向**：factor-checks r1 §3.5 L711 声称 `CheatCheckService`（含 `actFrontRoute` 路由表）完整规格唯一归 `cheat-analysis.md §8.1–§8.4`，并称「本 spec 不重复阈值/路由定义」；而 cheat-analysis §8.4 明确写 `actFrontRoute` 非本 spec、owner=`factor-checks.md §3.5`，只保留非规范的 64 组合摘要。r1 又把 r0 §3.5 原有的 `actFrontRoute` 分支规则整段删除（新 §3.5 只剩「`path` 由 `actFrontRoute(...)` 计算」L712）；当前**两位 owner 都没有规范表**（`act===low/ultra` 的 burst→restart→coldStage→reject 顺序、`high∧wash==='strong'→reject_wash`、`high_skip`、`mid/未知→mid_full`、`AF_REJECT_PATHS`/`AF_SKIP_CHEAT_PATHS` 与 `AF1`/`STALL_RESTART` 布尔组合语义），Rust 实现只能依赖被标非规范的摘要，属规范级缺口。
+2. **stall-restart 指针不一致**：factor-checks §1.0 L92 / §3.5 L711 / §13 Q10 L1276 写 `stall-restart.js` 完整规格唯一归 `cheat-analysis.md §8.1–§8.4`；但 cheat-analysis 工作树 §8.3 已改为「非本 spec 定义范围，owner=`tpa-sell-gate.md`」，`tpa-sell-gate.md` 确实全量展开 `stall-restart.js`（§3.6.5）。另外协调消息转述的 Lead 裁定是「act-judge/stall-restart 引用 cheat-analysis」，与工作树兄弟 spec 的最终 owner（stall-restart → tpa-sell-gate）不一致；需 Lead 以最终裁定统一所有 spec，不能留「A 指向 B、B 指向 C」或按消息错指。
+3. **act-stage 指针不准确**：factor-checks §1.0 L92/§3.5 L711 把 `act-stage.js` 完整规格归 `cheat-analysis.md §8.1`，而 cheat-analysis §8.1/§1 表 item 23 明确其唯一规格在 `richer-core/fa-shared-constants.md`（M1 已落）、cheat-analysis 只引用。应改指 `fa-shared-constants.md`（或注明经 cheat-analysis §8.1 转引）。
+4. 说明：核对时 `cheat-analysis.md` 有未提交的并行会话修改（其工作树版本改为 stall-restart→tpa-sell-gate、actFrontRoute→factor-checks）；`tpa-sell-gate.md` / `buy-point-analysis.md` 已提交同方向版本。无论该修改是否最终提交，factor-checks r1 的上述指针均需按最终裁定同步。
+
+**正确期望**：
+- 由 Lead 明确最终 owner 表并同步所有 spec：按当前兄弟 spec 走向，`actFrontRoute` 归 **factor-checks §3.5** → 在本 spec 恢复完整规范表（纯函数行为/参数默认值/falsey 规则/返回字符串全集/边界，附 `_test_act_front_gate` 对拍），cheat-analysis §8.4 保持引用；`stall-restart` 归 **tpa-sell-gate §3.6.5** → factor-checks §1.0/§3.5/Q10 改指 tpa-sell-gate（Lead 若坚持归 cheat-analysis 则反改 tpa-sell-gate/cheat-analysis，二者择一）；`act-stage` 改指 `richer-core/fa-shared-constants`；§1.0 表与 §13 Q10 逐行一致。
+- 若 Lead 维持原口述裁定（act-judge/stall-restart 引用 cheat-analysis），则 `tpa-sell-gate.md` 须撤下 stall-restart 全量 owner、cheat-analysis §8.3 恢复全量；本报告只指出当前不一致，需 Lead 以书面裁定收口。
+
+#### R3（B10 残留）`pruneInactive` 对拍字段表述错误 + `compactCheatComputed` 可观测路径写错
+
+**位置**：spec L1110（`prune=true` vs false 「`pass/reason/arms` 与拦截行为（blocked 门/rawHits 相关）不变」）；spec L1130（`gl_cheat_info_compact`「通过导出的 `decideGateLayer` 输出 `sections.actFrontGate.computed`（assessed / fail / marked / not_reached 分支）与 `sections.cheatCheck.computed`（assessed / policy_pass / skipped_by_act_front / not_reached / fail）路径录制 `compactCheatComputed` 规则」）。
+
+**JS 事实（Node 探针，`factor-pre-buy-check.js`）**：
+1. `pruneInactiveArms` 下 **`rawHits` 也会变**，不是不变：`clean={ticks:[{dt:400}],cheatDerived:{}}`、`trendFactors={buyCountRatioPct:90,washWalletCount:10}` 时，`pruneInactiveArms:false` → `pass:true, reason:null, rawHits:["wash_wallet_cluster"], gates.length=119`；`pruneInactiveArms:true` → `pass:true, reason:null, rawHits:[], gates.length=2`（未激活显式臂的 hit 行被裁剪后不再进 rawHits）。L1110 把 `rawHits 相关` 放在「不变」括号里错误；`pass/reason/arms` 确实不变（另外 famous/trace 已正确提示不比）。
+2. `compactCheatComputed` 仅经 `sections.cheatCheck.computed` 可观测，且只在两个分支：`!fpPass || !tpaPass || !afPass` 的 `{status:'not_reached', computed: cheatCompact}` 与 `plan.skipCheat` 的 `{status:'skipped_by_act_front', computed: cheatCompact}`（`gate-layer.js` L189–L190/L266/L286–L298）。`sections.actFrontGate.computed` 是 `afComputed`（AF 原始结果）或 `prepFailSection(prep)`，**从不含** `compactCheatComputed`；`sections.cheatCheck` 的 `assessed`/`fail`/`policy_pass` 分支返回的是 `cheatComputed` 完整 `cheatGateInfo` 或无 `computed` 键（`policy_pass`），不能用来逐例验证 compact 的去空/保留有值规则。按 L1130 录制会找不到用例。
+
+**正确期望**：
+- L1110 改为：`prune=true` vs false 仅 `pass/reason/arms` 与拦截裁决（`blocked` 门行集合）不变；`famous/trace` 与 `rawHits` 可不同（rawHits 按裁剪后 `gates` 计算；gates 行数 119 vs activated 子集）；fixture 对 prune 两臂只比较这些允许字段，并单独录 rawHits 各自期望。
+- L1130 改为：`compactCheatComputed` 仅通过 `decideGateLayer` 的 `sections.cheatCheck.computed` 在 `status:'not_reached'`（FP 拒 / TPA hit 拒 / AF reject 拒且 `usage.cheat=true`）与 `status:'skipped_by_act_front'`（AF burst_exempt/restart_exempt/high_skip 且 afActive）两分支录制，逐个构造不同 cheat 输入（healthy/cheat/unhealthy/fail/cached/exempt/strongbackerLike/unblocked/levels 有值/全 null）覆盖去空规则；`assessed/fail/policy_pass` 的 `cheatCheck` 顶层字段是完整 `cheatGateInfo`/无 computed，不用于 compact 断言；`actFrontGate.computed` 与 compact 无关。
+
+### 7.3 非阻断勘误（r1 新增/残留）
+
+1. **§4.8 L880 计数括号表述**：「FP 4 态 / AF 12 态 / cheat 5 态 / BP 9 态（ok 时；取数失败各 1 态）= 80,660」——实际测试对 4 个取数失败 prep 态仍枚举 **cheat 5 态**（只有 FP/AF/BP 降为 1 态），80,660 = 37×(4×12×5×9 + 4×1×1×5×1)。L1128 写对了（cheat 5 态不标 ok/失败），建议 L880 同步去掉歧义。
+2. **§7.1 L972**：`BuyPointCheckService.evaluateFactorPreBuy` 实际无 `_factorMode` 分支（`_factorMode` 只在该类 `gateBuyPoint` L428 使用）；该句「入口先记 noted，再进 `_factorMode`/链分支」建议改为「token 校验后记 `factorNoted++`，再进 try/prebuilt 或拉数链」。
+3. **§7.2 L991**：「空/非字符串 token → invalid_token」实际 `token = String(tokenAddress || '').toLowerCase()`，非字符串数字会被 String 强转后可能合法；只有强转后为空串才 `invalid_token`。建议精确为「tokenAddress 空/falsy 或 String 后为空串」。
+4. **§3.5 L712**：方法名 `CheatCheckService.actFrontFactorFromPrebuilt` 漏前导下划线（JS 为 `_actFrontFactorFromPrebuilt`）；prose 建议统一。
+5. **§13 Q13 L1279** 仍为「建议保留（待 Lead 签字）」；若 Lead 按此签或明确改，需在 Gate 前关闭（不阻塞判据，但属流程门）。
+6. **§10.7 L1136**：`runtime_v1_gate_table` 为新 spec 契约（见 R1），需在 §10 前言给「非 JS 录制」例外或补 JS oracle。
+7. **校验补充**：r1 对 §2.4 全部 119 行判据未改（仅 dormant 标注/row 39 注记/row 31 无 finite 说明变动），§2.7 边界表仍与源码一致；§0.4/§11.2 27 红表与实测一致；`_test_gate_layer` 输出仍 80,660；六 hash 复算值 `0704…`/`56ef…`/`a81c…`/`ede5…`/`7ecaa…`/`decdfb…` 全一致。
+
+### 7.4 r1 复验结论
+
+**FAIL（NEEDS-FIX）**。B1、B2（仅 L880 措辞）、B3、B4、B7、B8、B9 已闭合；B5、B6、B10 各残留 1 项阻断：
+
+| 编号 | 残留阻断 | 关键位置 |
+|---|---|---|
+| R1 | 运行时 Gate 0 归属/入口自相矛盾：`resolve_strategy_pack` 立即 gate 与「既有 T2 测试不改（cheatCheck v1 合法）」及 richer-strategy→analysis 禁依赖冲突；`runtime_v1_gate_table` 无 JS oracle 与「fixture 全由 JS 录制」冲突；L939 仍「或」未定落点 | spec L931–L952、L1074、L1136、L1227/§12.1、L1270；`strategy_engine_spec.rs` L2000–L2001/L2122–L2142 |
+| R2 | 跨 spec 指针互斥：`actFrontRoute` 在 factor-checks↔cheat-analysis 互相指向且规范规则表已被删除（无权威落点）；`stall-restart` 在本 spec 指 cheat-analysis 而 cheat-analysis/tpa-sell-gate 指 tpa-sell-gate；`act-stage` 应指 core `fa-shared-constants` | spec L92、L711–L712、L1276；`cheat-analysis.md` §1 item 8/§8.3/§8.4（工作树含未提交修改）；`tpa-sell-gate.md` §1.1/§3.6.5 |
+| R3 | B10 fixture 规则两处事实错误：`prune` 下 `rawHits` 会变（探针 false→['wash_wallet_cluster'] vs true→[]）；`compactCheatComputed` 只在 `sections.cheatCheck.computed` 的 not_reached/skipped_by_act_front 出现，`sections.actFrontGate.computed` 从无 compact | spec L1110、L1130；`factor-pre-buy-check.js` L5662–L5664；`gate-layer.js` L189–L190/L266/L286–L298 |
+
+修正 R1–R3（R1/R2 需 Lead 书面裁定并同步兄弟 spec；R3 为两处规范文本修正）后，建议做一次定向复验（核对 §5.3/§12.1/§13 Q4/Q10 文本、§3.5 actFrontRoute 完整规则表、§10.4/§10.6 fixture 规则与兄弟 spec 指针即可），无需重审已闭合的 119 条判据与其余 fixture 主体。
