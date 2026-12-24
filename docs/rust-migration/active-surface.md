@@ -11,7 +11,7 @@
 | FA 因子 | `src/services/FourMemeFactorAggregator.js`（12.3k 行；当前 490 因子键） | `richer-fa` | 骨架 |
 | 市场分析（v2 因子代） | `src/market-analysis/{point-type-router,sell-point-type-router,factor-pre-buy-check,factor-responders,cheat-*,buy-point-*,tpa-*,act-*,mm-shape,market-maker-types,stall-restart,profit-lock-exit,...}.js`；`module-registry.js` | `richer-analysis` | 骨架 |
 | 回测 | `src/trading-engine/implementations/BacktestEngine.js`、`core/BacktestTickCache.js`、`backtest/BacktestWriteBuffer.js`、`block-clock.js`、`replay-yield.js`、`ExperimentStatsService.js` | `richer-backtest` | 骨架 |
-| 交易引擎/执行 | `AbstractTradingEngine.js`、`FourMemeWssTradingEngine.js`、`FlapWssTradingEngine.js`、`src/trading-engine/traders/implementations/{FourMemeDirectTrader,FlapPortalTrader,PancakeSwapV2Trader}.js`、`pre-check/*` | `richer-engine` | 骨架 |
+| 交易引擎/执行 | `AbstractTradingEngine.js`、`FourMemeWssTradingEngine.js`、`FlapWssTradingEngine.js`、`src/trading-engine/traders/implementations/{FourMemeDirectTrader,FlapPortalTrader,PancakeSwapV2Trader}.js`、`pre-check/*`、**`src/portfolio/**`**（`AbstractTradingEngine.getLazyModules` 硬依赖 `PortfolioManager`：交易执行/现金持仓账本，Web 读 `portfolio_snapshots`） | `richer-engine`（portfolio 子模块）/`richer-web` | 骨架 |
 | 采集/实时数据 | `src/collectors/{fourmeme-ankr-ws-collector,flap-ankr-ws-collector,sender-resolver,wss-event-writer,token-create-backfill,router-events,external-market-watcher}.js`、`external-market/*` | `richer-collector` | 骨架 |
 | Web 后端 | `src/web-server.js`（4190 行，204 路由）+ `src/web/routes/*`（8 个 route 文件）+ `src/web/services/*`；静态/模板原样服务 | `richer-web` | 骨架 |
 | 现行策略迭代 CLI | `scripts/run-backtests-parallel.cjs`、`scripts/tmp-run-backtests-serial.sh`、`scripts/cheat-detection/run.mjs`、`scripts/buy-point/*.mjs`、`scripts/golden-dog-miss/run.mjs`、`scripts/exp-cleanup.cjs`、`scripts/deploy-trading-strategy.cjs`、`scripts/build-token-profiles.cjs` 等 | `richer-cli` + 各 crate | 后续分批 |
@@ -31,10 +31,11 @@
 | 默认关服务：gmgnPreBuy、gmgnWalletStats、accountHealthCheck、gmgnEntryCheck、onlineProfile worker、legacy preBuyCheck/GMGN 条件层 | `config/default.json` 全 false / 引擎接线已删 / 仅 legacy 腿引用 | 不迁；若活跃/留档条件引用其因子键，只保留默认值投影 |
 | 历史一次性 `scripts/tmp-*`（未被现行 runbook/命令引用的） | 研究留档 | 不迁，留 JS 参考 |
 
-**待 Gate 0 用户确认是否剔除**
-- `src/news-monitor/**`（`newsMonitor.enabled=true` 独立 daemon，但不在实验交易链路）：建议若已不运维则不迁；请用户确认。
-- `src/portfolio/**`（PortfolioManager 等；是否仍被现役 web/引擎路径使用由 M0 可达性核对）：建议若无现役入口则不迁；请用户确认。
-- Web 停用模块页面/API（叙事/新闻等 route 文件约 78 个测试/excluded-candidate）：随对应服务剔除，路由在 `route-matrix.json` 中标注，M6 不迁（必要时返回明确不可用）。
+**Gate 0 用户裁定（2026-12-24）**
+- `src/news-monitor/**`：**不迁**（用户确认不需要迁移）。
+- `src/portfolio/**`：**保留迁移**——M0 可达性核对：`AbstractTradingEngine.getLazyModules()` 硬 require `src/portfolio/core/PortfolioManager`，虚拟/回测/实盘持仓/现金账本与 `portfolio_snapshots` 落库依赖它（不是死代码）。
+- 停用模块页面/API（叙事/新闻等路由）：可接受随服务不迁；M6 仅实现 Gate 0 现役路由子集（`route-matrix.json` 中剔除停用服务路由）。
+- 停用模块剔除清单其余项（叙事分析、Jev v1、gang、默认关服务、历史 tmp 脚本）：用户确认无问题。
 
 ## 3. 可达性核对结论（M0）
 
