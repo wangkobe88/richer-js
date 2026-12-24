@@ -8,6 +8,8 @@ pub mod buy_signal_throttle;
 pub mod compare;
 pub mod decimal;
 pub mod error;
+pub mod fa_pure_monitors;
+pub mod fa_shared_constants;
 pub mod fp_retry_tracker;
 pub mod js;
 pub mod jsnum;
