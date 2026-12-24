@@ -225,7 +225,7 @@ fn tools_fixtures_parity() {
         .get("fixtures")
         .and_then(|v| v.as_array())
         .expect("fixtures array");
-    assert_eq!(fixtures.len(), 7, "7 tools fixture files expected (6 ops + 1 CLI oracle)");
+    assert!(fixtures.len() >= 7, "index must cover at least the 7 baseline tools fixtures");
     let mut total_ops = 0usize;
     let mut js_only = 0usize;
     let opts = CompareOptions {
@@ -234,11 +234,16 @@ fn tools_fixtures_parity() {
     };
     for f in fixtures {
         let file = f.get("file").and_then(|v| v.as_str()).unwrap();
-        // mine_ladder is exercised by richer-cli tests (needs richer-fa).
-        if file == "mine_ladder.json"
-            || file == "daily_parse.json"
-            || file == "golden_dog_cli.json"
-        {
+        // Only the 4 original pure-lib op fixtures are driven by this harness;
+        // mine_ladder/daily_parse/golden_dog_cli and later batch fixtures are
+        // exercised by richer-cli tests (tools_cli*, tools_parity siblings).
+        if !matches!(
+            file,
+            "token_classifier.json"
+                | "cheat_regression_lib.json"
+                | "buy_point_lib.json"
+                | "golden_dog_lib.json"
+        ) {
             continue;
         }
         let text = fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("read {file}: {e}"));

@@ -605,7 +605,13 @@ impl<'a> Runner<'a> {
                 ));
             }
             for r in rows {
-                let k = prop(&r, "token_address").js_to_string().to_lowercase();
+                let tv = prop(&r, "token_address");
+                let k = if tv.js_truthy() {
+                    tv.js_to_string()
+                } else {
+                    String::new()
+                }
+                .to_lowercase();
                 let sd = prop(&r, "snapshot_digest");
                 let g = if sd.js_truthy() && prop(&sd, "grade").js_truthy() {
                     Some(prop(&sd, "grade").js_to_string())
@@ -903,13 +909,8 @@ pub fn build_set(args: &[String], env: &mut BuildSetEnv) -> i32 {
 }
 
 fn run_flow(r: &mut Runner) -> Result<(), BsErr> {
-    let exps = r.load_experiments()?;
-    if exps.is_empty() {
-        return Err(BsErr::Plain(
-            "无 live 实验（--exps 显式指定）".into(),
-            2,
-        ));
-    }
+    // JS prints the header line right after parseArgs and BEFORE loading
+    // experiments (early failures must still carry this stdout protocol line).
     r.env.logs.push(format!(
         "构建买入点位测试集: {}（源={} / 去重窗 {}s / ticks 窗盖至最晚点位+{}min / 前向 horizon {}s / ladder 挖掘={}）",
         r.args.name,
@@ -923,6 +924,13 @@ fn run_flow(r: &mut Runner) -> Result<(), BsErr> {
             .join(","),
         r.args.legs_lib
     ));
+    let exps = r.load_experiments()?;
+    if exps.is_empty() {
+        return Err(BsErr::Plain(
+            "无 live 实验（--exps 显式指定）".into(),
+            2,
+        ));
+    }
     r.env.logs.push(format!("\n实验集（{} 个）:", exps.len()));
     for e in &exps {
         let en = prop(e, "experiment_name");
@@ -943,6 +951,12 @@ fn run_flow(r: &mut Runner) -> Result<(), BsErr> {
         .filter(|s| !s.is_empty())
         .collect();
     let exclude_set: HashSet<String> = exclude_list.iter().cloned().collect();
+    let mut exclude_dedup: Vec<String> = Vec::new();
+    for x in &exclude_list {
+        if !exclude_dedup.contains(x) {
+            exclude_dedup.push(x.clone());
+        }
+    }
     let mut raw: Vec<JsVal> = Vec::new();
     for e in &exps {
         let exp_id = prop(e, "id").js_to_string();
@@ -1005,7 +1019,7 @@ fn run_flow(r: &mut Runner) -> Result<(), BsErr> {
             });
             r.env.logs.push(format!(
                 "  剔除腿 [{}]：{} → {}",
-                exclude_list.join("、"),
+                exclude_dedup.join("、"),
                 before,
                 pts.len()
             ));

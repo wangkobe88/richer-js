@@ -27,6 +27,18 @@ fn tmp_dir(tag: &str) -> PathBuf {
     p
 }
 
+fn norm_paths(s: &str, roots: &[String]) -> String {
+    let mut out = s.to_string();
+    let mut sorted: Vec<&String> = roots.iter().collect();
+    sorted.sort_by_key(|r| std::cmp::Reverse(r.len()));
+    for r in sorted {
+        if !r.is_empty() {
+            out = out.replace(r, "<ROOT>");
+        }
+    }
+    out
+}
+
 fn write_case_files(root: &Path, case: &Value) {
     let sets = root.join("scripts/buy-point/sets/testset-ticks");
     fs::create_dir_all(&sets).unwrap();
@@ -51,7 +63,7 @@ fn buy_point_run_dry_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("buy_point_run.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 5);
+    assert_eq!(cases.len(), 6);
     let clock: Rc<dyn Clock> = Rc::new(FixedClock::new(doc["clock"].as_f64().unwrap()));
     for c in cases {
         let id = c["id"].as_str().unwrap();
@@ -77,8 +89,14 @@ fn buy_point_run_dry_js_oracle_parity() {
             "{id} exit; stderr={:?}",
             env.stderr
         );
-        let stdout: String = env.logs.iter().map(|l| format!("{l}\n")).collect();
-        let stderr: String = env.stderr.iter().map(|l| format!("{l}\n")).collect();
+        let roots = vec![
+            root.display().to_string(),
+            fs::canonicalize(&root)
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+        ];
+        let stdout = norm_paths(&env.logs.iter().map(|l| format!("{l}\n")).collect::<String>(), &roots);
+        let stderr = norm_paths(&env.stderr.iter().map(|l| format!("{l}\n")).collect::<String>(), &roots);
         assert_eq!(stdout, expect["stdout"].as_str().unwrap(), "{id} stdout");
         assert_eq!(stderr, expect["stderr"].as_str().unwrap(), "{id} stderr");
         let exp_files = expect["files"].as_object().unwrap();
@@ -99,7 +117,7 @@ fn buy_point_run_dry_js_oracle_parity() {
         assert_eq!(got_names, exp_names, "{id} archive file set");
         for (rel, content) in exp_files {
             let p = root.join(rel);
-            let got = fs::read_to_string(&p).unwrap();
+            let got = norm_paths(&fs::read_to_string(&p).unwrap(), &roots);
             assert_eq!(&got, content.as_str().unwrap(), "{id} archive {rel}");
         }
         fs::remove_dir_all(&root).ok();

@@ -154,6 +154,27 @@ function buildStateFixture() {
     row(10, 'SELL', W_C, 0.1, 9.0 * E9, 1e7, { outlier: true }),
     row(20, 'BUY', W_D, 0.2, 1.1 * E9, 1e8),
   ], metaA));
+  // B1: real zero-price full-window snapshot (priceArc ath=0) → `较 ATH ?%`
+  add('state_zero_price_arc', buildBuyPointSnapshot([
+    row(0, 'BUY', W_B, 0.1, 0, 1e8),
+    row(10, 'SELL', W_C, 0.1, 0, 1e7),
+  ], metaA));
+  {
+    const baseSnap = buildBuyPointSnapshot(rowsA, metaA);
+    const mk = (id, mutate) => {
+      const snap = structuredClone(baseSnap);
+      mutate(snap);
+      add(id, snap);
+    };
+    mk('state_arc_ath0_synthetic', (s) => { s.cheatDerived.priceArc.ath = 0; });
+    mk('state_arc_ath_negative', (s) => { s.cheatDerived.priceArc.ath = -5; });
+    mk('state_arc_ath_null', (s) => { s.cheatDerived.priceArc.ath = null; });
+    mk('state_phase_counts_nullish', (s) => {
+      s.buyDerived.phaseSplit.preBuyN = null;
+      delete s.buyDerived.phaseSplit.postBuyN;
+      s.buyDerived.phaseSplit.postSellN = undefined;
+    });
+  }
   return {
     schemaVersion: 1,
     fixtureId: 'tools.buy_point_state',
@@ -268,6 +289,23 @@ function buildRunCases() {
       ticks: allTicks,
       args: ['--set', 'testset', '--bogus', '--dry'],
     },
+    {
+      id: 'run_dry_missing_ticks',
+      description: 'ticks 文件缺失 → ENOENT 文案（stderr+archive error 同文）',
+      set: {
+        ...fullSet,
+        points: [{
+          ...pointA,
+          pointId: 'BP-T009',
+          tokenAddress: '0x' + '99'.repeat(20),
+          tokenSymbol: 'MISS',
+          ticksFile: '0x' + '99'.repeat(20) + '.json',
+          anchorTickCount: 1,
+        }],
+      },
+      ticks: {},
+      args: ['--set', 'testset', '--dry'],
+    },
   ];
 }
 
@@ -297,15 +335,26 @@ function runDryCase(c) {
     );
     const files = {};
     const dataDir = path.join(bpDir, 'data');
+    let stdout = res.stdout || '';
+    let stderr = res.stderr || '';
+    const real = fs.realpathSync(tmp);
+    for (const p of [real, tmp].sort((a, b) => b.length - a.length)) {
+      stdout = stdout.split(p).join('<ROOT>');
+      stderr = stderr.split(p).join('<ROOT>');
+    }
     if (fs.existsSync(dataDir)) {
       for (const f of fs.readdirSync(dataDir).sort()) {
-        files[`scripts/buy-point/data/${f}`] = fs.readFileSync(path.join(dataDir, f), 'utf8');
+        let content = fs.readFileSync(path.join(dataDir, f), 'utf8');
+        for (const p of [real, tmp].sort((a, b) => b.length - a.length)) {
+          content = content.split(p).join('<ROOT>');
+        }
+        files[`scripts/buy-point/data/${f}`] = content;
       }
     }
     return {
       exitCode: res.status == null ? -1 : res.status,
-      stdout: res.stdout || '',
-      stderr: res.stderr || '',
+      stdout,
+      stderr,
       files,
     };
   } finally {
@@ -482,6 +531,19 @@ function buildSetCases() {
       description: '未知参数 → exit 2',
       tables: D.tables, schema: D.schema,
       args: ['--name', 'testset', '--bogus'],
+    },
+    {
+      id: 'bs_no_live_exps',
+      description: '早失败：无 live 实验 → 仍先输出构建首行 + stderr 无 live 实验 exit2',
+      tables: { ...D.tables, experiments: D.tables.experiments.filter((e) => e.trading_mode !== 'live') },
+      schema: D.schema,
+      args: ['--name', 's', '--legs-lib', 'none'],
+    },
+    {
+      id: 'bs_missing_exps',
+      description: '早失败：显式实验不存在 → 先输出构建首行 + stderr 实验不存在 exit2',
+      tables: D.tables, schema: D.schema,
+      args: ['--name', 's', '--exps', 'z1,z2', '--legs-lib', 'none'],
     },
   ];
 }

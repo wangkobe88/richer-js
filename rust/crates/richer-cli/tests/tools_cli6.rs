@@ -410,7 +410,7 @@ fn build_set_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("buy_point_build_set.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 10);
     let clock = doc["clock"].as_f64().unwrap();
     for c in cases {
         let id = c["id"].as_str().unwrap();
@@ -510,7 +510,17 @@ fn build_set_ladder_definition_contract_div001() {
         {"id": 1, "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "kind": "token_create", "platform": "fourmeme", "block_time": "2026-01-01T00:00:00.000Z", "payload": {"symbol": "AAA", "name": "A", "creator": format!("0x{}", "11".repeat(20)), "totalSupply": 1000}},
         {"id": 2, "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "kind": "token_create", "platform": "fourmeme", "block_time": "2026-01-01T00:00:00.000Z", "payload": {"symbol": "BBB", "name": "B", "creator": format!("0x{}", "11".repeat(20)), "totalSupply": 1000}}
     ]);
-    let gw = FakeBsGw::from_json(&tables, &schema_val());
+    tables["wss_price_ticks"] = serde_json::json!([
+        {"id": 1, "block_time": "2026-01-01T00:00:01.000Z", "block_number": 100, "log_index": 0,
+         "tx_hash": "0x01", "trade_type": "buy", "bnb_amount": 0.05, "token_amount": 10,
+         "price_bnb": 1.0e-9, "price_outlier": false, "trader_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "sender_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "quote_token": null,
+         "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    ]);
+    // Schema must NOT offer `legs` (DIV-M3-TOOLS-001: v2 schema dropped it).
+    let mut schema = schema_val();
+    schema["strategy_library"] = serde_json::json!(["id", "name", "version", "definition"]);
+    let gw = FakeBsGw::from_json(&tables, &schema);
     let (code, _out, err, calls) = run_env(
         &root,
         gw,
@@ -520,6 +530,13 @@ fn build_set_ladder_definition_contract_div001() {
     assert_eq!(code, 0, "stderr={err:?}");
     let cl = calls.borrow();
     assert!(cl.iter().any(|c| c == "strategy_library:signal-source-ladder-v1"), "calls={:?}", *cl);
+    drop(cl);
+    // Ladder leg actually matched via definition.buyLegs (not a null->0-leg pass).
+    let set_text = fs::read_to_string(root.join("scripts/buy-point/sets/s.json")).unwrap();
+    let set_doc = richer_cli::tools_json::parse_ordered(&set_text).unwrap();
+    let counts = prop(&set_doc, "counts");
+    assert_eq!(prop(&prop(&counts, "ladderByLeg"), "t1").js_to_number(), 1.0);
+    assert_eq!(prop(&counts, "pointsBySource").prop("ladder").js_to_number(), 1.0);
     fs::remove_dir_all(&root).ok();
 }
 
@@ -560,7 +577,7 @@ fn build_set_shape_and_error_paths() {
     {
         let mut gw = FakeBsGw::from_json(&small_tables(), &schema_val());
         gw.fail_on.insert("experiments".into(), "boom".into());
-        let (c, _o, e, _) = run_env(
+        let (c, o, e, _) = run_env(
             &root,
             gw,
             &["--name".into(), "s".into(), "--exps".into(), "exp-1".into(), "--legs-lib".into(), "none".into()],
@@ -568,11 +585,12 @@ fn build_set_shape_and_error_paths() {
         );
         assert_eq!(c, 1);
         assert_eq!(e.trim(), "❌ Error: experiments 查询失败: boom");
+        assert_eq!(o.trim_end(), "构建买入点位测试集: s（源=trades / 去重窗 0s / ticks 窗盖至最晚点位+15min / 前向 horizon 60,300,900s / ladder 挖掘=none）");
     }
-    // missing explicit exp → exit 2
+    // missing explicit exp → exit 2 (header still printed first, B3)
     {
         let gw = FakeBsGw::from_json(&small_tables(), &schema_val());
-        let (c, _o, e, _) = run_env(
+        let (c, o, e, _) = run_env(
             &root,
             gw,
             &["--name".into(), "s".into(), "--exps".into(), "nope".into(), "--legs-lib".into(), "none".into()],
@@ -580,6 +598,7 @@ fn build_set_shape_and_error_paths() {
         );
         assert_eq!(c, 2);
         assert_eq!(e.trim(), "实验不存在: nope");
+        assert_eq!(o.trim_end(), "构建买入点位测试集: s（源=trades / 去重窗 0s / ticks 窗盖至最晚点位+15min / 前向 horizon 60,300,900s / ladder 挖掘=none）");
     }
     // invalid token address → exit 1
     {

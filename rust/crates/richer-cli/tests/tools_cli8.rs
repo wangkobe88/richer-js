@@ -116,7 +116,7 @@ fn noconv_tokens_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("noconv_tokens.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), 4);
     for c in cases {
         let id = c["id"].as_str().unwrap();
         let args: Vec<String> = c["args"]
@@ -130,7 +130,7 @@ fn noconv_tokens_js_oracle_parity() {
             gateway: Box::new(gw),
             logs: Vec::new(),
             stderr: Vec::new(),
-            match_ms: 120000.0,
+            match_ms: c["matchMs"].as_f64().unwrap_or(120000.0),
         };
         let code = run_noconv_tokens(&args, &mut env);
         let expect = &c["expect"];
@@ -143,7 +143,14 @@ fn noconv_tokens_js_oracle_parity() {
         let stdout: String = env.logs.iter().map(|l| format!("{l}\n")).collect();
         let stderr: String = env.stderr.iter().map(|l| format!("{l}\n")).collect();
         assert_eq!(stdout, expect["stdout"].as_str().unwrap(), "{id} stdout");
-        assert_eq!(stderr, expect["stderr"].as_str().unwrap(), "{id} stderr");
+        if expect["stderrTruncated"].as_bool() == Some(true) {
+            // JS stack lines are not reproduced; first line must match exactly.
+            let first = stderr.lines().next().unwrap_or("");
+            assert_eq!(first, expect["stderr"].as_str().unwrap(), "{id} stderr first line");
+            assert!(stderr.starts_with(expect["stderr"].as_str().unwrap()), "{id} stderr prefix");
+        } else {
+            assert_eq!(stderr, expect["stderr"].as_str().unwrap(), "{id} stderr");
+        }
     }
 }
 
@@ -163,7 +170,7 @@ fn noconv_match_ms_and_unmatched_error() {
     let code = run_noconv_tokens(&["exp-11111111".to_string()], &mut env);
     assert_eq!(code, 1);
     assert!(
-        env.stderr[0].starts_with("TOKENS_FATAL 买信号未匹配：0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2026-01-01T00:00:20.000Z"),
+        env.stderr[0].starts_with("TOKENS_FATAL Error: 买信号未匹配：0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2026-01-01T00:00:20.000Z"),
         "{:?}",
         env.stderr
     );
@@ -178,4 +185,28 @@ fn noconv_match_ms_and_unmatched_error() {
     let code2 = run_noconv_tokens(&["exp-11111111".to_string()], &mut env2);
     assert_eq!(code2, 0);
     assert!(env2.logs[0].contains("\"wideMatched\":1"), "{:?}", env2.logs);
+}
+
+
+#[test]
+fn noconv_two_unmatched_reports_first_buy_and_error_prefix() {
+    let text = fs::read_to_string(tools_dir().join("noconv_tokens.json")).unwrap();
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    let c = doc["cases"].as_array().unwrap().iter()
+        .find(|c| c["id"] == "noconv_two_unmatched_first").unwrap();
+    let gw = FakeNoconvGw::new(&c["tables"]);
+    let mut env = NoconvEnv {
+        gateway: Box::new(gw),
+        logs: Vec::new(),
+        stderr: Vec::new(),
+        match_ms: 1000.0,
+    };
+    let code = run_noconv_tokens(&["exp-11111111".to_string()], &mut env);
+    assert_eq!(code, 1);
+    assert_eq!(env.logs.len(), 0);
+    assert_eq!(env.stderr.len(), 1);
+    assert_eq!(
+        env.stderr[0],
+        "TOKENS_FATAL Error: 买信号未匹配：0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2026-01-01T00:00:00.000Z（该票已执行 BUY 信号 无）"
+    );
 }

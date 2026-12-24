@@ -4359,6 +4359,198 @@
       }
     },
     {
+      "id": "clone_dry_mode_empty",
+      "script": "scripts/clone-experiment.cjs",
+      "args": [
+        "--src",
+        "bt-2",
+        "--name",
+        "clone-e",
+        "--mode",
+        "",
+        "--dry"
+      ],
+      "packs": [
+        {
+          "id": "pack-1",
+          "name": "trading-standard-v1",
+          "version": 2,
+          "description": "p",
+          "usageCount": 4,
+          "definition": {
+            "modules": {
+              "pointType": "v1",
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2",
+              "factorCheck": "v1"
+            },
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tradeCount >= 1",
+                "pointType": "normal"
+              },
+              {
+                "id": "b2",
+                "priority": 2,
+                "condition": "tradeCount >= 2",
+                "pointType": "market_maker_regular_pit"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "cards": "all",
+                "condition": "profitPercent > 1",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "bt-1",
+            "experiment_name": "BT Base",
+            "experiment_description": "base",
+            "trading_mode": "backtest",
+            "strategy_type": "meme",
+            "blockchain": "bsc",
+            "kline_type": "1m",
+            "status": "stopped",
+            "config": {
+              "strategyId": "pack-1",
+              "platform": "fourmeme",
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "src-exp",
+                "startTime": "2026-01-01T00:00:00Z",
+                "endTime": "2026-01-02T00:00:00Z"
+              },
+              "fourmemeWs": {
+                "cheatCheck": {
+                  "enabled": true,
+                  "actFrontGate": "v2",
+                  "settleDelayMs": 0,
+                  "gate": {
+                    "awaitMs": 1000
+                  }
+                },
+                "buyPointCheck": {
+                  "enabled": false,
+                  "factorCheck": {
+                    "enabled": true
+                  }
+                },
+                "factorSellFilter": {
+                  "enabled": false
+                }
+              },
+              "stallClose": {
+                "stallMs": 1
+              },
+              "burstCooldown": {},
+              "strategiesConfig": {
+                "buyStrategies": [
+                  {
+                    "a": 1
+                  }
+                ],
+                "sellStrategies": [
+                  {
+                    "s": 1
+                  }
+                ],
+                "libraryRefs": [
+                  "x"
+                ],
+                "stats": true
+              },
+              "strategyResolved": {
+                "stale": true
+              },
+              "positionManagement": {
+                "perCardBNB": 0.05
+              }
+            }
+          },
+          {
+            "id": "bt-2",
+            "experiment_name": "BT New",
+            "trading_mode": "backtest",
+            "status": "stopped",
+            "strategy_type": "meme",
+            "blockchain": "bsc",
+            "kline_type": "1m",
+            "config": {
+              "strategyId": "pack-1",
+              "platform": "fourmeme",
+              "backtest": {
+                "startTime": "2026-01-01T00:00:00Z",
+                "endTime": "2026-01-02T00:00:00Z"
+              }
+            }
+          },
+          {
+            "id": "bt-case",
+            "experiment_name": "BT Case",
+            "trading_mode": "backtest",
+            "status": "stopped",
+            "strategy_type": "meme",
+            "blockchain": "bsc",
+            "kline_type": "1m",
+            "config": {
+              "strategyId": "pack-1",
+              "platform": "fourmeme",
+              "backtest": {
+                "caseCollectionId": "col-1"
+              }
+            }
+          },
+          {
+            "id": "live-src",
+            "experiment_name": "Live Src",
+            "trading_mode": "live",
+            "status": "stopped",
+            "strategy_type": "meme",
+            "blockchain": "bsc",
+            "kline_type": "1m",
+            "config": {
+              "wallet": {
+                "executorId": "ex-1",
+                "address": "0x1111111111111111111111111111111111111111"
+              }
+            }
+          }
+        ],
+        "executors": [
+          {
+            "id": "ex-1",
+            "name": "Exec 1",
+            "address": "0x2222222222222222222222222222222222222222",
+            "blockchain": "bsc"
+          }
+        ],
+        "case_collections": [
+          {
+            "id": "col-1",
+            "name": "My Case"
+          }
+        ]
+      },
+      "schema": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": "⚠ 未指定 --mode：产物=回测克隆（trading_mode 原样继承基底）\n引用策略包: trading-standard-v1 v2 | 买2/卖1 腿 | stallClose=off burstCooldown=off | modules=pointType:v1 cheatCheck:v2 actFrontGate:v2 buyPointCheck:v2 factorCheck:v1\n基底: BT New | mode: backtest | platform: fourmeme\n窗口: 2026-01-01T00:00:00Z ~ 2026-01-02T00:00:00Z\n策略: strategyId=pack-1\n修正 0 处（零改动）\n[dry] 未写库\n",
+        "stderr": "",
+        "files": {}
+      }
+    },
+    {
       "id": "clone_commit_backtest",
       "script": "scripts/clone-experiment.cjs",
       "args": [

@@ -226,7 +226,7 @@ fn clone_inner(args: &[String], env: &mut CloneEnv) -> Result<(), String> {
     let desc = arg_of(args, "--desc");
     let dry = args.iter().any(|a| a == "--dry");
     let pack_arg = arg_of(args, "--pack").filter(|s| !s.is_empty());
-    let mode_arg = arg_of(args, "--mode");
+    let mode_arg = arg_of(args, "--mode").filter(|s| !s.is_empty());
     let point_types_arg = arg_of(args, "--point-types");
     let quota_arg = arg_of(args, "--point-type-quota");
     let sell_pt_arg = arg_of(args, "--sell-point-types");

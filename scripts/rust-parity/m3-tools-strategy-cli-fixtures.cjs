@@ -193,6 +193,7 @@ function cloneCases() {
     mk('clone_dry_mode_live_executor', ['--src', 'bt-1', '--name', 'clone-l', '--mode', 'live', '--executor', 'ex-1', '--dry']),
     mk('clone_dry_mode_live_reuse_wallet', ['--src', 'bt-1', '--name', 'clone-l2', '--mode', 'live', '--reuse-wallet', 'live-src', '--dry']),
     mk('clone_dry_case_collection', ['--src', 'bt-case', '--name', 'clone-case', '--dry']),
+    mk('clone_dry_mode_empty', ['--src', 'bt-2', '--name', 'clone-e', '--mode', '', '--dry']),
     mk('clone_commit_backtest', ['--src', 'bt-2', '--name', 'clone-commit', '--desc', 'my desc']),
     mk('clone_usage_missing', []),
     mk('clone_no_gates', ['--no-gates']),

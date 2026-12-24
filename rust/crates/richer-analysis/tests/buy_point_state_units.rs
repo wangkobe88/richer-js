@@ -20,7 +20,7 @@ fn buy_point_state_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("buy_point_state.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let ops = doc.get("ops").and_then(|v| v.as_array()).unwrap();
-    assert_eq!(ops.len(), 14);
+    assert_eq!(ops.len(), 19);
     let opts = CompareOptions {
         max_diffs: 12,
         ..CompareOptions::default()

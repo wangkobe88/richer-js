@@ -338,7 +338,7 @@ fn strategy_cli_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("strategy_tools_cli.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 32);
+    assert_eq!(cases.len(), 33);
     let clock = doc["clock"].as_f64().unwrap();
     for c in cases {
         let id = c["id"].as_str().unwrap();

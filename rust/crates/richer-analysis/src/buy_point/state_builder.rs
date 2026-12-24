@@ -566,13 +566,13 @@ pub fn build_buy_point_state(snapshot: &JsVal) -> JsVal {
                     nn_or_q(&prop(&ps, "firstSellDt")),
                     nn_or_q(&prop(&ps, "secSinceFirstSell")),
                     fmt_bnb(&prop(&ps, "preBuyBnb")),
-                    nn_or_q(&prop(&ps, "preBuyN")),
+                    prop(&ps, "preBuyN").js_to_string(),
                     dust_part,
                     nn_or_q(&prop(&ps, "preBuySharePct")),
                     fmt_bnb(&prop(&ps, "postBuyBnb")),
-                    nn_or_q(&prop(&ps, "postBuyN")),
+                    prop(&ps, "postBuyN").js_to_string(),
                     fmt_bnb(&prop(&ps, "postSellBnb")),
-                    nn_or_q(&prop(&ps, "postSellN")),
+                    prop(&ps, "postSellN").js_to_string(),
                     sell_share_final,
                     if pb.js_truthy() {
                         format!(
@@ -900,15 +900,12 @@ pub fn build_buy_point_state(snapshot: &JsVal) -> JsVal {
             if pa.js_truthy() {
                 let ath = prop(&pa, "ath");
                 let drawdown = if fnum(&ath) > 0.0 {
-                    format!(
-                        "{}%",
-                        to_fixed_str((fnum(&prop(&pa, "last")) / fnum(&ath) - 1.0) * 100.0, 1)
-                    )
+                    to_fixed_str((fnum(&prop(&pa, "last")) / fnum(&ath) - 1.0) * 100.0, 1)
                 } else {
                     "?".to_string()
                 };
                 lines.push(format!(
-                    "价格拱(全窗可靠价): 首 {} → ATH {}（{}）→ 末 {}（较 ATH {}）",
+                    "价格拱(全窗可靠价): 首 {} → ATH {}（{}）→ 末 {}（较 ATH {}%）",
                     fmt_price(&prop(&pa, "first")),
                     fmt_price(&ath),
                     fmt_dt(&prop(&pa, "athDt")),

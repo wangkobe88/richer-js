@@ -198,6 +198,18 @@ pub fn run_buy_point(args: &[String], env: &mut BuyPointRunEnv) -> i32 {
     }
 }
 
+fn node_fs_error(e: &std::io::Error, path: &std::path::Path) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            format!("ENOENT: no such file or directory, open '{}'", path.display())
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            format!("EACCES: permission denied, open '{}'", path.display())
+        }
+        _ => e.to_string(),
+    }
+}
+
 fn run_dry(args: &[String], env: &mut BuyPointRunEnv) -> Result<i32, (i32, String)> {
     let parsed = parse_run_args(args)?;
     let sets_dir = env.root.join("scripts").join("buy-point").join("sets");
@@ -287,7 +299,7 @@ fn run_dry(args: &[String], env: &mut BuyPointRunEnv) -> Result<i32, (i32, Strin
             );
             if !ticks_cache.contains_key(&key) {
                 let ticks_file = ticks_dir.join(prop(p, "ticksFile").js_to_string());
-                let txt = fs::read_to_string(&ticks_file).map_err(|e| e.to_string())?;
+                let txt = fs::read_to_string(&ticks_file).map_err(|e| node_fs_error(&e, &ticks_file))?;
                 let tdoc = parse_ordered(&txt).map_err(|e| e)?;
                 let rows = match prop(&tdoc, "rows") {
                     JsVal::Array(a) => (*a).clone(),

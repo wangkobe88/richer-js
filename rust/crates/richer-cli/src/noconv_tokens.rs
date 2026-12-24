@@ -151,7 +151,7 @@ pub fn run_noconv_tokens(exp_ids: &[String], env: &mut NoconvEnv) -> i32 {
     match run_inner(exp_ids, env) {
         Ok(()) => 0,
         Err(msg) => {
-            env.stderr.push(format!("TOKENS_FATAL {}", msg));
+            env.stderr.push(format!("TOKENS_FATAL Error: {}", msg));
             1
         }
     }
@@ -241,17 +241,20 @@ fn run_inner(exp_ids: &[String], env: &mut NoconvEnv) -> Result<(), String> {
                     }
                 }
                 if best < 0 {
-                    let created = json_str_display(buy.get("created_at"));
-                    let ats: Vec<String> = all
-                        .iter()
-                        .map(|s| s.at.js_to_string())
-                        .collect();
-                    let joined = ats.join(" / ");
-                    let disp = if joined.is_empty() { "无".to_string() } else { joined };
-                    *err_slot.borrow_mut() = Some(format!(
-                        "买信号未匹配：{} {}（该票已执行 BUY 信号 {}）",
-                        a_str, created, disp
-                    ));
+                    let mut slot = err_slot.borrow_mut();
+                    if slot.is_none() {
+                        let created = json_str_display(buy.get("created_at"));
+                        let ats: Vec<String> = all
+                            .iter()
+                            .map(|s| s.at.js_to_string())
+                            .collect();
+                        let joined = ats.join(" / ");
+                        let disp = if joined.is_empty() { "无".to_string() } else { joined };
+                        *slot = Some(format!(
+                            "买信号未匹配：{} {}（该票已执行 BUY 信号 {}）",
+                            a_str, created, disp
+                        ));
+                    }
                     return None;
                 }
                 if best_d >= 3000.0 {

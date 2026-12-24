@@ -71,7 +71,16 @@ function runCase(c) {
       cwd: tmp, encoding: 'utf8', timeout: 120000,
       env: { ...process.env, TZ: 'UTC', NODE_OPTIONS: '', NC_SANDBOX_SPEC: specPath, ...(c.matchMs != null ? { MATCH_MS: String(c.matchMs) } : { MATCH_MS: '' }) },
     });
-    return { exitCode: res.status == null ? -1 : res.status, stdout: res.stdout || '', stderr: res.stderr || '' };
+    const stderr = res.stderr || '';
+    const firstLine = stderr.split('\n')[0];
+    const code = res.status == null ? -1 : res.status;
+    return {
+      exitCode: code,
+      stdout: res.stdout || '',
+      stderr: code === 0 ? stderr : firstLine,
+      stderrFirstLine: firstLine,
+      ...(code === 0 ? {} : { stderrTruncated: true }),
+    };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 function buildCases() {
@@ -80,11 +89,21 @@ function buildCases() {
     { id: 'noconv_e1', description: '单实验：FIFO 回合 + 加宽匹配(0/5650ms/-100ms) + 开仓 + failed 剔除 + 过滤非 buy/未执行信号', args: [D.E1], tables: D.tables },
     { id: 'noconv_e1_e2', description: '多实验顺序输出 + 空实验表', args: [D.E2, 'exp-empty'], tables: D.tables },
     { id: 'noconv_no_args', description: '无位置参数 → 无输出 exit 0', args: [], tables: D.tables },
+    {
+      id: 'noconv_two_unmatched_first',
+      description: '两笔成功买均未匹配（MATCH_MS=1000）→ 报第一笔 + Error: 前缀',
+      args: [D.E1], matchMs: 1000,
+      tables: { ...D.tables, strategy_signals: [] },
+    },
   ];
 }
 function main() {
   const check = process.argv.includes('--check');
-  const cases = buildCases().map((c) => ({ id: c.id, description: c.description, args: c.args, tables: c.tables, expect: runCase(c) }));
+  const cases = buildCases().map((c) => ({
+    id: c.id, description: c.description, args: c.args, tables: c.tables,
+    ...(c.matchMs != null ? { matchMs: c.matchMs } : {}),
+    expect: runCase(c),
+  }));
   const sourceSha256 = {};
   for (const rel of ['scripts/tmp-noconv-tokens.cjs', 'scripts/tmp-round-pnl.cjs']) {
     sourceSha256[rel] = sha256(fs.readFileSync(path.join(ROOT, rel)));

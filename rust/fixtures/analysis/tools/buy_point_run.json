@@ -2513,6 +2513,118 @@
         "stderr": "未知参数: --bogus\n",
         "files": {}
       }
+    },
+    {
+      "id": "run_dry_missing_ticks",
+      "description": "ticks 文件缺失 → ENOENT 文案（stderr+archive error 同文）",
+      "set": {
+        "setName": "testset",
+        "builtAt": "2026-11-03T10:00:00.000Z",
+        "tokens": {
+          "0xabababababababababababababababababababab": {
+            "address": "0xabababababababababababababababababababab",
+            "symbol": "AAA",
+            "name": "A Token",
+            "createdAt": "2026-11-03T10:00:00.000Z",
+            "creatorAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "totalSupply": 1000000000
+          },
+          "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd": {
+            "address": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+            "symbol": "CR",
+            "name": "Crash",
+            "createdAt": "2026-11-03T10:00:00.000Z",
+            "creatorAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "totalSupply": 1000000000
+          },
+          "0xefefefefefefefefefefefefefefefefefefefef": {
+            "address": "0xefefefefefefefefefefefefefefefefefefefef",
+            "symbol": "ZERO",
+            "name": "Zero",
+            "createdAt": "2026-11-03T10:00:00.000Z",
+            "creatorAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "totalSupply": 1000000000
+          },
+          "0x1212121212121212121212121212121212121212": {
+            "address": "0x1212121212121212121212121212121212121212",
+            "symbol": "BAD",
+            "name": "Bad",
+            "createdAt": "2026-11-03T10:00:00.000Z",
+            "creatorAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "totalSupply": 1000000000
+          }
+        },
+        "sampleRule": {
+          "source": "trades"
+        },
+        "counts": {},
+        "points": [
+          {
+            "pointId": "BP-T009",
+            "source": "trades",
+            "experimentId": "exp-12345678",
+            "experimentName": "exp",
+            "tokenAddress": "0x9999999999999999999999999999999999999999",
+            "tokenSymbol": "MISS",
+            "signalId": 11,
+            "signalCreatedAt": "2026-11-03T10:00:00.000Z",
+            "anchorTimeIso": null,
+            "signalInfo": {
+              "price": 1.6000000000000003e-9,
+              "strategyName": "buy_3_20"
+            },
+            "anchorTickCount": 1,
+            "thin": false,
+            "anchorZero": false,
+            "capped": false,
+            "ticksFile": "0x9999999999999999999999999999999999999999.json",
+            "quoteToken": null,
+            "forwardReturns": {
+              "entryPriceBnb": 1.6000000000000003e-9,
+              "anchorTimeIso": "2026-11-03T10:00:00.000Z",
+              "horizonsSec": [
+                60,
+                300,
+                900
+              ],
+              "byHorizon": {
+                "60": {
+                  "maxRisePct": 10.5,
+                  "lastPct": -2.25,
+                  "pullbackFromMaxPct": -11.54,
+                  "ticks": 3
+                }
+              }
+            },
+            "trade": {
+              "buyExecuted": true,
+              "buyTradeId": 11,
+              "buyAt": "2026-11-03T10:00:00.000Z",
+              "episode": {
+                "open": false,
+                "openQtyToken": 0,
+                "costBnb": 0.05,
+                "proceedsBnb": 0.06,
+                "pnlBnb": 0.01
+              }
+            }
+          }
+        ]
+      },
+      "ticks": {},
+      "args": [
+        "--set",
+        "testset",
+        "--dry"
+      ],
+      "expect": {
+        "exitCode": 0,
+        "stdout": "买入点位 runner：set=testset 1 点位 | 题集 (dry) | --dry 只组装不烧 Jev\n\n▶ BP-T009 MISS 0x9999999999999999999999999999999999999999@exp-12345678 信号=2026-11-03T10:00:00.000Z 策略=buy_3_20\n\n综合判定分布（0 判/1 行）：good=0 neutral=0 poor=0 insufficient=0\n\ndry 组装完成：1 行存档，异常 1\n",
+        "stderr": "  ❌ 异常: ENOENT: no such file or directory, open '<ROOT>/scripts/buy-point/sets/testset-ticks/0x9999999999999999999999999999999999999999.json'\n",
+        "files": {
+          "scripts/buy-point/data/bp-run-2026-01-01T00-00-00-000Z.json": "{\n  \"ranAt\": \"2026-01-01T00:00:00.000Z\",\n  \"setName\": \"testset\",\n  \"questionVersion\": \"(dry)\",\n  \"dry\": true,\n  \"results\": [\n    {\n      \"pointId\": \"BP-T009\",\n      \"tokenAddress\": \"0x9999999999999999999999999999999999999999\",\n      \"error\": \"ENOENT: no such file or directory, open '<ROOT>/scripts/buy-point/sets/testset-ticks/0x9999999999999999999999999999999999999999.json'\"\n    }\n  ]\n}"
+        }
+      }
     }
   ]
 }

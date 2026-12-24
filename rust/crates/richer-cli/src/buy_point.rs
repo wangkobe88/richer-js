@@ -1,10 +1,9 @@
 //! M3-T2 buy-point CLI tooling.
 //!
-//! Implemented: `buy-point build-set-signals` (full, DB via injected gateway)
+//! Implemented: `buy-point build-set-signals` / `buy-point build-set`
+//! (DB via injected gateway), `buy-point run --dry` (deterministic snapshot →
+//! state → FP47 code factors; non-dry refuses with `UNSUPPORTED_LIVE_LLM`),
 //! plus `mine-ladder` pure library (`crate::mine_ladder`).
-//! NOT implemented in this slice (see report): `buy-point run` (requires
-//! `buy-point-state-builder` pure port, not yet available in richer-analysis),
-//! `buy-point build-set` (large DB assembler).
 
 use std::collections::HashMap;
 use std::fs;

@@ -1022,8 +1022,74 @@ async function main() {
     sha256: sha256(Buffer.from(cliText, 'utf8')),
     generatedBy: 'scripts/rust-parity/record-m3-tools-cli-fixtures.cjs',
   });
+  // Batch2 (and later) fixtures produced by separate recorders: register them here
+  // from deterministic file bytes/counts/sha so index covers every tools fixture.
+  const EXTRA_FIXTURES = [
+    { id: 'buy_point_state', file: 'buy_point_state.json', kind: 'ops', description: 'buy-point state builder JS oracle (snapshot → Jeev state text / truncation)' },
+    { id: 'buy_point_run', file: 'buy_point_run.json', kind: 'cli-oracle', description: 'buy-point run --dry JS oracle (real run.mjs sandbox: exitCode/stdout/stderr/archive)' },
+    { id: 'buy_point_build_set', file: 'buy_point_build_set.json', kind: 'cli-oracle', description: 'buy-point build-set JS oracle (fake PostgREST sandbox: exitCode/stdout/stderr/set+ticks files)' },
+    { id: 'strategy_tools_pure', file: 'strategy_tools_pure.json', kind: 'ops', description: 'migrate-sell-debounce-legs + clone-experiment + deploy-factor-generation-pack pure functions' },
+    { id: 'strategy_tools_cli', file: 'strategy_tools_cli.json', kind: 'cli-oracle', description: 'strategy deploy/derive-pack/migrate-debounce + clone-experiment CLI JS oracle' },
+    { id: 'noconv_tokens', file: 'noconv_tokens.json', kind: 'cli-oracle', description: 'tmp-noconv-tokens widened buy-signal matching JS oracle' },
+  ];
+  const mergedSourceSha256 = { ...sourceSha256 };
+  let totalCases = cliCases.length;
+  for (const meta of EXTRA_FIXTURES) {
+    const p = path.join(OUT_DIR, meta.file);
+    if (!fs.existsSync(p)) {
+      throw new Error(`缺少 ${meta.file}：请先运行对应 m3-tools-* recorder`);
+    }
+    const ftext = fs.readFileSync(p, 'utf8');
+    if (absRe.test(ftext)) throw new Error(`${meta.file} 含绝对路径`);
+    const fdoc = JSON.parse(ftext);
+    if (fdoc.fixtureId !== `tools.${meta.id}` && meta.kind === 'ops' && meta.id !== 'noconv_tokens') {
+      throw new Error(`${meta.file} fixtureId 不匹配: ${fdoc.fixtureId}`);
+    }
+    if (fdoc.specSha256 !== header.specSha256) {
+      throw new Error(`${meta.file} specSha256 不匹配（spec 变更后须重录）`);
+    }
+    if (fdoc.baselineCommit !== header.baselineCommit) {
+      throw new Error(`${meta.file} baselineCommit 不匹配`);
+    }
+    for (const [rel, sha] of Object.entries(fdoc.sourceSha256 || {})) {
+      if (mergedSourceSha256[rel] && mergedSourceSha256[rel] !== sha) {
+        throw new Error(`${meta.file} sourceSha256 冲突 ${rel}`);
+      }
+      mergedSourceSha256[rel] = sha;
+    }
+    const bytes = Buffer.byteLength(ftext, 'utf8');
+    const sha256Hex = sha256(Buffer.from(ftext, 'utf8'));
+    if (meta.kind === 'ops') {
+      const fops = Array.isArray(fdoc.ops) ? fdoc.ops : [];
+      const ids = [...new Set(fops.map((o) => o.expectId))];
+      if (fops.length === 0 || ids.length !== fops.length) {
+        throw new Error(`${meta.file} ops 缺失或 expectId 重复`);
+      }
+      totalOps += fops.length;
+      totalIds += ids.length;
+      indexEntries.push({
+        id: meta.id, file: meta.file, description: meta.description, kind: 'ops',
+        opCount: fops.length, expectIds: ids, bytes, sha256: sha256Hex,
+      });
+    } else {
+      const fcases = Array.isArray(fdoc.cases) ? fdoc.cases : [];
+      const ids = fcases.map((c) => c.id);
+      if (fcases.length === 0 || new Set(ids).size !== ids.length) {
+        throw new Error(`${meta.file} cases 缺失或 id 重复`);
+      }
+      totalCases += fcases.length;
+      indexEntries.push({
+        id: meta.id, file: meta.file, description: meta.description, kind: 'cli-oracle',
+        opCount: 0, expectIds: [], cases: fcases.length, caseIds: ids,
+        bytes, sha256: sha256Hex, generatedBy: fdoc.generatedBy,
+      });
+    }
+  }
+  const mergedKeys = Object.keys(mergedSourceSha256).sort();
+  const mergedSource = {};
+  for (const k of mergedKeys) mergedSource[k] = mergedSourceSha256[k];
+  header.sourceSha256 = mergedSource;
   const totalFixtureFiles = indexEntries.length;
-  const totalCases = cliCases.length;
   const indexDoc = {
     ...header, fixtures: indexEntries, totalOps, totalExpectIds: totalIds,
     totalCases, totalFixtureFiles,
