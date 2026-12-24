@@ -53,12 +53,34 @@ fn serde_from_js(v: &JsonValue) -> Value {
     serde_json::from_str(&v.stringify()).unwrap()
 }
 
-fn approx_eq(a: f64, b: f64) -> bool {
-    if a.is_nan() && b.is_nan() {
-        return true;
+/// Exact numeric equality (N2): epoch-ms/integer/time fields must match bit-exact;
+/// no relative tolerance (the old 1e-9 relative tolerance allowed ±~1700ms drift
+/// on 1.7e12 timestamps). All fixture numbers are exact JS integer or f64 literals.
+fn num_eq(a: f64, b: f64) -> bool {
+    a == b || (a.is_nan() && b.is_nan())
+}
+
+fn values_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::String(x), Value::String(y)) => x == y,
+        (Value::Number(x), Value::Number(y)) => {
+            let xf = x.as_f64().unwrap_or(f64::NAN);
+            let yf = y.as_f64().unwrap_or(f64::NAN);
+            num_eq(xf, yf)
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(xi, yi)| values_equal(xi, yi))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            if x.len() != y.len() {
+                return false;
+            }
+            x.iter().all(|(k, xv)| y.get(k).map(|yv| values_equal(xv, yv)).unwrap_or(false))
+        }
+        _ => false,
     }
-    let diff = (a - b).abs();
-    diff <= 1e-9 * a.abs().max(1.0)
 }
 
 fn value_eq(a: &Value, b: &Value, path: &str) {
@@ -69,7 +91,7 @@ fn value_eq(a: &Value, b: &Value, path: &str) {
         (Value::Number(x), Value::Number(y)) => {
             let xf = x.as_f64().unwrap_or(f64::NAN);
             let yf = y.as_f64().unwrap_or(f64::NAN);
-            assert!(approx_eq(xf, yf), "{path}: number mismatch actual={xf} expected={yf}");
+            assert!(num_eq(xf, yf), "{path}: number mismatch (exact) actual={xf} expected={yf}");
         }
         (Value::Array(x), Value::Array(y)) => {
             assert_eq!(x.len(), y.len(), "{path}: array len actual={} expected={}", x.len(), y.len());
@@ -167,8 +189,14 @@ fn m2_t9_index_schema_and_parent_registration() {
         for k in ["pointTypes", "sellPointTypes", "gateArms", "factorKeys"] {
             assert!(cov.get(k).is_some(), "{id}: coverage missing {k}");
         }
-        assert!(fx.get("clockScript").is_some(), "{id}: missing clockScript");
-        assert!(fx.get("idScript").is_some(), "{id}: missing idScript");
+        let cs = fx.get("clockScript").and_then(|v| v.as_object());
+        assert!(cs.is_some(), "{id}: clockScript must be an object");
+        let ids = fx.get("idScript").and_then(|v| v.as_object());
+        assert!(ids.is_some(), "{id}: idScript must be an object");
+        assert!(
+            ids.unwrap().is_empty(),
+            "{id}: idScript must be empty for current M2-T9 small fixtures (recorder fail-fasts on random/UUID calls; IdKind/idScript recording is a documented gap)"
+        );
         assert!(fx.get("input").is_some(), "{id}: missing input");
         assert!(fx.get("expected").is_some(), "{id}: missing expected");
     }
@@ -233,6 +261,14 @@ fn m2_t9_coverage_report_is_consistent_and_honest() {
     );
     assert_eq!(mc["consistency"]["pass"], true, "M2 fixture index must stay consistent");
     assert_eq!(report["registryCrossCheck"]["pass"], true, "registry cross-check must pass");
+    // N1: report m5.consistency.indexCount must reconcile with the on-disk M5 engine index.
+    let eng_idx_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../rust/fixtures/engine/index.json");
+    let eng_idx: Value = serde_json::from_str(&fs_read(&eng_idx_path)).unwrap();
+    let actual_m5_count = eng_idx.as_array().unwrap().len() as u64;
+    let reported_m5_count = bc["indirectM1M3M5"]["m5"]["consistency"]["indexCount"].as_u64().unwrap();
+    assert_eq!(reported_m5_count, actual_m5_count, "m2-coverage-report m5 indexCount must match rust/fixtures/engine/index.json");
+    assert_eq!(bc["indirectM1M3M5"]["m5"]["consistency"]["pass"], true, "M5 engine index consistency must pass");
+    assert!(!report["knownDifferences"].as_array().unwrap().is_empty(), "knownDifferences must be listed");
     // The 7 legacy M2-T2/T3/T4 fixtures currently lack clockScript/idScript (reported, not masked).
     let gaps: Vec<&str> = mc["schemaGaps"]
         .as_array()
@@ -272,7 +308,7 @@ fn m2_t9_pure_chain_order_scope_replay() {
         let got = pure::compare_by_chain_order(&a, &b);
         let exp = &expected["compareResults"][i];
         let exp_val = exp["value"].as_f64().unwrap();
-        assert!(approx_eq(got, exp_val), "compare {} value got={got} exp={exp_val}", exp["name"]);
+        assert!(num_eq(got, exp_val), "compare {} value got={got} exp={exp_val}", exp["name"]);
         let sign = if got < 0.0 { -1 } else if got > 0.0 { 1 } else { 0 };
         assert_eq!(sign, exp["sign"].as_i64().unwrap(), "compare {} sign", exp["name"]);
     }
@@ -444,7 +480,18 @@ fn m2_t9_block_clock_replay() {
             let bc = res.unwrap_or_else(|e| panic!("construct {} expected ok got {e}", c["name"]));
             let got = bc.block_interval_ms();
             let exp_num = exp["blockIntervalMsNumeric"].as_f64().unwrap();
-            assert!(approx_eq(got, exp_num), "construct {} interval got={got} exp={exp_num}", c["name"]);
+            assert!(num_eq(got, exp_num), "construct {} interval got={got} exp={exp_num}", c["name"]);
+            // N7: compare blockIntervalMsRaw when the JS raw value is numeric; JS
+            // string raw ('250') is a non-behavioral internal type gap (Rust stores f64).
+            let raw = exp.get("blockIntervalMsRaw").unwrap_or_else(|| panic!("construct {} missing blockIntervalMsRaw", c["name"]));
+            if let Some(raw_num) = raw.as_f64() {
+                assert!(num_eq(got, raw_num), "construct {} raw numeric got={got} exp={raw_num}", c["name"]);
+            } else if let Some(raw_s) = raw.as_str() {
+                let coerced: f64 = raw_s.parse().unwrap_or_else(|_| panic!("construct {} raw non-numeric string {raw_s}", c["name"]));
+                assert!(num_eq(got, coerced), "construct {} raw string numeric coercion got={got} exp={coerced}", c["name"]);
+            } else {
+                panic!("construct {} unexpected blockIntervalMsRaw type: {raw}", c["name"]);
+            }
         } else {
             let err = res.err().unwrap_or_else(|| panic!("construct {} expected error", c["name"]));
             assert_eq!(err.to_string(), exp["errorMessage"].as_str().unwrap(), "construct {} error", c["name"]);
@@ -464,7 +511,7 @@ fn m2_t9_block_clock_replay() {
         let exp_vts: Vec<f64> = exp["vts"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
         assert_eq!(vts.len(), exp_vts.len());
         for (j, (g, e)) in vts.iter().zip(exp_vts.iter()).enumerate() {
-            assert!(approx_eq(*g, *e), "seq {} vt[{j}] got={g} exp={e}", s["name"]);
+            assert!(num_eq(*g, *e), "seq {} vt[{j}] got={g} exp={e}", s["name"]);
         }
         value_eq(&stats_json(&bc), &exp["stats"], &format!("seq {} stats", s["name"]));
         value_eq(&cadence_json(&bc), &exp["cadence"], &format!("seq {} cadence", s["name"]));
@@ -580,6 +627,13 @@ fn m2_t9_tick_object_axes_replay() {
         let out = load_wss_ticks(&mut client, &cfg, Path::new("."), &logger, &sleeper, 0.0)
             .unwrap_or_else(|e| panic!("load case {}: {}", c["name"], e.0));
         let exp = &expected["loadCases"][i]["expected"];
+        let exp_reg = exp["tsRegressions"].as_i64().unwrap_or_else(|| panic!("load {} missing tsRegressions", c["name"]));
+        let actual_reg = out
+            .ticks
+            .windows(2)
+            .filter(|w| w[1].timestamp < w[0].timestamp)
+            .count() as i64;
+        assert_eq!(actual_reg, exp_reg, "load {} tsRegressions (timestamp descents)", c["name"]);
         let got_v: Vec<Value> = out.ticks.iter().map(|t| t.to_json()).collect();
         assert_eq!(got_v.len() as i64, exp["tickCount"].as_i64().unwrap(), "load {} count", c["name"]);
         value_eq(&Value::Array(got_v), &exp["ticks"], &format!("load {} ticks", c["name"]));
@@ -1057,7 +1111,7 @@ fn check_expected_pool(engine: &ReplayEngine, expected: &Value, label: &str) {
             assert_eq!(got.platform, exp["platform"].as_str().unwrap(), "{label} {token} platform");
             assert_eq!(got.name.clone().unwrap_or_default(), exp["name"].as_str().unwrap(), "{label} {token} name");
             assert_eq!(got.symbol.clone().unwrap_or_default(), exp["symbol"].as_str().unwrap(), "{label} {token} symbol");
-            assert!(approx_eq(got.created_at, exp["created_at"].as_f64().unwrap()), "{label} {token} created_at");
+            assert!(num_eq(got.created_at, exp["created_at"].as_f64().unwrap()), "{label} {token} created_at");
             let got_creator = got.creator_address.clone();
             let exp_creator = exp["creator_address"].as_str().map(|s| s.to_string());
             assert_eq!(got_creator, exp_creator, "{label} {token} creator_address");
@@ -1189,10 +1243,40 @@ fn m2_t9_stop_semantics_replay() {
     let fx = load_fixture("bt-t9-stop-semantics-001.json");
     let input = &fx["input"];
     let expected = &fx["expected"];
-    let clock = clock_from_script(&fx["clockScript"]);
+    // N7: each stop case has its own clockScript; assert consumption per case so
+    // one case cannot under-consume while another over-consumes. Also reconcile
+    // the aggregate top-level clockScript with the per-case scripts.
+    let mut agg_counts: HashMap<String, usize> = HashMap::new();
+    for (i, _c) in input["cases"].as_array().unwrap().iter().enumerate() {
+        let exp_cs = &expected["cases"][i]["clockScript"];
+        for (site, v) in exp_cs.as_object().unwrap() {
+            if site == "ObservationOnly" {
+                assert_eq!(v.as_str(), Some("*"));
+                continue;
+            }
+            *agg_counts.entry(site.clone()).or_default() += v.as_array().unwrap().len();
+        }
+    }
+    for (site, v) in fx["clockScript"].as_object().unwrap() {
+        if site == "ObservationOnly" {
+            assert_eq!(v.as_str(), Some("*"));
+            continue;
+        }
+        assert_eq!(
+            agg_counts.get(site).copied().unwrap_or(0),
+            v.as_array().unwrap().len(),
+            "stop top-level clockScript aggregate mismatch for {site}"
+        );
+    }
+    for (site, n) in &agg_counts {
+        if *n > 0 {
+            assert!(fx["clockScript"].get(site).is_some(), "top-level clockScript missing aggregate site {site}");
+        }
+    }
     for (i, c) in input["cases"].as_array().unwrap().iter().enumerate() {
         let exp = &expected["cases"][i];
         let name = c["name"].as_str().unwrap();
+        let clock = clock_from_script(&exp["clockScript"]);
         let logger = Arc::new(RecordingLogger::new());
         let shared = Rc::new(RefCell::new(Shared::new(&json!({
             "fa": {"factors": {}, "skipBuild": [], "failProcessTick": null},
@@ -1271,6 +1355,40 @@ fn m2_t9_stop_semantics_replay() {
         assert_eq!(engine.status, exp["status"].as_str().unwrap(), "stop/{name}: status");
         assert_eq!(engine.final_status_set, exp["finalStatusSet"].as_bool().unwrap(), "stop/{name}: finalStatusSet");
         check_logs(&logger, exp, &format!("stop/{name}"));
+        clock.assert_consumed(&[]).unwrap_or_else(|e| panic!("stop/{name}: clock script consumption: {e}"));
     }
-    clock.assert_consumed(&[]).unwrap_or_else(|e| panic!("stop: clock script consumption: {e}"));
+}
+
+#[test]
+fn m2_t9_strict_numeric_comparator_rejects_1000ms_drift() {
+    // N2 negative control: +1000ms on epoch-ms / integer / time fields MUST be rejected
+    // by the exact numeric comparator (the old 1e-9 relative tolerance accepted it).
+    let bc = load_fixture("bt-t9-block-clock-001.json");
+    let mut bc_mut = bc.clone();
+    let v = bc["expected"]["sequences"][0]["expected"]["vts"][3].as_f64().unwrap();
+    bc_mut["expected"]["sequences"][0]["expected"]["vts"][3] = json!(v + 1000.0);
+    assert!(!values_equal(&bc_mut["expected"], &bc["expected"]), "BlockClock vt +1000ms must be rejected");
+    assert!(!num_eq(v + 1000.0, v));
+
+    let tick = load_fixture("bt-t9-tick-object-axes-001.json");
+    let mut tick_mut = tick.clone();
+    let ts = tick["expected"]["loadCases"][0]["expected"]["ticks"][0]["timestamp"].as_f64().unwrap();
+    tick_mut["expected"]["loadCases"][0]["expected"]["ticks"][0]["timestamp"] = json!(ts + 1000.0);
+    assert!(!values_equal(&tick_mut["expected"], &tick["expected"]), "tick timestamp +1000ms must be rejected");
+
+    let stages = load_fixture("bt-t9-mainloop-stages-001.json");
+    let mut stages_mut = stages.clone();
+    let created = stages["expected"]["faRegisterCalls"][0]["info"]["createdAtMs"].as_f64().unwrap();
+    stages_mut["expected"]["faRegisterCalls"][0]["info"]["createdAtMs"] = json!(created + 1000.0);
+    assert!(!values_equal(&stages_mut["expected"], &stages["expected"]), "faRegisterCalls createdAtMs +1000ms must be rejected");
+
+    // Also prove value_eq (used by replay assertions) panics on such a drift.
+    let panic = std::panic::catch_unwind(|| {
+        value_eq(
+            &bc_mut["expected"]["sequences"][0]["expected"]["vts"],
+            &bc["expected"]["sequences"][0]["expected"]["vts"],
+            "negative-control",
+        );
+    });
+    assert!(panic.is_err(), "value_eq must panic on +1000ms epoch-ms drift");
 }

@@ -127,7 +127,14 @@ function createDeterministicEnv() {
         }
         if (stack.includes('_createPortfolioSnapshot')) return 'StopSnapshotTime';
         if (stack.includes('calculateExperimentStats')) return 'StatsCalculatedAt';
-        return 'ObservationOnly';
+        // Explicitly allowed ObservationOnly call sites (spec §7.2 A: _perf/duration
+        // /replayYield/logger timestamps). Anything else is an unmapped clock site
+        // and must fail fast rather than silently becoming ObservationOnly.
+        if (stack.includes('_runMainLoop') || stack.includes('replay-yield.js')) return 'ObservationOnly';
+        throw new Error(
+            'record-backtest: unmapped no-arg Date/clock call site (spec §7.2 A fail-fast; ' +
+            'only ObservationOnly sites may be wildcarded):\n' + stack
+        );
     }
     function recordNoArg(where) {
         const site = classifyNoArgCall(new Error().stack || '');
@@ -186,10 +193,10 @@ function createDeterministicEnv() {
         },
         setStatusCtx(ctx) { statusCtx = ctx; },
         clockEvents,
-        buildClockScript() {
+        buildClockScriptFrom(list) {
             const sites = {};
             let hasObservation = false;
-            for (const e of clockEvents) {
+            for (const e of list) {
                 if (e.site === 'ObservationOnly') { hasObservation = true; continue; }
                 if (!sites[e.site]) sites[e.site] = [];
                 sites[e.site].push(e.iso);
@@ -197,6 +204,9 @@ function createDeterministicEnv() {
             const out = sortKeys(sites);
             if (hasObservation) out.ObservationOnly = '*';
             return out;
+        },
+        buildClockScript() {
+            return this.buildClockScriptFrom(clockEvents);
         },
         getRandomCalls() { return randomCalls; },
         getIdCalls() { return idCalls; },
@@ -207,7 +217,14 @@ async function withDeterministicEnv(fn) {
     const env = createDeterministicEnv();
     env.install();
     try {
-        return await fn(env);
+        const result = await fn(env);
+        if (env.getRandomCalls() !== 0 || env.getIdCalls() !== 0) {
+            throw new Error(
+                `record-backtest: random/UUID call(s) occurred (Math.random=${env.getRandomCalls()}, uuid=${env.getIdCalls()}); ` +
+                'IdKind/idScript recording is not part of the M2-T9 small-fixture recorder (fixtures must declare idScript={})'
+            );
+        }
+        return result;
     } finally {
         env.uninstall();
     }
@@ -1282,7 +1299,7 @@ async function buildMainLoopStagesFixture(env) {
         finalStatusSet: out.finalStatusSet,
         logsMustContain,
         logsMustNotContain,
-        notes: 'JS oracle: real BacktestEngine._runMainLoop / _registerToken / _createPortfolioSnapshot / _updateExperimentStatus(base) + real ExperimentStatsService(empty) with injected FA/pool/sink stubs; clock frozen. Internal engine._status difference (observed for Lead, not compared): after _runMainLoop JS _status stays running (start() set RUNNING; finally writes DB status only) while Rust ReplayEngine.status becomes completed; DB experimentsWrites and logs match.',
+        notes: 'JS oracle: real BacktestEngine._runMainLoop / _registerToken / _createPortfolioSnapshot / _updateExperimentStatus(base) + real ExperimentStatsService(empty) with injected FA/pool/sink stubs; clock frozen. Internal engine._status difference (observed for Lead, not compared): after _runMainLoop JS _status stays running (start() set RUNNING; finally writes DB status only) while Rust ReplayEngine.status becomes completed; DB experimentsWrites and logs match; pending Lead divergence registration (not self-registered).',
     };
     return baseDoc('bt-t9-mainloop-stages-001', input, expected, {
         clockScript: env.buildClockScript(), idScript: {},
@@ -1313,7 +1330,7 @@ async function buildMainLoopGraduationFixture(env) {
         noteGradCalls: out.noteGradCalls,
         logsMustContain,
         logsMustNotContain,
-        notes: 'Graduation consume: retry-on-fail (no pointer advance), monitoring token mark-only, tail drain Infinity; real JS _consumeGraduationEvents + _emitGraduationSell + per-token build/sell hooks. Internal engine._status difference same as stages fixture (not compared; DB writes match).',
+        notes: 'Graduation consume: retry-on-fail (no pointer advance), monitoring token mark-only, tail drain Infinity; real JS _consumeGraduationEvents + _emitGraduationSell + per-token build/sell hooks. Internal engine._status difference same as stages fixture (not compared; DB writes match; pending Lead divergence registration).',
     };
     return baseDoc('bt-t9-mainloop-graduation-001', input, expected, {
         clockScript: env.buildClockScript(), idScript: {},
@@ -1341,7 +1358,7 @@ async function buildMainLoopFailedFixture(env) {
         errorMessage: 'simulated processTick failure',
         logsMustContain,
         logsMustNotContain,
-        notes: 'Replay internal failure: catch swallows, finalStatus failed (payload without stopped_at), no stats write, pending buffer not flushed; JS exit semantics covered by m2_t4 tests. Internal engine._status difference same as stages fixture (not compared; DB writes match).',
+        notes: 'Replay internal failure: catch swallows, finalStatus failed (payload without stopped_at), no stats write, pending buffer not flushed; JS exit semantics covered by m2_t4 tests. Internal engine._status difference same as stages fixture (not compared; DB writes match; pending Lead divergence registration).',
     };
     return baseDoc('bt-t9-mainloop-failed-001', input, expected, {
         clockScript: env.buildClockScript(), idScript: {},
@@ -1381,7 +1398,9 @@ async function buildStopFixture(env) {
         eng._loopCount = c.loopCount;
         eng._tokenMeta = new Map(c.tokenMetaKeys.map((k) => [k, {}]));
         h.buffer.pendingCount = c.pendingCount;
+        const clockStart = env.clockEvents.length;
         await eng.stop();
+        const caseClockScript = env.buildClockScriptFrom(env.clockEvents.slice(clockStart));
         const snapshots = cloneJson(h.buffer.snapshotRows);
         const experimentsWrites = h.fakeDb.writes.filter((w) => w.table === 'experiments').map((w) => cloneJson(w.payload));
         const logs = h.logger.entries.map((e) => e.msg);
@@ -1400,6 +1419,7 @@ async function buildStopFixture(env) {
             isStopped: eng._isStopped,
             status: eng._status,
             finalStatusSet: eng._finalStatusSet,
+            clockScript: caseClockScript,
             logsMustContain,
             logsMustNotContain,
         });
@@ -1417,7 +1437,7 @@ async function buildStopFixture(env) {
     };
     return baseDoc('bt-t9-stop-semantics-001', input, { cases: expectedCases }, {
         clockScript: env.buildClockScript(), idScript: {},
-        notes: 'stop() finalStatusSet early-return / mid-run flush→super.stop(snapshot+stopped) / already-stopped guard; real JS stop() with frozen clock + base _updateExperimentStatus + real _createPortfolioSnapshot.',
+        notes: 'stop() finalStatusSet early-return / mid-run flush→super.stop(snapshot+stopped) / already-stopped guard; real JS stop() with frozen clock + base _updateExperimentStatus + real _createPortfolioSnapshot. Per-case clockScript is separate (each case uses a fresh ScriptedClock in Rust); top-level clockScript is the aggregate.',
     });
 }
 
@@ -1501,6 +1521,10 @@ function buildArtifacts(docs, only) {
 
 async function main() {
     const docsAll = await generateAll();
+    if (ARGS.only && !docsAll.some((d) => matchesOnly(d, ARGS.only))) {
+        console.error(`[record-backtest] --only: no fixture matches ${JSON.stringify(ARGS.only)} (known: ${docsAll.map((d) => d.fixtureId).join(', ')})`);
+        process.exit(1);
+    }
     const artifacts = buildArtifacts(docsAll, ARGS.only);
     if (ARGS.check) {
         const errs = [];

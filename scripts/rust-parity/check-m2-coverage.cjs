@@ -212,10 +212,27 @@ for (const [rel, info] of [...m2Files.entries()].sort((a, b) => a[0].localeCompa
         if (indexed.id !== id) m2ConsistencyErrors.push(`id mismatch ${rel}: index=${indexed.id} doc=${id}`);
         if ((indexed.slice || '') !== (doc.slice || '')) m2ConsistencyErrors.push(`slice mismatch ${rel}`);
     }
+    // N6: explicit lightweight-vs-full schema check. M2-T2/T3/T4/T9 small
+    // fixtures use the lightweight `input`/`expected` envelope; full §7.3
+    // skeleton fields are required only for fixtures that declare the full shape.
+    const isFullSkeleton = doc.expect != null || doc.dbScript != null || doc.config != null;
+    const schemaMode = isFullSkeleton ? 'full' : 'lightweight';
+    const requiredKeys = isFullSkeleton
+        ? ['fixtureId', 'slice', 'baselineCommit', 'locale', 'tz', 'versions', 'coverage',
+           'clockScript', 'idScript', 'config', 'dbScript', 'settleScript', 'expect', 'expectMode']
+        : ['fixtureId', 'slice', 'baselineCommit', 'locale', 'tz', 'versions', 'coverage',
+           'clockScript', 'idScript', 'input', 'expected', 'expectMode'];
     const schemaGaps = [];
+    for (const key of requiredKeys) {
+        if (doc[key] == null) schemaGaps.push(`missing ${key}`);
+    }
     if (doc.expectMode !== 'exact') schemaGaps.push('expectMode!=exact');
-    if (doc.clockScript == null) schemaGaps.push('missing clockScript');
-    if (doc.idScript == null) schemaGaps.push('missing idScript');
+    if (doc.clockScript != null && (typeof doc.clockScript !== 'object' || Array.isArray(doc.clockScript))) {
+        schemaGaps.push('clockScript not object');
+    }
+    if (doc.idScript != null && (typeof doc.idScript !== 'object' || Array.isArray(doc.idScript))) {
+        schemaGaps.push('idScript not object');
+    }
     mergeCoverage(m2ByAll, doc.coverage, id, m2ConsistencyErrors);
     if ((doc.slice || '').startsWith('M2-T9')) {
         mergeCoverage(m2ByT9, doc.coverage, id, m2ConsistencyErrors);
@@ -226,6 +243,7 @@ for (const [rel, info] of [...m2Files.entries()].sort((a, b) => a[0].localeCompa
         slice: doc.slice || null,
         sha256: actualSha,
         expectMode: doc.expectMode || null,
+        schemaMode,
         indexed: !!indexed,
         schemaOk: schemaGaps.length === 0,
         schemaGaps,
@@ -442,9 +460,46 @@ const report = {
         count: m2Fixtures.length,
         m2T9Count: m2T9Fixtures.length,
         consistency: m2IndexConsistency,
+        schemaConvention: 'M2 small-slice fixtures (M2-T2/T3/T4/T9) use the lightweight input/expected envelope: fixtureId, slice, baselineCommit, locale, tz, versions, coverage, clockScript, idScript, input, expected, expectMode. Full §7.3 skeleton fields (config/dbScript/settleScript/windowCreateTrace/graduationTrace/promiseAllFailureWinner/rosters/statsTradesPages/expect/observation) are required only for fixtures declaring the full shape (see scenario-spec §7.3 lightweight schema note).',
         schemaGaps: m2SchemaGaps,
         fixtures: m2Fixtures,
     },
+    knownDifferences: [
+        {
+            id: 'M2-T9-KD-STATUS',
+            area: 'engine internal status after replay',
+            jsBehavior: 'AbstractTradingEngine.start() sets _status=RUNNING; _runMainLoop writes DB completed/failed in finally but leaves _status=RUNNING; getStats().engine.status reports running',
+            rustBehavior: 'ReplayEngine::run() sets self.status=completed/failed (get_stats().engine.status reports final status)',
+            observableSurface: 'DB experimentsWrites payloads and logs match exactly; only internal getStats().engine.status differs',
+            fixtures: ['bt-t9-mainloop-stages-001', 'bt-t9-mainloop-graduation-001', 'bt-t9-mainloop-failed-001'],
+            handling: 'not compared in fixtures; documented in fixture expected.notes and spec §10 T9; pending Lead decision/divergence registration (NOT self-registered; production Rust untouched)',
+        },
+        {
+            id: 'M2-T9-KD-BLOCKCLOCK-RAW',
+            area: 'BlockClock.blockIntervalMs raw property type',
+            jsBehavior: 'constructor stores raw value (numeric string stays string, e.g. "250")',
+            rustBehavior: 'from_value coerces via ToNumber and stores f64',
+            observableSurface: 'numeric behavior, cadence, error messages and log text identical; raw property type differs (not exposed by Rust API)',
+            fixtures: ['bt-t9-block-clock-001'],
+            handling: 'fixture records blockIntervalMsNumeric + blockIntervalMsRaw; Rust test asserts exact numeric and raw-string numeric coercion; raw-string type retention noted only',
+        },
+        {
+            id: 'M2-T9-KD-IDSCRIPT',
+            area: 'IdKind/idScript recording',
+            jsBehavior: 'Math.random/uuid/crypto.randomUUID patched deterministically by recorder; no calls in the 7 small fixtures',
+            rustBehavior: 'n/a (no IDs generated in these fixtures)',
+            observableSurface: 'all fixtures have idScript={} and Rust tests assert idScript is an empty object',
+            fixtures: ['all M2-T9 fixtures'],
+            handling: 'recorder fail-fasts if random/UUID calls occur (no silent drop); full site-mapped IdKind/idScript recording remains an M2-T9 gap',
+        },
+    ],
+    knownGaps: [
+        'M2-T9 independent coverage for 29 pointTypes / 7 sellPointTypes / 119 gateArms / 490 factorKeys is still 0/0/0/0 (bt-pt-*/bt-spt-*/bt-arm-*/bt-key-* fixtures missing)',
+        'rust/fixtures/backtest default compare.cjs backtest-fixture extension is not landed; T9 small fixtures are replayed by Rust m2_t9_fixtures.rs only',
+        '182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures and real M1-T4+M3+M5 end-to-end Gate are not done',
+        'Full §7.3 skeleton fields are not used by M2 small-slice lightweight fixtures (config/dbScript/settleScript/traces/expect/observation)',
+        'IdKind/idScript full site recording not exercised; random/UUID calls fail-fast; idScript={} asserted',
+    ],
     backtestCoverage: {
         m2T9Independent: {
             fixtures: m2T9Fixtures.map((f) => f.id),

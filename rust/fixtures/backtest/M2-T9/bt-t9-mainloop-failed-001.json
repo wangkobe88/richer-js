@@ -276,7 +276,7 @@
       "✅ 回放完成",
       "📊 实验终态: completed"
     ],
-    "notes": "Replay internal failure: catch swallows, finalStatus failed (payload without stopped_at), no stats write, pending buffer not flushed; JS exit semantics covered by m2_t4 tests. Internal engine._status difference same as stages fixture (not compared; DB writes match)."
+    "notes": "Replay internal failure: catch swallows, finalStatus failed (payload without stopped_at), no stats write, pending buffer not flushed; JS exit semantics covered by m2_t4 tests. Internal engine._status difference same as stages fixture (not compared; DB writes match; pending Lead divergence registration)."
   },
   "expectMode": "exact"
 }

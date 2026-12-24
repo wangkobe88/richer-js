@@ -880,7 +880,7 @@
       "[ERROR]",
       "落库失败"
     ],
-    "notes": "JS oracle: real BacktestEngine._runMainLoop / _registerToken / _createPortfolioSnapshot / _updateExperimentStatus(base) + real ExperimentStatsService(empty) with injected FA/pool/sink stubs; clock frozen. Internal engine._status difference (observed for Lead, not compared): after _runMainLoop JS _status stays running (start() set RUNNING; finally writes DB status only) while Rust ReplayEngine.status becomes completed; DB experimentsWrites and logs match."
+    "notes": "JS oracle: real BacktestEngine._runMainLoop / _registerToken / _createPortfolioSnapshot / _updateExperimentStatus(base) + real ExperimentStatsService(empty) with injected FA/pool/sink stubs; clock frozen. Internal engine._status difference (observed for Lead, not compared): after _runMainLoop JS _status stays running (start() set RUNNING; finally writes DB status only) while Rust ReplayEngine.status becomes completed; DB experimentsWrites and logs match; pending Lead divergence registration (not self-registered)."
   },
   "expectMode": "exact"
 }

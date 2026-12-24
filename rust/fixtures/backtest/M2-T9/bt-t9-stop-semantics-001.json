@@ -92,6 +92,7 @@
         "isStopped": true,
         "status": "stopped",
         "finalStatusSet": true,
+        "clockScript": {},
         "logsMustContain": [
           "回放已终态，停机信号仅置本地标志"
         ],
@@ -132,6 +133,17 @@
         "isStopped": true,
         "status": "stopped",
         "finalStatusSet": false,
+        "clockScript": {
+          "ExperimentStatusStoppedAt": [
+            "2026-12-24T08:37:40.316Z"
+          ],
+          "ExperimentStatusUpdatedAt": [
+            "2026-12-24T08:37:40.316Z"
+          ],
+          "StopSnapshotTime": [
+            "2026-12-24T08:37:40.316Z"
+          ]
+        },
         "logsMustContain": [
           "引擎停止"
         ],
@@ -171,6 +183,17 @@
         "isStopped": true,
         "status": "stopped",
         "finalStatusSet": false,
+        "clockScript": {
+          "ExperimentStatusStoppedAt": [
+            "2026-12-24T08:37:40.316Z"
+          ],
+          "ExperimentStatusUpdatedAt": [
+            "2026-12-24T08:37:40.316Z"
+          ],
+          "StopSnapshotTime": [
+            "2026-12-24T08:37:40.316Z"
+          ]
+        },
         "logsMustContain": [
           "引擎停止"
         ],
@@ -188,6 +211,7 @@
         "isStopped": true,
         "status": "running",
         "finalStatusSet": false,
+        "clockScript": {},
         "logsMustContain": [],
         "logsMustNotContain": [
           "引擎停止"

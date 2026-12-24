@@ -30,7 +30,7 @@
     {
       "id": "bt-t9-mainloop-failed-001",
       "file": "bt-t9-mainloop-failed-001.json",
-      "sha256": "52b2f8f0209cac3ad6db14881a965f4758babc8502fcc65b458e632474d162bf",
+      "sha256": "e6e737e9dd9cdd04b61485f3175fae6a6eaf35090af34043928bcf1354ea77ca",
       "slice": "M2-T9",
       "expectMode": "exact",
       "coverage": {
@@ -43,7 +43,7 @@
     {
       "id": "bt-t9-mainloop-graduation-001",
       "file": "bt-t9-mainloop-graduation-001.json",
-      "sha256": "a92a48004663dc2102f5614e8e61f53ed9c30dc46de4d2408496995f495966d5",
+      "sha256": "a5e1594bf483d89c85fb0927ba9626e50358dd7dc02cc6c95215897177fea8b7",
       "slice": "M2-T9",
       "expectMode": "exact",
       "coverage": {
@@ -56,7 +56,7 @@
     {
       "id": "bt-t9-mainloop-stages-001",
       "file": "bt-t9-mainloop-stages-001.json",
-      "sha256": "88a65f8afc402312c5d86bdc05b76b71c80955af38d746be9da6da4d64577b57",
+      "sha256": "984750f565672bf4c9e3056c6392a31678d2cf0e72c2021845340b2f7857fb63",
       "slice": "M2-T9",
       "expectMode": "exact",
       "coverage": {
@@ -82,7 +82,7 @@
     {
       "id": "bt-t9-stop-semantics-001",
       "file": "bt-t9-stop-semantics-001.json",
-      "sha256": "1557d8b226cba2ac0f2c36e9d2725ffb75d284f3f957aa2da82d5da0fe96a529",
+      "sha256": "70d3976efbd2de65caba42a3bd323f3e82a1eb41ffae577167d82194f6d423cf",
       "slice": "M2-T9",
       "expectMode": "exact",
       "coverage": {
