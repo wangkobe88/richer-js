@@ -867,10 +867,10 @@ impl BacktestRuntime {
                     if let Some(sid) = &signal_id {
                         ctx.sink.add_signal_update(
                             Value::String(sid.clone()),
-                            build_signal_status_update(
-                                "blocked",
-                                Some(&json!({"reason": "未归入任何点位类型（丢弃不交易）"})),
-                            ),
+                            json!({"metadata": {
+                                "execution_status": "blocked",
+                                "execution_reason": "未归入任何点位类型（丢弃不交易）"
+                            }}),
                         );
                     }
                     ctx.logger.log(
@@ -1829,6 +1829,14 @@ impl BacktestRuntime {
         }
         if let Some(trace) = &debounce_trace {
             metadata.insert("sellDebounce".into(), trace.clone());
+        }
+        if let Some(bc) = strategy_val.get("burstCooldownInfo") {
+            metadata.insert("burstCooldownInfo".into(), bc.clone());
+        }
+        if let Some(Value::Object(em)) = strategy_val.get("emitMetadata") {
+            for (k, v) in em {
+                metadata.insert(k.clone(), v.clone());
+            }
         }
         let row = match build_signal_row(
             &*self.ids,
