@@ -6,8 +6,8 @@ use std::io::Write;
 use indexmap::IndexMap;
 use richer_core::jsnum::JsValue;
 use richer_core::launch_price::{
-    fit_flap_p0_bnb_typed, flap_p0_fingerprint_text, format_flap_p0_cache_line,
-    parse_flap_p0_cache_text, FitTickF64,
+    fit_flap_p0_bnb_values, flap_p0_fingerprint_text, format_flap_p0_cache_line,
+    parse_flap_p0_cache_text,
 };
 
 use crate::types::FlapFitTick;
@@ -73,49 +73,50 @@ pub fn sha1_hex(data: &[u8]) -> String {
     )
 }
 
-/// Node `path.dirname` for POSIX paths (subset used by cache paths).
+/// Node `path.posix.dirname` (verbatim algorithm; covers `//a -> //` etc.).
 pub fn js_dirname(p: &str) -> String {
     if p.is_empty() {
         return ".".to_string();
     }
     let bytes = p.as_bytes();
-    let mut end = bytes.len();
-    while end > 1 && bytes[end - 1] == b'/' {
-        end -= 1;
-    }
-    let trimmed = &p[..end];
-    match trimmed.rfind('/') {
-        None => ".".to_string(),
-        Some(0) => "/".to_string(),
-        Some(i) => {
-            let mut e = i;
-            while e > 0 && trimmed.as_bytes()[e - 1] == b'/' {
-                e -= 1;
+    let has_root = bytes[0] == b'/';
+    let mut end: Option<usize> = None;
+    let mut matched_slash = true;
+    let mut i = bytes.len();
+    while i > 1 {
+        i -= 1;
+        if bytes[i] == b'/' {
+            if !matched_slash {
+                end = Some(i);
+                break;
             }
-            if e == 0 {
+        } else {
+            matched_slash = false;
+        }
+    }
+    match end {
+        None => {
+            if has_root {
                 "/".to_string()
             } else {
-                trimmed[..e].to_string()
+                ".".to_string()
             }
         }
+        Some(1) if has_root => "//".to_string(),
+        Some(e) => p[..e].to_string(),
     }
 }
 
-/// Pure `_fitFlapP0Bnb(ticks)` on typed ticks.
+/// Pure `_fitFlapP0Bnb(ticks)` on JS-shaped ticks (preserves missing/null/string coercions).
 pub fn fit_flap_p0_pure(ticks: &[FlapFitTick]) -> Option<f64> {
     if ticks.len() < 2 {
         return None;
     }
-    let scalars: Vec<FitTickF64> = ticks
-        .iter()
-        .map(|t| FitTickF64 {
-            is_buy: t.is_buy(),
-            bnb_amount: t.bnb_amount,
-            token_amount: t.token_amount,
-            price_bnb: t.price_bnb,
-        })
-        .collect();
-    fit_flap_p0_bnb_typed(&scalars)
+    let vals: Vec<JsValue> = ticks.iter().map(|t| t.to_js_value()).collect();
+    match fit_flap_p0_bnb_values(&vals) {
+        Ok(p0) => p0,
+        Err(_) => None,
+    }
 }
 
 /// Exact cache-fingerprint text (before SHA-1) using JS Number→String.

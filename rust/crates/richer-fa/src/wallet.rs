@@ -171,7 +171,7 @@ impl crate::FactorAggregator {
         };
         stats.wallet_deferred_applied = Some(stats.wallet_deferred_applied.unwrap_or(0) + 1);
 
-        let is_buy = matches!(tick.trade_type.as_deref(), Some("buy"));
+        let is_buy = tick.is_buy();
         let bnb_amount = tick.bnb_amount;
         let token_amount = tick.token_amount;
         let block_number = tick.block_number;

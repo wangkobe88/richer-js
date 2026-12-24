@@ -1,6 +1,6 @@
 //! Small JS semantic helpers used across the T4a implementation.
 
-use richer_core::jsnum::{self, decode_value, to_number_value, truthy, JsValue};
+use richer_core::jsnum::{self, decode_value, to_number_value, truthy};
 use serde_json::Value;
 
 /// JS truthiness for an f64 (`0`, `-0`, `NaN` are falsy).
@@ -50,10 +50,24 @@ pub fn js_max_zero(x: f64) -> f64 {
     }
 }
 
+/// JS `Math.max(...xs)` over f64 inputs: NaN propagates, `+0` wins over `-0`,
+/// empty input yields `-Infinity`.
+pub fn js_math_max_values(xs: &[f64]) -> f64 {
+    let mut acc = f64::NEG_INFINITY;
+    for &x in xs {
+        if x.is_nan() {
+            return f64::NAN;
+        }
+        if x > acc || (x == 0.0 && acc == 0.0 && x.is_sign_positive()) {
+            acc = x;
+        }
+    }
+    acc
+}
+
 /// JS `Math.max(a, b)` for two f64 values (NaN propagates; +0 wins over -0).
 pub fn js_max2(a: f64, b: f64) -> f64 {
-    jsnum::max(&[JsValue::Number(a), JsValue::Number(b)])
-        .expect("f64-only inputs cannot raise BigInt TypeError")
+    js_math_max_values(&[a, b])
 }
 
 /// JS `Math.max(a, b)` for two integers (no NaN involved).
@@ -69,6 +83,16 @@ pub fn js_max_i64(a: i64, b: i64) -> i64 {
 pub fn value_to_number(v: &Value) -> f64 {
     let jv = decode_value(v);
     to_number_value(&jv)
+}
+
+/// Whether a fixture value is the `$jsUndefined` encoding.
+pub fn value_is_js_undefined(v: &Value) -> bool {
+    match v {
+        Value::Object(m) => {
+            m.len() == 1 && m.get("$jsUndefined").and_then(|x| x.as_bool()) == Some(true)
+        }
+        _ => false,
+    }
 }
 
 /// Decode a fixture / JSON value; `None` if absent or JS `undefined`/`null`.

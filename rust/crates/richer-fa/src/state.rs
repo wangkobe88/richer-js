@@ -4,17 +4,13 @@
 //! spec §3.3 are reserved here with their JS initial values for later slices.
 
 use indexmap::{IndexMap, IndexSet};
-use richer_core::jsnum::{self, JsValue};
+use richer_core::jsnum::JsValue;
 use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::types::{FlapFitTick, TradedBlockPrice, WashDir};
 use crate::util::{value_to_number, value_to_opt_f64};
 
-fn js_max_values(xs: &[f64]) -> f64 {
-    let vals: Vec<JsValue> = xs.iter().map(|x| JsValue::Number(*x)).collect();
-    jsnum::max(&vals).expect("f64-only inputs cannot raise BigInt TypeError")
-}
 
 fn value_num_prop(v: &Value, key: &str) -> f64 {
     match v.get(key) {
@@ -255,10 +251,12 @@ define_token_state! {
     _last_exit_weak_zhuang: Option<i64> = None,
 
     // Lazy JS fields (undefined until first write)
-    _recent_cum_bnb: Option<f64> = None,
-    _recent_cum_start_ts: Option<i64> = None,
-    _rt_arrival_seq: Option<i64> = None,
-    _bc_ring: Option<Vec<Value>> = None,
+    // Lazy JS fields carry three states: None = undefined (initial),
+    // Some(None) = null (patchTokenState null), Some(Some(v)) = concrete value.
+    _recent_cum_bnb: Option<Option<f64>> = None,
+    _recent_cum_start_ts: Option<Option<i64>> = None,
+    _rt_arrival_seq: Option<Option<i64>> = None,
+    _bc_ring: Option<Value> = None,
     _bc_arm: Option<Value> = None,
 
     _first_buy_at: Option<i64> = None,
@@ -382,11 +380,16 @@ impl TokenState {
     /// `_pruneActivityEvents(state, now)`.
     pub fn prune_activity_events_at(&mut self, now_ms: i64, fp: &FactorParams) {
         let evts = &mut self._activity_events;
-        let floor = js_max_values(&[fp.net_buy_win_trades, fp.net_buy_win_long_trades, 32.0]);
+        let floor = crate::util::js_math_max_values(&[
+            fp.net_buy_win_trades,
+            fp.net_buy_win_long_trades,
+            32.0,
+        ]);
         if (evts.len() as f64) <= floor + 32.0 {
             return;
         }
-        let cutoff = now_ms as f64 - js_max_values(&[2.0 * fp.activity_win_ms, fp.activity_win_long_ms]);
+        let cutoff = now_ms as f64
+            - crate::util::js_math_max_values(&[2.0 * fp.activity_win_ms, fp.activity_win_long_ms]);
         let mut i = 0usize;
         let max_cut = evts.len() as f64 - floor;
         while (i as f64) < max_cut && value_num_prop(&evts[i], "ts") < cutoff {

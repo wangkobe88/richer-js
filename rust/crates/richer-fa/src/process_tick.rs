@@ -1,5 +1,7 @@
 //! `processTick` price/flow segment (T4a write points + reserved hook order).
 
+use richer_core::jsnum::JsValue;
+
 use crate::factor_map::build_factor_map_inner;
 use crate::flap_p0::fit_flap_p0_with_cache;
 use crate::types::{
@@ -125,7 +127,7 @@ impl FactorAggregator {
             }
         }
 
-        let is_buy = matches!(tick.trade_type.as_deref(), Some("buy"));
+        let is_buy = tick.is_buy();
         let bnb_amount = tick.bnb_amount;
         let price_bnb = tick.price_bnb;
         let token_amount = tick.token_amount;
@@ -208,8 +210,10 @@ impl FactorAggregator {
             state.total_sell_tokens += token_amount;
         }
         {
+            // JS reads/writes `_lifetimeVolumes` by `state.tokenAddress` (not the
+            // processTick argument/map key); keep identical under tokenAddress patch.
             let lv = lifetime_volumes
-                .entry(token_address.clone())
+                .entry(state.token_address.clone())
                 .or_insert(crate::types::LifetimeVolume::default());
             if is_buy {
                 lv.buy += bnb_amount;
@@ -343,12 +347,12 @@ impl FactorAggregator {
                 && state._launch_fit_ticks.len() < 35
                 && token_amount > 0.0
             {
-                state._launch_fit_ticks.push(FlapFitTick {
-                    trade_type: tick.trade_type.clone(),
+                state._launch_fit_ticks.push(FlapFitTick::from_js_values(
+                    tick.trade_type.clone().unwrap_or(JsValue::Undefined),
                     bnb_amount,
                     token_amount,
                     price_bnb,
-                });
+                ));
                 if state._launch_fit_ticks.len() >= 35 {
                     let ticks = std::mem::take(&mut state._launch_fit_ticks);
                     let path = flap_p0_cache_path.as_ref().map(|s| s.as_str());

@@ -3,12 +3,12 @@
 use std::fmt;
 
 use indexmap::IndexMap;
-use richer_core::jsnum;
+use richer_core::jsnum::{self, JsValue};
 use serde_json::Value;
 
 use crate::util::{
-    js_or_zero, value_is_nullish, value_strict_number_opt, value_string_opt, value_to_number,
-    value_to_opt_f64, value_to_opt_i64,
+    js_or_zero, value_is_nullish, value_strict_number_opt, value_string_opt, value_to_opt_f64,
+    value_to_opt_i64,
 };
 
 /// T4a 38 factor keys (spec §1.1, insertion order = spec table order).
@@ -121,7 +121,7 @@ impl std::error::Error for FaError {}
 #[derive(Debug, Clone, Default)]
 pub struct FaTick {
     pub token_address: String,
-    pub trade_type: Option<String>,
+    pub trade_type: Option<JsValue>,
     pub trader_address: Option<String>,
     pub sender_address: Option<String>,
     pub price_bnb: f64,
@@ -152,7 +152,7 @@ impl FaTick {
                 Some(Value::String(s)) => s.clone(),
                 _ => String::new(),
             },
-            trade_type: value_string_opt(get("trade_type")),
+            trade_type: get("trade_type").map(jsnum::decode_value),
             trader_address: value_string_opt(get("trader_address")),
             sender_address: value_string_opt(get("sender_address")),
             price_bnb: raw_or_zero("price_bnb"),
@@ -181,6 +181,11 @@ impl FaTick {
     /// JS `tick.price_usd || null` for the event payload.
     pub fn event_price_usd(&self) -> Option<f64> {
         self.price_usd.filter(|v| !v.is_nan() && *v != 0.0)
+    }
+
+    /// JS `tick.trade_type === 'buy'`.
+    pub fn is_buy(&self) -> bool {
+        matches!(&self.trade_type, Some(JsValue::Str(s)) if s == "buy")
     }
 
     /// JS `tick.tx_hash || null`.
@@ -364,7 +369,7 @@ pub struct ProcessResult {
 #[derive(Debug, Clone)]
 pub struct EventTick {
     pub token_address: String,
-    pub trade_type: Option<String>,
+    pub trade_type: Option<JsValue>,
     pub price_bnb: f64,
     pub price_usd: Option<f64>,
     pub block_number: Option<i64>,
@@ -383,8 +388,8 @@ impl EventTick {
         m.insert(
             "trade_type".to_string(),
             match &self.trade_type {
-                Some(s) => Value::String(s.clone()),
-                None => jsnum::encode_value(&jsnum::JsValue::Undefined),
+                Some(v) => jsnum::encode_value(v),
+                None => jsnum::encode_value(&JsValue::Undefined),
             },
         );
         m.insert("price_bnb".to_string(), jsnum::encode_number(self.price_bnb));
@@ -432,52 +437,102 @@ pub struct FactorsUpdatedEvent {
 }
 
 /// Tick entry stored in `state._launchFitTicks` and passed to `_fitFlapP0`.
+/// Each field keeps its original JS value (missing -> undefined, null -> null,
+/// numbers/strings as-is) so fingerprint stringification and fit coercion match
+/// JS `t.trade_type + ',' + t.bnb_amount + ...`.
 #[derive(Debug, Clone)]
 pub struct FlapFitTick {
-    pub trade_type: Option<String>,
-    pub bnb_amount: f64,
-    pub token_amount: f64,
-    pub price_bnb: f64,
+    pub trade_type: JsValue,
+    pub bnb_amount: JsValue,
+    pub token_amount: JsValue,
+    pub price_bnb: JsValue,
+    /// Original encoded JSON object for patch/snapshot round-trips (keeps
+    /// missing own keys distinct from explicit `$jsUndefined`).
+    pub(crate) raw_json: Option<Value>,
 }
 
 impl FlapFitTick {
     pub fn from_json(v: &Value) -> Self {
-        let get = |k: &str| v.get(k);
-        let num = |k: &str| -> f64 {
-            match get(k) {
-                Some(val) => value_to_number(val),
-                None => f64::NAN,
-            }
+        let get = |k: &str| match v.get(k) {
+            Some(val) => jsnum::decode_value(val),
+            None => JsValue::Undefined,
         };
         Self {
-            trade_type: value_string_opt(get("trade_type")),
-            bnb_amount: num("bnb_amount"),
-            token_amount: num("token_amount"),
-            price_bnb: num("price_bnb"),
+            trade_type: get("trade_type"),
+            bnb_amount: get("bnb_amount"),
+            token_amount: get("token_amount"),
+            price_bnb: get("price_bnb"),
+            raw_json: Some(v.clone()),
+        }
+    }
+
+    /// Convenience constructor for processTick-produced ticks.
+    pub fn new(
+        trade_type: Option<&str>,
+        bnb_amount: f64,
+        token_amount: f64,
+        price_bnb: f64,
+    ) -> Self {
+        Self {
+            trade_type: match trade_type {
+                Some(s) => JsValue::Str(s.to_string()),
+                None => JsValue::Undefined,
+            },
+            bnb_amount: JsValue::Number(bnb_amount),
+            token_amount: JsValue::Number(token_amount),
+            price_bnb: JsValue::Number(price_bnb),
+            raw_json: None,
+        }
+    }
+
+    /// Constructor preserving arbitrary JS values (used by processTick where
+    /// `tick.trade_type` may be null/missing/string/other).
+    pub fn from_js_values(
+        trade_type: JsValue,
+        bnb_amount: f64,
+        token_amount: f64,
+        price_bnb: f64,
+    ) -> Self {
+        Self {
+            trade_type,
+            bnb_amount: JsValue::Number(bnb_amount),
+            token_amount: JsValue::Number(token_amount),
+            price_bnb: JsValue::Number(price_bnb),
+            raw_json: None,
         }
     }
 
     pub fn is_buy(&self) -> bool {
-        matches!(self.trade_type.as_deref(), Some("buy"))
+        matches!(&self.trade_type, JsValue::Str(s) if s == "buy")
     }
 
-    pub fn to_js_value(&self) -> jsnum::JsValue {
-        use jsnum::JsValue;
+    pub fn to_js_value(&self) -> JsValue {
         JsValue::Object(vec![
-            (
-                "trade_type".to_string(),
-                match &self.trade_type {
-                    Some(s) => JsValue::Str(s.clone()),
-                    None => JsValue::Undefined,
-                },
-            ),
-            ("bnb_amount".to_string(), JsValue::Number(self.bnb_amount)),
-            (
-                "token_amount".to_string(),
-                JsValue::Number(self.token_amount),
-            ),
-            ("price_bnb".to_string(), JsValue::Number(self.price_bnb)),
+            ("trade_type".to_string(), self.trade_type.clone()),
+            ("bnb_amount".to_string(), self.bnb_amount.clone()),
+            ("token_amount".to_string(), self.token_amount.clone()),
+            ("price_bnb".to_string(), self.price_bnb.clone()),
         ])
+    }
+
+    /// Fixture-encoded object for state snapshots: raw patch roundtrip when
+    /// available, otherwise encode the four JS fields.
+    pub fn to_json_encoded(&self) -> Value {
+        if let Some(raw) = &self.raw_json {
+            return raw.clone();
+        }
+        let mut m = serde_json::Map::new();
+        m.insert(
+            "trade_type".to_string(),
+            jsnum::encode_value(&self.trade_type),
+        );
+        m.insert("bnb_amount".to_string(), jsnum::encode_value(&self.bnb_amount));
+        m.insert(
+            "token_amount".to_string(),
+            jsnum::encode_value(&self.token_amount),
+        );
+        m.insert("price_bnb".to_string(), jsnum::encode_value(&self.price_bnb));
+        Value::Object(m)
     }
 }
 

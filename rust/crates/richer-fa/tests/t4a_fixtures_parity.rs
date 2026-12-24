@@ -413,6 +413,25 @@ impl Harness {
                 Ok(js_undefined())
             }
             "resetShared" => {
+                // Mirror JS harness: old module globals are cleared via public
+                // setters (fresh becomes injected-empty, market off, rosters
+                // null), then a fresh module is loaded for future instances.
+                // Existing instances keep the old (cleared) shared handle.
+                if let Ok(mut guard) = self.shared.lock() {
+                    guard.set_fresh_wallet_profiles_values(None);
+                    guard.set_market_feed_enabled(false);
+                    guard.set_sybil_clusters_for_test(None);
+                    guard.set_smart_bot_wallets_for_test(None);
+                    guard.set_sniper_wallets_for_test(None);
+                    guard.set_copy_wallets_for_test(None);
+                    guard.set_famous_copy_wallets_for_test(None);
+                    guard.set_notorious_wallets_for_test(None);
+                    guard.set_smart_money_wallets_for_test(None);
+                    guard.set_machine_wallets_for_test(None);
+                    guard.set_gmgn_profiled_wallets_for_test(None);
+                    guard.set_cheat_crew_wallets_for_test(None);
+                    guard.set_famous_behavior_groups_for_test(None);
+                }
                 self.shared = Arc::new(Mutex::new(SharedFaState::default()));
                 Ok(js_undefined())
             }
@@ -727,6 +746,12 @@ impl Harness {
                         .map(|s| (*s).to_string())
                         .collect();
                     union.sort();
+                    if sorted != union {
+                        return Err(HarnessError::error(format!(
+                            "[harness] T4a getFactorKeys 键集应恰为 61 键 (实际 {})",
+                            sorted.len()
+                        )));
+                    }
                     union
                 } else {
                     if sorted.len() != 23 {

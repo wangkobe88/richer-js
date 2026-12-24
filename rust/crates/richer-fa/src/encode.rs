@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 
 use crate::state::TokenState;
 use crate::types::{FlapFitTick, TradedBlockPrice, WashDir};
-use crate::util::{decode_map_entries, decode_string_set, value_is_nullish, value_truthy};
+use crate::util::{
+    decode_map_entries, decode_string_set, value_is_js_undefined, value_is_nullish, value_truthy,
+};
 
 pub const DEFAULT_STATE_FIELDS: &[&str] = &[
     "tokenAddress",
@@ -174,24 +176,7 @@ fn traded_block_json(arr: &[TradedBlockPrice]) -> Value {
 }
 
 fn fit_ticks_json(arr: &[FlapFitTick]) -> Value {
-    Value::Array(
-        arr.iter()
-            .map(|t| {
-                let mut m = Map::new();
-                m.insert(
-                    "trade_type".to_string(),
-                    match &t.trade_type {
-                        Some(s) => Value::String(s.clone()),
-                        None => js_undefined_json(),
-                    },
-                );
-                m.insert("bnb_amount".to_string(), encode_number(t.bnb_amount));
-                m.insert("token_amount".to_string(), encode_number(t.token_amount));
-                m.insert("price_bnb".to_string(), encode_number(t.price_bnb));
-                Value::Object(m)
-            })
-            .collect(),
-    )
+    Value::Array(arr.iter().map(|t| t.to_json_encoded()).collect())
 }
 
 /// Encode a whitelisted state field to fixture JSON form.
@@ -272,19 +257,22 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_firstBlockBuyBnbAmount" => encode_number(state._first_block_buy_bnb_amount),
         "_firstBlockLastRelPriceBnb" => encode_number(state._first_block_last_rel_price_bnb),
         "_recentCumBnb" => match state._recent_cum_bnb {
-            Some(x) => encode_number(x),
             None => js_undefined_json(),
+            Some(None) => Value::Null,
+            Some(Some(x)) => encode_number(x),
         },
         "_recentCumStartTs" => match state._recent_cum_start_ts {
-            Some(x) => Value::Number(x.into()),
             None => js_undefined_json(),
+            Some(None) => Value::Null,
+            Some(Some(x)) => Value::Number(x.into()),
         },
         "_rtArrivalSeq" => match state._rt_arrival_seq {
-            Some(x) => Value::Number(x.into()),
             None => js_undefined_json(),
+            Some(None) => Value::Null,
+            Some(Some(x)) => Value::Number(x.into()),
         },
         "_bcRing" => match &state._bc_ring {
-            Some(arr) => Value::Array(arr.clone()),
+            Some(v) => v.clone(),
             None => js_undefined_json(),
         },
         "_bcArm" => match &state._bc_arm {
@@ -337,6 +325,26 @@ fn decode_opt_i64(v: &Value) -> Option<i64> {
         Some(x as i64)
     } else {
         None
+    }
+}
+
+fn decode_lazy_f64(v: &Value) -> Option<Option<f64>> {
+    if value_is_js_undefined(v) {
+        None
+    } else if matches!(v, Value::Null) {
+        Some(None)
+    } else {
+        Some(Some(decode_f64(v)))
+    }
+}
+
+fn decode_lazy_i64(v: &Value) -> Option<Option<i64>> {
+    if value_is_js_undefined(v) {
+        None
+    } else if matches!(v, Value::Null) {
+        Some(None)
+    } else {
+        Some(Some(decode_i64(v)))
     }
 }
 
@@ -541,18 +549,18 @@ pub fn patch_state_field(
         "_firstBlockLastRelPriceBnb" => {
             state._first_block_last_rel_price_bnb = decode_f64(value)
         }
-        "_recentCumBnb" => state._recent_cum_bnb = decode_opt_f64(value),
-        "_recentCumStartTs" => state._recent_cum_start_ts = decode_opt_i64(value),
-        "_rtArrivalSeq" => state._rt_arrival_seq = decode_opt_i64(value),
+        "_recentCumBnb" => state._recent_cum_bnb = decode_lazy_f64(value),
+        "_recentCumStartTs" => state._recent_cum_start_ts = decode_lazy_i64(value),
+        "_rtArrivalSeq" => state._rt_arrival_seq = decode_lazy_i64(value),
         "_bcRing" => {
-            state._bc_ring = match value {
-                Value::Array(a) => Some(a.clone()),
-                _ => None,
+            state._bc_ring = if value_is_js_undefined(value) {
+                None
+            } else {
+                Some(value.clone())
             };
         }
         "_bcArm" => {
-            state._bc_arm = if matches!(value, Value::Object(m) if m.len() == 1 && m.get("$jsUndefined").and_then(|x| x.as_bool()) == Some(true))
-            {
+            state._bc_arm = if value_is_js_undefined(value) {
                 None
             } else {
                 Some(value.clone())

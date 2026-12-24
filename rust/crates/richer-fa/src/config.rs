@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::util::{js_truthy_f64, value_to_number};
+use crate::util::{js_truthy_f64, value_strict_number_opt, value_to_number};
 
 /// 56 factor parameters (snake_case field names correspond to the JS camelCase
 /// keys in `FACTOR_PARAM_DEFAULTS`; see [`FactorParams::set_by_js_key`]).
@@ -206,6 +206,15 @@ impl FactorParams {
             _ => return params,
         };
         for (k, v) in map {
+            if k == "substantialTickBnb" {
+                // JS constructor passes `_fp.substantialTickBnb` to
+                // `setSubstantialTickBnb`, which uses `Number.isFinite(v)` without
+                // ToNumber: strings/booleans/null/undefined become null. Encode
+                // any non-number override as NaN so the constructor yields null.
+                params.substantial_tick_bnb =
+                    value_strict_number_opt(Some(v)).unwrap_or(f64::NAN);
+                continue;
+            }
             let num = value_to_number(v);
             params.set_by_js_key(k, num);
         }

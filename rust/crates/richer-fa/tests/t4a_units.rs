@@ -10,12 +10,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use indexmap::IndexSet;
-use richer_core::jsnum::number_to_string;
+use richer_core::jsnum::{number_to_string, JsValue};
 use richer_core::launch_price::{FLAP_LAUNCH_PRICE_BNB, FOURMEME_LAUNCH_PRICE_BNB};
 use richer_fa::encode::patch_state_field;
 use richer_fa::flap_p0::{
-    fit_flap_p0_pure, fit_flap_p0_with_cache, flap_p0_fingerprint_hex, js_dirname,
-    load_flap_p0_cache, sha1_hex,
+    fit_flap_p0_pure, fit_flap_p0_with_cache, flap_p0_fingerprint_hex,
+    flap_p0_fingerprint_text_ticks, js_dirname, load_flap_p0_cache, sha1_hex,
 };
 use richer_fa::shared::SharedFaState;
 use richer_fa::state::TokenState;
@@ -26,7 +26,7 @@ use richer_fa::types::{
 use richer_fa::{
     FactorAggregator, FlapFitTick,
 };
-use serde_json::json;
+use serde_json::{json, Value};
 
 static TMP_SEQ: AtomicUsize = AtomicUsize::new(0);
 
@@ -90,7 +90,7 @@ fn num(map: &FactorMap, key: &str) -> f64 {
 fn tick(token: &str, trade: &str, ts: i64, price: f64) -> FaTick {
     FaTick {
         token_address: token.to_string(),
-        trade_type: Some(trade.to_string()),
+        trade_type: Some(JsValue::Str(trade.to_string())),
         trader_address: Some("0xtrader".to_string()),
         sender_address: Some("0xwallet".to_string()),
         price_bnb: price,
@@ -479,25 +479,36 @@ fn sha1_dirname_and_flap_p0_cache() {
         sha1_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
         "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
     );
-    assert_eq!(js_dirname("file.txt"), ".");
-    assert_eq!(js_dirname("/a/b/c"), "/a/b");
-    assert_eq!(js_dirname("/a"), "/");
-    assert_eq!(js_dirname("/a/b/"), "/a");
-    assert_eq!(js_dirname(""), ".");
+    let dirname_cases = [
+        ("//a", "//"),
+        ("///a", "//"),
+        ("////a", "///"),
+        ("/", "/"),
+        ("//", "/"),
+        ("///", "/"),
+        ("a", "."),
+        ("a/", "."),
+        ("./a", "."),
+        ("/a", "/"),
+        ("/a/", "/"),
+        ("/a//b", "/a/"),
+        ("/a/b/", "/a"),
+        (".", "."),
+        ("..", "."),
+        ("a//b", "a/"),
+        ("a///b/", "a//"),
+        ("__TMP__", "."),
+        ("file.txt", "."),
+        ("/a/b/c", "/a/b"),
+        ("", "."),
+    ];
+    for (input, expected) in dirname_cases {
+        assert_eq!(js_dirname(input), expected, "dirname({:?})", input);
+    }
 
     let ticks = vec![
-        FlapFitTick {
-            trade_type: Some("buy".to_string()),
-            bnb_amount: 0.1,
-            token_amount: 10_000_000.0,
-            price_bnb: 5e-9,
-        },
-        FlapFitTick {
-            trade_type: Some("buy".to_string()),
-            bnb_amount: 0.2,
-            token_amount: 20_000_000.0,
-            price_bnb: 5.2e-9,
-        },
+        FlapFitTick::new(Some("buy"), 0.1, 10_000_000.0, 5e-9),
+        FlapFitTick::new(Some("buy"), 0.2, 20_000_000.0, 5.2e-9),
     ];
     let pure = fit_flap_p0_pure(&ticks);
     assert!(pure.is_some());
@@ -1183,7 +1194,7 @@ fn event_shape_and_first_price_fallback() {
     assert_eq!(events.len(), 2);
     let ev: &EventTick = &events[0].tick;
     assert_eq!(ev.token_address, "0xev");
-    assert_eq!(ev.trade_type.as_deref(), Some("buy"));
+    assert_eq!(ev.trade_type, Some(JsValue::Str("buy".to_string())));
     assert_eq!(ev.price_bnb, 2e-5);
     assert_eq!(ev.price_usd, Some(0.012));
     assert_eq!(ev.block_number, Some(105));
@@ -1325,3 +1336,290 @@ fn encode_patch_roundtrip_helpers() {
     assert_eq!(lazy, json!({"$jsUndefined": true}));
 }
 
+
+
+#[test]
+fn js_math_max_semantics_no_expect() {
+    use richer_fa::util::{js_math_max_values, js_max2};
+    assert!(js_max2(f64::NAN, 1.0).is_nan());
+    assert!(js_max2(1.0, f64::NAN).is_nan());
+    assert_eq!(js_max_values_sign(js_max2(-0.0, 0.0)), 1);
+    assert_eq!(js_max_values_sign(js_max2(0.0, -0.0)), 1);
+    assert_eq!(js_max_values_sign(js_max2(-0.0, -0.0)), -1);
+    assert_eq!(js_max2(f64::NEG_INFINITY, 3.0), 3.0);
+    assert_eq!(js_max2(f64::INFINITY, 3.0), f64::INFINITY);
+    assert_eq!(js_math_max_values(&[]), f64::NEG_INFINITY);
+    assert!(js_math_max_values(&[1.0, f64::NAN, 5.0]).is_nan());
+    assert_eq!(js_max_values_sign(js_math_max_values(&[-0.0, 0.0])), 1);
+    assert_eq!(js_max_values_sign(js_math_max_values(&[-0.0, -0.0])), -1);
+    assert_eq!(js_math_max_values(&[-5.0, -1.0, -3.0]), -1.0);
+}
+
+fn js_max_values_sign(x: f64) -> i32 {
+    if x == 0.0 {
+        if x.is_sign_negative() { -1 } else { 1 }
+    } else {
+        0
+    }
+}
+
+#[test]
+fn factor_params_substantial_tick_bnb_requires_js_number() {
+    let cases: Vec<(Value, Value)> = vec![
+        (json!("0.5"), Value::Null),
+        (json!(true), Value::Null),
+        (json!(false), Value::Null),
+        (Value::Null, Value::Null),
+        (json!({"$jsUndefined": true}), Value::Null),
+        (json!(0), Value::Null),
+        (json!(-1), Value::Null),
+        (json!({"$jsNumber": "NaN"}), Value::Null),
+        (json!({"$jsNumber": "Infinity"}), Value::Null),
+        (json!(""), Value::Null),
+        (json!(0.5), json!(0.5)),
+        (json!(0.0001), json!(0.0001)),
+    ];
+    for (input, expected) in cases {
+        let cfg_json = json!({
+            "fourmemeWs": { "maxTrackedTokens": 300, "factorParams": { "substantialTickBnb": input } }
+        });
+        let fa = make_fa(richer_fa::FaConfig::from_json(&cfg_json));
+        let snap = fa.instance_snapshot_encoded();
+        assert_eq!(
+            snap.get("substantialTickBnb").cloned().unwrap_or(Value::Null),
+            expected,
+            "substantialTickBnb for input {:?}",
+            input
+        );
+    }
+    // absent key keeps default 0.01
+    let fa = make_fa(richer_fa::FaConfig::from_json(&json!({
+        "fourmemeWs": { "factorParams": {} }
+    })));
+    assert_eq!(
+        fa.instance_snapshot_encoded().get("substantialTickBnb").cloned(),
+        Some(json!(0.01))
+    );
+}
+
+#[test]
+fn flap_p0_fingerprint_missing_null_and_cache_hash() {
+    // Expected values computed by real Node 23.4 JS:
+    //   fp = 'flap-fit-v1|' + len + '|' + each trade_type+','+bnb+','+token+','+price+'|'
+    //   hash = sha1(fp); p0 = fitFlapP0Bnb(ticks)
+    let case_a: Vec<Value> = vec![
+        json!({"trade_type": "buy", "token_amount": 100, "price_bnb": 0.00001}),
+        json!({"trade_type": "buy", "bnb_amount": 0.1, "token_amount": 200, "price_bnb": 0.000011}),
+    ];
+    let case_b: Vec<Value> = vec![
+        json!({"trade_type": null, "bnb_amount": null, "token_amount": "300", "price_bnb": "0.00002"}),
+        json!({"trade_type": "sell", "bnb_amount": 0.2, "token_amount": 250, "price_bnb": 0.000013}),
+    ];
+    let case_c: Vec<Value> = vec![
+        json!({}),
+        json!({"trade_type": true, "bnb_amount": "0.3", "token_amount": null, "price_bnb": 0.00001}),
+    ];
+    let expected = [
+        (
+            "flap-fit-v1|2|buy,undefined,100,0.00001|buy,0.1,200,0.000011|",
+            "9e2d18a2b1d5d0258916d0431a399defd64002ae",
+            0x3e37_d243_5bac_bcee_u64,
+        ),
+        (
+            "flap-fit-v1|2|null,null,300,0.00002|sell,0.2,250,0.000013|",
+            "6d99328f050bf2d586b8e0777ed0bb3c849e4a33",
+            0x3e37_d243_5bac_bcee_u64,
+        ),
+        (
+            "flap-fit-v1|2|undefined,undefined,undefined,undefined|true,0.3,null,0.00001|",
+            "dbed04c47476e65503c7c8c3d1979b2f79bf7a64",
+            0x3e37_d243_5bac_bcee_u64,
+        ),
+    ];
+    let cases = [case_a, case_b, case_c];
+    for (ticks_json, (exp_fp, exp_hash, exp_p0_bits)) in cases.iter().zip(expected.iter()) {
+        let ticks: Vec<FlapFitTick> = ticks_json.iter().map(FlapFitTick::from_json).collect();
+        assert_eq!(flap_p0_fingerprint_text_ticks(&ticks), *exp_fp);
+        assert_eq!(flap_p0_fingerprint_hex(&ticks), *exp_hash);
+        let p0 = fit_flap_p0_pure(&ticks);
+        assert_eq!(p0.map(f64::to_bits), Some(*exp_p0_bits));
+        // Cache line uses the exact JS hash/fingerprint.
+        let tmp = TempDir::new();
+        let cache_path = tmp.join("fp.cache").to_string_lossy().to_string();
+        let mut cache = None;
+        let cached = fit_flap_p0_with_cache(&ticks, Some(&cache_path), &mut cache, None);
+        assert_eq!(cached.map(f64::to_bits), Some(*exp_p0_bits));
+        let text = fs::read_to_string(&cache_path).expect("cache file");
+        assert_eq!(
+            text,
+            format!("{} {}\n", exp_hash, number_to_string(f64::from_bits(*exp_p0_bits)))
+        );
+    }
+    // Missing vs null fingerprints must differ.
+    let missing: Vec<FlapFitTick> = vec![
+        FlapFitTick::from_json(&json!({"trade_type": "buy", "token_amount": 100, "price_bnb": 1e-5})),
+        FlapFitTick::from_json(&json!({"trade_type": "buy", "bnb_amount": 0.1, "token_amount": 200, "price_bnb": 1.1e-5})),
+    ];
+    let mut null_ticks = missing.clone();
+    null_ticks[0] = FlapFitTick::from_json(&json!({"trade_type": "buy", "bnb_amount": null, "token_amount": 100, "price_bnb": 1e-5}));
+    assert_ne!(
+        flap_p0_fingerprint_text_ticks(&missing),
+        flap_p0_fingerprint_text_ticks(&null_ticks)
+    );
+    assert!(flap_p0_fingerprint_text_ticks(&null_ticks).contains(",null,100,"));
+    // processTick-shaped raw null trade_type is preserved as "null".
+    let null_trade = vec![
+        FlapFitTick::from_js_values(JsValue::Null, 0.1, 100.0, 1e-5),
+        FlapFitTick::from_js_values(JsValue::Str("buy".into()), 0.2, 200.0, 1.1e-5),
+    ];
+    assert!(flap_p0_fingerprint_text_ticks(&null_trade).starts_with("flap-fit-v1|2|null,0.1,100,0.00001|"));
+}
+
+#[test]
+fn lazy_state_fields_preserve_null_vs_undefined() {
+    let lazy_fields = ["_recentCumBnb", "_recentCumStartTs", "_rtArrivalSeq", "_bcRing", "_bcArm"];
+    let mut st = TokenState::new("0xL".to_string(), 1_000);
+    for f in lazy_fields {
+        assert_eq!(
+            richer_fa::encode::encode_state_field(&st, f),
+            Some(json!({"$jsUndefined": true})),
+            "initial {}",
+            f
+        );
+        patch_state_field(&mut st, f, &Value::Null).expect("patch null");
+        assert_eq!(
+            richer_fa::encode::encode_state_field(&st, f),
+            Some(Value::Null),
+            "null {}",
+            f
+        );
+    }
+    patch_state_field(&mut st, "_recentCumBnb", &json!(1.5)).expect("patch num");
+    assert_eq!(
+        richer_fa::encode::encode_state_field(&st, "_recentCumBnb"),
+        Some(json!(1.5))
+    );
+    patch_state_field(&mut st, "_recentCumStartTs", &json!(1234)).expect("patch ts");
+    assert_eq!(
+        richer_fa::encode::encode_state_field(&st, "_recentCumStartTs"),
+        Some(json!(1234))
+    );
+    patch_state_field(&mut st, "_rtArrivalSeq", &json!(7)).expect("patch seq");
+    assert_eq!(
+        richer_fa::encode::encode_state_field(&st, "_rtArrivalSeq"),
+        Some(json!(7))
+    );
+    patch_state_field(&mut st, "_bcRing", &json!([{"ms": 1, "side": "buy"}])).expect("patch ring");
+    assert_eq!(
+        richer_fa::encode::encode_state_field(&st, "_bcRing"),
+        Some(json!([{"ms": 1, "side": "buy"}]))
+    );
+    // Explicit $jsUndefined patch returns to undefined encoding.
+    for f in lazy_fields {
+        patch_state_field(&mut st, f, &json!({"$jsUndefined": true})).expect("patch undef");
+        assert_eq!(
+            richer_fa::encode::encode_state_field(&st, f),
+            Some(json!({"$jsUndefined": true})),
+            "undefined {}",
+            f
+        );
+    }
+    // Through the aggregator patch path too.
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xl",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            ..Default::default()
+        },
+        1_000,
+    );
+    let entries = vec![
+        ("_recentCumBnb".to_string(), Value::Null),
+        ("_recentCumStartTs".to_string(), Value::Null),
+        ("_rtArrivalSeq".to_string(), Value::Null),
+        ("_bcRing".to_string(), Value::Null),
+    ];
+    assert!(fa.patch_state_encoded("0xl", &entries).expect("patch"));
+    let snap = fa
+        .snapshot_state_encoded("0xl", Some(&["_recentCumBnb".to_string()]))
+        .expect("snap");
+    assert_eq!(snap.get("_recentCumBnb"), Some(&Value::Null));
+}
+
+#[test]
+fn lifetime_volume_uses_state_token_address_after_patch() {
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xold",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            total_supply: Some(1_000_000_000.0),
+            ..Default::default()
+        },
+        1_000,
+    );
+    assert!(fa
+        .patch_state_encoded(
+            "0xold",
+            &[("tokenAddress".to_string(), json!("0xnew"))]
+        )
+        .expect("patch"));
+    let t = tick("0xold", "buy", 2_000, 1e-5);
+    let res = fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let f = res.factors.expect("factors");
+    assert_eq!(num(&f, "lifetimeBuyVolumeBnb"), 0.01);
+    assert_eq!(num(&f, "lifetimeTradeVolumeBnb"), 0.01);
+    let built = fa.build_factor_map("0xold", 3_000).expect("build");
+    assert_eq!(num(&built, "lifetimeBuyVolumeBnb"), 0.01);
+    let inst = fa.instance_snapshot_encoded();
+    let lv = inst
+        .get("lifetimeVolumes")
+        .and_then(|v| v.get("$jsMap"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(lv.len(), 1);
+    assert_eq!(lv[0][0], json!("0xnew"));
+    assert_eq!(lv[0][1].get("buy").and_then(|v| v.as_f64()), Some(0.01));
+    assert_eq!(lv[0][1].get("sell").and_then(|v| v.as_f64()), Some(0.0));
+    // tradedBlockCountsByToken still keyed by the processTick argument (JS L2879).
+    let counts = inst
+        .get("tradedBlockCountsByToken")
+        .and_then(|v| v.get("$jsMap"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(counts, vec![json!(["0xold", 1])]);
+}
+
+#[test]
+fn event_tick_trade_type_null_vs_missing() {
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xnt",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            total_supply: Some(1_000_000_000.0),
+            ..Default::default()
+        },
+        1_000,
+    );
+    let mut t_null = tick("0xnt", "buy", 2_000, 1e-5);
+    t_null.trade_type = Some(JsValue::Null);
+    let r = fa.process_tick(&t_null, ProcessOptions::js_default()).expect("tick");
+    assert!(r.price_accepted);
+    let mut t_missing = tick("0xnt", "sell", 3_000, 1e-5);
+    t_missing.trade_type = None;
+    fa.process_tick(&t_missing, ProcessOptions::js_default());
+    let evs = fa.drain_events();
+    assert_eq!(evs.len(), 2);
+    let j0 = evs[0].tick.to_json();
+    assert_eq!(j0.get("trade_type"), Some(&Value::Null));
+    let j1 = evs[1].tick.to_json();
+    assert_eq!(j1.get("trade_type"), Some(&json!({"$jsUndefined": true})));
+    let st = fa.get_token_state("0xnt").expect("state");
+    // null and missing trade_type are both non-'buy' -> counted as sell.
+    assert_eq!(st.buy_count, 0);
+    assert_eq!(st.sell_count, 2);
+}
