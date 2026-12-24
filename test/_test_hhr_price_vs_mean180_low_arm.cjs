@@ -33,7 +33,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 1.56；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, 1.56);

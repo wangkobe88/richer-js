@@ -57,7 +57,7 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 150；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_FIRST_BLOCK_PUMP_MIN_PCT, 150);
@@ -236,7 +236,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes("epr_first_block_pump: ['epr_first_block_pump'],"));
   assert.ok(fp.includes("epr_first_block_pump: 'entry'"));
   assert.ok(fp.includes('EPR_FIRST_BLOCK_PUMP_MIN_PCT, armEprFirstBlockPump,'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT326';"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));

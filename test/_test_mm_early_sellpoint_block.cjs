@@ -66,7 +66,7 @@ check('A1 类型存在 / active:false / label 逐字 / 版本 PT322·FP178·SPT8
     assert.strictEqual(TYPE.active, false);
     assert.strictEqual(TYPE.label, '做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
 check('A2 condition 逐字 = 17 子句纯 AND（0 OR）= mm_early_confirm 类型判据 12 子句 + 5 卖点子句（Round0c 加 <= 99）', () => {

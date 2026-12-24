@@ -83,8 +83,10 @@ check('ab-cycle CLI --dry-run：零 DB 输出完整 6 窗计划', () => {
   assert.strictEqual(msg.plan.cloneSteps.length, 6);
   assert.strictEqual(msg.plan.cloneSteps[0].srcId, 'base-w0');
   assert.ok(msg.plan.runnerCommand.includes('scripts/run-backtests-parallel.cjs'));
-  assert.ok(msg.plan.runnerCommand.includes('PT326'));
-  assert.deepStrictEqual(msg.plan.runnerEnv, { EXPECT_FP: 'FP178', MAX_CONCURRENT: '2', FROZEN_MODE: 'auto' });
+  const RT_FP = require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION;
+  const RT_PT = require(path.join(ROOT, 'src/market-analysis/point-type-router.js')).POINT_TYPE_VERSION;
+  assert.ok(msg.plan.runnerCommand.includes(RT_PT));
+  assert.deepStrictEqual(msg.plan.runnerEnv, { EXPECT_FP: RT_FP, MAX_CONCURRENT: '2', FROZEN_MODE: 'auto' });
   assert.strictEqual(msg.plan.runnerCommand[msg.plan.runnerCommand.length - 6], '<new-w0>');
   // finalize-only dry-run 用既有映射
   const ef = path.join(dir, 'exp.json');

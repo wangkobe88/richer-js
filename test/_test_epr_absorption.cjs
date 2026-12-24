@@ -74,7 +74,7 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -320,7 +320,7 @@ check('C6 信号页类别镜像与后端逐键一致（含三臂）', () => {
 });
 check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits push / buildFactorGates 门行 / 导出 / router policy 追加', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
     assert.ok(fp.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;'));
     assert.ok(fp.includes('function armEprAbsMaxBlockBuyWalletsLow(tf)'));
     assert.ok(fp.includes('const EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT = 40;'));

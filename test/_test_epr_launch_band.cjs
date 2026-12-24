@@ -4,8 +4,8 @@
  * P-20261222-0230-early-pullback-ub240 early_pullback_hold_refined 上界 450→240 单测（零 DB 零网络）：
  *   两条显式激活臂（ACTIVATION_ONLY，仅 target policy 激活；与 C1 epr_gmgn_crowd_high、epr_lifetime_volume_high 共四臂）：
  *     epr_launch_below_140 = currentVsLaunchPct < 140（拒）
- *     epr_launch_above_240 = currentVsLaunchPct > 240（拒；450 现在命中）
- *   保留区间 [140,240] 含边界；null/非有限/字符串 fail-open。
+ *     epr_launch_above_240 = currentVsLaunchPct > 300（FP179 放宽 240→300；450 命中）
+ *   保留区间 [140,300] 含边界；null/非有限/字符串 fail-open。
  *   A. 常量/版本/注册末位/类别
  *   B. 真值表与 fail-open
  *   C. 激活范围：仅 early_pullback_hold_refined（四臂）；其它 18 类型 policy 零变化
@@ -59,12 +59,12 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 140/240；两臂函数导出；旧 above_450 常量/函数/export 已删', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 140/300；两臂函数导出；旧 above_450 常量/函数/export 已删', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LAUNCH_BELOW_140_THRESHOLD, 140);
-  assert.strictEqual(FP.EPR_LAUNCH_ABOVE_240_THRESHOLD, 240);
+  assert.strictEqual(FP.EPR_LAUNCH_ABOVE_240_THRESHOLD, 300);
   assert.strictEqual(typeof FP.armEprLaunchBelow140, 'function');
   assert.strictEqual(typeof FP.armEprLaunchAbove240, 'function');
   assert.ok(!('EPR_LAUNCH_ABOVE_450_THRESHOLD' in FP));
@@ -106,23 +106,25 @@ check('A3 门行末位与形状：id/label/value/line/hit/category（低侧在�
   assert.strictEqual(low.category, 'entry');
   assert.deepStrictEqual([low.hit, low.activated, low.blocked], [true, true, true]);
   const high = row(r, ARM_HIGH);
-  assert.strictEqual(high.label, '价格位置·较发行价涨幅过高（>240%）');
+  assert.strictEqual(high.label, '价格位置·较发行价涨幅过高（>300%）');
   assert.strictEqual(high.value, 139.99);
-  assert.ok(high.line.includes(`${KEY} > 240`), high.line);
-  assert.ok(high.line.includes('[140,240]'), high.line);
-  assert.ok(low.line.includes('[140,240]'), low.line);
+  assert.ok(high.line.includes(`${KEY} > 300`), high.line);
+  assert.ok(high.line.includes('[140,300]'), high.line);
+  assert.ok(low.line.includes('[140,300]'), low.line);
   assert.strictEqual(high.category, 'entry');
   assert.deepStrictEqual([high.hit, high.activated, high.blocked], [false, true, false]);
 });
 
 console.log('B. 真值表与 fail-open');
-check('B1 真值表：139.99 hit；140 pass；240 pass；240.01 hit；450 现在 hit；0/负值 hit(<140)', () => {
+check('B1 真值表：139.99 hit；140 pass；240 pass；300 pass；300.01 hit；450 hit；0/负值 hit(<140)', () => {
   const cases = [
     [139.99, true, false, false],
     [140, false, false, true],
     [200, false, false, true],
     [240, false, false, true],
-    [240.01, false, true, false],
+    [240.01, false, false, true],
+    [300, false, false, true],
+    [300.01, false, true, false],
     [450, false, true, false],
     [500, false, true, false],
     [0, true, false, false],
@@ -224,7 +226,7 @@ check('C2 非目标类型命中场景不拦：high_hold_retail / market_maker_re
 });
 
 console.log('D. armed / pruneInactive allow 模式');
-check('D1 armed allow + pruneInactiveArms：139.99/240.01 拒 reason=对应臂；仅本类型四门行在场；区间内/缺键 pass', () => {
+check('D1 armed allow + pruneInactiveArms：139.99/300.01 拒 reason=对应臂；仅本类型四门行在场；区间内/缺键 pass', () => {
   const opts = { ...engineOpts(TYPE.policy), pruneInactiveArms: true };
   const lowHit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 139.99 } });
   assert.deepStrictEqual([lowHit.pass, lowHit.reason, lowHit.arms], [false, ARM_LOW, [ARM_LOW]]);
@@ -232,12 +234,12 @@ check('D1 armed allow + pruneInactiveArms：139.99/240.01 拒 reason=对应臂�
   assert.deepStrictEqual(lowHit.gates.map((g) => g.id), ARMS5);
   assert.deepStrictEqual(lowHit.gates.map((g) => g.blocked), [false, true, false, false, false]);
   assert.deepStrictEqual(lowHit.rawHits, [ARM_LOW]);
-  const highHit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 240.01 } });
+  const highHit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 300.01 } });
   assert.deepStrictEqual([highHit.pass, highHit.reason, highHit.arms], [false, ARM_HIGH, [ARM_HIGH]]);
   assert.strictEqual(highHit.gates.length, 5);
   assert.deepStrictEqual(highHit.gates.map((g) => g.blocked), [false, false, true, false, false]);
   assert.deepStrictEqual(highHit.rawHits, [ARM_HIGH]);
-  const inBand = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 240 } });
+  const inBand = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 300 } });
   assert.deepStrictEqual([inBand.pass, inBand.reason], [true, null]);
   assert.strictEqual(inBand.gates.length, 5);
   assert.deepStrictEqual(inBand.gates.map((g) => g.blocked), [false, false, false, false, false]);
@@ -278,7 +280,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy 追加', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes('const EPR_LAUNCH_BELOW_140_THRESHOLD = 140;'));
-  assert.ok(fp.includes('const EPR_LAUNCH_ABOVE_240_THRESHOLD = 240;'));
+  assert.ok(fp.includes('const EPR_LAUNCH_ABOVE_240_THRESHOLD = 300;'));
   assert.ok(!fp.includes('above_450'));
   assert.ok(!fp.includes('ABOVE_450'));
   assert.ok(!fp.includes('Above450'));
@@ -289,8 +291,8 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));
   assert.ok(fp.includes('mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'epr_launch_below_140', label: '价格位置·较发行价涨幅过低（<140%）',"));
-  assert.ok(fp.includes("id: 'epr_launch_above_240', label: '价格位置·较发行价涨幅过高（>240%）',"));
-  assert.ok(fp.includes("currentVsLaunchPct > ${EPR_LAUNCH_ABOVE_240_THRESHOLD}（较发行价涨幅 >240%——首波已过度透支、追高回撤风险大；区间 [140,240] 含边界保持 pass"));
+  assert.ok(fp.includes("id: 'epr_launch_above_240', label: '价格位置·较发行价涨幅过高（>300%）',"));
+  assert.ok(fp.includes("currentVsLaunchPct > ${EPR_LAUNCH_ABOVE_240_THRESHOLD}（较发行价涨幅 >300%——首波已过度透支、追高回撤风险大；区间 [140,300] 含边界保持 pass；FP179 上界由 240 放宽至 300"));
   assert.ok(fp.includes("epr_launch_below_140: ['epr_launch_below_140'],"));
   assert.ok(fp.includes("epr_launch_above_240: ['epr_launch_above_240'],"));
   assert.ok(fp.includes("epr_launch_below_140: 'entry'"));
@@ -298,7 +300,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('EPR_LAUNCH_BELOW_140_THRESHOLD, EPR_LAUNCH_ABOVE_240_THRESHOLD, armEprLaunchBelow140, armEprLaunchAbove240,'));
   assert.ok(!fp.includes('EPR_LAUNCH_ABOVE_450_THRESHOLD'));
   assert.ok(!fp.includes('armEprLaunchAbove450'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT326';"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
@@ -383,8 +385,8 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS5);
     assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, false]);
   });
-  await checkAsync('F2 triggerOnly fireFactors 含 currentVsLaunchPct=139.99 / 240.01 / 450：分别被 below_140 / above_240 所拒', async () => {
-    for (const [v, arm] of [[139.99, ARM_LOW], [240.01, ARM_HIGH], [450, ARM_HIGH]]) {
+  await checkAsync('F2 triggerOnly fireFactors 含 currentVsLaunchPct=139.99 / 300.01 / 450：分别被 below_140 / above_240 所拒', async () => {
+    for (const [v, arm] of [[139.99, ARM_LOW], [300.01, ARM_HIGH], [450, ARM_HIGH]]) {
       const calls = { full: 0, evalTrigger: null, fireFactors: null, fpResult: null };
       const triggerFactors = { currentPrice: 1, currentPriceBnb: 1e-8, earlyReturn: 0, age: 1, tradeCount: 5, tokenAgeSec: 100 };
       const fullFactors = { ...triggerFactors, [KEY]: v, gmgnUserPct: 10 };

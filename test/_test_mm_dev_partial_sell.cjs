@@ -49,7 +49,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
@@ -184,7 +184,7 @@ check('C2 信号页类别镜像对锁 + 模板版本 ≥484 + 触发层条件不
 });
 check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；注册表激活四类型', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';") && fp.includes('function armMmDevPartialSell(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';") && fp.includes('function armMmDevPartialSell(tf)'));
   assert.ok(fp.includes('const MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT = 7.5;') && fp.includes('const MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT = 6;'));
   assert.ok(fp.includes("id: 'mm_dev_partial_sell', label: '参与结构·dev 自买仓已部分减持（留存 50%~75%）',"));
   assert.ok(fp.includes("mm_dev_partial_sell: 'participation'") && fp.includes("mm_dev_partial_sell: ['mm_dev_partial_sell']"));

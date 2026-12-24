@@ -54,7 +54,7 @@ check('A1 类型存在 / active:true / label 逐字 / PT322; FP178; SPT8 不变'
   assert.strictEqual(TYPE.active, true);
   assert.strictEqual(TYPE.label, '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
 check('A2 condition 逐字 = 12 子句纯 AND（含 anchorTickIsBuy == 1）且无 OR', () => {
