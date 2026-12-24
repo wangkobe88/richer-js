@@ -74,7 +74,7 @@ check('门层行/激活顺序确定性', () => {
 
 check('版本/门数/注册顺序/仅目标类型激活', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
   const gk = Object.keys(FP.GATE_ARM_CODES);

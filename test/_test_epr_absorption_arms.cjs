@@ -69,19 +69,20 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(ids.indexOf(ID), 24);
-    assert.strictEqual(ids[23], 'high_hold_retail');
-    assert.strictEqual(ids[25], 'early_pullback_hold_refined');
-    assert.strictEqual(ids[26], 'early_sell_absorption_rebound');
-    assert.strictEqual(ids[27], 'normal');
+    assert.strictEqual(ids.indexOf(ID), 25);
+    assert.strictEqual(ids[23], 'quiet_hold_low_turnover');
+    assert.strictEqual(ids[24], 'high_hold_retail');
+    assert.strictEqual(ids[26], 'early_pullback_hold_refined');
+    assert.strictEqual(ids[27], 'early_sell_absorption_rebound');
+    assert.strictEqual(ids[28], 'normal');
     assert.strictEqual(ids[ids.indexOf('high_hold_retail') + 1], ID);
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
-    assert.strictEqual(new Set(ids).size, 28);
+    assert.strictEqual(new Set(ids).size, 29);
 });
 check('A2 active:true（落定上线）/ label 不变 / policy armed 三臂（fall_stale → max_block → mcap_from_peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺 epr_absorption');
@@ -444,7 +445,7 @@ check('F1 experiment_token_returns.js 短名：回踩承接；27 键一一对应
     assert.ok(/epr_absorption:\s*'回踩承接'/.test(js));
     const block = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...block.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 28, `短名表 27 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 29, `短名表 29 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
 });
 check('F2 模板版本（experiment_signals.html ?v=524 / experiment_token_returns.html ?v=6.25）', () => {

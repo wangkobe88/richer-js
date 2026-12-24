@@ -29,7 +29,7 @@ const eff = PTR.effectivePointTypeActive({ [ID]: true });
 
 console.log('A. 判据 / 版本 / 两层同文');
 check('A1 版本 PT280 / FP140；HHR 判据末尾恰为 AND riseLegAmplPct >= 7；无 IS NULL 豁免', () => {
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT330');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
   assert.ok(ENTRY.condition.endsWith(' AND riseLegAmplPct >= 7'), ENTRY.condition);
   assert.ok(!ENTRY.condition.includes('riseLegAmplPct IS NULL'));

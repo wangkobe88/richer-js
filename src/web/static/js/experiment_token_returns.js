@@ -75,6 +75,8 @@ const POINT_TYPE_SHORT = {
   //   （旧 id 的历史信号行不在本表，按既有规则直接显示信号自带 label）
   // T272 低活跃度类型（2026-12-01；原 normal 兜底里的低活跃面立成明确类型）
   unfired_low_activity:     '未火低活',
+  // Golden G1（2026-12-24；active:true 缺省激活；短名 ≤4 全角宽）
+  quiet_hold_low_turnover:  '安静站住',
   // T317 高点站住的散户票（2026-12-14；active:false 试验期）
   high_hold_retail:         '高点站住',
   // P-20261223-0157-epr-absorption-v2（2026-12-23；active:false 试验期；短名 ≤4 全角宽）

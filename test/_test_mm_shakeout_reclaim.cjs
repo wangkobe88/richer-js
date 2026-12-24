@@ -113,8 +113,8 @@ console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结�
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
 check('B1 PT322 / 23 类型（T429 新两类型 + T447 + 卖点早买/famous/peakcap + 承接反弹）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT329');
-  assert.strictEqual(POINT_TYPES.length, 28);
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT330');
+  assert.strictEqual(POINT_TYPES.length, 29);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);

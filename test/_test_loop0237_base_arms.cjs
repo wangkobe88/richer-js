@@ -67,7 +67,7 @@ const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k
 
 check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT330');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -279,7 +279,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));
   assert.ok(fp.includes('HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, armHighHoldBlockLiquidityHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT329';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT330';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_base_arms: ${pass} passed, ${fail} failed`);

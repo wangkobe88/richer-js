@@ -65,7 +65,7 @@ check('A1 类型存在 / active:false / label 逐字 / 版本 PT322·FP178·SPT8
     assert.ok(TYPE, '注册表缺 mm_early_sellpoint_block');
     assert.strictEqual(TYPE.active, false);
     assert.strictEqual(TYPE.label, '做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
@@ -107,7 +107,7 @@ check('A3 policy = Round0b 空 FP 臂诊断臂（factorCheckArmActivate=[] ∧ s
 });
 check('A4 排位：mm_early_confirm 紧前（index 12）；Round0d 卖点派发插在 12 后（index 13）；Round0e 卖点峰限 index 14；mm_early_confirm index 15；总数 23；normal 仍末位；id 唯一', () => {
     const ids = R.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     assert.strictEqual(ids.indexOf(ID), 13);
     assert.strictEqual(ids[ids.indexOf(ID) - 1], 'market_maker_regular_pit');
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'mm_early_sellpoint_famous');
@@ -335,7 +335,7 @@ const ACTIVE_REPLACE = { ...ACTIVE_CONTROL, mm_early_confirm: false, [ID]: true 
 const ACTIVE_INCREMENTAL = { ...ACTIVE_CONTROL, [ID]: true };
 check('G1 三张激活表写全 23 键（high_hold_retail=true / normal=true / 新类型显式）；替换差 2 键、增量差 1 键', () => {
     for (const [name, tbl] of [['control', ACTIVE_CONTROL], ['replace', ACTIVE_REPLACE], ['incremental', ACTIVE_INCREMENTAL]]) {
-        assert.strictEqual(Object.keys(tbl).length, 28, `${name} 须写全 27 键`);
+        assert.strictEqual(Object.keys(tbl).length, 29, `${name} 须写全 29 键`);
         assert.deepStrictEqual(Object.keys(tbl).sort(), R.POINT_TYPES.map((t) => t.id).sort());
         assert.strictEqual(tbl.normal, true);
         assert.strictEqual(tbl.high_hold_retail, true, 'A/B 基线 9 类含 high_hold_retail（注册表 false 但显式 true）');
@@ -358,7 +358,7 @@ check('G2 分类阶梯：卖点帧 control→mm_early_confirm；incremental/repl
     assert.strictEqual(rCtl.type, 'mm_early_confirm');
     assert.strictEqual(rInc.type, ID);
     assert.strictEqual(rRep.type, ID);
-    assert.strictEqual(rInc.version, 'PT329');
+    assert.strictEqual(rInc.version, 'PT330');
     assert.strictEqual(rInc.policy, TYPE.policy);
     for (const k of NEW_KEYS) assert.strictEqual(rInc.snapshot[k], GOOD[k]);
     const noSellpoint = { ...GOOD, curBlockChgPct: -1 };

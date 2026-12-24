@@ -35,7 +35,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 21；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_HOLDERS_EX_DUST_LOW_MAX, 21);
   assert.strictEqual(typeof FP.armHmctHoldersExDustLow, 'function');
@@ -155,7 +155,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hmct_holders_ex_dust_low: 'participation'"));
   assert.ok(fp.includes('HMCT_HOLDERS_EX_DUST_LOW_MAX, armHmctHoldersExDustLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT329';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT330';"));
   assert.ok(rs.includes("'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_holders_ex_dust_low'/g) || []).length, 1, '注册表代码仅 HMCT policy 1 处');

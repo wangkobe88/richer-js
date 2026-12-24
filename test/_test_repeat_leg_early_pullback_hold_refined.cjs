@@ -52,10 +52,10 @@ const canonical = (v) => JSON.stringify(sortKeys(v));
 console.log('A. 注册表 active:true / target policy / 版本锁');
 check('A1 early_pullback_hold_refined active:true；PT322/FP178/SPT8；23 类型（Round0e +2）', () => {
   assert.strictEqual(TYPE.active, true);
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-  assert.strictEqual(R.POINT_TYPES.length, 28);
+  assert.strictEqual(R.POINT_TYPES.length, 29);
   assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal');
 });
 check('A2 target policy 仍精确四臂；其它 18 类型 policy 零变化（无 target 四臂）', () => {
