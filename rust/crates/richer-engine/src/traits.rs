@@ -328,6 +328,15 @@ pub trait Collector {
     fn pull_token_ticks(&self, token_address: &str) -> Option<PulledTicks>;
     fn get_bnb_usd(&self) -> f64;
     fn get_last_message_at(&self) -> Option<f64>;
+    /// `collector.stats.startTime` (set on `start()`); used by the WSS down
+    /// guard as the anchor when no message has been received yet (`last || startTime`).
+    fn get_start_time(&self) -> Option<f64> {
+        None
+    }
+    /// `collector.getStats()` monitoring payload (optional).
+    fn get_stats(&self) -> Option<Value> {
+        None
+    }
     fn force_reconnect(&mut self) -> Result<(), String>;
     fn platform_label(&self) -> &str;
 }
@@ -335,11 +344,19 @@ pub trait Collector {
 pub trait SenderResolverHandle {
     fn wait_token_idle(&self, token_address: &str, deadline_ms: f64) -> bool;
     fn stop(&mut self) -> Result<(), String>;
+    /// `senderResolver.getStats()` monitoring payload (optional).
+    fn stats(&self) -> Option<Value> {
+        None
+    }
 }
 
 pub trait EventWriterHandle {
     fn enqueue(&self, kind: &str, platform: &str, payload: &Value);
     fn stop(&mut self) -> Result<(), String>;
+    /// `eventWriter.getStats()` monitoring payload (optional).
+    fn stats(&self) -> Option<Value> {
+        None
+    }
 }
 
 // ───────────────────────────── live execution boundary (traders-live owns impl) ─────────────────────────────
@@ -446,6 +463,29 @@ pub struct ExternalPriceEvent {
     pub log_index: Option<i64>,
 }
 
+/// External watcher arm error carrying the optional JS `err.code`
+/// (B4: alert dedupe key is `token -> err.code || 'WATCH_FAILED'`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WatchError {
+    pub code: Option<String>,
+    pub message: String,
+}
+
+impl WatchError {
+    pub fn message(message: impl Into<String>) -> Self {
+        Self {
+            code: None,
+            message: message.into(),
+        }
+    }
+    pub fn with_code(message: impl Into<String>, code: impl Into<String>) -> Self {
+        Self {
+            code: Some(code.into()),
+            message: message.into(),
+        }
+    }
+}
+
 pub trait ExternalMarketWatcher {
     fn start(&mut self) -> Result<(), String>;
     fn stop(&mut self) -> Result<(), String>;
@@ -457,7 +497,29 @@ pub trait ExternalMarketWatcher {
         dex_pool: Option<&str>,
         platform: Option<&str>,
     ) -> Result<WatchInfo, String>;
+    /// Error-code-carrying variant of `watch` (M4 adapters return their
+    /// `WatchError` code; default wraps `watch`).
+    fn watch_with_error(
+        &mut self,
+        token: &str,
+        quote_token: Option<&str>,
+        dex_pool: Option<&str>,
+        platform: Option<&str>,
+    ) -> Result<WatchInfo, WatchError> {
+        self.watch(token, quote_token, dex_pool, platform)
+            .map_err(WatchError::message)
+    }
     fn unwatch(&mut self, token_address: &str);
+}
+
+/// DIV-M4-001: constructs a fresh watcher when the initial construction failed
+/// or no watcher was injected. The retry loop calls this before `start()`.
+pub trait ExternalMarketFactory {
+    fn create(
+        &mut self,
+        experiment_id: &str,
+        external_market_cfg: &Value,
+    ) -> Result<Box<dyn ExternalMarketWatcher>, String>;
 }
 
 #[derive(Debug, Clone, PartialEq)]

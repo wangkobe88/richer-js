@@ -65,6 +65,18 @@ pub trait GateServices {
     fn has_tpa_service(&self) -> bool {
         true
     }
+    /// Engine-side memory ring pull wiring: BP gate (`_gateLayerPullTicks`).
+    fn set_pull_ticks(
+        &mut self,
+        _pull: Option<Box<dyn richer_analysis::buy_point::service::PullTicks>>,
+    ) {
+    }
+    /// Engine-side memory ring pull wiring: cheat gate (`_cheatRingPull`).
+    fn set_cheat_pull_ticks(
+        &mut self,
+        _pull: Option<Box<dyn richer_analysis::cheat_service::types::PullTicksSource>>,
+    ) {
+    }
 }
 
 /// Side-effect sink for the gate layer's coupled writes/projections (§5.3 step 13).
@@ -806,5 +818,19 @@ impl GateServices for AnalysisGateServices {
 
     fn has_tpa_service(&self) -> bool {
         self.tpa.is_some()
+    }
+
+    fn set_pull_ticks(
+        &mut self,
+        pull: Option<Box<dyn richer_analysis::buy_point::service::PullTicks>>,
+    ) {
+        self.buy_point.set_pull_ticks(pull);
+    }
+
+    fn set_cheat_pull_ticks(
+        &mut self,
+        pull: Option<Box<dyn richer_analysis::cheat_service::types::PullTicksSource>>,
+    ) {
+        self.cheat.deps.pull_ticks = pull;
     }
 }

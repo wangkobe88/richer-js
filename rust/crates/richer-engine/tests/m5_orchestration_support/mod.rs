@@ -473,6 +473,9 @@ impl EngineFa for FakeFa {
     fn prune_stale_tokens(&mut self, _max_age_ms: f64, _held: &IndexSet<String>, _now_ms: f64) -> i64 {
         0
     }
+    fn stats(&self) -> Option<Value> {
+        Some(json!({"tokens": self.0 .0.borrow().registered.len()}))
+    }
     fn set_burst_crew_ring_enabled(&mut self, _on: bool) {}
     fn compute_market_snapshot(&self, _now_ms: f64) -> Option<MarketSnapshot> {
         self.0 .0.borrow().market_snapshot.clone()
@@ -822,6 +825,8 @@ pub struct FakeCollector {
     pub stops: StopLog,
     pub bnb_usd: f64,
     pub last_msg: Rc<Cell<Option<f64>>>,
+    pub start_time: Rc<Cell<Option<f64>>>,
+    pub pulled: Rc<RefCell<HashMap<String, PulledTicks>>>,
     pub reconnect_calls: Rc<Cell<u32>>,
     pub fail_stop: bool,
     pub start_calls: Rc<Cell<u32>>,
@@ -847,14 +852,23 @@ impl Collector for FakeCollector {
             Ok(())
         }
     }
-    fn pull_token_ticks(&self, _token_address: &str) -> Option<PulledTicks> {
-        None
+    fn pull_token_ticks(&self, token_address: &str) -> Option<PulledTicks> {
+        self.pulled.borrow().get(token_address).cloned()
     }
     fn get_bnb_usd(&self) -> f64 {
         self.bnb_usd
     }
     fn get_last_message_at(&self) -> Option<f64> {
         self.last_msg.get()
+    }
+    fn get_start_time(&self) -> Option<f64> {
+        self.start_time.get()
+    }
+    fn get_stats(&self) -> Option<Value> {
+        Some(json!({
+            "startTime": self.start_time.get(),
+            "lastMessageAt": self.last_msg.get()
+        }))
     }
     fn force_reconnect(&mut self) -> Result<(), String> {
         self.reconnect_calls.set(self.reconnect_calls.get() + 1);
@@ -870,6 +884,9 @@ pub struct FakeEventWriter {
     pub events: Rc<RefCell<Vec<(String, String, Value)>>>,
 }
 impl EventWriterHandle for FakeEventWriter {
+    fn stats(&self) -> Option<Value> {
+        Some(json!({"enqueued": self.events.borrow().len()}))
+    }
     fn enqueue(&self, kind: &str, platform: &str, payload: &Value) {
         self.events
             .borrow_mut()
@@ -885,6 +902,9 @@ pub struct FakeSenderResolver {
     pub log: StopLog,
 }
 impl SenderResolverHandle for FakeSenderResolver {
+    fn stats(&self) -> Option<Value> {
+        Some(json!({"pending": 0}))
+    }
     fn wait_token_idle(&self, _token_address: &str, _deadline_ms: f64) -> bool {
         true
     }
@@ -906,6 +926,7 @@ pub struct ExternalWatcherState {
     pub watch_calls: Vec<(String, Option<String>, Option<String>, Option<String>)>,
     pub unwatch_calls: Vec<String>,
     pub fail_watch: bool,
+    pub watch_error_code: Option<String>,
     pub watch_info: Option<WatchInfo>,
 }
 
@@ -915,6 +936,19 @@ pub struct FakeExternalWatcher(pub Rc<RefCell<ExternalWatcherState>>);
 impl FakeExternalWatcher {
     pub fn new() -> Self {
         Self(Rc::new(RefCell::new(ExternalWatcherState::default())))
+    }
+}
+
+/// Default fresh-wallet loader for tests (empty snapshot).
+pub struct FakeFreshWalletLoader {
+    pub result: Result<std::collections::BTreeMap<String, f64>, String>,
+}
+
+impl FreshWalletProfilesLoader for FakeFreshWalletLoader {
+    fn load_fresh_wallet_winrates(
+        &self,
+    ) -> Result<std::collections::BTreeMap<String, f64>, String> {
+        self.result.clone()
     }
 }
 
@@ -958,6 +992,31 @@ impl ExternalMarketWatcher for FakeExternalWatcher {
             quote: quote_token.map(|s| s.to_string()),
             platform: platform.map(|s| s.to_string()),
         }))
+    }
+    fn watch_with_error(
+        &mut self,
+        token: &str,
+        quote_token: Option<&str>,
+        dex_pool: Option<&str>,
+        platform: Option<&str>,
+    ) -> Result<WatchInfo, richer_engine::traits::WatchError> {
+        let fail = self.0.borrow().fail_watch;
+        if fail {
+            let mut st = self.0.borrow_mut();
+            st.watch_calls.push((
+                token.to_string(),
+                quote_token.map(|s| s.to_string()),
+                dex_pool.map(|s| s.to_string()),
+                platform.map(|s| s.to_string()),
+            ));
+            let code = st.watch_error_code.clone();
+            return Err(richer_engine::traits::WatchError {
+                code,
+                message: "watch boom".to_string(),
+            });
+        }
+        self.watch(token, quote_token, dex_pool, platform)
+            .map_err(richer_engine::traits::WatchError::message)
     }
     fn unwatch(&mut self, token_address: &str) {
         let mut st = self.0.borrow_mut();
@@ -1181,6 +1240,8 @@ pub struct World {
     pub stats: FakeStatsProvider,
     pub collector_bnb: Rc<Cell<f64>>,
     pub collector_last_msg: Rc<Cell<Option<f64>>>,
+    pub collector_start_time: Rc<Cell<Option<f64>>>,
+    pub collector_pulled: Rc<RefCell<HashMap<String, PulledTicks>>>,
     pub collector_reconnect: Rc<Cell<u32>>,
     pub collector_starts: Rc<Cell<u32>>,
     pub external: FakeExternalWatcher,
@@ -1234,6 +1295,8 @@ impl World {
         let stats = FakeStatsProvider(Rc::new(RefCell::new(StatsProviderState::default())));
         let collector_bnb = Rc::new(Cell::new(0.0));
         let collector_last_msg = Rc::new(Cell::new(None));
+        let collector_start_time = Rc::new(Cell::new(None));
+        let collector_pulled = Rc::new(RefCell::new(HashMap::new()));
         let collector_reconnect = Rc::new(Cell::new(0));
         let collector_starts = Rc::new(Cell::new(0));
         let external = FakeExternalWatcher::new();
@@ -1256,6 +1319,9 @@ impl World {
         ports.alert_sink = Some(Box::new(FakeAlertSink(alerts.clone())));
         ports.wss_event_repo = Some(Box::new(FakeWssEventRepo(wss_events.clone())));
         ports.stats_provider = Some(Box::new(stats.clone()));
+        ports.fresh_wallet_loader = Some(Box::new(FakeFreshWalletLoader {
+            result: Ok(std::collections::BTreeMap::new()),
+        }));
         if opts.with_gate {
             ports.gate_services = Some(Box::new(gate.clone()));
         }
@@ -1271,6 +1337,8 @@ impl World {
                 stops: stops.clone(),
                 bnb_usd: 600.0,
                 last_msg: collector_last_msg.clone(),
+                start_time: collector_start_time.clone(),
+                pulled: collector_pulled.clone(),
                 reconnect_calls: collector_reconnect.clone(),
                 fail_stop: false,
                 start_calls: collector_starts.clone(),
@@ -1310,6 +1378,8 @@ impl World {
             stats,
             collector_bnb,
             collector_last_msg,
+            collector_start_time,
+            collector_pulled,
             collector_reconnect,
             collector_starts,
             external,

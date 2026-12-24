@@ -826,6 +826,9 @@ fn scan_stalled_sell_legs_uses_substantial_watermark_strict_greater() {
         ),
         json!({"tradeAmount": 0.1}),
     );
+    // Direct scan requires the stalled-leg driver to be enabled (payload has no stall leg
+    // in this pack, so set the flag explicitly to exercise the watermark semantics).
+    w.engine.stalled_sell_leg_scan_enabled = true;
     let now = w.clock.now();
     w.seed_holding("0xaaa", "AAA", 1.0, 2.0);
     let mut snap = w.fa.borrow().snapshots.get("0xaaa").cloned().unwrap();
@@ -933,6 +936,7 @@ fn handle_graduation_idempotent_and_live_alert() {
         dex_pool: Some("0xpool".into()),
         quote: None,
         platform: None,
+        ..GraduationInfo::default()
     };
     w.engine.handle_graduation(&info);
     assert_eq!(w.fa.borrow().graduations.len(), 1);
@@ -975,6 +979,7 @@ fn handle_graduation_live_alerts_and_arms_external_instead_of_sell() {
         dex_pool: Some("0xPool".into()),
         quote: None,
         platform: None,
+        ..GraduationInfo::default()
     };
     w.engine.handle_graduation(&info);
     // live does not auto-sell; alerts and arms external watch

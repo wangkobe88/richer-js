@@ -3,6 +3,9 @@
 
 mod m5_orchestration_support;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use m5_orchestration_support::*;
 use richer_engine::r#abstract::lifecycle::{EngineMode, ExternalWatchInfo};
 use richer_engine::traits::ExternalPriceEvent;
@@ -384,4 +387,372 @@ fn register_graduated_holdings_arms_even_in_degraded_or_absent_watcher() {
             Some("fourmeme".to_string())
         )
     );
+}
+
+// ───────────────────────────── B2/B3/B4 regression tests ─────────────────────────────
+
+use richer_engine::traits::{ExternalMarketFactory, ExternalMarketWatcher, WatchInfo};
+use std::collections::VecDeque;
+
+struct TestExternalFactory {
+    calls: Rc<RefCell<Vec<(String, Value)>>>,
+    script: VecDeque<Result<Box<dyn ExternalMarketWatcher>, String>>,
+}
+
+impl TestExternalFactory {
+    fn new(script: Vec<Result<Box<dyn ExternalMarketWatcher>, String>>) -> Self {
+        Self {
+            calls: Rc::new(RefCell::new(Vec::new())),
+            script: script.into(),
+        }
+    }
+    fn calls(&self) -> Rc<RefCell<Vec<(String, Value)>>> {
+        self.calls.clone()
+    }
+}
+
+impl ExternalMarketFactory for TestExternalFactory {
+    fn create(
+        &mut self,
+        experiment_id: &str,
+        external_market_cfg: &Value,
+    ) -> Result<Box<dyn ExternalMarketWatcher>, String> {
+        self.calls
+            .borrow_mut()
+            .push((experiment_id.to_string(), external_market_cfg.clone()));
+        match self.script.pop_front() {
+            Some(r) => r,
+            None => Err("factory script exhausted".to_string()),
+        }
+    }
+}
+
+fn world_with_factory(
+    factory: TestExternalFactory,
+    external_cfg: Value,
+) -> (World, Rc<RefCell<Vec<(String, Value)>>>) {
+    let calls = factory.calls();
+    let mut w = World::new(WorldOpts {
+        mode: EngineMode::Live,
+        with_external: false,
+        ..WorldOpts::default()
+    });
+    w.engine.ports.external_market_factory = Some(Box::new(factory));
+    w.init(
+        pure_pack(
+            json!([{"condition": "tokenAgeSec >= 3"}]),
+            json!([default_sell_leg()]),
+        ),
+        json!({"tradeAmount": 0.1, "fourmemeWs": {"externalMarket": external_cfg}}),
+    )
+    .unwrap();
+    (w, calls)
+}
+
+#[test]
+fn graduation_degraded_marks_managed_suppresses_inner_sell_legs_and_platform_fallback() {
+    // live external enabled, watcher absent → degraded (watcher None)
+    let mut w = live_external_world(false, json!({"enabled": true}), false);
+    assert!(w.engine.external_market_degraded);
+    seed_live_holding(&mut w, "0xaaa", "AAA", 1.0, 1.0);
+    // empty token platform + four.meme info.quote present → armPlatform fallback 'fourmeme'
+    w.engine.token_pool.get_token_mut("0xaaa", Some("bsc")).unwrap().platform = String::new();
+    let info = GraduationInfo::from_collector_value(&json!({
+        "token": "0xaaa",
+        "offers": 1e9,
+        "quote": "0x0000000000000000000000000000000000000000",
+        "fundsBnb": 5,
+        "blockNumber": 10,
+        "blockTimeMs": 1_700_000_000_000_i64,
+        "txHash": "0xgrad"
+    }));
+    w.engine.handle_graduation(&info);
+    // E5: degraded hooks still register managed takeover (not gated on watcher presence)
+    assert!(w.engine.external_managed_tokens.contains("0xaaa"));
+    assert!(w.engine.external_watch_pending.contains("0xaaa"));
+    let wi = w.engine.external_watch_info.get("0xaaa").unwrap();
+    assert_eq!(wi.platform.as_deref(), Some("fourmeme"));
+    assert_eq!(
+        wi.quote_token.as_deref(),
+        Some("0x0000000000000000000000000000000000000000")
+    );
+    assert_eq!(wi.dex_pool, None);
+    // old inner sell legs are suppressed while degraded: evaluate_sell_path returns blocked
+    w.fa.factors(
+        "0xaaa",
+        &[
+            ("profitPercent", FactorValueLike::Num(30.0)),
+            ("currentPrice", FactorValueLike::Num(2.6)),
+        ],
+    );
+    let factors = jsv(json!({"profitPercent": 30.0, "currentPrice": 2.6}));
+    let out = w.engine.evaluate_sell_path("0xaaa", &factors, None);
+    assert!(!out.success);
+    assert_eq!(
+        out.reason.as_deref(),
+        Some("外盘回撤策略接管中（原自动卖腿抑制）")
+    );
+    assert!(w.signals.0.borrow().rows.is_empty());
+
+    // flap graduation degraded: dexPool/quoteToken null preserved, platform from token
+    let mut w2 = live_external_world(false, json!({"enabled": true}), false);
+    seed_live_holding(&mut w2, "0xbbb", "BBB", 1.0, 1.0);
+    w2.engine.token_pool.get_token_mut("0xbbb", Some("bsc")).unwrap().platform = "flap".into();
+    let g = GraduationInfo::from_collector_value(&json!({
+        "token": "0xbbb",
+        "dexPool": "0xpool",
+        "tokenAmount": 5e9,
+        "fundsBnb": 3,
+        "fundsQuote": null,
+        "quoteToken": null,
+        "blockNumber": 11,
+        "blockTimeMs": 1_700_000_001_000_i64,
+        "txHash": "0xg2"
+    }));
+    w2.engine.handle_graduation(&g);
+    let wi2 = w2.engine.external_watch_info.get("0xbbb").unwrap();
+    assert_eq!(wi2.platform.as_deref(), Some("flap"));
+    assert_eq!(wi2.quote_token, None);
+    assert_eq!(wi2.dex_pool.as_deref(), Some("0xpool"));
+    assert!(w2.engine.external_managed_tokens.contains("0xbbb"));
+    assert!(w2.engine.external_watch_pending.contains("0xbbb"));
+
+    // token platform empty + flap info (no quote key) → armPlatform null
+    let mut w3 = live_external_world(true, json!({"enabled": true}), false);
+    seed_live_holding(&mut w3, "0xccc", "CCC", 1.0, 1.0);
+    w3.engine.token_pool.get_token_mut("0xccc", Some("bsc")).unwrap().platform = String::new();
+    let g3 = GraduationInfo::from_collector_value(&json!({
+        "token": "0xccc",
+        "dexPool": "0xpoolc",
+        "tokenAmount": 1e9,
+        "fundsBnb": 2,
+        "fundsQuote": null,
+        "quoteToken": null,
+        "blockNumber": 12,
+        "blockTimeMs": 1_700_000_002_000_i64,
+        "txHash": "0xg3"
+    }));
+    w3.engine.handle_graduation(&g3);
+    let call = w3.external.0.borrow().watch_calls.last().cloned().unwrap();
+    assert_eq!(call.0, "0xccc");
+    assert_eq!(call.1, None);
+    assert_eq!(call.2.as_deref(), Some("0xpoolc"));
+    assert_eq!(call.3, None);
+}
+
+#[test]
+fn factory_rebuilds_watcher_after_construction_failure_and_arms_managed() {
+    let created = FakeExternalWatcher::new();
+    let factory = TestExternalFactory::new(vec![
+        Err("ctor boom".into()),
+        Err("ctor boom 2".into()),
+        Ok(Box::new(created.clone())),
+    ]);
+    let (mut w, calls) = world_with_factory(
+        factory,
+        json!({"enabled": true, "drawdownSellPct": 25, "retryIntervalMs": 2000}),
+    );
+    assert_eq!(calls.borrow().len(), 1);
+    assert_eq!(calls.borrow()[0].0, "exp-1");
+    assert_eq!(calls.borrow()[0].1["enabled"], true);
+    assert_eq!(calls.borrow()[0].1["retryIntervalMs"], 2000);
+    assert!(w.engine.external_market_degraded);
+    assert!(!w.engine.external_market_enabled);
+    assert!(w.engine.ports.external_watcher.is_none());
+    assert_eq!(w.engine.external_retry_attempts, 1);
+    assert_eq!(w.engine.external_retry_failures, 1);
+    assert_eq!(
+        w.engine.external_last_error.as_deref(),
+        Some("ctor boom")
+    );
+    assert!(w.logger.contains("外盘 watcher 初始化失败"));
+    assert_eq!(w.alerts.borrow().len(), 1);
+    // degraded graduation: registers managed/pending while watcher still unavailable
+    w.engine.start().unwrap();
+    assert!(w.engine.intervals.contains_key("externalMarketRetry"));
+    seed_live_holding(&mut w, "0xaaa", "AAA", 1.0, 1.0);
+    let info = GraduationInfo::from_collector_value(&fm_grad_json("0xaaa"));
+    w.engine.handle_graduation(&info);
+    assert!(w.engine.external_managed_tokens.contains("0xaaa"));
+    assert!(w.engine.external_watch_pending.contains("0xaaa"));
+
+    // retry #1: factory still fails → stays degraded, counters increment, no dup alert
+    w.engine.retry_external_market_watcher();
+    assert_eq!(calls.borrow().len(), 2);
+    assert!(w.engine.external_market_degraded);
+    assert!(w.engine.ports.external_watcher.is_none());
+    assert_eq!(w.engine.external_retry_attempts, 2);
+    assert_eq!(w.engine.external_retry_failures, 2);
+    assert_eq!(
+        w.engine.external_last_error.as_deref(),
+        Some("ctor boom 2")
+    );
+    assert!(w.logger.contains("外盘 watcher 重建失败: ctor boom 2"));
+    assert!(w.engine.external_managed_tokens.contains("0xaaa"));
+    assert!(w.engine.external_watch_pending.contains("0xaaa"));
+    assert_eq!(w.alerts.borrow().len(), 2); // init failure + graduation alert only
+
+    // retry #2: factory succeeds → watcher start succeeds, degraded cleared, managed armed
+    w.engine.retry_external_market_watcher();
+    assert_eq!(calls.borrow().len(), 3);
+    assert!(!w.engine.external_market_degraded);
+    assert!(w.engine.external_market_enabled);
+    assert!(w.engine.ports.external_watcher.is_some());
+    assert_eq!(w.engine.external_retry_attempts, 0);
+    assert_eq!(w.engine.external_retry_failures, 0);
+    assert_eq!(w.engine.external_last_error, None);
+    assert_eq!(w.alerts.borrow().len(), 2); // no new alert on successful rebuild/arm
+    assert!(w.logger.contains("外盘 watcher 重建成功（解除降级态）"));
+    assert_eq!(created.0.borrow().start_calls, 1);
+    assert!(created.0.borrow().watching.contains("0xaaa"));
+    assert_eq!(created.0.borrow().watch_calls.len(), 1);
+    assert_eq!(created.0.borrow().watch_calls[0].0, "0xaaa");
+    assert!(created.0.borrow().watch_calls[0].2.is_none());
+    assert_eq!(created.0.borrow().watch_calls[0].3.as_deref(), Some("fourmeme"));
+    assert!(!w.engine.external_watch_pending.contains("0xaaa"));
+    assert!(w.engine.external_managed_tokens.contains("0xaaa"));
+}
+
+fn fm_grad_json(token: &str) -> Value {
+    json!({
+        "token": token,
+        "offers": 1e9,
+        "quote": "0x0000000000000000000000000000000000000000",
+        "fundsBnb": 5,
+        "blockNumber": 10,
+        "blockTimeMs": 1_700_000_000_000_i64,
+        "txHash": "0xgrad"
+    })
+}
+
+#[test]
+fn factory_constructs_watcher_directly_at_init() {
+    let created = FakeExternalWatcher::new();
+    let factory = TestExternalFactory::new(vec![Ok(Box::new(created.clone()))]);
+    let (w, calls) = world_with_factory(factory, json!({"enabled": true}));
+    assert_eq!(calls.borrow().len(), 1);
+    assert!(!w.engine.external_market_degraded);
+    assert!(w.engine.external_market_enabled);
+    assert!(w.engine.ports.external_watcher.is_some());
+    assert_eq!(created.0.borrow().start_calls, 1);
+    assert!(w.logger.contains("🌐 外盘订阅=on"));
+}
+
+#[test]
+fn arm_failure_alert_is_per_token_with_error_code_and_exact_template() {
+    let mut w = live_external_world(true, json!({"enabled": true}), false);
+    seed_live_holding(&mut w, "0xaaa", "AAA", 1.0, 1.0);
+    seed_live_holding(&mut w, "0xbbb", "BBB", 1.0, 1.0);
+    {
+        let mut st = w.external.0.borrow_mut();
+        st.fail_watch = true;
+        st.watch_error_code = Some("V3_UNSUPPORTED".into());
+    }
+    assert!(!w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("flap")));
+    assert_eq!(w.alerts.borrow().len(), 1);
+    assert_eq!(w.alerts.borrow()[0].0, "⚠️ 外盘订阅失败（人工处置）");
+    assert_eq!(
+        w.alerts.borrow()[0].1,
+        "AAA 已毕业出外盘，但外盘行情订阅失败: watch boom。已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: 0xaaa"
+    );
+    assert_eq!(
+        w.engine.external_alerted.get("0xaaa").map(String::as_str),
+        Some("V3_UNSUPPORTED")
+    );
+    assert!(w.logger.contains("外盘订阅失败 | AAA 0xaaa: watch boom"));
+    // same token + same code → deduped
+    assert!(!w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("flap")));
+    assert_eq!(w.alerts.borrow().len(), 1);
+    // same token + different code → new alert (per (token,kind))
+    w.external.0.borrow_mut().watch_error_code = Some("POOL_NOT_FOUND".into());
+    assert!(!w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("flap")));
+    assert_eq!(w.alerts.borrow().len(), 2);
+    assert_eq!(
+        w.engine.external_alerted.get("0xaaa").map(String::as_str),
+        Some("POOL_NOT_FOUND")
+    );
+    // second token with same code → not swallowed by first token's dedupe
+    w.external.0.borrow_mut().watch_error_code = Some("V3_UNSUPPORTED".into());
+    assert!(!w.engine.arm_external_market_watch("0xbbb", None, None, None));
+    assert_eq!(w.alerts.borrow().len(), 3);
+    assert!(w.alerts.borrow()[2].1.starts_with("BBB 已毕业出外盘，但外盘行情订阅失败: watch boom。"));
+    assert_eq!(
+        w.engine.external_alerted.get("0xbbb").map(String::as_str),
+        Some("V3_UNSUPPORTED")
+    );
+    // disarm removes per-token alert state → same failure alerts again
+    w.engine.disarm_external_market_watch("0xaaa");
+    assert!(!w.engine.external_alerted.contains_key("0xaaa"));
+    assert!(!w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("flap")));
+    assert_eq!(w.alerts.borrow().len(), 4);
+
+    // missing err.code → kind fallback 'WATCH_FAILED' and dedupe on that
+    w.external.0.borrow_mut().watch_error_code = None;
+    assert!(!w.engine.arm_external_market_watch("0xddd", None, None, None));
+    assert_eq!(
+        w.engine.external_alerted.get("0xddd").map(String::as_str),
+        Some("WATCH_FAILED")
+    );
+    let n = w.alerts.borrow().len();
+    assert!(!w.engine.arm_external_market_watch("0xddd", None, None, None));
+    assert_eq!(w.alerts.borrow().len(), n);
+    // symbol-less token: alert prefix is full token, log short is slice(0,10)
+    let long = "0x1234567890abcdef";
+    assert!(!w.engine.arm_external_market_watch(long, None, None, None));
+    let last = w.alerts.borrow().last().cloned().unwrap();
+    assert!(last.1.starts_with("0x1234567890abcdef 已毕业出外盘"));
+    assert!(w.logger.contains("外盘订阅失败 | 0x12345678 0x1234567890abcdef: watch boom"));
+}
+
+#[test]
+fn arm_success_sets_platform_fallback_and_clears_pending_and_alerted() {
+    let mut w = live_external_world(true, json!({"enabled": true}), false);
+    // watcher returns platform None → state platform falls back to arm argument
+    w.external.0.borrow_mut().watch_info = Some(WatchInfo {
+        pair: Some("0xpairs".into()),
+        quote: Some("0xquote".into()),
+        platform: None,
+    });
+    // seed a stale alert state to prove success clears token alert dedupe + pending
+    w.engine
+        .external_alerted
+        .insert("0xaaa".into(), "V3_UNSUPPORTED".into());
+    w.engine.external_watch_pending.insert("0xaaa".into());
+    assert!(w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), Some("0xD"), Some("fourmeme")));
+    let st = w.engine.external_trailing_states.get("0xaaa").unwrap();
+    assert_eq!(st["pair"], "0xpairs");
+    assert_eq!(st["quoteToken"], "0xquote");
+    assert_eq!(st["platform"], "fourmeme");
+    assert!(!w.engine.external_alerted.contains_key("0xaaa"));
+    assert!(!w.engine.external_watch_pending.contains("0xaaa"));
+    assert!(w.logger.contains("🎓 外盘行情已接管 | 0xaaa pair=0xpairs quote=0xquote"));
+
+    // watcher-provided platform wins over arm argument
+    w.external.0.borrow_mut().watch_info = Some(WatchInfo {
+        pair: Some("0xpairf".into()),
+        quote: Some("0xquotef".into()),
+        platform: Some("flap".into()),
+    });
+    assert!(w.engine.arm_external_market_watch("0xbbb", None, None, Some("fourmeme")));
+    let st2 = w.engine.external_trailing_states.get("0xbbb").unwrap();
+    assert_eq!(st2["platform"], "flap");
+}
+
+#[test]
+fn explicit_disabled_does_not_add_managed_even_on_arm_or_graduation() {
+    let mut w = live_external_world(false, json!({"enabled": false}), false);
+    assert!(w.engine.external_market_disabled);
+    assert!(!w.engine.external_market_degraded);
+    assert!(!w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("fourmeme")));
+    assert!(w.engine.external_managed_tokens.is_empty());
+    assert!(w.engine.external_watch_info.is_empty());
+    assert!(w.engine.external_trailing_states.is_empty());
+    assert!(w.engine.external_watch_pending.is_empty());
+    // graduation on live with disabled external must not arm/managed
+    seed_live_holding(&mut w, "0xbbb", "BBB", 1.0, 1.0);
+    let info = GraduationInfo::from_collector_value(&fm_grad_json("0xbbb"));
+    w.engine.handle_graduation(&info);
+    assert!(w.engine.external_managed_tokens.is_empty());
+    assert_eq!(w.alerts.borrow().len(), 1); // graduation alert only
+    assert_eq!(w.alerts.borrow()[0].0, "🎓 持仓代币毕业（需人工处置）");
 }

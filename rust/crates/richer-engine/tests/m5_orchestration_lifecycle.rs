@@ -213,20 +213,116 @@ fn metrics_and_stats_payload_shapes() {
     });
     w.init_simple().unwrap();
     w.engine.metrics.factors_updated_count = 7;
+    w.collector_start_time.set(Some(1_699_999_000_000.0));
+    w.collector_last_msg.set(Some(1_699_999_999_000.0));
     let metrics = w.engine.get_metrics_value();
     assert_eq!(metrics["engine"]["status"], "stopped");
     assert_eq!(metrics["engine"]["mode"], "virtual");
     assert_eq!(metrics["engine"]["loopCount"], 0);
+    assert_eq!(metrics["engine"]["id"], w.engine.engine_id);
     assert!(metrics["portfolio"]["totalValue"].is_string());
-    assert!(metrics["summary"].is_null());
+    // JS `_roundSummary` exists after initialize → four undefined fields → JSON {}
+    assert_eq!(metrics["summary"], json!({}));
 
     let stats = w.engine.get_stats();
     assert_eq!(stats["engine"]["isLive"], false);
+    assert_eq!(stats["engine"]["id"], w.engine.engine_id);
     assert_eq!(stats["metrics"]["factorsUpdatedCount"], 7);
+    for k in [
+        "totalTrades",
+        "successfulTrades",
+        "failedTrades",
+        "totalSignals",
+        "executedSignals",
+        "debounceFired",
+        "debounceSuppressed",
+        "buySignalThrottled",
+    ] {
+        assert_eq!(stats["metrics"][k], 0, "metrics.{k}");
+    }
+    assert!(stats["metrics"]["lastFactorsUpdatedAt"].is_null());
+    assert!(stats["metrics"]["lastBuyEvalAt"].is_null());
     assert_eq!(stats["collectors"][0]["platform"], "fourmeme");
+    assert_eq!(
+        stats["collectors"][0]["lastMessageAt"].as_f64(),
+        Some(1_699_999_999_000.0)
+    );
+    assert_eq!(
+        stats["collectors"][0]["stats"]["startTime"].as_f64(),
+        Some(1_699_999_000_000.0)
+    );
+    assert_eq!(
+        stats["collectors"][0]["stats"]["lastMessageAt"].as_f64(),
+        Some(1_699_999_999_000.0)
+    );
+    assert_eq!(stats["factorAggregator"]["tokens"], 0);
+    assert_eq!(stats["tokenPool"]["total"], 0);
+    assert!(stats["senderResolver"].is_null());
+    assert!(stats["eventWriter"].is_null());
     assert_eq!(stats["buying"], 0);
     assert_eq!(stats["selling"], 0);
     assert_eq!(stats["debouncePending"], 0);
+    // engine id is stable across calls (JS this._id, not Date.now per call)
+    w.clock.advance(5000.0);
+    assert_eq!(w.engine.get_stats()["engine"]["id"], w.engine.engine_id);
+    assert_eq!(w.engine.get_metrics_value()["engine"]["id"], w.engine.engine_id);
+
+    // writer/resolver injected → stats sections become objects (not hardcoded null)
+    let mut w2 = World::new(WorldOpts {
+        with_collector: true,
+        with_writer: true,
+        ..WorldOpts::default()
+    });
+    w2.init_simple().unwrap();
+    let stats2 = w2.engine.get_stats();
+    assert_eq!(stats2["eventWriter"]["enqueued"], 0);
+    assert_eq!(stats2["senderResolver"]["pending"], 0);
+    // pre-init metrics/summary shape
+    let w3 = World::virtual_default();
+    assert!(w3.engine.get_metrics_value()["summary"].is_null());
+    assert_eq!(w3.engine.build_portfolio_summary(), json!({}));
+}
+
+#[test]
+fn fresh_wallet_loader_required_and_failure_throws() {
+    // missing loader port → loud initialize failure (no silent fail-open)
+    let mut w = World::virtual_default();
+    w.engine.ports.fresh_wallet_loader = None;
+    let err = w.init_simple().unwrap_err();
+    assert!(err.contains("新钱包画像集注入失败（freshWalletHoldPct 依赖）"), "{err}");
+    assert!(err.contains("FreshWalletProfilesLoader 未注入"), "{err}");
+    assert!(!w.engine.initialized);
+
+    // loader error → exact message prefix propagates, engine not initialized
+    let mut w2 = World::virtual_default();
+    w2.engine.ports.fresh_wallet_loader = Some(Box::new(FakeFreshWalletLoader {
+        result: Err("fresh boom".into()),
+    }));
+    let err2 = w2.init_simple().unwrap_err();
+    assert_eq!(
+        err2,
+        "新钱包画像集注入失败（freshWalletHoldPct 依赖）: fresh boom"
+    );
+    assert!(!w2.engine.initialized);
+
+    // success → profiles injected into FA (snapshot content preserved)
+    struct Loader;
+    impl richer_engine::traits::FreshWalletProfilesLoader for Loader {
+        fn load_fresh_wallet_winrates(
+            &self,
+        ) -> Result<std::collections::BTreeMap<String, f64>, String> {
+            let mut m = std::collections::BTreeMap::new();
+            m.insert("0xw".to_string(), 12.5);
+            Ok(m)
+        }
+    }
+    let mut w3 = World::virtual_default();
+    w3.engine.ports.fresh_wallet_loader = Some(Box::new(Loader));
+    w3.init_simple().unwrap();
+    assert_eq!(
+        w3.fa.borrow().fresh_profiles,
+        Some(vec![("0xw".to_string(), 12.5)])
+    );
 }
 
 #[test]
@@ -282,4 +378,62 @@ fn retired_sell_debounce_keys_warn_and_debouncer_real_constructor() {
     assert_eq!(w.engine.ws.signal_debounce_ms, 200.0);
     assert_eq!(w.engine.ws.signal_debounce_max_wait_ms, 1000.0);
     assert!(w.logger.contains("已退役"));
+}
+
+#[test]
+fn sell_confirm_debouncer_uses_neutral_placeholder_params() {
+    use richer_core::sell_confirm_debouncer::SellLegOpts;
+    let mut w = World::virtual_default();
+    w.init_simple().unwrap();
+    let now = w.clock.now();
+    // Neutral ctor params 0/0/120000: touch without leg-level opts fires immediately
+    // (every real sell-leg touch passes its own three keys; bypass legs never touch).
+    let fired = w.engine.sell_confirm_debouncer.touch_real(
+        &mut *w.engine.ports.timer,
+        "0xaaa",
+        Some(&json!({"tx_hash": "0x1", "log_index": 1})),
+        None,
+        now,
+    );
+    assert_eq!(fired.len(), 1);
+    assert_eq!(w.engine.sell_confirm_debouncer.size(), 0);
+    // With leg-level opts the confirm window opens and records its snapshot.
+    let opts = SellLegOpts::from_f64s(Some(3500.0), Some(5.0), Some(120000.0), None);
+    let fired2 = w.engine.sell_confirm_debouncer.touch_real(
+        &mut *w.engine.ports.timer,
+        "0xbbb",
+        Some(&json!({"tx_hash": "0x2", "log_index": 1})),
+        Some(&opts),
+        now,
+    );
+    assert!(fired2.is_empty());
+    assert_eq!(w.engine.sell_confirm_debouncer.size(), 1);
+    let snap = w.engine.sell_confirm_debouncer.pending_snapshot();
+    assert_eq!(snap[0].1.debounce_ms.to_number(), 3500.0);
+    assert_eq!(snap[0].1.min_ticks.to_number(), 5.0);
+    assert_eq!(snap[0].1.max_wait_ms.to_number(), 120000.0);
+}
+
+#[test]
+fn portfolio_summary_shape_matches_js_undefined_omission() {
+    let mut w = World::virtual_default();
+    w.init_simple().unwrap();
+    let empty = w.engine.build_portfolio_summary();
+    assert!(empty.is_object());
+    assert_eq!(empty["positions"], json!([]));
+    assert_eq!(empty["cashBalance"], "100");
+    assert_eq!(empty["availableBalance"], "100");
+
+    w.seed_holding("0xaaa", "AAA", 2.0, 5.0);
+    let s = w.engine.build_portfolio_summary();
+    let pos = &s["positions"][0];
+    assert_eq!(pos["tokenAddress"], "0xaaa");
+    assert_eq!(pos["amount"], "2");
+    assert_eq!(pos["currentPrice"], "5");
+    assert_eq!(pos["value"], "10");
+    assert!(pos.get("pnl").is_some());
+    // JS PM Position has no symbol/averagePurchasePrice/pnlPercentage → omitted
+    assert!(pos.get("symbol").is_none());
+    assert!(pos.get("averagePurchasePrice").is_none());
+    assert!(pos.get("pnlPercentage").is_none());
 }

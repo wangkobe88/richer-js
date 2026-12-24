@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::config::parse_external_market_config;
 use crate::r#abstract::lifecycle::{jsval_to_json, AbstractEngine, EngineError, ExternalWatchInfo};
-use crate::traits::ExternalPriceEvent;
+use crate::traits::{ExternalPriceEvent, WatchError};
 
 const ZERO_ADDRESS: &str = "0x0000000000000000000000000000000000000000";
 
@@ -60,34 +60,50 @@ impl AbstractEngine {
             raw_cfg.get("enabled"),
             Some(Value::Bool(false))
         ) {
-            // explicit disabled: watcher not initialised (JS keeps _externalMarketWatcher null)
+            // explicit disabled: watcher not initialised and no managed takeover
             self.ports.external_watcher = None;
             self.external_market_enabled = false;
+            self.external_market_degraded = false;
+            self.external_market_disabled = true;
             return Ok(());
         }
+        self.external_market_disabled = false;
         let cfg = parse_external_market_config(&self.ws_merged).map_err(EngineError::new)?;
         self.external_market_cfg = cfg;
         self.external_market_retry_ms = cfg.retry_interval_ms;
         let tag = self.exp_tag();
         if self.ports.external_watcher.is_none() {
-            // DIV-M4-001: fail-closed degraded state (managed suppression kept, no fallback to inner sell legs).
-            self.external_market_enabled = false;
-            self.external_market_degraded = true;
-            self.external_retry_attempts += 1;
-            self.external_retry_failures += 1;
-            self.external_last_error = Some("ExternalMarketWatcher 未注入".to_string());
-            self.log_error(
-                &tag,
-                "外盘 watcher 初始化失败（不自动降级卖腿，保持 ERROR 可见）: ExternalMarketWatcher 未注入",
-            );
-            if !self.external_degraded_alerted {
-                self.external_degraded_alerted = true;
-                self.notify_live_alert(
-                    "⚠️ 外盘行情 watcher 初始化失败",
-                    "ExternalMarketWatcher 未注入；毕业持仓保持外盘接管抑制（绝不回落旧内盘卖腿），待周期重试",
-                );
+            // DIV-M4-001: rebuild through factory when injected; otherwise degraded.
+            let created = match self.ports.external_market_factory.as_mut() {
+                Some(f) => f.create(&self.experiment_id, &raw_cfg),
+                None => Err("ExternalMarketWatcher 未注入".to_string()),
+            };
+            match created {
+                Ok(w) => {
+                    self.ports.external_watcher = Some(w);
+                }
+                Err(e) => {
+                    self.external_market_enabled = false;
+                    self.external_market_degraded = true;
+                    self.external_retry_attempts += 1;
+                    self.external_retry_failures += 1;
+                    self.external_last_error = Some(e.clone());
+                    self.log_error(
+                        &tag,
+                        &format!("外盘 watcher 初始化失败（不自动降级卖腿，保持 ERROR 可见）: {e}"),
+                    );
+                    if !self.external_degraded_alerted {
+                        self.external_degraded_alerted = true;
+                        self.notify_live_alert(
+                            "⚠️ 外盘行情 watcher 初始化失败",
+                            &format!(
+                                "{e}；毕业持仓保持外盘接管抑制（绝不回落旧内盘卖腿），待周期重试"
+                            ),
+                        );
+                    }
+                    return Ok(());
+                }
             }
-            return Ok(());
         }
         let start_res = match self.ports.external_watcher.as_mut() {
             Some(w) => w.start(),
@@ -137,7 +153,11 @@ impl AbstractEngine {
         platform: Option<&str>,
     ) -> bool {
         let t = token_address.to_lowercase();
-        // DIV-M4-001: always mark managed (suppress old inner sell legs) before any watcher check.
+        // Explicit disabled (or non-live) never takes over; only DIV-M4-001
+        // degraded state pre-registers managed/待订阅.
+        if !self.is_live() || self.external_market_disabled {
+            return false;
+        }
         self.external_managed_tokens.insert(t.clone());
         self.external_watch_info.insert(
             t.clone(),
@@ -159,6 +179,8 @@ impl AbstractEngine {
             || self.external_market_degraded
             || !self.external_market_enabled
         {
+            // DIV-M4-001: keep managed suppression + pending retry set.
+            self.external_watch_pending.insert(t);
             return false;
         }
         let already = match self.ports.external_watcher.as_ref() {
@@ -166,12 +188,20 @@ impl AbstractEngine {
             None => false,
         };
         if already {
+            self.external_watch_pending.shift_remove(&t);
             return true;
         }
         let result = match self.ports.external_watcher.as_mut() {
-            Some(w) => w.watch(&t, quote_token, dex_pool, platform),
-            None => Err("ExternalMarketWatcher 未注入".to_string()),
+            Some(w) => w.watch_with_error(&t, quote_token, dex_pool, platform),
+            None => Err(WatchError::message("ExternalMarketWatcher 未注入")),
         };
+        let symbol = self
+            .get_token(&t)
+            .and_then(|tok| tok.symbol.clone())
+            .filter(|s| !s.is_empty());
+        let short = symbol
+            .clone()
+            .unwrap_or_else(|| t.chars().take(10).collect::<String>());
         match result {
             Ok(info) => {
                 if let Some(st) = self.external_trailing_states.get_mut(&t) {
@@ -181,29 +211,57 @@ impl AbstractEngine {
                     if let Some(q) = info.quote {
                         st.insert("quoteToken".into(), Value::String(q));
                     }
-                    if let Some(p) = info.platform {
-                        st.insert("platform".into(), Value::String(p));
-                    }
+                    let plat = info
+                        .platform
+                        .filter(|s| !s.is_empty())
+                        .or_else(|| {
+                            platform
+                                .map(|s| s.to_string())
+                                .filter(|s| !s.is_empty())
+                        });
+                    st.insert(
+                        "platform".into(),
+                        plat.map(Value::String).unwrap_or(Value::Null),
+                    );
                 }
                 self.external_alerted.shift_remove(&t);
+                self.external_watch_pending.shift_remove(&t);
+                let pair_desc = self
+                    .external_trailing_states
+                    .get(&t)
+                    .and_then(|st| st.get("pair"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("null")
+                    .to_string();
+                let quote_desc = self
+                    .external_trailing_states
+                    .get(&t)
+                    .and_then(|st| st.get("quoteToken"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("null")
+                    .to_string();
                 let msg = format!(
-                    "🎓 外盘行情已接管 | token={} pair={} quote={} platform={}",
-                    t,
-                    info_pair_desc(&self.external_trailing_states.get(&t).cloned()),
-                    quote_token.unwrap_or("null"),
-                    platform.unwrap_or("null")
+                    "🎓 外盘行情已接管 | {short} pair={pair_desc} quote={quote_desc}"
                 );
                 self.log_info(&tag, &msg);
                 true
             }
             Err(err) => {
-                let kind = "WATCH_FAILED".to_string();
-                self.log_error(&tag, &format!("外盘订阅失败 | {t} {err}"));
-                if !self.external_alerted.contains(&kind) {
-                    self.external_alerted.insert(kind);
+                let kind = err
+                    .code
+                    .clone()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "WATCH_FAILED".to_string());
+                self.log_error(
+                    &tag,
+                    &format!("外盘订阅失败 | {short} {t}: {}", err.message),
+                );
+                if self.external_alerted.get(&t) != Some(&kind) {
+                    self.external_alerted.insert(t.clone(), kind);
+                    let sym_display = symbol.unwrap_or_else(|| t.clone());
                     let msg = format!(
-                        "{} 外盘订阅失败（{err}）；已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: {t}",
-                        self.external_managed_tokens.len()
+                        "{sym_display} 已毕业出外盘，但外盘行情订阅失败: {}。已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: {t}",
+                        err.message
                     );
                     self.notify_live_alert("⚠️ 外盘订阅失败（人工处置）", &msg);
                 }
@@ -219,7 +277,6 @@ impl AbstractEngine {
         self.external_trailing_states.shift_remove(&t);
         self.external_watch_info.shift_remove(&t);
         self.external_alerted.shift_remove(&t);
-        self.external_watch_pending.shift_remove(&t);
         if let Some(w) = self.ports.external_watcher.as_mut() {
             w.unwatch(&t);
         }
@@ -609,21 +666,47 @@ impl AbstractEngine {
         let tag = self.exp_tag();
         if self.external_market_degraded {
             self.external_retry_attempts += 1;
-            let start_res = match self.ports.external_watcher.as_mut() {
-                Some(w) => w.start(),
-                None => Err("ExternalMarketWatcher 未注入".to_string()),
-            };
-            match start_res {
-                Ok(()) => {
-                    self.external_market_degraded = false;
-                    self.external_market_enabled = true;
-                    self.external_degraded_alerted = false;
-                    self.log_info(&tag, "外盘 watcher 重建成功（解除降级态）");
+            if self.ports.external_watcher.is_none() {
+                let raw_cfg = self
+                    .ws_merged
+                    .get("externalMarket")
+                    .cloned()
+                    .unwrap_or(Value::Object(Map::new()));
+                let created = match self.ports.external_market_factory.as_mut() {
+                    Some(f) => f.create(&self.experiment_id, &raw_cfg),
+                    None => Err("ExternalMarketWatcher 未注入".to_string()),
+                };
+                match created {
+                    Ok(w) => {
+                        self.ports.external_watcher = Some(w);
+                    }
+                    Err(e) => {
+                        self.external_retry_failures += 1;
+                        self.external_last_error = Some(e.clone());
+                        self.log_error(&tag, &format!("外盘 watcher 重建失败: {e}"));
+                    }
                 }
-                Err(e) => {
-                    self.external_retry_failures += 1;
-                    self.external_last_error = Some(e.clone());
-                    self.log_error(&tag, &format!("外盘 watcher 重建失败: {e}"));
+            }
+            if self.ports.external_watcher.is_some() {
+                let start_res = match self.ports.external_watcher.as_mut() {
+                    Some(w) => w.start(),
+                    None => Err("ExternalMarketWatcher 未注入".to_string()),
+                };
+                match start_res {
+                    Ok(()) => {
+                        self.external_market_degraded = false;
+                        self.external_market_enabled = true;
+                        self.external_degraded_alerted = false;
+                        self.external_retry_attempts = 0;
+                        self.external_retry_failures = 0;
+                        self.external_last_error = None;
+                        self.log_info(&tag, "外盘 watcher 重建成功（解除降级态）");
+                    }
+                    Err(e) => {
+                        self.external_retry_failures += 1;
+                        self.external_last_error = Some(e.clone());
+                        self.log_error(&tag, &format!("外盘 watcher 重建失败: {e}"));
+                    }
                 }
             }
             let managed: Vec<String> = self.external_managed_tokens.iter().cloned().collect();
@@ -713,15 +796,6 @@ impl AbstractEngine {
             let _ = self.trigger_external_trailing_exit_sell(&t, &evt, &st2);
         }
     }
-}
-
-fn info_pair_desc(state: &Option<Map<String, Value>>) -> String {
-    state
-        .as_ref()
-        .and_then(|s| s.get("pair"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("null")
-        .to_string()
 }
 
 fn payload_field(row: &Value, key: &str) -> Option<String> {

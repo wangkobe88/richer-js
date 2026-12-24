@@ -12,6 +12,9 @@ use std::collections::{HashMap, HashSet};
 use indexmap::{IndexMap, IndexSet};
 use richer_core::buy_signal_throttle::BuySignalThrottle;
 use richer_core::fa_shared_constants::{BurstCooldownConfig, BURST_COOLDOWN_DEFAULTS};
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
 use richer_core::tick_debouncer::TickDebouncer;
 use richer_core::timer::{TimerHandle, TimerKind, TimerScheduler};
@@ -181,6 +184,10 @@ pub trait EngineFa: PremiseState + HardExitView {
     fn clear_cheat_factors(&mut self, token: &str) -> bool;
     fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool;
     fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent>;
+    /// `factorAggregator.getStats()` monitoring payload (optional).
+    fn stats(&self) -> Option<Value> {
+        None
+    }
 }
 
 impl EngineFa for FactorAggregator {
@@ -321,6 +328,7 @@ pub struct EnginePorts {
     pub alert_sink: Option<Box<dyn AlertSink>>,
     pub gate_services: Option<Box<dyn GateServices>>,
     pub external_watcher: Option<Box<dyn ExternalMarketWatcher>>,
+    pub external_market_factory: Option<Box<dyn ExternalMarketFactory>>,
     pub collectors: Vec<Box<dyn Collector>>,
     pub sender_resolver: Option<Box<dyn SenderResolverHandle>>,
     pub event_writer: Option<Box<dyn EventWriterHandle>>,
@@ -358,6 +366,7 @@ impl EnginePorts {
             alert_sink: None,
             gate_services: None,
             external_watcher: None,
+            external_market_factory: None,
             collectors: Vec::new(),
             sender_resolver: None,
             event_writer: None,
@@ -440,6 +449,13 @@ pub struct AbstractEngine {
     pub portfolio_id: String,
     pub blockchain: String,
     pub name: String,
+    /// Fixed at construction (JS `this._id`), never regenerated per getStats call.
+    pub engine_id: String,
+    /// Shared collector handles (moved out of `ports.collectors` at construction)
+    /// so the gate-layer pull adapter can read per-token tick rings.
+    pub collectors_rc: Rc<RefCell<Vec<Box<dyn Collector>>>>,
+    /// Current token's platform while a gate-layer call is in flight.
+    pub gate_pull_platform: Rc<RefCell<Option<String>>>,
     pub experiment: Option<Experiment>,
     pub experiment_row: Option<Value>,
     pub experiment_config: Value,
@@ -479,11 +495,14 @@ pub struct AbstractEngine {
     pub external_market_cfg: ExternalMarketConfig,
     pub external_market_enabled: bool,
     pub external_market_degraded: bool,
+    /// Explicit `externalMarket.enabled === false`: no watcher/no managed takeover.
+    pub external_market_disabled: bool,
     pub external_market_retry_ms: f64,
     pub external_managed_tokens: IndexSet<String>,
     pub external_watch_info: IndexMap<String, ExternalWatchInfo>,
     pub external_trailing_states: IndexMap<String, Map<String, Value>>,
-    pub external_alerted: IndexSet<String>,
+    /// Per-token alert dedupe kind (`err.code || 'WATCH_FAILED'`), JS Map<token,kind>.
+    pub external_alerted: IndexMap<String, String>,
     pub external_watch_pending: IndexSet<String>,
     pub external_retry_attempts: u64,
     pub external_retry_failures: u64,
@@ -540,7 +559,10 @@ pub struct ExternalWatchInfo {
 }
 
 impl AbstractEngine {
-    pub fn new(mode: EngineMode, ws_section: &'static str, ports: EnginePorts) -> Self {
+    pub fn new(mode: EngineMode, ws_section: &'static str, mut ports: EnginePorts) -> Self {
+        let engine_id = ports.ids.engine_id("engine", ports.clock.now_ms());
+        let engine_id = if engine_id.is_empty() { "engine".to_string() } else { engine_id };
+        let collectors_rc = Rc::new(RefCell::new(std::mem::take(&mut ports.collectors)));
         Self {
             mode,
             ws_section,
@@ -551,6 +573,9 @@ impl AbstractEngine {
             portfolio_id: String::new(),
             blockchain: "bsc".to_string(),
             name: "Abstract Trading Engine".to_string(),
+            engine_id,
+            collectors_rc,
+            gate_pull_platform: Rc::new(RefCell::new(None)),
             experiment: None,
             experiment_row: None,
             experiment_config: Value::Object(Map::new()),
@@ -599,11 +624,12 @@ impl AbstractEngine {
             },
             external_market_enabled: false,
             external_market_degraded: false,
+            external_market_disabled: false,
             external_market_retry_ms: 15000.0,
             external_managed_tokens: IndexSet::new(),
             external_watch_info: IndexMap::new(),
             external_trailing_states: IndexMap::new(),
-            external_alerted: IndexSet::new(),
+            external_alerted: IndexMap::new(),
             external_watch_pending: IndexSet::new(),
             external_retry_attempts: 0,
             external_retry_failures: 0,
@@ -630,8 +656,8 @@ impl AbstractEngine {
             buy_signal_throttle: BuySignalThrottle::new(None, None, None),
             buy_debouncer: TickDebouncer::new(Some(1500.0), Some(5000.0), DebounceMode::Real),
             sell_confirm_debouncer: SellConfirmDebouncer::new(
-                Some(3500.0),
-                5.0,
+                Some(0.0),
+                0.0,
                 120000.0,
                 DebounceMode::Real,
             ),
@@ -691,7 +717,7 @@ impl AbstractEngine {
 
     pub fn get_bnb_usd(&mut self) -> f64 {
         let mut value = 0.0f64;
-        for c in self.ports.collectors.iter() {
+        for c in self.collectors_rc.borrow().iter() {
             let v = c.get_bnb_usd();
             if v > 0.0 {
                 value = v;
@@ -794,10 +820,7 @@ impl AbstractEngine {
             })
             .unwrap_or(Value::Null);
         let mut engine = Map::new();
-        engine.insert(
-            "id".into(),
-            Value::String(self.ports.ids.engine_id("engine", self.now_ms())),
-        );
+        engine.insert("id".into(), Value::String(self.engine_id.clone()));
         engine.insert("name".into(), Value::String(self.name.clone()));
         engine.insert("mode".into(), Value::String(self.mode.as_str().to_string()));
         engine.insert(
@@ -809,14 +832,23 @@ impl AbstractEngine {
         let mut root = Map::new();
         root.insert("engine".into(), Value::Object(engine));
         root.insert("portfolio".into(), portfolio);
-        root.insert("summary".into(), Value::Null);
+        // JS `_roundSummary ? {totalSignals,buySignals,sellSignals,executedTrades} : null`
+        // with all four undefined → JSON `{}` after initialize (round summary always built).
+        root.insert(
+            "summary".into(),
+            if self.round_summary.is_some() {
+                Value::Object(Map::new())
+            } else {
+                Value::Null
+            },
+        );
         Value::Object(root)
     }
 
     pub fn build_portfolio_summary(&self) -> Value {
         let pf = match self.portfolio_manager.get_portfolio(&self.portfolio_id) {
             Some(p) => p,
-            None => return Value::Null,
+            None => return Value::Object(Map::new()),
         };
         let mut root = Map::new();
         root.insert("totalValue".into(), Value::String(pf.total_value.value_of()));
@@ -832,6 +864,8 @@ impl AbstractEngine {
         root.insert("totalPnL".into(), Value::from(0));
         root.insert("totalPnLPercentage".into(), Value::from(0));
         root.insert("positionCount".into(), Value::from(pf.positions.len() as i64));
+        // JS PM position has no `symbol`/`averagePurchasePrice`/`pnlPercentage`
+        // fields (`p.symbol` etc. undefined → omitted from JSON by JSON.stringify).
         let positions: Vec<Value> = pf
             .positions
             .values()
@@ -841,19 +875,13 @@ impl AbstractEngine {
                     "tokenAddress".into(),
                     Value::String(p.token_address.clone()),
                 );
-                m.insert("symbol".into(), Value::String(p.token_symbol.clone()));
                 m.insert("amount".into(), Value::String(p.amount.value_of()));
-                m.insert(
-                    "averagePurchasePrice".into(),
-                    Value::String(p.average_price.value_of()),
-                );
                 m.insert(
                     "currentPrice".into(),
                     Value::String(p.current_price.value_of()),
                 );
                 m.insert("value".into(), Value::String(p.value.value_of()));
                 m.insert("pnl".into(), p.pnl.clone());
-                m.insert("pnlPercentage".into(), Value::Null);
                 Value::Object(m)
             })
             .collect();
@@ -1095,6 +1123,7 @@ impl AbstractEngine {
         // `_initializeDataSources()`
         self.initialize_data_sources(&pack)?;
 
+        self.install_gate_pull_ticks();
         self.status = EngineStatus::Stopped;
         self.is_stopped = true;
         self.initialized = true;
@@ -1158,10 +1187,12 @@ impl AbstractEngine {
             Some(self.ws.signal_debounce_max_wait_ms),
             DebounceMode::Real,
         );
+        // Neutral placeholder params (§1.4): every sell leg passes腿级 three keys
+        // on touch; bypass legs never touch the confirm debouncer.
         self.sell_confirm_debouncer = SellConfirmDebouncer::new(
-            Some(self.ws.signal_debounce_ms),
+            Some(0.0),
             0.0,
-            self.ws.signal_debounce_max_wait_ms,
+            120000.0,
             DebounceMode::Real,
         );
         let cooldown = if self.ws.buy_signal_cooldown_ms.is_finite() {
@@ -1223,21 +1254,22 @@ impl AbstractEngine {
 
         self.token_pool = TokenPool::new(TokenPoolConfig::default());
 
-        // fresh wallet profiles injection (failure throws)
-        if let Some(loader) = self.ports.fresh_wallet_loader.as_ref() {
-            match loader.load_fresh_wallet_winrates() {
-                Ok(map) => {
-                    let pairs: Vec<(String, f64)> = map.into_iter().collect();
-                    self.ports.fa.set_fresh_wallet_profiles(Some(pairs));
-                }
-                Err(e) => {
-                    return Err(EngineError::new(format!(
-                        "新钱包画像集注入失败（freshWalletHoldPct 依赖）: {e}"
-                    )));
-                }
+        // fresh wallet profiles injection (required port; load failure throws)
+        let loader = self.ports.fresh_wallet_loader.as_ref().ok_or_else(|| {
+            EngineError::new(
+                "新钱包画像集注入失败（freshWalletHoldPct 依赖）: FreshWalletProfilesLoader 未注入",
+            )
+        })?;
+        match loader.load_fresh_wallet_winrates() {
+            Ok(map) => {
+                let pairs: Vec<(String, f64)> = map.into_iter().collect();
+                self.ports.fa.set_fresh_wallet_profiles(Some(pairs));
             }
-        } else {
-            self.ports.fa.set_fresh_wallet_profiles(None);
+            Err(e) => {
+                return Err(EngineError::new(format!(
+                    "新钱包画像集注入失败（freshWalletHoldPct 依赖）: {e}"
+                )));
+            }
         }
 
         if self.is_live() {
@@ -1407,12 +1439,15 @@ impl AbstractEngine {
                 self.log_error(&tag, &format!("senderResolver 停止失败: {e}"));
             }
         }
-        let mut collectors = std::mem::take(&mut self.ports.collectors);
-        for c in collectors.iter_mut() {
-            if let Err(e) = c.stop() {
-                let label = c.platform_label().to_string();
-                self.log_error(&tag, &format!("collector({label}) 停止失败: {e}"));
+        {
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for c in collectors.iter_mut() {
+                if let Err(e) = c.stop() {
+                    let label = c.platform_label().to_string();
+                    self.log_error(&tag, &format!("collector({label}) 停止失败: {e}"));
+                }
             }
+            collectors.clear();
         }
         if let Some(w) = self.ports.external_watcher.as_mut() {
             if let Err(e) = w.stop() {
@@ -1421,6 +1456,7 @@ impl AbstractEngine {
         }
         self.ports.external_watcher = None;
         self.external_market_enabled = false;
+        self.external_market_disabled = false;
         self.external_managed_tokens.clear();
         self.external_trailing_states.clear();
         self.external_watch_info.clear();
@@ -1439,12 +1475,8 @@ impl AbstractEngine {
     }
 
     pub fn get_stats(&mut self) -> Value {
-        let now = self.now_ms();
         let mut engine = Map::new();
-        engine.insert(
-            "id".into(),
-            Value::String(self.ports.ids.engine_id("engine", now)),
-        );
+        engine.insert("id".into(), Value::String(self.engine_id.clone()));
         engine.insert("mode".into(), Value::String(self.mode.as_str().to_string()));
         engine.insert(
             "status".into(),
@@ -1481,9 +1513,27 @@ impl AbstractEngine {
             },
         );
         let mut metrics = Map::new();
+        // JS metrics object key order; trade/signal counters are never
+        // incremented by the JS engine → remain 0 (OQ-M5-6 quirk).
+        metrics.insert("totalTrades".into(), Value::from(0));
+        metrics.insert("successfulTrades".into(), Value::from(0));
+        metrics.insert("failedTrades".into(), Value::from(0));
+        metrics.insert("totalSignals".into(), Value::from(0));
+        metrics.insert("executedSignals".into(), Value::from(0));
         metrics.insert(
             "factorsUpdatedCount".into(),
             Value::from(self.metrics.factors_updated_count),
+        );
+        metrics.insert(
+            "lastFactorsUpdatedAt".into(),
+            self.metrics
+                .last_factors_updated_at
+                .map(Value::from)
+                .unwrap_or(Value::Null),
+        );
+        metrics.insert(
+            "lastBuyEvalAt".into(),
+            self.metrics.last_buy_eval_at.map(Value::from).unwrap_or(Value::Null),
         );
         metrics.insert(
             "debounceFired".into(),
@@ -1497,33 +1547,55 @@ impl AbstractEngine {
             "buySignalThrottled".into(),
             Value::from(self.metrics.buy_signal_throttled),
         );
-        let collectors: Vec<Value> = self
-            .ports
-            .collectors
-            .iter()
-            .map(|c| {
-                let mut m = Map::new();
-                m.insert(
-                    "platform".into(),
-                    Value::String(c.platform_label().to_string()),
-                );
-                m.insert(
-                    "lastMessageAt".into(),
-                    c.get_last_message_at()
-                        .map(Value::from)
-                        .unwrap_or(Value::Null),
-                );
-                Value::Object(m)
-            })
-            .collect();
+        let collectors: Vec<Value> = {
+            let collectors_list = self.collectors_rc.borrow();
+            collectors_list
+                .iter()
+                .map(|c| {
+                    let mut m = Map::new();
+                    m.insert(
+                        "platform".into(),
+                        Value::String(c.platform_label().to_string()),
+                    );
+                    m.insert(
+                        "lastMessageAt".into(),
+                        c.get_last_message_at()
+                            .map(Value::from)
+                            .unwrap_or(Value::Null),
+                    );
+                    m.insert(
+                        "stats".into(),
+                        c.get_stats().unwrap_or(Value::Null),
+                    );
+                    Value::Object(m)
+                })
+                .collect()
+        };
         let mut root = Map::new();
         root.insert("engine".into(), Value::Object(engine));
         root.insert("metrics".into(), Value::Object(metrics));
         root.insert("collectors".into(), Value::Array(collectors));
-        root.insert("senderResolver".into(), Value::Null);
-        root.insert("eventWriter".into(), Value::Null);
-        root.insert("factorAggregator".into(), Value::Null);
-        root.insert("tokenPool".into(), Value::Null);
+        root.insert(
+            "senderResolver".into(),
+            self.ports
+                .sender_resolver
+                .as_ref()
+                .and_then(|r| r.stats())
+                .unwrap_or(Value::Null),
+        );
+        root.insert(
+            "eventWriter".into(),
+            self.ports
+                .event_writer
+                .as_ref()
+                .and_then(|w| w.stats())
+                .unwrap_or(Value::Null),
+        );
+        root.insert(
+            "factorAggregator".into(),
+            self.ports.fa.stats().unwrap_or(Value::Null),
+        );
+        root.insert("tokenPool".into(), self.token_pool.get_stats().to_json());
         root.insert(
             "debouncePending".into(),
             Value::from(self.buy_debouncer.size() as i64),

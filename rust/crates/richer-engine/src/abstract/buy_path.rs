@@ -82,6 +82,60 @@ pub fn evaluate_gate_layer_pure(
     )
 }
 
+/// Engine adapter for the gate-layer memory ring pull (`_gateLayerPullTicks` /
+/// `_cheatRingPull`): selects the collector matching the token's platform
+/// (falling back to the first collector) and calls `Collector::pull_token_ticks`.
+pub struct EnginePullTicks {
+    collectors: std::rc::Rc<std::cell::RefCell<Vec<Box<dyn crate::traits::Collector>>>>,
+    preferred_platform: std::rc::Rc<std::cell::RefCell<Option<String>>>,
+}
+
+impl EnginePullTicks {
+    fn pull_inner(&mut self, token: &str, _anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        let pref = self.preferred_platform.borrow().clone();
+        let collectors = self.collectors.borrow();
+        let selected = pref
+            .as_deref()
+            .and_then(|p| collectors.iter().find(|c| c.platform_label() == p))
+            .or_else(|| collectors.first());
+        let c = match selected {
+            Some(c) => c,
+            None => return Ok(JsVal::Null),
+        };
+        match c.pull_token_ticks(token) {
+            Some(p) => {
+                let rows: Vec<JsVal> = p
+                    .rows
+                    .iter()
+                    .map(|r| JsVal::from_json_value(r))
+                    .collect();
+                Ok(JsVal::object_from(vec![
+                    ("rows".to_string(), JsVal::array(rows)),
+                    (
+                        "anchorTickCount".to_string(),
+                        JsVal::Number(p.anchor_tick_count as f64),
+                    ),
+                    ("capped".to_string(), JsVal::Bool(p.capped)),
+                    ("partial".to_string(), JsVal::Bool(p.partial)),
+                ]))
+            }
+            None => Ok(JsVal::Null),
+        }
+    }
+}
+
+impl richer_analysis::buy_point::service::PullTicks for EnginePullTicks {
+    fn pull(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        self.pull_inner(token, anchor_ms)
+    }
+}
+
+impl richer_analysis::cheat_service::types::PullTicksSource for EnginePullTicks {
+    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        self.pull_inner(token, anchor_ms)
+    }
+}
+
 impl AbstractEngine {
     // ── helpers ──
 
@@ -357,6 +411,29 @@ impl AbstractEngine {
     // ── unified gate-layer evaluation (§5.3) ──
 
     #[allow(clippy::too_many_arguments)]
+    /// Wire the engine memory ring pull into injected `GateServices` (BP + cheat).
+    pub fn install_gate_pull_ticks(&mut self) {
+        if self.ports.gate_services.is_none() {
+            return;
+        }
+        let collectors = self.collectors_rc.clone();
+        let preferred = self.gate_pull_platform.clone();
+        let bp_pull: Box<dyn richer_analysis::buy_point::service::PullTicks> =
+            Box::new(EnginePullTicks {
+                collectors: collectors.clone(),
+                preferred_platform: preferred.clone(),
+            });
+        let cheat_pull: Box<dyn richer_analysis::cheat_service::types::PullTicksSource> =
+            Box::new(EnginePullTicks {
+                collectors,
+                preferred_platform: preferred,
+            });
+        if let Some(services) = self.ports.gate_services.as_mut() {
+            services.set_pull_ticks(Some(bp_pull));
+            services.set_cheat_pull_ticks(Some(cheat_pull));
+        }
+    }
+
     pub fn evaluate_gate_layer(
         &mut self,
         token_address: &str,
@@ -371,12 +448,14 @@ impl AbstractEngine {
         let exp_id = self.experiment_id.clone();
         let act_enabled = self.act_front_gate_enabled;
         let is_live = self.is_live();
+        let preferred = self.platform_for_token(token_address);
+        *self.gate_pull_platform.borrow_mut() = preferred;
         let services = self
             .ports
             .gate_services
             .as_mut()
             .ok_or_else(|| "门层服务未注入".to_string())?;
-        let outcome = evaluate_gate_layer_pure(
+        let outcome_res = evaluate_gate_layer_pure(
             &mut **services,
             token_address,
             &token_js,
@@ -387,7 +466,9 @@ impl AbstractEngine {
             &exp_id,
             act_enabled,
             is_live,
-        )?;
+        );
+        *self.gate_pull_platform.borrow_mut() = None;
+        let outcome = outcome_res?;
         // effects in JS order: metadata queue → status failed → FA projection
         if let (Some(sid), Some(meta)) = (signal_id, outcome.meta_update.as_ref()) {
             self.queue_signal_metadata_write(sid, jsval_to_json(meta));
@@ -595,9 +676,18 @@ impl AbstractEngine {
                 )
             };
             if let Some(ts) = row {
-                if let Ok(db_row) = ts.to_database_format() {
-                    if let Some(repo) = self.ports.signal_repo.as_deref() {
-                        let _ = repo.insert_signal(&db_row);
+                match ts.to_database_format() {
+                    Ok(db_row) => {
+                        if let Some(repo) = self.ports.signal_repo.as_deref() {
+                            if let Err(e) = repo.insert_signal(&db_row) {
+                                let tag = self.exp_tag();
+                                self.log_warn(&tag, &format!("观察信号落库失败: {e}"));
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        let tag = self.exp_tag();
+                        self.log_warn(&tag, &format!("观察信号落库失败: {e}"));
                     }
                 }
             }

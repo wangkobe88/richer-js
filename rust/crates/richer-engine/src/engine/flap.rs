@@ -8,12 +8,12 @@ use richer_strategy::strategy::value::JsVal;
 use serde_json::Value;
 
 use crate::engine::fourmeme::{
-    hook_graduation, hook_quote_set, hook_token_create, FourMemeWssTradingEngine,
+    hook_backfill_token_create, hook_graduation, hook_quote_set, hook_token_create,
+    js_initial_balance, FourMemeWssTradingEngine, DEFAULT_INITIAL_BALANCE,
 };
 use crate::r#abstract::lifecycle::{
     AbstractEngine, EngineError, EngineMode, EnginePorts, ExperimentInit,
 };
-use crate::r#abstract::scans::{GraduationInfo, NewTokenInfo};
 use crate::r#abstract::signals::{EngineSignal, TradeOutcome};
 
 pub struct FlapWssTradingEngine {
@@ -25,11 +25,12 @@ impl FlapWssTradingEngine {
         let mut inner = AbstractEngine::new(mode, "flapWs", ports);
         inner.name = "Flap WSS Trading Engine".to_string();
         inner.platform_override = Some(vec!["flap".to_string()]);
+        inner.initial_balance = Some(DEFAULT_INITIAL_BALANCE);
         Self { inner }
     }
 
     pub fn with_initial_balance(mut self, initial_balance: Option<f64>) -> Self {
-        self.inner.initial_balance = initial_balance;
+        self.inner.initial_balance = js_initial_balance(initial_balance);
         self
     }
 
@@ -88,25 +89,30 @@ impl FlapWssTradingEngine {
         self.inner.get_status()
     }
 
-    /// Collector token_create hook (platform fixed to `flap`): enqueue
-    /// `wss_events kind='token_create'` + `_handleNewToken`.
-    pub fn on_collector_token_create(&mut self, info: &NewTokenInfo) {
+    /// Collector token_create hook (platform fixed to `flap`): enqueue the full
+    /// `info` object verbatim + `_handleNewToken`.
+    pub fn on_collector_token_create(&mut self, info: &Value) {
         hook_token_create(&mut self.inner, "flap", info);
     }
 
-    /// Collector graduation hook (platform fixed to `flap`).
-    pub fn on_collector_graduation(&mut self, info: &GraduationInfo) {
+    /// T426 backfill hook: enqueue `wss_events` row only.
+    pub fn on_backfill_token_create(&mut self, info: &Value) {
+        hook_backfill_token_create(&self.inner, "flap", info);
+    }
+
+    /// Collector graduation hook (platform fixed to `flap`; full info payload).
+    pub fn on_collector_graduation(&mut self, info: &Value) {
         hook_graduation(&mut self.inner, "flap", info);
     }
 
-    pub fn on_collector_quote_set(&mut self, payload: &Value) {
-        hook_quote_set(&self.inner, "flap", payload);
+    pub fn on_collector_quote_set(&mut self, info: &Value) {
+        hook_quote_set(&self.inner, "flap", info);
     }
 
     pub fn collector_labels(&self) -> Vec<String> {
         self.inner
-            .ports
-            .collectors
+            .collectors_rc
+            .borrow()
             .iter()
             .map(|c| c.platform_label().to_string())
             .collect()
@@ -142,9 +148,40 @@ pub struct FourMemeHooks<'a> {
 }
 
 impl<'a> FourMemeHooks<'a> {
-    pub fn on_collector_token_create(&mut self, _platform: &str, info: &NewTokenInfo) {
+    pub fn on_collector_token_create(&mut self, _platform: &str, info: &Value) {
         // Flap collector platform is fixed 'flap' (same enqueue + persist as FourMeme).
         hook_token_create(&mut self.engine.inner, "flap", info);
+    }
+    pub fn on_backfill_token_create(&mut self, _platform: &str, info: &Value) {
+        hook_backfill_token_create(&self.engine.inner, "flap", info);
+    }
+    pub fn on_collector_graduation(&mut self, _platform: &str, info: &Value) {
+        hook_graduation(&mut self.engine.inner, "flap", info);
+    }
+    pub fn on_collector_quote_set(&mut self, info: &Value) {
+        hook_quote_set(&self.engine.inner, "flap", info);
+    }
+}
+
+impl richer_collector::sinks::Callbacks for FlapWssTradingEngine {
+    fn on_token_create(&mut self, info: &Value) {
+        self.on_collector_token_create(info);
+    }
+    fn on_tick(&mut self, _info: &Value) {}
+    fn on_graduation(&mut self, info: &Value) {
+        self.on_collector_graduation(info);
+    }
+    fn on_quote_set(&mut self, info: &Value) {
+        self.on_collector_quote_set(info);
+    }
+    fn on_backfill_token_create(&mut self, info: &Value) {
+        hook_backfill_token_create(&self.inner, "flap", info);
+    }
+    fn has_on_quote_set(&self) -> bool {
+        true
+    }
+    fn has_on_backfill_token_create(&self) -> bool {
+        true
     }
 }
 

@@ -16,6 +16,16 @@ use crate::r#abstract::scans::{GraduationInfo, NewTokenInfo};
 use crate::r#abstract::signals::{EngineSignal, TradeOutcome};
 use crate::traits::Collector;
 
+pub const DEFAULT_INITIAL_BALANCE: f64 = 100.0;
+
+/// JS `engineConfig.initialBalance || 100` (0/NaN falsy → 100).
+pub(crate) fn js_initial_balance(v: Option<f64>) -> Option<f64> {
+    Some(match v {
+        Some(n) if n != 0.0 && !n.is_nan() => n,
+        _ => DEFAULT_INITIAL_BALANCE,
+    })
+}
+
 pub struct FourMemeWssTradingEngine {
     pub inner: AbstractEngine,
 }
@@ -24,11 +34,12 @@ impl FourMemeWssTradingEngine {
     pub fn new(mode: EngineMode, ports: EnginePorts) -> Self {
         let mut inner = AbstractEngine::new(mode, "fourmemeWs", ports);
         inner.name = "FourMeme WSS Trading Engine".to_string();
+        inner.initial_balance = Some(DEFAULT_INITIAL_BALANCE);
         Self { inner }
     }
 
     pub fn with_initial_balance(mut self, initial_balance: Option<f64>) -> Self {
-        self.inner.initial_balance = initial_balance;
+        self.inner.initial_balance = js_initial_balance(initial_balance);
         self
     }
 
@@ -87,28 +98,35 @@ impl FourMemeWssTradingEngine {
         self.inner.get_status()
     }
 
-    /// Collector `onTokenCreate` hook: enqueue wss_events token_create row and
-    /// persist experiment_tokens (`_handleNewToken`).
-    pub fn on_collector_token_create(&mut self, platform: &str, info: &NewTokenInfo) {
+    /// Collector `onTokenCreate(info)` hook: enqueue the full `info` object
+    /// verbatim as `wss_events kind='token_create'` then persist
+    /// experiment_tokens (`_handleNewToken`).
+    pub fn on_collector_token_create(&mut self, platform: &str, info: &Value) {
         hook_token_create(&mut self.inner, platform, info);
     }
 
-    /// Collector `onGraduation` hook: enqueue wss_events graduation row and run
-    /// `_handleGraduation`.
-    pub fn on_collector_graduation(&mut self, platform: &str, info: &GraduationInfo) {
+    /// T426 `onBackfillTokenCreate(info)`: enqueue `wss_events` row only
+    /// (no token pool / FA / experiment_tokens / ring seeding).
+    pub fn on_backfill_token_create(&mut self, platform: &str, info: &Value) {
+        hook_backfill_token_create(&self.inner, platform, info);
+    }
+
+    /// Collector `onGraduation(info)` hook: enqueue the full `info` object
+    /// verbatim as `wss_events kind='graduation'` then run `_handleGraduation`.
+    pub fn on_collector_graduation(&mut self, platform: &str, info: &Value) {
         hook_graduation(&mut self.inner, platform, info);
     }
 
-    pub fn on_collector_quote_set(&mut self, platform: &str, payload: &Value) {
-        hook_quote_set(&self.inner, platform, payload);
+    pub fn on_collector_quote_set(&mut self, platform: &str, info: &Value) {
+        hook_quote_set(&self.inner, platform, info);
     }
 
     /// Collector stop chain check helper (tests / adapters): invoke registered
     /// collectors' stop order is owned by `AbstractEngine::stop`.
     pub fn collector_labels(&self) -> Vec<String> {
         self.inner
-            .ports
-            .collectors
+            .collectors_rc
+            .borrow()
             .iter()
             .map(|c| c.platform_label().to_string())
             .collect()
@@ -126,74 +144,69 @@ pub fn boxes_as_collector(c: Box<dyn Collector>) -> Box<dyn Collector> {
 }
 
 /// Shared collector token_create hook: enqueue `wss_events kind='token_create'`
-/// (persistence only) then run `_handleNewToken` (`handle_new_token`).
+/// with the full collector `info` object verbatim (JS `_eventWriter.enqueue('token_create', platform, info)`)
+/// then run `_handleNewToken` (`handle_new_token`).
 pub(crate) fn hook_token_create(
     engine: &mut AbstractEngine,
     platform: &str,
-    info: &NewTokenInfo,
+    info: &Value,
 ) {
-    let mut payload = serde_json::Map::new();
-    payload.insert("token".into(), Value::String(info.token.clone()));
-    payload.insert(
-        "symbol".into(),
-        info.symbol
-            .clone()
-            .map(Value::String)
-            .unwrap_or(Value::Null),
-    );
-    payload.insert(
-        "name".into(),
-        info.name.clone().map(Value::String).unwrap_or(Value::Null),
-    );
-    payload.insert("blockTimeMs".into(), serde_json::json!(info.block_time_ms));
-    if let Some(tx) = &info.tx_hash {
-        payload.insert("txHash".into(), Value::String(tx.clone()));
-    }
-    if let Some(c) = &info.creator {
-        payload.insert("creator".into(), Value::String(c.clone()));
-    }
-    if let Some(bn) = info.block_number {
-        payload.insert("blockNumber".into(), Value::from(bn));
-    }
-    if let Some(ts) = info.total_supply {
-        payload.insert("totalSupply".into(), serde_json::json!(ts));
-    }
     if let Some(w) = engine.ports.event_writer.as_ref() {
-        w.enqueue("token_create", platform, &Value::Object(payload));
+        w.enqueue("token_create", platform, info);
     }
-    engine.handle_new_token(info, platform);
+    let parsed = NewTokenInfo::from_collector_value(info);
+    engine.handle_new_token(&parsed, platform);
+}
+
+/// T426 backfill hook: enqueue `wss_events kind='token_create'` only.
+pub(crate) fn hook_backfill_token_create(
+    engine: &AbstractEngine,
+    platform: &str,
+    info: &Value,
+) {
+    if let Some(w) = engine.ports.event_writer.as_ref() {
+        w.enqueue("token_create", platform, info);
+    }
 }
 
 /// Shared collector graduation hook: enqueue `wss_events kind='graduation'`
-/// then run `_handleGraduation` (`handle_graduation`).
+/// with the full collector `info` object verbatim, then run
+/// `_handleGraduation` (`handle_graduation`).
 pub(crate) fn hook_graduation(
     engine: &mut AbstractEngine,
     platform: &str,
-    info: &GraduationInfo,
+    info: &Value,
 ) {
-    let mut payload = serde_json::Map::new();
-    payload.insert("token".into(), Value::String(info.token.clone()));
-    if let Some(f) = info.funds_bnb {
-        payload.insert("fundsBnb".into(), serde_json::json!(f));
-    }
-    if let Some(q) = &info.quote_token {
-        payload.insert("quoteToken".into(), Value::String(q.clone()));
-    }
-    if let Some(d) = &info.dex_pool {
-        payload.insert("dexPool".into(), Value::String(d.clone()));
-    }
-    if let Some(q) = &info.quote {
-        payload.insert("quote".into(), Value::String(q.clone()));
-    }
     if let Some(w) = engine.ports.event_writer.as_ref() {
-        w.enqueue("graduation", platform, &Value::Object(payload));
+        w.enqueue("graduation", platform, info);
     }
-    engine.handle_graduation(info);
+    let parsed = GraduationInfo::from_collector_value(info);
+    engine.handle_graduation(&parsed);
 }
 
-/// Shared collector quote-set hook.
-pub(crate) fn hook_quote_set(engine: &AbstractEngine, platform: &str, payload: &Value) {
+/// Shared collector quote-set hook (payload passed verbatim).
+pub(crate) fn hook_quote_set(engine: &AbstractEngine, platform: &str, info: &Value) {
     if let Some(w) = engine.ports.event_writer.as_ref() {
-        w.enqueue("token_quote_set", platform, payload);
+        w.enqueue("token_quote_set", platform, info);
+    }
+}
+
+impl richer_collector::sinks::Callbacks for FourMemeWssTradingEngine {
+    fn on_token_create(&mut self, info: &Value) {
+        self.on_collector_token_create("fourmeme", info);
+    }
+    fn on_tick(&mut self, _info: &Value) {}
+    fn on_graduation(&mut self, info: &Value) {
+        self.on_collector_graduation("fourmeme", info);
+    }
+    fn on_quote_set(&mut self, _info: &Value) {}
+    fn on_backfill_token_create(&mut self, info: &Value) {
+        hook_backfill_token_create(&self.inner, "fourmeme", info);
+    }
+    fn has_on_quote_set(&self) -> bool {
+        false
+    }
+    fn has_on_backfill_token_create(&self) -> bool {
+        true
     }
 }

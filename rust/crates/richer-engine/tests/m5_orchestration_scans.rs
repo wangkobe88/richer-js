@@ -30,18 +30,20 @@ fn wss_down_guard_self_heal_wss_down_and_recovery() {
         json!({"tradeAmount": 0.1}),
     );
     let now = w.clock.now();
-    // no last message → no anchor → no flag, no reconnect
+    // no last message and no startTime → no anchor → no flag, no reconnect
     w.collector_last_msg.set(None);
+    w.collector_start_time.set(None);
     w.engine.check_wss_down_guard();
     assert!(!w.engine.wss_down_flagged);
     assert_eq!(w.collector_reconnect.get(), 0);
-    // stale 300000ms (self heal default 300000) → reconnect, below down threshold 900000
-    w.collector_last_msg.set(Some(now - 300_000.0));
+    // never-received collector: JS `last || c.stats?.startTime` anchors at startTime
+    w.collector_last_msg.set(None);
+    w.collector_start_time.set(Some(now - 300_000.0));
     w.engine.check_wss_down_guard();
     assert_eq!(w.collector_reconnect.get(), 1);
     assert!(!w.engine.wss_down_flagged);
-    // stale 900000ms → flag + wss_down status update
-    w.collector_last_msg.set(Some(now - 900_000.0));
+    // still no messages at 900s from startTime → flag + wss_down status update
+    w.collector_start_time.set(Some(now - 900_000.0));
     w.engine.check_wss_down_guard();
     assert_eq!(w.collector_reconnect.get(), 2);
     assert!(w.engine.wss_down_flagged);
@@ -52,19 +54,75 @@ fn wss_down_guard_self_heal_wss_down_and_recovery() {
     let count = w.exps.0.borrow().status_updates.len();
     w.engine.check_wss_down_guard();
     assert_eq!(w.exps.0.borrow().status_updates.len(), count);
-    // recovered: fresh message → flag cleared + running status
+    // only startTime fresh does NOT clear flag: JS `else if (flagged && anyLast)`
+    // requires at least one collector that has actually received a message.
+    w.collector_start_time.set(Some(now - 1000.0));
+    w.collector_last_msg.set(None);
+    w.engine.check_wss_down_guard();
+    assert!(w.engine.wss_down_flagged);
+    assert_eq!(w.exps.0.borrow().status_updates.len(), count);
+    // recovered: truthy fresh last message → flag cleared + running status
     w.collector_last_msg.set(Some(now - 1000.0));
     w.engine.check_wss_down_guard();
     assert!(!w.engine.wss_down_flagged);
     assert!(w.logger.contains("WSS 已恢复收数，实验状态回写 running"));
     let last = w.exps.0.borrow().status_updates.last().cloned().unwrap();
     assert_eq!(last.1["status"], "running");
+    // stale last message → reconnect + down again
+    let rec_before = w.collector_reconnect.get();
+    w.collector_last_msg.set(Some(now - 900_000.0));
+    w.engine.check_wss_down_guard();
+    assert!(w.engine.wss_down_flagged);
+    assert_eq!(w.collector_reconnect.get(), rec_before + 1);
     // non-running status → early return
     w.engine.status = richer_engine::r#abstract::lifecycle::EngineStatus::Stopped;
-    w.collector_last_msg.set(Some(now - 900_000.0));
     let rec = w.collector_reconnect.get();
     w.engine.check_wss_down_guard();
     assert_eq!(w.collector_reconnect.get(), rec);
+}
+
+#[test]
+fn wss_down_guard_truthy_zero_and_nan_fall_back_to_start_time() {
+    let mut w = started_world(
+        WorldOpts {
+            with_collector: true,
+            ..WorldOpts::default()
+        },
+        json!({"tradeAmount": 0.1}),
+    );
+    let now = w.clock.now();
+    // last=Some(0) is falsy in JS (`last || startTime`): must not be treated as epoch anchor
+    w.collector_last_msg.set(Some(0.0));
+    w.collector_start_time.set(Some(now - 1000.0));
+    w.engine.check_wss_down_guard();
+    assert_eq!(w.collector_reconnect.get(), 0);
+    assert!(!w.engine.wss_down_flagged);
+    // last=Some(0) with no startTime → no anchor at all
+    w.collector_last_msg.set(Some(0.0));
+    w.collector_start_time.set(None);
+    w.engine.check_wss_down_guard();
+    assert_eq!(w.collector_reconnect.get(), 0);
+    assert!(!w.engine.wss_down_flagged);
+    // last=NaN falsy → startTime anchors and triggers down
+    w.collector_last_msg.set(Some(f64::NAN));
+    w.collector_start_time.set(Some(now - 900_000.0));
+    w.engine.check_wss_down_guard();
+    assert_eq!(w.collector_reconnect.get(), 1);
+    assert!(w.engine.wss_down_flagged);
+    // last=Some(0) + stale startTime → still flags via startTime (anyLast stays false)
+    let mut w2 = started_world(
+        WorldOpts {
+            with_collector: true,
+            ..WorldOpts::default()
+        },
+        json!({"tradeAmount": 0.1}),
+    );
+    w2.collector_last_msg.set(Some(0.0));
+    w2.collector_start_time.set(Some(now - 900_000.0));
+    w2.engine.check_wss_down_guard();
+    assert!(w2.engine.wss_down_flagged);
+    let last = w2.exps.0.borrow().status_updates.last().cloned().unwrap();
+    assert_eq!(last.1["status"], "wss_down");
 }
 
 #[test]
@@ -114,11 +172,17 @@ fn evict_stale_monitoring_tokens_protects_holdings_buying_selling_debounce_ancho
         now,
     );
     assert!(ev.is_empty());
+    let leg_opts = richer_core::sell_confirm_debouncer::SellLegOpts::from_f64s(
+        Some(3500.0),
+        Some(5.0),
+        Some(120000.0),
+        None,
+    );
     let ev2 = w.engine.sell_confirm_debouncer.touch_real(
         &mut *w.engine.ports.timer,
         "0xsellpending",
         Some(&json!({"tx_hash": "0x2", "log_index": 1})),
-        None,
+        Some(&leg_opts),
         now,
     );
     assert!(ev2.is_empty());
@@ -291,4 +355,42 @@ fn handle_new_token_save_error_logged_and_not_retried() {
     w.engine.ports.token_repo = Some(Box::new(w.tokens.clone()));
     w.engine.handle_new_token(&info, "fourmeme");
     assert!(w.tokens.0.borrow().saved.is_empty());
+}
+
+#[test]
+fn scan_stalled_sell_legs_returns_early_when_disabled() {
+    let mut w = started_world(WorldOpts::default(), json!({"tradeAmount": 0.1}));
+    assert!(!w.engine.stalled_sell_leg_scan_enabled);
+    w.seed_holding("0xaaa", "AAA", 1.0, 2.0);
+    w.fa.snapshot(
+        "0xaaa",
+        richer_engine::r#abstract::lifecycle::FaTokenSnapshot {
+            last_tick_at: Some(w.clock.now() - 120_000.0),
+            last_substantial_tick_at: Some(w.clock.now() - 120_000.0),
+            graduated: false,
+            last_funds_bnb: 0.0,
+            current_price_bnb: 0.003,
+            platform: Some("fourmeme".into()),
+            symbol: Some("AAA".into()),
+            total_supply: 1e9,
+            creator_address: None,
+            quote_token: None,
+            tick_count: 5,
+        },
+    );
+    w.fa.factors(
+        "0xaaa",
+        &[
+            ("profitPercent", FactorValueLike::Num(30.0)),
+            ("currentPrice", FactorValueLike::Num(2.6)),
+            ("idleSecSinceLastSubstantialTick", FactorValueLike::Num(120.0)),
+        ],
+    );
+    // Disabled (no stall leg in pack): direct call must not scan/sell.
+    w.engine.scan_stalled_sell_legs();
+    assert!(w.signals.0.borrow().insert_calls.is_empty());
+    // Flipping the guard on lets the same call evaluate & emit the sell signal.
+    w.engine.stalled_sell_leg_scan_enabled = true;
+    w.engine.scan_stalled_sell_legs();
+    assert!(!w.signals.0.borrow().insert_calls.is_empty());
 }

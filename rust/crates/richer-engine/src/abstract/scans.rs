@@ -23,6 +23,47 @@ pub struct GraduationInfo {
     pub dex_pool: Option<String>,
     pub quote: Option<String>,
     pub platform: Option<String>,
+    // Full collector payload fields (collector-core §2.2):
+    pub offers: Option<f64>,
+    pub token_amount: Option<f64>,
+    pub funds_quote: Option<f64>,
+    pub block_number: Option<i64>,
+    pub block_time_ms: Option<f64>,
+    pub tx_hash: Option<String>,
+    /// JS `info.quote !== undefined` (key present, even if null/empty).
+    pub quote_defined: bool,
+}
+
+impl GraduationInfo {
+    pub fn quote_is_defined(&self) -> bool {
+        self.quote_defined || self.quote.is_some()
+    }
+
+    /// Parse a full collector `graduation` info object (fourmeme / flap shapes).
+    pub fn from_collector_value(info: &Value) -> Self {
+        let str_field = |k: &str| info.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
+        let num_field = |k: &str| value_num(info.get(k));
+        let quote_defined = info
+            .as_object()
+            .map(|m| m.contains_key("quote"))
+            .unwrap_or(false);
+        let block_number = value_num(info.get("blockNumber")).map(|n| n as i64);
+        Self {
+            token: str_field("token").unwrap_or_default(),
+            funds_bnb: num_field("fundsBnb"),
+            quote_token: str_field("quoteToken"),
+            dex_pool: str_field("dexPool"),
+            quote: str_field("quote"),
+            platform: str_field("platform"),
+            offers: num_field("offers"),
+            token_amount: num_field("tokenAmount"),
+            funds_quote: num_field("fundsQuote"),
+            block_number,
+            block_time_ms: num_field("blockTimeMs"),
+            tx_hash: str_field("txHash"),
+            quote_defined,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -40,6 +81,43 @@ pub struct NewTokenInfo {
     pub event_ts_sec: Option<f64>,
     pub meta: Option<String>,
     pub tax_token: Option<Value>,
+}
+
+impl NewTokenInfo {
+    /// Parse a full collector `token_create` info object (fourmeme / flap).
+    pub fn from_collector_value(info: &Value) -> Self {
+        let str_field = |k: &str| info.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
+        let block_number = value_num(info.get("blockNumber")).map(|n| n as i64);
+        Self {
+            token: str_field("token").unwrap_or_default(),
+            symbol: str_field("symbol"),
+            name: str_field("name"),
+            total_supply: value_num(info.get("totalSupply")),
+            creator: str_field("creator"),
+            request_id: str_field("requestId"),
+            block_number,
+            block_time_ms: value_num(info.get("blockTimeMs")).unwrap_or(0.0),
+            tx_hash: str_field("txHash"),
+            nonce: info.get("nonce").cloned(),
+            event_ts_sec: value_num(info.get("eventTsSec")),
+            meta: str_field("meta"),
+            tax_token: info.get("taxToken").cloned(),
+        }
+    }
+}
+
+fn value_num(v: Option<&Value>) -> Option<f64> {
+    match v {
+        None | Some(Value::Null) => None,
+        Some(x) => {
+            let n = crate::config::to_js_number(x);
+            if n.is_finite() {
+                Some(n)
+            } else {
+                None
+            }
+        }
+    }
 }
 
 impl AbstractEngine {
@@ -118,6 +196,9 @@ impl AbstractEngine {
 
     /// `_scanStalledSellLegs()` (§6.6).
     pub fn scan_stalled_sell_legs(&mut self) {
+        if !self.stalled_sell_leg_scan_enabled {
+            return;
+        }
         let pre_scan_ms = self.stalled_scan_after_sec * 1000.0;
         let holdings = self.get_all_holdings();
         for holding in holdings {
@@ -278,7 +359,7 @@ impl AbstractEngine {
         if self.status != super::lifecycle::EngineStatus::Running || self.is_stopped {
             return;
         }
-        if self.ports.collectors.is_empty() {
+        if self.collectors_rc.borrow().is_empty() {
             return;
         }
         let now = self.now_ms();
@@ -286,30 +367,41 @@ impl AbstractEngine {
         let mut any_anchor = false;
         let mut worst_silent = 0.0f64;
         let mut to_reconnect: Vec<usize> = Vec::new();
-        for (idx, c) in self.ports.collectors.iter().enumerate() {
-            let last = c.get_last_message_at();
-            if last.is_some() {
-                any_last = true;
-            }
-            let since = match last {
-                Some(t) => t,
-                None => continue,
-            };
-            any_anchor = true;
-            let silent = now - since;
-            if silent > worst_silent {
-                worst_silent = silent;
-            }
-            if silent >= self.ws.wss_self_heal_ms {
-                to_reconnect.push(idx);
+        {
+            let collectors = self.collectors_rc.borrow();
+            for (idx, c) in collectors.iter().enumerate() {
+                // JS `const since = last || c.stats?.startTime || null`:
+                // truthy check treats 0/NaN as falsy and falls back to startTime.
+                let last = c.get_last_message_at();
+                let last_truthy = last.filter(|t| *t != 0.0 && !t.is_nan());
+                if last_truthy.is_some() {
+                    any_last = true;
+                }
+                let since = match last_truthy
+                    .or_else(|| c.get_start_time().filter(|t| *t != 0.0 && !t.is_nan()))
+                {
+                    Some(t) => t,
+                    None => continue,
+                };
+                any_anchor = true;
+                let silent = now - since;
+                if silent > worst_silent {
+                    worst_silent = silent;
+                }
+                if silent >= self.ws.wss_self_heal_ms {
+                    to_reconnect.push(idx);
+                }
             }
         }
         let tag = self.exp_tag();
-        for idx in to_reconnect {
-            if let Some(c) = self.ports.collectors.get_mut(idx) {
-                if let Err(e) = c.force_reconnect() {
-                    let msg = format!("强制重连失败: {e}");
-                    self.log_error(&tag, &msg);
+        {
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for idx in to_reconnect {
+                if let Some(c) = collectors.get_mut(idx) {
+                    if let Err(e) = c.force_reconnect() {
+                        let msg = format!("强制重连失败: {e}");
+                        self.log_error(&tag, &msg);
+                    }
                 }
             }
         }
@@ -391,7 +483,7 @@ impl AbstractEngine {
         for t in self.restore_anchors.keys() {
             protected.insert(t.to_lowercase());
         }
-        let mut to_remove: Vec<(String, String, String)> = Vec::new();
+        let mut to_remove: Vec<(String, String, String, f64)> = Vec::new();
         for token in self.token_pool.get_all_tokens() {
             if token.status != "monitoring" {
                 continue;
@@ -404,21 +496,30 @@ impl AbstractEngine {
             if protected.contains(&addr) {
                 continue;
             }
-            to_remove.push((token.token.clone(), token.chain.clone(), addr));
+            let symbol = token
+                .symbol
+                .clone()
+                .or_else(|| {
+                    self.get_token(&addr)
+                        .and_then(|t| t.symbol.clone())
+                })
+                .unwrap_or_default();
+            to_remove.push((token.token.clone(), token.chain.clone(), symbol, age_ms));
         }
         let mut evicted = 0usize;
-        for (token_addr, chain, addr_lower) in to_remove {
-            let symbol = self
-                .get_token(&addr_lower)
-                .and_then(|t| t.symbol.clone())
-                .unwrap_or_default();
+        for (token_addr, chain, symbol, age_ms) in to_remove {
             if self
                 .token_pool
                 .remove_token(&token_addr, Some(&chain))
                 .is_some()
             {
                 evicted += 1;
-                let msg = format!("监控超时票淘汰 | {} age={}h", symbol, ">");
+                let msg = format!(
+                    "监控超时票淘汰 | {} {} age={}h",
+                    symbol,
+                    token_addr,
+                    js_to_fixed(age_ms / 3600000.0, 1)
+                );
                 let tag = self.exp_tag();
                 self.log_info(&tag, &msg);
             }
@@ -467,18 +568,40 @@ impl AbstractEngine {
                 info.token
             );
             self.notify_live_alert("🎓 持仓代币毕业（需人工处置）", &msg);
-            if self.ports.external_watcher.is_some() && qty > 0.0 {
-                let platform = token.platform.clone();
+            // DIV-M4-001 E5: degraded state must NOT skip managed takeover
+            // (the hook is independent of `external_watcher` presence); only
+            // explicit `enabled:false` / non-fourmeme-flap platforms skip.
+            let supports_external = self
+                .platforms
+                .iter()
+                .any(|p| p == "fourmeme" || p == "flap");
+            if qty > 0.0 && !self.external_market_disabled && supports_external {
+                // JS `armPlatform = token.platform || (info.quote !== undefined ? 'fourmeme' : null)`
+                // Truthiness: any non-empty string is truthy (whitespace not trimmed).
+                let tp = token.platform.as_str();
+                let arm_platform: Option<String> = if !tp.is_empty() {
+                    Some(tp.to_string())
+                } else if info.quote_is_defined() {
+                    Some("fourmeme".to_string())
+                } else {
+                    None
+                };
                 let quote = info
                     .quote_token
-                    .clone()
-                    .or_else(|| info.quote.clone());
-                let dex_pool = info.dex_pool.clone();
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| info.quote.as_deref().filter(|s| !s.is_empty()))
+                    .map(|s| s.to_string());
+                let dex_pool = info
+                    .dex_pool
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string());
                 let _ = self.arm_external_market_watch(
                     &info.token,
                     quote.as_deref(),
                     dex_pool.as_deref(),
-                    Some(platform.as_str()),
+                    arm_platform.as_deref(),
                 );
             }
         } else {
@@ -578,16 +701,15 @@ fn build_token_record(experiment_id: &str, info: &NewTokenInfo, platform: &str) 
     insert.insert("blockchain".into(), Value::String("bsc".into()));
     insert.insert("platform".into(), Value::String(platform.to_string()));
     insert.insert("data_source".into(), Value::String("wss".into()));
+    let block_sec_ms = (info.block_time_ms / 1000.0).floor() * 1000.0;
     insert.insert(
         "discovered_at".into(),
-        Value::String(format_iso(now_from_ms(info.block_time_ms))),
+        Value::String(format_iso(now_from_ms(block_sec_ms))),
     );
     insert.insert("status".into(), Value::String("monitoring".into()));
     insert.insert("raw_api_data".into(), raw_val.clone());
     if let Some(c) = &info.creator {
-        if !c.is_empty() {
-            insert.insert("creator_address".into(), Value::String(c.clone()));
-        }
+        insert.insert("creator_address".into(), Value::String(c.clone()));
     }
     if let Some(mid) = extract_narrative_material_id(&raw_val) {
         insert.insert("narrative_material_id".into(), Value::String(mid));

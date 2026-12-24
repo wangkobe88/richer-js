@@ -8,9 +8,10 @@
 //! - `sell_gate_wrapper` — sell-gate wrapper over `richer-analysis::engine_contract`
 //! - `status` — signal status/metadata/notification/experiment-status payload semantics
 //!
-//! M5-only slots (`lifecycle`, `signals`, `buy_path`, `fp_retry`, `sell_path`, `scans`,
-//! `recover`, `manual`, `external`, `live`, `virtual`, `intervals`, `latency`) are staged
-//! in later M5 slices.
+//! M5 orchestration modules landed: `lifecycle`, `signals`, `buy_path`, `fp_retry`,
+//! `sell_path`, `scans`, `intervals`, `virtual`, `recover` (virtual restart), `external`
+//! (watcher wiring / DIV-M4-001 factory + degraded / DIV-M4-002). Not landed yet:
+//! `manual` (manual trade queue), live execution/recovery wiring, real adapters.
 
 pub mod buy_path;
 pub mod external;

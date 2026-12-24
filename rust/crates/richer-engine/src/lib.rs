@@ -6,7 +6,12 @@
 //! - `factor_adapter` — unique FA `FactorMap` → strategy `FactorResults` adapter
 //! - `config` — `_applyWsConfig` defaults, ws shallow merge, platform & experiment-config parsers
 //! - `abstract::*` — strategy_pack (Gate 0), gate_orchestrator, premise, hard_exit,
-//!   sell_gate_wrapper, status
+//!   sell_gate_wrapper, status; M5 orchestration landed: lifecycle, signals, buy_path,
+//!   fp_retry, sell_path, scans, intervals, virtual, recover (virtual restart),
+//!   external (watcher wiring / DIV-M4-001 degraded + factory / DIV-M4-002)
+//! - `engine::{fourmeme,flap}` — FourMemeWssTradingEngine / FlapWssTradingEngine thin
+//!   wrappers (ws section, platform override, collector hooks + M4 Callbacks bridge,
+//!   processSignal; Gang intentionally not migrated)
 //! - `token_pool`, `entities`, `ledger`, `lock`, `tx_seen`, `latency`, `material_id`
 //!
 //! - `traders` — ITrader/TraderFactory, BaseTrader, FastLegacyNonceManager,
@@ -15,8 +20,10 @@
 //! - `support::{crypto,executors,telegram,event,observation}` (traders-live §4.10)
 //! - `abstract::live::adapters` — injected live execution traits (O-15)
 //!
-//! Not yet landed (later M5 slices): engine lifecycle / buy_path / sell_path / signals
-//! orchestration, scans/recovery/manual/live/external wiring.
+//! Not yet landed (later M5 slices): live trader execution wiring (`execute_buy_live`/
+//! `execute_sell_live` explicit fail seams), manual trade queue (`abstract/manual`),
+//! live holdings recovery, real DB/collector/external-factory adapters (all trait
+//! injected), TrendFactors/preBuy whitelist pending OQ-M5-16, M5-T9 fixtures.
 //! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
 //! pure logic (O-15).
 

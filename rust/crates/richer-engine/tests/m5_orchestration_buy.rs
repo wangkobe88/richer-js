@@ -657,3 +657,245 @@ fn simple_buy_world_min() -> World {
     w.engine.start().unwrap();
     w
 }
+
+#[test]
+fn on_factors_updated_observation_signal_insert_and_failure_warn() {
+    let mut w = World::new(WorldOpts {
+        with_observation_repo: true,
+        ..WorldOpts::default()
+    });
+    let pack = pure_pack(
+        json!([{"condition": "tokenAgeSec >= 3"}]),
+        json!([default_sell_leg()]),
+    );
+    w.init(
+        pack,
+        json!({"fourmemeWs": {"observationSignals": {"enabled": true, "maxPerToken": 2}}}),
+    )
+    .unwrap();
+    w.seed_token("0xobs", "OBS", "monitoring", None, None);
+    let f = jsv(json!({"marketCap": 20000.0, "narrativeRating": 2.0}));
+    w.engine.on_factors_updated("0xobs", &f, None);
+    {
+        let signals = w.signals.0.borrow();
+        assert_eq!(signals.insert_calls.len(), 1);
+        let row = &signals.insert_calls[0];
+        assert_eq!(row["signal_type"], "OBSERVE");
+        assert_eq!(row["action"], "hold");
+        assert_eq!(row["token_address"], "0xobs");
+        assert_eq!(row["metadata"]["observation"]["trigger"], "both");
+        assert_eq!(row["metadata"]["observation"]["index"], 1);
+        assert!(row["metadata"]["trendFactors"].is_object());
+    }
+    // second token: insert throws → observe state consumed but warning logged (no swallow)
+    w.seed_token("0xobs2", "OB2", "monitoring", None, None);
+    w.signals.0.borrow_mut().fail_insert_remaining = 1;
+    w.engine
+        .on_factors_updated("0xobs2", &jsv(json!({"marketCap": 20000.0})), None);
+    assert!(w.logger.contains("观察信号落库失败"));
+    {
+        let signals = w.signals.0.borrow();
+        // failed attempt still recorded in insert_calls, but no row persisted
+        assert_eq!(signals.insert_calls.len(), 2);
+        assert_eq!(signals.rows.len(), 1);
+        assert!(signals.rows.contains_key("0xobs") || signals.rows.values().any(|r| r["token_address"] == "0xobs"));
+    }
+    let observe_states = w.engine.observation_service.as_ref().unwrap().states();
+    assert_eq!(observe_states.get("0xobs2").map(|s| s.count), Some(1));
+    // already bought token is skipped by observation service
+    w.seed_token("0xobs3", "OB3", "bought", Some(1.0), Some(w.clock.now()));
+    w.engine
+        .on_factors_updated("0xobs3", &jsv(json!({"marketCap": 20000.0})), None);
+    assert_eq!(w.signals.0.borrow().insert_calls.len(), 2);
+}
+
+#[test]
+fn gate_layer_pull_ticks_wiring_selects_platform_collector_and_converts_shape() {
+    use richer_analysis::buy_point::service::PullTicks;
+    use richer_analysis::cheat_service::types::PullTicksSource;
+    use richer_engine::r#abstract::gate_orchestrator::{GateLayerContext, GateServices};
+    use richer_engine::traits::PulledTicks;
+    use richer_strategy::strategy::value::JsVal;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    type PullResult = Result<JsVal, String>;
+    struct RecordingGateServices {
+        bp_pull: Option<Box<dyn PullTicks>>,
+        cheat_pull: Option<Box<dyn PullTicksSource>>,
+        recorded: Rc<RefCell<Vec<(String, Option<f64>, PullResult, PullResult)>>>,
+    }
+    impl GateServices for RecordingGateServices {
+        fn prepare_gate_layer(
+            &mut self,
+            token_address: &str,
+            _meta: &JsVal,
+            _context: &JsVal,
+            opts: &JsVal,
+        ) -> JsVal {
+            let anchor = match opts.prop("anchorMs") {
+                JsVal::Number(n) if n.is_finite() => Some(n),
+                _ => None,
+            };
+            let bp = self
+                .bp_pull
+                .as_mut()
+                .expect("bp pull wired")
+                .pull(token_address, anchor);
+            let cheat = self
+                .cheat_pull
+                .as_mut()
+                .expect("cheat pull wired")
+                .pull_ticks(token_address, anchor);
+            self.recorded
+                .borrow_mut()
+                .push((token_address.to_string(), anchor, bp, cheat));
+            JsVal::object_pairs([
+                ("ok", JsVal::Bool(false)),
+                ("status", JsVal::str("error")),
+                ("reason", JsVal::str("probe")),
+            ])
+        }
+        fn evaluate_factor_pre_buy(
+            &mut self,
+            _t: &str,
+            _m: &JsVal,
+            _c: &JsVal,
+            _o: &JsVal,
+        ) -> Result<JsVal, String> {
+            Err("unused".into())
+        }
+        fn evaluate_act_front(&mut self, _t: &str, _m: &JsVal, _c: &JsVal, _o: &JsVal) -> JsVal {
+            JsVal::object()
+        }
+        fn gate_buy_point(
+            &mut self,
+            _t: &str,
+            _a: &JsVal,
+            _b: &JsVal,
+            _c: &JsVal,
+        ) -> Result<JsVal, String> {
+            Ok(JsVal::object())
+        }
+        fn tpa_evaluate(&mut self, _input: &JsVal) -> Result<JsVal, String> {
+            Err("unused".into())
+        }
+        fn evaluate_factor_bp(
+            &mut self,
+            _p: &JsVal,
+            _c: &JsVal,
+            _o: &JsVal,
+        ) -> Result<JsVal, String> {
+            Err("unused".into())
+        }
+        fn has_tpa_service(&self) -> bool {
+            false
+        }
+        fn set_pull_ticks(&mut self, pull: Option<Box<dyn PullTicks>>) {
+            self.bp_pull = pull;
+        }
+        fn set_cheat_pull_ticks(&mut self, pull: Option<Box<dyn PullTicksSource>>) {
+            self.cheat_pull = pull;
+        }
+    }
+
+    let recorded = Rc::new(RefCell::new(Vec::new()));
+    let mut w = World::new(WorldOpts {
+        with_gate: false,
+        with_collector: true,
+        ..WorldOpts::default()
+    });
+    // Add a flap collector alongside the default fourmeme fake.
+    let flap_pulled = Rc::new(RefCell::new(std::collections::HashMap::new()));
+    flap_pulled.borrow_mut().insert(
+        "0xflap".to_string(),
+        PulledTicks {
+            rows: vec![json!({"tx_hash": "0xtflap", "block_number": 9, "price_bnb": 0.5})],
+            anchor_tick_count: 3,
+            capped: true,
+            partial: false,
+        },
+    );
+    w.engine
+        .collectors_rc
+        .borrow_mut()
+        .push(Box::new(FakeCollector {
+            label: "flap".into(),
+            stops: w.stops.clone(),
+            bnb_usd: 600.0,
+            last_msg: w.collector_last_msg.clone(),
+            start_time: w.collector_start_time.clone(),
+            pulled: flap_pulled,
+            reconnect_calls: w.collector_reconnect.clone(),
+            fail_stop: false,
+            start_calls: w.collector_starts.clone(),
+        }));
+    // fourmeme ring has a different row; platform selection must pick flap.
+    w.collector_pulled.borrow_mut().insert(
+        "0xflap".to_string(),
+        PulledTicks {
+            rows: vec![json!({"tx_hash": "0xtfourmeme"})],
+            anchor_tick_count: 99,
+            capped: false,
+            partial: false,
+        },
+    );
+    w.engine.ports.gate_services = Some(Box::new(RecordingGateServices {
+        bp_pull: None,
+        cheat_pull: None,
+        recorded: recorded.clone(),
+    }));
+    w.init_simple().unwrap();
+    // install_gate_pull_ticks must have wired both BP and cheat pull sources
+    w.seed_token("0xflap", "FLP", "monitoring", None, None);
+    w.engine
+        .token_pool
+        .get_token_mut("0xflap", Some("bsc"))
+        .unwrap()
+        .platform = "flap".into();
+    let token = w.engine.get_token("0xflap").cloned().unwrap();
+    let mut ctx = GateLayerContext::new(jsv(json!({})), jsv(json!({})));
+    ctx.anchor_ms = Some(12_345.0);
+    let _ = w.engine.evaluate_gate_layer(
+        "0xflap",
+        &token,
+        &jsv(json!({})),
+        None,
+        &jsv(json!({})),
+        &jsv(json!({})),
+        &ctx,
+    );
+    assert_eq!(recorded.borrow().len(), 1);
+    let (tok, anchor, bp, cheat) = recorded.borrow()[0].clone();
+    assert_eq!(tok, "0xflap");
+    assert_eq!(anchor, Some(12_345.0));
+    for res in [bp, cheat] {
+        let v = res.expect("pull ok");
+        let rows = match v.prop("rows") {
+            JsVal::Array(items) => items,
+            other => panic!("rows not array: {other:?}"),
+        };
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].prop("tx_hash").js_to_string(), "0xtflap");
+        assert_eq!(v.prop("anchorTickCount").js_to_number(), 3.0);
+        assert!(v.prop("capped").js_truthy());
+        assert!(!v.prop("partial").js_truthy());
+    }
+    // preferred platform cleared after call
+    assert!(w.engine.gate_pull_platform.borrow().is_none());
+    // ring miss → Null (not an error)
+    w.seed_token("0xmiss", "MIS", "monitoring", None, None);
+    let token2 = w.engine.get_token("0xmiss").cloned().unwrap();
+    let _ = w.engine.evaluate_gate_layer(
+        "0xmiss",
+        &token2,
+        &jsv(json!({})),
+        None,
+        &jsv(json!({})),
+        &jsv(json!({})),
+        &GateLayerContext::new(jsv(json!({})), jsv(json!({}))),
+    );
+    let (_, _, bp2, cheat2) = recorded.borrow()[1].clone();
+    assert!(matches!(bp2, Ok(JsVal::Null)));
+    assert!(matches!(cheat2, Ok(JsVal::Null)));
+}

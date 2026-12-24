@@ -29,14 +29,15 @@ impl AbstractEngine {
     /// intervals, resolve immediately (B4).
     pub fn run_main_loop(&mut self) {
         let tag = self.exp_tag();
-        let mut collectors = std::mem::take(&mut self.ports.collectors);
-        for c in collectors.iter_mut() {
-            if let Err(e) = c.start() {
-                let label = c.platform_label().to_string();
-                self.log_error(&tag, &format!("collector({label}) 启动失败: {e}"));
+        {
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for c in collectors.iter_mut() {
+                if let Err(e) = c.start() {
+                    let label = c.platform_label().to_string();
+                    self.log_error(&tag, &format!("collector({label}) 启动失败: {e}"));
+                }
             }
         }
-        self.ports.collectors = collectors;
         // 2. external market retry (DIV-M4-001: register in degraded and normal states alike)
         if self.ports.external_watcher.is_some() || self.external_market_degraded {
             let retry_ms = if self.external_market_retry_ms >= 1000.0 {
