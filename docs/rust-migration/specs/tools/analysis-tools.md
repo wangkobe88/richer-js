@@ -482,6 +482,16 @@
 - 测试锚：`test/_test_participant_profile.cjs`（A–D 组：selectTopBuyers COALESCE/buy-only/聚合/尘埃门/topN；aggregateParticipantProfile miss/下中位/带边界/young/bot/伪值/winrate/空；Service 挂点与观察键不进门；源码锁）；`_test_gmgn_profiled_pct.cjs` 等为相关因子。Rust 建议 fixture `tools.participant_profile`、`tools.gmgn_forensics_aggregate`。
 - 迁移归属：`participant-profile` → `richer-analysis`；CLI 聚合/打印 → `richer-cli`；`--fetch-miss` 复用 `richer-cli::gmgn_client`（同 OQ-2 CLOSED）。
 
+#### 2.7.3 M3-T7 交付说明（Rust 实现）
+- **模块**：`richer-cli::gmgn_client`（`GmgnClient` + `GmgnHttpTransport`/`Sleeper`/`UuidSource`/`Clock` 注入 + `GMGNAPIError`/`GmgnError` + `WalletStatsProvider`）、`richer-cli::gmgn_wallet_profiles`（子命令 `build-gmgn-wallet-profiles`，别名 `gmgn-wallet-profiles`）、`richer-cli::gmgn_token_forensics`（子命令 `gmgn-token-forensics`）；`participant-profile` 直接复用 `richer_analysis::participant_profile`（`select_top_buyers`/`aggregate_participant_profile`，零副本）。二进制 DB 边界按既有模式注入 trait + `Unavailable*` 占位（fail-loud）；二进制 GMGN 客户端按 JS 超时构造 `GmgnClient`（8000ms / forensics 15000ms）并注入 `UnavailableGmgnTransport`（fail-loud，未接真实 HTTP 传输时不发请求）。
+- **对拍 fixture**：`rust/fixtures/analysis/tools/gmgn_wallet_profiles.json`（`tools.gmgn_wallet_profiles`，31 个 CLI-oracle case：dry-run/rank tokens|trades|bnb/since-id 路径/1001 行 keyset 分页/commit fresh 严格>/apiRow num(null)=0 vs undefined=null/tags/fund_from_address lower/50 行 flush/429 重试与 MAX_BAN exit2（含 stop flush 失败吞）/循环 flush(false) exit3/末尾 flush(true) exit1/失败率 20% 边界/探针/表不存在/批量 50 分批/参数校验/quirk）、`rust/fixtures/analysis/tools/gmgn_token_forensics.json`（`tools.gmgn_token_forensics`，25 个 CLI-oracle case：盘面价轨 `px.length>1`/参与者 coalesce/画像分布与下中位/p90/小亏带/young/同秒停机组/top15 vs 锚窗 topN 分离/`--anchor`+`--window` 闭区间与无 window 不过滤/无效 anchor RangeError/空锚窗 TypeError/查询 error 吞/`--fetch-miss` top20 与行口径及失败继续/`--fetch-miss true` string quirk/无 ticks exit1/未知参数忽略）。录制器 `scripts/rust-parity/m3-tools-gmgn-fixtures.cjs`（+ `m3-tools-gmgn-{profiles,forensics}-sandbox.cjs`）零真实 DB/网络/API key。
+- **测试**：`rust/crates/richer-cli/tests/tools_cli13_gmgn.rs`（fixture 全字段对拍 exitCode/stdout/stderr/sleeps/queries/upserts/upsertCalls/apiCalls + `gmgn_client` URL/Normal Auth/错误映射/rate-limit 重试单测 + `api_row`/`fetch_miss_row`/`matches_missing_table`/`wallet_of` 单测）。
+- **OQ-5 quirk 复刻**：`gmgn-token-forensics --anchor` 无 `--window` 不过滤、查询 error 被吞（含 page2 失败保留前页）；`build-gmgn-wallet-profiles num(null)=0`、末尾 `flush(true)` 失败 exit 1 非 3、`--fetch-miss true` string 不生效、`--since-id`/`--max-ban` 未校验；均逐位复刻并有 fixture 锁定。
+- **Divergence 候补（本次不写 `divergence.json`）**：
+  1. 生产 DB/HTTP 网关与传输仍为 `Unavailable*` 占位（与其它 M3 DB 工具同一既有边界）：二进制 `--commit`/`--fetch-miss` 在接线前打印占位错误，非语义分歧；`SystemUuid` 为非密码学 UUID（仅满足 `client_id` 唯一形状），`.env` 读取为轻量 KEY=VALUE 解析（不支持变量展开）。
+  2. 未捕获/外层 fatal 的 Node 堆栈行不逐行复刻（只保留首行错误文案；fixture 以 `stderrTruncated:true` 标记），与既有 CLI oracle 约定一致。
+  3. 查询 error 吞、`num(null)=0` 等 JS quirk 按 §5 OQ-5 默认严格复刻，不视为修复。
+
 ---
 
 ### 2.8 T8 回合盈亏与逐票明细：`scripts/tmp-round-pnl.cjs`、`scripts/tmp-noconv-tokens.cjs`
@@ -849,8 +859,8 @@
 | `tools.global_tick_cache` | `GlobalTickCache.forEachTick` | MISS/FRESH/STALE；columnsTag 漂移；size 失配；表回缩；损坏删 cache；visit throw 清 tmp；背压；**dbMax=null/回缩 MISS 分支 meta columnsTag=null quirk** |
 | `tools.build_wallet_profiles` | 阶段输出/行 schema/错误 | 阶段协议行；dry-run 无写；--resume；MAX_TOTAL_TICKS；bucketOf 哈希；maxBt data_through；**顶层参数 throw 文案/`--days` 无值→全历史/NaN block_time 进 visitor/resume 损坏流**；`queryWithRetry` 6 请求 5 sleep `1/2/4/8/16s` |
 | `tools.daily_parse` | `parseTokenProfileRun`/`parseWalletProfilesRun`/`parseSybil*` | 复用 `_test_daily_parse_summary` fixtures；错缩进/进度行不误匹配 |
-| `tools.gmgn_profiles_row` / `tools.gmgn_rate_limit` | apiRow / 429 退避/退出码 | 空数据行；**num(null)=0 vs num(undefined)=null**；MAX_BAN exit2；循环 flush 失败 exit3；**末尾 flush(true) 失败→外层 catch exit1**；fail ratio exit1 |
-| `tools.gmgn_forensics_aggregate` | `participant_profile` + forensics | 复用 `_test_participant_profile` A/B；`px.length>1` 条件；anchor 无 window 不过滤；查询 error 吞掉 quirk 登记 |
+| `tools.gmgn_wallet_profiles`（`gmgn_wallet_profiles.json`，M3-T7 已交付） | build-gmgn-wallet-profiles CLI oracle + apiRow/rank/429/退出码 | 空数据行；**num(null)=0 vs num(undefined)=null**；tags String 映射/非数组→[]；fund_from_address lower；fresh 严格 `>`；prev fetch_count `||0 +1`（含字符串 quirk）；50 行批量 upsert 与查询形状（probe/ticks/existing）；`--since-id`/`--max-ban`/未知参数 quirk；429 重试（同 URL）与 MAX_BAN exit2（含 stop flush 失败吞）；循环 flush 失败 exit3；**末尾 flush(true) 失败→外层 catch exit1**；fail ratio 0.2 边界；探针/表不存在/参数校验文案 |
+| `tools.gmgn_token_forensics`（`gmgn_token_forensics.json`，M3-T7 已交付） | gmgn-token-forensics CLI oracle（复用 `richer_analysis::participant_profile`） | 复用 `_test_participant_profile` A/B（`participant_profile.json`）；`px.length>1` 条件与 truthy `"0"`；anchor 无 window 不过滤；负 window；无效 anchor RangeError；空锚窗 TypeError；查询 error 吞（events/profiles/ticks 含 page2 部分保留）；`--fetch-miss` top20 排序/行口径（tags 不 map、fund 不 lower、fetch_count=1）/失败继续/400ms；`--fetch-miss true` string quirk；token 大写 lower；`wss_events` limit10 无 order；无 ticks/无钱包/无事件 exit1/0；top15 vs 锚窗 topN 分离 |
 | `tools.deploy_pack_external` | OQ-4 外置策略包 | 版本化 JSON 快照加载→validate_pack→DB 最新版 SKIP/version+1/expectedVersion 409；条件构建器复算对锁（22/40 腿内容锁）；快照缺失/损坏 fail-fast |
 | `tools.deploy_factor_pack` | `deriveFactorPack` | 复用 `_test_factor_responders` E2 |
 | `tools.migrate_sell_debounce` | `migrateSellLeg`/`migratePackSellLegs` | 复用 K1–K15；主包 40 腿；仅 conflict/invalid changed=false quirk 记录 |
