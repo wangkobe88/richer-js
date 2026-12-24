@@ -16,6 +16,9 @@ pub mod exp_cleanup;
 pub mod exp_cleanup_legacy;
 pub mod exp_cleanup_pure;
 pub mod exp_tools;
+pub mod gmgn_client;
+pub mod gmgn_token_forensics;
+pub mod gmgn_wallet_profiles;
 pub mod golden_dog_miss;
 pub mod instance_lock;
 pub mod logger;
@@ -50,6 +53,12 @@ pub fn usage() -> String {
         "  golden-dog-miss [args]   金狗漏买定位（--exp <id> | --window <s> <e> [--list] [--deep] [--dry]）",
         "  build-token-profiles (--experiment <id> | --days <N>) [--resume <file>]",
         "                           离线批量代币分类（bsc-v3；DB 网关由宿主注入，二进制占位 fail-loud）",
+        "  build-gmgn-wallet-profiles [--days N] [--limit N] [--rank-by tokens|trades|bnb]",
+        "                           [--period 30d|7d] [--min-bnb N] [--since-id N] [--interval-ms N]",
+        "                           [--refresh-days N] [--max-ban N] [--commit]",
+        "                           离线 GMGN 钱包画像回填（别名 gmgn-wallet-profiles；DB/HTTP 由宿主注入）",
+        "  gmgn-token-forensics --token <0x40hex> [--anchor <ISO>] [--window <sec>] [--fetch-miss]",
+        "                           单票参与者画像复盘（DB/HTTP 由宿主注入）",
         "  exp-types <id> <csv>     核对实验点位类型有效激活表（只读；0 相符 / 8 不符 / 4 缺实验 / 2 用法）",
         "  exp-window <id> <startISO> <endISO> <名> [描述]",
         "                           改写刚克隆时间窗回测实验窗口（写库；断言失败 exit 9）",
@@ -83,7 +92,8 @@ pub fn status_json() -> serde_json::Value {
         "migrationStage": "M2-batch2",
         "subcommands": [
             "backtest", "build-wallet-profiles", "scan-unknown-factors",
-            "cheat-regression", "golden-dog-miss", "build-token-profiles", "exp-types",
+            "cheat-regression", "golden-dog-miss", "build-token-profiles",
+            "build-gmgn-wallet-profiles", "gmgn-wallet-profiles", "gmgn-token-forensics", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
             "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
             "build-machine-wallets-roster", "daily-parse", "case-sync", "engine", "collector", "web",
@@ -121,6 +131,10 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("cheat-regression") => cheat_regression::run_cli_subcommand(&args[1..]),
         Some("golden-dog-miss") => golden_dog_miss::run_cli_subcommand(&args[1..]),
         Some("build-token-profiles") => build_token_profiles::run_cli_subcommand(&args[1..]),
+        Some("build-gmgn-wallet-profiles") | Some("gmgn-wallet-profiles") => {
+            gmgn_wallet_profiles::run_cli_subcommand(&args[1..])
+        }
+        Some("gmgn-token-forensics") => gmgn_token_forensics::run_cli_subcommand(&args[1..]),
         Some("exp-types") => exp_tools::run_exp_types_cli(&args[1..]),
         Some("exp-window") => exp_tools::run_exp_window_cli(&args[1..]),
         Some("buy-point") => buy_point::run_cli_subcommand(&args[1..]),
