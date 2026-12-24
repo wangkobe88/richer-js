@@ -33,8 +33,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 1.56；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, 1.56);
   assert.strictEqual(typeof FP.armHhrPriceVsMean180Low, 'function');
@@ -56,8 +56,8 @@ check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'quiet_hold_post_bigbuy_churn_high');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 120);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 118);
 });
 check('A3 真值表：<=1.56 命中（含恰线 1.56 / 0 / 负值）；>1.56 放过；null/缺键/NaN/非有限 fail-open', () => {
   for (const v of [1.56, 1.5599, 1, 0, -5]) {
@@ -78,14 +78,14 @@ check('A3 真值表：<=1.56 命中（含恰线 1.56 / 0 / 负值）；>1.56 放
 });
 check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category 形状正确', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 1.56 } });
-  assert.strictEqual(r.gates[5].id, ARM);
+  assert.strictEqual(r.gates[6].id, ARM);
   const g = row(r, ARM);
   assert.strictEqual(g.label, '点位形态·买点贴180秒均笔价无溢价动能');
   assert.ok(String(g.value).includes('1.56'), g.value);
   assert.ok(g.line.includes('priceVsMean180Pct <= 1.56') && g.line.includes('fail-open'), g.line);
   assert.strictEqual(g.hit, true);
   assert.strictEqual(g.category, 'entry');
-  assert.strictEqual(r.gates.length, 119);
+  assert.strictEqual(r.gates.length, 120);
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
@@ -145,7 +145,7 @@ check('C1 前端镜像类别 entry；模板 ?v=525', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?hhr_price_vs_mean180_low:\s*'entry'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=531'));
+  assert.ok(html.includes('experiment_signals.js?v=532'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -158,7 +158,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hhr_price_vs_mean180_low: 'entry'"));
   assert.ok(fp.includes('HHR_PRICE_VS_MEAN180_LOW_MAX_PCT, armHhrPriceVsMean180Low,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT333';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT334';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['hhr_price_vs_mean180_low', 'high_hold_peak_dry'"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hhr_price_vs_mean180_low'/g) || []).length, 1, '注册表代码仅 HHR policy 1 处');

@@ -68,15 +68,15 @@ check('rhythm/low_pit 移除 post_peak，late_pit 保留', () => {
 check('门层行/激活顺序确定性', () => {
   const r = FP.evaluateFactorPreBuy(clean(), {});
   assert.strictEqual(r.gates.length, Object.keys(FP.GATE_ARM_CODES).length);
-  assert.strictEqual(r.gates[0].id, 'quiet_hold_post_bigbuy_churn_high');
-  assert.strictEqual(r.gates[9].id, 'epr_rebound_chase_5s_high');
+  assert.strictEqual(r.gates[0].id, 'mm_reg_chase_5s_high');
+  assert.strictEqual(r.gates[10].id, 'epr_rebound_chase_5s_high');
 });
 
 check('版本/门数/注册顺序/仅目标类型激活', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 120);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 118);
   const gk = Object.keys(FP.GATE_ARM_CODES);
   assert.deepStrictEqual(gk.slice(0, 11), ['quiet_hold_post_bigbuy_churn_high','quiet_hold_mcap_low','quiet_hold_top2_concentrated','hhr_weak_rebound_low','organic_max_block_buy_wallets_low','hhr_price_vs_mean180_low','hmct_holders_ex_dust_low','organic_dev_selfbuy_high','confirm_age_stale','epr_rebound_chase_5s_high','mm_late_shape_broken']);
   const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
@@ -106,7 +106,7 @@ check('前端镜像类别 + 模板版本 + 门行文案', () => {
     assert.ok(new RegExp(arm + ":\\s*'entry'").test(js), arm);
   }
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=531'));
+  assert.ok(html.includes('experiment_signals.js?v=532'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes('tradesNetBuyRatioLongWin <= ${HIGH_HOLD_NET_BUY_NEGATIVE_MAX_PCT}%'));
   assert.ok(fp.includes('maxBlockBuyWallets <= ${EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX}'));

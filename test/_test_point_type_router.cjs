@@ -586,14 +586,15 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
   check('I1b 普通做市币 policy 末位含 mm_reg_launch_bundle_cluster_dom（P-20261222-0400，PT322/FP178）；其它类型不激活', () => {
     const reg = byId('market_maker_regular_pit');
     const arms = reg.policy.factorCheckArmActivate;
-    assert.strictEqual(arms.length, 28);
-    assert.strictEqual(arms[arms.length - 1], 'mm_reg_launch_bundle_cluster_dom');
+    assert.strictEqual(arms.length, 29);
+    assert.strictEqual(arms[arms.length - 2], 'mm_reg_launch_bundle_cluster_dom');
+    assert.strictEqual(arms[arms.length - 1], 'mm_reg_chase_5s_high');
     for (const t of R.POINT_TYPES) {
       if (t.id === 'market_maker_regular_pit') continue;
       assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes('mm_reg_launch_bundle_cluster_dom'), t.id);
     }
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
-    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP183');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
+    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP184');
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
     assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] }); // T282 涌入臂 + T285 下跌腿臂 + T289 买点最后一跳臂（三者的唯一激活方都是 unfired）

@@ -66,8 +66,8 @@ const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT334');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -80,8 +80,8 @@ check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, 0.1988);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
-  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-8, -4), ARMS);
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-8, -4), ARMS);
+  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-9, -5), ARMS);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-9, -5), ARMS);
 });
 
 check('A2 G1 激活面：mm_early_block_liq_uniform 仅 mm_early_confirm、high_hold_sybil_cluster_overhang 仅 high_hold_retail；另两臂未激活', () => {
@@ -268,7 +268,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP183';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP184';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
@@ -279,7 +279,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));
   assert.ok(fp.includes('HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, armHighHoldBlockLiquidityHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT333';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT334';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_base_arms: ${pass} passed, ${fail} failed`);

@@ -49,18 +49,18 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, 75);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(52))[0], ARM, '显式激活臂集倒数第二（T393 新臂后）');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(51))[0], 'mm_no_buyer_after_first_wave', '显式激活臂集末位（T393）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(53))[0], ARM, '显式激活臂集倒数第二（T393 新臂后）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(52))[0], 'mm_no_buyer_after_first_wave', '显式激活臂集末位（T393）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(52))[0], ARM, '门码表倒数第二（T393 新臂后）');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(51))[0], 'mm_no_buyer_after_first_wave', '门码表末位（T393）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(53))[0], ARM, '门码表倒数第二（T393 新臂后）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(52))[0], 'mm_no_buyer_after_first_wave', '门码表末位（T393）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
   assert.ok(FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '确认帧补门跳过');
@@ -118,13 +118,13 @@ check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 
       // T446 起强势做市币末位追加 mm_small_bundle_share_high
       if (id === 'market_maker_low_pit' || id === 'market_maker_rhythm_pit') assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-3), [ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high'], `${id} 清单倒数第三（已移除 post_peak）`); else assert.deepStrictEqual(pol(id).factorCheckArmActivate.slice(-4), [ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'], `${id} 清单倒数第三`);
     } else if (id === 'market_maker_regular_pit') {
-      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-10)[0], ARM, `${id} 清单倒数第八（P-20261222-0400 末位追加新臂）`);
+      assert.strictEqual(pol(id).factorCheckArmActivate.slice(-11)[0], ARM, `${id} 清单倒数第九（P-20261222-0400 末位追加新臂；P-20261224-1344 再追加）`);
     } else {
       assert.strictEqual(pol(id).factorCheckArmActivate.slice(-2)[0], ARM, `${id} 清单末位`);
     }
   }
   for (const id of T429_ON) assert.ok(pol(id).factorCheckArmActivate.includes(ARM), `${id} 共用九条保护臂含本臂`);
-  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 28);
+  assert.strictEqual(pol('market_maker_regular_pit').factorCheckArmActivate.length, 29);
   assert.strictEqual(pol('mm_early_confirm').factorCheckArmActivate.length, 35);
   assert.deepStrictEqual(pol('market_maker_late_pit').factorCheckArmActivate, ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', ARM, 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);
   assert.deepStrictEqual(pol('market_maker_rhythm_pit').factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', ARM, 'mm_thin_main_blocks', 'mm_small_bundle_share_high']);
@@ -184,7 +184,7 @@ check('C2 信号页类别镜像对锁 + 模板版本 ≥484 + 触发层条件不
 });
 check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/buildFactorGates/导出；注册表激活四类型', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP183';") && fp.includes('function armMmDevPartialSell(tf)'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP184';") && fp.includes('function armMmDevPartialSell(tf)'));
   assert.ok(fp.includes('const MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT = 7.5;') && fp.includes('const MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT = 6;'));
   assert.ok(fp.includes("id: 'mm_dev_partial_sell', label: '参与结构·dev 自买仓已部分减持（留存 50%~75%）',"));
   assert.ok(fp.includes("mm_dev_partial_sell: 'participation'") && fp.includes("mm_dev_partial_sell: ['mm_dev_partial_sell']"));
@@ -194,7 +194,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 9, '注册表带引号臂码恰 9 处（做市系 + T429 新两类型 + 新类型继承 organic 11 臂；卖点早买空 FP 臂）');
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high'],"));
-  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
+  assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom', 'mm_reg_chase_5s_high'],"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));
 });
 

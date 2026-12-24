@@ -51,8 +51,8 @@ const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '3', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT292；2 臂登记（显式激活/门码/类别/常量/导出/末位）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT334');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -63,8 +63,8 @@ check('A1 版本 FP150 / PT292；2 臂登记（显式激活/门码/类别/常量
   assert.strictEqual(FP.MM_EARLY_AGE_SINCE_FIRST_BIG_BUY_RECENT_MAX_SEC, 3.8);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 89);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 87);
-  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-4, -2), ARMS);
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4, -2), ARMS);
+  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-5, -3), ARMS);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5, -3), ARMS);
 });
 
 check('A2 G1 激活面：high_hold_burst_wave_sell_heavy 仅 high_hold_retail、mm_early_age_since_first_big_buy_recent 仅 mm_early_confirm；真 policy 各自拒、拆掉单臂即放行', () => {
@@ -188,7 +188,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁 / 触发层与主包�
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP183';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP184';"));
   for (const fnName of ['armHighHoldBurstWaveSellHeavy', 'armMmEarlyAgeSinceFirstBigBuyRecent']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
@@ -199,7 +199,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁 / 触发层与主包�
   assert.ok(fp.includes("high_hold_burst_wave_sell_heavy: 'dumping',"));
   assert.ok(fp.includes("mm_early_age_since_first_big_buy_recent: 'entry',"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT333';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT334';/.test(rsrc));
   // 主包买腿 condition 与注册表不含两臂新键（触发层/主包零改动）
   for (const leg of PACK_DEFINITION.buyLegs) {
     assert.ok(!String(leg.condition || '').includes('burstWaveSellBnb'));

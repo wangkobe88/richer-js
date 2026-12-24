@@ -297,6 +297,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   mm_early_fall_leg_stale: 'entry', // P-20261223-0625 Round0h mm_early_fall_leg_stale（fallLegSec >= 0.55；点位形态；显式激活，仅 mm_early_sellpoint）
   mm_early_sellpoint_famous_sell_high: 'dumping', // P-20261222-0625 Round0g 卖点近期 famous 派发过高（finite recentFamousSellBnb > 0.795；砸盘出货；显式激活，仅 mm_early_sellpoint）
   high_hold_launch_big_buy_thin: 'participation', // P-20261222-0400 高点站住臂·开盘大买单薄弱（仅 high_hold_retail 激活；launchBigBuyBnb<=1.01；FP163）
+  mm_reg_chase_5s_high: 'entry', // P-20261224-1344 普通做市币显式激活臂·买前5s垂直脉冲追高（chg5Pct>=47；点位形态；显式激活，仅 market_maker_regular_pit）
   stall_restart: 'pathway',
   // TPA 持仓因子门行（独立门段 FP 之后：钱包画像版「像样的买家和主力」；2026-11-29）
   tpa_position: 'participation',

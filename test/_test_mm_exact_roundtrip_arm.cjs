@@ -91,21 +91,21 @@ const CASE_TICKS = [{"b":139483902,"ty":1,"bnb":1,"tok":153711975.3828892,"w":"0
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmExactRoundtrip;
 check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位、门码 [本臂]、门码总数 59、类别=反作弊识别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 85);
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(67))[0], ARM, '显式激活臂集倒数第六');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(66))[0], 'mm_big_block_buy', '显式激活臂集倒数第五（T329）');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(65))[0], 'high_hold_mean180_premium', '显式激活臂集倒数第四（T317 续九）');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(51))[0], 'mm_low_block_liquidity', '显式激活臂集末位（T357）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(68))[0], ARM, '显式激活臂集倒数第六');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(67))[0], 'mm_big_block_buy', '显式激活臂集倒数第五（T329）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(66))[0], 'high_hold_mean180_premium', '显式激活臂集倒数第四（T317 续九）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(52))[0], 'mm_low_block_liquidity', '显式激活臂集末位（T357）');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 91);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(67))[0], ARM, '门码表倒数第六');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(66))[0], 'mm_big_block_buy', '门码表倒数第五（T329）');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(65))[0], 'high_hold_mean180_premium', '门码表倒数第四（T317 续九）');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(51))[0], 'mm_low_block_liquidity', '门码表末位（T357）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(68))[0], ARM, '门码表倒数第六');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(67))[0], 'mm_big_block_buy', '门码表倒数第五（T329）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(66))[0], 'high_hold_mean180_premium', '门码表倒数第四（T317 续九）');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(52))[0], 'mm_low_block_liquidity', '门码表末位（T357）');
   assert.strictEqual(FP.factorGateCategory(ARM), 'anti_cheat');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'anti_cheat');
 });
@@ -381,7 +381,7 @@ check('D1 门行末位=本臂（high_hold_60s_band 之后）；label / value / l
   assert.strictEqual(ids[ids.length - (67)], ARM);
   assert.strictEqual(ids[ids.length - (68)], 'high_hold_60s_band');
   assert.strictEqual(ids[ids.length - (69)], 'mm_multi_wallet_bundle');
-  assert.strictEqual(ids.length, 119);
+  assert.strictEqual(ids.length, 120);
   const g = row(r);
   assert.strictEqual(g.label, '反作弊识别·原数买回原数卖回');
   assert.ok(g.value.includes('90%') && g.value.includes('2 笔') && g.value.includes('13.79%'), g.value);
@@ -419,7 +419,7 @@ check('D3 接线源码锁：FA 状态/写点/读点/纯函数；因子门臂函�
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
   assert.strictEqual((rsrc.match(/'mm_exact_roundtrip'/g) || []).length, 5, '注册表源码带引号臂码恰 5 处（普通做市币清单 + 后段做市两臂清单 + T429 新两类型保护臂）');
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"), '后段做市两臂清单（PT217 删 mm_heavy_sell_pressure；T384 停 famous）');
-  assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"), '普通做市币清单末位（T384 停 famous 后）');
+  assert.ok(rsrc.includes("'mm_multi_wallet_bundle', 'mm_exact_roundtrip', 'mm_big_block_buy', 'mm_first_block_pump_fade', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom', 'mm_reg_chase_5s_high'],"), '普通做市币清单末位（T384 停 famous 后）');
 });
 
 console.log(`\n做市买点帧门·原数买回原数卖回（T326）单测：${pass} 通过，${fail} 失败`);

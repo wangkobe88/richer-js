@@ -59,13 +59,13 @@ const snapOf = (c, extra) => buildBuyPointSnapshot(mkRows(c), META_OF(c), { capp
 
 console.log(`A. 纯函数真值表 armPriorBuyersGone / priorBuyersStats（版本 ${FP.FACTOR_PREBUY_VERSION}）`);
 check('A1 版本 FP75 + 常量（0.03 / 5 / 25 / 3 / 0.001）+ 注册三件（显式激活臂集末位、门码、类别=参与结构）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT334');
   assert.deepStrictEqual([FP.PRIOR_BUYERS_GONE_DECENT_BNB, FP.PRIOR_BUYERS_GONE_MIN_WALLETS, FP.PRIOR_BUYERS_GONE_MAX_HOLD_PCT, FP.PRIOR_BUYERS_GONE_TRIGGER_SKIP_SEC, FP.PRIOR_BUYERS_GONE_DUST_BNB], [0.03, 5, 25, 3, 0.001]);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(77))[0], ARM, '显式激活臂集倒数第八位（其后 FP76 mm_pure_pair_share、FP77 两条点位形态臂、FP78 大单买入臂、FP79 参与密度低臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(78))[0], ARM, '显式激活臂集倒数第八位（其后 FP76 mm_pure_pair_share、FP77 两条点位形态臂、FP78 大单买入臂、FP79 参与密度低臂、FP80 短时突拉后流动性消减臂、FP81 持有人增长停滞臂）');
 });
 /** n 个钱包各买 bnb 再（卖光 / 留下）+ 第 90 秒一句锚 tick（W9，在触发窗内不计） */
 const frame = (n, held, bnb = 0.06) => Array.from({ length: n }, (_, i) => [tk(10 + i, 'BUY', bnb, W(100 + i))].concat(i < held ? [] : [tk(60 + i, 'SELL', bnb, W(100 + i))])).flat()
