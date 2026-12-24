@@ -1,5 +1,28 @@
-//! richer-collector — M0 workspace skeleton.
-//! Behavior specs live in docs/rust-migration/specs/richer-collector/ and are extracted from JS oracle.
+//! richer-collector — M4 collector core (fourmeme/flap ankr WSS + SenderResolver
+//! + WssEventWriter + TokenCreate backfill).
+//!
+//! Behavior spec: `docs/rust-migration/specs/richer-collector/collector-core.md` r2.
+
+pub mod abi;
+pub mod cli;
+pub mod collector;
+pub mod config;
+pub mod event_decode;
+pub mod quote_rate;
+pub mod router_events;
+pub mod sender_resolver;
+pub mod sinks;
+pub mod tick_ring;
+pub mod timer_trace;
+pub mod token_create_backfill;
+pub mod topic0;
+pub mod types;
+pub mod wss_event_writer;
 
 pub const CRATE_NAME: &str = "richer-collector";
-pub const MIGRATION_STATUS: &str = "M0-skeleton";
+pub const MIGRATION_STATUS: &str = "M4";
+
+pub use collector::{resolve_collector_platforms, Collector, CollectorDeps};
+pub use config::{CollectorConfig, EnvConfig, Platform, SenderResolveConfig};
+pub use sender_resolver::{resolve_ankr_http_url_from_env, SenderResolver, KIND_EOA};
+pub use wss_event_writer::{WssEventWriter, WssEventWriterConfig};

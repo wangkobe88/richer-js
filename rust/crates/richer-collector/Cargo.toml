@@ -7,4 +7,12 @@ license.workspace = true
 [dependencies]
 richer-core = { path = "../richer-core" }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+indexmap.workspace = true
+
+[dev-dependencies]
+richer-fa = { path = "../richer-fa" }
+
+[[bin]]
+name = "backfill-token-creates"
+path = "src/bin/backfill_token_creates.rs"
