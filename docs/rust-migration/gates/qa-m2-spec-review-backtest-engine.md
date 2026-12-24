@@ -1,16 +1,18 @@
 # QA 预审报告：M2 BacktestEngine（含 tick-cache / write-buffer / stats / 跑批器）
 
 - 审阅人：rm-qa（独立预审）
-- 日期：2026-12-24
+- 日期：2026-12-24（v1 预审；v2 复验见 §7，最终结论在 §7.4）
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；已核对 `git diff 093732b3 -- src/trading-engine/implementations/BacktestEngine.js src/trading-engine/core/BacktestTickCache.js src/trading-engine/backtest/BacktestWriteBuffer.js src/web/services/ExperimentStatsService.js src/trading-engine/core/token-create-meta.js src/trading-engine/core/block-clock.js src/trading-engine/core/replay-yield.js scripts/run-backtests-parallel.cjs scripts/lib/backtest-parallel-plan.cjs scripts/tmp-run-backtests-serial.sh scripts/tmp-check-running-backtest.cjs` 为空
-- 当前工作区 HEAD：`0bb86e1d`（审阅期间并行会话推进；被审对象文件未变）
+- 当前工作区 HEAD：v1 审阅时 `0bb86e1d`；v2 复验时 `cc785897`（v2 对象 commit `7f998320`；被审 JS 文件相对 `093732b3` 仍未变）
 - 审阅对象：
-  - `docs/rust-migration/specs/richer-backtest/backtest-engine.md`（1420 行，下称 **spec-A**）
-  - `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`（1412 行，下称 **spec-B**）
+  - `docs/rust-migration/specs/richer-backtest/backtest-engine.md`（v1 1420 行 → **v2 1577 行，sha256 `bbb86e48…b2883`**，下称 **spec-A**）
+  - `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`（v1 1412 行 → **v2 1623 行，sha256 `863f27e8…0dd4`**，下称 **spec-B**）
   - 上游参照：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`、`docs/rust-migration/gates/qa-m1-spec-review-T4b.md`、`plugins/rust-migration/agents/rm-qa.md`
 - 方法：逐节对照 JS 源码与基类；独立运行零 DB Node 探针；重放 52 个相关 `_test_*.cjs`；对照 Lead 先行裁定（停用服务 fail-fast、确定性 Clock/IdGenerator 对拍、quirk 逐位复刻/divergence、M2 与 M3/M5 依赖与最终 Gate 端到端）。只写本报告，不改 spec/代码，不 commit。
 
 ## 结论摘要
+
+> **v2 复验最终结论（§7.4）**：**spec-A FAIL / NEEDS-FIX** —— v1 的 B1–B7 主体已按裁定闭合（B1/B4/B6 完全闭合，B2/B3/B5/B7 主体闭合），但 v2 仍残留 **4 项阻断（R1–R4，均为轻量文档/契约修正）**：blocked 卖信号 metadata 键集错误、`SignalExecutedAt` 死站点、`getTrades` 形状与权威 spec-B 冲突、WriteBuffer 构造/配置 opts 失实。下表为 **v1 当时**的结论，保留作过程记录。
 
 | 对象 | 结论 | 一句话理由 |
 |---|---|---|
@@ -251,5 +253,81 @@
 | B7 | M2-T1..T9 切片/验收可实施性：T3/T5/T6 去停用链实现、`_resolveStrategyPack`/Abstract 归属、全量 29/7/119/490 具体覆盖映射与差集门、oracle stub 不得作最终 Gate 证据、M1-T4/M3/M5 就绪门 | spec-A L1292-1350、L1370-1389、L1397、L1420 |
 
 > 建议修订顺序：先按 B1/B4/B6 固化 Lead 裁定与 JS 事实 → 再按 B2/B3 补确定性/录制契约 → 最后按 B5/B7 修行形状与切片清单。修订完成后做一次轻量复审（核对上述门项与新增 fixture id/字段表）即可放行 M2-T1 与 fixture 录制；**当前不建议带这些缺口派 rust-dev 或录 fixture**。
+
+---
+
+## 7. v2 复验（2026-12-24，commit `7f998320`）
+
+- 复验对象：spec-A v2（`docs/rust-migration/specs/richer-backtest/backtest-engine.md`，1577 行，sha256 `bbb86e482a7f88ea6253e70fb3ea0734ebe70bb17903b2450fcf4738956b2883`，与协调消息一致，commit `7f998320`）；配套 spec-B v2（1623 行，sha256 `863f27e8ccc6d67cb16e1be09ec7ee63b4bf1f38f4d489f9d15723c079590dd4`，另有 `qa-m2-spec-review-cache-stats.md` 复验 PASS）。
+- 基线核对：目标 JS/脚本相对 `093732b3` 仍 0 字节差异；复验时工作区 HEAD `cc785897`（spec-A 自 `7f998320` 后未再变）。
+- 方法：逐项核对 B1–B7 对应正文（§2.7/§3.8/§4/§5/§6/§7/§9/§10/§11/§12）与 spec-B v2（§0.1/§2.1/§2.2/§2.9/§4.0/§5.4.3）；对照 JS 源码与零 DB Node 探针（重算 sidecar hash、PM/PortfolioTracker 时钟路径、`_persistFactorSellFilterSignal` / `_updateSignalStatus` 键集、WriteBuffer 构造）。只更新本报告，不改 spec/代码，不 commit。
+
+### 7.1 v1 B1–B7 闭合复核
+
+| 项 | v2 复核 | 核对证据（spec-A v2 行号 ↔ JS） |
+|---|---|---|
+| **B1** | **闭合**（1 处边界待 Lead，不阻塞） | §2.7 L332-369 写死：A#1 六字段（含 `cheatCheckCondition`）/A#2 四 config（含 baseConfig.preBuyCheck 不触发）/A#3 三 Jev 模块先于 `resolveModules`（无论 `signalGateReal`）/A#4 gang 三来源；B 时机/错误码 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`/violations/文案/扫描序/exit 1；C1–C5 允许路径（含模块缺席矩阵）与零调用断言；D 正反 fixture + 旧测试降参考。与 `config/default.json:415` 实测含 `preBuyCheck` 一致（不误拒）。`narrativePrefetchCondition`/默认关服务/`logMinLevel` 留 §12.2 #1/#8（非阻断）；`cheatCheckCondition` 比 Lead 原文四类更严，但与 Gate 0「legacy 条件链不迁」一致，建议放行时顺带确认。 |
+| **B2** | **部分闭合（残余 R2、R5）** | §7.2 A L1203-1270 已写死 `ClockSite`/`IdKind`/trait/`ScriptedClock`/`ScriptedIdGenerator`/`ObservationOnly`/JS 录制 patch 与静态扫描；§5.4 L1103 与 §7.2 C 写死不做事后忽略、stats 三级排序逐位。**但** L1249 `_updateSignalStatus`/`SignalExecutedAt` 对 BacktestEngine 不成立（R2）；调用点表漏 PM 初始化/内部/PortfolioTracker 墙钟随机点（R5）。 |
+| **B3** | **部分闭合（残余 R3、R6）** | §7.1 #23/#24（L1200-1201）补 stats trades 读取与 experiments 写回；§7.2 B（L1276-1281）给 `windowCreateTrace`/`graduationTrace`/`settleScript`/`promiseAllFailureWinner` 协议；§7.2 D（L1289-1295）NaN/-0/undefined/JSON 规则；§7.3（L1297-1346）fixture schema 与 `observation` 分离。**但** getTrades 查询形状与权威 spec-B §4.0 #4 冲突（R3）；fixture schema 顶层缺 `settleScript`/命名不齐（R6）。 |
+| **B4** | **闭合** | §3.8 L631-668 quirk 必测清单（Q-CASE-1/2、Q-ABSORB-ORDER、Q-GRAD-TIE、Q-PROMISE-WINNER、Q-BUY-PRICE、Q-BUY-META-FACTORS、Q-PM-FEE、Q-SNAPSHOT-ZERO、Q-STATUS-FAILED、Q-REPLAY-FAIL-EXIT、Q-WB-OFF 等 30 项）；§7.2 C L1285 默认逐位复刻+禁止顺手修+divergence 流程；§12.2 #2 待裁修复默认 parity；旧测试降参考。 |
+| **B5** | **原 5 项闭合；新增残留 R1、R4（及 R2）** | 原项全部修正：trade metadata `factors`（L1048/L999/L1376）、failed 不写 `stopped_at`（L1082）、无 `averagePurchasePrice`/`buyPrice` 回落 `token.buyPrice`（L885 等）、snapshot metadata 三键 `"0"`（L1072-1074）、PM `blockchain:'bnb'`（L992/L1285）。**但** §5.2.1 L1035 新增「被卖过滤拦截行全键」metadata 列错（R1，且与 L1039 自相矛盾）；§5.3 L1091 写缓冲构造/opts 失实（R4）；§7.1 #18/L1249 的 signal `metadata.executed_at` 失实（R2）。 |
+| **B6** | **闭合** | spec-A §1.4 L102-112 三态退出码（启动/锁 fail-fast exit 1；回放内部失败 catch 不 rethrow → exit 0、status=failed、无 stats/无「收益统计已写入」；成功 exit 0）；spec-B §5.4.3 #1 同步修正；与 `BacktestEngine.js:2465-2468`、`main.js:175-223` 一致。 |
+| **B7** | **主体闭合（受 R3、R4 影响）** | §9.2 L1442-1456 就绪门（M1-T4/M3/M5 硬门）+ Wave1~3 + oracle stub 仅开发期；§10 L1458-1480 T1–T9 去 legacy（T3/T5/T6 改 fail-fast/零调用，T9 真实 M1-T4+M3+M5 端到端 Gate）；§6.3 L1159-1165 coverage schema（29/7/119/490 差集=0，产出 `coverage-matrix.json`）；§1.2/§9.1 明确 `richer-engine::abstract/ledger/token_pool/entities` 共享归属。**但** T7/§5.3/§5.4 仍引用 R4（WriteBuffer opts）与 R3（getTrades 查询形状）的失实文本，须随 R3/R4 对齐。 |
+
+### 7.2 剩余阻断（R1–R4）
+
+#### R1（B5 残留）§5.2.1 L1035「被卖过滤拦截行」metadata 键列表错误
+
+- spec-A v2 L1035 写 metadata 全键：`{execution_status:'blocked', execution_reason, factorSellFilter, strategyId, strategyName, price, currentPrice, profitPercent, buyPrice, holdDuration, sellPercentage, [cardTrade], [stallClose], [sellPointType], [sellGateLayer], [sellDebounce?]}`。
+- JS 实测（`src/trading-engine/core/AbstractTradingEngine.js:2993-3022`，`_persistFactorSellFilterSignal`）：`metadata: { execution_status:'blocked', execution_reason, factorSellFilter, strategyId, strategyName, price, currentPrice, profitPercent, ...(stallCtx ? {stallClose} : {}), ...(res.pointType ? {sellPointType} : {}), ...(res.gateLayer ? {sellGateLayer} : {}) }`。**没有** `buyPrice`/`holdDuration`/`sellPercentage`/`cardTrade`/`sellDebounce`；`TradeSignal.toDatabaseFormat`（`TradeSignal.js:56-73`）亦无 `executed_at` 列。同节 L1039 自己给出的列表才是正确的（8 必选键 + 3 可选段）。
+- 影响：Rust 若照 L1035 实现/录 fixture，blocked SELL 行 metadata 多 5 键，严格行比较/信号页归因全错；且 L1035 与 L1039 自相矛盾，实现者无法判定权威。
+- **期望修正**：删除 L1035 中 `buyPrice, holdDuration, sellPercentage, [cardTrade], [sellDebounce?]`，与 L1039/JS 对齐；补 blocked 卖信号行 metadata 全键 fixture 断言（含「无 buyPrice/holdDuration/sellPercentage/cardTrade/sellDebounce」）。
+
+#### R2（B2/B5 残留）§7.2 A L1249 `_updateSignalStatus`/`SignalExecutedAt` 对回测为死站点，§7.1 #18 同错
+
+- spec-A v2 L1249：`_updateSignalStatus | newMetadata.executed_at = new Date().toISOString() | clock.now_iso(SignalExecutedAt) | 是（signal metadata）`；L1195（§7.1 #18）亦把 `signal metadata.executed_at` 列为必须注入的关键落库字段。
+- JS 事实：`newMetadata.executed_at = new Date().toISOString()` 只存在于基类 `AbstractTradingEngine._updateSignalStatus`（L885-948，L948），但 **`BacktestEngine` 完整覆写 `_updateSignalStatus`（`BacktestEngine.js:4752-4761`）且从不调用基类**；覆写只写 `{executed: status==='executed', metadata:{execution_status, execution_reason?, execution_error?}}`，注释 L4750 明确「基类墙钟 executed_at 不带」。`TradeSignal.toDatabaseFormat` 也不含该列。故回测路径 `SignalExecutedAt` 永不消费，signal metadata/行无 `executed_at`。
+- 影响：`clockScript` 按「每 site 消费数=脚本数」断言会要求一个不存在的消费（或诱导实现者错误写 `metadata.executed_at`），fixture exact expect 会多字段。
+- **期望修正**：L1249 删除该行或标注「Base/live 路径有效；BacktestEngine L4752 覆写不消费，`SignalExecutedAt` 在回测 `allowUnused`/不在必填脚本内，回测 signal 不得写 `metadata.executed_at`」；L1195 移除 `signal metadata.executed_at`；补 fixture 断言 blocked/executed signal 均无该键。若枚举保留供 M5 复用，须在 `ClockSite` 注释明示非回测站点。
+
+#### R3（B2/B3/B7 权威一致性）§5.4 L1102 与 §7.1 #23 L1200 的 `getTrades` 查询形状与权威 spec-B v2 §4.0 #4 冲突
+
+- spec-A v2 L1102：`ExperimentStatsService.getTrades(expId)` 分页查询 `.order('created_at',{ascending:true})`（**无次级 order** …），并要求「必须录制进 fixture（§7.1 #23），Rust 必须真实执行该查询」；L1200 同写法（「无次级 order」）。
+- 权威 spec-B v2 §4.0 #4（L824-829）：严格对拍默认查询形状为**确定序** `.order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset, offset+999)`（逻辑 `ORDER BY created_at ASC, id ASC`）；JS 现行源码缺 id tie 为**已登记 divergence**，fixture 保证同刻行不跨页；不得擅改 JS。spec-B §4.1.1 L846-853 描述 JS 现行形状（源码说明）。
+- 影响：spec-A §5.4 前句声明「权威在 spec-B，本文件不重复展开」，随后又重述旧形状为强制契约；Rust 实现者/录制器/`dbScript` query fingerprint 面临两套形状（Rust 算 `(created_at,id)` vs JS 录制按 `created_at`），严格对拍可能判 query 形状不符；跨页同刻行顺序风险被重新引入。
+- **期望修正**：spec-A L1102/L1200 改为引用 spec-B §4.0 #4 的严格对拍默认 `(created_at ASC, id ASC)`，注明 JS 现行无 id tie 为已登记 divergence、fixture 同刻不跨页、录制器按 JS 实际查询形状记录并在 compare 允许该已登记差异（或以确定序 oracle 为比较基准）；不得把 `created_at` 单序写成 Rust 必须实现形状。同步核对 §7.3 `dbScript` query 形状指纹规则。
+
+#### R4（B5/B7 新事实错误）§5.3 L1091 WriteBuffer 构造方式与配置 opts 失实
+
+- spec-A v2 L1091：`enabled 且 new BacktestWriteBuffer(client, logger, opts) 时懒建；_writeBufferEnabled 传 opts 来自 backtest.dbWrite*/signalUpdateConcurrency（数值归一化按权威 §3.1）`。
+- JS 事实：`BacktestEngine.js:1073-1075` 在 `_initializeDataSources` 第 7 步**无条件**构造 `this._writeBuffer = new BacktestWriteBuffer(supabase, this.logger)`（不传 opts、不 lazy；随后才置 `_writeBufferEnabled = experimentConfig.backtest?.writeBufferEnabled !== false`）。`BacktestWriteBuffer` 构造支持 `opts.dbWriteMaxAttempts/dbWriteRetryBaseMs/signalUpdateConcurrency`（默认 4/500/8），但引擎从不传 opts；全仓 grep 仅单测 `test/_test_backtest_write_buffer_async.cjs` 使用 opts。`backtest.dbWrite*`/`signalUpdateConcurrency` 不是任何 JS 配置键（`config/default.json`/引擎/scripts 均无）。
+- 影响：Rust 会新增 JS 不存在的配置开关（fixture config 若带出即差异）；「懒建」与 JS 无条件构造不一致（虽构造无副作用，仍是错误契约）；与 spec-B §3.1（opts 仅构造参数/默认值）口径不符。
+- **期望修正**：改写为「initialize 无条件 `new BacktestWriteBuffer(client, logger)`（无 opts；默认 4/500/8）；`_writeBufferEnabled` 独立判定；引擎不读 `backtest.dbWrite*`/`signalUpdateConcurrency`；opts 仅测试/宿主显式注入可传，若 Rust 暴露 opts 只作内部/测试参数，不得映射为实验配置键（映射须 divergence+Lead）」。
+
+### 7.3 非阻断残留（建议随 R1–R4 同批修正，不单独阻塞）
+
+- **R5（B2 调用点表遗漏 PM/内部墙钟）**：§7.2 A L1250-1252、L1262-1263 覆盖不足，而 §7.2 L1270 规定「未列出的新墙钟/随机调用=违规」、L1224 录制器「未映射调用=报错」。回测 initialize 必触发但未列出的调用点：
+  - `PortfolioManager.createPortfolio` L137 `now = _getCurrentTimestamp()` → portfolio.metadata.createdAt/updatedAt、createdAt/lastUpdated（`_getCurrentTimestamp` L110-112 在 `timeAdapter` 未设时调 `Date.now()`；BacktestEngine 从不调 `setTimeAdapter`）；
+  - `createPortfolio` L162 → `PortfolioTracker.createSnapshot` L100 `metadata.backtestTime || metadata.historicalTime || Date.now()`（portfolio.metadata 无 backtestTime → `Date.now()`）与 `generateSnapshotId` L420 `snapshot_${Date.now()}_${Math.random()...}`（persistenceEnabled=false 仅内存）；
+  - `executeTrade` 内部 trade `timestamp: this._getCurrentTimestamp()`（PM L687）、`recordTrade` `timestamp: trade.timestamp || Date.now()`（L644）、多处 `portfolio.lastUpdated=Date.now()`（L404/646/896/910/1098 等）；
+  - `_persistFactorSellFilterSignal`（Abstract L3020）`createdAt: new Date(Number.isFinite(nowTs) ? nowTs : Date.now())` fallback。
+  建议在表里补 `ClockSite` 或明确标 `ObservationOnly`/Rust 可省略内部未落库对象；否则干净的 `clockScript` 录制也会因未映射调用失败。
+- **R6（fixture schema/编号一致性）**：§7.3 L1317-1344 规则要求 `settleScript` 为对应 fixture 必需，但顶层 JSON 骨架无该字段（仅 `dbScript` 里 `op:"settle"` 示例）；§7.2 B L1278 用 `failureWinner:{taskId,...}`，§7.3 L1319 用 `promiseAllFailureWinner:{winnerTaskId,...}`；§5.3 L1093 引 `§3.8 Q-WB-1`，实际 §3.8 表 ID 为 `Q-WB-OFF`（L657）。建议统一名称并补顶层字段。
+- **R7（spec-B hash 样例仍自相矛盾；spec-A §12.2 #5 已列为权威跟踪）**：spec-B v2 L147-152 的 `1760054400000/1760227200000` 实为 2025-10-10/12 UTC（实测 scope `win-20251010t000000000z_20251012t000000000z` → token `770c1663a2d10e2c`、graduation `8966e7876d29ab29`）；文中 `win-20261010…` + `86b9d44e…`/`9304c1d9…` 需 2026 ms（`1791590400000/1791763200000`），其中 `9304c1d9…` 是「2026 scope + 2025 ms」混合的不可达值；统一 2026 输入时 graduation 应为 `2e6d2ca24219e4a6`。建议 spec-B v2.1 改成一致样例。spec-A 已声明不在本文件改权威，故不列 R1–R4。
+- **R8（文案）**：§5.2.5 L1083 仍留问句「成功/异常? 成功则…；异常只 warn…」；建议改确定陈述（`updateConfig` 返回 `success===false` 仅 warn 不更新内存，成功才替换 `this._experiment.config`，异常同样 warn 且不更新）。
+
+### 7.4 v2 最终结论
+
+**FAIL（NEEDS-FIX）：B1/B4/B6 已闭合，B2/B3/B5/B7 主体闭合但仍有 4 项残余阻断（R1–R4）**，全部为文档/契约级修正，不涉及主体算法、公式、切片重排或代码改动；R5–R8 非阻断，建议同批处理。
+
+| 阻断 | 位置 | 一句话 |
+|---|---|---|
+| R1 | spec-A §5.2.1 L1035（对照 L1039） | blocked 卖信号 metadata 多列 `buyPrice/holdDuration/sellPercentage/[cardTrade]/[sellDebounce?]`（JS 无，自相矛盾） |
+| R2 | spec-A §7.2 A L1249、§7.1 #18 L1195 | `_updateSignalStatus`/`SignalExecutedAt` 在 BacktestEngine 覆写中不消费，回测不写 `metadata.executed_at` |
+| R3 | spec-A §5.4 L1102、§7.1 #23 L1200 vs spec-B §4.0 #4 L824-829 | `getTrades` 严格对拍形状应为 `(created_at ASC, id ASC)`；JS 现行无 id tie 是已登记 divergence，spec-A 重述旧形状为强制要求 |
+| R4 | spec-A §5.3 L1091 | JS `BacktestEngine.js:1073-1075` 无条件 `new BacktestWriteBuffer(supabase, this.logger)` 无 opts，不存在 `backtest.dbWrite*`/`signalUpdateConcurrency` 配置键，非懒建 |
+
+- 放行条件：修正 R1–R4（建议一并处理 R5–R8）后做一次定向复核即可放行。**R1–R4 修正前，不应按当前文本实现该 4 处，也不应录制 blocked 卖信号行 / signal executed_at / getTrades 读取 / WriteBuffer 配置相关 fixture**；B1/B4/B6 与其余主体契约已足以支撑切片设计与 fixture 方案准备。
+- 说明：v1 的 7 项原阻断（B1–B7）主体已在 v2 闭合；v1 §3 非阻断勘误第 1、3–5、7–9、11–14 项已核实落地；第 2 项（spec-B hash 样例）与第 6 项（§5.2.5 问句）仍残留（R7/R8），第 10 项（blocked 行键集）v2 补全时改错为 R1。本次 FAIL 不代表主体重审，而是 4 处轻量文本修正未闭合。
 
 （完）
