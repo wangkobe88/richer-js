@@ -1203,10 +1203,7 @@ fn t4h_neededkeys_full_path_and_prefilter() {
     let mut fa2 = make_fa_with(&make_shared());
     register(&mut fa2, "0xpf");
     assert!(fa2.mark_cheat_gate_evaluated(Some("0xpf"), 60.0));
-    fa2.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: 100.0,
-        max_age_minutes: 200.0,
-    }]));
+    fa2.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(100.0, 200.0)]));
     assert!(fa2.build_factor_map("0xpf", T0 + 1000.0).is_none());
     // anchor untouched by skipped build.
     assert_eq!(

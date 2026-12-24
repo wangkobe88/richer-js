@@ -1475,7 +1475,8 @@ impl Harness {
                     Err(e) => Err(HarnessError::from_fa(e)),
                     Ok(None) => Ok(Value::Null),
                     Ok(Some(map)) => {
-                        let actual: Vec<String> = map.keys().cloned().collect();
+                        let mut actual: Vec<String> = map.keys().map(|k| k.as_ref().to_string()).collect();
+                        actual.sort();
                         let mut values = Map::new();
                         for k in actual.iter() {
                             if let Some(fv) = map.get(k) {
@@ -1765,7 +1766,7 @@ impl Harness {
                         let mut m = Map::new();
                         let t4f_present = map
                             .keys()
-                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4F_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         m.insert(
                             "count".to_string(),

@@ -1461,20 +1461,20 @@ impl Harness {
                         // T4d-slice count before applying the JS out-of-slice overhead.
                         let t4e_present = map
                             .keys()
-                            .filter(|k| T4E_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4E_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         let t4f_present = map
                             .keys()
-                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4F_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         // T4g slice also emits into the probe map; subtract it too.
                         let t4g_present = map
                             .keys()
-                            .filter(|k| T4G_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4G_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         let t4h_present = map
                             .keys()
-                            .filter(|k| T4H_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4H_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         m.insert(
                             "count".to_string(),

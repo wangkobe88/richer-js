@@ -2,7 +2,7 @@
 
 use crate::config::FactorParams;
 use crate::state::TokenState;
-use crate::util::{js_math_max_values, prop_number, prop_truthy, round_fixed};
+use crate::util::{js_math_max_values, round_fixed};
 
 #[derive(Debug, Clone)]
 pub struct NetBuyWinFactors {
@@ -38,16 +38,23 @@ fn tail_start(len: usize, m: f64) -> usize {
 
 /// `_netBuyWinFactors(state)` (JS L8073–8095).
 pub fn net_buy_win_factors(state: &TokenState, fp: &FactorParams) -> NetBuyWinFactors {
-    let evts = &state._activity_events;
-    if evts.is_empty() {
+    let events = crate::activity::parse_activity_events(state, false, false);
+    net_buy_win_factors_view(&events, fp)
+}
+
+pub(crate) fn net_buy_win_factors_view(
+    events: &[crate::activity::ActEv<'_>],
+    fp: &FactorParams,
+) -> NetBuyWinFactors {
+    if events.is_empty() {
         return NetBuyWinFactors::empty();
     }
-    let len = evts.len();
+    let len = events.len();
     let mut wb = 0.0f64;
     let mut sell_bnb = 0.0f64;
-    for e in &evts[tail_start(len, fp.net_buy_win_trades)..] {
-        let bnb = prop_number(e, "bnb");
-        if prop_truthy(e, "buy") {
+    for e in &events[tail_start(len, fp.net_buy_win_trades)..] {
+        let bnb = e.bnb;
+        if e.buy {
             wb += bnb;
         } else {
             sell_bnb += bnb;
@@ -55,9 +62,9 @@ pub fn net_buy_win_factors(state: &TokenState, fp: &FactorParams) -> NetBuyWinFa
     }
     let mut lb = 0.0f64;
     let mut lsell = 0.0f64;
-    for e in &evts[tail_start(len, fp.net_buy_win_long_trades)..] {
-        let bnb = prop_number(e, "bnb");
-        if prop_truthy(e, "buy") {
+    for e in &events[tail_start(len, fp.net_buy_win_long_trades)..] {
+        let bnb = e.bnb;
+        if e.buy {
             lb += bnb;
         } else {
             lsell += bnb;

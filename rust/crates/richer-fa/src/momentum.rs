@@ -117,23 +117,98 @@ pub fn max10s_drop_of(arr: &[Value], cur_max: f64) -> f64 {
     }
 }
 
-/// `_chgOfWindow(arr, winSec)` (JS L362–374).
-pub fn chg_of_window(arr: &[Value], win_sec: f64) -> Option<f64> {
-    let last = arr.last()?;
-    let last_price = prop_price(last);
+/// Extract `(ts, price)` pairs once for repeated reliable-trend scans.
+/// Parsed `_relPriceTrend` cache (ts/price pairs plus optional block keys for
+/// flex fall-leg same-block merge). Built once per build and shared across T4c
+/// consumers that would otherwise rescan the same JSON array.
+pub(crate) struct RelCache {
+    pub pairs: Vec<(f64, f64)>,
+    pub blks: Vec<Option<jsnum::JsValue>>,
+}
+
+pub(crate) fn parse_rel_cache(arr: &[Value], with_blk: bool) -> RelCache {
+    let mut pairs = Vec::with_capacity(arr.len());
+    let mut blks = if with_blk {
+        Vec::with_capacity(arr.len())
+    } else {
+        Vec::new()
+    };
+    for v in arr {
+        let mut ts = f64::NAN;
+        let mut price = f64::NAN;
+        let mut blk: Option<jsnum::JsValue> = None;
+        if let Value::Object(m) = v {
+            let mut got_ts = false;
+            let mut got_price = false;
+            let mut got_blk = !with_blk;
+            for (k, val) in m {
+                match k.as_str() {
+                    "ts" => {
+                        ts = value_to_number(val);
+                        got_ts = true;
+                    }
+                    "price" => {
+                        price = value_to_number(val);
+                        got_price = true;
+                    }
+                    "blk" if with_blk => {
+                        let jv = jsnum::decode_value(val);
+                        if !jv.is_nullish() {
+                            blk = Some(jv);
+                        }
+                        got_blk = true;
+                    }
+                    _ => {}
+                }
+                if got_ts && got_price && got_blk {
+                    break;
+                }
+            }
+        }
+        pairs.push((ts, price));
+        if with_blk {
+            blks.push(blk);
+        }
+    }
+    RelCache { pairs, blks }
+}
+
+pub(crate) fn extract_rel_pairs(arr: &[Value]) -> Vec<(f64, f64)> {
+    let mut out = Vec::with_capacity(arr.len());
+    for p in arr {
+        let mut ts = f64::NAN;
+        let mut price = f64::NAN;
+        if let Value::Object(m) = p {
+            for (k, v) in m {
+                match k.as_str() {
+                    "ts" => ts = value_to_number(v),
+                    "price" => price = value_to_number(v),
+                    _ => {}
+                }
+            }
+        }
+        out.push((ts, price));
+    }
+    out
+}
+
+/// `_chgOfWindow` over pre-extracted `(ts, price)` pairs.
+pub(crate) fn chg_of_window_pairs(pairs: &[(f64, f64)], win_sec: f64) -> Option<f64> {
+    let last = pairs.last()?;
+    let last_price = last.1;
     if !(last_price > 0.0) {
         return None;
     }
-    let cutoff = prop_ts(last) - win_sec * 1000.0;
+    let cutoff = last.0 - win_sec * 1000.0;
     let mut prev: Option<f64> = None;
-    for p in arr {
-        if prop_ts(p) <= cutoff {
-            prev = Some(prop_price(p));
+    for &(ts, price) in pairs {
+        if ts <= cutoff {
+            prev = Some(price);
         }
     }
     let prev = match prev {
         Some(v) => v,
-        None => prop_price(&arr[0]),
+        None => pairs[0].1,
     };
     if !(prev > 0.0) {
         return None;
@@ -141,23 +216,105 @@ pub fn chg_of_window(arr: &[Value], win_sec: f64) -> Option<f64> {
     Some(round_fixed((last_price / prev - 1.0) * 100.0, 2))
 }
 
-/// `_reboundFromWindowLow(arr, winSec)` (JS L386–398).
-pub fn rebound_from_window_low(arr: &[Value], win_sec: f64) -> Option<f64> {
-    let last = arr.last()?;
-    let last_price = prop_price(last);
+fn rel_ts_price_of(v: &Value) -> (f64, f64) {
+    let mut ts = f64::NAN;
+    let mut price = f64::NAN;
+    if let Value::Object(m) = v {
+        let mut got_ts = false;
+        let mut got_price = false;
+        for (k, val) in m {
+            match k.as_str() {
+                "ts" => {
+                    ts = value_to_number(val);
+                    got_ts = true;
+                }
+                "price" => {
+                    price = value_to_number(val);
+                    got_price = true;
+                }
+                _ => {}
+            }
+            if got_ts && got_price {
+                break;
+            }
+        }
+    }
+    (ts, price)
+}
+
+/// Direct `_chgOfWindow` for several windows over raw `_relPriceTrend`,
+/// scanning backward for each window's last matching point (identical to the
+/// forward-overwrite semantics of `chg_of_window_pairs`).
+pub(crate) fn chg_of_windows_raw(arr: &[Value], wins: &[f64]) -> Vec<Option<f64>> {
+    let mut out = vec![None; wins.len()];
+    if arr.is_empty() || wins.is_empty() {
+        return out;
+    }
+    let (last_ts, last_price) = rel_ts_price_of(&arr[arr.len() - 1]);
+    if !(last_price > 0.0) {
+        return out;
+    }
+    let cutoffs: Vec<f64> = wins.iter().map(|w| last_ts - w * 1000.0).collect();
+    let mut filled = vec![false; wins.len()];
+    let mut prevs = vec![0.0f64; wins.len()];
+    let mut remaining = wins.len();
+    for i in (0..arr.len()).rev() {
+        if remaining == 0 {
+            break;
+        }
+        let (ts, price) = rel_ts_price_of(&arr[i]);
+        let mut used = false;
+        for j in 0..wins.len() {
+            if !filled[j] && ts <= cutoffs[j] {
+                if !used {
+                    // price already parsed together with ts
+                    used = true;
+                }
+                prevs[j] = price;
+                filled[j] = true;
+                remaining -= 1;
+            }
+        }
+        let _ = used;
+    }
+    let first_price = if remaining > 0 {
+        rel_ts_price_of(&arr[0]).1
+    } else {
+        0.0
+    };
+    for j in 0..wins.len() {
+        let prev = if filled[j] { prevs[j] } else { first_price };
+        if !(prev > 0.0) {
+            out[j] = None;
+        } else {
+            out[j] = Some(round_fixed((last_price / prev - 1.0) * 100.0, 2));
+        }
+    }
+    out
+}
+
+/// `_chgOfWindow(arr, winSec)` (JS L362–374).
+pub fn chg_of_window(arr: &[Value], win_sec: f64) -> Option<f64> {
+    let pairs = extract_rel_pairs(arr);
+    chg_of_window_pairs(&pairs, win_sec)
+}
+
+/// `_reboundFromWindowLow` over pre-extracted pairs.
+pub(crate) fn rebound_from_window_low_pairs(pairs: &[(f64, f64)], win_sec: f64) -> Option<f64> {
+    let last = pairs.last()?;
+    let last_price = last.1;
     if !(last_price > 0.0) {
         return None;
     }
-    let cutoff = prop_ts(last) - win_sec * 1000.0;
+    let cutoff = last.0 - win_sec * 1000.0;
     let mut min_price = f64::INFINITY;
-    for i in (0..arr.len()).rev() {
-        let p = &arr[i];
-        if prop_ts(p) < cutoff {
+    for i in (0..pairs.len()).rev() {
+        let (ts, price) = pairs[i];
+        if ts < cutoff {
             break;
         }
-        let pp = prop_price(p);
-        if pp > 0.0 && pp < min_price {
-            min_price = pp;
+        if price > 0.0 && price < min_price {
+            min_price = price;
         }
     }
     if !(min_price > 0.0) || !min_price.is_finite() {
@@ -166,21 +323,25 @@ pub fn rebound_from_window_low(arr: &[Value], win_sec: f64) -> Option<f64> {
     Some(round_fixed((last_price / min_price - 1.0) * 100.0, 2))
 }
 
-/// `_priceMaSlopeOf(arr)` (JS L643–657).
-pub fn price_ma_slope_of(arr: &[Value]) -> Option<f64> {
-    let last = arr.last()?;
-    let last_price = prop_price(last);
+/// `_reboundFromWindowLow(arr, winSec)` (JS L386–398).
+pub fn rebound_from_window_low(arr: &[Value], win_sec: f64) -> Option<f64> {
+    let pairs = extract_rel_pairs(arr);
+    rebound_from_window_low_pairs(&pairs, win_sec)
+}
+
+/// `_priceMaSlopeOf` over pre-extracted pairs.
+pub(crate) fn price_ma_slope_of_pairs(pairs: &[(f64, f64)]) -> Option<f64> {
+    let last = pairs.last()?;
+    let last_price = last.1;
     if !(last_price > 0.0) {
         return None;
     }
-    let t = prop_ts(last);
+    let t = last.0;
     let mut sum_now = 0.0f64;
     let mut n_now = 0i64;
     let mut sum_prev = 0.0f64;
     let mut n_prev = 0i64;
-    for p in arr {
-        let pts = prop_ts(p);
-        let pp = prop_price(p);
+    for &(pts, pp) in pairs {
         if pts > t - 60000.0 {
             sum_now += pp;
             n_now += 1;
@@ -199,6 +360,12 @@ pub fn price_ma_slope_of(arr: &[Value]) -> Option<f64> {
         return None;
     }
     Some(round_fixed((ma_now / ma_prev - 1.0) * 100.0, 2))
+}
+
+/// `_priceMaSlopeOf(arr)` (JS L643–657).
+pub fn price_ma_slope_of(arr: &[Value]) -> Option<f64> {
+    let pairs = extract_rel_pairs(arr);
+    price_ma_slope_of_pairs(&pairs)
 }
 
 /// `_pruneRelPriceTrend(state, now)` (JS L6467–6484): 600s retention.
@@ -261,22 +428,47 @@ fn scan_recent_ticks_with_fp(
         f64::INFINITY
     };
     let mut reliable: Vec<ReliablePoint> = Vec::new();
+    let mut reliable_sorted = true;
+    let mut last_reliable_ts = f64::NEG_INFINITY;
     let mut cs_wh = 0.0f64;
     let mut cs_wh_t = 0.0f64;
     let mut rise_trough = f64::INFINITY;
     let mut rise_trough_ts = 0.0f64;
     let mut rise_rn = 0i64;
     for tk in &state._recent_ticks {
-        let price_reliable = crate::util::prop_truthy(tk, "priceReliable");
-        let tk_ts = match tk.get("ts") {
-            Some(v) => value_to_number(v),
-            None => f64::NAN,
-        };
-        let price_num = match tk.get("priceBnb") {
-            Some(v) => value_to_number(v),
-            None => f64::NAN,
-        };
+        let mut price_reliable = false;
+        let mut tk_ts = f64::NAN;
+        let mut price_num = f64::NAN;
+        if let Value::Object(m) = tk {
+            let mut got_reliable = false;
+            let mut got_ts = false;
+            let mut got_price = false;
+            for (k, v) in m {
+                match k.as_str() {
+                    "priceReliable" => {
+                        price_reliable = crate::util::value_truthy(v);
+                        got_reliable = true;
+                    }
+                    "ts" => {
+                        tk_ts = value_to_number(v);
+                        got_ts = true;
+                    }
+                    "priceBnb" => {
+                        price_num = value_to_number(v);
+                        got_price = true;
+                    }
+                    _ => {}
+                }
+                if got_reliable && got_ts && got_price {
+                    break;
+                }
+            }
+        }
         if price_reliable && price_num > 0.0 {
+            if tk_ts < last_reliable_ts {
+                reliable_sorted = false;
+            }
+            last_reliable_ts = tk_ts;
             reliable.push(ReliablePoint {
                 t: tk_ts,
                 p: price_num,
@@ -296,10 +488,12 @@ fn scan_recent_ticks_with_fp(
             }
         }
     }
-    reliable.sort_by(|a, b| match a.t.partial_cmp(&b.t) {
-        Some(o) => o,
-        None => Ordering::Equal,
-    });
+    if !reliable_sorted {
+        reliable.sort_by(|a, b| match a.t.partial_cmp(&b.t) {
+            Some(o) => o,
+            None => Ordering::Equal,
+        });
+    }
     ScanRecentResult {
         reliable,
         cs_wh,

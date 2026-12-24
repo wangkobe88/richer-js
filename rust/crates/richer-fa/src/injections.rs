@@ -205,9 +205,9 @@ fn project_narrative(
     };
     factors
         .fields
-        .insert("narrativeRating".to_string(), coalesce("rating"));
+        .insert("narrativeRating".into(), coalesce("rating"));
     factors.fields.insert(
-        "narrativeRounds".to_string(),
+        "narrativeRounds".into(),
         match nar {
             None => FactorValue::Number(0.0),
             Some(s) => coalesce_or(field_raw(s, "rounds"), FactorValue::Number(0.0)),
@@ -215,16 +215,16 @@ fn project_narrative(
     );
     factors
         .fields
-        .insert("narrativeCategory".to_string(), coalesce("category"));
+        .insert("narrativeCategory".into(), coalesce("category"));
     factors
         .fields
-        .insert("narrativeSuperIp".to_string(), coalesce("superIp"));
+        .insert("narrativeSuperIp".into(), coalesce("superIp"));
     factors.fields.insert(
-        "narrativeSuperIpSlogan".to_string(),
+        "narrativeSuperIpSlogan".into(),
         coalesce("recognizedEntitySlogan"),
     );
     factors.fields.insert(
-        "narrativeRetryDue".to_string(),
+        "narrativeRetryDue".into(),
         compute_narrative_retry_due(nar, now_ms, &shared.narrative_factor_config),
     );
 }
@@ -241,7 +241,7 @@ fn project_issuer(factors: &mut FactorMap, token: &str, shared: &SharedFaState) 
     };
     factors
         .fields
-        .insert("issuerAccountState".to_string(), value);
+        .insert("issuerAccountState".into(), value);
 }
 
 fn project_code_level(cg: Option<&Value>, sub: &str) -> FactorValue {
@@ -365,14 +365,14 @@ fn project_cheat(
             None => FactorValue::Null,
         },
     };
-    factors.fields.insert("cheatGrade".to_string(), grade);
+    factors.fields.insert("cheatGrade".into(), grade);
     let unhealthy_grades = match cg {
         None => FactorValue::Number(0.0),
         Some(s) => coalesce_or(field_raw(s, "unhealthyGrades"), FactorValue::Number(0.0)),
     };
     factors
         .fields
-        .insert("cheatUnhealthyGrades".to_string(), unhealthy_grades);
+        .insert("cheatUnhealthyGrades".into(), unhealthy_grades);
     let blocked = if cg.map(|s| strict_bool_true(s, "blocked")).unwrap_or(false) {
         1.0
     } else {
@@ -380,15 +380,15 @@ fn project_cheat(
     };
     factors
         .fields
-        .insert("cheatBlocked".to_string(), FactorValue::Number(blocked));
+        .insert("cheatBlocked".into(), FactorValue::Number(blocked));
 
     // codeLevels 2 keys.
     factors.fields.insert(
-        "cheatWashPairCodeLevel".to_string(),
+        "cheatWashPairCodeLevel".into(),
         project_code_level(cg, "washPair"),
     );
     factors.fields.insert(
-        "cheatInsiderSupplyCodeLevel".to_string(),
+        "cheatInsiderSupplyCodeLevel".into(),
         project_code_level(cg, "insiderSupplySell"),
     );
 
@@ -398,7 +398,7 @@ fn project_cheat(
             None => FactorValue::Null,
             Some(s) => coalesce_null(field_raw(s, field)),
         };
-        factors.fields.insert(key.to_string(), v);
+        factors.fields.insert(key.into(), v);
     }
 
     // anchors 34 keys.
@@ -407,12 +407,12 @@ fn project_cheat(
             None => FactorValue::Null,
             Some(s) => coalesce_null(field_raw(s, field)),
         };
-        factors.fields.insert(key.to_string(), v);
+        factors.fields.insert(key.into(), v);
     }
 
     // bpHolderConcentration.
     factors.fields.insert(
-        "bpHolderConcentration".to_string(),
+        "bpHolderConcentration".into(),
         project_bp_holder_concentration(an, factors),
     );
 
@@ -423,7 +423,7 @@ fn project_cheat(
         0.0
     };
     factors.fields.insert(
-        "cheatStrongbackerLike".to_string(),
+        "cheatStrongbackerLike".into(),
         FactorValue::Number(sb_like),
     );
 }
@@ -444,7 +444,7 @@ fn project_pre_cheat_and_price_back(
     };
     factors
         .fields
-        .insert("preCheatResult".to_string(), pre_cheat);
+        .insert("preCheatResult".into(), pre_cheat);
 
     // CD381 anchor: T4b owns the anchor map/helper; recompute at full-build
     // slot with the real T4c `currentVsLaunchPct` (`_vsL != null`).
@@ -463,7 +463,7 @@ fn project_pre_cheat_and_price_back(
     };
     factors
         .fields
-        .insert("priceBackToAlmostLaunch".to_string(), price_back_fv);
+        .insert("priceBackToAlmostLaunch".into(), price_back_fv);
 }
 
 fn project_factor_pre_buy(factors: &mut FactorMap, token: &str, shared: &SharedFaState) {
@@ -474,10 +474,10 @@ fn project_factor_pre_buy(factors: &mut FactorMap, token: &str, shared: &SharedF
     };
     factors
         .fields
-        .insert("factorPreBuyBlocked".to_string(), blocked);
+        .insert("factorPreBuyBlocked".into(), blocked);
     factors
         .fields
-        .insert("factorPreBuyReason".to_string(), reason);
+        .insert("factorPreBuyReason".into(), reason);
 }
 
 /// T4h projection block entry point, invoked at the T4g tail slot (before

@@ -26,6 +26,7 @@ pub mod gaps;
 pub mod holder_concentration;
 pub mod holder_history;
 pub mod injections;
+pub mod keys;
 pub mod holder_trend;
 pub mod holder_trend_detector;
 pub mod inflow;
@@ -47,6 +48,7 @@ pub mod rsi;
 pub mod shared;
 pub mod smart;
 pub mod state;
+pub mod subset;
 pub mod swings;
 pub mod t4b_factors;
 pub mod t4c_factors;
@@ -81,6 +83,10 @@ pub use shared::NarrativeFactorConfig;
 pub use market::{MarketRec, MarketRegime, MarketSnapshot};
 pub use mm_shape::{is_mm_shape_alive_loose, is_mm_shape_alive_strict};
 pub use organic::{is_organic_shape_matched, ORGANIC_SHAPE_DEPENDENCY_KEYS};
+pub use keys::{
+    can_use_subset, ALL_FACTOR_KEYS_COUNT, ALL_FACTOR_KEYS_SHA256, ORGANIC_SHAPE_DEPENDENCY_KEYS_SHA256,
+    SUBSET_FAST_KEYS, SUBSET_FAST_KEYS_SHA256, TRIGGER_CHEAP_KEYS, TRIGGER_CHEAP_KEYS_SHA256,
+};
 pub use post_peak::post_peak_liq_pct_of;
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).

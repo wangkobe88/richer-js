@@ -264,7 +264,7 @@ fn t4e_needed_keys_and_subset_projection() {
         .build_trigger_factor_map("0xnk", T0 + 9000.0, Some(&req))
         .expect("subset")
         .expect("some");
-    let keys: Vec<String> = sub.keys().cloned().collect();
+    let keys: Vec<String> = sub.keys().map(|k| k.as_ref().to_string()).collect();
     assert_eq!(keys, req);
     let full = build(&mut fa, "0xnk", T0 + 9000.0);
     for k in &req {

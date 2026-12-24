@@ -4,7 +4,33 @@
 use richer_core::jsnum;
 use serde_json::{Map, Value};
 
-use crate::util::prop_number;
+use crate::util::value_to_number;
+
+pub(crate) fn obj_ts_price(v: &Value) -> (f64, f64) {
+    let mut ts = f64::NAN;
+    let mut price = f64::NAN;
+    if let Value::Object(m) = v {
+        let mut got_ts = false;
+        let mut got_price = false;
+        for (k, val) in m {
+            match k.as_str() {
+                "ts" => {
+                    ts = value_to_number(val);
+                    got_ts = true;
+                }
+                "price" => {
+                    price = value_to_number(val);
+                    got_price = true;
+                }
+                _ => {}
+            }
+            if got_ts && got_price {
+                break;
+            }
+        }
+    }
+    (ts, price)
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct WindowFloorStats {
@@ -72,13 +98,11 @@ pub fn window_floor_stats(
     let mut rel_trades: i64 = 0;
     let mut has_anchor = false;
     for i in (0..arr.len()).rev() {
-        let pt = &arr[i];
-        let ts = prop_number(pt, "ts");
+        let (ts, p) = obj_ts_price(&arr[i]);
         if ts > now {
             continue;
         }
         if ts > cutoff {
-            let p = prop_number(pt, "price");
             if p > 0.0 {
                 rel_trades += 1;
                 if p < min_price {
@@ -86,7 +110,6 @@ pub fn window_floor_stats(
                 }
             }
         } else {
-            let p = prop_number(pt, "price");
             if p > 0.0 {
                 if p < min_price {
                     min_price = p;
@@ -98,8 +121,7 @@ pub fn window_floor_stats(
     }
     if !has_anchor {
         if let Some(lp) = last_pruned {
-            let lp_ts = prop_number(lp, "ts");
-            let lp_price = prop_number(lp, "price");
+            let (lp_ts, lp_price) = obj_ts_price(lp);
             if lp_ts <= cutoff && lp_price > 0.0 {
                 if lp_price < min_price {
                     min_price = lp_price;
@@ -125,14 +147,21 @@ pub fn dual_window_floor_stats(
     now: f64,
 ) -> DualWindowFloorStats {
     if !(now > 0.0) {
-        return DualWindowFloorStats {
-            min180: None,
-            cnt180: 0,
-            mean180: None,
-            min300: None,
-            cnt300: 0,
-            cnt60: 0,
-        };
+        return DualWindowFloorStats::default();
+    }
+    let pairs: Vec<(f64, f64)> = arr.iter().map(obj_ts_price).collect();
+    let lp = last_pruned.map(obj_ts_price);
+    dual_window_floor_stats_core(&pairs, lp, now)
+}
+
+/// Core over pre-parsed `(ts, price)` pairs (shared `_relPriceTrend` cache).
+pub(crate) fn dual_window_floor_stats_core(
+    pairs: &[(f64, f64)],
+    last_pruned_pair: Option<(f64, f64)>,
+    now: f64,
+) -> DualWindowFloorStats {
+    if !(now > 0.0) {
+        return DualWindowFloorStats::default();
     }
     let cut60 = now - 60000.0;
     let cut180 = now - 180000.0;
@@ -145,13 +174,11 @@ pub fn dual_window_floor_stats(
     let mut has300 = false;
     let mut cnt60: i64 = 0;
     let mut sum180 = 0.0f64;
-    for i in (0..arr.len()).rev() {
-        let pt = &arr[i];
-        let ts = prop_number(pt, "ts");
+    for i in (0..pairs.len()).rev() {
+        let (ts, p) = pairs[i];
         if ts > now {
             continue;
         }
-        let p = prop_number(pt, "price");
         if !(p > 0.0) {
             continue;
         }
@@ -189,10 +216,8 @@ pub fn dual_window_floor_stats(
             }
         }
     }
-    if let Some(lp) = last_pruned {
-        let lp_price = prop_number(lp, "price");
+    if let Some((lp_ts, lp_price)) = last_pruned_pair {
         if lp_price > 0.0 {
-            let lp_ts = prop_number(lp, "ts");
             if !has180 && lp_ts <= cut180 {
                 if lp_price < min180 {
                     min180 = lp_price;

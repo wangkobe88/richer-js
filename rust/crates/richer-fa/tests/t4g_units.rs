@@ -555,7 +555,7 @@ fn t4g_organic_predicate_and_latch() {
     }
     for k in organic::ORGANIC_SHAPE_DEPENDENCY_KEYS {
         let mut f = map.clone();
-        f.fields.insert(k.to_string(), FactorValue::Null);
+        f.fields.insert(k.into(), FactorValue::Null);
         assert!(!organic::is_organic_shape_matched(Some(&f)), "null {}", k);
     }
 
@@ -1268,7 +1268,7 @@ fn factor_map_from_json(v: &Value) -> FactorMap {
     if let Some(obj) = v.as_object() {
         for (k, val) in obj {
             let fv = decode_factor_value(val);
-            out.fields.insert(k.clone(), fv);
+            out.fields.insert(k.clone().into(), fv);
         }
     }
     out

@@ -1,23 +1,24 @@
 //! T4b 82-key factor emission (spec §4) — called from `build_factor_map_inner`.
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexSet;
 
 use crate::activity::{
-    activity_factors, crowd_wallets_30s, tiny_buy_crowd_factors, traded_blk_win,
-    ActivityFactors, TinyBuyCrowd,
+    activity_factors_view, crowd_wallets_30s_view, parse_activity_events, tiny_buy_crowd_view,
+    traded_blk_win, ActivityFactors, TinyBuyCrowd,
 };
 use crate::block_window::{
     max_block_rise_pct, recent_block_drop_pct, recent_max_block_rise_pct,
 };
 use crate::config::FactorParams;
 use crate::flow::{
-    blk_net_buy_ratio_pct, gmgn_router_buy_share_pct, net_buy_win_factors,
+    blk_net_buy_ratio_pct, gmgn_router_buy_share_pct, net_buy_win_factors_view,
     trades_router_pct, NetBuyWinFactors,
 };
 use crate::gaps::gap_idle_factors;
 use crate::momentum::{
-    chg_of_window, crash_rise_factors, price_ma_slope_of, rebound_from_window_low,
-    recent_ticks_buy_ts, scan_recent_ticks_with_params, ScanRecentResult,
+    chg_of_window_pairs, crash_rise_factors, price_ma_slope_of_pairs,
+    rebound_from_window_low_pairs, recent_ticks_buy_ts, scan_recent_ticks_with_params,
+    ScanRecentResult,
 };
 use crate::price_back::{compute_price_back_to_almost_launch, price_back_factor_value};
 use crate::quiet_burst::quiet_burst_factors;
@@ -59,14 +60,26 @@ pub(crate) fn build_t4b_factors(
     ignore_launch_price_bnb: bool,
     shared: &mut SharedFaState,
     needed: Option<&IndexSet<String>>,
-) -> IndexMap<String, FactorValue> {
+    out: &mut crate::types::FactorFields,
+) {
+    let need_act_view = need_any(&ACTIVITY_FACTOR_KEYS, needed)
+        || need_any(&TINY_BUY_CROWD_FACTOR_KEYS, needed)
+        || need("crowdWallets30s", needed)
+        || need_any(&NET_BUY_WIN_FACTOR_KEYS, needed);
+    let need_act_anchor = need_any(&ACTIVITY_FACTOR_KEYS, needed);
+    let need_act_wallet = crate::activity::activity_needs_wallet(needed);
+    let act_events = if need_act_view {
+        parse_activity_events(state, need_act_anchor, need_act_wallet)
+    } else {
+        Vec::new()
+    };
     let activity: ActivityFactors = if need_any(&ACTIVITY_FACTOR_KEYS, needed) {
-        activity_factors(state, now_ms, fp, needed)
+        activity_factors_view(state, &act_events, now_ms, fp, needed)
     } else {
         ActivityFactors::empty()
     };
     let tiny: TinyBuyCrowd = if need_any(&TINY_BUY_CROWD_FACTOR_KEYS, needed) {
-        tiny_buy_crowd_factors(state, now_ms)
+        tiny_buy_crowd_view(&act_events, now_ms)
     } else {
         TinyBuyCrowd {
             count: 0,
@@ -74,7 +87,7 @@ pub(crate) fn build_t4b_factors(
         }
     };
     let crowd = if need("crowdWallets30s", needed) {
-        crowd_wallets_30s(state, now_ms)
+        crowd_wallets_30s_view(state, &act_events, now_ms)
     } else {
         None
     };
@@ -89,7 +102,7 @@ pub(crate) fn build_t4b_factors(
         0
     };
     let net_buy: NetBuyWinFactors = if need_any(&NET_BUY_WIN_FACTOR_KEYS, needed) {
-        net_buy_win_factors(state, fp)
+        net_buy_win_factors_view(&act_events, fp)
     } else {
         NetBuyWinFactors::empty()
     };
@@ -131,7 +144,19 @@ pub(crate) fn build_t4b_factors(
         &mut shared.cheat_gate_price_anchor,
     );
 
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
+    let need_rel_pairs = need("chg3Pct", needed)
+        || need("chg5Pct", needed)
+        || need("chg10Pct", needed)
+        || need("chg30Pct", needed)
+        || need("chg60Pct", needed)
+        || need("chg300Pct", needed)
+        || need("priceMa60SlopePct", needed)
+        || need("reboundFromLow5sPct", needed);
+    let rel_pairs = if need_rel_pairs {
+        crate::momentum::extract_rel_pairs(&state._rel_price_trend)
+    } else {
+        Vec::new()
+    };
     // Activity family (31 keys).
     out.insert("actAvgTradeBnb".into(), opt_num_fv(activity.act_avg_trade_bnb));
     out.insert("actBuyBnb".into(), FactorValue::Number(activity.act_buy_bnb));
@@ -310,7 +335,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg3Pct".into(),
         opt_num_fv(if need("chg3Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 3.0)
+            chg_of_window_pairs(&rel_pairs, 3.0)
         } else {
             None
         }),
@@ -318,7 +343,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg5Pct".into(),
         opt_num_fv(if need("chg5Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 5.0)
+            chg_of_window_pairs(&rel_pairs, 5.0)
         } else {
             None
         }),
@@ -326,7 +351,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg10Pct".into(),
         opt_num_fv(if need("chg10Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 10.0)
+            chg_of_window_pairs(&rel_pairs, 10.0)
         } else {
             None
         }),
@@ -334,7 +359,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg30Pct".into(),
         opt_num_fv(if need("chg30Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 30.0)
+            chg_of_window_pairs(&rel_pairs, 30.0)
         } else {
             None
         }),
@@ -342,7 +367,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg60Pct".into(),
         opt_num_fv(if need("chg60Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 60.0)
+            chg_of_window_pairs(&rel_pairs, 60.0)
         } else {
             None
         }),
@@ -350,7 +375,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "chg300Pct".into(),
         opt_num_fv(if need("chg300Pct", needed) {
-            chg_of_window(&state._rel_price_trend, 300.0)
+            chg_of_window_pairs(&rel_pairs, 300.0)
         } else {
             None
         }),
@@ -358,7 +383,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "priceMa60SlopePct".into(),
         opt_num_fv(if need("priceMa60SlopePct", needed) {
-            price_ma_slope_of(&state._rel_price_trend)
+            price_ma_slope_of_pairs(&rel_pairs)
         } else {
             None
         }),
@@ -366,7 +391,7 @@ pub(crate) fn build_t4b_factors(
     out.insert(
         "reboundFromLow5sPct".into(),
         opt_num_fv(if need("reboundFromLow5sPct", needed) {
-            rebound_from_window_low(&state._rel_price_trend, 5.0)
+            rebound_from_window_low_pairs(&rel_pairs, 5.0)
         } else {
             None
         }),
@@ -379,5 +404,4 @@ pub(crate) fn build_t4b_factors(
     out.insert("riseVel5m".into(), opt_num_fv(crash_rise.rise_vel_5m));
     out.insert("priceBackToAlmostLaunch".into(), price_back_factor_value(price_back));
 
-    out
 }

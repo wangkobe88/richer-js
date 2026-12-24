@@ -1,6 +1,8 @@
 //! T4e 81-key factor emission and read helpers (spec §7).
 
 use indexmap::{IndexMap, IndexSet};
+use std::collections::{HashMap, HashSet};
+use crate::util::FnvBuildHasher;
 use richer_core::jsnum;
 
 use crate::block_tables::buy_block_win_share_pct;
@@ -126,12 +128,13 @@ pub fn bundle_cluster_factors(
     out: Option<&mut BundleClusterOut>,
 ) -> BundleClusterValues {
     let cutoff = now - fp.bundle_win_ms;
-    let mut per_wallet: IndexMap<String, usize> = IndexMap::new();
+    let mut per_wallet: IndexMap<&str, usize, FnvBuildHasher> =
+        IndexMap::with_hasher(FnvBuildHasher::default());
     for (idx, e) in state._bundle_events.iter().enumerate() {
         if e.ts < cutoff {
             continue;
         }
-        let earlier = match per_wallet.get(&e.w) {
+        let earlier = match per_wallet.get(e.w.as_str()) {
             None => true,
             Some(&pi) => {
                 let prev = &state._bundle_events[pi];
@@ -155,7 +158,7 @@ pub fn bundle_cluster_factors(
             }
         };
         if earlier {
-            per_wallet.insert(e.w.clone(), idx);
+            per_wallet.insert(e.w.as_str(), idx);
         }
     }
     let mut by_block: IndexMap<i64, (f64, Vec<usize>)> = IndexMap::new();
@@ -186,10 +189,36 @@ pub fn bundle_cluster_factors(
     }
     let mut win_buy_bnb = 0.0f64;
     for e in state._activity_events.iter() {
-        let e_ts = crate::util::prop_number(e, "ts");
-        let e_buy = crate::util::prop_truthy(e, "buy");
+        let mut e_ts = f64::NAN;
+        let mut e_buy = false;
+        let mut e_bnb = f64::NAN;
+        if let serde_json::Value::Object(m) = e {
+            let mut got_ts = false;
+            let mut got_buy = false;
+            let mut got_bnb = false;
+            for (k, v) in m {
+                match k.as_str() {
+                    "ts" => {
+                        e_ts = crate::util::value_to_number(v);
+                        got_ts = true;
+                    }
+                    "buy" => {
+                        e_buy = crate::util::value_truthy(v);
+                        got_buy = true;
+                    }
+                    "bnb" => {
+                        e_bnb = crate::util::value_to_number(v);
+                        got_bnb = true;
+                    }
+                    _ => {}
+                }
+                if got_ts && got_buy && got_bnb {
+                    break;
+                }
+            }
+        }
         if e_ts >= cutoff && e_buy {
-            win_buy_bnb += crate::util::prop_number(e, "bnb");
+            win_buy_bnb += e_bnb;
         }
     }
     let rows: &[usize] = match &best {
@@ -247,9 +276,10 @@ pub fn bundle_cluster_factors(
     }
     let mut same_trader = 0.0f64;
     if !rows.is_empty() {
-        let mut cnt: IndexMap<Option<String>, i64> = IndexMap::new();
+        let mut cnt: HashMap<Option<&str>, i64, FnvBuildHasher> =
+            HashMap::with_hasher(FnvBuildHasher::default());
         for &ri in rows {
-            let key = state._bundle_events[ri].trader.clone();
+            let key = state._bundle_events[ri].trader.as_deref();
             let e = cnt.entry(key).or_insert(0);
             *e += 1;
         }
@@ -347,22 +377,23 @@ pub fn bundle_cluster_factors(
     };
 
     // Even-amount cluster buckets (T4d writes `_evenBuyBuckets`; T4e reads only).
-    let mut even_union: Option<IndexSet<String>> = None;
+    let mut even_union: Option<HashSet<&str, FnvBuildHasher>> = None;
     let mut even_groups = 0i64;
     for ws in state._even_buy_buckets.values() {
         if ws.len() < 3 {
             continue;
         }
         even_groups += 1;
-        let u = even_union.get_or_insert_with(IndexSet::new);
+        let u = even_union
+            .get_or_insert_with(|| HashSet::with_hasher(FnvBuildHasher::default()));
         for w in ws.iter() {
-            u.insert(w.clone());
+            u.insert(w.as_str());
         }
     }
     let mut even_hold = 0.0f64;
     if let Some(u) = &even_union {
         for w in u.iter() {
-            if let Some(v) = state._wallet_net_tokens.get(w) {
+            if let Some(v) = state._wallet_net_tokens.get(*w) {
                 if *v > 0.0 {
                     even_hold += *v;
                 }
@@ -419,12 +450,13 @@ pub fn bundled_avg_trade_factors(
     fp: &FactorParams,
 ) -> BundledAvgValues {
     let cutoff = now - fp.slow_dev_avg_win_ms;
-    let mut per_wallet: IndexMap<String, usize> = IndexMap::new();
+    let mut per_wallet: IndexMap<&str, usize, FnvBuildHasher> =
+        IndexMap::with_hasher(FnvBuildHasher::default());
     for (idx, e) in state._slow_dev_buy_ring.iter().enumerate() {
         if e.ts < cutoff {
             continue;
         }
-        let earlier = match per_wallet.get(&e.w) {
+        let earlier = match per_wallet.get(e.w.as_str()) {
             None => true,
             Some(&pi) => {
                 let prev = &state._slow_dev_buy_ring[pi];
@@ -448,7 +480,7 @@ pub fn bundled_avg_trade_factors(
             }
         };
         if earlier {
-            per_wallet.insert(e.w.clone(), idx);
+            per_wallet.insert(e.w.as_str(), idx);
         }
     }
     let mut win_buy_bnb = 0.0f64;
@@ -470,7 +502,8 @@ pub fn bundled_avg_trade_factors(
         by_block.entry(blk).or_insert_with(Vec::new).push(idx);
     }
     let mut bundle_entities = 0i64;
-    let mut bundle_wallets: IndexSet<String> = IndexSet::new();
+    let mut bundle_wallets: HashSet<&str, FnvBuildHasher> =
+        HashSet::with_hasher(FnvBuildHasher::default());
     for arr in by_block.values() {
         let mut groups: IndexMap<i64, Vec<usize>> = IndexMap::new();
         for &idx in arr {
@@ -494,7 +527,7 @@ pub fn bundled_avg_trade_factors(
             if rows.len() >= 2 {
                 bundle_entities += 1;
                 for idx in rows {
-                    bundle_wallets.insert(state._slow_dev_buy_ring[idx].w.clone());
+                    bundle_wallets.insert(state._slow_dev_buy_ring[idx].w.as_str());
                 }
             }
         }
@@ -513,13 +546,10 @@ pub fn bundled_avg_trade_factors(
 }
 
 /// JS `_firstBigBuySinceFactors(state, now)` (12 keys, all present).
-pub fn first_big_buy_since_factors(state: &TokenState, now: TimeMs) -> IndexMap<String, FactorValue> {
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
-    for (k, _) in FIRST_BIG_BUY_FACTOR_KEYS
-        .iter()
-        .map(|k| ((*k).to_string(), ()))
-    {
-        out.insert(k, FactorValue::Null);
+pub fn first_big_buy_since_factors(state: &TokenState, now: TimeMs) -> crate::types::FactorFields {
+    let mut out: crate::types::FactorFields = IndexMap::with_hasher(Default::default());
+    for k in FIRST_BIG_BUY_FACTOR_KEYS {
+        out.insert(k.into(), FactorValue::Null);
     }
     if state._block_buy_bnb_all.is_empty() {
         return out;
@@ -542,7 +572,7 @@ pub fn first_big_buy_since_factors(state: &TokenState, now: TimeMs) -> IndexMap<
         return out;
     }
     let chain = &state._traded_block_prices;
-    let fill = |tag: &str, anchor: Option<i64>, out: &mut IndexMap<String, FactorValue>| {
+    let fill = |is05: bool, anchor: Option<i64>, out: &mut crate::types::FactorFields| {
         let anchor = match anchor {
             Some(a) => a,
             None => return,
@@ -608,37 +638,35 @@ pub fn first_big_buy_since_factors(state: &TokenState, now: TimeMs) -> IndexMap<
                 buy_since += *buy;
             }
         }
-        let suffix = if tag == "05" { "05" } else { "08" };
-        out.insert(
-            format!("tokenAgeSecSinceFirstBigBuy{}", suffix),
-            opt_num(age_sec),
-        );
-        out.insert(
-            format!("tradedBlkCountSinceFirstBigBuy{}", suffix),
-            FactorValue::Number(since.len() as f64),
-        );
-        out.insert(
-            format!("tradesPerSecSinceFirstBigBuy{}", suffix),
-            opt_num(tps),
-        );
-        out.insert(
-            format!("minMaxBlockSpanSinceFirstBigBuy{}", suffix),
-            match span {
-                Some(v) => FactorValue::Number(v as f64),
-                None => FactorValue::Null,
-            },
-        );
-        out.insert(
-            format!("launchToFirstBigBuy{}Sec", suffix),
-            opt_num(launch_sec),
-        );
-        out.insert(
-            format!("buyVolumeBnbSinceFirstBigBuy{}", suffix),
-            FactorValue::Number(round_fixed(buy_since, 4)),
-        );
+        let span_val = match span {
+            Some(v) => FactorValue::Number(v as f64),
+            None => FactorValue::Null,
+        };
+        let buy_val = FactorValue::Number(round_fixed(buy_since, 4));
+        if is05 {
+            out.insert("tokenAgeSecSinceFirstBigBuy05".into(), opt_num(age_sec));
+            out.insert(
+                "tradedBlkCountSinceFirstBigBuy05".into(),
+                FactorValue::Number(since.len() as f64),
+            );
+            out.insert("tradesPerSecSinceFirstBigBuy05".into(), opt_num(tps));
+            out.insert("minMaxBlockSpanSinceFirstBigBuy05".into(), span_val);
+            out.insert("launchToFirstBigBuy05Sec".into(), opt_num(launch_sec));
+            out.insert("buyVolumeBnbSinceFirstBigBuy05".into(), buy_val);
+        } else {
+            out.insert("tokenAgeSecSinceFirstBigBuy08".into(), opt_num(age_sec));
+            out.insert(
+                "tradedBlkCountSinceFirstBigBuy08".into(),
+                FactorValue::Number(since.len() as f64),
+            );
+            out.insert("tradesPerSecSinceFirstBigBuy08".into(), opt_num(tps));
+            out.insert("minMaxBlockSpanSinceFirstBigBuy08".into(), span_val);
+            out.insert("launchToFirstBigBuy08Sec".into(), opt_num(launch_sec));
+            out.insert("buyVolumeBnbSinceFirstBigBuy08".into(), buy_val);
+        }
     };
-    fill("05", a05, &mut out);
-    fill("08", a08, &mut out);
+    fill(true, a05, &mut out);
+    fill(false, a08, &mut out);
     out
 }
 
@@ -732,8 +760,8 @@ pub(crate) fn build_t4e_factors(
     fp: &FactorParams,
     ignore_launch_price_bnb: bool,
     needed_keys: Option<&IndexSet<String>>,
-) -> IndexMap<String, FactorValue> {
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
+    out: &mut crate::types::FactorFields,
+) {
 
     // Bundle cluster 11 keys.
     let need_bundle_full = match needed_keys {
@@ -1237,7 +1265,7 @@ pub(crate) fn build_t4e_factors(
             "blockLiquidityMedBnb" => opt_num(liq_med),
             _ => FactorValue::Null,
         };
-        out.insert((*key).to_string(), val);
+        out.insert((*key).into(), val);
     }
 
     // FirstBigBuy 12 keys: only when needAny; insert only needed keys.
@@ -1246,10 +1274,9 @@ pub(crate) fn build_t4e_factors(
         for k in FIRST_BIG_BUY_FACTOR_KEYS.iter() {
             if need(k, needed_keys) {
                 if let Some(v) = fbb.get(*k) {
-                    out.insert((*k).to_string(), v.clone());
+                    out.insert((*k).into(), v.clone());
                 }
             }
         }
     }
-    out
 }

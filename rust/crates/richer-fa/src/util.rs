@@ -81,8 +81,22 @@ pub fn js_max_i64(a: i64, b: i64) -> i64 {
 
 /// Decode a fixture / JSON value using JS ToNumber semantics.
 pub fn value_to_number(v: &Value) -> f64 {
-    let jv = decode_value(v);
-    to_number_value(&jv)
+    match v {
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Value::Null => 0.0,
+        Value::String(s) => jsnum::string_to_number(s),
+        _ => {
+            let jv = decode_value(v);
+            to_number_value(&jv)
+        }
+    }
 }
 
 /// Whether a fixture value is the `$jsUndefined` encoding.
@@ -155,7 +169,16 @@ pub fn value_strict_number_opt(v: Option<&Value>) -> Option<f64> {
 /// JS truthiness for a fixture value (`false`/0/NaN/empty string/null/undefined
 /// are falsy; other values truthy).
 pub fn value_truthy(v: &Value) -> bool {
-    truthy(&decode_value(v))
+    match v {
+        Value::Bool(b) => *b,
+        Value::Null => false,
+        Value::Number(n) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            x != 0.0 && !x.is_nan()
+        }
+        Value::String(s) => !s.is_empty(),
+        _ => truthy(&decode_value(v)),
+    }
 }
 
 /// Decode a fixture value as a JS string if it is a string; else None.
@@ -272,7 +295,16 @@ pub fn js_min2(a: f64, b: f64) -> f64 {
 pub fn prop_number(v: &Value, key: &str) -> f64 {
     match v.get(key) {
         None => f64::NAN,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
         Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Some(Value::String(s)) => jsnum::string_to_number(s),
         Some(x) if value_is_js_undefined(x) => f64::NAN,
         Some(x) => value_to_number(x),
     }
@@ -303,6 +335,12 @@ pub fn prop_truthy(v: &Value, key: &str) -> bool {
     match v.get(key) {
         None => false,
         Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            x != 0.0 && !x.is_nan()
+        }
+        Some(Value::String(s)) => !s.is_empty(),
         Some(x) if value_is_js_undefined(x) => false,
         Some(x) => value_truthy(x),
     }
@@ -360,9 +398,116 @@ pub fn js_to_string_value(v: &Value) -> String {
 
 /// JS `+(x.toFixed(digits))` / `parseFloat(x.toFixed(digits))`.
 pub fn round_fixed(x: f64, digits: usize) -> f64 {
+    if let Some(v) = fast_round_fixed(x, digits) {
+        return v;
+    }
     let d = JsValue::Number(digits as f64);
     match to_fixed(x, Some(&d)) {
         Ok(s) => parse_float(&s),
         Err(_) => x,
     }
 }
+
+/// Shared exact rounding core: JS `toFixed(digits)` rounded magnitude `n`
+/// (scaled by `10^digits`) and sign (`x < 0`; `-0` is positive).
+fn fast_fixed_parts(x: f64, digits: usize) -> Option<(bool, u128)> {
+    if !x.is_finite() || x.abs() >= 1e21 || digits > 15 {
+        return None;
+    }
+    if x == 0.0 {
+        // JS `toFixed` treats `-0` as non-negative and emits `"0.00"` -> `+0`.
+        return Some((false, 0));
+    }
+    let neg = x < 0.0;
+    let ax = x.abs();
+    let bits = ax.to_bits();
+    let exp_raw = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    let m: u64 = if exp_raw == 0 {
+        frac
+    } else {
+        (1u64 << 52) | frac
+    };
+    let e: i32 = if exp_raw == 0 { -1074 } else { exp_raw - 1075 };
+    let shift2 = e + digits as i32;
+    let pow5 = 5u128.pow(digits as u32);
+    let n: u128;
+    if shift2 >= 0 {
+        let sh = shift2 as u32;
+        if sh >= 128 || (m as u128).leading_zeros() < sh {
+            return None;
+        }
+        let shifted = (m as u128) << sh;
+        n = shifted.checked_mul(pow5)?;
+    } else {
+        let q = (-shift2) as u32;
+        let num = (m as u128).checked_mul(pow5)?;
+        if q >= 128 {
+            // `num` has at most 87 bits here, so its highest possible bit is
+            // far below the half boundary.
+            n = 0;
+        } else {
+            let half = 1u128 << (q - 1);
+            n = num.checked_add(half)? >> q;
+        }
+    }
+    if n > (1u128 << 53) {
+        return None;
+    }
+    Some((neg, n))
+}
+
+/// Exact fast path for `parseFloat(x.toFixed(digits))` when the rounded
+/// integer fits exactly in f64 and the decimal scale is representable exactly.
+pub(crate) fn fast_round_fixed(x: f64, digits: usize) -> Option<f64> {
+    if !x.is_finite() {
+        return Some(x);
+    }
+    let (neg, n) = fast_fixed_parts(x, digits)?;
+    if n == 0 && !neg {
+        return Some(0.0);
+    }
+    let denom = 10f64.powi(digits as i32);
+    let mut r = (n as f64) / denom;
+    if neg {
+        r = -r;
+    }
+    Some(r)
+}
+
+
+/// Deterministic word-mixed hasher for factor key maps (no random state).
+#[derive(Default)]
+pub struct FnvHasher(u64);
+impl std::hash::Hasher for FnvHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        const SEED: u64 = 0xcbf29ce484222325;
+        const PRIME: u64 = 0x517cc1b727220a95;
+        let mut h = if self.0 == 0 { SEED } else { self.0 };
+        let mut i = 0usize;
+        while i + 8 <= bytes.len() {
+            let mut arr = [0u8; 8];
+            arr.copy_from_slice(&bytes[i..i + 8]);
+            let w = u64::from_le_bytes(arr);
+            h = (h.rotate_left(5) ^ w).wrapping_mul(PRIME);
+            i += 8;
+        }
+        if i < bytes.len() {
+            let mut w = 0u64;
+            let mut shift = 0u32;
+            while i < bytes.len() {
+                w |= (bytes[i] as u64) << shift;
+                shift += 8;
+                i += 1;
+            }
+            h = (h.rotate_left(5) ^ w).wrapping_mul(PRIME);
+        }
+        h = (h ^ (bytes.len() as u64)).wrapping_mul(PRIME);
+        self.0 = h;
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+pub type FnvBuildHasher = std::hash::BuildHasherDefault<FnvHasher>;

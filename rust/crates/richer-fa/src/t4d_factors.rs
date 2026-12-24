@@ -1,7 +1,7 @@
 //! T4d 75-key factor emission (spec §5), with neededKeys shared-gate /
 //! placeholder semantics (§5.5).
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexSet;
 use richer_core::jsnum;
 
 use crate::concentration::{max_block_buy_circ_pct, sweep_block_stats, sybil_stats};
@@ -18,6 +18,18 @@ use crate::types::{
 use crate::util::{
     js_math_max_values, js_max2, js_or_zero, round_fixed, value_to_opt_f64, value_truthy,
 };
+
+
+fn has_addr(set: &IndexSet<String>, addr: &str) -> bool {
+    if addr
+        .bytes()
+        .all(|b| b.is_ascii() && !b.is_ascii_uppercase())
+    {
+        set.contains(addr)
+    } else {
+        set.contains(&addr.to_lowercase())
+    }
+}
 
 fn need(key: &str, needed: Option<&IndexSet<String>>) -> bool {
     match needed {
@@ -66,7 +78,8 @@ pub(crate) fn build_t4d_factors(
     fp: &FactorParams,
     shared: &SharedFaState,
     needed_keys: Option<&IndexSet<String>>,
-) -> IndexMap<String, FactorValue> {
+    out: &mut crate::types::FactorFields,
+) {
     let total_buy_bnb = state.total_buy_bnb;
     let total_supply = state.total_supply;
     let wn = &state._wallet_net_tokens;
@@ -94,7 +107,7 @@ pub(crate) fn build_t4d_factors(
                 continue;
             }
             pos_total += *v;
-            if has_dev && state._dev_wallets.contains(&addr.to_lowercase()) {
+            if has_dev && has_addr(&state._dev_wallets, addr) {
                 dev_hold_net += *v;
             }
             if state
@@ -340,7 +353,7 @@ pub(crate) fn build_t4d_factors(
                 Some(list) => {
                     let mut max_net = 0.0f64;
                     for (addr, v) in wn.iter() {
-                        if *v > max_net && *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                        if *v > max_net && *v > 0.0 && has_addr(&list, addr) {
                             max_net = *v;
                         }
                     }
@@ -368,7 +381,7 @@ pub(crate) fn build_t4d_factors(
         {
             let mut max_net = 0.0f64;
             for (addr, v) in wn.iter() {
-                if *v > max_net && *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                if *v > max_net && *v > 0.0 && has_addr(&list, addr) {
                     max_net = *v;
                 }
             }
@@ -396,7 +409,7 @@ pub(crate) fn build_t4d_factors(
         if need("famousHoldSharePct", needed_keys) && pos_net_sum > 0.0 {
             let mut sum = 0.0f64;
             for (addr, v) in wn.iter() {
-                if *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                if *v > 0.0 && has_addr(&list, addr) {
                     sum += *v;
                 }
             }
@@ -410,7 +423,7 @@ pub(crate) fn build_t4d_factors(
             Some(list) if !list.is_empty() => {
                 let mut max_net = 0.0f64;
                 for (addr, v) in wn.iter() {
-                    if *v > max_net && *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                    if *v > max_net && *v > 0.0 && has_addr(&list, addr) {
                         max_net = *v;
                     }
                 }
@@ -487,7 +500,7 @@ pub(crate) fn build_t4d_factors(
         {
             let mut net = 0.0f64;
             for (addr, v) in wn.iter() {
-                if *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                if *v > 0.0 && has_addr(&list, addr) {
                     net += *v;
                 }
             }
@@ -516,7 +529,7 @@ pub(crate) fn build_t4d_factors(
             let mut sum = 0.0f64;
             let mut wallets = 0i64;
             for (addr, v) in state._buyer_volume.iter() {
-                if *v > 0.0 && list.contains(&addr.to_lowercase()) {
+                if *v > 0.0 && has_addr(&list, addr) {
                     sum += *v;
                     wallets += 1;
                 }
@@ -677,7 +690,6 @@ pub(crate) fn build_t4d_factors(
     let gmgn_entry_smart = ge_count("smartWallets");
     let gmgn_entry_whale = ge_count("whaleWallets");
 
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
     out.insert("top1HolderCircPct".into(), FactorValue::Number(top1_holder_circ_pct));
     out.insert("top1HolderSupplyPct".into(), opt_num(top1_holder_supply_pct));
     out.insert("top2HolderCircPct".into(), FactorValue::Number(top2_holder_circ_pct));
@@ -870,5 +882,4 @@ pub(crate) fn build_t4d_factors(
         "bigBuyersHeldDust".into(),
         FactorValue::Number(state.big_buyers_held_dust as f64),
     );
-    out
 }

@@ -9,3 +9,7 @@ richer-core = { path = "../richer-core" }
 serde.workspace = true
 serde_json.workspace = true
 indexmap.workspace = true
+
+[[bench]]
+name = "fa_t4i_bench"
+harness = false

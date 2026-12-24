@@ -1,6 +1,5 @@
 //! M1-T4f 36-key factor emission (`_buildFactorMap` position / latch keys).
 
-use indexmap::IndexMap;
 
 use crate::position::{position_factors, position_factors_default};
 use crate::state::TokenState;
@@ -51,7 +50,7 @@ fn state_string(v: &Option<String>) -> FactorValue {
 
 /// Build the 36 T4f keys (all own-properties, insertion order = JS mapping
 /// order; object key order is irrelevant for fixture comparison).
-pub fn build_t4f_factors(state: &TokenState, now_ms: TimeMs) -> IndexMap<String, FactorValue> {
+pub fn build_t4f_factors(state: &TokenState, now_ms: TimeMs, out: &mut crate::types::FactorFields) {
     let selected = match state._last_position_key.as_deref() {
         Some(k) if !k.is_empty() => state._positions.get(k),
         _ => None,
@@ -78,118 +77,117 @@ pub fn build_t4f_factors(state: &TokenState, now_ms: TimeMs) -> IndexMap<String,
         _ => None,
     };
 
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
-    out.insert("buyPrice".to_string(), p("buyPrice"));
-    out.insert("buyPriceBnb".to_string(), p("buyPriceBnb"));
-    out.insert("buySignalAt".to_string(), p("buySignalAt"));
-    out.insert("buyExecutedAt".to_string(), p("buyExecutedAt"));
+    let start_len = out.len();
+    out.insert("buyPrice".into(), p("buyPrice"));
+    out.insert("buyPriceBnb".into(), p("buyPriceBnb"));
+    out.insert("buySignalAt".into(), p("buySignalAt"));
+    out.insert("buyExecutedAt".into(), p("buyExecutedAt"));
     out.insert(
-        "buyExecutedPriceBnb".to_string(),
+        "buyExecutedPriceBnb".into(),
         p("buyExecutedPriceBnb"),
     );
-    out.insert("holdDuration".to_string(), p("holdDuration"));
-    out.insert("realHoldDuration".to_string(), p("realHoldDuration"));
-    out.insert("profitPercent".to_string(), p("profitPercent"));
+    out.insert("holdDuration".into(), p("holdDuration"));
+    out.insert("realHoldDuration".into(), p("realHoldDuration"));
+    out.insert("profitPercent".into(), p("profitPercent"));
     out.insert(
-        "highestPriceSinceLastBuy".to_string(),
+        "highestPriceSinceLastBuy".into(),
         p("highestPriceSinceLastBuy"),
     );
     out.insert(
-        "drawdownFromHighestSinceLastBuy".to_string(),
+        "drawdownFromHighestSinceLastBuy".into(),
         p("drawdownFromHighestSinceLastBuy"),
     );
     out.insert(
-        "peakMarketCapSinceLastBuy".to_string(),
+        "peakMarketCapSinceLastBuy".into(),
         p("peakMarketCapSinceLastBuy"),
     );
     out.insert(
-        "entryMarketCap".to_string(),
+        "entryMarketCap".into(),
         coalesce_null(p("entryMarketCap")),
     );
     out.insert(
-        "highestHolderCountSinceLastBuy".to_string(),
+        "highestHolderCountSinceLastBuy".into(),
         p("highestHolderCountSinceLastBuy"),
     );
     out.insert(
-        "holderDrawdownFromHighestSinceLastBuy".to_string(),
+        "holderDrawdownFromHighestSinceLastBuy".into(),
         p("holderDrawdownFromHighestSinceLastBuy"),
     );
-    out.insert("peakProfitPct".to_string(), p("peakProfitPct"));
-    out.insert("secSincePeak".to_string(), coalesce_null(p("secSincePeak")));
-    out.insert("mcapPeakBnb".to_string(), coalesce_null(p("mcapPeakBnb")));
+    out.insert("peakProfitPct".into(), p("peakProfitPct"));
+    out.insert("secSincePeak".into(), coalesce_null(p("secSincePeak")));
+    out.insert("mcapPeakBnb".into(), coalesce_null(p("mcapPeakBnb")));
     out.insert(
-        "secSinceMcapPeak".to_string(),
+        "secSinceMcapPeak".into(),
         coalesce_null(p("secSinceMcapPeak")),
     );
     out.insert(
-        "mcapRiseHalfSec".to_string(),
+        "mcapRiseHalfSec".into(),
         coalesce_null(p("mcapRiseHalfSec")),
     );
     out.insert(
-        "tokenAgeAtMcap40Sec".to_string(),
+        "tokenAgeAtMcap40Sec".into(),
         coalesce_null(p("tokenAgeAtMcap40Sec")),
     );
     out.insert(
-        "sinceEntryEqualBundleWallets".to_string(),
+        "sinceEntryEqualBundleWallets".into(),
         coalesce_null(p("sinceEntryEqualBundleWallets")),
     );
     out.insert(
-        "sinceEntryFamousLaunchZoneBuyBnb".to_string(),
+        "sinceEntryFamousLaunchZoneBuyBnb".into(),
         coalesce_null(p("sinceEntryFamousLaunchZoneBuyBnb")),
     );
     out.insert(
-        "sinceEntryFamousLaunchZoneNetBnb".to_string(),
+        "sinceEntryFamousLaunchZoneNetBnb".into(),
         coalesce_null(p("sinceEntryFamousLaunchZoneNetBnb")),
     );
     out.insert(
-        "sinceEntryFamousLaunchZoneSellBnb".to_string(),
+        "sinceEntryFamousLaunchZoneSellBnb".into(),
         coalesce_null(p("sinceEntryFamousLaunchZoneSellBnb")),
     );
     out.insert(
-        "sinceEntryFamousNearLaunchBuyBnb".to_string(),
+        "sinceEntryFamousNearLaunchBuyBnb".into(),
         coalesce_null(p("sinceEntryFamousNearLaunchBuyBnb")),
     );
     out.insert(
-        "sinceEntryFamousNearLaunchBuys".to_string(),
+        "sinceEntryFamousNearLaunchBuys".into(),
         coalesce_null(p("sinceEntryFamousNearLaunchBuys")),
     );
     out.insert(
-        "secSinceEntrySmallSellBundle".to_string(),
+        "secSinceEntrySmallSellBundle".into(),
         coalesce_null(p("secSinceEntrySmallSellBundle")),
     );
     out.insert(
-        "entrySmallSellBundleWallets".to_string(),
+        "entrySmallSellBundleWallets".into(),
         coalesce_zero(p("entrySmallSellBundleWallets")),
     );
     out.insert(
-        "entryActTotalBnb30s".to_string(),
+        "entryActTotalBnb30s".into(),
         state_number(state._entry_act_total_bnb30s),
     );
     out.insert(
-        "entryWeakZhuangShape".to_string(),
+        "entryWeakZhuangShape".into(),
         state_i64(state._entry_weak_zhuang_shape),
     );
     out.insert(
-        "entryPremiseFailed".to_string(),
+        "entryPremiseFailed".into(),
         FactorValue::Number(if entry_premise_failed { 1.0 } else { 0.0 }),
     );
     out.insert(
-        "boughtByPointType".to_string(),
+        "boughtByPointType".into(),
         state_string(&state._bought_by_point_type),
     );
     out.insert(
-        "lastExitKind".to_string(),
+        "lastExitKind".into(),
         state_string(&state._last_exit_kind),
     );
     out.insert(
-        "secSinceLastExit".to_string(),
+        "secSinceLastExit".into(),
         state_number(sec_since_last_exit),
     );
     out.insert(
-        "lastExitWeakZhuang".to_string(),
+        "lastExitWeakZhuang".into(),
         state_i64(state._last_exit_weak_zhuang),
     );
-    out.insert("rebought".to_string(), state_i64(state._rebought));
-    debug_assert_eq!(out.len(), T4F_KEYS.len());
-    out
+    out.insert("rebought".into(), state_i64(state._rebought));
+    debug_assert_eq!(out.len() - start_len, T4F_KEYS.len());
 }

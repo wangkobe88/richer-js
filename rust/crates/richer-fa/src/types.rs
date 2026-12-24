@@ -1248,51 +1248,66 @@ impl FactorValue {
     }
 }
 
+/// Static-borrowed factor key (`Cow` so dynamic keys remain possible without
+/// forcing an allocation for every literal key on the hot path).
+pub type FactorKey = std::borrow::Cow<'static, str>;
+pub type FactorFields = IndexMap<FactorKey, FactorValue, crate::util::FnvBuildHasher>;
+
 /// Ordered factor map: insertion order mirrors JS object emission order.
 #[derive(Debug, Clone, Default)]
 pub struct FactorMap {
-    pub fields: IndexMap<String, FactorValue>,
+    pub fields: FactorFields,
 }
 
 impl FactorMap {
     pub fn new() -> Self {
         Self {
-            fields: IndexMap::new(),
+            fields: IndexMap::with_hasher(Default::default()),
         }
     }
 
-    pub fn insert_number(&mut self, key: &str, value: f64) {
-        self.fields.insert(key.to_string(), FactorValue::Number(value));
+    pub fn with_capacity(cap: usize) -> Self {
+        Self {
+            fields: IndexMap::with_capacity_and_hasher(cap, Default::default()),
+        }
     }
 
-    pub fn insert_bool(&mut self, key: &str, value: bool) {
-        self.fields.insert(key.to_string(), FactorValue::Bool(value));
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
     }
 
-    pub fn insert_null(&mut self, key: &str) {
-        self.fields.insert(key.to_string(), FactorValue::Null);
+    pub fn insert_number(&mut self, key: &'static str, value: f64) {
+        self.fields.insert(FactorKey::Borrowed(key), FactorValue::Number(value));
     }
 
-    pub fn insert_undefined(&mut self, key: &str) {
+    pub fn insert_bool(&mut self, key: &'static str, value: bool) {
+        self.fields.insert(FactorKey::Borrowed(key), FactorValue::Bool(value));
+    }
+
+    pub fn insert_null(&mut self, key: &'static str) {
+        self.fields.insert(FactorKey::Borrowed(key), FactorValue::Null);
+    }
+
+    pub fn insert_undefined(&mut self, key: &'static str) {
         self.fields
-            .insert(key.to_string(), FactorValue::Undefined);
+            .insert(FactorKey::Borrowed(key), FactorValue::Undefined);
     }
 
-    pub fn insert_str(&mut self, key: &str, value: &'static str) {
+    pub fn insert_str(&mut self, key: &'static str, value: &'static str) {
         self.fields
-            .insert(key.to_string(), FactorValue::Str(value));
+            .insert(FactorKey::Borrowed(key), FactorValue::Str(value));
     }
 
-    pub fn insert_string(&mut self, key: &str, value: String) {
+    pub fn insert_string(&mut self, key: &'static str, value: String) {
         self.fields
-            .insert(key.to_string(), FactorValue::StrOwned(value));
+            .insert(FactorKey::Borrowed(key), FactorValue::StrOwned(value));
     }
 
     pub fn get(&self, key: &str) -> Option<&FactorValue> {
         self.fields.get(key)
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &String> {
+    pub fn keys(&self) -> impl Iterator<Item = &FactorKey> {
         self.fields.keys()
     }
 
@@ -1316,7 +1331,7 @@ impl FactorMap {
                 FactorValue::Null => Value::Null,
                 FactorValue::Undefined => jsnum::encode_value(&JsValue::Undefined),
             };
-            out.insert(k.clone(), enc);
+            out.insert(k.as_ref().to_string(), enc);
         }
         Value::Object(out)
     }
@@ -2081,21 +2096,21 @@ pub type PositionSeed = PositionState;
 /// `_positionFactors` output (30 keys incl. `buyTime` + `highestPriceSinceLastBuyBnb`).
 #[derive(Debug, Clone, Default)]
 pub struct PositionFactors {
-    pub fields: IndexMap<String, FactorValue>,
+    pub fields: FactorFields,
 }
 
 impl PositionFactors {
     pub fn new() -> Self {
         Self {
-            fields: IndexMap::new(),
+            fields: IndexMap::with_hasher(Default::default()),
         }
     }
-    pub fn insert_number(&mut self, key: &str, value: f64) {
+    pub fn insert_number(&mut self, key: &'static str, value: f64) {
         self.fields
-            .insert(key.to_string(), FactorValue::Number(value));
+            .insert(FactorKey::Borrowed(key), FactorValue::Number(value));
     }
-    pub fn insert(&mut self, key: &str, value: FactorValue) {
-        self.fields.insert(key.to_string(), value);
+    pub fn insert(&mut self, key: &'static str, value: FactorValue) {
+        self.fields.insert(FactorKey::Borrowed(key), value);
     }
     pub fn get(&self, key: &str) -> Option<&FactorValue> {
         self.fields.get(key)
@@ -2103,7 +2118,7 @@ impl PositionFactors {
     pub fn to_json(&self) -> Value {
         let mut out = serde_json::Map::new();
         for (k, v) in &self.fields {
-            out.insert(k.clone(), v.to_json());
+            out.insert(k.as_ref().to_string(), v.to_json());
         }
         Value::Object(out)
     }
@@ -2124,7 +2139,7 @@ impl OpenPosition {
             Value::String(self.position_key.clone()),
         );
         for (k, v) in &self.factors.fields {
-            out.insert(k.clone(), v.to_json());
+            out.insert(k.as_ref().to_string(), v.to_json());
         }
         Value::Object(out)
     }

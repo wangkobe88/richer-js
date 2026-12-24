@@ -1,7 +1,7 @@
 //! M1-T4c factor orchestration (57 literal + 23 progressive keys) and
 //! priceReliable/priceAccepted write points owned by T4c.
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexSet;
 use richer_core::launch_price::{floor_launch_price_bnb, resolve_launch_price_bnb};
 
 use crate::config::FactorParams;
@@ -11,8 +11,8 @@ use crate::holder_history::holder_history_factors;
 use crate::rsi::{rsi14_sec, rsi9_bar5m_rt};
 use crate::state::TokenState;
 use crate::trend_cognition::{
-    block_rise_leg_factors, flex_fall_leg_factors, traded_block_chg_factors,
-    trend_cognition_factors, BlockRiseLegFactors, TrendCognitionFactors,
+    block_rise_leg_factors, traded_block_chg_factors, BlockRiseLegFactors,
+    TrendCognitionFactors,
 };
 use crate::trend_detector::TrendDetector;
 use crate::types::{
@@ -21,7 +21,6 @@ use crate::types::{
     T4C_WINDOW_FLOOR_FACTOR_KEYS,
 };
 use crate::util::{js_or, js_or_zero, round_fixed};
-use crate::window_floor::dual_window_floor_stats;
 
 const SERIES_BUCKET_SEC: f64 = 10.0;
 const SERIES_MAX_POINTS: usize = 8;
@@ -108,7 +107,8 @@ pub(crate) fn build_t4c_factors(
     trend_detector: &TrendDetector,
     holder_trend_detector: &HolderTrendDetector,
     needed: Option<&IndexSet<String>>,
-) -> IndexMap<String, FactorValue> {
+    out: &mut crate::types::FactorFields,
+) {
     let now = now_ms;
     let total_supply = state.total_supply;
     let current_price_bnb = js_or_zero(state.current_price_bnb);
@@ -128,7 +128,6 @@ pub(crate) fn build_t4c_factors(
     };
     let floor_with_first_buy = floor_launch_price_bnb(per_launch, Some(first_buy));
 
-    let mut out: IndexMap<String, FactorValue> = IndexMap::new();
 
     // ── Anchors (#1–#8; invariant in JS literal, no _need gate) ──
     let ath_vs_floor = if !(rel_highest > 0.0) {
@@ -138,13 +137,13 @@ pub(crate) fn build_t4c_factors(
     } else {
         None
     };
-    out.insert("athVsFloorPct".to_string(), opt_num(ath_vs_floor));
+    out.insert("athVsFloorPct".into(), opt_num(ath_vs_floor));
     let ath_vs_launch = if rel_highest > 0.0 && rel_first > 0.0 {
         Some(round2((rel_highest / rel_first - 1.0) * 100.0))
     } else {
         None
     };
-    out.insert("athVsLaunchPct".to_string(), opt_num(ath_vs_launch));
+    out.insert("athVsLaunchPct".into(), opt_num(ath_vs_launch));
     let current_vs_launch = if !(rel_price > 0.0) {
         None
     } else if launch_anchor > 0.0 {
@@ -153,7 +152,7 @@ pub(crate) fn build_t4c_factors(
         None
     };
     out.insert(
-        "currentVsLaunchPct".to_string(),
+        "currentVsLaunchPct".into(),
         opt_num(current_vs_launch),
     );
     let launch_const_vs = if !(rel_price > 0.0) {
@@ -165,7 +164,7 @@ pub(crate) fn build_t4c_factors(
             _ => None,
         }
     };
-    out.insert("launchConstVsPct".to_string(), opt_num(launch_const_vs));
+    out.insert("launchConstVsPct".into(), opt_num(launch_const_vs));
     let launch_min_vs_floor = if !(min_rel > 0.0) {
         None
     } else {
@@ -175,7 +174,7 @@ pub(crate) fn build_t4c_factors(
         }
     };
     out.insert(
-        "launchMinVsFloorPct".to_string(),
+        "launchMinVsFloorPct".into(),
         opt_num(launch_min_vs_floor),
     );
     let current_vs_floor = if !(rel_price > 0.0) {
@@ -187,7 +186,7 @@ pub(crate) fn build_t4c_factors(
         }
     };
     out.insert(
-        "currentVsFloorPct".to_string(),
+        "currentVsFloorPct".into(),
         opt_num(current_vs_floor),
     );
     let min_vs_first = if min_rel > 0.0 && state.first_price_bnb > 0.0 {
@@ -195,25 +194,36 @@ pub(crate) fn build_t4c_factors(
     } else {
         None
     };
-    out.insert("minVsFirstPricePct".to_string(), opt_num(min_vs_first));
+    out.insert("minVsFirstPricePct".into(), opt_num(min_vs_first));
     let mcap_from_peak = if total_supply > 0.0 && current_price_bnb > 0.0 && highest_price_bnb > 0.0 {
         Some(round2(100.0 * (1.0 - current_price_bnb / highest_price_bnb)))
     } else {
         None
     };
-    out.insert("mcapFromPeakPct".to_string(), opt_num(mcap_from_peak));
+    out.insert("mcapFromPeakPct".into(), opt_num(mcap_from_peak));
 
     // ── Window floor (#11–#17) ──
+    let need_wf = need_any(&T4C_WINDOW_FLOOR_FACTOR_KEYS, needed);
+    let need_tcog = need_any(&T4C_TREND_COG_FACTOR_KEYS, needed);
+    let need_flex = need_any(&T4C_FLEX_FALL_FACTOR_KEYS, needed);
+    let rel_cache = if need_wf || need_tcog || need_flex {
+        crate::momentum::parse_rel_cache(&state._rel_price_trend, need_flex)
+    } else {
+        crate::momentum::RelCache {
+            pairs: Vec::new(),
+            blks: Vec::new(),
+        }
+    };
     let wf_launch = match floor_with_min {
         Some(v) => v,
         None => rel_first,
     };
-    let wf = if need_any(&T4C_WINDOW_FLOOR_FACTOR_KEYS, needed) {
-        dual_window_floor_stats(
-            &state._rel_price_trend,
-            state._rel_price_trend_last_pruned.as_ref(),
-            now,
-        )
+    let wf = if need_wf {
+        let lp_pair = state
+            ._rel_price_trend_last_pruned
+            .as_ref()
+            .map(crate::window_floor::obj_ts_price);
+        crate::window_floor::dual_window_floor_stats_core(&rel_cache.pairs, lp_pair, now)
     } else {
         crate::window_floor::DualWindowFloorStats::default()
     };
@@ -221,28 +231,28 @@ pub(crate) fn build_t4c_factors(
         Some(m) if total_supply > 0.0 => Some(m * total_supply),
         _ => None,
     };
-    out.insert("minMcap180s".to_string(), opt_num(min_mcap_180s));
+    out.insert("minMcap180s".into(), opt_num(min_mcap_180s));
     let min_cur_180 = match wf.min180 {
         Some(m) if wf_launch > 0.0 => Some(round2(100.0 * (m / wf_launch - 1.0))),
         _ => None,
     };
-    out.insert("minCurVs180sPct".to_string(), opt_num(min_cur_180));
+    out.insert("minCurVs180sPct".into(), opt_num(min_cur_180));
     out.insert(
-        "relTrades180s".to_string(),
+        "relTrades180s".into(),
         FactorValue::Number(wf.cnt180 as f64),
     );
     let min_mcap_300s = match wf.min300 {
         Some(m) if total_supply > 0.0 => Some(m * total_supply),
         _ => None,
     };
-    out.insert("minMcap300s".to_string(), opt_num(min_mcap_300s));
+    out.insert("minMcap300s".into(), opt_num(min_mcap_300s));
     let min_cur_300 = match wf.min300 {
         Some(m) if wf_launch > 0.0 => Some(round2(100.0 * (m / wf_launch - 1.0))),
         _ => None,
     };
-    out.insert("minCurVs300sPct".to_string(), opt_num(min_cur_300));
+    out.insert("minCurVs300sPct".into(), opt_num(min_cur_300));
     out.insert(
-        "relTrades60s".to_string(),
+        "relTrades60s".into(),
         FactorValue::Number(wf.cnt60 as f64),
     );
     let price_vs_mean = if need("priceVsMean180Pct", needed) {
@@ -255,7 +265,7 @@ pub(crate) fn build_t4c_factors(
     } else {
         None
     };
-    out.insert("priceVsMean180Pct".to_string(), opt_num(price_vs_mean));
+    out.insert("priceVsMean180Pct".into(), opt_num(price_vs_mean));
 
     // ── Trend (#18–#29) ──
     let need_trend = need_any(&T4C_TREND_FACTOR_KEYS, needed);
@@ -265,7 +275,7 @@ pub(crate) fn build_t4c_factors(
         Vec::new()
     };
     out.insert(
-        "trendDataPoints".to_string(),
+        "trendDataPoints".into(),
         FactorValue::Number(prices.len() as f64),
     );
     if need_trend && prices.len() >= 2 {
@@ -277,7 +287,7 @@ pub(crate) fn build_t4c_factors(
             0.0
         };
         out.insert(
-            "trendTotalReturn".to_string(),
+            "trendTotalReturn".into(),
             FactorValue::Number(total_return),
         );
         let mut rise_count = 0usize;
@@ -292,11 +302,11 @@ pub(crate) fn build_t4c_factors(
             1.0
         };
         out.insert(
-            "trendRiseRatio".to_string(),
+            "trendRiseRatio".into(),
             FactorValue::Number(rise_count as f64 / denom),
         );
         out.insert(
-            "trendCV".to_string(),
+            "trendCV".into(),
             FactorValue::Number(trend_detector.calculate_cv(&prices)),
         );
         let check_size = if prices.len() < 5 { prices.len() } else { 5 };
@@ -308,7 +318,7 @@ pub(crate) fn build_t4c_factors(
             }
         }
         out.insert(
-            "trendRecentDownCount".to_string(),
+            "trendRecentDownCount".into(),
             FactorValue::Number(down_count as f64),
         );
         let recent_denom = if recent.len() >= 2 {
@@ -317,7 +327,7 @@ pub(crate) fn build_t4c_factors(
             1.0
         };
         out.insert(
-            "trendRecentDownRatio".to_string(),
+            "trendRecentDownRatio".into(),
             FactorValue::Number(down_count as f64 / recent_denom),
         );
         let mut consecutive_downs = 0usize;
@@ -331,7 +341,7 @@ pub(crate) fn build_t4c_factors(
             }
         }
         out.insert(
-            "trendConsecutiveDowns".to_string(),
+            "trendConsecutiveDowns".into(),
             FactorValue::Number(consecutive_downs as f64),
         );
         let window_max = crate::util::js_math_max_values(&prices);
@@ -341,25 +351,25 @@ pub(crate) fn build_t4c_factors(
             0.0
         };
         out.insert(
-            "trendDrawdownFromWindowHigh".to_string(),
+            "trendDrawdownFromWindowHigh".into(),
             FactorValue::Number(dd),
         );
         if prices.len() >= 4 {
             let direction = trend_detector.confirm_direction(&prices);
             out.insert(
-                "trendPriceUp".to_string(),
+                "trendPriceUp".into(),
                 FactorValue::Number(direction.up),
             );
             out.insert(
-                "trendMedianUp".to_string(),
+                "trendMedianUp".into(),
                 FactorValue::Number(direction.median_up),
             );
             out.insert(
-                "trendSlope".to_string(),
+                "trendSlope".into(),
                 FactorValue::Number(js_or_zero(direction.relative_slope)),
             );
             out.insert(
-                "trendStrengthScore".to_string(),
+                "trendStrengthScore".into(),
                 FactorValue::Number(trend_detector.calculate_trend_strength(&prices).score),
             );
         }
@@ -369,7 +379,7 @@ pub(crate) fn build_t4c_factors(
     if need_any(&T4C_HOLDER_TREND_FACTOR_KEYS, needed) {
         let ht = holder_trend_factors(state, holder_trend_detector);
         for (k, v) in ht {
-            out.insert(k, v);
+            out.insert(k.into(), v);
         }
     }
 
@@ -377,7 +387,7 @@ pub(crate) fn build_t4c_factors(
     if need_any(&T4C_HOLDER_HISTORY_FACTOR_KEYS, needed) {
         let hh = holder_history_factors(state, needed);
         for (k, v) in hh {
-            out.insert(k, v);
+            out.insert(k.into(), v);
         }
     }
 
@@ -387,7 +397,7 @@ pub(crate) fn build_t4c_factors(
     } else {
         None
     };
-    out.insert("rsi14Sec".to_string(), opt_num(rsi14));
+    out.insert("rsi14Sec".into(), opt_num(rsi14));
     let rsi9 = if need("rsi9Bar5mRt", needed)
         && state._bar5m_closes.len() >= 2
         && state._bar5m_current.is_some()
@@ -396,26 +406,39 @@ pub(crate) fn build_t4c_factors(
     } else {
         None
     };
-    out.insert("rsi9Bar5mRt".to_string(), opt_num(rsi9));
+    out.insert("rsi9Bar5mRt".into(), opt_num(rsi9));
 
     // ── trendCog (#53–#63, #66–#70, #71–#80 partly) ──
-    let trend_cog = if need_any(&T4C_TREND_COG_FACTOR_KEYS, needed) {
-        trend_cognition_factors(state, now_ms, needed)
+    let trend_cog = if need_tcog {
+        crate::trend_cognition::trend_cognition_factors_cached(
+            state,
+            now_ms,
+            needed,
+            &rel_cache.pairs,
+        )
     } else {
         TrendCognitionFactors::default_block()
     };
-    for (k, v) in trend_cog.to_index_map() {
-        out.insert(k, v);
+    for k in crate::types::T4C_TREND_COG_FACTOR_KEYS {
+        if let Some(v) = trend_cog.value_for_key(k) {
+            out.insert(k.into(), v);
+        }
     }
 
     // ── flex fall leg (#64/#65/#69/#70) ──
-    let flex = if need_any(&T4C_FLEX_FALL_FACTOR_KEYS, needed) {
-        flex_fall_leg_factors(state, now_ms, fp)
+    let flex = if need_flex {
+        crate::trend_cognition::flex_fall_leg_factors_cached(
+            state,
+            now_ms,
+            fp,
+            &rel_cache.pairs,
+            &rel_cache.blks,
+        )
     } else {
         crate::trend_cognition::FlexFallFactors::default()
     };
     for (k, v) in flex.to_index_map() {
-        out.insert(k, v);
+        out.insert(k.into(), v);
     }
 
     // ── minMaxBlockSpan (#80) ──
@@ -427,7 +450,7 @@ pub(crate) fn build_t4c_factors(
         }
     };
     out.insert(
-        "minMaxBlockSpan".to_string(),
+        "minMaxBlockSpan".into(),
         opt_num(block_rise.min_max_block_span),
     );
 
@@ -450,13 +473,11 @@ pub(crate) fn build_t4c_factors(
             count: 0,
         }
     };
-    out.insert("tradedBlkChg5Pct".to_string(), opt_num(blk_chg.chg5));
-    out.insert("tradedBlkChg10Pct".to_string(), opt_num(blk_chg.chg10));
-    out.insert("tradedBlkChg20Pct".to_string(), opt_num(blk_chg.chg20));
+    out.insert("tradedBlkChg5Pct".into(), opt_num(blk_chg.chg5));
+    out.insert("tradedBlkChg10Pct".into(), opt_num(blk_chg.chg10));
+    out.insert("tradedBlkChg20Pct".into(), opt_num(blk_chg.chg20));
     out.insert(
-        "tradedBlkCount".to_string(),
+        "tradedBlkCount".into(),
         FactorValue::Number(blk_chg.count as f64),
     );
-
-    out
 }
