@@ -1633,18 +1633,14 @@ impl BacktestRuntime {
         signal_id: &str,
         factors: &FactorMap,
         pt_info: Option<&richer_strategy::strategy::PointTypeInfo>,
+        t189_sbw_burst: bool,
+        entry_activity_at: f64,
         now_ts: f64,
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) {
         let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
         let trend_factors = build_factor_values_for_time_series(&factors_val);
-        if let Some(pt) = pt_info {
-            ctx.sink.add_signal_update(
-                Value::String(signal_id.to_string()),
-                json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
-            );
-        }
         let prebuy_proj = default_pre_buy_check_projection();
         let prebuy_meta = default_pre_buy_check_metadata();
         let prebuy_factors_js = build_pre_buy_check_factor_values(Some(
@@ -1729,11 +1725,41 @@ impl BacktestRuntime {
             let pt_type = pt_info.map(|p| p.type_id.clone());
             ctx.fa
                 .mark_bought_by_point_type(token_address, pt_type.as_deref());
-            ctx.fa.mark_entry_activity(token_address, now_ts);
+            let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
+            state.token_pool.record_strategy_execution(
+                token_address,
+                Some("bsc"),
+                &strategy.id.js_to_string(),
+                Some(now_ts),
+                &clk,
+            );
+            ctx.fa.mark_entry_activity(token_address, entry_activity_at);
             ctx.fa.mark_entry_weak_zhuang(
                 token_address,
                 pt_type.as_deref() == Some("suspected_weak_zhuang"),
             );
+            if strategy.buy_phase.as_str() == Some("repeat") {
+                ctx.fa.mark_rebought(token_address);
+            }
+            if self.init.burst_cooldown {
+                if t189_sbw_burst {
+                    ctx.fa.arm_burst_cooldown(token_address, now_ts, &[]);
+                } else {
+                    ctx.logger.log(
+                        LogLevel::Info,
+                        Some(&self.init.experiment_id),
+                        "BurstCooldown",
+                        &format!(
+                            "⏭️ sbw 未确认 burst → 不 arm 承接冷盘 | {}",
+                            token.symbol.clone().unwrap_or_default()
+                        ),
+                    );
+                }
+                ctx.sink.add_signal_update(
+                    Value::String(signal_id.to_string()),
+                    json!({"metadata": {"burstCooldownArm": {"armed": t189_sbw_burst}}}),
+                );
+            }
             {
                 let mut adapter = FaPremiseAdapter { fa: ctx.fa };
                 premise_arm_at_fill(
@@ -1761,6 +1787,32 @@ impl BacktestRuntime {
                     result.amount_in_bnb.unwrap_or(0.0)
                 ),
             );
+            let graduated_now = ctx
+                .fa
+                .get_state(token_address)
+                .map(|s| s.graduated)
+                .unwrap_or(false)
+                || state.graduated_tokens.contains(token_address);
+            if graduated_now && !state.graduation_sold_tokens.contains(token_address) {
+                if let Some(gfactors) = ctx.fa.build_factor_map(token_address, now_ts) {
+                    let gstrategy = json!({
+                        "id": "graduationSell", "name": "毕业事件全清", "action": "sell",
+                        "sellPercentage": 1, "cards": "all", "bypassDebounce": true,
+                        "priority": 0, "lockTokenAfterSell": false,
+                        "maxExecutions": null, "cumulativeLossLockPct": null,
+                    });
+                    let token_now = state
+                        .get_pool_token(token_address, Some("bsc"))
+                        .cloned()
+                        .unwrap_or_else(|| token.clone());
+                    let gres = self.emit_sell_signal_inner(
+                        &token_now, &gstrategy, None, &gfactors, now_ts, None, None, None, ctx, state,
+                    );
+                    if gres.success {
+                        state.graduation_sold_tokens.insert(token_address.to_string());
+                    }
+                }
+            }
         } else {
             let tr = result.to_signal_trade_result();
             ctx.sink.add_signal_update(
@@ -1876,18 +1928,6 @@ impl BacktestRuntime {
                 "FpRetry",
                 &format!("[FP Retry] 条件已翻假，跳过本次重评（不烧预算）| {}", token_address),
             );
-            if let Some(p) = self.fp_retry.pending_of(token_address) {
-                let mut fp = Map::new();
-                fp.insert("budget".into(), p.budget.to_json_value());
-                fp.insert(
-                    "attempts".into(),
-                    serde_json::to_value(&p.attempts).unwrap_or(Value::Array(Vec::new())),
-                );
-                if p.skips > 0 {
-                    fp.insert("skipped".into(), Value::from(p.skips));
-                }
-                self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
-            }
             return true;
         }
         if !self.init.unified_gate_layer {
@@ -1910,6 +1950,22 @@ impl BacktestRuntime {
             .as_ref()
             .map(|p| p.to_js_val())
             .unwrap_or(JsVal::Null);
+        if let Some(pt) = pt_info.as_ref() {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
+            );
+        }
+        if pt_info.as_ref().map(|p| p.type_id == "normal").unwrap_or(false) {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                json!({"metadata": {
+                    "execution_status": "blocked",
+                    "execution_reason": "未归入任何点位类型（丢弃不交易）",
+                }}),
+            );
+            return true;
+        }
         let factors_js = factor_results_to_jsval(&fr);
         let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
         let fa_state = ctx.fa.fa_state_jsval(token_address).unwrap_or(JsVal::Null);
@@ -1919,8 +1975,9 @@ impl BacktestRuntime {
             _ => String::new(),
         };
         let fire_price_bnb = factor_field_number(&fm, "currentPriceBnb").unwrap_or(0.0);
+        ctx.fa.mark_buy_fire(token_address, fire_price_bnb);
         let gl_ctx = GateLayerContext {
-            anchor_ms: None,
+            anchor_ms: Some(tick_now),
             fire_price_bnb: Some(fire_price_bnb),
             strategy_name: Some(p_name),
             signal_created_at: Some(tick_now),
@@ -1964,6 +2021,13 @@ impl BacktestRuntime {
             ctx.sink.add_signal_update(
                 Value::String(signal_id.clone()),
                 json!({"metadata": jsval_to_serde(meta)}),
+            );
+        }
+        if let Some(su) = gl.status_update.as_ref() {
+            let su_json = jsval_to_serde(su);
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                build_signal_status_update("failed", Some(&su_json)),
             );
         }
         if let Some(proj) = gl.fa_projection.as_ref() {
@@ -2021,6 +2085,11 @@ impl BacktestRuntime {
                 &signal_id,
                 &fm,
                 pt_info.as_ref(),
+                gl.t189_sbw_burst,
+                {
+                    let reg = pending.registered_at.to_number();
+                    if reg.is_finite() { reg } else { tick_now }
+                },
                 tick_now,
                 ctx,
                 state,
@@ -2889,6 +2958,7 @@ impl LoopRuntime for BacktestRuntime {
             state,
         );
         self.fp_inflight.remove(token_address);
+        ctx.fa.clear_buy_fire(token_address);
         result
     }
 
