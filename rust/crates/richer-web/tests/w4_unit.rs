@@ -1159,3 +1159,383 @@ fn response_error_envelope_and_201_shapes() {
     assert_eq!(vary, "Origin");
     assert_eq!(r.header("access-control-allow-credentials"), Some("true"));
 }
+
+#[test]
+fn w4_db_http_build_request_wire_matches_supabase_js() {
+    // W4-B1 regression: production PostgREST adapter must mirror supabase-js
+    // wire for upsert conflict options (`on_conflict`, `Prefer: resolution`)
+    // and array-body `columns=`. Expected strings were captured from
+    // @supabase/postgrest-js@2.93.3 (`js_wire_w4.json`).
+    use richer_web::config::DbConfig;
+    use richer_web::db_http::{array_body_columns, build_request, PreparedRequest};
+    use richer_web::repo::Query;
+
+    let cfg = DbConfig {
+        url: "http://127.0.0.1:9".to_string(),
+        key: "svc-key".to_string(),
+        key_source: KeySource::ServiceKey,
+    };
+    fn prefer_of(req: &PreparedRequest) -> String {
+        req.headers
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case("prefer"))
+            .map(|(_, v)| v.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    // 1) tags single-object upsert (addTokenTag): no columns=, ignore-duplicates.
+    let single = Query::upsert_conflict(
+        "case_token_tags",
+        json!({"token_address": A1, "tag": "x"}),
+        "token_address,tag",
+        true,
+    );
+    let req = build_request(&cfg, &single.call);
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/case_token_tags?on_conflict=token_address%2Ctag"
+    );
+    assert_eq!(prefer_of(&req), "resolution=ignore-duplicates");
+    assert_eq!(
+        req.body.as_deref(),
+        Some(format!("{{\"token_address\":\"{A1}\",\"tag\":\"x\"}}").as_str())
+    );
+
+    // 2) tags array upsert (addToken): columns in first-seen key order.
+    let tags_arr = Query::upsert_conflict(
+        "case_token_tags",
+        json!([
+            {"token_address": A1, "tag": "a"},
+            {"token_address": A1, "tag": "b"}
+        ]),
+        "token_address,tag",
+        true,
+    );
+    let req = build_request(&cfg, &tags_arr.call);
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/case_token_tags?on_conflict=token_address%2Ctag&columns=%22token_address%22%2C%22tag%22"
+    );
+    assert_eq!(prefer_of(&req), "resolution=ignore-duplicates");
+    assert_eq!(
+        req.body.as_deref(),
+        Some(
+            format!(
+                "[{{\"token_address\":\"{A1}\",\"tag\":\"a\"}},{{\"token_address\":\"{A1}\",\"tag\":\"b\"}}]"
+            )
+            .as_str()
+        )
+    );
+
+    // 3) case_ticks array upsert (sync ticks step): full row key order.
+    let tick_row = json!({
+        "source_tick_id": 1,
+        "collection_id": "c1",
+        "token_address": A1,
+        "tx_hash": "0x1",
+        "log_index": 0,
+        "trade_type": "buy",
+        "trader_address": A2,
+        "sender_address": A3,
+        "price_bnb": "0.001",
+        "price_usd": null,
+        "bnb_amount": "0.01",
+        "token_amount": "100",
+        "price_outlier": false,
+        "block_number": 100,
+        "block_time": "2026-12-25T00:00:00.000Z",
+        "received_at": "2026-12-25T00:00:00.100Z",
+        "platform": "fourmeme",
+        "quote_token": null
+    });
+    let ticks_arr = Query::upsert_conflict(
+        "case_ticks",
+        json!([tick_row.clone()]),
+        "collection_id,tx_hash,log_index",
+        true,
+    );
+    let req = build_request(&cfg, &ticks_arr.call);
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/case_ticks?on_conflict=collection_id%2Ctx_hash%2Clog_index&columns=%22source_tick_id%22%2C%22collection_id%22%2C%22token_address%22%2C%22tx_hash%22%2C%22log_index%22%2C%22trade_type%22%2C%22trader_address%22%2C%22sender_address%22%2C%22price_bnb%22%2C%22price_usd%22%2C%22bnb_amount%22%2C%22token_amount%22%2C%22price_outlier%22%2C%22block_number%22%2C%22block_time%22%2C%22received_at%22%2C%22platform%22%2C%22quote_token%22"
+    );
+    assert_eq!(prefer_of(&req), "resolution=ignore-duplicates");
+    assert!(req
+        .body
+        .as_deref()
+        .unwrap_or("")
+        .starts_with("[{\"source_tick_id\":1,\"collection_id\":\"c1\",\"token_address\":"));
+
+    // 4) case_events array insert: no on_conflict, no Prefer, columns= present.
+    let events_arr = Query::insert(
+        "case_events",
+        json!([
+            {"source_event_id": 1, "collection_id": "c1", "token_address": A1,
+             "kind": "token_create", "platform": "fourmeme", "payload": {"name": "X"},
+             "block_time": "2026-12-25T00:00:00.000Z"},
+            {"source_event_id": 2, "collection_id": "c1", "token_address": A1,
+             "kind": "graduation", "platform": "fourmeme", "payload": null,
+             "block_time": "2026-12-25T00:01:00.000Z"}
+        ]),
+    );
+    let req = build_request(&cfg, &events_arr.call);
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/case_events?columns=%22source_event_id%22%2C%22collection_id%22%2C%22token_address%22%2C%22kind%22%2C%22platform%22%2C%22payload%22%2C%22block_time%22"
+    );
+    assert_eq!(prefer_of(&req), "");
+    assert!(req.body.as_deref().unwrap_or("").starts_with("[{\"source_event_id\":1,"));
+
+    // 5) ignore_duplicates=false -> merge-duplicates (explicit on_conflict).
+    let merge = Query::upsert_conflict(
+        "case_token_tags",
+        json!({"token_address": A1, "tag": "x"}),
+        "token_address,tag",
+        false,
+    );
+    let req = build_request(&cfg, &merge.call);
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/case_token_tags?on_conflict=token_address%2Ctag"
+    );
+    assert_eq!(prefer_of(&req), "resolution=merge-duplicates");
+
+    // 6) no on_conflict given -> default `id` (W2 experiments upsert baseline).
+    let default_upsert = Query::upsert("experiments", json!({"id": "x", "a": 0.000001}))
+        .select_after("*")
+        .single();
+    let req = build_request(&cfg, &default_upsert.call);
+    assert_eq!(
+        req.url,
+        "http://127.0.0.1:9/rest/v1/experiments?on_conflict=id&select=*"
+    );
+    assert_eq!(
+        prefer_of(&req),
+        "resolution=merge-duplicates, return=representation"
+    );
+    // W3-B1: mutation body numbers use JS number-to-string (`0.000001`, not `1e-6`).
+    assert_eq!(req.body.as_deref(), Some("{\"id\":\"x\",\"a\":0.000001}"));
+
+    // 7) array-body columns helper semantics: union in first-seen order, dedupe,
+    // unknown/non-object rows contribute nothing; non-array bodies emit none.
+    assert_eq!(
+        array_body_columns(Some(&json!([{"a": 1, "b": 2}, {"b": 3, "c": 4}]))),
+        Some("\"a\",\"b\",\"c\"".to_string())
+    );
+    assert_eq!(array_body_columns(Some(&json!([{}, {"x": 1}]))), Some("\"x\"".to_string()));
+    assert_eq!(array_body_columns(Some(&json!([{}, {}]))), None);
+    assert_eq!(array_body_columns(Some(&json!([]))), None);
+    assert_eq!(array_body_columns(Some(&json!({"a": 1}))), None);
+    assert_eq!(array_body_columns(None), None);
+}
+
+#[test]
+fn w4_db_http_curl_loopback_w4_mutations() {
+    // W4-B1 loopback proof: real curl through PostgrestCurlDb sends the exact
+    // URL/Prefer/body wire for W4 upsert/insert mutations (no external network).
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Mutex;
+    use std::thread;
+    use std::time::Duration;
+
+    use richer_web::config::DbConfig;
+    use richer_web::db::WebDb;
+    use richer_web::db_http::PostgrestCurlDb;
+    use richer_web::repo::Query;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let captured: Arc<Mutex<Vec<Vec<u8>>>> = Arc::new(Mutex::new(Vec::new()));
+    let cap = captured.clone();
+    let server = thread::spawn(move || {
+        for _ in 0..4 {
+            let (mut stream, _) = listener.accept().expect("accept");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("timeout");
+            let mut buf: Vec<u8> = Vec::new();
+            let mut tmp = [0u8; 4096];
+            let mut header_end: Option<usize> = None;
+            loop {
+                let n = match stream.read(&mut tmp) {
+                    Ok(n) => n,
+                    Err(_) => break,
+                };
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&tmp[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(pos + 4);
+                    }
+                }
+                if let Some(he) = header_end {
+                    let head = String::from_utf8_lossy(&buf[..he]).to_ascii_lowercase();
+                    let cl = head
+                        .lines()
+                        .find_map(|l| {
+                            l.strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= he + cl {
+                        break;
+                    }
+                }
+            }
+            cap.lock().expect("lock").push(buf.clone());
+            let _ = stream.write_all(
+                b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+            let _ = stream.flush();
+        }
+    });
+
+    let db = PostgrestCurlDb::new(DbConfig {
+        url: format!("http://{addr}"),
+        key: "secret-svc".to_string(),
+        key_source: KeySource::ServiceKey,
+    });
+
+    let tag_single = Query::upsert_conflict(
+        "case_token_tags",
+        json!({"token_address": A1, "tag": "x"}),
+        "token_address,tag",
+        true,
+    );
+    let tag_array = Query::upsert_conflict(
+        "case_token_tags",
+        json!([{"token_address": A1, "tag": "a"}, {"token_address": A1, "tag": "b"}]),
+        "token_address,tag",
+        true,
+    );
+    let ticks = Query::upsert_conflict(
+        "case_ticks",
+        json!([{"source_tick_id": 1, "collection_id": "c1", "token_address": A1,
+                "tx_hash": "0x1", "log_index": 0}]),
+        "collection_id,tx_hash,log_index",
+        true,
+    );
+    let events = Query::insert(
+        "case_events",
+        json!([{"source_event_id": 1, "collection_id": "c1", "token_address": A1,
+                "kind": "token_create", "platform": "fourmeme", "payload": {},
+                "block_time": "2026-12-25T00:00:00.000Z"}]),
+    );
+    db.execute(&tag_single.call).expect("tag single via curl");
+    db.execute(&tag_array.call).expect("tag array via curl");
+    db.execute(&ticks.call).expect("ticks via curl");
+    db.execute(&events.call).expect("events via curl");
+
+    server.join().expect("server join");
+    let captures = captured.lock().expect("lock");
+    assert_eq!(captures.len(), 4);
+    let raw0 = String::from_utf8_lossy(&captures[0]);
+    assert!(
+        raw0.starts_with(
+            "POST /rest/v1/case_token_tags?on_conflict=token_address%2Ctag HTTP/1.1\r\n"
+        ),
+        "raw0={raw0}"
+    );
+    let lower0 = raw0.to_ascii_lowercase();
+    assert!(lower0.contains("prefer: resolution=ignore-duplicates"), "raw0={raw0}");
+    assert!(lower0.contains("content-profile: public"));
+    assert!(raw0.ends_with(&format!("{{\"token_address\":\"{A1}\",\"tag\":\"x\"}}")));
+
+    let raw1 = String::from_utf8_lossy(&captures[1]);
+    assert!(
+        raw1.starts_with(
+            "POST /rest/v1/case_token_tags?on_conflict=token_address%2Ctag&columns=%22token_address%22%2C%22tag%22 HTTP/1.1\r\n"
+        ),
+        "raw1={raw1}"
+    );
+    assert!(raw1
+        .to_ascii_lowercase()
+        .contains("prefer: resolution=ignore-duplicates"));
+    assert!(raw1.contains("{\"token_address\":"));
+
+    let raw2 = String::from_utf8_lossy(&captures[2]);
+    assert!(
+        raw2.starts_with(
+            "POST /rest/v1/case_ticks?on_conflict=collection_id%2Ctx_hash%2Clog_index&columns=%22source_tick_id%22%2C%22collection_id%22%2C%22token_address%22%2C%22tx_hash%22%2C%22log_index%22 HTTP/1.1\r\n"
+        ),
+        "raw2={raw2}"
+    );
+    assert!(raw2
+        .to_ascii_lowercase()
+        .contains("prefer: resolution=ignore-duplicates"));
+
+    let raw3 = String::from_utf8_lossy(&captures[3]);
+    assert!(
+        raw3.starts_with(
+            "POST /rest/v1/case_events?columns=%22source_event_id%22%2C%22collection_id%22%2C%22token_address%22%2C%22kind%22%2C%22platform%22%2C%22payload%22%2C%22block_time%22 HTTP/1.1\r\n"
+        ),
+        "raw3={raw3}"
+    );
+    assert!(!raw3.to_ascii_lowercase().contains("prefer:"));
+}
+
+#[test]
+fn w4_tag_sort_mixed_utf16_code_units_div_m6_010() {
+    // DIV-M6-010 (Lead 2026-12-25 accepted): JS `tag.localeCompare` depends on
+    // the runtime default locale/ICU; accepted Rust behavior is deterministic
+    // UTF-16 code-unit order (`js::string_cmp_js`, precedent DIV-M1-T3-001).
+    // This locks the mixed case/CJK/emoji tie ordering for `listTags` and
+    // `getCollectionTags` (both share `locale_compare_tags`).
+    let labels = ["a", "B", "A", "b", "中", "Z", "😀", "10"];
+    let expected = ["10", "A", "B", "Z", "a", "b", "中", "😀"];
+    let mut direct: Vec<&str> = labels.to_vec();
+    direct.sort_by(|a, b| richer_web::js::string_cmp_js(a, b));
+    assert_eq!(direct, expected);
+
+    let token_addrs: Vec<String> = (1..=8)
+        .map(|i| format!("0x{:040x}", i))
+        .collect();
+    let rows: Vec<Value> = labels
+        .iter()
+        .zip(token_addrs.iter())
+        .map(|(tag, addr)| json!({"tag": tag, "token_address": addr}))
+        .collect();
+    let b = build(json!({"case_token_tags": rows}), json!({}), None, NOW_MS);
+    let out = service::list_tags(&b.state).expect("list_tags");
+    let tags: Vec<&str> = out
+        .as_array()
+        .expect("tags array")
+        .iter()
+        .map(|x| x["tag"].as_str().expect("tag"))
+        .collect();
+    assert_eq!(tags, expected);
+
+    let tag_rows: Vec<Value> = labels
+        .iter()
+        .map(|tag| json!({"token_address": A1, "tag": tag}))
+        .collect();
+    let b = build(
+        json!({
+            "case_collection_tokens": [member(A1, json!({}))],
+            "case_token_tags": tag_rows,
+        }),
+        json!({}),
+        None,
+        NOW_MS,
+    );
+    let out = service::get_collection_tags(&b.state, &json!("c1")).expect("collection tags");
+    let tags: Vec<&str> = out["tags"]
+        .as_array()
+        .expect("collection tags array")
+        .iter()
+        .map(|x| x["tag"].as_str().expect("tag"))
+        .collect();
+    assert_eq!(tags, expected);
+    // tokenTags keeps the tag rows' DB return order (unsorted).
+    assert_eq!(
+        out["tokenTags"][A1].as_array().map(Vec::len),
+        Some(labels.len())
+    );
+}

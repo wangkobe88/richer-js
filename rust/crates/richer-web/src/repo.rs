@@ -53,8 +53,10 @@ impl Query {
     }
 
     /// Supabase `.upsert(rows, { onConflict, ignoreDuplicates })`. The options
-    /// are applied by `FakeDb` but intentionally not emitted in `db_calls`
-    /// (recorder baseline records only table/op/columns/filters/limit/body).
+    /// drive both `FakeDb` semantics and the production PostgREST wire
+    /// (`db_http::build_request`: `on_conflict=`, `Prefer: resolution=...`),
+    /// but are intentionally not emitted in `db_calls` (recorder baseline
+    /// records only table/op/columns/filters/limit/body).
     pub fn upsert_conflict(
         table: &str,
         body: Value,
