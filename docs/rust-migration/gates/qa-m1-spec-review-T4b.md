@@ -353,3 +353,42 @@
 - **B2 / B4 / B6 已闭合**；**B1 主体（实测值/三类事实）已闭合**、**B5 主体已闭合**（仅 R4 说明文字）。
 - 仍有 **R1–R4 四项轻量残留**（均文档/清单级，不改公式与 82 键主体）需要在 rust-dev 开工与 fixture 录制前修正：R1 锚 API 归属/类型自相矛盾；R2 不存在的 `state_field_json` + `computePriceBackToAlmostLaunch` JS oracle 未定义 + T4a `expectIds` 兼容；R3 三类键非互斥划分；R4 D4 基线红原因与 netbuy C 说明错误。
 - 因此 r2 复验结论：**NEEDS-FIX（轻度残留，R1–R4 修正后可放行；无需重审公式主体）**。修正并核对后，建议由 Lead 完成 B2 跨切片归属签字（§8.5 #10），并在 T4e spec 落盘时签收同一裁定。
+
+---
+
+## 8. r3 最终复验（2026-12-24，commit 698ad236）
+
+**复验对象**：`docs/rust-migration/specs/richer-fa/M1-T4b-spec.md`，commit `698ad236`（`docs(rust-migration): M1-T4b spec r3 修订（R1-R4 闭合）`），1161 行；实测 sha256 = `cea385b2533bdfc823854460c4dce1026158cd0a421f01cf3ca6d1b05edfb944`（与协调者提供一致）。本轮只读核对 spec/JS/Rust 界面并以脚本解析表格，未改任何实现/其它文档。
+
+### 8.1 R1 闭合：锚 API 归属与 helper 返回类型统一
+
+- **归属统一为 T4b 实现锚 API**：L134、L159、L168、L258、L265、L315、L423、L922、L933–935、L977、L988、L1007、L1097、L1101–1102、L1133 全部一致写「T4b 实现 `markCheatGateEvaluated`/`getCheatGatePriceAnchor`/`clearCheatGatePriceAnchor` 与纯 helper；T4h 只做 full build 的 `currentVsLaunchPct` 接线与集成验收」；无旧「T4h 归属 API」残留（全量 grep `T4h` 逐条核对，仅保留集成验收范围）。
+- **返回类型一致**：§5.15 L937 helper 签名 `compute_price_back_to_almost_launch(vs_launch: Option<f64>, token: &str, anchors: &mut ...) -> Option<i64>`，与 §4.4 #82 输出类型 `integer 0|1|null`、§5.15 L934「内部锚 `Option<f64>` → 返回 0/1/null」及 §8.6 Q2 一致。
+- **验收切分明确且「不再延后」**：T4b 验收 = 真实 JS `buildFactorMap` 可达 null 用例 + 真实 JS static 锚 API 契约 + Rust helper 单测真值表；T4h 集成验收 = `fa-t4h-cheat-anchor-001`/CD381 full build 级 0/1 与 min 推进副作用（§5.15 L935、§8.2 L1032、§8.6 Q2 同文）。
+
+### 8.2 R2 闭合：oracle op / expectIds 兼容 / encode 函数名 / camelCase
+
+- **删除不存在的 JS oracle op**：§8.1 L1007 明确「不新增 `computePriceBackToAlmostLaunch`：JS 基线不存在该 helper 导出，禁止用 JS 侧手写适配器伪造 oracle」；T4b 新增 op 仅 `pruneRelPriceTrend` 与三个真实 JS static 锚入口。§5.15 L934、§8.2 L1032（`fa-t4b-priceback-001`）同步写「不设 JS 不存在的 helper oracle op」，null 用例由真实 JS `buildFactorMap` 录制，helper 0/1 真值表改 **Rust 单测**（固定 JS L12037–12052 表达式期望：60→0、8→1、10→1、10.01→0、重锚/清锚/NaN→0、大写 raw miss null），并登记与 `_test_cheat_gate_engine` CD381 锚定；`vs=NaN` 等 JS build 不可达分支仅 Rust 单测并注明。
+- **expectIds 向后兼容既有 T4a 32 fixtures**：§8.1 L1000 列出顶层 `expectIds`，L1006 明确「仅对声明了顶层 `expectIds` 的 T4b/新 fixture 强制；已有 T4a 32 个 fixture 顶层无该字段 → 跳过该校验（或录制器回填），不得打断既有 T4a 27/32 fixtures」；§8.5 L1109 同款复述。
+- **encode 函数名与 JSON 键名**：§8.4 与 §8.1 清单已改为实际 Rust 名 `encode_state_field`（L191）/`patch_state_field`（L451），不再有 `state_field_json`；明确快照 JSON 键保持 JS camelCase（`QuietExitSnap{big,tailBuyEx,endSell,latchHold,othersBuy}`、`PositionSeed{buyTime}`、`RelPricePoint{ts,price,blk}`、`BlockFlow{b,s}`、`BlockRiseEntry{ts,pct}`、`_walletEvents{ts,w,buy,bnb}`、`_firstBigBuyer{wallet,tokens}`），并要求 Rust 快照/补丁逐键往返单测。
+
+### 8.3 R3 闭合：§2.5 三类键互斥单类表 47+22+13 = 82
+
+- 用 Node 脚本独立解析 §2.5 表格行与 §1.1 编号清单：**a=47、b=22、c=13，合计 82、去重后 82**；表中键集与 §1.1 的 82 键**恰好相等**（missing=[]、extra=[]、dups=[]）。
+- 表头与正文明确「优先级 `(c) > (b) > (a)`，每键仅此一列」「表格已展开全部 82 键」；r2 指出的 `tradesNetBuy*`、`quietSurge*`/`burst*`、`quietExit*`、`tradedBlkWin*` 重叠均已消解（各自只落一个类，其余类下不再点名）。
+- 独立计算 §1.1 82 键 `sha256(sorted(keys).join("\n"))` = `e0ea6a6d230eea52bcb6805f1bde10147bdfc0da70c3407780d9a7b67cd1b1b6`，与 r1/r2 及 spec 声明一致（r3 未改 82 键清单）。
+- §8.6 Q9 与 §8.2 `fa-t4b-quietexit-001`/窗口 fixture 已引用单类表规则（(a) 精确、(b) 浮点容差、(c) 逐臂实录且不得断言直推≡乱序 defer）。
+
+### 8.4 R4 闭合：D4 基线红原因与 netbuy C 说明
+
+- §8.3 `_test_max10s_drop_factor` 行已改为真实根因：现行 JS L2861 为 `push({ ts, price: priceBnb, blk: blockNumber })`（多 `blk`），测试 `:196` 搜索旧字面量 `state._relPriceTrend.push({ ts, price: priceBnb });` → `iPush=-1` 导致断言失败；不再误写「中间插入 `_updateDipState`/`_tradedBlockPrices`」，并仍标注为与本实现无关的源码锁陈旧（A/B/C/E 行为可重放）。
+- §8.3 `_test_netbuy_window_factors` 行已改为「C 段仅 4 笔事件（n≤20/100 窗口）同尾集特例，乱序==正序成立；不得外推为 n>窗口 的乱序收敛（(c)1 尾窗按到达序）」；与 §2.5 (c)1 一致，不再误导测试已覆盖不收敛。
+
+### 8.5 r3 未引入新问题
+
+- 抽查 §4.1 #79/#80/#81/#82 数值、桶边界与 §4.4 #82 类型/默认值未变；§8.1 harness 改动（slice 参数表、getFactorKeys 143 硬断言、state 白名单、`PositionSeed` 种子、camelCase）可实施，且与 T4a 既有 harness/32 fixtures 兼容路径明确。
+- 仅存流程性门项（spec §8.5 #10 已列）：Lead 对 §1.3 跨切片归属裁定签字并同步 `ledger.json`/`test-matrix.json`；T4e spec 落盘时签收同一裁定；另有 T4h 集成 fixture `fa-t4h-cheat-anchor-001`/CD381 按 spec 归 T4h/T4c 接线后的必过验收。这些不阻塞本片 spec 放行。
+
+### 8.6 最终结论
+
+**PASS**。R1–R4 全部闭合，无 blocking 项；82 键清单与 sha 未变，§2.5 单类表 47+22+13 互斥完备，R1 返回类型 `Option<i64>` 与 §4.4 #82 一致，R2 已删除不存在的 oracle op 且 `expectIds` 兼容既有 32 个 T4a fixtures，R4 基线红说明已更正。建议 Lead 按上述流程项完成签字/签收后，T4b 可进入实现与 fixture 录制。
