@@ -1,9 +1,9 @@
 # richer-analysis · 点位类型路由运行时语义规格（M3：pointType / sellPointType 分类）
 
-> 状态：spec 初稿（待 QA 预审 / Lead 裁定 OPEN-QUESTION）
+> 状态：spec 修订版 r2（按 QA 预审 `docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md` 的 B1–B7 + 非阻断勘误修订；Lead 裁定 Q1/Q2/Q12/B4/B7 已写入，待针对性复审）
 > 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`），注册表版本 **PT333 / SPT8 / FP183**
 > JS 源：`src/market-analysis/point-type-router.js`（1810 行）、`src/market-analysis/sell-point-type-router.js`（557 行）、`src/market-analysis/market-maker-types.js`（72 行）、`src/market-analysis/module-registry.js`（133 行，T2 已覆盖）
-> 目标归属：注册表/校验/覆盖层已由 M1-T2 落在 `richer-strategy`（`strategy/{point_type,sell_point_type,module_registry}.rs`）+ `richer-core`（`fa_shared_constants.rs`）；本 spec 的**增量**（运行时分类 `classifyPointType` / `classifySellPointType`、条件引用/快照、派生判据常量、`assertSellPointTypesValid`、`effectivePolicyObject`）建议同样落 `richer-strategy`（见 §7 与 OPEN-Q1），`richer-analysis` 侧负责门层消费（`analysis.factor-gates` spec）或薄 re-export。
+> 目标归属（**Lead 已裁定 Q1，已锁死**）：全部 pointType/sellPointType 数据、运行时分类、条件引用/快照、派生判据常量、启动断言、`effectivePolicyObject` 归 **`richer-strategy`**（复用 T2 已落 `point_types()` / `sell_point_types()` 单一注册表，不另建第二份注册表）；`richer-analysis` 显式依赖 `richer-strategy` 并 re-export/消费（不依赖 `richer-fa`）；`richer-fa` 仍仅依赖 `richer-core`。FA `FactorMap` → `FactorResults` 适配归上层调用层（见 §0.4/§7 B2）。
 > 依赖 spec：`docs/rust-migration/specs/richer-strategy/condition-evaluator.md`（T1：parse/evaluate/validateCondition/AST/JS 数值语义）、`docs/rust-migration/specs/richer-strategy/strategy-engine-legs.md`（T2：§4.4.4 覆盖/卡额/绑定/premise 数据契约、§4.4.5 克隆）、`docs/rust-migration/specs/richer-core/fa-shared-constants.md`（market-maker-types / sell 常量 / act-stage 常量）。
 > 矩阵：`docs/rust-migration/pointtype-arm-matrix.json`（29 pointTypes / 7 sellPointTypes / 119 gateArms / 490 factorKeys）。
 
@@ -20,7 +20,7 @@
 | 类别 | 导出 | JS 语义摘要 | Rust 现状 |
 |---|---|---|---|
 | 版本 | `POINT_TYPE_VERSION` | `'PT333'` | ✅ `richer-strategy` `constants::POINT_TYPE_VERSION` + `module_registry` |
-| 判据常量 | `EARLY_PULLBACK_HOLD_REFINED_CONDITION` | 26 号类型判据全文 | ❌ 仅内嵌于 `point_types_v1.json`，未单独导出常量 |
+| 判据常量 | `EARLY_PULLBACK_HOLD_REFINED_CONDITION` | 26 号类型判据全文 | ❌ 仅内嵌于 `point_types_v1.json`，未单独导出常量（M3 在 strategy 补） |
 | 判据常量 | `EPR_ABSORPTION_CONDITION` | 25 号类型判据全文 | ❌ 同上 |
 | 判据常量 | `MM_EARLY_ORGANIC_ABSORPTION_CONDITION` | 11 号类型判据全文 | ❌ 同上 |
 | 判据常量 | `MM_EARLY_SELLPOINT_BLOCK_CONDITION` | 13/14/15/16/18 号基底 17 子句 | ❌ 同上 |
@@ -33,20 +33,20 @@
 | 判据常量 | `QUIET_HOLD_LOW_TURNOVER_CONDITION` | 23 号类型 3 纯 AND | ❌ 同上 |
 | 判据常量 | `MM_REGULAR_PIT_CONDITION` | 12 号类型 12 子句 | ❌ 同上 |
 | 判据常量 | `MM_EARLY_CONFIRM_CONDITION` | 派生判据（T418 放宽 4 线） | ❌ 同上；须可从 `deriveEarlyConfirmCondition` 复算 |
-| 判据常量 | `MM_ORGANIC_MOMENTUM_BASE_CONDITION` | 9/10 号共享底形 13 子句 | ❌ 同上 |
+| 判据常量 | `MM_ORGANIC_MOMENTUM_BASE_CONDITION` | 9/10 号共享底形 12 子句 | ❌ 同上 |
 | 判据常量 | `MM_EARLY_ORGANIC_MOMENTUM_CONDITION` | base + `gmgnRouterBuySharePct <= 60 AND riseSpeed >= 450` | ❌ 同上 |
 | 判据常量 | `HIGH_MOMENTUM_COOL_TURNOVER_CONDITION` | base + `chg30Pct >= 175 AND relTrades180s <= 70 AND buyCount <= 42` | ❌ 同上 |
 | 判据常量 | `LATE_PIT_SHAKEOUT_RECLAIM_CONDITION` | 20 号类型判据全文 | ❌ 同上 |
 | 函数 | `deriveEarlyConfirmCondition(regularCondition = MM_REGULAR_PIT_CONDITION)` | 字符串替换派生（片段须恰出现 1 次，否则 throw）；见 §2.9 | ❌ 未实现 |
-| 判据常量 | `STEADY_TREND_CLIMB_CONDITION` | 5/6 号共享全文（4 号弱庄为同文副本 + 三键，26 子句） | ❌ 同上 |
+| 判据常量 | `STEADY_TREND_CLIMB_CONDITION` | 5/6 号共享全文（4 号弱庄为同文副本 + 三键，29 个顶层 AND 组） | ❌ 同上 |
 | policy 常量 | `STEADY_TREND_CLIMB_POLICY` | 6 号 policy 对象（含 `market_newborn_hot`） | ❌ 未单独导出（在 JSON 内可还原） |
 | 常量 | `STEADY_ONLY_ARM_ACTIVATE` | `['market_newborn_hot']` | ❌ 未导出（在 JSON 内可还原） |
-| 注册表 | `POINT_TYPES` | 29 条有序数组（含 `active`/`condition`/`policy`/`premise`） | ✅ `point_types()`（`point_types_v1.json` 内嵌，与 JS 逐字一致，实测 0 差异） |
+| 注册表 | `POINT_TYPES` | 29 条有序数组（含 `active`/`condition`/`policy`/`premise`） | ✅ `point_types()`（`point_types_v1.json` 内嵌：**五字段 id/active/label/condition/policy 与 JS 逐字一致、0 差异**；JSON 对 22 条无 premise 显式写 `"premise": null` 而 JS 无该键，T2 解析为 `None` 语义等价；fixture 按 §5.1 约定 `premise` 键存在性） |
 | 常量 | `ACTIVITY_LINES` | `{midBnb:0.49, midTraders:2}` | ❌ 未导出（值散落条件文本；建议补常量 + 条件生成函数） |
 | 常量 | `BURST_LINES` | 5 条线值表（key/op/line） | ❌ 同上 |
 | 常量 | `NOT_BURST_CONDITION` | 5 条取补 + IS NULL 臂 OR 串 | ❌ 同上 |
 | **分类** | **`classifyPointType(factorResults, activeById = null)`** | 30 行纯函数；**本 spec 核心增量** | ❌ 未实现 |
-| 启动防线 | `assertPointTypesValid(factorKeys)` | 全类型 condition + premise + policy 校验 | ✅ `assert_point_types_valid`（注意 OPEN-Q12 顺序差异） |
+| 启动防线 | `assertPointTypesValid(factorKeys)` | 全类型 condition + premise + policy 校验 | ⚠️ `assert_point_types_valid` 已有，但须按 Lead Q12 修订为**逐类型先 active→condition**（含 normal）并补 `_for(registry)` 可注入入口（§2.10/B3/B6） |
 | 覆盖 | `resolvePointTypeOverride(cfgPointTypes)` | 形状/未知键/未知类型/非布尔/停用 normal/空/联动 cardQuota | ✅ `resolve_point_type_override` |
 | 覆盖 | `resolvePointTypeCardQuota(cfgPointTypes)` | `cardQuota` 四条消息 | ✅ `resolve_point_type_card_quota` |
 | 覆盖 | `effectivePointTypeActive(override)` | 29 类型全布尔表 | ✅ `effective_point_type_active` |
@@ -73,7 +73,7 @@
 | 覆盖 | `resolveSellPointTypePolicyOverride(policy)` | 见 T2 §4.4.4 | ✅ `resolve_sell_point_type_policy_override` |
 | 覆盖 | `effectiveSellPointTypeActive(override)` | 7 类型全布尔表 | ✅ `effective_sell_point_type_active` |
 | 覆盖 | `effectiveSellPointTypePolicy(type, policyById)` | `{...registry, ...*, ...own}` | ✅ `effective_sell_point_type_policy` |
-| 参数 | `effectivePolicyObject(policy, dim, defaults)` | 对象维度 → defaults 合并 | ❌ 未实现（导出 API；JS 生产无调用，见 OPEN-Q8） |
+| 参数 | `effectivePolicyObject(policy, dim, defaults)` | 对象维度 → defaults 合并 | ❌ 未实现（导出 API；JS 生产无调用；按 §2.4/B7 精确实现 JS spread，含字符串/数组/数字边界） |
 | 校验 | `validatePolicyDims(dims, where)` | 逐维度校验归一 | ✅ `validate_policy_dims` |
 
 **`src/market-analysis/market-maker-types.js`**（5 项导出）：`MARKET_MAKER_BUY_TYPES`（13 项冻结数组，顺序锁定）、`MARKET_MAKER_BUY_TYPE_SET`、`isMarketMakerBuyType`、`marketMakerBuyTypeCondition()`、`notMarketMakerBuyTypeCondition()`。Rust 已全部在 `richer-core::fa_shared_constants`（`MARKET_MAKER_BUY_TYPES`、`is_market_maker_buy_type`、`market_maker_buy_type_condition`、`not_market_maker_buy_type_condition`；`SET` 语义由 `contains` 覆盖）。
@@ -86,7 +86,7 @@
   - `pointTypes`：29（active 11 / inactive 18）；**Node 探针验证与源码逐项相等**（id/active/label/condition/policy 全等，0 差异；矩阵**不含** `premise` 字段）。
   - `sellPointTypes`：7（全 active）；矩阵**不含 condition 全文**（须由 `sellPointTypeConditionText` 取）。
   - `gateArms.codes`：119（`GATE_ARM_CODES` 键）；`factorKeys.keys`：490。
-- `test-matrix.json` 相关：本 spec 直接锚定 73 个以上测试（见 §5.4）。核心锚（基线实测全绿）：
+- `test-matrix.json` 相关：§5.4 列出 **61 个唯一测试文件**（原表 46 个 + 基线红抽查段补全 15 个 `_test_mm_*` 全名；全部存在；另有断言/子段覆盖计数）。核心锚（基线实测全绿）：
   `test/_test_point_type_router.cjs`（90/90）、`_test_sell_point_type_router.cjs`（107/107）、`_test_point_type_card_quota.cjs`（18/18）、`_test_point_types_picker.cjs`（41/41）、`_test_gate_layer.cjs`（120/120）、`_test_sell_gate_layer.cjs`（164/164）、`_test_bought_by_point_type.cjs`（7/7）、`_test_live_restore_point_type.cjs`（5/5）、`_test_token_returns_point_type.cjs`（89/89）、`_test_signals_leg_lookup.cjs`（61/61）、`_test_fp_arm_add_mix.cjs`（59/59）、`_test_fp_arm_prune.cjs`（162 断言）、`_test_backtest_skip_normal_signal.cjs`（15/15）、`_test_t432_pointtype_gates.cjs`（8/8）、`_test_quiet_hold_low_turnover_type.cjs`（17/17）、`_test_mega_cap_first_reach.cjs`（9/9）、`_test_t429_momentum_types.cjs`（19/19）、`_test_mm_early_organic_absorption.cjs`（18/18）、`_test_mm_split_t409.cjs`（47/47）、`_test_mm_regular_type.cjs`（35/35）、`_test_mm_late_type.cjs`（20/20）、`_test_high_hold_retail.cjs`（48/48）、`_test_early_pullback_hold_refined.cjs`（13/13）、`_test_epr_absorption.cjs`（28/28）、`_test_smart_money_trend_climb.cjs`（31/31）、`_test_sellpoint_cur_block_factors.cjs`（23/23）、`_test_mm_early_sellpoint.cjs`（14/14）、`_test_mm_early_sellpoint_block.cjs`（18/18）、`_test_sellpoint_round0d_types.cjs`（12/12）、`_test_sellpoint_round0e_types.cjs`（13/13）。
   基线红（均为**旧版本号/旧 policy 清单/旧模板版本源码锁漂移**，不是分类行为失败）见 §5.4 表。
 
@@ -97,6 +97,27 @@
 - 引擎门链编排/执行/卡牌/成交 hooks（M2/M5：`AbstractTradingEngine`、两引擎）——本 spec 只列消费契约与源码锁锚点。
 - Web 信号页渲染（M6）；本 spec 列其读取的 metadata 字段、`/api/strategy-library/point-types`、`/api/strategy-library/sell-point-types` 路由形状与短名表锁。
 - 策略包组装白名单/克隆脚本（T2 §4.4.5/4.4.6）。
+- Jev v1 / 混代旧门链（`_factorGateEvaluate` 等非 unified 路径）——Gate 0 判不迁，Rust 侧 `cheatCheck|actFrontGate|buyPointCheck` 的 `v1` 包 fail-fast 拒启（见 §2.4/§4）。
+
+### 0.4 归属、依赖边与 ledger 条目（Lead 已裁定 Q1/Q2/B4，硬约束）
+
+| 职责 | 归属 crate / 模块 | 说明 |
+|---|---|---|
+| pointType 注册表（PT333）+ 校验/覆盖/绑定/premise 数据 + **运行时 classify/refs/snapshot/派生常量** | `richer-strategy::strategy::point_type`（扩展既有 `point_type.rs`） | 单一数据源=`point_types_v1.json` → `point_types()`；运行时缓存只在其条目上派生 AST/refs，**禁止重复内嵌 29 条注册表/第二份 JSON/二次解析** |
+| sellPointType 注册表（SPT8）+ 校验/覆盖/policy 合并 + **运行时 classify/refs/snapshot/conditionText/assert** | `richer-strategy::strategy::sell_point_type`（扩展既有 `sell_point_type.rs`） | 单一数据源=`sell_point_types()`（7 条）；`SELL_CAP_LINES`/`sellCapUsdNote`/defaults 在 `richer-core`（已 PASS） |
+| 模块版本注册表（5 模块） | `richer-strategy::strategy::module_registry`（T2 已落） | `pointType:'v1'→PT333`；sell 无模块键；Jev v1 三键 fail-fast（Gate 0） |
+| market-maker-types / act-stage / sell 常量 / JS 数值语义 | `richer-core::fa_shared_constants` / `jsnum`（已 PASS） | 单一常量源 |
+| 门激活集纯函数 `resolveGateActivation` / `gateUsage`、门层决策核 | `richer-analysis`（`analysis.factor-gates` spec） | 消费 policy 数据；不拥有注册表/分类实现 |
+| **FA `FactorMap` → `FactorResults` 适配器** | **`richer-engine`**（上层组合 crate，唯一实现；`richer-backtest` 依赖 `richer-engine` 复用） | 见 §7 B2；`richer-analysis` 只接收 `&FactorResults`、不依赖 `richer-fa` |
+| `richer-analysis` 依赖面 | `Cargo.toml` 增加 `richer-strategy = { path = "../richer-strategy" }`（已有 core） | 依赖/re-export `classify_point_type`/`classify_sell_point_type`/`POINT_TYPES`/`SELL_POINT_TYPES`/断言/常量；**不得反向被 strategy 依赖** |
+| `richer-fa` 依赖面 | 仅 `richer-core` | 不得反向依赖 strategy/analysis（adjudication §3.1） |
+
+**依赖边（无环）**：`core ← fa`；`core ← strategy ← analysis`；`core ← strategy ← engine ← backtest`；`fa + strategy + analysis → engine/backtest/web/cli`（上层可同时依赖两侧并运行适配器）。
+
+**ledger / active-surface 同步要求（本 spec 不改它们；交 Lead/PM 写入）**：
+1. `docs/rust-migration/ledger.json`：把 `strategy.sell-point-type-router` 扩充并改条目 id 为 **`strategy.point-type-routing`**（`crate="richer-strategy"`；`js=["src/market-analysis/point-type-router.js","src/market-analysis/sell-point-type-router.js","src/market-analysis/market-maker-types.js"]`（market-maker-types 常量在 core）；`milestone="M3"`；`spec="docs/rust-migration/specs/richer-analysis/point-type-routing.md"`；`owner="rm-rust-dev"`）；**删除/并入 `analysis.point-type-router`**（其 JS 实现已全部归 strategy；若保留仅可作 analysis 侧 re-export 依赖条目并注明「无独立实现」）；`analysis.factor-gates` 保留门层决策核；`core.fa-shared-leaves` 不变。
+2. `docs/rust-migration/active-surface.md`：点类型路由实现归属从 `richer-analysis` 行改标注 `richer-strategy`（`richer-analysis` 仅依赖/re-export）；同步 `factor-checks.md` Q9（module_registry/point_type 归 strategy）与 `tpa-sell-gate.md` 分类引用。
+3. Cargo 边：`richer-analysis/Cargo.toml` 加 `richer-strategy`；`richer-engine`/`richer-backtest` 按 §7 B2 加 `richer-fa`、`richer-strategy`（及 backtest→engine）边。
 
 ---
 
@@ -137,8 +158,8 @@
   ```
   - `type` = 首个激活且 `condition === null` 或 `evaluate(AST, factorResults) === true` 的类型 id。
   - `label` = `type.label`；`version` = `'PT333'`；`policy` = **注册表对象原样引用**（不拷贝、不合并；实验级无 pointType policy 覆盖）。
-  - `snapshot`：normal 恒 `{}`；命中非 normal 时按 `_refsOf(type)` 顺序只收 `k in factorResults` 的键（见 §1.5）。
-- **不可达/异常**：若循环结束仍未返回 → `null`（仅在调用方传入手构 `activeById` 把 **normal 也置 false** 且其余全不命中时发生；引擎侧 `resolvePointTypeOverride` 恒拒绝停用 normal，故生产不可达，但 Rust 必须复刻该返回路径，见 OPEN-Q4）。
+  - `snapshot`：normal 恒 `{}`；命中非 normal 时按 `_refsOf(type)` 顺序只收 `k in factorResults` 的键（见 §1.5；Object 原型链 jsOnly/`DIV-M3-001`，Map 空 snapshot 复刻）。
+- **不可达/异常**：若循环结束仍未返回 → `null`（仅在调用方传入手构 `activeById` 把 **normal 也置 false** 且其余全不命中时发生；引擎侧 `resolvePointTypeOverride` 恒拒绝停用 normal，故生产不可达，但 Rust 必须复刻该返回路径，见 §6.2 Q4）。
 - **求值异常**：`_astOf(type)` 解析异常与 `_evaluator.evaluate` 异常都在 `try` 内 → `hit = false`（不抛；`_astOf` 的解析也包在 try 内）；遍历继续下一类型。
 - **模块未启用**：本函数不感知模块；引擎 `_classifyPointType` 在 `strategyResolved.modules.pointType` 缺席时直接返回 `null`（不调用本函数）。
 - **缓存/副作用**：`_astCache` 按 `type.id` 缓存 AST；`_refCache` 按 `type.id` 缓存引用键数组；纯函数无 token 状态，`now` 无（条件不含时间函数，`now` 已折算成 FA 键）。
@@ -198,7 +219,7 @@
   即 `'downtrend'` 与全部类型 id 字符串都在 refs 里；若因子表恰有同名键（生产 490 键中没有这些 id，但 `downtrend` 也不是 FA 键），snapshot 会把它们带进去。Rust 必须用同一正则/过滤集（不要用 AST 键集替代，否则 snapshot 与 JS 不一致）。
 - **快照写入**：`for (const k of refs) if (k in factorResults) snapshot[k] = factorResults[k];`
   - 键序 = refs 顺序（不是因子表顺序）；只包含因子表**存在该键**的项（值 `null` 也会写入；值为 `undefined` 且键存在也写入，DB JSON 序列化时丢弃）。缺失键不写。
-  - `in` 语义：普通对象走属性存在性（**包含原型链**；生产因子表字面量无 prototype 冲突键；Rust 用显式 map 查找不复刻原型链，见 T1 OPEN-7/本 spec OPEN-Q3）；JS `Map` 上 `'key' in map` 为 false（不查条目）→ snapshot 为空（仅 fixture `jsOnly` 记录）。
+  - `in` 语义：普通对象走属性存在性（**包含原型链**；生产 490 键因子表为字面量、无 prototype 冲突键；Rust 用显式 map 查找不复刻 Object 原型链——与 T1 OPEN-7 一致，属 Lead 已接受的 divergence，见 §6.3 `DIV-M3-001`；原型链 fixture 标 `jsOnly`）。**JS `Map` 不是 divergence**：`'key' in map` 对普通条件 ref 键为 false（不查 Map 条目）→ snapshot 为空，但 `evaluate` 经 `Map.get` 仍可命中；Rust 用既有 `FactorResults::Map` 精确复刻（T1 已实现），fixture 用 `$jsMap` 编码，不标 jsOnly；分类本身无 `knownKeys`，`knownKeys` 夹具复用 T1 evaluate 规则。
   - `classifyPointType` 的 normal 分支根本不走 snapshot 循环（固定 `{}`）。
 - **AST 缓存**：point `_astCache` 键 `type.id`；sell `_astCache` 键 = 条件文本（`sellPointTypeConditionText(type)`，`normal` 不进入因为 `condition==null`）；两处引用**各自模块级** `ConditionEvaluator` 实例（缓存 AST 对象共享）。Rust 可在注册表初始化时一次性预编译 AST（等价且更快）；若 AST 解析失败，在 `classify` 时视为该类型不命中（`assert*Valid` 在启动时另行拒启）。
 
@@ -213,8 +234,8 @@
 2. 分类结果写 `metadata.pointType`（4 键+snapshot 全形状）+ 内存 `signal.metadata.pointType`（成交 hooks 读内存；回测 signal 扁平对象缺 metadata 时先建）：
    - live/virtual：`_queueSignalMetadataWrite`（live 排队不挡门层）或 `await _updateSignalMetadata`；回测：写缓冲/await；fpRetry resume 走同一路径。
 3. `if (_ptInfo && _ptInfo.type === 'normal')` → **丢弃不交易**：`!opts.resume` 时记录触发（`_sgRecordTrigger`）；`metadata.execution_status='blocked'`, `execution_reason='未归入任何点位类型（丢弃不交易）'`；不进门层、不执行、返回 `{success:false, reason:'未归入任何点位类型（丢弃不交易）'}`。回测另受 `backtest.writeNormalSignals`（缺省 false）：normal 信号不 INSERT 行（仅 `metrics.totalSignals++` 与内存/日志照旧）；显式 `true` 恢复落库（写 `execution_status=blocked`）。
-4. 非 normal：`pointTypePolicy = _ptInfo ? _ptInfo.policy : null` → 统一门层 `GL.resolveGateActivation(policy)` → `gateUsage` → 分派各门（见 §2.5）。
-5. fpRetry 重评：以重评 tick 因子重新 `_classifyPointType(factors)` 并把其 policy 带进统一门层；**重评仍拒时不覆写 `metadata.pointType`**（保持触发时刻类型）；重评通过后的续跑路径重新分类并覆写 metadata（成交挂钩 `markBoughtByPointType` 依赖续跑时刻分类）。
+4. 非 normal：`pointTypePolicy = _ptInfo ? _ptInfo.policy : null` → 统一门层 `GL.resolveGateActivation(policy)` → `gateUsage` → 分派各门（见 §2.4）。
+5. fpRetry 重评（**仅 unified 全因子代 v2 路径**）：以重评 tick 因子重新 `_classifyPointType(factors)` 并把其 policy 带进统一门层；**重评仍拒时不覆写 `metadata.pointType`**（保持触发时刻类型）；重评通过后的续跑路径重新分类并覆写 metadata（成交挂钩 `markBoughtByPointType` 依赖续跑时刻分类）。JS 旧门链（Jev/混代 v1）fpRetry 不带 `pointTypePolicy`，仅作历史记录、不在 Rust 实现范围（§2.4/§0.4 B4）。
 6. 前提确认帧补门：`_premiseConfirmGate` 以确认帧因子分类 → 经 `stripConfirmGateSkipArms` 剔除 `CONFIRM_GATE_SKIP_ARM_CODES`（12 臂，`factor-pre-buy-check.js` 侧常量）后再进门层；`metadata.pointType` 不写（signalId=null 屏蔽写入）；`gateLayer.pointType` 记录本次评估所用类型。
 
 **（b）`metadata.gateLayer.pointType` 与 `metadata.pointType` 区别**
@@ -225,13 +246,15 @@
 **（c）卖出侧**
 
 - 卖信号链路：触发腿 condition → `classifySellPointType(factors, {activeById: _sellPointTypeActiveById, policyById: _sellPointTypePolicyById})` → 类型 policy 进 `judgeSellGateLayer`（`_factorSellFilterEvaluate`）。
-- 仅在 `factorSellFilter` 配置存在（`cfg.famousHold` 段在场）时 `judgeSellGateLayer` 才分类；检测腿（`sellKind==='detection'`）即使无配置也进门层但 `pointType=null`（不分类，通过门照跑）。早退路径返回 `{blocked:false, rule:null, info:null}`（无 `pointType/gateLayer`）。
+- 仅在 `factorSellFilter` 配置存在（`cfg.famousHold` 段在场）时 `judgeSellGateLayer` 才分类；检测腿（`sellKind==='detection'`）即使无配置也进门层但 `pointType=null`（不分类，通过门照跑）。**两处早退返回形状不同（M2/M5 不得混用）**：
+  - `AbstractTradingEngine._factorSellFilterEvaluate` 早退（`!cfg && !detection`）：`{blocked:false, rule:null, info:null}`（**无** `pointType` / `gateLayer` 键）；
+  - `sell-gate-layer.judgeSellGateLayer` 早退（`!fh && !hasDetectionLeg`）：`{blocked:false, rule:null, info:legacy.info, pointType:null, gateLayer:null}`（两键存在且为 null）。
 - 卖信号 metadata 留痕：
   - 被拦行（`_persistFactorSellFilterSignal`）：`metadata.sellPointType`（res.pointType 非空时）与 `metadata.sellGateLayer`（res.gateLayer 非空时）；`metadata.factorSellFilter` 旧 info 照旧。
   - 成交/未拦卖信号（两引擎）：当 `sellGate && sellGate.gateLayer` 在场时写 `sellPointType: sellGate.pointType` 与 `sellGateLayer`（注意 `sellGate.pointType` 可为 null 且键仍在；`sellGateLayer.sellPointType` 为 `{type,label,version}` 或 null）。
 - 卖腿确认窗 `sellDebounce.byType` 的类型键：`_sellDebounceTypeKey(factors, fsf, strategy)`：
   - 腿无 `sellDebounceByType` → null；
-  - 否则优先用 `fsf.pointType.type`（与门层同一份分类）；
+  - 否则优先用 `fsf.pointType.type`（仅当 `typeof fsf.pointType?.type === 'string'` 才采用；与门层同一份分类；非字符串回落现分类）；
   - 门层未启用/未带分类 → 现调 `classifySellPointType(factors || {}, {activeById: this._sellPointTypeActiveById})`（**不传 policyById**，只用 `.type`）→ 无则 null。
 - `classifySellPointType` 产物另供信号页卖出类型卡（`note`/`snapshot`/`policy`/`version`）与门层 policy 判定。
 
@@ -335,14 +358,14 @@ function classifySellPointType(factorResults, opts = {}):
 | 注册表 `active:false` 且 activeById 缺键/未 true | 跳过（不命中） | 跳过 |
 | activeById `{id:true}` | 可开启 inactive（对拍要求） | 同左（当前全部 active） |
 | activeById `{id:false}` | 停用，回落后续类型；可能落 normal | 同左（回落后续档，如停用 ultra 时 mc=30 落 high_cap） |
-| normal 被手构 activeById false 且其余全不命中 | 返回 `null`（见 OPEN-Q4） | 返回 `null` |
+| normal 被手构 activeById false 且其余全不命中 | 返回 `null`（见 §6.2 Q4） | 返回 `null` |
 | 因子值为 null/undefined | 比较恒 false（`IS NULL` 臂可 true）；`!=` 恒 false | 同左（如 `profitPercent=null` → 不命中 market_maker_loss） |
 | 因子值为 NaN | 关系/相等比较均 false（`!=` 为 true），`IS NULL` false | 同左 |
 | 因子值为字符串（如 `marketCap:"30"`） | 非等值运算恒 false；等值严格 `===` | 同左（`"30" >= 27` 为 false → 落 normal，除非另一档 `>=` 也不成立） |
 | 字符串字面量比较（`boughtByPointType == 'x'`） | 缺失/null 恒 false | 同左 |
 | 快照键值缺失 | 不写入 snapshot | 同左 |
 | 快照键存在但值 null | 写入 snapshot（值 null） | 同左 |
-| `factorResults` 为 Map | 求值可用 Map；snapshot `k in map` 为 false → 空（jsOnly） | 同左 |
+| `factorResults` 为 Map | 求值走 `Map.get`（可命中）；snapshot `k in map` 为 false（普通 ref 键）→ `{}`；`FactorResults::Map` 精确复刻（`$jsMap`，非 jsOnly） | 同左 |
 
 ### 2.4 policy 维度 → 门层运行时消费（与 `gate-layer.js` / `AbstractTradingEngine` 的协作契约）
 
@@ -375,15 +398,16 @@ function classifySellPointType(factorResults, opts = {}):
 | 模式 | 判别 | 引擎传入 FP | 语义 |
 |---|---|---|---|
 | skip（整门直通） | `factorCheckArms==='skip'` ∧ `fpActiveArms.length===0` | 不调用 FP | `usage.fp=false`，不产生 FP 门行；FP 段 `status:'policy_pass', policy:'factorCheckArms:skip'`（`pass:true`） |
-| armed（替换式） | `factorCheckArms==='skip'` ∧ `fpActiveArms.length>0` | `armAllow: fpActiveArms`（不传 armExempt） | 只拦 `armAllow` 内臂码（候选集=常规臂链命中 + 显式臂命中，经 `filterArmsByClass` allow 过滤；链序首命中=拒因）；常规臂链不参与拦截 |
+| armed（替换式） | `factorCheckArms==='skip'` ∧ `fpActiveArms.length>0` | `armAllow: fpActiveArms`（不传 armExempt） | **候选集=常规臂链命中 ∪ 显式激活臂命中，统一经 `filterArmsByClass` 按 `allow` 过滤；仅 `allow` 内臂码可拦（不在 allow 内不拦）；链序首命中=拒因**。`regularNeeded = !pruneInactiveArms \|\| (armClass!=='cheat' && (!allowArms \|\| allowArms.some(c => REGULAR_ARM_CODES.has(c))))`：**allow 含常规臂码时常规臂链必须计算并参与拦截**（当前 `REGULAR_ARM_CODES` 仅 3 码：`fam_holding_thin` / `fam_holding_dumping` / `holder_trend_loss`）；allow 不含常规码时常规臂链不计算（等价：其命中不被 allow 保留） |
 | additive（叠加式） | `factorCheckArms!=='skip'` ∧ `fpActiveArms.length>0` | `armAdd: fpActiveArms`（若非 skip 且 fpExempt 非空同时传 `armExempt`） | 常规臂链照常 + 显式激活臂命中并入拦截集（`ACTIVATION_ONLY` 臂仅 add 内才保留）；差集可撤 |
 | all / cheatOnly | 无 Activate（或空数组） | `armClass:'cheat'`（cheatOnly 时）；`armExempt`（非空时） | 常规臂链；`cheatOnly` 只留作弊类（当前 `CHEAT_CLASS_ARM_CODES` 为空，实际只剩 add 臂，故 cheatOnly 类型当前均无 add → 恒放行） |
 
-- `factorCheckArmExempt` 仅在 FP 非 skip 时传入（unified 路径源码锁）；armed 模式下差集不传给 FP（`allow` 自身决定拦截面）。差集对多码门（`fam_holding` 等）按子臂码匹配。
+- **armed 含常规臂（B5 反例，禁止写成「常规臂链不参与拦截」）**：`suspected_weak_zhuang`（15 臂）、`smart_money_trend_climb`（15 臂）、`steady_trend_climb`（16 臂）的 `factorCheckArmActivate` 均含 3 个常规臂码 `fam_holding_thin` / `fam_holding_dumping` / `holder_trend_loss` → 其 armed 评估时 `regularNeeded=true`，常规臂链会执行，`fam_holding` 两法与 `holder_trend_loss` 命中进入候选集并在 allow 内被拦。其余 armed 类型（rhythm/low_pit/regular/organic/HMCT/organic_absorption/confirm/sellpoint 系/late_pit/shakeout/quiet_hold/high_hold_retail/epr/early_pullback）allow 不含常规臂码 → 常规臂链被裁剪不计算（其命中不在 allow 内，不构成拦截）。测试须两类对拍：同一触发 `holder_trend_loss` / `fam_holding_thin` 判据的因子表下，steady/weak/smart 拒、rhythm 不因该臂拒；再验证显式臂（如 `wash_wallet_cluster`）对两类都按 allow 拦截。
+- `factorCheckArmExempt` 仅在 FP 非 skip 时传入（unified 路径源码锁）；armed 模式下引擎不传 `armExempt`（`allow` 自身决定拦截面；即使 JS 低层 `filterArmsByClass` 支持 exempt，引擎路径未传）。差集对多码门（`fam_holding` 等）按子臂码匹配。
 - `gateActivated(gateId, armClass, exempt, allow, addOnly)`：判定门行 `activated`：有 `allow` → `codes.some(c => allow.includes(c) && !ex.includes(c))`；全码皆 `ACTIVATION_ONLY`（如绝大多数显式臂）→ 仅 `addOnly` 内且未被差集撤才 true；其它 → `filterArmsByClass(..., armClass, ex).reason !== null`。**未知臂码（不在 `GATE_ARM_CODES` 任一子码集）恒为无害空操作**（不激活任何门行/不拦截）。
 - 门行裁剪（T447）：`metadata.factorCheck.gates` 只保留 `fp.gates` 中 `activated===true` 的行 + 本 policy 使用的 tpa/af/cheat/bp 行；未使用门不调服务不落行（`analysis.factor-gates` spec 详述）。
 - 结论：`decideGateLayer` 链序 `fp → tpa → af → cheat → bp`，首个「激活∧命中」有效拒为 `primary`；`pass === !primary`；`gateLayer.activation` 落 `resolveGateActivation` 结果（审计）。
-- **旧门链（Jev 代/混代包，回滚基线）**：`_factorGateEvaluate` 在 `factorCheckArms==='skip'` 直接 `policy_pass` 早退（**不分 armed**，忽略 Exempt/Activate）；`cheatOnly` 传 `armClass`、`Exempt` 传 `armExempt`，**不消费 `factorCheckArmActivate`**。`_actFrontGateEvaluate`：`actFront==='pass'` 早退 policy_pass；`_cheatGateEvaluateBinary`：`cheatCheck==='skip'` 早退；`_bpGateEvaluate`：`buyPoint==='skip'` 早退、`stuffingOnly` 传 `stuffingOnly:true`。M3 迁移须保留两路径差异（现役全因子代走 unified；`fpRetry` 重评也走 unified）。
+- **旧门链（Jev 代/混代 v1 包）——仅记录 JS 现状，Rust M3 不实现（B4 裁定）**：JS 旧路径 `_factorGateEvaluate` 在 `factorCheckArms==='skip'` 直接 `policy_pass` 早退（不分 armed，忽略 Exempt/Activate）；`cheatOnly` 传 `armClass`、`Exempt` 传 `armExempt`、不消费 `factorCheckArmActivate`；`_actFrontGateEvaluate`/`_cheatGateEvaluateBinary`/`_bpGateEvaluate` 各有 pass/skip 早退。按 Gate 0 与 `factor-checks` §5.3：Rust 只迁移 **unified（全因子代：三模块 v2 ∧ 启用）**的 policy 消费与 `resolveGateActivation`/`gateUsage` 纯函数；`cheatCheck|actFrontGate|buyPointCheck` 的 `v1` 包在 module-registry **fail-fast 拒启**（`Jev v1 module excluded by Gate 0`，`listModuleVersions` 仍保留键列表），旧门链不可达、不实现、不测试旧链行为；`factorCheck:'v1'`（FP183）与 `pointType:'v1'`（PT333）仍合法。JS 旧链 fpRetry 不带 `pointTypePolicy`（仅 unified 分支重分类带 policy）亦仅作记录。
 
 **sellPointType policy → 七门激活集**（`sell-gate-layer.resolveSellGateActivation`，接口契约）：
 
@@ -398,12 +422,14 @@ function classifySellPointType(factorResults, opts = {}):
 - 对象维度合并规则（`effectivePolicyObject(policy, dim, defaults)`）：`undefined/null` → defaults 克隆（defaults 为 null 时 null）；`'skip'` → `'skip'`；否则 `defaults ? {...defaults, ...v} : {...v}`。实验级/注册表对象维度**整体覆盖不逐键合并**（缺键取 defaults）。Node 实测：
   - `effectivePolicyObject({stallQuietHold:{mode:'extend'}}, 'stallQuietHold', DEFAULTS)` → `{"lowActBnb30s":0.49,"maxDrawdownPct":3,"mode":"extend","extendIdleSec":120}`；
   - `({}, 'stallQuietHold', DEFAULTS)` → defaults 克隆；`({stallQuietHold:'skip'}, ...)` → `'skip'`；`({activityHold:{maxLossPct:5}}, 'activityHold', ACTIVITY_DEFAULTS)` → `{"minActBnb30s":0.49,"maxLossPct":5}`。
+  - **B7：非对象非 `'skip'` 的 JS spread 逐位实现，不标 jsOnly**：`({activityHold:'ab'}, 'activityHold', null)` → `{"0":"a","1":"b"}`（字符串按 UTF-16 code unit 展开为数字键；代理对按码元）；带 defaults 时 `({activityHold:'ab'}, 'activityHold', DEFAULTS)` → `{"0":"a","1":"b","minActBnb30s":0.49,"maxLossPct":10}`（JS 整数索引键枚举序在前，随后默认键）；`({activityHold:5}, ...)` → `{}`（数字无 enumerable 属性）；`({activityHold:[1,2]}, ..., null)` → `{"0":1,"1":2}`；`({activityHold:{a:1}}, 'activityHold', {z:0})` → `{"z":0,"a":1}`；`({activityHold:null}, ..., DEFAULTS)` → defaults 克隆；`({activityHold:true}, ..., null)` → `{}`。生产调用方只传对象维度（经 `validatePolicyDims` 验证），此分支仅导出 API 对拍需要。
 - 生效 policy 的消费一律走分类产物的 `policy`（实验覆盖已并入），不直接读注册表常量。
 - 通过门 `weak_zhuang`（`sellKind:'detection'` + `passGate:'weak_zhuang'`）**不在** sellPointType policy 维度里：其启停由卖腿自身 `sellKind/passGate` 绑定决定（检测腿恒过/不过该门；非检测腿 `offBy:'not_detection_signal'`）；无 `famousHold` 配置时 `judgeSellGateLayer` 仍对检测腿执行通过门（仅此时 `pointType=null`，无类型 policy）。
 
 ### 2.5 29 个 pointType 全量清单（判据摘要 + policy / 激活矩阵）
 
-> 完整条件字样见 **附录 A**（与 `pointtype-arm-matrix.json` / `point_types_v1.json` 逐字一致）；下表 `policy` 列只列显式出现的维度，缺省维度按 §2.4 归一（缺 `factorCheckArms` 即 `all`；缺 `actFront` 即 `active`；缺 `cheatCheck` 即 `active`；缺 `buyPoint` 即 `full`；缺 `tpaCheck` 即 `skip`）。
+> 完整条件字样见 **附录 A**（与 `pointtype-arm-matrix.json` / `point_types_v1.json` 五字段逐字一致；JSON 22 条显式 `premise:null` 见 §0.1）；下表 `policy` 列只列显式出现的维度，缺省维度按 §2.4 归一（缺 `factorCheckArms` 即 `all`；缺 `actFront` 即 `active`；缺 `cheatCheck` 即 `active`；缺 `buyPoint` 即 `full`；缺 `tpaCheck` 即 `skip`）。
+> 下一表「判据核心」为**描述性摘要**，子句计数为近似（如顶层 AND 分组/子句口径）；**任何阈值/子句以附录 A 逐字原文为准**（B3/勘误）。
 > `factorCheckArmActivate` 为“替换式（armed）”当且仅当 `factorCheckArms === 'skip'` 且数组非空；否则为“叠加式（additive）”。**表内 214 个 Activate 引用、6 个 Exempt 引用，去重 113 个臂名**。
 
 | idx | id | active | label | factorCheckArms / actFront / cheatCheck / buyPoint / tpaCheck | 模式 | factorCheckArmExempt | factorCheckArmActivate |
@@ -445,13 +471,13 @@ function classifySellPointType(factorResults, opts = {}):
 | 0 | `downtrend_recovery_reentry` | 做市13类前缀 ∧ `lastExitKind=='downtrend'` ∧ 上涨腿四质量门（`riseLegSec>=15 OR (chg5/10/30>0 ∧ surgeStartSec>=15)`、`riseLegAmplPct>=5`、集中度<85/60、块窗带）+ `secSinceLastExit<=300` + `curVs<=100` | P22 | 回补腿；policy 全豁+stuffingOnly；active:false |
 | 1 | `stall_recovery_reentry` | 做市13类前缀 ∧ `lastExitKind=='stall'` ∧ `lastExitWeakZhuang != 1 OR IS NULL` ∧ `anchorTickIsBuy==1` ∧ `anchor15sMaxBuyBnb>=0.05` + 同四质量门 + `secSinceLastExit<=300` | P23 | 同上；active:false |
 | 2 | `famous_holder_cold_pit` | 黄金坑：age≥160、buyVolume 4~15、curVs≤28.5/earlyReturn<15、curVs≤33.5、ath 40~100、mcapFromPeak≤50、bigBuyers≥3、famous 持有、多窗 act 上限、`maxTickGapSec>=300`、锚买盘 | —（P16 已随 T370 删） | FP 全门 + Exempt `act_low/holder_trend_loss/arb_bot_holdings` + Activate `prior_buyers_gone`（additive）；cheatCheck `g23NoSlowGrind`；active:false |
-| 3 | `strongbacker_solo_dance` | 独舞八键（quietSpan≥60s、surgeBuy≥0.4、curVs≤28.5、exitBigBuyers==1、latchHold>0、endWithSell==1、act60Ex15≤0.05、其它上限、bundle簇<10、cheatCrewBuyBnb==0） | —（P17 已删） | AF pass、cheatCheck `g23NoE`、Exempt `fam_holding_thin/oversell_residual`；active:false |
-| 4 | `suspected_weak_zhuang` | steady 全文 + 弱庄三键（`launchPullbackN==0`、`lifetimeBuyVolumeBnb<1.49`、`tradedBlkConcPct<30 OR NULL`）；`currentVsLaunchPct∈[40,60]` 等 | —（无专属腿/当前无触发源） | policy 同 steady（skip + 15 显式臂）；active:false；**卖侧**：`markEntryWeakZhuang` → `entryWeakZhuangShape`，卖出过滤门 `weak_zhuang` 通过门/检测腿判定 |
-| 5 | `smart_money_trend_climb` | steady 全文 ∧ `smartLifetimeBuyN >= 1` | — | policy = steady 去 `market_newborn_hot`（15 臂）；排弱庄后、steady 前；active:false |
-| 6 | `steady_trend_climb` | 持续上涨 26 子句（age≥60、curVs 40~60、MA60 斜率 5~60、act30≤1.9、athVsFloor<150、actTotal≥0.1、chg、锚买、上限域、上涨腿质量等） | —（P19 已删） | policy 全豁 + 16 臂（含 `market_newborn_hot`）；active:false |
+| 3 | `strongbacker_solo_dance` | 独舞控盘盘面 19 子句（quietSpan≥60s、surgeBuy≥0.4、curVs≤28.5、exitBigBuyers==1、latchHold>0、endWithSell==1、act60Ex15≤0.05、尾窗/簇上限、cheatCrewBuyBnb==0 等；以附录 A 为准） | —（P17 已删） | AF pass、cheatCheck `g23NoE`、Exempt `fam_holding_thin/oversell_residual`；active:false |
+| 4 | `suspected_weak_zhuang` | steady 全文 + 弱庄三键（`launchPullbackN==0`、`lifetimeBuyVolumeBnb<1.49`、`tradedBlkConcPct<30 OR NULL`）；`currentVsLaunchPct∈[40,60]` 等 | —（无专属腿/当前无触发源） | policy 同 steady（skip + 15 显式臂；**allow 含 3 个常规臂码 `fam_holding_thin/fam_holding_dumping/holder_trend_loss` → armed 下常规臂链计算并可按 allow 拦截**，B5）；active:false；**卖侧**：`markEntryWeakZhuang` → `entryWeakZhuangShape`，卖出过滤门 `weak_zhuang` 通过门/检测腿判定 |
+| 5 | `smart_money_trend_climb` | steady 全文 ∧ `smartLifetimeBuyN >= 1` | — | policy = steady 去 `market_newborn_hot`（15 臂；allow 含 3 常规臂码 → armed 下常规臂链可拦，B5）；排弱庄后、steady 前；active:false |
+| 6 | `steady_trend_climb` | 持续上涨 29 个顶层 AND 组（age≥60、curVs 40~60、MA60 斜率 5~60、act30≤1.9、athVsFloor<150、actTotal≥0.1、chg、锚买、上限域、上涨腿质量等；以附录 A 为准） | —（P19 已删） | policy 全豁 + 16 臂（含 `market_newborn_hot`；allow 含 3 常规臂码 → armed 下常规臂链可拦，B5）；active:false |
 | 7 | `market_maker_rhythm_pit` | 强势做市币：age≥3、actTotal≥3.75 或 curVs≤100、tps≥1.5、gapLe1_16≥85、bundleDensity≥55、首块占比<25、块数 7~20、span≥7、bundle2≥60、簇≤40、curVs 212~600、流动性钱包≥0.26、笔数≤80、famous 持有/份额帽、top1/top2、dev 未清仓 | P20 | 做市13类成员；armed 6 臂；active:true |
 | 8 | `market_maker_low_pit` | rhythm 同文但 curVs∈[80,100]、块数≥8、span≥8 | P21 | armed 6 臂同 rhythm；active:false（T410 留档） |
-| 9 | `mm_early_organic_momentum` | 早买底形（13 子句）+ `gmgnRouterBuySharePct<=60 ∧ riseSpeed>=450` | P24 | 做市13类；armed 13 臂；active:true |
+| 9 | `mm_early_organic_momentum` | 早买底形 12 子句 + 2 子句（`gmgnRouterBuySharePct<=60 ∧ riseSpeed>=450`）=14 子句 | P24 | 做市13类；armed 13 臂（含 0 常规臂 → 常规臂链裁剪不计算）；active:true |
 | 10 | `high_momentum_cool_turnover` | 早买底形 + `chg30Pct>=175 ∧ relTrades180s<=70 ∧ buyCount<=42` | P25 | 做市13类；armed 15 臂；active:true |
 | 11 | `mm_early_organic_absorption` | `age>=3 ∧ secSinceOrganicShape∈[20,30] ∧ sellStreakBlocks>=1 ∧ curBlockTotalBnb>=0.3 ∧ curBlockSellSharePct<=70 ∧ curBlockSellBundleDump==0`（7 纯 AND） | P41 | 做市13类；armed 13 臂（同 organic）；active:false |
 | 12 | `market_maker_regular_pit` | 普通做市币 12 子句（age≥3、actTotal≥2.5、tps≥1.5、gapLe1_16≥80、bundle2≥60、首块<25、簇≤40、curVs 80~300、块数 8~70、span≥8） | P26 | 做市13类；armed 28 臂；active:true |
@@ -466,7 +492,7 @@ function classifySellPointType(factorResults, opts = {}):
 | 21 | `market_maker_late_pit` | age∈[120,450) + 后段做市形态 16 条（lifetimeVol≥4.8、actTotal≥2.5、act30≥2.5、act60≥4、tps≥2.5、tps30≥1.5、gap16≥80、gap64≥60、bundle2Win32≥60、首块<25、tradedBlkWin60≥16、span≥8、priceVsMean180≥10、chg30≥10、athVsLaunch≤300、curVs≤300） | P31 | 做市13类；armed 10 臂；active:true |
 | 22 | `unfired_low_activity` | `(act30<0.49 OR actTraders<2) AND (NOT_BURST 5键补集+IS NULL) AND athVsLaunchPct<80 AND tradeCount<=35` | — | policy 全缺省（FP all + additive）：Exempt `act_low`、Activate `crowd_buy_in/rise_leg_absent/spike_end_entry`；active:false |
 | 23 | `quiet_hold_low_turnover` | `tokenAgeSec>=300 ∧ minMcap180s>=10 ∧ actTotalBnb60s<=1`（3 纯 AND） | —（重分类式，无专属腿） | policy skip + armed 1 臂 + buyPoint:`skip`（唯一 `buyPoint:'skip'` 类型）；active:true |
-| 24 | `high_hold_retail` | 高点站住 14 子句（age≥180、minMcap180≥10、relTrades180≥6、marketCap≤25、holdersExDust≥15、famous/smart 至少一方、首块<29、扫筹块三条件、act30≤4.5、锚买、chg5≥0、fallLeg<15/null、riseLegAmpl≥7） | P27 | 非做市；armed 20 臂；active:false |
+| 24 | `high_hold_retail` | 高点站住 13 个顶层 AND 组（age≥180、minMcap180≥10、relTrades180≥6、marketCap≤25、holdersExDust≥15、famous/smart 至少一方、首块<29、扫筹块三条件、act30≤4.5、锚买、chg5≥0、fallLeg<15/null、riseLegAmpl≥7；以附录 A 为准） | P27 | 非做市；armed 20 臂（无常规臂）；active:false |
 | 25 | `epr_absorption` | EPR 结构 10 子句（age 45~1200、athVsFloor≥100、回撤 25~60、mcapFromPeak≥20、postPeakLowAge≥15、rebound≥2、upLegNetBnb≥6、waveBuyerStillLong≥65）+ 卖后承接 4 子句（sellStreak≥1、curBlockTotal≥0.3、curSellShare≤70、dump==0）=14 纯 AND | P30 | armed 3 臂；active:true |
 | 26 | `early_pullback_hold_refined` | EPR 结构 10 子句 + `buyTickBnb>=0.1 ∧ anchorTickIsBuy==1`（12 子句） | P33 / P34 | armed 6 臂；active:true |
 | 27 | `early_sell_absorption_rebound` | 早期底形 8 子句 + 前卖主块/当块回弹 6 子句 =14 纯 AND | P37 | armed 空（FP 诊断臂）；active:false |
@@ -683,9 +709,22 @@ function classifySellPointType(factorResults, opts = {}):
 
 ### 2.10 启动防线 / 模块与实验覆盖
 
-- `assertPointTypesValid(factorKeys)`（T2 已迁，细节见 T2 §4.4）：`assertRegistryPremisesValid(POINT_TYPES)` 先跑；逐类型检查 `typeof active === 'boolean'`；`condition != null` 时 parse+validate（错误 `[pointType] 类型 ${id} condition 非法：${errors.join('；')}`，parse 错原样抛）；`premise.confirmCondition` 为 string 时 parse+validate（错误前缀 `… premise.confirmCondition 非法：`）；policy 维度校验（`factorCheckArmExempt` 须非空字符串数组；`factorCheckArmActivate` 可空字符串数组；其余维度按 `POLICY_VALUE_DOMAIN`：factorCheckArms `[cheatOnly,skip]`、actFront `[pass]`、cheatCheck `[g23,g23NoSlowGrind,g23NoE,skip]`、buyPoint `[stuffingOnly,skip]`、tpaCheck `[active]`；未知维度/非法值 throw 具体文案）；`normal` 必须末位。注：`normal`（condition==null）在 JS 中 `continue` 跳过其后全部检查（含 policy）。
-- `assertSellPointTypesValid(factorKeys)`（**未在 Rust 实现，须 M3 补**）：逐类型检查 `typeof active === 'boolean'` → `[sellPointType] 类型 ${id} 缺 active 布尔字段`；`typeof note === 'string' && note` → `[sellPointType] 类型 ${id} 缺 note（美元备注——用户裁定「备注中补充美元市值」）`；`validatePolicyDims(type.policy, "类型 ${id} policy")`；`condition == null` → continue；否则 `_astOf`（parse 错原样抛）+ `validateCondition`，`valid===false` → `[sellPointType] 类型 ${id} condition 非法：${errors.join('；')}`；末尾 `SELL_POINT_TYPES[last].id !== 'normal'` → `[sellPointType] normal 兜底类型必须位于阶梯末位`。
-  - 调用点：`_initFactorSellFilter(rawCfg)` 当 `rawCfg != null` 时（卖出过滤启用）用 `new FourMemeFactorAggregator({}).getFactorKeys()` 调用；**卖出过滤配置缺席时不调用**（但 `_sellDebounceTypeKey` 仍可能调用 `classifySellPointType`；基线条件合法，启动防线缺口属 JS 现状，见 OPEN-Q9）。
+- `assertPointTypesValid(factorKeys)`（**Lead Q12/B3 已裁定：检查序必须与 JS 逐位一致**；JS 源码 L1565-1614）：
+  1. 先 `assertRegistryPremisesValid(registry)`（premise 形状错误优先于后续循环）；
+  2. 按注册表顺序逐类型（**含 `normal`**）：
+     a. `if (typeof type.active !== 'boolean') throw new Error('[pointType] 类型 ${id} 缺 active 布尔字段（2026-11-25 起必填）')` —— **必须在 `condition==null` 的 `continue` 之前**（`normal.active` 非布尔也须报）；
+     b. `if (type.condition == null) continue`（normal 跳过后续 condition/premise.confirmCondition/policy 检查）；
+     c. `parseCondition(type.condition)`（语法错**原样抛出不包装**）；`validateCondition(ast, known)` `valid===false` → `[pointType] 类型 ${id} condition 非法：${errors.join('；')}`；
+     d. `type.premise && typeof confirmCondition === 'string'` 时 parse+validate（parse 错原样抛；无效 → `[pointType] 类型 ${id} premise.confirmCondition 非法：${errors.join('；')}`）；
+     e. policy 维度校验：`factorCheckArmExempt` 须非空字符串数组；`factorCheckArmActivate` 可空字符串数组；其余维度按 `POLICY_VALUE_DOMAIN`（factorCheckArms `[cheatOnly,skip]`、actFront `[pass]`、cheatCheck `[g23,g23NoSlowGrind,g23NoE,skip]`、buyPoint `[stuffingOnly,skip]`、tpaCheck `[active]`）；未知维度/非法值 throw 上述精确文案。
+  3. 末尾 `POINT_TYPES[last].id !== 'normal'` → `[pointType] normal 兜底类型必须位于阶梯末位`。
+  - **Rust 现有实现修订要求（B3）**：`point_type.rs::assert_point_types_valid` 当前在循环外先遍历 raw JSON 检查全部 `active`，与 JS 相反；**必须删除循环外预检、改为上述逐类型顺序**，并新增可注入入口 `assert_point_types_valid_for(registry: &[PointTypeEntry], fa_keys: &FactorKeySet)`（公开 `assert_point_types_valid(fa_keys)` 委托 `point_types()`）。
+  - **Node 实测反例（QA 预审，锁定错误优先级）**：
+    - **Case A**：注册表[0] `condition='tokenAgeSec >='`（语法错）+ 注册表[1] `active='yes'`（非布尔）→ JS 抛 **`期望右操作数`**（第 0 条 condition parse 先于第 1 条 active）。
+    - **Case B**：同类型（第 0 条）`active='yes'` + `condition='tokenAgeSec >='` → JS 抛 **`[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）`**（同类型 active 先于 condition）。
+    - **Case C**：`normal.active='yes'`（`condition=null`）→ JS 抛 **`[pointType] 类型 normal 缺 active 布尔字段（2026-11-25 起必填）`**（active 检查在 continue 前）。
+- `assertSellPointTypesValid(factorKeys)`（**未在 Rust 实现，须 M3 补**；检查序逐类型）：`typeof active === 'boolean'` → `[sellPointType] 类型 ${id} 缺 active 布尔字段`；`typeof note === 'string' && note` → `[sellPointType] 类型 ${id} 缺 note（美元备注——用户裁定「备注中补充美元市值」）`；`validatePolicyDims(type.policy, "类型 ${id} policy")`；`condition == null` → continue（normal 仍先过 active/note/policy）；否则 `_astOf`（parse 错原样抛）+ `validateCondition`，`valid===false` → `[sellPointType] 类型 ${id} condition 非法：${errors.join('；')}`；遍历完 `SELL_POINT_TYPES[last].id !== 'normal'` → `[sellPointType] normal 兜底类型必须位于阶梯末位`。Rust 同样须提供 `assert_sell_point_types_valid_for(registry: &[SellPointTypeEntry], fa_keys)`（§7 B6 注入路径）。
+  - 调用点：`_initFactorSellFilter(rawCfg)` 当 `rawCfg != null` 时（卖出过滤启用）用 `new FourMemeFactorAggregator({}).getFactorKeys()` 调用；**卖出过滤配置缺席时不调用**（但 `_sellDebounceTypeKey` 仍可能调用 `classifySellPointType`；基线条件合法，启动防线缺口属 JS 现状，见 §6.2 Q9）。
 - `assertLegPointTypeBindings(buyLegs, moduleEnabled)`：T2 已迁；`known=29 含 normal`；`pointType` 必须 string、非 `normal`、∈ 注册表；`!moduleEnabled` → 绑定无消费点拒启。
 - `resolvePointTypeOverride` / `effectivePointTypeActive` / `resolvePointTypeCardQuota`：T2 已迁；`pointTypes` 段存在但包未启用 `modules.pointType` → 引擎 `_resolveStrategyPack` 拒启 `[pointType] 实验 config.pointTypes 在场但策略包未启用 modules.pointType——点位类型激活覆盖无消费点，拒启（请换用启用 pointType 的策略包或删除该段）`。
 - `_resolveStrategyPack` 顺序（T2 §2.5.3）：sellPointTypes 覆盖先解析（先于 strategyId 分支；`sellPtAudit` 恒写 `strategyResolved.sellPointTypes`）；pointType 表在模块启用分支（`strategyResolved.pointTypes` 仅 moduleOn 出现）。
@@ -724,8 +763,8 @@ function classifySellPointType(factorResults, opts = {}):
 4. **做市/早买阈值恰线**：`market_maker_rhythm_pit` 的 `tradedBlkCount>=7`、`minMaxBlockSpan>=7`、`currentVsLaunchPct>=212`、`bundleBlockDensityPct>=55`、`firstBlockBuyAmountSharePct<25`、`top1HolderSupplyPct<=15`、`top2HolderCircPct<=40`；`mm_early_confirm` 的 `tradedBlkCount>=5`、`actTotalBnb>=2.1`、`curVs>=80`、`tokenAgeSec>=4`；`market_maker_late_pit` 的 age `120<=x<450`、`chg30Pct>=10`、`priceVsMean180Pct>=10`、`athVsLaunchPct<=300`；`epr_absorption` age `[45,1200]`、回撤 `[25,60]`；`early_pullback` 的 `buyTickBnb>=0.1`、`anchorTickIsBuy==1`；`quiet_hold` `minMcap180s>=10`、`actTotalBnb60s<=1`、age>=300。
 5. **sell 档边界**：§2.7 全部恰线与缺失/NaN/字符串；`mega_cap` 三重条件（做市类型 ∧ mc≥40 ∧ 首达票龄≤180）任一不满足回落 ultra；`market_maker_loss` 做市类型 ∧ pp≤−25。
 6. **快照键集/顺序**：包含 refs 中出现在因子表的全部键（含 `null`），缺失键不写；字段顺序 = refs 顺序；引号内 token 若成键也会写入（如构造 `{downtrend:1}` 命中 downtrend 类型 → snapshot 含 `downtrend:1`）；normal snapshot 恒 `{}`。
-7. **快照原型/Map**：普通对象 `in` 对 `toString` 等原型键为 true（但条件 refs 不含这些键，生产无影响）；Map 因子表 snapshot 为空但求值可命中（`jsOnly`）。
-8. **停用/启用**：29 个类型逐一 `activeById {id:false}`（normal 除外）确认跳过并可回落/落 normal；18 个 inactive 逐一 `{id:true}` 确认可被求值命中；normal 不能在 resolve override 停用。
+7. **快照原型/Map**：普通对象 `in` 对 `toString` 等原型键为 true（条件 refs 不含这些键，生产 490 键无影响）→ 该原型链行为标 `jsOnly`，登记 `DIV-M3-001`（§6.3）；**Map 因子表**：求值可命中、snapshot 为空，用 `$jsMap` fixture 逐位复刻，不标 jsOnly。
+8. **停用/启用**：29 个类型逐一隔离表 `{id:false}`（normal 除外）确认跳过并可回落/落 normal；18 个 inactive 逐一隔离表 `{id:true}` 确认可被求值命中；normal 不能在 resolve override 停用；**activeById 继承键不生效**——`Object.create({famous_holder_cold_pit:true})` → normal（`hasOwnProperty` 语义，与 Rust map 相同，非 divergence）。
 9. **异常方向**：非法条件文本（手构注册表或直接调 `_astOf` 失败）→ classify 该类型 `hit=false` 不抛；`assertPointTypesValid`/`assertSellPointTypesValid` 启动时拒启。
 10. **policy 消费**：`resolveGateActivation` 全维度组合真值表（skip/armed/additive/all/cheatOnly；exempt 仅非 skip 生效）；`gateUsage` 5 门；`effectiveSellPointTypePolicy` star/own/对象维度整覆盖；`effectivePolicyObject` defaults/skip/缺省；`validatePolicyDims` 全错误消息（T2 已测）。
 11. **premise 派生**：`deriveEarlyConfirmCondition()` 精确字符串（290 字符）；篡改输入片段缺失/重复时两阶段 throw 消息；`normalizePremise` 全形状错误（T2 已测）；`resolveEnginePremise` 只认被买腿绑定的有效激活类型。
@@ -735,7 +774,7 @@ function classifySellPointType(factorResults, opts = {}):
 ## 4. 停用模块耦合（narrative / gmgn / gang / OPB 等）
 
 - **叙事引擎（不迁）**：29 条 pointType 条件与 6 条 sellPointType 条件**不引用任何 `narrative*` 键**（`narrativeRating/narrativeCategory/narrativeRounds/narrativeRetryDue/narrativeSuperIp` 均未出现在任何条件文本；见附录 A/B 引用清单）。FA 因子表中这些键的默认值（`narrativeRating=null`, `narrativeCategory=null` 等）不影响分类结果；snapshot 不会收录（非 refs）。
-- **Jev 代检测链（不迁）**：pointType policy 的 `cheatCheck` 规则集维度（`g23/g23NoSlowGrind/g23NoE`）在因子代下只作审计留痕（`gate-layer` 的 `cheatRuleset`），不参与决策；旧 Jev 代路径不迁。`tpaCheck` 维度当前无类型激活（dormant）；`cheatCheck='skip'` 在统一门层=不调用作弊门。
+- **Jev 代检测链与旧门链（不迁，B4 裁定）**：pointType policy 的 `cheatCheck` 规则集维度（`g23/g23NoSlowGrind/g23NoE`）在因子代下只作审计留痕（`gate-layer` 的 `cheatRuleset`），不参与决策；旧 Jev 代路径与旧门链不迁、Rust 不实现；`cheatCheck|actFrontGate|buyPointCheck` 的 `v1` 包在 module-registry 按 Gate 0 fail-fast 拒启（`factor-checks` §5.3），只有 unified v2 路径消费 policy。`tpaCheck` 维度当前无类型激活（dormant）；`cheatCheck='skip'` 在统一门层=不调用作弊门。
 - **GMGN 停用服务（gmgnPreBuy 等不迁）**：条件仅引用 FA 键 `gmgnRouterBuySharePct`（490 键内，来自 GMGN 聚合路由画像；`organic` 条件要求 `<=60`、其余多为 `<=100 OR IS NULL`）。若上游未计算该键 → 缺失：比较型条件为 false（`organic` 不命中）；`IS NULL` 臂为 true（steady/弱庄通过）。**不依赖** GMGN risk/visiting 等停用服务键（`gmgnRiskCovered` 等不在条件中）。fixture 须覆盖该键缺失/null/数值三态。
 - **gang 平台（不迁）**：分类逻辑平台无关（仅 FA 因子）；gang 类型清单不影响点类型路由。
 - **OPB（不迁）/ token_profiles**：路由不读 `token_profiles`；仅 `gmgnRouterBuySharePct` 等 FA 键值。
@@ -749,25 +788,35 @@ function classifySellPointType(factorResults, opts = {}):
 
 | fixture id | 内容 |
 |---|---|
-| `registry_pt333.json` | 29 条 `{id,active,label,condition,policy,premise}` + `POINT_TYPE_VERSION` + 导出常量文本（`STEADY_TREND_CLIMB_CONDITION/POLICY`、`STEADY_ONLY_ARM_ACTIVATE`、`ACTIVITY_LINES`、`BURST_LINES`、`NOT_BURST_CONDITION`、全部派生 `*_CONDITION`、`MM_EARLY_CONFIRM_CONDITION`） |
-| `classify_point_truth.json` | 逐类型正例（29）+ 每类型至少 1 个近失（翻转一个关键 AND 子句/OR 两臂皆假/恰线 -ε、+ε）+ 期望 `{type,label,policy,version,snapshot}` 全对象 |
-| `classify_point_activation.json` | `activeById` 真值表：缺省 null / `{}` / 逐 inactive `{id:true}`（18 例）/ 逐 active `{id:false}`（10 例非 normal）/ normal:false 手构（→null）/ 只 active 某些 → 回落；每个含命中与不命中输入 |
-| `classify_point_snapshot.json` | refs 顺序、缺失键、null 值键、引号内 token 成键（`{downtrend:1}`）、Map 输入（jsOnly）、normal `{}`、`factorResults=null/undefined` |
+| `registry_pt333.json` | 29 条 `{id,active,label,condition,policy,premise?}` + `POINT_TYPE_VERSION` + 导出常量文本（`STEADY_TREND_CLIMB_CONDITION/POLICY`、`STEADY_ONLY_ARM_ACTIVATE`、`ACTIVITY_LINES`、`BURST_LINES`、`NOT_BURST_CONDITION`、全部派生 `*_CONDITION`、`MM_EARLY_CONFIRM_CONDITION`）。**录制约定**：按 JS 对象形状，7 条有 premise 对象、22 条无 `premise` 键；Rust `point_types_v1.json` 的 22 条显式 `"premise": null` 归一为 `None`（语义等价），逐键存在性比较若需要则由 fixture 记录 `premise_key_present` 布尔，避免伪差异 |
+| `classify_point_truth.json` | 逐类型正例（29）+ 每类型至少 1 个近失（翻转一个关键 AND 子句/OR 两臂皆假/恰线 -ε、+ε）+ 期望 `{type,label,policy,version,snapshot}` 全对象；**active_by_id 用 29 键隔离表（§5.2）** |
+| `classify_point_activation.json` | `activeById` 真值表：缺省 null / `{}` / 逐 inactive 隔离开启（18 例）/ 逐 active 隔离停用（10 例非 normal，回落后续/normal）/ normal:false 手构（→null）/ 只给部分键（缺键回落）；每个含命中与不命中输入；隔离表须为完整 29 键（§5.2） |
+| `classify_point_snapshot.json` | refs 顺序、缺失键、null 值键、undefined 值键（键存在则写入）、引号内 token 成键（`{downtrend:1}`）、**Map 输入（`$jsMap`，非 jsOnly：求值可命中、snapshot `{}`）**、normal `{}`、`factorResults=null/undefined` |
+| `classify_prototype_js_only.json` | Object 原型链 `in`/属性查表用例（`{toString:…}`、污染 `Object.prototype`/`__proto__` 等），标 `jsOnly:true` + `divergence:"DIV-M3-001"`；Rust 不据此判失败（§6.3） |
+| `classify_point_ladder_order.json` | 阶梯顺序表：`effectivePointTypeActive(null)`（或全 29 key true）下重叠帧归属（rhythm/low_pit、organic/HMCT/regular、sellpoint 系/confirm、weak/steady/smart、HHR/quiet_hold 等） |
+| `classify_bad_ast.json` | 注入变体注册表（坏 condition 语法/未知因子）→ classify 该类型 `hit=false` 不抛、继续后续/落 normal；`assert_*_for` 另行拒启 |
 | `classify_sell_truth.json` | 7 档边界全表（mc 5.999/6/8.099/8.1/13.399/13.4/26.999/27/39.999/40；pp −25/−24.999；首达票龄 180/180.001/缺失；做市 vs 非做市 vs null `boughtByPointType`）+ `{}` + null 因子表 + NaN/字符串因子；期望含 `note/policy/version/snapshot` |
-| `classify_sell_override.json` | activeById 逐类型停用回落（6 例）+ 手构 all-off→null；policyById `*`/own/混合/对象维度整覆盖；`effectiveSellPointTypePolicy` 原引用等价；`effectivePolicyObject` defaults/skip/缺省/部分对象 |
+| `classify_sell_override.json` | activeById 逐类型停用回落（6 例）+ 手构 all-off→null；policyById `*`/own/混合/对象维度整覆盖；`effectiveSellPointTypePolicy` 原引用等价；`effectivePolicyObject` defaults/skip/缺省/部分对象 + **B7 JS spread 边界（string 展开/数字/数组/布尔/字符串带 defaults 的键序）** |
 | `policy_dims_validation.json` | `validatePolicyDims` / resolveSellPointTypeOverride / resolveSellPointTypePolicyOverride 全错误消息（T2 已有可复用） |
-| `gate_activation_matrix.json` | 29 类型 × `resolveGateActivation(policy)` 期望（fp/fpExempt/fpActiveArms/tpa/af/cheat/cheatRuleset/bp）+ `gateUsage` + 逐类型 armed/additive/skip 模式标签；119 gate codes → subcodes 清单（`GATE_ARM_CODES` 快照） |
+| `assert_validation_errors.json` | **可注入坏注册表负例（B6/B3）**：base 注册表 + `mutations` ops（`set_active` / `set_condition` / `set_note` / `set_policy` / `set_premise` / `reorder_normal`）→ 期望 throw 文案。必含：Case A（第 0 条 condition 语法错 + 第 1 条 active 非布尔 → `期望右操作数`）、Case B（同条 active 非布尔优先 → `[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）`）、Case C（normal active 非布尔 → 同类文案）、sell 坏 active/空 note/未知 policy 维度/坏 condition/未知因子/normal 非末位全 6 例 |
+| `armed_regular_arm_block.json` | **B5 反例**：同一触发 `holder_trend_loss`/`fam_holding_thin`/`fam_holding_dumping` 判据的因子表下，weak/steady/smart 的 real policy（armed allow 含 3 常规臂）经 `evaluateFactorPreBuy(armAllow)` 拦截；rhythm 同类 armed allow 不含常规臂不拦；显式臂（如 `wash_wallet_cluster`）对两类的 allow 拦截保持不变 |
+| `gate_activation_matrix.json` | 29 类型 × `resolveGateActivation(policy)` 期望（fp/fpExempt/fpActiveArms/tpa/af/cheat/cheatRuleset/bp）+ `gateUsage` + 逐类型 armed/additive/skip 模式标签 + 是否含常规臂（`regular_needed` 布尔）；119 gate ids → subcodes 清单（从 JS `GATE_ARM_CODES` 原键序录制；matrix 仅排序 codes 且缺子码映射）；3 惰性码与 10 dormant 单独字段 |
 | `mm_types_condition.json` | 13 项清单、`isMarketMakerBuyType` 真值表（含 null/非串）、`marketMakerBuyTypeCondition()`/`notMarketMakerBuyTypeCondition()` 精确串 |
 | `sell_registry_conditions.json` | 7 条 `sellPointTypeConditionText` 精确串 + `note` + `sellCapUsdNote` 表 + `SELL_CAP_LINES`/`MEGA_CAP_FIRST_REACH_MAX_AGE_SEC`/`SELL_POLICY_VALUE_DOMAIN`/`STALL_QUIET_HOLD_DEFAULTS`/`ACTIVITY_HOLD_DEFAULTS` |
-| `premise_derive.json` | `deriveEarlyConfirmCondition()` 精确串与参数化错误消息；7 个类型的 premise 展开对象 |
+| `premise_derive.json` | `deriveEarlyConfirmCondition()` 精确串与参数化错误消息；7 个类型的 premise 展开对象；注入坏片段缺失/重复的 throw |
+| `fa_factor_adapter.json` | **B2 适配语义**：FactorMap 含缺失键 / 显式 Null / Undefined / Number(含 NaN/±Infinity) / Str / StrOwned → `FactorResults::Object` 精确编码与键序；转换次数断言（每帧 1 次）；`$jsNumber`/`$jsUndefined` 编码 |
 | `baseline_red_oracle.json` | §5.4 基线红测试的**行为真值**（由当前 JS 函数直接录制，不采用旧测试断言） |
 
 ### 5.2 逐类型 / 逐臂参数化开启测试要求（`active:false` 也须可开启）
 
 - **全部 29 个 pointType**：
   - 每个类型（含 18 个 inactive：`downtrend_recovery_reentry, stall_recovery_reentry, famous_holder_cold_pit, strongbacker_solo_dance, suspected_weak_zhuang, smart_money_trend_climb, steady_trend_climb, market_maker_low_pit, mm_early_organic_absorption, mm_early_sellpoint_block, mm_early_sellpoint_famous, mm_early_sellpoint_peakcap, mm_early_sellpoint_effective_buy, mm_early_absorption_rebound, late_pit_shakeout_reclaim, unfired_low_activity, high_hold_retail, early_sell_absorption_rebound`）必须有一组「最小命中因子表」与至少一组「恰线/近失因子表」，由 **JS oracle**（`classifyPointType(fx, {[id]:true})`，其余类型按需置 false）录制；Rust 用同一有效激活表加载同样的注册表（内嵌 JSON）逐位对拍。
-  - 注意某些类型在真实因子表上会被更靠前类型抢走（如 `market_maker_low_pit` 与 rhythm、`late_pit_shakeout_reclaim` 与 late_pit、`mm_early_sellpoint_*` 与 regular/early_confirm、`early_sell_absorption_rebound` 与 epr/early_pullback、`high_hold_retail` 与 quiet_hold）；录制正例时用 `activeById` 把同表会命中的更高优先级类型置 false（并单独测「全开时归谁」的阶梯顺序例）。
-  - `assertPointTypesValid` 对 29 条 condition 全量 validate（FA 490 键）0 错；`normal.condition=null`。
+  - 注意某些类型在真实因子表上会被更靠前类型抢走（如 `market_maker_low_pit` 与 rhythm、`late_pit_shakeout_reclaim` 与 late_pit、`mm_early_sellpoint_*` 与 regular/early_confirm、`early_sell_absorption_rebound` 与 epr/early_pullback、`high_hold_retail` 与 quiet_hold）；**activeById 录制规范（B6）**：
+    - **隔离表 `isolate(id)`（用于逐类型正例/近失，必须完整 29 键）**：对 `POINT_TYPES` 全部 29 个 id 建表，全部置 `false`，仅目标 `id` 置 `true`（若目标非 normal 再置 `normal:true`；若目标就是 normal 则其余 28 个全 `false`、`normal:true`）。不得只传 `{[id]:true}`（缺键回落 `active:false` 之外的注册表默认激活，会被更高优先级类型抢占，录制不可复现）。
+    - **阶梯顺序表**：`effectivePointTypeActive(null)`（全注册表缺省；或显式 29 键全 `true`）下用重叠正例锁首匹配顺序（相互抢占的成对类型各录一例）。
+    - **缺键回落/部分表**：分别录 `{id:true}`（其余缺键→注册表默认）与 `{id:false}`（其余缺键→默认）两种，锁 `hasOwnProperty` 语义。
+  - **坏注册表/坏 AST 注入（B6）**：fixture 的 `mutations`（见 §5.1 `assert_validation_errors.json` / `classify_bad_ast.json`）由测试构造本地 `PointTypeEntry[]`/`SellPointTypeEntry[]` 注入（JS oracle 在隔离进程改导出数组后恢复/退出；Rust 不修改静态 `point_types()`/`sell_point_types()`，走 §7.2 `_for`/`_with`）。
+  - `assertPointTypesValid` 对 29 条 condition 全量 validate（FA 490 键）0 错；`normal.condition=null`；含 B3 的 Case A/B/C 与 B5 的 armed 常规臂反例。
 - **全部 7 个 sellPointType**：每档正例/近失/恰线 + 停用回落 + policy 覆盖；`assertSellPointTypesValid` 全 6 条非 normal condition validate(490 键) 0 错、7 条 note 非空、policy 全维合法、normal 末位；坏 active/坏 note/坏 condition/坏 policy 各一负例锁精确消息。
 - **全部 119 门臂**：路由侧验收（本 spec）：
   - 119 个 gate code 全部登记于 `GATE_ARM_CODES`（Rust 可从 `richer-analysis` 的 FP 注册表读取，或 fixture 快照逐项断言）；每码至少一个子臂码；`fam_holding` 双码；
@@ -782,14 +831,18 @@ function classifySellPointType(factorResults, opts = {}):
 
 | 单测名（`richer-strategy` 或归属 crate） | 覆盖 |
 |---|---|
-| `point_type_classify_truth_parity` | §1.2/§2.1/§3.1：29 类型正例/近失/阶梯顺序/snapshot 键序与缺失/null/Map(jsOnly) |
-| `point_type_activation_overrides` | §1.2/§2.3：activeById 缺省/缺键/true/false、18 inactive 开启、hand-built normal:false→None |
+| `point_type_classify_truth_parity` | §1.2/§2.1/§3.1：29 类型正例/近失/阶梯顺序/snapshot 键序与缺失/null/Map `$jsMap`（非 jsOnly；snapshot 空） |
+| `point_type_activation_overrides` | §1.2/§2.3：activeById 缺省/缺键/true/false、隔离表 29 键、18 inactive 开启、hand-built normal:false→None、阶梯顺序表 |
 | `point_type_condition_constants_parity` | §0.1：全部导出 `*_CONDITION`/`STEADY_TREND_CLIMB_POLICY`/`STEADY_ONLY_ARM_ACTIVATE`/`ACTIVITY_LINES`/`BURST_LINES`/`NOT_BURST_CONDITION`/`deriveEarlyConfirmCondition`（含错误消息） |
-| `point_type_refs_snapshot_quirk` | §1.5：正则引号内 token、`AND/OR/IS/NOT/NULL` 过滤、首次去重顺序、`in` 语义（Object/Map jsOnly） |
+| `point_type_refs_snapshot_quirk` | §1.5：正则引号内 token、`AND/OR/IS/NOT/NULL` 过滤、首次去重顺序、Object 原型链 jsOnly（`DIV-M3-001`）、**Map `$jsMap` 可命中且 snapshot 空（实现而非 jsOnly）** |
+| `point_type_assert_check_order` | **B3**：`assertPointTypesValid` 逐类型 active→condition（含 normal）；Case A/B/C 错误优先级；`_for` 注入本地条目 |
+| `registry_injection_negative_cases` | **B6**：`assert_point_types_valid_for`/`assert_sell_point_types_valid_for` 全坏 active/note/policy/condition/premise/unknown-factor/normal 末位；`classify_bad_ast_fail_safe`（runtime 坏 AST 不命中不抛） |
 | `sell_point_type_classify_truth_parity` | §1.3/§2.2/§2.7：7 档边界/做市类型前缀/首达票龄/缺失 NaN 字符串/note/snapshot/version |
-| `sell_point_type_override_and_policy_parity` | §1.3/§1.7/§2.4：activeById 停用回落、policyById star/own、effectivePolicyObject、validatePolicyDims（T2 已测可扩展） |
-| `sell_point_type_assert_valid` | §2.10：assertSellPointTypesValid 全量 + 4 类负例消息 + normal 末位 |
-| `gate_activation_resolution_matrix` | §2.4/§2.6：29 类型 `resolveGateActivation`/`gateUsage`/armed-additive-skip 真值表 + 119 gate code 登记 + 3 惰性码 |
+| `sell_point_type_override_and_policy_parity` | §1.3/§1.7/§2.4：activeById 停用回落、policyById star/own、effectivePolicyObject（含 B7 字符串/数组/数字 spread）、validatePolicyDims（T2 已测可扩展） |
+| `sell_point_type_assert_valid` | §2.10：assertSellPointTypesValid 全量 + active→note→policy→condition 顺序 + 4 类负例消息 + normal 末位 |
+| `armed_allow_regular_arms_block` | **B5**：weak/steady/smart armed allow 含 3 常规臂 → 常规臂链计算并可按 allow 拦截；rhythm 不含常规臂不因该臂拒；显式臂对两类照常拦 |
+| `gate_activation_resolution_matrix` | §2.4/§2.6：29 类型 `resolveGateActivation`/`gateUsage`/armed-additive-skip 真值表 + `regular_needed` + 119 gate ids/120 子码登记 + 3 惰性码/10 dormant |
+| `fa_factor_results_adapter_contract` | **B2**：FactorMap→FactorResults 转换语义（缺失/null/undefined/NaN/±Inf/string/键序）+ 每帧转换次数=1；`richer-engine` 适配器单测 |
 | `market_maker_types_conditions_parity` | §1.4：13 清单/成员/两条件串（可与 richer-core 现有 parity 测试合并） |
 | `point_type_routing_fixtures_parity` | 全部 fixture 对拍（严格 compare；NaN/undefined/异常编码同 T1） |
 | `premise_engine_wiring_contract`（若 M3 边界含引擎状态机则 M2/M5） | §2.9：arm/observe/overdue 严格大于/confirmGate false 路径/让位/撤回（行为函数在引擎 spec，可仅测纯函数） |
@@ -835,13 +888,13 @@ function classifySellPointType(factorResults, opts = {}):
 | 测试 | 实测 | 失败性质 |
 |---|---|---|
 | `_test_factor_gate_categories.cjs` | 124 通过 / 6 失败 | A2 类别映射镜像落后（预期集合与当前 `FACTOR_GATE_CATEGORY_BY_ID` 新增/重排不一致）+ C1/C2/C4/D1 页面镜像/DOM 初始化失败（`Cannot read properties of undefined (reading 'pathname')`——非浏览器 DOM 桩） |
-| `_test_entry_premise.cjs` | 1 失败（I1） | 期望 `mm_early_confirm.policy` 减去 `CONFIRM_GATE_SKIP_ARM_CODES` 的旧 34 臂列表；当前 policy 已追加 `mm_small_bundle_share_high/mm_post_peak_small_buy_dominant/mm_reg_launch_bundle_cluster_dom` 等新臂（实际修复语义正常） |
+| `_test_entry_premise.cjs` | exit 1（1 失败：I1） | 实测 I1 比较 `DEF.POLICY`（由普通做市币 policy 减去 `CONFIRM_GATE_SKIP_ARM_CODES` 派生）与当前 `mm_early_confirm.policy`：现行 `mm_early_confirm` 共 35 臂，末三项为 `mm_early_same_wallet_roundtrip` / `mm_small_bundle_share_high` / `mm_post_peak_small_buy_dominant`，**不含** `mm_reg_launch_bundle_cluster_dom`（该臂只在普通做市币 policy 中）；两边排列/新臂派生不同步致 I1 失败，非分类行为变更（QA 预审已实测修正） |
 | `_test_high_hold_gate_arms.cjs` | 58 通过 / 9 失败 | HHR policy 旧 10 臂期望 vs 现行 20 臂（C2/C3/C5）；前端镜像/模板版本 `?v=476` 源码锁（F5/G7/H5/I7/J7） |
 | `_test_market_newborn_hot_arm.cjs` | 8 通过 / 3 失败 | 版本号 FP100/PT188 vs FP183/PT333、门码总数 67 vs 119/120 源码锁 |
 | `_test_loop0635_base_arms.cjs` / `_test_loop1355_base_arms.cjs` / `_test_loop0237_base_arms.cjs` / `_test_prior_buyers_gone_arm.cjs` | 4/3、7/1、6/4、30/5 失败 | 旧版本号（FP150/PT292 等）/旧 policy 末位顺序/旧信号页模板版本/类别镜像键序漂移 |
 | `_test_high_hold_launch_mcap_dump.cjs` / `_test_high_hold_gap90_arm.cjs` | 8/2、11/3 失败 | 版本号/模板版本/旧 HHR 激活清单末位 |
 | `_test_corrective_reentry.cjs` | 30 通过 / 4 失败 | 旧判据/policy/包腿 id（P22/P23/P30 删除后）期望漂移（T1 spec 已标基线红） |
-| 若干 `_test_mm_*_arm.cjs`（`big_block_buy` 6/5、`holder_stall` 15/8、`tail_quiet` 8/5、`pull_speed` 23/5、`burst_then_dry` 28/10、`exact_roundtrip` 12/6、`famous_heavy` 9/5、`first_block_pump_fade` 10/6、`first_block_small_bundle` 8/5、`holder_recent4_weak` 10/2、`low_block_liquidity` 6/5、`machine_net_buy_heavy` 5/2、`multi_wallet_bundle` 18/4、`thin_main_blocks` 8/4、`early_same_wallet_roundtrip` 5/4） | 部分失败 | 版本号/常量阈值（A1 K5 收紧）/旧 policy 邻居位置/模板版本/arm 门行位置源码锁漂移（**臂谓词真值核心段多仍通过**） |
+| 若干 `_test_mm_*_arm.cjs`（`_test_mm_big_block_buy_arm.cjs` 6/5、`_test_mm_holder_stall_arm.cjs` 15/8、`_test_mm_tail_quiet_arm.cjs` 8/5、`_test_mm_pull_speed_arms.cjs` 23/5、`_test_mm_burst_then_dry_arm.cjs` 28/10、`_test_mm_exact_roundtrip_arm.cjs` 12/6、`_test_mm_famous_heavy_arm.cjs` 9/5、`_test_mm_first_block_pump_fade_arm.cjs` 10/6、`_test_mm_first_block_small_bundle_arm.cjs` 8/5、`_test_mm_holder_recent4_weak_arm.cjs` 10/2、`_test_mm_low_block_liquidity_arm.cjs` 6/5、`_test_mm_machine_net_buy_heavy_arm.cjs` 5/2、`_test_mm_multi_wallet_bundle_arm.cjs` 18/4、`_test_mm_thin_main_blocks_arm.cjs` 8/4、`_test_mm_early_same_wallet_roundtrip_arm.cjs` 5/4） | 部分失败 | 版本号/常量阈值（A1 K5 收紧）/旧 policy 邻居位置/模板版本/arm 门行位置源码锁漂移（**臂谓词真值核心段多仍通过**） |
 
 > 结论：上述红测试里**没有**发现 `classifyPointType` / `classifySellPointType` 行为失败；红均集中在旧版本常量、旧 policy 清单顺序、模板版本号与类别镜像源码锁。QA 录制 fixture 时须用当前 JS 输出，不引用旧测试的硬编码期望。
 
@@ -853,65 +906,219 @@ function classifySellPointType(factorResults, opts = {}):
 
 ---
 
-## 6. OPEN-QUESTIONS（交 Lead / 用户裁定；默认立场=逐位复刻 JS）
+## 6. 裁定记录与遗留 OPEN-QUESTION
 
-1. **OPEN-Q1（crate 归属与依赖边）**：ledger 同时存在 `analysis.point-type-router`（`richer-analysis`，M3）与 `strategy.sell-point-type-router`（`richer-strategy`，M1-T2/M3，注「原 analysis 归属修正为 strategy 消环（常量在 core）」）。当前 `richer-strategy` 已有 `ConditionEvaluator` + `point_types_v1.json` + `sell_point_type.rs`，而 `richer-analysis` 仅依赖 `richer-core`。建议：**运行时分类/引用快照/派生常量/`assertSellPointTypesValid`/`effectivePolicyObject` 全部落 `richer-strategy`**（与已有注册表同 crate，零重复 AST 实现），`richer-analysis` 若需用则依赖 `richer-strategy` 并 re-export；或维持本 spec 在 `richer-analysis/` 目录但实现进 `richer-strategy`。需 Lead 定版（涉及 Cargo 依赖边，避免 `richer-strategy → richer-analysis` 反向环）。
-2. **OPEN-Q2（FA 因子表接口/性能）**：分类每买信号最多串行求值 28 条 AST 并构 snapshot；生产因子表 490 键。Rust 应复用 T1 `FactorResults`（`FactorObject` 有序 entries）直接传入，避免每 tick 构造 JSON 或拷贝 490 键 map（建议 FA 直接产出/共享 `FactorResults` 句柄）；需确认 `richer-fa` ↔ `richer-strategy` 的边缘类型（当前 `richer-fa` 仅依赖 core，`richer-strategy` 可依赖 `FactorResults` 公共类型抽到 core 或由调用层适配）。fixture 中保留 `Object` 语义；Map/prototype 原型链用例标 `jsOnly`。
-3. **OPEN-Q3（`_refsOf` 正则怪癖与 `in` 原型链）**：默认严格复刻 `_refsOf`（含引号内字符串 token、`AND/OR/IS/NOT/NULL` 大写过滤、首次去重序）与 `k in factorResults` 的 Object 存在性（不含原型链）；生产 490 键不受影响。若 Lead 希望改为 AST 因子键集（更干净但会改变未来 snapshot 形状），须登记 divergence 并由用户裁定。默认：**复刻正则，不复制 Object 原型链**（同 T1 OPEN-7）。
-4. **OPEN-Q4（手构全停用返回 null）**：JS `classifyPointType` 注释称「normal 兜底恒非 null」，但手构 `activeById` 把 normal 置 false 时循环结束返回 `null`；引擎 `_ptInfo=null` 会被当作「未分类/模块未启用」走全门链且不触发 normal 丢弃。`resolvePointTypeOverride` 已拒绝 normal:false，生产不可达；建议 Rust 保持 `Option<ClassifyResult>` 返回 `None` 以逐位一致（不得 panic/不得强制回落 normal）。
-5. **OPEN-Q5（旧门链消费差异）**：旧 Jev/混代 `_factorGateEvaluate` 在 `factorCheckArms==='skip'` 早退（忽略 `factorCheckArmActivate/Exempt`），且不传 `armAllow/armAdd`；统一门层全量消费。现役全因子代包恒走统一门层；建议 Rust 保留两路径（M2 引擎层），本 spec 只定义 policy→activation 纯函数与模式。
-6. **OPEN-Q6（`tpaCheck` / `cheatOnly` / 3 惰性码 / 10 dormant 码）**：当前无类型用 `tpaCheck`；`cheatOnly` 类型（无）在 `CHEAT_CLASS_ARM_CODES=∅` 下实际只剩 add；3 个惰性码（`act_low/arb_bot_holdings/oversell_residual`）与 10 个 dormant 子码仍须按「可临时开启/未知码无害」迁移并参数化测试。是否保留这些 policy 字段原样（不清理）？默认：保留（用户裁定全量迁移含 dormant）。
-7. **OPEN-Q7（`factorCheckArmExempt` 在 armed 模式不传 FP）**：统一门层源码 `activation.fp !== 'skip' && fpExempt.length` 才传 `armExempt`；armed（skip+Activate）下豁免对 FP 不生效（`gateActivated` 的 `policy.exempt` 也为 null）。当前只有 famous_holder_cold_pit/strongbacker_solo_dance/unfired 带 Exempt 且都非 skip；无 armed+exempt 类型。保持 JS 现状，还是统一传 `armExempt`？默认：保持。
-8. **OPEN-Q8（`effectivePolicyObject` 生产零调用）**：JS 导出但 `src/` 无调用方（`sell-gate-layer` 自己内联 `{...DEFAULTS, ...dim}`）。Rust 仍须保留公共 API 以对拍（T2 精神：全导出迁移）；其非对象非 'skip' 值的 JS spread 行为（字符串展开成索引键）标 `jsOnly`/按 JS 原样实现，建议不新增校验。
-9. **OPEN-Q9（sell 启动防线条件）**：JS `assertSellPointTypesValid` 仅在 `factorSellFilter` 配置段存在时调用（`_initFactorSellFilter(rawCfg)`），但 `classifySellPointType` 在 `sellDebounceByType` 路径（无 filter 配置）也会被调用；基线条件全部合法故生产无碍。默认：保持 JS 调用点（不在引擎外新增校验）。
-10. **OPEN-Q10（`mega_cap` 做市类型约束）**：`mega_cap` 仅认 13 类做市买入类型；`high_hold_retail` 等非做市票即使 `mc>=40 ∧ tokenAgeAtMcap40Sec<=180` 也落 `ultra_cap`（被在场门拦）。这是 T319 续三用户有意裁定；fixture 须锁非做市反例。无歧义，仅记录。
-11. **OPEN-Q11（normal 信号落库 & 丢弃语义）**：live/virtual 遇 normal 仍写 signal 行（blocked）并消耗触发；回测 `writeNormalSignals` 缺省 false 不写行（仍计 totalSignals/触发）。两引擎差异属 T365 有意裁定；M2/M5 须保留。无歧义，仅记录。
-12. **OPEN-Q12（Rust 现有 `assert_point_types_valid` 检查序）**：JS 在循环内先查 `typeof active` 再 `condition`（normal continue 跳过 policy）；Rust 先把全表 `active` boolean 预检放循环外。嵌入 PT333 JSON 全 boolean 故当前等价；若允许手改注册表/未来生成器产非法 active，错误优先级可能不同。建议 M3 顺手改为与 JS 同序（逐类型先 active 再 condition），或冻结注册表输入为合法 JSON 并记录 divergence。默认：改为 JS 同序（低成本）。
-13. **OPEN-Q13（`point_types_v1.json` 与源码常量同步）**：Rust 以嵌入 JSON 为唯一注册表；JS 源码的导出常量（`MM_EARLY_CONFIRM_CONDITION` 等）须由 Rust 侧提供或从 JSON/生成器派生，避免两份文本漂移。建议生成器 `scripts/rust-parity/extract-matrix.cjs` 同步导出/校验这些常量与 119 映射表（矩阵当前不含 `premise`、`GATE_ARM_CODES` 子码映射、sell condition 全文——生成器须从源码补齐，或 spec fixture 录制）。
-14. **OPEN-Q14（`_astCache`/`_refCache` 缓存键碰撞）**：sell 的 `_astCache` 以文本为键（若某类型文本为 `null`? `condition != null` 才调 `_astOf`；文本相同共享）；point 以 `type.id` 为键。Rust 预编译无碰撞；若保留懒编译需保持同键语义。
-15. **OPEN-Q15（`_sellDebounceTypeKey` 不传 policyById）**：只用 `.type`，policy 不影响，但为完整对齐后续若有人消费 policy 需补传；保持现状。
-16. **OPEN-Q16（`metadata.pointType` fpRetry 覆写时序）**：重评仍拒保持触发时刻类型；重评过后续跑重分类覆写。属用户在 T203/T240 事故后定的口径，必须保持；fixture 可只锁纯函数，时序锁由引擎 spec。
+> Lead 已裁定项（Q1/Q2/Q3/Q5/Q8/Q12 及 B4/B7）不再开放；其余为记录/默认行为或非阻塞事项（不作为阻塞）。
+
+### 6.1 已裁定（Lead，B1–B7 落定）
+
+1. **Q1（B1）crate 归属、依赖边与 ledger**：已裁定（见 §0.4）——全部运行时分类/常量/断言/快照归 `richer-strategy`，复用 T2 已有的 `point_types()` / `sell_point_types()` 单一注册表（禁止另建第二份 29/7 条注册表或重复解析 `point_types_v1.json`）；`richer-analysis` 显式依赖 `richer-strategy` 并 re-export/消费（不依赖 `richer-fa`）；`richer-fa` 仅依赖 `richer-core`。Cargo 边、文件职责、ledger/active-surface 同步条目见 §0.4 与 §7.1。不再保留“Lead 定版/二选一”。
+2. **Q2（B2）FA→strategy 适配**：已裁定（见 §7.4）——FA `FactorMap` → strategy `FactorResults` 适配器**唯一实现归 `richer-engine::factor_adapter`**（`richer-backtest` 依赖 `richer-engine` 复用；`richer-analysis` 只接收 `&FactorResults`；`richer-fa` 保持仅 core、不得反向依赖 strategy）；每次买信号 fire / 独立 fpRetry / 独立 premise 评估帧**只适配一次**并共享借用，不得在 `classify_*` 或按类型反复重建 490 键 map/JSON。
+3. **Q3（B7）`_refsOf` / 原型链 / Map**：已裁定——`_refsOf` 正则怪癖（引号内 token、大小写过滤、首次去重序）**逐字复刻**；**Object 原型链 `in` / 属性查表行为标 `jsOnly`，登记 divergence `DIV-M3-001`**（§6.3，Lead 后续写入 `docs/rust-migration/divergence.json`）；**`FactorResults::Map` 不是 divergence**，用 `$jsMap` fixture 逐位实现（求值可命中、snapshot `{}`），`knownKeys` 夹具沿用 T1 规则。`activeById` 用 `hasOwnProperty`，继承键不覆盖（Rust map 同语义，无 divergence）。
+4. **Q5（B4）旧 Jev / 混代门链**：已裁定——不迁、Rust M3 不实现；仅实现 **unified 全因子代（三模块 v2 ∧ 启用）**的 policy 消费；`cheatCheck|actFrontGate|buyPointCheck` 的 `v1` 包在 module-registry 按 Gate 0 fail-fast 拒启（`Jev v1 module excluded by Gate 0`；`listModuleVersions` 保留键列表）；旧门链仅作 JS 现状记录，不测试旧链行为（§2.4/§4）。
+5. **Q8（B7）`effectivePolicyObject` spread**：已裁定——保留导出 API，按 JS `{...}` 语义精确实现（字符串按 UTF-16 code unit 展开为数字键、数组/数字/布尔/带 defaults 键序示例见 §2.4），不标 jsOnly、不新增校验。
+6. **Q12（B3）`assert_point_types_valid` 检查序**：已裁定——逐类型（含 `normal`）先 active→condition→premise→policy，再 normal 末位；修改 Rust 现有 `point_type.rs`（删循环外 active 预检）并补可注入 `_for` 入口；Case A/B/C 反例（§2.10）必须 fixture 锁定。
+7. **B5 armed 常规臂**：已裁定按源码修正（§2.4）——weak/steady/smart armed allow 含 3 个常规臂码，常规臂链参与计算并按 allow 拦截；测试 `armed_allow_regular_arms_block`。
+8. **B6 注册表可注入**：已裁定（§7.2）——`_for`/`_with` 测试接口 + 本地条目注入，静态 `point_types()`/`sell_point_types()` 只作生产默认数据源；activeById 录制固定用 29 键隔离表/阶梯表/部分表三组。
+
+### 6.2 仍记录的行为/非阻塞项
+
+- **Q4（手构全停用返回 null）**：保持 JS 行为——`classify_point_type_with` 返回 `Option<PointTypeInfo>`；手构 `activeById` 把 normal 置 false 且全不命中 → `None`（生产 `resolvePointTypeOverride` 拒绝停用 normal，不可达）。
+- **Q6（`tpaCheck` / `cheatOnly` / 3 惰性码 / 10 dormant 子码）**：保留这些 policy 字段原样不清理；迁移 119 门/120 子码全量；3 惰性码（`act_low, arb_bot_holdings, oversell_residual`）未知码无害；10 dormant 子码可由合成 policy（armed `factorCheckArmActivate:[code]`）参数化开启对拍。
+- **Q7（armed 不传 `armExempt`）**：引擎 unified 路径仅在 `fp !== 'skip'` 传 `armExempt`；armed 只传 `armAllow`，保持 JS 现状。
+- **Q9（sell 启动防线调用点）**：保持 JS 调用点（仅 `factorSellFilter` 配置段存在时 `_initFactorSellFilter` 调 `assertSellPointTypesValid`）；分类仍可在 `_sellDebounceTypeKey` 被独立调用。
+- **Q10（`mega_cap` 做市类型约束）**：保持（仅 13 类做市买入类型可归 `mega_cap`，其它落 `ultra_cap`）。
+- **Q11（normal 落库/丢弃语义）**：live/virtual 写 blocked 行并耗触发；回测 `writeNormalSignals` 缺省 false 不写行（仍计 totalSignals/触发）；保持两引擎现状。
+- **Q13（常量/注册表同步）**：`point_types_v1.json` 为 Rust 唯一内嵌注册表；全部导出 `*_CONDITION`、`STEADY_TREND_CLIMB_POLICY`、`STEADY_ONLY_ARM_ACTIVATE`、`ACTIVITY_LINES`、`BURST_LINES`、`NOT_BURST_CONDITION`、`deriveEarlyConfirmCondition` 由同源常量/生成器派生并与 `point_types()` 相互校验（parity 测试）；矩阵缺口（premise/subcodes/sell condition）由 JS oracle fixture 补齐。
+- **Q14** 预编译 runtime 不依赖懒缓存键；若保留懒编译须与 `_astCache` 同键语义（point by id、sell by text）。
+- **Q15** `_sellDebounceTypeKey` 现分类不传 policyById（只用 `.type`）保持。
+- **Q16** `metadata.pointType` fpRetry 覆写时序保持（重评拒保留触发类型；续跑通过重分类覆写）。
+
+### 6.3 divergence 登记口径（B7；`docs/rust-migration/divergence.json` 由 Lead 写入）
+
+```json
+{
+ "id": "DIV-M3-001",
+ "module": "richer-strategy/point_type_routing",
+ "commit": "baseline 093732b3",
+ "summary": "Object 原型链查表：条件求值 factorResults[operand] 与 snapshot `k in factorResults` 在 JS 命中 Object.prototype 属性（如 toString/constructor/__proto__）；Rust 用显式 map 查找（同 T1 OPEN-7），不复刻原型链。生产 490 键因子表为字面量、无原型冲突键；仅合成原型链 fixture 标 jsOnly，不影响分类/快照业务语义。FactorResults::Map 与 activeById hasOwnProperty 语义为逐位实现，不在本 divergence 内。",
+ "status": "accepted-lead (spec Q3/B7)"
+}
+```
+
+- 本 spec 不修改其它文件；Lead/PM 将 `DIV-M3-001` 写入 `divergence.json`。`classify_prototype_js_only.json` 标 `jsOnly:true` + `divergence:"DIV-M3-001"`；`classify_point_snapshot.json` 的 `$jsMap` 用例必须 Rust 逐位通过（非 divergence）。
+
+## 7. Rust 结构 / 切片建议（Lead 已裁定实现面）
+
+### 7.1 文件职责、单一注册表与依赖边（B1，硬约束）
+
+| 文件 / crate | 职责 | 约束 |
+|---|---|---|
+| `richer-strategy/src/strategy/point_type.rs`（扩展既有） | 保留 T2 既有：`PointTypeEntry`、`point_types()`（唯一 29 条注册表，来自 `point_types_v1.json`）、`assert_point_types_valid*`、`resolve_point_type_override`、`resolve_point_type_card_quota`、`effective_point_type_active`、`assert_leg_point_type_bindings`、premise 数据函数；**修改** assert 检查序；**新增** `PointTypeRuntime<'a>`（派生视图）、`classify_point_type` / `classify_point_type_with`、`point_type_refs`、`point_type_condition_text`/常量访问、`derive_early_confirm_condition`、`assert_point_types_valid_for` | **不得**新增第二份 29 条注册表/第二份内嵌 JSON/二次解析 `point_types_v1.json`；运行时只借用 `&[PointTypeEntry]` 缓存 AST/refs |
+| `richer-strategy/src/strategy/sell_point_type.rs`（扩展既有） | 保留 T2 既有 `SellPointTypeEntry`/`sell_point_types()`（唯一 7 条，condition 已展开）/`validate_policy_dims`/`resolve_*`/`effective_*`；**新增** `SellPointTypeRuntime<'a>`、`classify_sell_point_type` / `_with`、`sell_point_type_condition_text`、`assert_sell_point_types_valid` / `_for`、`effective_policy_object` | 不得复制常量（`SELL_CAP_LINES`/defaults 在 `richer-core`）；可加 `#[derive(Debug, Clone)]` 方便测试构造条目 |
+| `richer-strategy/src/strategy/module_registry.rs` | T2 已落；`pointType:'v1'→PT333`；Jev 三键 v1 fail-fast | 保留 `MODULE_NAMES` 与 `listModuleVersions` 键列表 |
+| `richer-core/src/fa_shared_constants.rs` | market-maker-types 13 类/条件串、act-stage 80 线、sell 常量/`sell_cap_usd_note`/defaults/`SELL_PASS_GATE_IDS`（已 PASS） | 不新增重复副本 |
+| `richer-analysis` | Cargo 增加 `richer-strategy = { path = "../richer-strategy" }`；新增薄 `point_type_routing.rs` 做 re-export/消费（`classify_point_type`、`classify_sell_point_type`、`POINT_TYPES`、`SELL_POINT_TYPES`、常量/断言）；`gate_layer.rs` 拥有 `resolve_gate_activation`/`gate_usage` | 不依赖 `richer-fa`；不实现/复制注册表或分类；不得形成 `richer-strategy → richer-analysis` 反向边 |
+| `richer-engine/src/factor_adapter.rs` | **唯一** FA `FactorMap` → strategy `FactorResults` 适配器（§7.4）；上层引擎/回测共享 | `richer-backtest` 依赖 `richer-engine` 复用；不得在 analysis/strategy/backtest 再写第二份 |
+| `richer-fa` | 保持只依赖 `richer-core`（T4 既有） | 不得依赖 strategy/analysis/engine |
+
+- Cargo 边（需由 Lead/PM 在 Cargo 层落实，本 spec 不改代码）：`richer-analysis → richer-strategy`；`richer-engine → richer-fa, richer-strategy`（以及其既有 analysis 依赖）；`richer-backtest → richer-engine, richer-fa, richer-strategy`；**无环**。
+- Ledger/active-surface/Cargo 同步条目见 §0.4（`strategy.point-type-routing` 新增/合并；`analysis.point-type-router` 改 re-export；`active-surface.md`/`factor-checks.md` Q9 对齐）。
+
+### 7.2 可注入注册表与测试接口（B6/B3）
+
+```rust
+// 派生运行时（不复制注册表数据）：生产借用静态 point_types()/sell_point_types()，测试可注入本地 slice
+pub struct CompiledPointType {
+    pub ast: Option<Arc<Ast>>,        // None = condition 解析失败（classify 按该类型不命中处理，不 panic）
+    pub parse_error: Option<String>,  // assert_*_for 报错用（原样 parse 错误文案）
+    pub refs: Vec<String>,            // _refsOf 结果（refs 顺序即 snapshot 键序）
+}
+pub struct PointTypeRuntime<'a> {
+    entries: &'a [PointTypeEntry],    // 生产: point_types() 静态切片（唯一真相源）
+    compiled: Vec<CompiledPointType>,
+}
+impl<'a> PointTypeRuntime<'a> {
+    pub fn from_entries(entries: &'a [PointTypeEntry]) -> Self { /* 逐条解析 AST + 算 refs；容错 */ }
+    pub fn condition_text(&self, idx: usize) -> Option<&str>;
+    pub fn refs(&self, idx: usize) -> &[String];
+}
+pub fn point_type_runtime() -> &'static PointTypeRuntime<'static> {
+    static R: OnceLock<PointTypeRuntime<'static>> = OnceLock::new();
+    R.get_or_init(|| PointTypeRuntime::from_entries(point_types())) // 仅派生缓存，不再内嵌/解析第二份注册表
+}
+
+pub fn classify_point_type(
+    factors: &FactorResults, active_by_id: Option<&OrderedMap>,
+) -> Option<PointTypeInfo> { classify_point_type_with(factors, active_by_id, point_type_runtime()) }
+
+pub fn classify_point_type_with(
+    factors: &FactorResults, active_by_id: Option<&OrderedMap>, runtime: &PointTypeRuntime<'_>,
+) -> Option<PointTypeInfo>;
+
+// 启动防线：生产 wrapper 委托给可注入版本；顺序=§2.10/B3 逐类型 active→condition→premise→policy→normal 末位
+pub fn assert_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
+    assert_point_types_valid_for(point_types(), fa_keys)
+}
+pub fn assert_point_types_valid_for(
+    entries: &[PointTypeEntry], fa_keys: &FactorKeySet,
+) -> Result<(), String>;
+```
+
+```rust
+pub struct CompiledSellPointType {
+    pub ast: Option<Arc<Ast>>, pub parse_error: Option<String>, pub refs: Vec<String>,
+}
+pub struct SellPointTypeRuntime<'a> {
+    entries: &'a [SellPointTypeEntry], // 生产: sell_point_types()；测试: 本地 Vec<&'static str/…>
+    compiled: Vec<CompiledSellPointType>,
+}
+impl<'a> SellPointTypeRuntime<'a> {
+    pub fn from_entries(entries: &'a [SellPointTypeEntry]) -> Self;
+}
+pub fn sell_point_type_runtime() -> &'static SellPointTypeRuntime<'static>;
+
+pub fn classify_sell_point_type(
+    factors: &FactorResults, active_by_id: Option<&OrderedMap>, policy_by_id: Option<&OrderedMap>,
+) -> Option<SellPointTypeInfo> {
+    classify_sell_point_type_with(factors, active_by_id, policy_by_id, sell_point_type_runtime())
+}
+pub fn classify_sell_point_type_with(
+    factors: &FactorResults, active_by_id: Option<&OrderedMap>, policy_by_id: Option<&OrderedMap>,
+    runtime: &SellPointTypeRuntime<'_>,
+) -> Option<SellPointTypeInfo>;
+
+pub fn sell_point_type_condition_text(entry: &SellPointTypeEntry) -> Option<&str>;
+pub fn assert_sell_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
+    assert_sell_point_types_valid_for(sell_point_types(), fa_keys)
+}
+pub fn assert_sell_point_types_valid_for(
+    entries: &[SellPointTypeEntry], fa_keys: &FactorKeySet,
+) -> Result<(), String>;
+```
+
+- **可测试性**：
+  - 负例/坏 AST/坏 policy/坏 active/坏 note/坏 condition：测试在本地构造 `Vec<PointTypeEntry>`/`Vec<SellPointTypeEntry>`（`PointTypeEntry` 已 `Clone`，`SellPointTypeEntry` 公开字段可直接构造，必要时加 `Clone`）→ 调 `assert_*_valid_for` / `classify_*_with`；**不要求修改静态 `OnceLock`**。生产入口 `assert_point_types_valid` / `classify_point_type` 仍与 JS 同参。
+  - `classify_*_with` 对 `compiled.ast == None` 的类型按「不命中」处理（与 JS `try { _astOf/evaluate } catch { hit=false }` 同向）；`assert_*_for` 用 `parse_error` 原样返回（如 `期望右操作数`），`validateCondition` 错误用 `[pointType]/[sellPointType] 类型 ${id} condition 非法：…` 包装。
+  - fixture harness 的注册表变异用 §5.1 `mutations` ops（`set_active`, `set_condition`, `set_note`, `set_policy`, `set_premise`, `reorder_normal`）在本地条目上执行，等价 JS 隔离子进程修改导出的 `POINT_TYPES`/`SELL_POINT_TYPES`（JS oracle 录制后还原/退出）。
+- **fixture 字段映射（勘误）**：JS/fixture 输出键是 `type`，Rust 结构体建议字段 `type_id` 时须 `#[serde(rename = "type")]`（或 fixture adapter 显式映射）；`label/policy/version/snapshot`（sell 另有 `note`）键名/键序与 JS 一致。`snapshot` 用保序容器（`OrderedMap`/`Vec<(String, JsVal)>`，由 `FactorResults` 的 `JsValue` 转出 `JsVal` 或直接保留）序列化为 JS 对象；`policy` 用既有 `PointTypeEntry.policy`（`JsVal`），sell 用 `effectiveSellPointTypePolicy` 产物。
+
+### 7.3 函数/常量清单（richer-strategy 新增/修订）
+
+1. **point_type**：`classify_point_type(_with)`、`PointTypeRuntime`、`point_type_refs`/runtime refs、`point_type_condition_text`、`assert_point_types_valid_for` + 修订 `assert_point_types_valid` 顺序、`derive_early_confirm_condition`、常量/派生文本访问（`STEADY_*` 以 `point_types()` 为源：以 id 查 `condition` 的访问器 + `derive`；若导出 `&'static str` 常量则由生成器同源生成并 parity 锁）。
+2. **sell_point_type**：`classify_sell_point_type(_with)`、`SellPointTypeRuntime`、`sell_point_type_condition_text`、`assert_sell_point_types_valid_for` + 新增 `assert_sell_point_types_valid`、`effective_policy_object`（按 §2.4 B7 精确 spread；不新增校验）、`SellPointTypeEntry` 可 `Clone`。
+3. **richer-analysis**：`point_type_routing` 薄 re-export；`gate_layer::resolve_gate_activation`/`gate_usage` 保留（消费 policy；不导入 FA）。
+4. **richer-engine**：`factor_adapter`（§7.4）；引擎调用统一门层时接收同一 `FactorResults` 引用。
+5. **常量**：`ACTIVITY_LINES`/`BURST_LINES`/`NOT_BURST_CONDITION`/全部 `MM_*_CONDITION`/`EARLY_*_CONDITION`/`QUIET_HOLD_*`/`STEADY_ONLY_ARM_ACTIVATE`：由 `point_types()` 条目按 id 读取或由单一生成器生成；导出顺序/文本由 fixture 锁，禁止手抄第二份文本。
+
+### 7.4 FA `FactorMap` → `FactorResults` 适配（B2，锁死归属与一次转换）
+
+- **归属**：`richer-engine/src/factor_adapter.rs`（唯一实现；`richer-backtest` 依赖 `richer-engine` 复用；`richer-analysis` 只接收 `&FactorResults`；`richer-strategy` 不依赖 `richer-fa`；`richer-fa` 仅依赖 `richer-core`）。不把公共类型下沉 `richer-core`（不改 T1 `FactorResults` 迁移面）。
+- **类型映射表**（`richer-fa::types::{FactorMap, FactorValue}` → `richer-strategy::{FactorResults, FactorObject, JsValue}`）：
+
+| `FactorValue` | `JsValue` | 说明 |
+|---|---|---|
+| `Number(f64)` | `JsValue::Number(f64)` | 原样保留 f64（含 NaN/±Infinity；内存语义与 JS double 一致；fixture 用 `$jsNumber` 编码） |
+| `Str(&'static str)` | `JsValue::String(s.to_string())` | |
+| `StrOwned(String)` | `JsValue::String(s.clone())` | |
+| `Null` | `JsValue::Null` | 显式 null（键存在） |
+| `Undefined` | `JsValue::Undefined` | 显式 undefined（键存在；与缺失键不同：`IS NULL` 同为 true，但 snapshot 收录且值 `$jsUndefined`） |
+| **缺失键** | **不插入** | `FactorMap.fields` 无键 → `FactorObject` 无条目；条件查表 undefined；snapshot 不写 |
+
+```rust
+// richer-engine/src/factor_adapter.rs（伪码；唯一适配实现）
+pub fn factor_value_to_js_value(v: &FactorValue) -> JsValue {
+    match v {
+        FactorValue::Number(x) => JsValue::Number(*x),
+        FactorValue::Str(s) => JsValue::String((*s).to_string()),
+        FactorValue::StrOwned(s) => JsValue::String(s.clone()),
+        FactorValue::Null => JsValue::Null,
+        FactorValue::Undefined => JsValue::Undefined,
+    }
+}
+
+pub fn fa_factor_map_to_factor_results(map: &FactorMap) -> FactorResults {
+    let entries: Vec<(String, JsValue)> = map.fields.iter()       // IndexMap 插入序保留
+        .map(|(k, v)| (k.clone(), factor_value_to_js_value(v)))
+        .collect();
+    FactorResults::Object(FactorObject::from_entries(entries))   // 一次哈希索引构建
+}
+
+/// 每次独立评估帧（买信号 fire / fpRetry 重评 / premise 扫描帧）构造一次，帧内共享借用
+pub struct EvalFrame { pub factors: FactorResults }
+impl EvalFrame {
+    pub fn from_fa_fire_map(map: &FactorMap) -> Self {
+        Self { factors: fa_factor_map_to_factor_results(map) }   // 适配计数必须 = 1
+    }
+}
+```
+
+- **每信号只适配一次（性能硬约束）**：
+  - 买信号 fire 帧：`let frame = EvalFrame::from_fa_fire_map(&fa_map);` → `classify_point_type(&frame.factors, active)` → 统一门层/FP/AF/cheat/BP/trendFactors 全部传 `&frame.factors` 或借用视图；**29 类型求值/snapshot/门层复评共享同一 `FactorResults`**，不得在 `classify_point_type_with` 或按类型内再次转换/重建 490 键 map/JSON。
+  - fpRetry 重评帧与 premise 帧各自建立新帧一次（其 factors 来自当刻 FA buildMap）；续跑/确认帧复用其帧内引用。
+  - `richer-analysis` 的门层消费接口接收 `&FactorResults`（或包含同一引用的 `EvalFrame` 视图），不调用适配器。
+- **验收断言/基准**：
+  - 单元/夹具用 `ConversionCounter`（或 `#[cfg(test)]` 计数器/包装函数）断言：一次买信号 fire 链路 `fa_factor_map_to_factor_results` 调用次数 == 1；`classify_point_type_with` 内部再无 `FactorMap`/`serde_json` 构造；29 类型扫描不产生 map 级分配（只产生 ≤29 键 snapshot 容器）。
+  - 490 键基准（miri/flamegraph 或简单 `Instant` 基准）：转换 O(490) 一次；分类 29 条浅树 AST 求值；snapshot 只查 refs（0~29 键）；禁止每个类型克隆完整 490 键 map/序列化 JSON。
+  - fixture `fa_factor_adapter.json` 锁缺失/null/undefined/NaN/±Inf/string 的转换输出与键序；`$jsNumber`/`$jsUndefined` 编码沿用 T1。
+- **与 `richer-analysis` 依赖规则一致**：adjudication §3.1 禁止 `richer-analysis → richer-fa`；因此 B2 候选 crate 中的 `richer-analysis` 不承载适配器（它也不依赖 `richer-fa`，只接 `&FactorResults`）；适配器唯一归同时合法依赖 FA+strategy 的 `richer-engine`（`richer-backtest` 经 `richer-engine` 复用）。`richer-fa` 不新增 strategy 依赖。
+
+### 7.5 热路径性能与错误处理
+
+- 分类调用点：每买信号 fire + 独立 fpRetry + premise 补门；预编译 AST 后单次为浅树评估（<30 比较），snapshot 查 refs（**0~29 键**，最大 29 为 `stall_recovery_reentry`）并只拷贝命中键；`OnceLock<PointTypeRuntime>` 从静态 `point_types()` 派生一次。
+- classify 永不返回错误（AST 解析失败/求值异常→该类型不命中）；`assert_*_valid(_for)` 返回 `Result<(), String>` 且 Display 文案逐字；`derive_early_confirm_condition` 返回 `Result<String, String>`。
+- 不写 stdout 作为契约（日志可经 logger 回调）。
+
+### 7.6 切片建议
+
+1. **`richer-strategy`**：`point_type.rs` 修订 assert 顺序 + 新增 runtime/classify/refs/常量/derive + `_for`；`sell_point_type.rs` 新增 runtime/classify/condition_text/assert(_for)/effective_policy_object；单测与 fixture（§5.3）。
+2. **`richer-analysis`**：Cargo 加 strategy 依赖；re-export/消费；`gate_layer`/`factor_checks` 对拍 `resolveGateActivation`/`gateUsage` 与 armed/additive/regular 矩阵；不实现旧门链。
+3. **`richer-engine` / `richer-backtest`**：`factor_adapter` 唯一实现 + 每帧一次转换 + 引擎消费契约（§1.6/§2.4/§2.9）；normal 丢弃/不落库、metadata/gateLayer 留痕、premise 状态机、cardQuota、`boughtByPointType` 写一次与恢复、sellPointType/sellGateLayer、`_sellDebounceTypeKey`。
+4. **`richer-web`（M6）**：registry API（含 `?include=condition`、sell note/policy/condition/lines/labels）、`POST /api/experiment/:id/signals/point-types`、信号页类型卡/判据 chips/短名表（29 项锁）。
 
 ---
 
-## 7. Rust 结构 / 切片建议
-
-- **归属**：按 OPEN-Q1 建议，把本 spec 的运行时增量放 `richer-strategy::strategy`（与 `point_type.rs` / `sell_point_type.rs` 同文件或新增 `point_type_runtime.rs` / `sell_point_type_runtime.rs`）：
-  - 新增 `PointTypeRuntime`（`OnceLock` 初始化：29 条 `{id, active, label, condition_text: Option<&str>, ast: Option<Arc<Ast>>, refs: Vec<&str>, policy: JsVal, premise: Option<NormalizedPremise>}`；AST/refs 预编译；失败不 poison 启动校验，仅记 `ast=None`）。
-  - API：
-    ```rust
-    pub struct PointTypeInfo { pub type_id: String, pub label: String, pub policy: JsVal,
-        pub version: &'static str, pub snapshot: FactorObject /* or OrderedMap */ }
-    pub fn classify_point_type(factors: &FactorResults, active_by_id: Option<&OrderedMap>)
-        -> Option<PointTypeInfo>;
-    pub fn point_type_refs(type_id: &str) -> &'static [&'static str];
-    pub fn point_type_condition_text(type_id: &str) -> Option<&'static str>;
-    ```
-  - sell 侧同构：
-    ```rust
-    pub struct SellPointTypeInfo { pub type_id:String, pub label:String, pub policy: JsVal,
-        pub version:&'static str, pub snapshot: FactorObject, pub note:String }
-    pub fn classify_sell_point_type(factors: &FactorResults,
-        active_by_id: Option<&OrderedMap>, policy_by_id: Option<&OrderedMap>) -> Option<SellPointTypeInfo>;
-    pub fn sell_point_type_condition_text(type_id: &str) -> Option<&'static str>;
-    pub fn effective_policy_object(policy: Option<&JsVal>, dim: &str, defaults: Option<&JsVal>) -> JsVal;
-    pub fn assert_sell_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String>;
-    ```
-  - `FactorResults` 来自 `richer-strategy::js_value`（T1 已实现）；snapshot 用 `FactorObject` 保序（顺序 = refs 顺序；值支持 `Undefined/Null/Number/String/Bool/Array/Object/Map`）。`policy` 用已验证的 `PointTypeEntry.policy`（`JsVal`）克隆/共享。
-  - `deriveEarlyConfirmCondition(regular_condition: &str) -> Result<String, String>`、`MM_EARLY_CONFIRM_CONDITION` / 全部 `*_CONDITION` 常量 + `ACTIVITY_LINES`/`BURST_LINES`/`NOT_BURST_CONDITION` 导出：建议由 `point_types_v1.json` 与生成器同源生成，或单独常量文件 + parity 测试锁。
-  - `sell_point_type_condition_text` 可直接由 `sell_point_types()` 的静态条件返回（Rust 已有 7 条条件；须补 `normal`/`note` 校验）；`sell_cap_usd_note` 已复用 `richer-core`。
-  - 门层激活纯函数（`resolveGateActivation`/`gateUsage`）按 ledger 归 `richer-analysis`（`analysis.factor-gates`）；本 spec 只给映射表作对拍夹具。
-- **热路径性能**：分类在每买信号 fire + fpRetry + premise 补门调用；预编译 AST 后单次评估为浅树（<30 比较），snapshot 仅 refs（~10-70 键）查表；避免在 classify 内重建 490 键 map/JSON。`OnceLock` 初始化一次。
-- **错误处理**：classify 永不返回错误（异常→该类型不命中）；`assert_*_valid` 返回 `Result<(), String>` 且 Display 文案逐字；`derive_*` 返回 `Result`。
-- **切片建议**：
-  1. `richer-strategy`：补 `assert_sell_point_types_valid` + `sell_point_type_condition_text` + `effective_policy_object` + 派生常量/refs/AST 预编译 + 两个 `classify_*`（+ 单测/fixtures）。
-  2. `richer-analysis`（或 strategy 侧纯函数）：`resolveGateActivation`/`gateUsage`（若尚未在 T2/M3 analysis 中）与 119 臂注册表对拍；`richer-core` 常数（已全）。
-  3. M2/M5 引擎：消费契约（§1.6/§2.4/§2.9）——`_classifyPointType` 模块门控、normal 丢弃/不落库、metadata/snapshot 落库、gateLayer.pointType、fpRetry 重评、premise 状态机、cardQuota 金额缩放、`boughtByPointType` 写一次与恢复、卖侧 sellPointType/sellGateLayer 留痕、`_sellDebounceTypeKey`。
-  4. M6 Web：`/api/strategy-library/point-types(?include=condition)`、`/api/strategy-library/sell-point-types(?include=condition)`、`POST /api/experiment/:id/signals/point-types`、信号页类型卡/判据 chips/短名表（29 项锁）。
-
----
-
-## 附录 A：29 条 pointType 判据全文（PT333，与 `pointtype-arm-matrix.json` / `point_types_v1.json` 逐字一致）
+## 附录 A：29 条 pointType 判据全文（PT333，与 `pointtype-arm-matrix.json` / `point_types_v1.json` 五字段逐字一致；premise 键口径见 §0.1）
 
 ### A.0 `downtrend_recovery_reentry`（active=false）
 
