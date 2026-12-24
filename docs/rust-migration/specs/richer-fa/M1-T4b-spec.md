@@ -5,7 +5,7 @@
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
 - 目标 crate：`richer-fa`（**只依赖 `richer-core`**；依赖归属见 `docs/rust-migration/design/crate-dependency-adjudication.md`）
 - 上游计划：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md` §4.F1 / §5.2(M1-T4b) / §6(M1-T4b) / §7 / §8 / §10 / §11；T4a 接口与 schema：`docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`
-- 修订轮次：**r3（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` 复验（commit `41a2b861`）的 4 项残留 R1–R4 修订：锚 API 归属/helper 返回类型统一、priceBack JS oracle 与 `encode_state_field`/`expectIds`/camelCase 修正、§2.5 三类键互斥单类表、§8.3 D4/netbuy 说明更正。r2（依据 QA B1–B6）的跨切片归属同步保持不变（写入 `M1-T4a-spec.md`/`M1-T4c-spec.md`/`factor-aggregator-plan.md`/任务卡/ledger）。**82 键清单与 sha256 不变**：`e0ea6a6d230eea52bcb6805f1bde10147bdfc0da70c3407780d9a7b67cd1b1b6`。
+- 修订轮次：**r3（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` 复验（commit `41a2b861`）的 4 项残留 R1–R4 修订：锚 API 归属/helper 返回类型统一、priceBack JS oracle 与 `encode_state_field`/`expectIds`/camelCase 修正、§2.5 三类键互斥单类表、§8.3 D4/netbuy 说明更正。r2（依据 QA B1–B6）的跨切片归属同步保持不变（写入 `M1-T4a-spec.md`/`M1-T4c-spec.md`/`factor-aggregator-plan.md`/任务卡/ledger）。**82 键清单与 sha256 不变**：`e0ea6a6d230eea52bcb6805f1bde10147bdfc0da70c3407780d9a7b67cd1b1b6`。**r4（2026-12-24）小勘误** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4i.md` B4（Lead Q1 签）：§4.5 L428 “neededKeys 慢路径键集仍为完整字面量 490 键”改为与 JS 实测一致的 **base 445 键 + 条件组 45 键按请求/门槛发射**（无 opts 全量随数据状态 467–490）；82 键清单 sha 不变。
 - 本片键数：**82**；键清单 sha256 = `e0ea6a6d230eea52bcb6805f1bde10147bdfc0da70c3407780d9a7b67cd1b1b6`（算法=`sha256(sorted(keys).join("\n"))`，已本地复核）
 - 本地键数核对（2026-12-24，零 DB）：
   - `plan §5.2 M1-T4b` 列表 **82 键、去重后仍 82**，sha 与上一致；
@@ -425,7 +425,7 @@ T4a §2.1 已定义 `FaTick`；T4b 用到的字段逐项（T4b 不新增 tick �
 ### 4.5 `buildTriggerFactorMap(neededKeys≠null)` / 子集路径的 T4b 占位与覆盖（T4i 对照）
 
 - **无 neededKeys（T4b/T4a 对拍范围）**：`_neededKeys=null`，`_need`/`_needAny` 恒真，82 键全部按 §4 输出。
-- **有 neededKeys（`_buildFactorMap(opts.neededKeys)` 慢路径）**：键集仍为完整字面量 490 键（T4i 验收）；T4b 键的占位行为按代码：
+- **有 neededKeys（`_buildFactorMap(opts.neededKeys)` 慢路径）**：完整路径带 neededKeys 恒在 **base 445 键**（370 literal + 75 无条件追加；JS 实测，Lead Q1 裁定以实测为准）；条件组 45 键（trend 11 + holderTrend 14 + firstBigBuy 12 + holderHistory 7 + organic 1）按请求组/门槛/逐键 `_need` 发射，未请求条件组缺席；无 opts 全量随数据状态 467–490 键（**不是恒定 490**；490 仅全量/全键请求时）。T4b 键的占位行为按代码：
   - `_activityFactors(state, now, _neededKeys)`：`_needSet=false` 时 `actTrades/actTraders/actBuyers/actSellers/actNewTraders=0`、`actTradersPerBnb/actNewTradersRatio/actAvgTradeBnb=null`、`actTradesPerSec/actTradesPerSec30s=0`；`_needSplit=false` 时 `splitBuyBnb90=0,splitBuyWallets90=0,splitBuySharePct90=null`，**且 split 第二遍不执行**（`if (needSplit)` 包住）；多项窗/锚/尾窗计算仍照常执行（与 `_needSet` 无关，返回对象中 `actTotalBnb*/anchor*/tailBuy*` 等为实际值，具体见 §5.1）。`_needAny(_ACTIVITY_FACTOR_KEYS)` 为假时整个 `activity = _ACTIVITY_FACTOR_EMPTY`（全 0/null 默认值）。
   - `buyCount60s/tinyBuySharePct60s`：`_needAny(_TINY_BUY_CROWD_FACTOR_KEYS)` 假 → `{count:0,tinySharePct:null}`。
   - `crowdWallets30s`：`_need('crowdWallets30s') ? ... : null`。

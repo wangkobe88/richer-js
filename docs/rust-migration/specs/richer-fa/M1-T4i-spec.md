@@ -4,9 +4,10 @@
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；`git diff 093732b3..HEAD -- src/services/FourMemeFactorAggregator.js` 为空
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
 - JS 源：`src/services/FourMemeFactorAggregator.js`（12,349 行）；消费侧 `src/strategies/ConditionEvaluator.js` / `StrategyEngine.js` / `src/trading-engine/implementations/BacktestEngine.js` / `FourMemeWssTradingEngine.js`
-- 目标 crate：`richer-fa`（本片主体）+ 只读复用 `richer-strategy`（T1/T2 已实现 `collect_factor_keys` / `extract_buy_range_from_condition` / `evaluate_tri` / `may_trigger`）
+- 目标 crate：`richer-fa`（本片主体：键常量/FA 路径；消费侧契约只读参照 `richer-strategy`，**Lead Q6：`richer-fa` 不得依赖 `richer-strategy` 形成循环**）
 - 矩阵单一真相源：`docs/rust-migration/pointtype-arm-matrix.json`（`factorKeys.count = 490`）
 - 说明：本 spec 的所有“实测”均为 2026-12-24 本地零 DB/零网络 Node 探针与 JS 单测实跑结果（Node v22 环境；命令与数据见各节）；不修改任何 JS/Rust 业务代码。
+- 修订轮次：**r2（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4i.md`（NEEDS-FIX B1–B4 + §2 非阻断勘误）与 Lead 裁定 Q2/Q5/Q6 修订：无 state 的 skip/build 谓词限定、移除不可复现固定差值/等值键数与样例改 JS oracle 录制、§2.4 base 445 缺席/占位修正、T4b §4.5 L428 告示、测试锚/harness/Key 常量归属同步。**490 键/三清单 sha 不变**。
 
 ---
 
@@ -32,7 +33,7 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 | 组成 | 数量 | 说明 |
 |---|---:|---|
 | `_buildFactorMap` 字面量（L10616–11650） | **370** | 顶层属性解析实测 370 唯一键（含多键同行写法；正则逐行只数到 368，勿用行正则当清单）；无重复；`fdv` 字面量初值 0 后于 L11652 被 `factors.fdv = factors.marketCap` 覆盖（键位置不变） |
-| 无条件追加赋值（literal 之后） | **75** | 实测前缀构成：`cheat*` 56 + `narrative*` 6 + `gmgn*` 5 + 其他 8（`issuerAccountState, bpHolderConcentration, preCheatResult, priceBackToAlmostLaunch, factorPreBuyBlocked, factorPreBuyReason, mmShapeBrokenSec, mmShapeBrokenStrictSec`）；源文件共 102 个唯一 `factors.X=` 赋值键（104 个赋值点），其中 1 个与 literal 重复（`fdv`）、26 个属条件组、其余 75 个即此组 |
+| 无条件追加赋值（literal 之后） | **75** | 实测前缀构成：`cheat*` 56 + `narrative*` 6 + `gmgn*` 5 + 其他 8（`issuerAccountState, bpHolderConcentration, preCheatResult, priceBackToAlmostLaunch, factorPreBuyBlocked, factorPreBuyReason, mmShapeBrokenSec, mmShapeBrokenStrictSec`）；**字面量后尾部（L11652–12106）** 共 102 个唯一 `factors.X=` 赋值键（104 个赋值点），其中 1 个与 literal 重复（`fdv`）、26 个属条件组、其余 75 个即此组；整个 `FourMemeFactorAggregator.js` 共 247 唯一/256 赋值点 |
 | **base 键集**（完整路径带 `neededKeys` 必在场） | **445** | 370 literal + 75 无条件追加 |
 | 条件组（完整路径按需） | **45** | `trend*` 11 + `holderTrend*` 14 + firstBigBuy 12 + holderHistory 7 + `secSinceOrganicShape` 1 |
 | **合计** | **490** | 445 + 45 = 490 |
@@ -71,7 +72,7 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 | `buildTriggerFactorMap(token, now, [])`（未持仓） | 子集路径、**0 键 `{}`**（先过 preFilter 谓词；无 preFilter 不跳） |
 | `buildTriggerFactorMap(token, now, new Set())`（未持仓） | 0 键 `{}` |
 | `buildTriggerFactorMap(token, now, ['age'])`（未持仓） | **1 键** `{age}`（子集路径） |
-| `buildTriggerFactorMap(token, now, ['age'])`（持仓后） | **445 键**（走完整路径 with neededKeys：base 445，仅 age 真实值，其余按 `_need` 占位） |
+| `buildTriggerFactorMap(token, now, ['age'])`（持仓后） | **445 键**（走完整路径 with neededKeys：base 445；`age` 为真实值，其余按 §2.4 占位表） |
 | `buildTriggerFactorMap(token, now, ['notAKey'])`（未持仓） | 445 键（未知键不在 fast → 完整路径；未知键不抛错，返回 base 445 + 占位） |
 | `buildTriggerFactorMap(token, now, ['age','trendSlope','cheatGrade'])` | **452 键** = 445 + 7 个 trend 键（任一 trend 键触发整组 7 键，即使只请求 1 个） |
 | `buildTriggerFactorMap(token, now, ['trendDataPoints'])` | 452 键（`trendDataPoints` 在 base literal，任何 trend 键请求都令 `_needTrend=true`） |
@@ -85,7 +86,8 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 | `buildTriggerFactorMap(token, now, Map/Set 外的字符串 'abc')` | JS `new Set('abc')` = `{'a','b','c'}` → 全非 fast → 445 键（jsOnly quirk） |
 | `buildTriggerFactorMap(token, now, 数字 5)`（有 state） | 抛 `TypeError: number 5 is not iterable ...`（jsOnly；无 state 时先返回 `null`，不抛） |
 | `neededKeys` 数组重复 `['age','age']` | 去重为 1 键 `{age}` |
-| 未持仓 `['notAKey']`：`full(486)` vs `base(445)` 值差 | **102 个键值不同**（占位/跳算）；例：`actTotalBnb: 0.1→0`、`chg5Pct: 4.81→null`、`crowdWallets30s: 5→null`、`relTrades180s: 10→0`、`tradedBlkCount: 10→0`、`tradesNetBuyRatioShortWin: 0→null`、`riseLegAmplPct: 9→null`、`bundle2WalletBnbShareWinPct: 0→null`；而 `currentVsLaunchPct: 9→9`、`marketCap: 10.9→10.9`、`tradesRouterPct: 0→0` 等无条件字面量相等 |
+| 未持仓 `['notAKey']`：`full(486)` vs `base(445)` 值差 | 值差键数**随数据状态变化，不是常量**（同规格另一 10-tick 序列实测 113 不同/332 相等；空态仅 2 不同/443 相等；不得写死固定差值数）；fixture 期望由真实 JS oracle 逐键录制（`keySetSorted` + base 值 + full-vs-base 差值键清单），不手写数值/样例 |
+| 无 state 未知 token（有/无 preFilter、任意 neededKeys） | `shouldSkipTickBuild('0xunknown', now) === false`；`buildFactorMap`/`buildTriggerFactorMap`（含 `new Set()`/数字等）均 `null`（先于 neededKeys 解析，不抛）；`preFilterSkipped` 不增；无状态变化 |
 | 空实例 `getFactorKeys()` | 490 键，sha `07d95b…`；`preFilterSkipped` 不增、stats 不增、探针 state 不入 `_states`、无事件 |
 | 实例 `setPreFilter([{minAgeMinutes:5,maxAgeMinutes:10}])` 后 `getFactorKeys()` | **23 键**（仅显式渐进键），`preFilterSkipped` 0→1，探针 age≈0 被跳过；区间含 0（如 `[-1,10]`）→ 490 键 + skipped 不变 |
 | preFilter 区间 `[2,10]`，age 取 `1.999/2/10/10.001` | `shouldSkipTickBuild` = `true/false/false/true`（边界恰等不跳） |
@@ -103,11 +105,13 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 | 完整路径带 neededKeys `['notAKey']`（空态） | 445 键；`_organicShapeLastEvalMs = null`、`_mmShapeLastEvalMs = null`（都不推进；但 mmShape 两键仍以只读值输出） |
 | 完整路径无 opts vs 带 neededKeys 全 490（同状态不同实例） | 基键值相同；状态不同：前者 mmShape 推进、后者不推进；organic 两者都推进（490 含 organic 键） |
 
+> **B2 可复现口径（JS oracle 逐键录制）**：完整 vs base 的差值键数依赖具体 tick 序列与状态（同规格另一序列可不同），**不得手写固定差值数或样例值**。§10.3 `fa-t4i-neededkeys-001` 固定了一组 10-tick 序列与时钟（见 fixture 定义，录制时由 JS oracle 落盘 `keySetSorted` + base 445 逐键值 + full 逐键值 + 差值键清单）；复现命令：`node scripts/rust-parity/record-fa-t4i-fixtures.cjs --only fa-t4i-neededkeys-001`（真实 JS 运行生成期望）。如需独立探针核对，按 §10.3 的 tick 序列构造同一 state 后逐键比较，不以任何手写计数作 oracle。
+
 ### 0.3 基线 JS 单测实跑（T4i 相关锚，零 DB/零网络；2026-12-24 本地）
 
 | 测试文件 | 实跑结果 | 说明/基线陈旧项 |
 |---|---|---|
-| `test/_test_backtest_trigger_factor_subset.cjs` | **18 通过 / 0 失败** exit 0 | B 段主包键集动态计算；B1 注释“56 键/388+ 键”已陈旧（实测 85 键 / 490 全量），断言为范围 `>=40 && <200`，仍绿；B3 只比共有键，不校验键集形状（T4i 补） |
+| `test/_test_backtest_trigger_factor_subset.cjs` | **18 通过 / 0 失败** exit 0 | B 段主包键集动态计算；B1 注释“56 键/388+ 键”已陈旧（实测 85 键 / 490 全量），断言为范围 `>=40 && <200`，仍绿；B3 先用 `allKeys=getFactorKeys()` 调 `buildTriggerFactorMap`，再分别遍历 `Object.keys(full)` 与 `Object.keys(sub)` 做 `Object.is` 全键比较（并非“只比共有键”），缺的是显式 `keySetSorted` 顺序数组与 `undefined`/缺席语义区分（T4i 补） |
 | `test/_test_fa_factor_map_hot_path.cjs` | **7 通过 / 0 失败** exit 0 | A1 字面量区禁 `...` 结构锁；A2 比值锁 `<4`（本机 `_test` 通过；独立复测 ratio≈1.14–1.20）；A3 V8 对照；B 段 dump 指针归 T4d，非 T4i 语义但同文件锚 |
 | `test/_test_fa_backtest_speedups.cjs` | **7 通过 / 0 失败** exit 0 | E1 `evaluateTri` 编译闭包 ≡ `_evaluateNodeTri` 800 随机帧；A/B/C/D/F 属 T4b/T4c/T4e/T4a 辅助 |
 | `test/_test_fa_prefilter.cjs` | **40 断言全通过** exit 0 | A/C `extractBuyRangeFromCondition` 矩阵 + 负 age 事故反证；B FA preFilter（含 `setBuyState` 持仓豁免 B3——JS 侧持仓 API 属 T4f） |
@@ -131,11 +135,11 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 
 | 编号 | 位置 | 现文 | JS 实测/源码 | 处理 |
 |---|---|---|---|---|
-| D1 | T4b spec §4.5 L403 | “有 neededKeys 慢路径：键集仍为完整字面量 **490 键**（T4i 验收）” | 完整路径带 neededKeys 返回 **base 445 键**；45 个条件键仅在对应组被请求时发射（见 §2.3/§4） | T4b spec 修订由 Lead 签字；T4i 以实测为准 |
+| D1 | T4b spec §4.5 **L428**（原误引 L403） | “有 neededKeys 慢路径：键集仍为完整字面量 **490 键**（T4i 验收）” | 完整路径带 neededKeys 返回 **base 445 键**（370 literal + 75 无条件追加）；45 个条件键仅在对应组被请求且达门槛时发射；无 opts 全量随数据状态 467–490（见 §2.3/§4） | Lead Q1 已签以实测为准；**T4b spec 已按 r4 勘误 L428**；T4i 以实测为准 |
 | D2 | plan §6 T4i / `_test_backtest_trigger_factor_subset` B1 注释 | “主包 92 键 / 当前包 56 键”“388+ 键” | 当前主包 buy condition 引用 **85 键**；触发键 ∩ cheap = 53；全量 490 | 注释陈旧；测试动态断言不受影响 |
-| D3 | plan §8.9 / §11 Q4 / T4i fixture 描述 | subset 函数有 **2 个**键不在 fast list（`minVsFirstPricePct`、`maxTickGapAfter20TradesSec`） | 源码 `need()` 还引用 **第 3 个** `famousCopyWalletSupplyPct`（L9643/L9645）；该键在 subset 函数内**没有任何发射赋值**（只算 `famousCopyWalletCircPct` 变量）；前两个是死发射（直接调内部函数才可达）；三者经公共 `buildTriggerFactorMap` 均不可达（非 fast → 完整路径） | 保持 JS 语义不修；登记 OPEN-QUESTION |
+| D3 | plan §8.9 / §11 Q4 / T4i fixture 描述 | plan 只记 subset 函数有 **2 个**死发射键不在 fast list（`minVsFirstPricePct`、`maxTickGapAfter20TradesSec`） | **死发射**（仅内部直调可达，公共 API 不可达）：`minVsFirstPricePct`、`maxTickGapAfter20TradesSec`，以及 **`HOLDER_HISTORY_FACTOR_KEYS` 7 键**（subset 内 `L9672–9675` 块存在但 7 键均不在 fast list）；**仅 `needAny` 条件出现、无发射**（内部直调返回 `{}`）：`famousCopyWalletSupplyPct`（L9643/L9645）、`top2HolderSupplyPct`、`top3HolderShare`、`top5HolderShare`、`sniperHolderShare`、`gmgnUserPct`。均不在 `_SUBSET_FAST_KEY_LIST`，公共 `buildTriggerFactorMap` 永远回落完整路径 | 保持 JS 语义不修；不加入 fast list；登记 OPEN-QUESTION |
 | D4 | `_SUBSET_FAST_KEY_LIST` 注释 | “主包 92 ∪ TRIGGER_CHEAP_KEYS(86) ∪ 窗口地板 7” | 实测 176 键 = 主包 85（全部 fast）等动态并集；cheap 108 | 注释陈旧，清单以代码为准 |
-| D5 | T4a spec `fa-t4a-keys-001` / `t4a_units.rs` / `fa-t4a-fixture-harness.cjs` | 空实例 Rust 期望恰 61 键；`build_trigger_factor_map(Some)` 报 `UnsupportedNeededKeys`；harness 拒绝非 null neededKeys | T4i 终态必须 490；preFilter 出窗仍 23；`Some` 路径须实现 | T4i 必须同步更新上述 T4a 断言/harness（见 §9.3/§10.1） |
+| D5 | T4a spec `fa-t4a-keys-001` / `t4a_units.rs` / `fa-t4a-fixture-harness.cjs` | 空实例 Rust 期望恰 61 键；`build_trigger_factor_map(Some)` 报 `UnsupportedNeededKeys`；harness 拒绝非 null neededKeys | T4i 终态必须 490；preFilter 出窗仍 23；`Some` 路径须实现 | T4i 必须同步更新上述 T4a 断言/harness（见 §10.1；§10.2） |
 | D6 | `_test_backtest_tick_build_skip` 头注与 B4 文案 | “开关关（默认）/默认 false=现状恒 build” | 源码 L968 `_tickBuildSkip = backtestConfig.tickBuildSkip !== false`（**默认开**）；测试 C1 源码锁 `!== false` | 注释陈旧；行为以源码/测试为准 |
 | D7 | T4a `getFactorKeys` market feed 探针行 | “feed on 时 `_getMarketSnapshot` 写模块级 memo” | 需 feed on 且 `_marketRegime` 有数据；静态 `_marketRegime` 非公开属性，无法从类上直接读；探针在 feed 开且 memo 计算时确会写 `snapMinute/snap` | T4g fixture 用 `computeMarketSnapshot`/行为观察；T4i keys fixture feed off |
 
@@ -184,7 +188,7 @@ sha 口径：`sha256(sorted(keys).join("\n"))`（UTF-8、字典序、无末尾�
 | T4c | 32 个条件键（trend 11 + holderTrend 14 + holderHistory 7）全不在 base；`_trendCognitionFactors(state,now,neededKeys)` 的 `_need` 门控；25 个 fast 键 | T4c 必须接受 `neededKeys` 参数并按 `_need` 门控；T4i 提供条件组发射/副作用规则；T4c spec §6.12 已声明 |
 | T4d | 23 个 fast 键；名单/famous/holders 组占位行为（如 `holdersExSybil` 依赖 `_needSybil`） | 公式/名单语义归 T4d；T4i 负责「未请求时占位值」逐键对拍（fixture 带 roster） |
 | T4e | 32 个 fast 键；launchBundle/firstBigBuy/curBlock/prevBlock/块表 | 公式归 T4e；firstBigBuy 12 条件键归 T4i 的组发射规则（loop 内 `_need`） |
-| T4f | 7 个 fast 键；`_positions`/`setBuyState`/`clearBuyState`；持仓豁免与 held→完整路径分支 | 状态/API 归 T4f；**T4i 持仓 fixture 依赖 T4f 提供可种 `_positions` 的最小状态/编码面**（当前 Rust `_positions: Vec<()>` 占位，§14 Q2） |
+| T4f | 7 个 fast 键；`_positions`/`setBuyState`/`clearBuyState`；持仓豁免与 held→完整路径分支 | 状态/API 归 T4f；**Lead Q2 裁定：T4i 持仓 fixture 直接引用 T4f 的 `PositionState` 强类型（部分键 patch 编码），fixture 用 T4f 规则种 positions，不再等独立类型**（§9.2/§10.2/§14 Q2） |
 | T4g | 31 键含 `mmShapeBrokenSec/mmShapeBrokenStrictSec`（base 2 键）+ `secSinceOrganicShape`（条件 1 键）+ organic/mmShape 状态机/predicate | T4g spec 已落盘：`_noteMmShape*`/`_noteOrganicShapeState`/`_isOrganicShapeMatched`/`_ORGANIC_SHAPE_DEPENDENCY_KEYS` 及其静态导出归 T4g；T4i 负责引用该常量并实现子集/完整 neededKeys 路径的 union 扩展与调度（§14 Q9 对签） |
 | T4h | 67 键（投影/停用服务）→ 全部 67 键在 base 445 内（56 cheat + 6 narrative + issuerAccountState + bpHolderConcentration + preCheatResult + factorPreBuyBlocked/Reason 均无条件追加）；另有 gmgn 5（T4d）、priceBackToAlmostLaunch（T4b）、mmShapeBrokenSec/StrictSec（T4g）也在追加 base 75 内 | T4h 定义逐键投影/默认值；T4i 只负责「完整路径带 neededKeys 仍无条件输出这些键及其占位/真实值」 |
 | T1/T2（richer-strategy） | `collect_factor_keys` / `extract_buy_range_from_condition` / `evaluate_tri` / `may_trigger` 已实现；T4i 消费并加集成 fixture | 归 `richer-strategy`；T4i 不重写；仅新增消费侧接线契约与 fixture |
@@ -243,7 +247,7 @@ buildTriggerFactorMap(tokenAddress, now = Date.now(), neededKeys = null) {
 | 组 | 键数 | 触发条件 | 组内发射规则 / 门槛（逐字对齐 JS） |
 |---|---:|---|---|
 | trend | 11 | `_needTrend = need_any(_TREND_FACTOR_KEYS)`；`_TREND_FACTOR_KEYS` = 12 键（含 base literal 的 `trendDataPoints`） | `prices = _needTrend ? state._priceSeries.map(p=>p.price) : []`；`trendDataPoints` 在 literal 恒在场（值 = `prices.length`，未请求时为 0）。若 `_needTrend && prices.length >= 2` 发射 7 键：`trendTotalReturn, trendRiseRatio, trendCV, trendRecentDownCount, trendRecentDownRatio, trendConsecutiveDowns, trendDrawdownFromWindowHigh`；若 `prices.length >= 4` 再发射 4 键：`trendPriceUp, trendMedianUp, trendSlope, trendStrengthScore`。**任一 trend 键请求→整组；不按单键过滤**（实测 `['trendDataPoints']` → 452 = 445+7） |
-| holderTrend | 14 | `need_any(_HOLDER_TREND_FACTOR_KEYS)`（14 键清单） | 块内：恒发 `holderTrendDataPoints`、`holderTrendDataPointsExSniper`；`holderCounts.length >= 2` 发 `holderTrendGrowthRatio, holderTrendRiseRatio, holderTrendRecent4RiseCount`（`len<5` 时为显式 `null`）, `holderTrendCV, holderTrendRecentDecreaseCount, holderTrendRecentDecreaseRatio, holderTrendConsecutiveDecreases`；`len >= 4` 发 `holderTrendHolderCountUp, holderTrendMedianUp, holderTrendSlope, holderTrendStrengthScore`；`exSniperCounts.length >= 4` 发 `holderTrendSlopeExSniper`。**整组不由单键过滤**（实测 `['holderTrendDataPoints']` → 459 = 445+14） |
+| holderTrend | 14 | `need_any(_HOLDER_TREND_FACTOR_KEYS)`（14 键清单） | 块内：恒发 `holderTrendDataPoints`、`holderTrendDataPointsExSniper`；`holderCounts.length >= 2` 发 `holderTrendGrowthRatio, holderTrendRiseRatio, holderTrendCV, holderTrendRecentDecreaseCount, holderTrendRecentDecreaseRatio, holderTrendConsecutiveDecreases`（**`len>=2` 正常计算**）与 `holderTrendRecent4RiseCount`（**仅此键 `len<5` 时显式 `null`**）；`len >= 4` 发 `holderTrendHolderCountUp, holderTrendMedianUp, holderTrendSlope, holderTrendStrengthScore`；`exSniperCounts.length >= 4` 发 `holderTrendSlopeExSniper`。**整组不由单键过滤**（实测 `['holderTrendDataPoints']` → 459 = 445+14） |
 | firstBigBuy | 12 | `need_any(_FIRST_BIG_BUY_FACTOR_KEYS)`（05/08 两套各 6 键） | 调 `_firstBigBuySinceFactors(state, now)` 后**逐键 `if (_need(k))` 发射**（实测只请求 1 键 → 446） |
 | holderHistory | 7 | `need_any(HOLDER_HISTORY_FACTOR_KEYS)` | 调 `_holderHistoryFactors(state)` 后**逐键 `if (_need(k))` 发射**（实测只请求 1 键 → 446） |
 | organic | 1 | `_needOrganicShape = !opts.neededKeys || opts.neededKeys.has('secSinceOrganicShape')` | 若真：`_neededKeys = rawNeededKeys ∪ 12 deps`（有效键集，驱动 need/needAny 与 helper 入参）；字面量之后 L12085 调 `_noteOrganicShapeState(state, now, factors)` 并发射 `secSinceOrganicShape`（推进 organic latch/lastEval）。若假：不发射、不推进 organic、不并入 deps（deps 若有自己的请求照常算） |
@@ -259,7 +263,7 @@ buildTriggerFactorMap(tokenAddress, now = Date.now(), neededKeys = null) {
 
 | 位置/组 | 未请求时的行为 |
 |---|---|
-| 字面量直接由 state 读的便宜键（如 `age, tokenAgeSec, sinceFirstTradeSec, currentPrice*, firstPrice*, earlyReturn, riseSpeed, drawdownFromHighest, marketCap, mcapFromPeakPct, currentVsLaunchPct, athVsLaunchPct, athVsFloorPct, launchConstVsPct, launchMinVsFloorPct, currentVsFloorPct, holders, holdersExDust, tradeCount, buyCount, sellCount, uniqueTraderCount, buyVolumeBnb, buyWallets, lifetime*, txVolumeU24h, tvl, tradesRouterPct, gmgnRouterBuySharePct, maxBlockBuyBnb, top2BlockBuyBnb, maxBlockDropPct, max5sRisePct, max10sDropPct, maxTickGapSec, blockGapLe1Pct16/64, bundleBlockDensityPct, bundle2WalletBnbSharePct, quietSpanMs/quietSurge*, idle*, prevTickGap*, maxTickGapAfter20TradesSec, entryBundle*, sinceLaunchTrades, tradesPerSecSinceLaunch, firstBlockBuyShare/SupplyPct/AmountSharePct, mmShapeBrokenSec/StrictSec 等） | **仍计算实际值**（不因 `_need` 变占位；其中 `currentVsLaunchPct` 在 literal 内的 IIFE 无条件执行，故完整路径 with neededKeys 恒有真实值）——实测 343/445 键在此探针下相等 |
+| 字面量直接由 state 读的便宜键（如 `age, tokenAgeSec, sinceFirstTradeSec, currentPrice*, firstPrice*, earlyReturn, riseSpeed, drawdownFromHighest, marketCap, mcapFromPeakPct, currentVsLaunchPct, athVsLaunchPct, athVsFloorPct, launchConstVsPct, launchMinVsFloorPct, currentVsFloorPct, holders, holdersExDust, tradeCount, buyCount, sellCount, uniqueTraderCount, buyVolumeBnb, buyWallets, lifetime*, txVolumeU24h, tvl, tradesRouterPct, gmgnRouterBuySharePct, maxBlockBuyBnb, top2BlockBuyBnb, maxBlockDropPct, max5sRisePct, max10sDropPct, maxTickGapSec, blockGapLe1Pct16/64, bundleBlockDensityPct, bundle2WalletBnbSharePct, quietSpanMs/quietSurge*, idle*, prevTickGap*, maxTickGapAfter20TradesSec, entryBundle*, sinceLaunchTrades, tradesPerSecSinceLaunch, firstBlockBuyShare/SupplyPct/AmountSharePct, mmShapeBrokenSec/StrictSec 等） | **仍计算实际值**（不因 `_need` 变占位；其中 `currentVsLaunchPct` 在 literal 内的 IIFE 无条件执行，故完整路径 with neededKeys 恒有真实值）。与完整构建相等的键数随状态变化，**不得写死固定比例**（B2）；fixture 以 JS oracle 逐键录制 |
 | `market*` 14 键 | `_needAny(_MARKET_SNAPSHOT_FACTOR_KEYS)` 假 → `_mkt=null` → 14 键全 `null`；任一请求 → `_getMarketSnapshot(now)` 后 **14 键全发真实值**（非单键过滤） |
 | activity 31 键 | `_needAny(_ACTIVITY_FACTOR_KEYS)` 假 → 全部取 `_ACTIVITY_FACTOR_EMPTY`（实测例 `actTotalBnb=0`、`actTraders=0`、`actTradesPerSec=0`、`actTradersPerBnb=null`、`actAvgTradeBnb=null`、`splitBuySharePct90=null`、`anchorTickIsBuy=0`、`buyTickBnb=null`）；任一请求 → 调 `_activityFactors(state,now,_neededKeys)`，literal 发射全部 31 键（组内 `_needSet`/`_needSplit` 再门控集合/拆单部分；T4b §4.5/§5.1 逐项） |
 | `buyCount60s/tinyBuySharePct60s` | 未请求 → `{count:0, tinySharePct:null}`；任一请求→两键同算 |
@@ -267,12 +271,13 @@ buildTriggerFactorMap(tokenAddress, now = Date.now(), neededKeys = null) {
 | window floor 7 键 | 未请求 `_WINDOW_FLOOR_FACTOR_KEYS` → `_wf` 默认值（`minMcap*=null, minCurVs*=null, relTrades180s/60s=0, priceVsMean180Pct=null`）；任一请求→同算 7 键 |
 | RSI 2 键 | 各键单独 `_need('rsi14Sec')`/`_need('rsi9Bar5mRt')` → 未请求 `null` |
 | `_TREND_COG_FACTOR_KEYS` 21 键 | 未请求 → 默认对象（`legPreGapBuyBnb=0, legPostGapBuyBnb=0`，其余 `null`）；任一请求 → `_trendCognitionFactors(state,now,_neededKeys)`，literal 恒发 21 键（非门控键照算，`_need` 门控键未请求保默认） |
-| flex 4 键 / EPR 5 键 / blockRise `minMaxBlockSpan` / tradedBlkChg 4 键 / netBuyWin 3 键 / blkNetBuy 1 键 | 各自组 `_needAny` 假时取代码默认（flex 全 null；EPR `_EARLY_PULLBACK_HOLD_EMPTY` 全 null；`minMaxBlockSpan=null`；blkChg `null,null,null,0`；netBuyWin `0,null,null`；blkNetBuy null）；任一请求→对应 helper 同算（literal 组内全发） |
+| flex 4 键 / EPR 5 键 / blockRise `minMaxBlockSpan` / tradedBlkChg 4 键 / netBuyWin 3 键 / blkNetBuy 1 键 | 各自组 `_needAny` 假时取代码默认（flex 全 null；EPR `_EARLY_PULLBACK_HOLD_EMPTY` 全 null；`minMaxBlockSpan=null`；blkChg=`tradedBlkChg5Pct:null, tradedBlkChg10Pct:null, tradedBlkChg20Pct:null, tradedBlkCount:0`；**netBuyWin 按 T4b §4.5 键名为 `tradesNetBuyRatioShortWin:null, tradesNetBuyShortWinBnb:0, tradesNetBuyRatioLongWin:null`**；blkNetBuy null）；任一请求→对应 helper 同算（literal 组内全发） |
 | `tradedBlkWin30s/60s`、`crowdWallets30s`、`washWalletCount`、`machineNetBuy180`、`bundle2WalletBnbShareWinPct/32Pct`、`postPeakLiqPct`、`recentBlockDropPct`、`chg*`、`priceMa60SlopePct`、`reboundFromLow5sPct` | 逐键 `_need` 假 → 代码默认（`tradedBlkWin*=0`、`crowdWallets30s=null`、`washWalletCount=0`、`machineNetBuy180=0`、`bundle2*Win*=null`、`postPeakLiqPct=null`、`recentBlockDropPct=null`、`chg*=null`、`priceMa60SlopePct=null`、`reboundFromLow5sPct=null`） |
 | top20 组（`top2HolderCircPct, top2HolderSupplyPct, top3HolderShare, top5HolderShare, sniperHolderShare, gmgnUserPct, devHoldSupplyPct`） | 未请求 → `_top20=[]`、`_posTotal=0`、`_gmgnPos=0`、`_devHoldNet=0`；派生值按字面量算（例 `gmgnUserPct=0`、`top2HolderCircPct=0`（分子默认 0）、`top3/top5=0`、`devHoldSupplyPct=0` 或 supply 0→null、`sniperHolderShare` 另有自身 `_need`→null）；任一请求 → 整组 top20 扫描；`sniperHolderShare` 仍需自身 `_need && _sniperWallets` |
 | sybil 3 键（`sybilClusterHolderCircPct, holdersExSybil, buyVolumeBnbExSybil`） | **`_needSybil = _needAny(_SYBIL_FACTOR_KEYS)`**；假 → `_sybilRosterActive=false` → `sybilClusterHolderCircPct=0`、`holdersExSybil=holderCount`（**即使名单已加载也不扣**）、`buyVolumeBnbExSybil=totalBuyBnb`；任一请求 → 名单活跃时同算（`sybilClusterHolderCircPct` 1 位小数 `Math.round(x*1000)/10`） |
-| bundleCluster 12 键 | 特殊：若 `neededKeys` 非 null 且未请求 11 个完整簇键（仅可能请求 `maxBlockBuyCircPct` 或都不请求）→ 只算/返回 `_BUNDLE_CLUSTER_ZERO`（全 0）或仅 `maxBlockBuyCircPct` 轻量分支；请求任一完整簇键 → 全量 `_bundleClusterFactors`（T4e） |
-| bigHolder 3 / counterparty 2 / sweep 2 / groupedAvg 2 / launchBundle 15 / famousGroup 16 / dip 5 / curBlock 5 / prevBlockExtra 4 / holderHistory 7 / firstBigBuy 12 | 组级 `_needAny` 假取各自默认对象（如 `_BUNDLE_CLUSTER_ZERO`、`_LAUNCH_BUNDLE_ZERO`、famousGroup zero、dip 初值、blockLiquidity null）；任一请求→对应 helper 计算；组内是否按单键过滤以代码为准（launchBundle/circ/… 在 literal 全发；firstBigBuy/holderHistory 逐键 `_need`；holderTrend/trend 整组） |
+| bundleCluster 12 键 | **base 445 始终含全部 12 键**：`_BUNDLE_CLUSTER_ZERO` 是 helper 结果对象，未请求簇键时字面量仍输出 12 个 0；仅请求 `maxBlockBuyCircPct` 时其余 11 键仍以 0 在场（实测 445 键、`maxBlockBuyCircPct=18.3`、其余 0）；请求任一完整簇键 → 全量 `_bundleClusterFactors`（T4e） |
+| bigHolder 3 / counterparty 2 / sweep 2 / groupedAvg 2 / launchBundle 15 / famousGroup 16 / dip 5 / curBlock 5 / prevBlockExtra 4 | 组级 `_needAny` 假取各自默认对象（如 `_LAUNCH_BUNDLE_ZERO`、famousGroup zero、dip 初值、blockLiquidity null）；任一请求→对应 helper 计算；组内是否按单键过滤以代码为准（launchBundle/circ/… 在 literal 全发）；holderTrend/trend 整组 |
+| **firstBigBuy 12 / holderHistory 7（条件组，不属 base）** | **base 445 中这 19 键缺席（不是默认值/不是 null）**；仅当 `_needAny(_FIRST_BIG_BUY_FACTOR_KEYS)` / `_needAny(HOLDER_HISTORY_FACTOR_KEYS)` 为真时调 helper，并组内逐键 `if (_need(k))` 发射（请求 1 键 → 446 键）；base 不含这 19 键（也不含 trend 11 / holderTrend 14 / organic 1）；若给 base 补这 19 个默认键会得到 464 而非 445 |
 | `devSelfBuySupplyPct` / `devHoldSupplyPct` | 在 top20 组扫描里算 `_devHoldNet`；`devSelfBuySupplyPct` 每次真实算（只读 state）；`devHoldSupplyPct` 依赖 `needAny([... 'devHoldSupplyPct'])`，未请求时 `_devHoldNet=0` → `0` 或 `null`(supply 0) |
 | `famousCopyWalletSupplyPct` / `notoriousWallet*` / `famous*SharePct` / `smart*` / `cheatCrew*` | 按 T4d 逐键 `_need`/组守卫；注意未请求 famous 组时 `famousCopyWalletCircPct/SupplyPct` 为 0；未请求 notorious 时两键均 0（即使 supply 缺失，与“名单活跃但 supply 缺失→null”分支不同）；`famousHoldSharePct` 依赖 famous 组与 `_posNetSum`（后者由 `_CIRC_DEN_FACTOR_KEYS` 任一请求时计算） |
 | `top1HolderSupplyPct` / `top1HolderCircPct` / `maxCopyWalletHolderCircPct` / `maxBlockBuyCircPct` | 各自轻量分支/自身 `_need`；`top1HolderSupplyPct` 例如未请求时 `_top1Net=0` → `0`/`null`（T4d 精确表） |
@@ -346,8 +351,8 @@ _buildSubsetFactorMap(state, now, neededKeys) {
   - `['secSinceOrganicShape']` → 13 键（含 12 deps；空态同样 13，deps 默认/null）
   - 含未知键 → 公共 API 不进入本函数（`_canUse` false → 完整路径）
 - **不可达漂移分支**（保持原样不修，登记 §14 Q3）：
-  - `minVsFirstPricePct`、`maxTickGapAfter20TradesSec` 在函数内有 `if (need(k))` 发射，但不在 `_SUBSET_FAST_KEY_LIST`；直接内部调用会产出，公共 API 永远落到完整路径。
-  - `famousCopyWalletSupplyPct` 出现在 L9643/9645 的 `need()` 条件中，但函数内**没有 `factors.famousCopyWalletSupplyPct = …` 发射**（仅算 `famousCopyWalletCircPct` 局部变量）；直接调 `_buildSubsetFactorMap(state, now, new Set(['famousCopyWalletSupplyPct']))` 实测返回 `{}`；公共 API 因非 fast 走完整路径（445 键）。
+  - **死发射**（仅内部直调可达，公共 API 不可达）：`minVsFirstPricePct`、`maxTickGapAfter20TradesSec` 在函数内有 `if (need(k))` 发射，但不在 `_SUBSET_FAST_KEY_LIST`；另有 **`HOLDER_HISTORY_FACTOR_KEYS` 7 键**（subset 内 `L9672–9675` 块存在但 7 键均不在 fast list，内部直调可发射、公共 API 不可达）。
+  - **仅 `needAny` 条件出现、无发射**（内部直调返回 `{}`）：`famousCopyWalletSupplyPct`（L9643/9645）、`top2HolderSupplyPct`、`top3HolderShare`、`top5HolderShare`、`sniperHolderShare`、`gmgnUserPct`；均不在 fast list，公共 `buildTriggerFactorMap` 永远回落完整路径（445 键）。
 - **状态副作用**：仅 `secSinceOrganicShape` 被请求时推进 organic（`_organicShapeLastEvalMs=now`；匹配时 `_organicShapeLastMs=now`）；anchor 存在时更新 `minVsLaunch`；被请求 helper 若内部有重建副作用照实发生（T4c 等 spec）；不碰 mmShape/positions/peakProfit。
 - **返回空对象**：`buildTriggerFactorMap(token, now, [])` 未持仓且在窗 → `{}`；若出窗则先被 `shouldSkipTickBuild` 拦成 `null` 并计 skip（不是 `{}`）。
 - **不保证的键**：subset 路径不返回任何未请求的 base 键/条件组键（除 organic 12 deps 强制加入）；调用方不得假设 subset 输出含完整因子表——触发确认后必须按 BacktestEngine 约定重建完整表（§5.3）。
@@ -367,7 +372,7 @@ _buildSubsetFactorMap(state, now, neededKeys) {
 - 活跃度 31（`_activityFactors(state, now, _effNeeded)`；`actTotalBnb*`、`anchor*`、`buyTickBnb`、`tailBuyBnb*`、`splitBuy*`、`actTrades*` 等）
 - 出生窗捆绑 15（`_launchBundleFactors(state)` 后按 `need(k)`）
 - 集中度/名单/偏置：`_circDen`（`needAny(_CIRC_DEN_FACTOR_KEYS)` 时算 Σ正净持仓）、`maxBlockBuyCircPct`（轻量分支 `Math.round(x*10)/10`）、`_sweepBlockStats` 2、`top1HolderSupplyPct`、`top2HolderCircPct`、`devSelfBuySupplyPct`、`devHoldSupplyPct`、`famousCopyWalletCircPct`（`famousCopyWalletSupplyPct` 镜像条件但无发射—见上）、`famousBuySharePct`、`famousHoldSharePct`、`notoriousWalletCircPct`、`notoriousWalletSupplyPct`、`cheatCrewBuyBnb`、`famousFollowSlotMaxWallets`、`famousLifetimeBuyBnb`、`famousLifetimeBuyN`、`famousParticipantWallets`、`smartLifetimeBuyN`、`famousEarlyBuySharePct`、`sinceLastFamousBigBuySec`、`recentFamousSellBnb`（`_famousSellWindowBnb(state, now)` 4 位）
-- 持有者历史 7（`_holderHistoryFactors(state)`）
+- 持有者历史 7（`_holderHistoryFactors(state)`；**内部直调可达、公共快路径不可达**——7 键不在 fast list；见 §3.2 不可达漂移）
 - 当前块 5（`_curBlockPriceFactors(state)` + `_curBlockSellBundleDump(state)`）；前块扩展 4（`_prevBlockPriceFactors(state)` + `_peakMcapFactor(state)`）
 - organic：末位 `secSinceOrganicShape`（`_noteOrganicShapeState`）
 
@@ -546,6 +551,7 @@ const p = this._evaluateBuyPath(token, factors, tick, fireTs, _useTriggerMap ? {
   - `minAgeMinutes` 缺省 **-∞ 不是 0**（负 age 真实存在；事故 17da408e：锚晚于首 tick，`tokenAgeSec<90` 对负 age 为真；填 0 会误杀）。
   - `[{}]` → `{min:-Infinity,max:Infinity}`（JSON 编码时 `$jsNumber`；勿把 JSON null 当语义值）。
   - `{min:0}` 保留 0；`min:NaN,max:NaN` → 永不跳过（见 §0.2）。
+  - `setPreFilter([null])`（QA N11）：JS 访问 `null.minAgeMinutes` 抛 `TypeError`（`jsOnly`）；Rust `parse_age_ranges` 对非对象 `get` 返回 None → `[-Infinity, Infinity]`；公共 fixture 不收录，若纳入须标 `jsOnly` 或显式定语义。
   - `ranges=null`/`[]` 后 `_preFilter=null`，后续 `shouldSkipTickBuild` 恒 false、不计数。
 - `preFilter` 是实例级状态；`getFactorKeys` 探针会读取它（§6.5）。
 
@@ -560,7 +566,7 @@ skip = preFilter != null && state exists && state._positions.size === 0 && !inAn
 - 边界：`[2,10]` → age 恰 2/10 **不跳**（`age<min` false、`age>max` false）；1.999/10.001 跳；`-Infinity` 下界不拦负 age；`createdAtMs=0`/缺失（`registerToken` 兜底 0 不可能，除非 patch）→ age=0。
 - `shouldSkipTickBuild(token, now)`（L4570）：无 preFilter→false；无 state→false；持仓→false；出窗→`_preFilterSkipped++` + true；否则 false。**不**检查 `registered`、不 emit、不改其它状态。
 - `_buildFactorMap` 内（L9782）：条件相同；持仓豁免；出窗计数 + 返回 null（在 H 组推进与一切计算前）。
-- Rust 要求：**唯一谓词函数**（如 `should_skip_age(age, ranges) -> bool`）供 `should_skip_tick_build` 与完整构建调用；两个调用点的 `age` 算式相同（JS 源码锁 D3 断言两处逐字同形）；单测锁定 `should_skip_tick_build(token,now) == (build_factor_map(token,now).is_none())` 在跨窗/持仓/无 state 采样上恒等，且计数同点。
+- Rust 要求：**唯一谓词函数**（如 `should_skip_age(age, ranges) -> bool`）供 `should_skip_tick_build` 与完整构建调用；两个调用点的 `age` 算式相同（JS 源码锁 D3 断言两处逐字同形）。**不变式限定（QA B1）**：仅对**已在 `_states` 中**的 token，单测锁定 `should_skip_tick_build(token,now) == build_factor_map(token,now).is_none()`（在窗/出窗/持仓采样，且计数同点）；**未知 token（无 state）单独断言**：`should_skip_tick_build=false`、`build_factor_map=None`、`build_trigger_factor_map=None`（先于 neededKeys 解析，数字等非可迭代也不抛）、`pre_filter_skipped` 不增、无状态变化。
 
 ### 6.3 引擎注入与区间提取（消费侧；红线 14）
 
@@ -575,7 +581,7 @@ skip = preFilter != null && state exists && state._positions.size === 0 && !inAn
   - **AST 直传红线**：`StrategyEngine.loadStrategies` 存的是 AST 对象；若调用 `String(s.condition)` 会变成 `"[object Object]"` 解析失败→恒 null（e50 事故）。引擎必须把 `s.condition`（AST）直接传 `extractBuyRangeFromCondition`。
 - BacktestEngine 注入（L853–866）：`backtestConfig.faPreFilter !== false`（默认开）时对所有 `action==='buy'` 且 `condition` 真值的腿提取；`ranges.length > 0 ? setPreFilter(ranges) : setPreFilter(null)`；日志 `FA preFilter 已启用…age∈[…]`。
 - FourMemeWssTradingEngine（L993–1012）：`_mergedWsConfig().faPreFilter !== false`（默认开）；同款提取与 `setPreFilter`；Flap 继承不覆写；**live 不调 `shouldSkipTickBuild`**，出窗票由 `_buildFactorMap` 返回 null → `processTick`/`applyWalletTick` 尾部不 emit（同族副作用序列：TPA/OPB per-tick 停，OPB 有 60s 扫描兜底）。`fourmemeWs.faPreFilter===false` / `backtest.faPreFilter===false` 可关闭。
-- **红线 14（age 子句并集）**：preFilter 区间 = **全部买腿**（含 `buyPhase:'repeat'` 回补腿）condition AST 的 age/tokenAgeSec 子句并集；repeat 腿下界须 ≥ 首回合买腿最小下界（主包 15s），否则改变首回合进入 build/去抖的时点；不是单腿独立预筛。改后核对引擎日志「FA preFilter 已启用…age∈[…]」，A/B 两臂 `preFilterSkipped` 计数相同，跑 `_test_reentry_leg` D 段。
+- **红线 14（age 子句并集）**：preFilter 区间 = **全部买腿**（含 `buyPhase:'repeat'` 回补腿）condition AST 的 age/tokenAgeSec 子句并集；repeat 腿下界须 ≥ 首回合买腿最小下界（**主包 3s = 0.05 分钟**；repeat 腿为 15s/45s，旧写“主包 15s”陈旧），否则改变首回合进入 build/去抖的时点；不是单腿独立预筛。改后核对引擎日志「FA preFilter 已启用…age∈[…]」，A/B 两臂 `preFilterSkipped` 计数相同，跑 `_test_reentry_leg` D 段。
 - Backtest 主循环 `tickBuildSkip`（L968，`backtestConfig.tickBuildSkip !== false`，默认开）：持仓票恒 `buildFactorMap`（含持仓峰值推进）；未持仓票先 `shouldSkipTickBuild(tick.token_address, tick.timestamp)`，true → `continue`（跳过 build/touch/卖腿/graduation 消费，与 build-null 异步等价）；窗内未持仓票不在 tick 路径 build（fire 评估时独立构建）；显式 false 恢复每 tick 全量 build。测试 `_test_backtest_tick_build_skip` A9 锁定 9 采样点（含中途 setBuyState/clearBuyState）`predicate ⇔ build === null`。
 
 ### 6.4 `emitFactors` 与事件
@@ -635,7 +641,7 @@ T4i 必须提供（Rust test 或脚本）以下闭包检查，输入固定为基
    - `POINT_TYPES[].condition`（29 条中 28 非空）
    - `premise.confirmCondition`（存在 premise 的类型）
    - `point-type-router.js` 导出 `*_CONDITION` 常量（MM 系列/MM_REGULAR_PIT_CONDITION/STEADY_TREND_CLIMB_CONDITION/QUIET_HOLD_LOW_TURNOVER_CONDITION/EPR_ABSORPTION_CONDITION/EARLY_PULLBACK_HOLD_REFINED_CONDITION/EARLY_SELL_ABSORPTION_REBOUND_CONDITION/HIGH_MOMENTUM_COOL_TURNOVER_CONDITION/LATE_PIT_SHAKEOUT_RECLAIM_CONDITION/NOT_BURST_CONDITION/MM_ORGANIC_MOMENTUM_BASE_CONDITION 等）
-   - `sell-point-type-router.js` `SELL_POINT_TYPES[].condition()` 生成的文本（6 档非 normal；实测引用 2 键 `marketCap`, `tokenAgeAtMcap40Sec`）
+   - `sell-point-type-router.js` `SELL_POINT_TYPES[].condition()` 生成的文本（6 档非 normal；实测引用 **4 键** `marketCap`, `tokenAgeAtMcap40Sec`, `boughtByPointType`, `profitPercent`——`market_maker_loss`/`mega_cap` 含后二者；4 键均 ⊆ 490，总并集仍 149）
    - `PACK_DEFINITION.buyLegs[].condition` 与 `sellLegs[].condition`
    - 实测并集 **149 键，0 不在 490**（基线 `093732b3`）。
 4. 主包触发键推导：`collectFactorKeys` 并集 85 键、∩`TRIGGER_CHEAP_KEYS` 53 键、全部 ⊆ fast list；用 fixture `fa-t4i-trigger-keys-001` 固定（见 §10）。
@@ -675,13 +681,14 @@ Rust test：`fa_t4i_key_integrity` 断言 `get_factor_keys(now)` 排序 join("\n
 
 1. **禁止热路径对象展开等价物**：`FactorMap` 构建不得用「先建全量 map 再 extend/filter/clone」做子集；子集路径不得分配/填充 490 键 map；不得在 build 内序列化（`serde_json`/`to_json`/`Debug` 格式化）或日志。
 2. **预分配容量**：为 `FactorMap` 增加 `with_capacity(usize)`；完整构建预留 490 + 条件组余量（或按可达数 467 起）；子集构建容量 = `eff_needed.len()`（organic 请求时为 requested ∪ deps 大小）；cheap 构建约 110 容量。
-3. **按需分配/短路**：所有组先 `need_any` 再调 helper；`_effNeeded` 仅在请求 `secSinceOrganicShape` 时合并 12 deps（其余借用原集合，不复制全量 Set）；`if (need(k))` 逐键检查用 O(1)（`IndexSet`/`HashSet`）；未经请求的昂贵 helper（活动环、趋势扫描、钱包循环、扫块统计、名单循环、市场快照）零调用。实测 JS 子集相对耗时（本机，3000 次，120-tick 活跃状态）：完整 191.3ms；176 fast 键 141.5ms（0.74×）；110 cheap 键 58.0ms（0.30×）；8 键子集 13.4ms（0.07×）；完整/JSON ratio 1.2。
+3. **按需分配/短路**：所有组先 `need_any` 再调 helper；`_effNeeded` 仅在请求 `secSinceOrganicShape` 时合并 12 deps（其余借用原集合，不复制全量 Set）；`if (need(k))` 逐键检查用 O(1)（`IndexSet`/`HashSet`）；未经请求的昂贵 helper（活动环、趋势扫描、钱包循环、扫块统计、名单循环、市场快照）零调用。实测 JS 子集相对耗时（本机背景观测，3000 次，120-tick 活跃状态；非验收阈值，benchmark 报告须记录环境与 seed）：完整 191.3ms；176 fast 键 141.5ms（0.74×）；110 cheap 键 58.0ms（0.30×）；8 键子集 13.4ms（0.07×）；完整/JSON ratio 1.2。
 4. **共享公式避免漂移与重复**：完整/子集/trigger 路径对同一键必须走同一公式核（或逐字同式），避免两套实现造成值漂移与重复分配；用 `Object.is` fixture 锁定。
 5. **`getFactorKeys`**：走探针完整构建（一次 490 构建成本）；不得缓存为静态表绕过 preFilter；可在测试中记录耗时但非热路径。
-6. **基准门槛（建议，待 Lead 定，见 §14 Q5）**：
-   - `fa_t4i_bench`（release，预热后 N=3000，确定性状态，排除首跑抖动）：完整 `build_factor_map`（490 键状态）耗时 ÷ 同 490-key `FactorMap` 的 clone 或 JSON 解析耗时 **< 4**（镜像 A2）；8 键子集 ≤ 0.25× 完整构建；110 cheap ≤ 0.5× 完整构建。
-   - 绝对耗时：Rust release 在同机/同状态应不慢于 JS 基线（JS 约 61µs/次 490-key build，含 120-tick 状态）；以 benchmark 报告记录，若 Lead 另定绝对预算（如 ≤100µs/tick）以 Lead 为准。
-   - 结构/测试锁：`fa_t4i_hot_path_guard`（或 code review 清单）检查 `factor_map`/`subset` 源码不调用 `serde_json`、不 `clone` 全量 `FactorMap`、子集函数不含对完整构建函数的调用；`debug_assert!` 检查完整 base/全量键数（§9.1）与无重复键。
+6. **基准门槛（Lead Q5 已裁定）**：
+   - **主目标**：同状态/同请求键集下，Rust 子集/触发路径 vs JS `buildFactorMap`（或等价 JS 基线）**≥2×** 加速；若纯 subset 无法直接对 JS 同函数，则对比 **Rust full build vs JS full build ≥2×**，并报告 subset 相对 Rust full 的加速比。
+   - **须附 benchmark 脚本与数据**：提交可复跑脚本（如 `scripts/rust-parity/bench-fa-t4i.cjs` 或 `rust/crates/richer-fa/benches/fa_t4i_bench.rs`）+ 输出数据报告（同机 JS baseline 与 Rust 数据、固定状态/seed/请求键集、预热次数/N、耗时与比值、中位数/分位）；缺脚本或数据不接受。
+   - 次要结构性比值（参考）：完整 `build_factor_map`（490 键状态）耗时 ÷ 同 490-key `FactorMap` clone/JSON 解析耗时 **< 4**（镜像 A2）；8 键子集 ≤ 0.25× 完整构建；110 cheap ≤ 0.5× 完整构建；报告同机/seed/环境。
+   - 结构/测试锁：`fa_t4i_hot_path_guard`（或 code review 清单）检查 `factor_map`/`subset` 源码不调用 `serde_json`、不 `clone` 全量 `FactorMap`、子集函数不含对完整构建函数的调用；`debug_assert!` 检查完整 base/全量键数（§9.1）与无重复键（**例外**：`fdv` 在字面量插入 0 后由 `factors.fdv = factors.marketCap` 覆盖；按“单次插入时写最终值”或“显式允许 `fdv` 覆盖且保留键位”建模，不得因此触发重复键断言；单测锁 `fdv == marketCap` 与键位置）。
 
 ### 8.3 回归锁对应关系
 
@@ -709,10 +716,10 @@ impl FactorMap {
     // insert_* 保持 IndexMap 语义：已存在键覆盖值、保留原插入位置；返回旧值可选
 }
 
-// keys.rs（新模块，导出常量；顺序=JS 源清单顺序，sha 常量用于测试）
+// keys.rs（新模块，导出常量；顺序=JS 源清单顺序，sha 常量用于测试；键常量留 richer-fa）
 pub const SUBSET_FAST_KEYS: [&str; 176];
 pub const TRIGGER_CHEAP_KEYS: [&str; 108];
-pub const ORGANIC_SHAPE_DEPENDENCY_KEYS: [&str; 12];
+pub use crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS; // T4g organic.rs 单一实现（12 键），禁止在 keys.rs 复制第二份声明
 pub const GRADUAL_KEYS: [&str; 23]; // T4a 已有
 pub const ALL_FACTOR_KEYS_COUNT: usize = 490;
 pub const ALL_FACTOR_KEYS_SHA256: &str = "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039";
@@ -721,7 +728,7 @@ pub const TRIGGER_CHEAP_KEYS_SHA256: &str = "7a1558dacc1645550531d99e8a57cab97bc
 pub const ORGANIC_SHAPE_DEPENDENCY_KEYS_SHA256: &str = "2cd95ac873601d6e88d30b433f32833fb1e12f4ef0b564991f7dddac398cd8ab";
 
 // factor_map/subset or factor_map.rs
-pub fn is_organic_shape_matched(factors: &FactorMap) -> bool; // 14 子句/12 键；非有限/缺/null → false
+pub use crate::organic::is_organic_shape_matched; // T4g organic.rs 单一实现（14 子句/12 键；非有限/缺/null → false），禁止第二份谓词
 
 impl FactorAggregator {
     // T4a 已有，T4i 补齐全部 490 键语义
@@ -760,12 +767,13 @@ rust/crates/richer-fa/src/
 ```
 
 - `FactorMap` 与 builders 分文件；禁止在 full/subset 内复制两份公式核（或由 T4a–T4h helper 导出）；`full.rs` 不得出现 `serde_json`/`to_json`/`clone` 全表/动态 `extend`；`subset.rs` 不得调用 `full` 构建。
-- 状态字段：T4i 需 `TokenState` 已有 `_organic_shape_last_ms/_organic_shape_last_eval_ms`、`_mm_shape_*`、`_positions`（T4f 需提供可非空/seeding；见 §14 Q2）；`encode.rs` 快照/patch 需补这些字段（当前 `DEFAULT_STATE_FIELDS`/`EXTRA_STATE_FIELDS` 未含 organic/mmShape/_positions）。
+- 状态字段：T4i 需 `TokenState` 已有 `_organic_shape_last_ms/_organic_shape_last_eval_ms`、`_mm_shape_*`、`_positions`（**Lead Q2 裁定：直接引用 T4f 的 `PositionState` 强类型（部分键 patch 编码）；fixture 用 T4f 规则种 positions，不再等独立类型**）；`encode.rs` 快照/patch 需补这些字段（含 T4f `PositionState` 的 `_positions` 编码规则；当前 `DEFAULT_STATE_FIELDS`/`EXTRA_STATE_FIELDS` 未含 organic/mmShape/_positions）。
 
 ### 9.3 消费侧（richer-strategy / engine 接线）要求
 
-- 直接复用 `richer-strategy` 现有：`ConditionEvaluator::collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`StrategyEngine::may_trigger`（T1/T2 已实现）；T4i 只加消费侧集成 fixture，不重写。
-- 触发键派生参考实现（可放 `richer-engine`/`richer-backtest` 或 `richer-strategy` 接受 `cheap_keys` 参数，见 §14 Q6）：
+- 消费侧（`richer-strategy`/引擎层；**`richer-fa` 不依赖 `richer-strategy`**，Lead Q6）直接复用 `richer-strategy` 现有：`ConditionEvaluator::collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`StrategyEngine::may_trigger`（T1/T2 已实现）；T4i 只加消费侧集成 fixture（复用 T1/T2 fixture），不重写。
+- **Lead Q6 裁定**：键常量（fast/cheap/organic）留 `richer-fa`；消费侧 `collect_factor_keys`/`evaluate_tri`/`may_trigger`（及 `extract_buy_range_from_condition`）留 `richer-strategy`（已迁移）；**禁止 `richer-fa` 依赖 `richer-strategy` 形成循环**（`deriveTriggerKeys` 若在引擎层实现，以参数接收 `richer_fa::TRIGGER_CHEAP_KEYS`）。
+- 触发键派生参考实现（消费侧：`richer-strategy`/引擎层，入参传 `richer_fa` 常量；不得反向依赖）：
   ```rust
   // 输入 buy 策略条件（AST/字符串）列表与 FA 导出的 TRIGGER_CHEAP_KEYS
   // 返回 (buy_trigger_keys: Option<BTreeSet<String>>, trigger_cheap_keys: Option<BTreeSet<String>>)
@@ -785,8 +793,8 @@ rust/crates/richer-fa/src/
 |---|---|---|
 | `rust/crates/richer-fa/tests/t4a_units.rs` | `get_factor_keys` 期望 61；`build_trigger_factor_map(Some)` 期望 `UnsupportedNeededKeys` | 更新为空实例 490、preFilter 出窗 23/1；`Some(['age'])` 未持仓→1 键/持仓→445；删除 `UnsupportedNeededKeys` 断言 |
 | `rust/crates/richer-fa/tests/t4a_fixtures_parity.rs` | `getFactorKeys` 只返回 T4a 61 键投影；`buildTriggerFactorMap` 非 null neededKeys 报错 | 参数化/新增 T4i mode：键集按实际完整 490（或 fixture 指定投影）对拍；允许 neededKeys 数组/null；新增 T4i fixture 集 |
-| `rust/fixtures/fa/t4a/fa-t4a-keys-001.json` / `-keys-prefilter-001.json` | -001 期望 61 投影；-prefilter 期望 23+skipped1 | T4i 后 -001 的全量断言改 490（或保留 61 作为子集投影 + 新增 T4i keys fixture 锁 490/sha）；-prefilter 23/1 保持 |
-| `scripts/rust-parity/fa-t4a-fixture-harness.cjs` / `record-fa-t4a-fixtures.cjs` | 投影 38 键；`getFactorKeys` 硬断言 61/23；拒绝 non-null neededKeys | 见 §10.2 的具体扩展清单（建议新建 `fa-t4i-fixture-harness.cjs` 或参数化 slice，二者均须保持 T4a 27 fixtures 不回归） |
+| `rust/fixtures/fa/t4a/fa-t4a-keys-001.json` / `-keys-prefilter-001.json` | -001 期望 61 投影；-prefilter 现有两次调用：`keysOut1=23/sk=1`、`keysOut2=23/sk=2`、`keysIn=61(投影)/sk=0` | T4i 后 -001 的全量断言改 490（或保留 61 作为子集投影 + 新增 T4i keys fixture 锁 490/sha）；-prefilter 保持 **23/1 与 23/2**（区间含 0 的 `keysIn` 按 61 投影/490 全量语义） |
+| `scripts/rust-parity/fa-t4a-fixture-harness.cjs` / `record-fa-t4a-fixtures.cjs` | 投影 38 键；`getFactorKeys` 硬断言 61/23；拒绝 non-null neededKeys | 见 §10.2 的具体扩展清单（**优先复用/合流工作树已出现的 `fa-t4b-fixture-harness.cjs`/slice 参数化，或新建 `fa-t4i-fixture-harness.cjs`；不复制第三套 harness**；既有 T4a **32** fixtures 不回归） |
 | Rust 单测（建议） | — | `fa_t4i_subset_parity`、`fa_t4i_cheap_keys`、`fa_t4i_needed_keys_envelope`、`fa_t4i_prefilter_predicate_equivalence`、`fa_t4i_organic_union_latch`、`fa_t4i_key_integrity`、`fa_t4i_key_lists_sha`、`fa_t4i_hot_path_structural`、`fa_t4i_perf_relative`（ignored bench）、`fa_t4i_trigger_key_derivation`、`fa_t4i_emit_off` |
 
 ### 10.2 Fixture harness 扩展清单（可执行）
@@ -798,10 +806,10 @@ rust/crates/richer-fa/src/
 3. **`getFactorKeys` op 参数化**：T4i 模式不再硬断言 61/23；记录实际 `fullKeyCount/fullKeysSha256` 到 `jsOracle`；期望 `$jsSet` 为实际排序数组（T4i keys fixture 期望 490 / 出窗 23）；保留 T4a 61 投影仅用于 T4a fixture（避免回归）。
 4. **新 ops**：
    - `getTriggerCheapKeys` → 返回 `FA.TRIGGER_CHEAP_KEYS`（数组）；`getOrganicDependencyKeys` → 返回 `FA.ORGANIC_SHAPE_DEPENDENCY_KEYS`；`isOrganicShapeMatched`（factors 对象 → bool）；可选 `readSubsetFastKeys`（读源文件常量，仅录制 oracle 元数据，不是 JS API）。
-   - `collectFactorKeys`（cond 字符串/AST → 排序数组）；`extractBuyRangeFromCondition`（同上 → `{minAgeMinutes?,maxAgeMinutes?}`，±Infinity 用 `$jsNumber`）；`evaluateTri`（cond、factors、knownKeys 数组/null → true/false/null）。
+   - `collectFactorKeys`（cond 字符串/AST → 排序数组）；`extractBuyRangeFromCondition`（同上 → `{minAgeMinutes?,maxAgeMinutes?}`，±Infinity 用 `$jsNumber`）；`evaluateTri`（cond、factors、knownKeys 数组/null → true/false/null）；`mayTrigger` **复用 T1/T2 strategy fixture `rust/fixtures/strategy/engine/eval-sort-cases.json`（已覆盖 mayTrigger 54 处），不新增 op**。
    - `deriveTriggerKeys`（输入 legs `[{action, condition}]` → `{buyTriggerKeys: sorted|null, triggerCheapKeys: sorted|null}`）逐字镜像 BacktestEngine L741–764；可对主包条件录 85/53；错误条件腿捕获忽略。
    - `getTokenState` 字段白名单扩展：`_organicShapeLastMs, _organicShapeLastEvalMs, _mmShapeBrokenSinceMs, _mmShapeLastEvalMs, _mmShapeStrictBrokenSinceMs, _mmShapeStrictLastEvalMs, _priceSeries, _holderSeries, _holderExSniperStartBlock, _holderHistorySnapshots, _dipState, _shakeoutState, _blockLiqMap, _entrySmallSellBlocks, _walletNetTokens, _buyerVolume, _blockBuyWalletsAll, _blockBuyBnbAll, _maxBuyBlockWallets, _famousSellEvents, _smartSellEvents` 等 T4i 组合/占位 fixture 需要的字段（按 owning slice spec 追加；`getTokenState` 字段缺失时 `$jsUndefined`）。
-   - 持仓种子：T4i 需持有票分支测试。JS 已有 `setBuyState(token, pos)`（T4f）；建议 harness 增加 `setHeld` op 或接受 `setBuyState`（JS 侧可用默认最小仓）+ Rust 侧 `encode.rs` 支持快照/patch `_positions`（至少 position key 集合/计数，或 T4f 的 PositionState 最小结构）；见 §14 Q2。
+   - 持仓种子（**Lead Q2 裁定**）：T4i 持仓 fixture 引用 T4f 的 `PositionState` 强类型（部分键 patch 编码），fixture 用 T4f 规则种 positions（harness 提供 `setBuyState`/`patchTokenState` `_positions`，按 T4f §9.1 的 `$jsMap`/强类型形状）；Rust `encode.rs` 按 T4f `PositionState` 规则支持快照/patch `_positions`；**不再等独立类型**。
 5. **`emitFactors`**：现有 `processTick/applyWalletTick` 已透传 opts 并记录 events；T4i 模式需在 events 记录 `factors` 全键（或投影）+ `events` 空数组表示 0 事件；`getStats` 已可用。
 6. **时钟/编码**：`Date.now` 固定为 fixture clock（现有 `this._origDateNow`/clockTarget 机制保持）；`getFactorKeys` 两次 `Date.now()` 固定同值（或 Rust 用同一 now_ms）；数值 `Infinity/-Infinity/NaN/-0` 一律 `$jsNumber`；`undefined` → `$jsUndefined`；`Set` → `$jsSet`（getFactorKeys 排序）；`Map` → `$jsMap`。
 7. **录制器**：新增 `scripts/rust-parity/record-fa-t4i-fixtures.cjs`（或扩展 T4a 录制器），输出 `rust/fixtures/fa/t4i/<id>.json`，含 `baselineCommit:"093732b3"`、`sourceSha256`（至少 FA/ConditionEvaluator/StrategyEngine/BacktestEngine/point-type-router/sell-point-type-router/pack 部署脚本）、`fixtureSha256`；每 fixture 重 require FA 并重置共享静态态；所有期望来自真实 JS 运行，禁止手写数值。
@@ -814,11 +822,11 @@ rust/crates/richer-fa/src/
 | `fa-t4i-keys-001` | 空实例 `getFactorKeys`（preFilter=null、feed off）；另建实例 preFilter `[5,10]` 与 `[-1,10]` 各调一次 | 空实例排序集合 490 + sha `07d95b…`；出窗实例 23 键且 `preFilterSkipped` 0→1；含 0 实例 490 + skipped 0；`trackedTokens` 空、`stats` 不变；探针不入 `_states` |
 | `fa-t4i-subset-001` | 确定性 260 tick 流（seed 20261215，与 `_test_backtest_trigger_factor_subset` 同源）+ 全名单/behavior 注入；检查点 40/90/130/180/230/末 | 未持仓：完整 vs `neededKeys=全部 176 fast` → 176 键逐键 `Object.is`；单键若干（含 `actTotalBnb`, `maxBlockBuyCircPct`, `quietExit*`, `market*`, `chg5Pct`, `fallLegSec` 等）；`cheap` 108 → 110 键（cheap∪deps）逐键相等 |
 | `fa-t4i-organic-001` | H1/H2/I1/I2/I3 形状：请求 `secSinceOrganicShape ± 5 条件键`、cheap∩条件键、ctl 不含新键；空态；later 非匹配帧 | 子集输出 = requested∪12 deps，键逐键等于完整；latch `_organicShapeLastMs/_organicShapeLastEvalMs` 与完整路径一致；ctl 零额外键、latch null；mmShape 状态不被 subset 推进 |
-| `fa-t4i-neededkeys-001` | 10-tick 状态（与 §0.2 同形）；依次请求 `null`, `[]`, `Set()`, `['age']`, `['notAKey']`, `['age','trendSlope','cheatGrade']`, `['trendDataPoints']`, `['holderTrendDataPoints']`, `['tokenAgeSecSinceFirstBigBuy05']`, `['holderRecent4BlockNetChange']`, `['secSinceOrganicShape','notAKey']`, `['minVsFirstPricePct']`, 全 490；另持仓实例请求 `[]`/`['age']`/`['notAKey']` | 键集长度 486/0/0/1/445/452/452/459/446/446/446/445/486；持仓 445；承载对象 `keySetSorted` 精确；base 445 逐键与 JS oracle 相等（含占位默认与 102 处差值）；343/445 无条件相等键值与完整同（102 键为占位/跳算）；条件组门槛/整组发射 |
-| `fa-t4i-cheap-001` | `TRIGGER_CHEAP_KEYS` / `ORGANIC_SHAPE_DEPENDENCY_KEYS` 导出值；`isOrganicShapeMatched` 好/坏/缺键/非有限；`collectFactorKeys` 单测 A1/A2；`evaluateTri` 真值表 A3；`deriveTriggerKeys` 用主包全部买腿条件（实测 85/53）；`mayTrigger` D 场景（若 harness/策略引擎可复用） | 常量逐元素/sha；谓词 14 子句边界；collect/evaluateTri/mayTrigger 与 JS 逐位（复用 T1/T2 fixture 或新增集成）；主包键集 85/53 与 `TRIGGER_CHEAP_KEYS` 交集正确 |
+| `fa-t4i-neededkeys-001` | **固定完整 10-tick 序列与时钟**（fixture 落盘定义全部 tick；依次请求 `null`, `[]`, `Set()`, `['age']`, `['notAKey']`, `['age','trendSlope','cheatGrade']`, `['trendDataPoints']`, `['holderTrendDataPoints']`, `['tokenAgeSecSinceFirstBigBuy05']`, `['holderRecent4BlockNetChange']`, `['secSinceOrganicShape','notAKey']`, `['minVsFirstPricePct']`, 全 490；另持仓实例请求 `[]`/`['age']`/`['notAKey']`） | 键集长度 486/0/0/1/445/452/452/459/446/446/446/445/486；持仓 445；`keySetSorted` 精确；**base 445 逐键值与 full(整帧) 逐键值均由 JS oracle 录制**（含占位/跳算差值键清单；差值个数随状态变化，不写死固定数或样例值）；条件组门槛/整组/逐键发射；持仓种子按 T4f 规则（§10.2/§14 Q2） |
+| `fa-t4i-cheap-001` | `TRIGGER_CHEAP_KEYS` / `ORGANIC_SHAPE_DEPENDENCY_KEYS` 导出值；`isOrganicShapeMatched` 好/坏/缺键/非有限；`collectFactorKeys` 单测 A1/A2；`evaluateTri` 真值表 A3；`deriveTriggerKeys` 用主包全部买腿条件（实测 85/53）；`mayTrigger` D 场景**复用 T1/T2 strategy fixture（`rust/fixtures/strategy/engine/eval-sort-cases.json` 已覆盖 mayTrigger 54 处），不新增 mayTrigger op** | 常量逐元素/sha；谓词 14 子句边界；collect/evaluateTri/mayTrigger 与 JS 逐位（复用 T1/T2 fixture）；主包键集 85/53 与 `TRIGGER_CHEAP_KEYS` 交集正确 |
 | `fa-t4i-prefilter-001` | `setPreFilter` null/[]/单对象/多区间/缺省下界 -∞/NaN 界/字符串界；`getPreFilter` 归一化；边界 `[2,10]` age 1.999/2/10/10.001；`shouldSkipTickBuild` vs `buildFactorMap` vs `buildTriggerFactorMap(fast)` 同结果同计数；持仓豁免（需 position seed）；`setPreFilter(null)` 后恢复；计数不清零 | 见 §0.2 实测值；计数逐次累加；持仓不跳；subset 出窗返回 null 且计数+1（无重复计）；NaN 界永不跳 |
 | `fa-t4i-emit-off-001` | `processTick({emitFactors:false})` / `{emitFactors:true,deferWallet:true}` / `applyWalletTick({emitFactors:false})` / `{emitFactors:true}`；preFilter 出窗 + emit true | 返回 factors null / 真实 map；events 0/1/0/1 及 `tick` 字段全量（`price_usd||null`, `block_number`, `tx_hash||null`, `log_index`）；`factorsEmitted`、`walletDeferredApplied`、`preFilterSkipped`、`ticksProcessed` 逐项一致；emit false 不触发 build（skipped 不增） |
-| `fa-t4i-errors-001` | 无 state `buildFactorMap/buildTriggerFactorMap(null/[]/数字)`；非可迭代 neededKeys（有 state，标 jsOnly）；未知 token `shouldSkipTickBuild` false 不计数；无 state `applyWalletTick` 仍抛 T4a 逐字；`neededKeys` 重复数组/空数组 | 逐条返回值/`$jsThrow`/计数；不因报错产生状态污染 |
+| `fa-t4i-errors-001` | 无 state `buildFactorMap/buildTriggerFactorMap(null/[]/Set()/数字)`（含 preFilter 开/关）；非可迭代 neededKeys（有 state，标 jsOnly）；未知 token `shouldSkipTickBuild` false、`buildFactorMap`/`buildTriggerFactorMap` null 且 skipped 不增；无 state `applyWalletTick` 仍抛 T4a 逐字；`neededKeys` 重复数组/空数组 | 逐条返回值/`$jsThrow`/计数；不因报错产生状态污染；未知 token 三断言（skip=false/build=None/trigger=None） |
 | `fa-t4i-random-001..003`（可选更多） | 确定性 PRNG 200–400 tick（直接/defer 乱序/chainLate/尘 tick/离群价）；随机 rosters/behavior/fresh/override；随机 factorParams（排除非有限或单独编码）；随机检查点 `neededKeys` 子集（从 fast 中随机抽、空集、全 fast、cheap、含 organic） | 每个检查点：完整 vs subset Object.is；键集精确 = requested∪(organic deps)；neededKeys 完整路径逐键对拍（含占位）；状态推进按 §2.5（不推进 vs 推进差异记录）；随机种子/最小反例落盘 |
 | `fa-t4i-large-001`（182） | 历史窗口 1–2 token 全量 tick（链上序 + 随机 wallet 回推） | 子集/cheap/完整 Object.is；大文件登记 `fixture-index.json`，不进 git |
 
@@ -831,12 +839,12 @@ rust/crates/richer-fa/src/
 1. `get_factor_keys(now)` 空实例恰 490 键，排序 sha256 == `07d95b…`，与矩阵 `factorKeys.keys` 逐键相等；preFilter 出窗实例恰 23 键且 `pre_filter_skipped` +1；feed off。
 2. 三份常量（176/108/12）与 sha 常量逐键匹配 JS；cheap ⊆ fast、organic ⊆ fast、cheap∪organic=110，无重复；`fast ∪ cheap ∪ organic` == fast 176。
 3. 子集快路径：未持仓任意 `requested ⊆ fast` 返回键集 `requested ∪ (含 organic ? 12 deps : ∅)`；对全部 176 单键 + 全 fast + cheap 逐键与完整路径 `Object.is`（T4a–T4h 全部键公式已落 Rust 后）。
-4. 完整路径 with neededKeys：base 445 键恒在场；45 条件组按 §2.3 门槛/整组/逐键规则发射；占位值逐键对拍 JS oracle（`fa-t4i-neededkeys-001`，含 102 处差异例）；`neededKeys=全部 490` 与完整可达键值一致；状态推进表（mmShape/organic/anchor/peakProfit/memo）逐项与 §2.5 一致。
+4. 完整路径 with neededKeys：base 445 键恒在场；45 条件组按 §2.3 门槛/整组/逐键规则发射；占位/跳算值与完整构建的差值键清单由 JS oracle 逐键录制（`fa-t4i-neededkeys-001`，不写死差值个数）；`neededKeys=全部 490` 与完整可达键值一致；状态推进表（mmShape/organic/anchor/peakProfit/memo）逐项与 §2.5 一致。
 5. 触发键收集/cheap：`collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`may_trigger` 复用 `richer-strategy` 且 T1/T2 测试仍过；主包实测 85/53 与 fixture；cheap 预筛 false 跳过触发 build、throw 保守继续、triggerOnly 触发后全量重建（BacktestEngine 接线单测语义在 Rust 引擎层落位并锁定；FA 层保证 `build_trigger` 行为）。
-6. preFilter：`set_pre_filter` 归一化/清除/边界/负 age/NaN/Infinity；单一谓词；`should_skip_tick_build ⇔ build_factor_map null`（含持仓/无 state/出窗）；subset 出窗不双计；`get_factor_keys` 出窗 23/1；引擎注入红线 14（全部买腿含 repeat 并集）在消费侧测试/文档锁定。
+6. preFilter：`set_pre_filter` 归一化/清除/边界/负 age/NaN/Infinity；单一谓词；**已注册 token** `should_skip_tick_build ⇔ build_factor_map 为 null`（含在窗/持仓/出窗）；**未知 token（无 state）** `should_skip=false`、`build_factor_map=null`、`build_trigger_factor_map=null`（任意 neededKeys 含数字不抛）、skipped 不增；subset 出窗不双计；`get_factor_keys` 出窗 23/1；引擎注入红线 14（全部买腿含 repeat 并集）在消费侧测试/文档锁定。
 7. emitFactors：false 不构建不 emit 不增 factorsEmitted；true 出窗不 emit；两段事件形状与 tick 字段（含 `||null`/`!=null` 语义）逐项；apply 两段恰一次。
 8. 键完整性审计：149 条件引用键 ⊆ 490；9 切片并集/互斥；矩阵 490；无重复键；`fdv` 覆盖语义；不引入未知因子。
-9. 热路径：结构审查无展开等价物/全表 clone/serde 序列化；`fa_t4i_perf_relative` 基准报告（阈值按 Lead 裁定，建议 <4 / ≤0.25× / ≤0.5×）；不回归 `fa-t4a` 27 fixtures 与 `t4a` 单测（除已计划的 61→490、`UnsupportedNeededKeys` 更新）。
+9. 热路径：结构审查无展开等价物/全表 clone/serde 序列化；**Lead Q5 性能目标**：同状态/同请求键集下 Rust 子集/触发路径 vs JS `buildFactorMap`（或等价）**≥2×**（若纯 subset 无法直接对 JS 同函数，则 Rust full vs JS full ≥2× 并报告 subset 相对 full 加速）；**附 benchmark 脚本与数据报告**（固定状态/seed/同机 JS baseline）；次要结构比值（<4 / ≤0.25× / ≤0.5×）作报告参考；不回归 `fa-t4a` **32 fixtures** 与 `t4a` 单测（除已计划的 61→490、`UnsupportedNeededKeys` 更新）。
 10. Fixture：§10.3 全必含场景录制并 JS↔Rust `compare.cjs` 通过（`keySetSorted` 数组精确）；错误/非有限编码正确（`$jsNumber`/`$jsThrow`/`$jsUndefined`）；fixture sha 与 source sha 固定基线 `093732b3`；T4a harness 不回归。
 11. `cargo test --manifest-path rust/Cargo.toml --workspace` 全绿、`cargo clippy`/warning 零新增；零 DB/零网络/无系统钟（`get_factor_keys` 等显式 `now_ms`）。
 12. 跨切片对签：T4a/b/c/d/e/f/g/h 与 T1/T2 相关 spec 的所有权/断言修订完成（§14）；Lead 对 OPEN-QUESTION 逐条落定。
@@ -980,12 +988,12 @@ currentVsLaunchPct, tradedBlkCount, minMaxBlockSpan, gmgnRouterBuySharePct, rise
 
 | 编号 | 问题 | 实测/现状 | 建议裁定（默认严格复刻 JS，不改策略语义） |
 |---|---|---|---|
-| Q1 | T4a–T4h 与 T4i 的 `neededKeys` 键集/占位契约对签 | T4b spec §4.5 写“完整字面量 490 键”；实测完整 neededKeys 返回 base 445 + 按请求条件组，未请求组占位/缺席（45 条件键）；T4a spec 的 61 键与 `UnsupportedNeededKeys` 与 T4i 冲突 | Lead 签字：以本 spec §2/§4 为准；通知 T4b spec 修订该句；T4a spec/harness/单元测试按 §10.1 更新；T4c/T4e/T4g 条件组与 T4h 投影占位逐键对拍 |
-| Q2 | T4i 持仓路径/preFilter 豁免 fixture 依赖 T4f 的 `_positions` 类型 | T4f spec 已落盘（将 `_positions` 强类型替换 T4a 的 `Vec<()>` 并定义 `setBuyState`/`clearBuyState`）；当前 Rust 代码仍为占位、encode 白名单无 `_positions`；JS 用 `setBuyState`/`clearBuyState`；T4i 需要 held 票测 `buildTriggerFactorMap` 走完整路径（445 键）与 preFilter 豁免 | Lead 定：推荐 T4f 先行落 `PositionState`/`set_buy_state`（或 encode patch `_positions`/harness `setBuyState` op），T4i held fixture 复用；否则 held 相关 fixture 延至 T4f 集成验收、T4i 仅做 Rust 单测直接 push 占位 `_positions`。须在 T4i 开工前定 |
-| Q3 | 子集函数内 3 个不可达漂移键 | 实测 `minVsFirstPricePct`、`maxTickGapAfter20TradesSec`（死发射）与 `famousCopyWalletSupplyPct`（只 `need()` 无发射）；plan 只记前 2 个 | 不修 JS 语义；不加入 fast list；Rust 保持公共 API 不可达（非 fast → 完整路径）；如在 `subset` 核中顺手实现死分支，须保证公共路径不可达且不误加入常量；登记 divergence |
+| Q1 | T4a–T4h 与 T4i 的 `neededKeys` 键集/占位契约对签 | T4b spec §4.5 原写“完整字面量 490 键”；实测完整 neededKeys 返回 base 445 + 按请求条件组，未请求组占位/缺席（45 条件键）；T4a spec 的 61 键与 `UnsupportedNeededKeys` 与 T4i 冲突 | Lead Q1 已签：以本 spec §2/§4 为准；**T4b spec §4.5 L428 已按 r4 勘误为 base 445 + 条件组**；T4a spec/harness/单元测试按 §10.1 更新；T4c/T4e/T4g 条件组与 T4h 投影占位逐键对拍 |
+| Q2 | T4i 持仓路径/preFilter 豁免 fixture 依赖 T4f 的 `_positions` 类型 | T4f spec 已落盘（`_positions` 强类型 `PositionState` + `setBuyState`/`clearBuyState`）；JS 用 `setBuyState`/`clearBuyState`；T4i 需要 held 票测 `buildTriggerFactorMap` 走完整路径（445 键）与 preFilter 豁免 | **Lead 裁定：T4i 持仓 fixture 引用 T4f 的 `PositionState` 强类型（部分键 patch 编码），fixture 用 T4f 规则种 positions；不再等独立类型。**（§9.2/§10.2） |
+| Q3 | 子集函数内不可达漂移键 | 死发射（仅内部直调可达）：`minVsFirstPricePct`、`maxTickGapAfter20TradesSec`、`HOLDER_HISTORY_FACTOR_KEYS` 7 键；仅 `needAny` 出现无发射（内部直调 `{}`）：`famousCopyWalletSupplyPct`、`top2HolderSupplyPct`、`top3HolderShare`、`top5HolderShare`、`sniperHolderShare`、`gmgnUserPct`；plan 只记前 2 个 | 不修 JS 语义；不加入 fast list；Rust 保持公共 API 不可达（非 fast → 完整路径）；如在 `subset` 核中顺手实现死分支，须保证公共路径不可达且不误加入常量；登记 divergence |
 | Q4 | `tickBuildSkip` 注释 vs 代码默认 | 代码 `_tickBuildSkip = backtestConfig.tickBuildSkip !== false`（默认开）；部分注释/测试标签写“默认 false” | 行为以代码为准（默认开）；T4i fixture/单测按默认开；JS 注释清理不在本迁移范围（如做需另立任务） |
-| Q5 | Rust 热路径性能门槛 | JS A2 比值 <4（本机实测 1.14–1.20）；子集/cheap 相对耗时见 §8.2；M1 Rust benchmark 尚未定绝对阈值 | Lead 定：建议采用 §8.2 建议值（比例 <4、8 键子集 ≤0.25×、110 cheap ≤0.5×完整），并以同机 JS 基线报告为参考；benchmark 放 182/CI 还是本地 release 单测由 Lead 定 |
-| Q6 | 消费侧触发键/preFilter 区间辅助函数 crate 归属 | `richer-strategy` 已有 `collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`may_trigger`，但无 `TRIGGER_CHEAP_KEYS`（richer-strategy 不依赖 richer-fa）；BacktestEngine 接线在 `richer-backtest`/`richer-engine` | Lead 定：建议引擎层（M2 `richer-backtest`/`richer-engine`）调用 `richer-strategy` + 传 `richer_fa::TRIGGER_CHEAP_KEYS` 计算两个 Set；T4i 只锁定 FA 侧 API/常量与 fixture `deriveTriggerKeys`，不要求 `richer-fa` 依赖 `richer-strategy` |
+| Q5 | Rust 热路径性能门槛 | JS A2 比值 <4（本机实测 1.14–1.20）；子集/cheap 相对耗时见 §8.2；M1 Rust benchmark 尚未定绝对阈值 | **Lead 裁定**：定义可测性能目标——同状态/同请求键集下 Rust 子集/触发路径 vs JS `buildFactorMap`（或等价）**≥2×**，须附 benchmark 脚本与数据；若纯 subset 无法直接对 JS 同函数，则对比 Rust full build 与 JS full build **≥2×** 并报告 subset 相对 full 加速（§8.2 item 6） |
+| Q6 | 消费侧触发键/preFilter 区间辅助函数 crate 归属 | `richer-strategy` 已有 `collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`may_trigger`，但无 `TRIGGER_CHEAP_KEYS`；BacktestEngine 接线在 `richer-backtest`/`richer-engine` | **Lead 裁定：键常量（fast/cheap/organic）留 `richer-fa`；消费侧 `collectFactorKeys`/`evaluateTri`/`mayTrigger` 留 `richer-strategy`（已迁移）；禁止 `richer-fa` 依赖 `richer-strategy` 循环。**引擎层以参数传入 `richer_fa::TRIGGER_CHEAP_KEYS`（§9.3） |
 | Q7 | `getFactorKeys` 探针副作用是否简化 | T4a Q2/Q17 已裁严格复刻（preFilter 出窗 23/1）；feed on memo 写由 T4g 落 | 保持严格复刻；Rust `get_factor_keys(now_ms)` 同 now 建探针与构建；不实现纯静态表。若未来 Lead 允许纯键表须登记 divergence 并改 T4a/T4i 两侧 |
 | Q8 | 常量导出面 | JS `_SUBSET_FAST_KEY_LIST` 私有（仅静态导出 TRIGGER_CHEAP_KEYS、ORGANIC_SHAPE_DEPENDENCY_KEYS、isOrganicShapeMatched） | Rust 推荐公开 `SUBSET_FAST_KEYS`/`TRIGGER_CHEAP_KEYS`/`ORGANIC_SHAPE_DEPENDENCY_KEYS`（只增可测性，不改行为）；若要求与 JS 导出面严格一致则 `SUBSET_FAST_KEYS` 可 `pub(crate)` + 测试可读；由 Lead 定 |
 | Q9 | organic 谓词/依赖清单/latch 的跨切片归属 | T4g spec 已落盘并声明 `_ORGANIC_SHAPE_DEPENDENCY_KEYS`、`isOrganicShapeMatched`、`_noteOrganicShapeState`/状态字段归 T4g；T4i spec 的 union 扩展须消费同一常量/谓词；T4e/T4c/T4b 提供 deps 键公式 | 按 T4g spec 落定：T4g 为常量/谓词/latch 唯一实现；T4i 只引用并实现两路径有效键集 union 与调度；两 spec 对拍同一组 fixture（§10.3 `fa-t4i-organic-001` 与 T4g organic fixture）；禁止双份常量或双份谓词 |
@@ -1000,4 +1008,4 @@ currentVsLaunchPct, tradedBlkCount, minMaxBlockSpan, gmgnRouterBuySharePct, rise
 - 本 spec 文件路径：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4i-spec.md`（仅此文件新增/修改；不 commit；不改 JS/Rust 代码）。
 - 键集核对：JS `getFactorKeys` 490 键与矩阵/9 切片并集 sha `07d95b…` 三方一致；三清单 176/108/12 sha 与包含关系；主包条件 85 键、cheap 53 键、全部条件引用 149 键 0 缺失。
 - 实测行为：见 §0.2/§0.3；已捕获 T4a/T4b/T4c/plan 的 7 处文档偏差（§0.4）与 12 条 OPEN-QUESTION（§14）。
-- 风险：T4f `_positions` 类型/种子（Q2）、T4g/T4i organic 归属对签（Q9）、T4b/T4a spec/harness 更新（Q1）、Rust 性能阈值待 Lead（Q5）、工作区并行会话文件改动可能影响合并（本 spec 只新增本文件）。
+- 风险：T4f `PositionState` 种子（Q2 已裁：引用 T4f 强类型/按其规则种 positions）、T4g/T4i organic 归属对签（Q9 已核）、T4a harness/单测更新（Q1 已裁，T4b L428 已勘误）、性能目标（Q5 已裁：≥2× + 附 benchmark 脚本与数据）、Q6 已裁（常量留 richer-fa，消费侧留 richer-strategy，禁止反向依赖）、工作区并行会话文件改动可能影响合并（本 spec 只新增本文件）。
