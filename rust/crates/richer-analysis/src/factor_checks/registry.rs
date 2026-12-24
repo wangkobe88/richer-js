@@ -8,7 +8,7 @@ use richer_strategy::JsVal;
 
 include!("registry_generated.rs");
 
-pub const FACTOR_PREBUY_VERSION: &str = "FP183";
+pub use richer_strategy::strategy::constants::FACTOR_PREBUY_VERSION;
 
 fn make_set(items: &[&'static str]) -> std::collections::HashSet<&'static str> {
     items.iter().copied().collect()

@@ -184,6 +184,17 @@ impl CheatCheckService {
                 ));
             }
             let pull_v = prop(prebuilt, "pull");
+            if matches!(pull_v, JsVal::Null | JsVal::Undefined) {
+                let word = if matches!(pull_v, JsVal::Null) {
+                    "null"
+                } else {
+                    "undefined"
+                };
+                return Err(format!(
+                    "Cannot read properties of {} (reading 'anchorTickCount')",
+                    word
+                ));
+            }
             let anchor_count = prop(&pull_v, "anchorTickCount");
             if js_lt(&anchor_count, &JsVal::Number(self.cfg.min_ticks)) {
                 self.stats.skipped_insufficient_ticks += 1;

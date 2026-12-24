@@ -10,11 +10,10 @@ use crate::cheat_result_mapper::{EXT_PHENOMENON_IDS, PHENOMENON_IDS};
 use crate::engine_contract::JsThrowError;
 use crate::factor_checks::act_judge;
 
-pub const CHEAT_FACTOR_VERSION: &str = "CF1";
-pub const ACT_FRONT_FACTOR_VERSION: &str = "AF3";
-pub const BUY_POINT_FACTOR_VERSION: &str = "BPF3";
-/// Historical Jev question-set version (metadata/audit only).
-pub const BUY_POINT_QUESTIONS_VERSION: &str = "BP69";
+pub use richer_strategy::strategy::constants::{
+    ACT_FRONT_FACTOR_VERSION, BUY_POINT_FACTOR_VERSION, BUY_POINT_QUESTIONS_VERSION,
+    CHEAT_FACTOR_VERSION,
+};
 pub const BUY_POINT_QUESTION_IDS: [&str; 3] = [
     "market_pattern",
     "entry_shape",

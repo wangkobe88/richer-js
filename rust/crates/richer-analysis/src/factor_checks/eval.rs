@@ -13,7 +13,7 @@ use crate::factor_checks::arms::{
 };
 use crate::factor_checks::gates::{build_factor_gates, filter_arms_by_class};
 use crate::factor_checks::registry::{
-    is_regular_arm, ONLY_HITS_ORDER,
+    is_regular_arm, FACTOR_PREBUY_VERSION, ONLY_HITS_ORDER,
 };
 
 fn string_items(v: &JsVal) -> Option<Vec<String>> {
@@ -289,7 +289,7 @@ pub fn evaluate_factor_pre_buy(
     let mut out: Vec<(String, JsVal)> = vec![
         ("pass".to_string(), JsVal::Bool(pass)),
         ("reason".to_string(), reason),
-        ("version".to_string(), JsVal::str("FP183")),
+        ("version".to_string(), JsVal::str(FACTOR_PREBUY_VERSION)),
         ("famous".to_string(), famous),
         ("arms".to_string(), eff_arms_val),
     ];

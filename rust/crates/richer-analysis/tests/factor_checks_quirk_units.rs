@@ -10,6 +10,7 @@ use richer_analysis::factor_checks::act_judge::{
 use richer_analysis::factor_checks::arms::{
     eval_explicit_arm, eval_regular_arm, judge_famous_danger, last_min_buy_stats_all,
 };
+use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
 use richer_analysis::factor_checks::eval::evaluate_factor_pre_buy;
 use richer_analysis::factor_checks::gates::{
     filter_arms_by_class, gate_activated, build_factor_gates,
@@ -539,4 +540,181 @@ fn act_judge_opts_truthiness_and_override_keys() {
         assert_eq!(prop(&r, "act"), JsVal::Null);
         assert_eq!(prop(&r, "model"), JsVal::str("factor@AF3"));
     }
+}
+
+
+#[test]
+fn famous_danger_negative_infinity_and_ieee_edges() {
+    // JS judgeFamousDanger compares raw `typeof === 'number'` trace values:
+    // only null-check, no Number.isFinite guard (spec §2.5.1 / §2.1.2 / §14).
+    let snap = |total_buy: Value, chg30: Value, follow: Value| -> JsVal {
+        let mut ft = vec![
+            ("wallets", JsVal::array(vec![JsVal::str("0xf")])),
+            ("groupBuyBnb", JsVal::Number(1.0)),
+            ("groupSellBnb", JsVal::Number(0.5)),
+        ];
+        if !matches!(follow, Value::Null) {
+            ft.push(("famousFollowBnb", d(follow.clone())));
+        }
+        let mut bd = vec![("famousTraces", obj(ft))];
+        if !matches!(chg30, Value::Null) {
+            bd.push(("chg30Pct", d(chg30.clone())));
+        }
+        let mut cd = Vec::new();
+        if !matches!(total_buy, Value::Null) {
+            cd.push(("totalBuyBnb", d(total_buy.clone())));
+        }
+        obj(vec![
+            ("buyDerived", obj(bd)),
+            ("cheatDerived", obj(cd)),
+        ])
+    };
+    let neg_inf = json!({"$jsNumber": "-Infinity"});
+    let nan = json!({"$jsNumber": "NaN"});
+    let pos_inf = json!({"$jsNumber": "Infinity"});
+
+    // dumping via chg30Pct = -Infinity (totalBuyBnb >= 2 so thin skipped)
+    let r = judge_famous_danger(&snap(json!(3), neg_inf.clone(), json!(null))).unwrap();
+    assert_eq!(prop(&r, "hit"), JsVal::Number(1.0));
+    assert_eq!(prop(&r, "branch"), JsVal::str("fam_holding_dumping"));
+    assert_eq!(prop(&r, "reason"), JsVal::str("fam_holding_dumping"));
+    assert!(matches!(prop(&prop(&r, "trace"), "chg30Pct"), JsVal::Number(n) if n == f64::NEG_INFINITY));
+
+    // thin via totalBuyBnb = -Infinity (famousFollowBnb missing -> null)
+    let r = judge_famous_danger(&snap(neg_inf.clone(), json!(null), json!(null))).unwrap();
+    assert_eq!(prop(&r, "hit"), JsVal::Number(1.0));
+    assert_eq!(prop(&r, "branch"), JsVal::str("fam_holding_thin"));
+    assert_eq!(prop(&r, "reason"), JsVal::str("fam_holding_thin"));
+    let tr = prop(&r, "trace");
+    assert_eq!(prop(&tr, "famousFollowBnb"), JsVal::Null);
+    assert_eq!(prop(&tr, "followExempt"), JsVal::Bool(false));
+    assert!(matches!(prop(&tr, "totalBuyBnb"), JsVal::Number(n) if n == f64::NEG_INFINITY));
+
+    // thin wins over dumping when both are -Infinity (thin branch first)
+    let r = judge_famous_danger(&snap(neg_inf.clone(), neg_inf.clone(), json!(null))).unwrap();
+    assert_eq!(prop(&r, "branch"), JsVal::str("fam_holding_thin"));
+
+    // +Infinity/NaN/string do not compare true for < 2 / < -15
+    for (tb, c30) in [
+        (pos_inf.clone(), json!(null)),
+        (nan.clone(), json!(null)),
+        (json!("1"), json!(null)),
+        (json!(3), pos_inf.clone()),
+        (json!(3), nan.clone()),
+        (json!(3), json!("-20")),
+    ] {
+        let r = judge_famous_danger(&snap(tb, c30, json!(null))).unwrap();
+        assert_eq!(prop(&r, "hit"), JsVal::Number(0.0));
+        assert_eq!(prop(&r, "branch"), JsVal::str("fam_clear"));
+    }
+    // missing fields -> trace null, clear
+    let r = judge_famous_danger(&snap(json!(null), json!(null), json!(null))).unwrap();
+    assert_eq!(prop(&r, "branch"), JsVal::str("fam_clear"));
+
+    // evaluateFactorPreBuy pass flip: totalBuyBnb=-Infinity must reject fam_holding_thin
+    let ev_snap = d(json!({
+        "buyDerived": {
+            "famousTraces": {"wallets": ["0xf"], "groupBuyBnb": 1, "groupSellBnb": 0.5}
+        },
+        "cheatDerived": {"totalBuyBnb": neg_inf}
+    }));
+    let r = evaluate_factor_pre_buy(&ev_snap, &JsVal::Undefined).unwrap();
+    assert_eq!(prop(&r, "pass"), JsVal::Bool(false));
+    assert_eq!(prop(&r, "reason"), JsVal::str("fam_holding_thin"));
+    assert_eq!(
+        prop(&r, "arms"),
+        JsVal::array(vec![JsVal::str("fam_holding_thin")])
+    );
+    let gates = arr(&prop(&r, "gates"));
+    let fam = gates
+        .iter()
+        .find(|g| prop(g, "id") == JsVal::str("fam_holding"))
+        .unwrap();
+    assert_eq!(prop(fam, "hit"), JsVal::Bool(true));
+    assert_eq!(prop(fam, "blocked"), JsVal::Bool(true));
+    let dump_snap = d(json!({
+        "buyDerived": {
+            "famousTraces": {"wallets": ["0xf"], "groupBuyBnb": 1, "groupSellBnb": 0.5},
+            "chg30Pct": {"$jsNumber": "-Infinity"}
+        },
+        "cheatDerived": {"totalBuyBnb": 3}
+    }));
+    let r = evaluate_factor_pre_buy(&dump_snap, &JsVal::Undefined).unwrap();
+    assert_eq!(prop(&r, "pass"), JsVal::Bool(false));
+    assert_eq!(prop(&r, "reason"), JsVal::str("fam_holding_dumping"));
+}
+
+#[test]
+fn cheat_service_act_front_prebuilt_bad_pull_typeerrors() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let mk = || {
+        let logs: Rc<RefCell<Vec<(String, String)>>> = Rc::new(RefCell::new(Vec::new()));
+        let logs2 = logs.clone();
+        let mut deps = CheatDeps::default();
+        deps.factor_mode = true;
+        deps.now = Some(Box::new(|| 1700000000000.0));
+        deps.logger = Some(Box::new(move |level: &str, msg: &str| {
+            logs2.borrow_mut().push((level.to_string(), msg.to_string()));
+        }));
+        let svc = CheatCheckService::new(
+            &d(json!({"enabled": true, "settleDelayMs": 0, "minTicks": 5})),
+            deps,
+        )
+        .unwrap();
+        (svc, logs)
+    };
+
+    // prebuilt={} -> pull undefined -> reading 'anchorTickCount' TypeError
+    let (mut svc, logs) = mk();
+    let r = svc.act_front_factor_from_prebuilt(&d(json!({})));
+    assert_eq!(prop(&r, "status"), JsVal::str("fail"));
+    assert_eq!(
+        prop(&r, "reason"),
+        JsVal::str("Cannot read properties of undefined (reading 'anchorTickCount')")
+    );
+    assert_eq!(svc.stats.errors, 1);
+    assert_eq!(svc.stats.act_front_routed.fail_open, 1);
+    let entries = logs.borrow().clone();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].0, "warn");
+    assert!(entries[0]
+        .1
+        .contains("AF 因子链（统一门层）异常 | Cannot read properties of undefined (reading 'anchorTickCount')"));
+
+    // prebuilt={pull:null} -> reading 'anchorTickCount' of null TypeError
+    let (mut svc, logs) = mk();
+    let r = svc.act_front_factor_from_prebuilt(&d(json!({"pull": null})));
+    assert_eq!(prop(&r, "status"), JsVal::str("fail"));
+    assert_eq!(
+        prop(&r, "reason"),
+        JsVal::str("Cannot read properties of null (reading 'anchorTickCount')")
+    );
+    assert_eq!(svc.stats.errors, 1);
+    assert_eq!(svc.stats.act_front_routed.fail_open, 1);
+    assert!(logs.borrow()[0]
+        .1
+        .contains("AF 因子链（统一门层）异常 | Cannot read properties of null (reading 'anchorTickCount')"));
+
+    // Non-nullish primitive pull does NOT throw: undefined < minTicks false -> no_cheat_derived.
+    for pull in [json!(5), json!("x"), json!(true)] {
+        let (mut svc, logs) = mk();
+        let r = svc.act_front_factor_from_prebuilt(&d(json!({"pull": pull})));
+        assert_eq!(prop(&r, "status"), JsVal::str("fail"));
+        assert_eq!(prop(&r, "reason"), JsVal::str("no_cheat_derived"));
+        assert_eq!(svc.stats.errors, 0);
+        assert_eq!(svc.stats.act_front_routed.fail_open, 1);
+        assert!(logs.borrow().is_empty());
+    }
+    // Object pull: missing anchorTickCount -> undefined < minTicks false -> no_cheat_derived;
+    // anchorTickCount below minTicks -> insufficient_ticks.
+    let (mut svc, _) = mk();
+    let r = svc.act_front_factor_from_prebuilt(&d(json!({"pull": {"anchorTickCount": 1}})));
+    assert_eq!(prop(&r, "status"), JsVal::str("insufficient_ticks"));
+    assert_eq!(prop(&r, "anchorTickCount"), JsVal::Number(1.0));
+    assert_eq!(svc.stats.errors, 0);
+    let (mut svc, _) = mk();
+    let r = svc.act_front_factor_from_prebuilt(&d(json!({"pull": {"anchorTickCount": 10}})));
+    assert_eq!(prop(&r, "reason"), JsVal::str("no_cheat_derived"));
+    assert_eq!(svc.stats.errors, 0);
 }

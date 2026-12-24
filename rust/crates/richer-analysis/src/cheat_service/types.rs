@@ -27,8 +27,7 @@ pub const SELL_DRIVEN_PRESEG_MIN_BNB_PER_MIN: f64 = 0.5;
 pub const SELL_DRIVEN_PRESEG_MIN_TICKS_PER_MIN: f64 = 6.0;
 pub const SELL_DRIVEN_EXIT_SELL_BUY_RATIO: f64 = 3.0;
 
-pub const CHEAT_FACTOR_VERSION: &str = "CF1";
-pub const ACT_FRONT_FACTOR_VERSION: &str = "AF3";
+pub use richer_strategy::strategy::constants::{ACT_FRONT_FACTOR_VERSION, CHEAT_FACTOR_VERSION};
 
 pub fn factor_model(version: &str) -> String {
     format!("factor@{}", version)

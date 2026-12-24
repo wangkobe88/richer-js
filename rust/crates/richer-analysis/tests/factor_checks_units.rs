@@ -1060,17 +1060,18 @@ fn gate_layer_resolution_usage_plan() {
     assert_eq!(prop(&usage, "bp"), JsVal::Bool(true));
 
     let skip = resolve_activation_val(&d(json!({
-        "factorCheckArms": "skip", "tpaCheck": "skip", "actFrontGate": "pass",
+        "factorCheckArms": "skip", "tpaCheck": "skip", "actFront": "pass",
         "cheatCheck": "skip", "buyPoint": "skip"
     })));
     let usage = gate_usage_val(&skip);
     assert_eq!(prop(&usage, "fp"), JsVal::Bool(false));
+    assert_eq!(prop(&usage, "af"), JsVal::Bool(false));
     assert_eq!(prop(&usage, "bp"), JsVal::Bool(false));
 
     // activation-only arms skip + fpActiveArms non-empty -> fp is used (armed)
     let armed = resolve_activation_val(&d(json!({
         "factorCheckArms": "skip", "factorCheckArmActivate": ["wash_wallet_cluster"],
-        "tpaCheck": "skip", "actFrontGate": "pass", "cheatCheck": "skip", "buyPoint": "skip"
+        "tpaCheck": "skip", "actFront": "pass", "cheatCheck": "skip", "buyPoint": "skip"
     })));
     assert_eq!(
         prop(&armed, "fpActiveArms"),
@@ -1162,4 +1163,67 @@ fn services_default_factor_mode_false() {
         ]
     );
     assert_eq!(mr::FACTOR_GENERATION_KEY, "v2");
+}
+
+
+#[test]
+fn version_constants_reexport_richer_strategy_owner() {
+    use richer_strategy::strategy::constants as owner;
+    // Values are the owner's constants (single source).
+    assert_eq!(FACTOR_PREBUY_VERSION, owner::FACTOR_PREBUY_VERSION);
+    assert_eq!(CHEAT_FACTOR_VERSION, owner::CHEAT_FACTOR_VERSION);
+    assert_eq!(ACT_FRONT_FACTOR_VERSION, owner::ACT_FRONT_FACTOR_VERSION);
+    assert_eq!(BUY_POINT_FACTOR_VERSION, owner::BUY_POINT_FACTOR_VERSION);
+    assert_eq!(BUY_POINT_QUESTIONS_VERSION, owner::BUY_POINT_QUESTIONS_VERSION);
+    assert_eq!(
+        richer_analysis::factor_checks::ACT_FRONT_QUESTIONS_VERSION,
+        owner::ACT_FRONT_QUESTIONS_VERSION
+    );
+    assert_eq!(
+        richer_analysis::factor_checks::CHEAT_QUESTIONS_VERSION,
+        owner::CHEAT_QUESTIONS_VERSION
+    );
+    assert_eq!(
+        richer_analysis::factor_checks::POINT_TYPE_VERSION,
+        owner::POINT_TYPE_VERSION
+    );
+
+    // Source lock: no duplicate literal definitions in analysis; modules must
+    // re-export from `richer_strategy::strategy::constants`.
+    let registry_src = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/factor_checks/registry.rs"
+    ));
+    assert!(!registry_src.contains("pub const FACTOR_PREBUY_VERSION"));
+    assert!(registry_src.contains("richer_strategy::strategy::constants::FACTOR_PREBUY_VERSION"));
+    let responders_src = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/factor_checks/responders.rs"
+    ));
+    for name in [
+        "CHEAT_FACTOR_VERSION",
+        "ACT_FRONT_FACTOR_VERSION",
+        "BUY_POINT_FACTOR_VERSION",
+        "BUY_POINT_QUESTIONS_VERSION",
+    ] {
+        assert!(
+            !responders_src.contains(&format!("pub const {}:", name)),
+            "local duplicate const {}",
+            name
+        );
+    }
+    assert!(responders_src.contains("richer_strategy::strategy::constants"));
+    let cheat_types_src = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/cheat_service/types.rs"
+    ));
+    assert!(!cheat_types_src.contains("pub const CHEAT_FACTOR_VERSION"));
+    assert!(!cheat_types_src.contains("pub const ACT_FRONT_FACTOR_VERSION"));
+    assert!(cheat_types_src.contains("richer_strategy::strategy::constants"));
+    let eval_src = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/factor_checks/eval.rs"
+    ));
+    assert!(!eval_src.contains("\"FP183\""));
+    assert!(eval_src.contains("FACTOR_PREBUY_VERSION"));
 }

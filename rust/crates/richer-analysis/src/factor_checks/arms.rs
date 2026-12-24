@@ -1904,7 +1904,7 @@ pub fn judge_famous_danger(snapshot: &JsVal) -> Result<JsVal, JsThrowError> {
     ]);
     if let Some(sr) = sold_ratio {
         if sr < FAM_HOLDING_SOLD_RATIO {
-            if let Some(tb) = fin(&trace.prop("totalBuyBnb")) {
+            if let JsVal::Number(tb) = trace.prop("totalBuyBnb") {
                 if tb < FAM_THIN_TOTAL_BUY_BNB {
                     let fb = match ft.prop("famousFollowBnb") {
                         JsVal::Number(n) => Some(n),
@@ -1934,7 +1934,7 @@ pub fn judge_famous_danger(snapshot: &JsVal) -> Result<JsVal, JsThrowError> {
                     ]));
                 }
             }
-            if let Some(c30) = fin(&trace.prop("chg30Pct")) {
+            if let JsVal::Number(c30) = trace.prop("chg30Pct") {
                 if c30 < FAM_DUMPING_CHG30_PCT {
                     return Ok(JsVal::object_pairs([
                         ("hit", JsVal::Number(1.0)),
