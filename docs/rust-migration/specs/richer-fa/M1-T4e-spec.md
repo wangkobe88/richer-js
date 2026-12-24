@@ -10,7 +10,7 @@
   - plan §5.2 M1-T4e 键列表解析 **81 键、去重 81**，sha 与上一致；
   - 9 切片两两无重复、并集 **490**；JS `new FourMemeFactorAggregator({}).getFactorKeys()` 实测 **490** 键，全量 sha = `07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039`；T4e 81 键在 `getFactorKeys()` 与 `docs/rust-migration/pointtype-arm-matrix.json.factorKeys.keys` 中 **0 缺失**；
   - 空态（`registerToken(createdAtMs=T0,totalSupply=1e9)` → `buildFactorMap(T0+60000)`，无 tick）**81 键全部显式在场**；默认值逐组见 §2.3/§8.1。
-- 原则：**严格逐位复刻 JS 语义，不改任何策略含义**；JS 历史古怪行为默认同样严格复刻（见 §13 OPEN-QUESTIONS）；只有会改变业务语义的歧义才升级 Lead/用户。
+- 原则：**严格逐位复刻 JS 语义，不改任何策略含义**；JS 历史古怪行为默认同样严格复刻（见 §13 已闭合裁定与余下未决）；只有会改变业务语义的歧义才升级 Lead/用户。
 
 ---
 
@@ -110,12 +110,12 @@
 |---|---|---|
 | 纯函数 | `rtApproxEq`（相对 1e-9）、`rtAmountKey`（`toPrecision(10)`） | 155–162 |
 | 纯函数 | `_rtBookRefreshMin`、`rtBookContribution` | 270–303 |
-| 纯函数 | `_sweepBlockStats`（T4d 两键 helper，见 §1.3） | 533–563 |
+| 共享 helper（外部，**T4d 提供**） | `max_block_buy_circ_pct(state, circDen)`（T4e 不实现/不复制；仅集成层需要 JS 12 值形状时调用；§1.3） | T4d §4.7 |
 | 写点（价格段） | `_noteSameBlockEqBnbPair` | 3498–3534 |
 | 写点（价格段） | `_bundleTrackBlock`、`_bundleEvalBlock` | 3402–3447 |
 | 写点（价格段） | `_blockLiqMap` / `_updateCurBlockTick` / `_blockFirstTsAll` / `_blockTickCountAll`（调用点） | 2641–2658 |
 | 写点（价格段） | `_updateCurBlockReliable`（调用点 `if (priceReliable)`） | 2698–2699, 8917–8925 |
-| 写点（钱包段） | `_maxSingleBuyTickBnb`、`_trackEntrySmallSellBundle`、`_sellBlockMap`、`_bundleBlocks` 钱包写入、`_trackEqualBundleBuy`、`_roundTripNoteTick`、`_buyAmountsAll`、`_blockBuyAgg`、`_blockBuyBnbAll`、`_maxBlockBuyTokens/_maxBlockBuyBnb/top2`、`_blockBuyWalletsAll`、`_multiWalletBlockBuyers`、`_blockBuyWalletBnbAll`、`_trackSmallBundle5Block`、`_evenBuyBuckets`、`_buyBlockTrack`、`_launchWindowAdvance`、launch 钱包/块表、`_pruneBundleEvents` 调用点 | 3676–4371（见 §5.2） |
+| 写点（钱包段） | `_maxSingleBuyTickBnb`、`_trackEntrySmallSellBundle`、`_sellBlockMap`、`_bundleBlocks` 钱包写入、`_trackEqualBundleBuy`、`_roundTripNoteTick`（pos 波次经 T4f helper/同式）、`_buyAmountsAll`、`_blockBuyAgg`、`_blockBuyBnbAll`、`_maxBlockBuyTokens/_maxBlockBuyBnb/top2`、`_blockBuyWalletsAll`、`_multiWalletBlockBuyers`、`_blockBuyWalletBnbAll`、`_trackSmallBundle5Block`、`_buyBlockTrack`、`_launchWindowAdvance`、launch 钱包/块表、`_pruneBundleEvents` 调用点（**`_evenBuyBuckets` 写点归 T4d，本片只读**） | 3676–4371（见 §5.2） |
 | 写点 helper | `_buyBlockTrack`、`_buyBlockJudge`、`_registerClosedBuyBlock`、`_buyBlockContrib`、`_buyBlockApply`、`_buyBlockWinSharePct` | 3283–3317, 3319–3327, 3331–3340, 3381–3383, 3386–3391, 3345–3357 |
 | 写点 helper | `_roundTripNoteTick` | 3542–3641 |
 | 写点 helper | `_trackSmallBundle5Block` | 3649–3674 |
@@ -128,51 +128,56 @@
 | 读点 helper | `_launchBundleFactors` | 8497–8736 |
 | 读点 helper | `_firstBigBuySinceFactors` | 7457–7527 |
 | 读点 helper | `_curBlockPriceFactors`、`_prevBlockPriceFactors`、`_peakMcapFactor`、`_curBlockSellBundleDump` | 8933–8948, 8951–8958, 8961–8964, 8976–9013 |
-| 读点 helper（T4f 键） | `_entrySmallSellBundleFactors`（见 §1.3/§6.7.3） | 9025–9056 |
+| 跨切片参考（**T4f 独占实现，非 T4e 交付**） | `_entrySmallSellBundleFactors`（仅 T4f §5.9；§6.7.3 为参考公式） | 9025–9056 |
 | 读点写发射 | `_buildFactorMap` 各键/组（见 §7.9）；`_buildSubsetFactorMap`（§7.9.3） | 10068–10110, 10382–10584, 11176–11329, 11515–11613, 11806–11810, 9445–9527, 9595–9604, 9720–9736 |
 | 常量 | `RT_WALLET_MATCH_REL_TOL`、`RT_AMOUNT_KEY_PRECISION`、`SB_EQ_BNB_PAIR_BAND_LN`、`SB_EQ_BNB_PAIR_KEEP_BLOCKS`、`POST_FILL_RT_WAVE_*`、`EQUAL_BUNDLE_*`、`BUNDLE_PUMP_*`、`MICRO_BUNDLE_*`、`SMALL_BUNDLE_BLOCK_*`、`BUY_AMOUNT_CORE_*`、`FIRST_BIG_BUY_BLOCK_MIN_BNB_05/08`、`BUY_BLOCK_WIN_N`、`TRADED_BLK_WIN30S/60S_MS`、`_LAUNCH_MAX_WALLETS`、`LAUNCH_FIRST_WAVE_MS`、`LAUNCH_BUNDLE_WAVE_MIN_WALLETS`、`FIRST_BLOCK_BUYER_*` | 见 §4 |
 | 键组常量 | `_BUNDLE_CLUSTER_FACTOR_KEYS/_ZERO`、`_BUNDLED_AVG_FACTOR_KEYS`、`_LAUNCH_BUNDLE_FACTOR_KEYS/_ZERO`、`_CUR_BLOCK_FACTOR_KEYS`、`_SELLPOINT_BLOCK_EXTRA_KEYS`、`_CIRC_DEN_FACTOR_KEYS`、`_ORGANIC_SHAPE_DEPENDENCY_KEYS`、`_FIRST_BIG_BUY_FACTOR_KEYS`、`_TRIGGER_CHEAP_KEY_LIST`、`_SUBSET_FAST_KEY_LIST` | 315–320, 1183–1213, 1316–1384, 1393–1446 |
 | 外部常量 | `ENTRY_SMALL_SELL_BUNDLE`、`ENTRY_SMALL_SELL_BUNDLE_LOOSE05`（`src/market-analysis/entry-small-sell-bundle-exit.js`） | 文件 17–34 行 |
 
-### 1.3 跨切片依赖 / 所有权（**必须与 T4a/T4b/T4c/T4d/T4f 对齐；冲突项见 §13 Q1**）
+### 1.3 跨切片依赖 / 所有权（**Lead 已裁定并闭合；本片按此实现，不再待签**）
 
-| 方向 | 内容 | 本片动作 | 需他片确认 |
+> 本轮已落实 Lead 跨切片裁定：T4d 提供共享纯 helper `sweep_block_stats(...)` 与 `max_block_buy_circ_pct(state, circ_den)`；`_maxBlockBuyCircPct` 键归 T4d，T4e 不实现/不复制公式；`_evenBuyBuckets` 写点归 T4d，T4e 只读；`_entrySmallSellBundleFactors` reader 仅 T4f，T4e 只写事件状态与 `curBlockSellBundleDump`；`_roundTripNoteTick` 属 T4e，pos 字段经 T4f `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式写入。时间类型统一 `TimeMs = f64`（§2.4）。
+
+| 方向 | 内容 | 本片动作 | 对接裁定 |
 |---|---|---|---|
 | 本片写→他片读 | `_blockBuyAgg`（`{t,b,bnbB,wallets}`，钱包段 L4146–4156；`_pruneBundleEvents` L6313–6318 裁剪） | **T4e 写**（plan §6 T4e 明确） | T4c `legGap*` 只读；注意 `t`=首个到达买 tick ts（非 min，§1.4/§6.10） |
-| 本片写→他片读 | `_blockBuyWalletsAll` / `_blockBuyBnbAll` / `_sweepBlockStats` 纯函数 | **T4e 写两张全史 Map**；`_sweepBlockStats` 按 plan F4 由 T4e 提供纯函数 | T4d 用它们产出 `maxBlockBuyWallets` / `postSweepMedBlockBuyBnb`（T4d 键）；T4d 调用 T4e helper 或同式（需 Lead 签） |
-| 本片 helper→T4d 键 | `_bundleClusterFactors` 返回 12 键含 `maxBlockBuyCircPct` | T4e 按 JS 原样实现整 helper（含第 12 值） | `maxBlockBuyCircPct` 键归 **T4d**（plan §5.2）、不在 T4e 81 键；T4d 调 T4e helper / 共用 `_circDen` 与 `_maxBuyBlockWallets` |
-| 本片写→T4f 读 | `_maxEqualBundleWallets`、`_pendingBundleBlock`、`_maxBlockBuy...`（T4f `sinceEntryEqualBundleWallets`/`entryMaxEqualBundleWallets`） | **T4e 写** `_trackEqualBundleBuy` / `_settleEqualBundleBlock`；`setBuyState` 清零 `_maxEqualBundleWallets` 与 `revertEntryAnchors` 复位 bundle 锚归 T4f API（§5.4） | T4f 实现 setBuyState 清零与 revertEntryAnchors 复位；本片定义语义 |
-| 本片写→T4f 读 | `_entrySmallSellBlocks` / `_entrySmallSellBundleCandidateBlocks` / `_entrySmallSellBundlePruneAt` / `_walletFirstBuyBlock` | **T4e 写**（`_trackEntrySmallSellBundle`） | T4f 的 `secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets` 读它们；`_entrySmallSellBundleFactors` 公式见 §6.7.3（键归 T4f，建议 T4f 实现或调用 T4e 共享 helper，Lead 签） |
-| T4f 写→本片读 | `_firstBlockBuyerBnb`（首块买入钱包 BNB 累计，L3696–3699） | T4e **只读**产 `firstBlockBuyMaxWalletBnb` | T4f 按 JS L3696–3699 写（条件/键名见 §6.10.10）；T4e fixture 可 patchTokenState 种 |
-| T4f 写/API→本片写 | `_positions`（`buyTime`、`_pwRtWaveGroups`、`_pwRtWaveMax`）、`setBuyState` 设 `_bundleCountingSince`、`revertEntryAnchors` 复位 `_bundleCountingSince/_entryBundleBuyClusters/_entryBundlePairMinGapSec/_bundleClusterTs` | T4e `_roundTripNoteTick` 写 pos `_pwRtWaveGroups/_pwRtWaveMax`（同一 JS 函数 L3621–3639）；`_bundleEvalBlock` 读 `_bundleCountingSince` | T4f PositionState 必须含这 3 字段；`revertEntryAnchors` 语义见 §5.4 |
-| T4a 写→本片读 | `_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`、`firstTickAt`、`firstBlockNumber`、`totalBuyBnb`、`totalSupply`、`_tradedBlockPrices`/`_tradedBlockCount`（链字段 `{blockNumber,ts,price}`）、`_circTokens`、`_walletNetTokens`、`_buyerAddresses`、`_relFirstPriceBnb/_minRelPriceBnb/_firstBuyPriceBnb`、`_perTokenLaunch` | T4e **只读**（首块/块链/第一买入块锚/分母） | `_tradedBlockPrices` 字段与裁剪由 T4a 负责（T4a §5 34.2）；本片不写它 |
+| 本片写→他片读 | `_blockBuyWalletsAll` / `_blockBuyBnbAll` | **T4e 写两张全史 Map**（`_maxBuyBlockWallets` 同由本片写，与 `_blockBuyAgg[blk].wallets` 同引用） | **T4d 提供共享纯 helper `sweep_block_stats(...)` / `max_block_buy_circ_pct(state, circ_den)`**，读取这些状态产 `maxBlockBuyWallets`/`postSweepMedBlockBuyBnb`/`maxBlockBuyCircPct`；**T4e 不实现/不复制 `_sweepBlockStats` 或 `maxBlockBuyCircPct` 公式** |
+| 本片 helper→T4d 键 | `_bundleClusterFactors` 的 T4e 部分只产 **11 键**（§1.1 除 T4d `maxBlockBuyCircPct`） | T4e 实现 11 键读点；**不计算第 12 键** | `maxBlockBuyCircPct` 键归 **T4d**（plan §5.2）、不在 T4e 81 键；若集成层保留 JS 12 值形状，由 T4d helper `max_block_buy_circ_pct` 提供并由 T4d/T4i 组装；T4e 不写双公式 |
+| 本片写→T4f 读 | `_maxEqualBundleWallets`、`_pendingBundleBlock`（T4f `sinceEntryEqualBundleWallets`/`entryMaxEqualBundleWallets`） | **T4e 写** `_trackEqualBundleBuy` / `_settleEqualBundleBlock`；`setBuyState` 清零 `_maxEqualBundleWallets` 与 `revertEntryAnchors` 复位 bundle 锚归 T4f API（§5.4） | T4f 实现 setBuyState 清零与 revertEntryAnchors 复位；本片定义语义 |
+| 本片写→T4f 读 | `_entrySmallSellBlocks` / `_entrySmallSellBundleCandidateBlocks` / `_entrySmallSellBundlePruneAt` / `_walletFirstBuyBlock` | **T4e 写**（`_trackEntrySmallSellBundle`）+ T4e 81 键 `curBlockSellBundleDump` | **reader `_entrySmallSellBundleFactors` 仅 T4f 实现**（T4f §5.9，两键 `secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets`）；T4e 不实现/不提供共享 helper；§6.7.3 仅为跨切片参考公式 |
+| T4f 写→本片读 | `_firstBlockBuyerBnb`（首块买入钱包 BNB 累计，L3696–3699） | T4e **只读**产 `firstBlockBuyMaxWalletBnb` | T4f 按 JS L3696–3699 写（条件/键名见 §6.10.10）；T4e fixture 可 patchTokenState 种（当前 T4b harness 白名单需补该字段或由 T4f 集成） |
+| T4f 写/API→本片写 | `_positions`（T4f `PositionState`：`buyTime`、`buySignalAt`、`_pwRtWaveGroups`、`_pwRtWaveMax`）、`setBuyState` 设 `_bundleCountingSince`、`revertEntryAnchors` 复位 `_bundleCountingSince/_entryBundleBuyClusters/_entryBundlePairMinGapSec/_bundleClusterTs` | **T4e 拥有 `_roundTripNoteTick`**；写 pos 字段调用 T4f 导出 `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或同位置逐字同式（L3621–3639），不另建字段/类型；`_bundleEvalBlock` 读 `_bundleCountingSince` | 字段类型以 T4f 当前 §3.3/§1.4 #15 为准：时间字段 `TimeMs=f64`；计数 `_pwRtWaveGroups: IndexMap<String,i64>`、`_pwRtWaveMax: i64`（须与 T4f 保持单字段源；T4f 若改型同步改此处）；`revertEntryAnchors` 语义见 §5.4 |
+| T4a 写→本片读 | `_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`、`firstTickAt`、`firstBlockNumber`、`totalBuyBnb`、`totalSupply`、`_tradedBlockPrices`/`_tradedBlockCount`（链字段 `{blockNumber,ts,price}`）、`_circTokens`、`_walletNetTokens`、`_buyerAddresses`、`_relFirstPriceBnb/_minRelPriceBnb/_firstBuyPriceBnb`、`_perTokenLaunch` | T4e **只读**（首块/块链/第一买入块锚/分母） | `_tradedBlockPrices` 字段与裁剪由 T4a 负责（T4a §5 34.2）；本片不写它；时间字段接入统一 `TimeMs`（§2.4） |
 | T4a 写→本片写 | `_circTokens`、`_walletNetTokens` | T4e `_bundleClusterFactors` 需要 `_circDen = max(_circTokens, Σ正净持仓)`（§7.10） | `_circDen` 共用 helper（T4d/T4e 同式） |
 | T4b 写→本片读 | `_blockGapRing`（64 上限、gap 数值 `Math.max(0,bn-last)`） | T4e 只读产 `blockGapLe1Pct16/64`（两键归 T4e，见 T4b spec §8.3 说明） | T4b 负责写点（T4b spec §1.3.1）；T4e 不得再写一份 |
 | T4c 写→本片读 | `_relHighestPriceBnb`（可靠价峰值链；T4c 写 L3012–3023） | T4e `_peakMcapFactor` 只读 | 无（独立状态 `_relHighestPriceBnb`；勿与 `highestPriceBnb` 混淆） |
 | T4d 写→本片读 | `_slowDevBuyRing`（L3744–3761；T4a §6 步 9 hook→T4d） | T4e `_bundledAvgTradeFactors` 只读产 `bundledAvgTradeBnb300/bundledEffBuyers300` | T4d 按 JS 写（含 128/2×slowDevAvgWinMs 裁剪契约，§6.11） |
-| 本片写→T4d/T4a 读 | `_evenBuyBuckets`（L4258–4265；plan §6 T4e 范围；T4a §1.3 行 T4d 列了 `_evenBuyBuckets`——**冲突**） | **本片写**（T4e `evenCluster*` 三键唯一来源；grep 确认全仓无其它读者） | 提议 Lead 判 T4e 写、T4d 不重写；见 §13 Q1 |
+| **T4d 写→本片读** | `_evenBuyBuckets`（L4258–4265；**写点归 T4d 钱包段**） | **T4e 只读**（`evenClusterHoldCircPct/evenClusterWallets/evenClusterGroups` 三键）；T4e 不写该表（§6.10.8） | T4d 负责写点；T4e 独立 fixture 以 `patchTokenState` 种 `_evenBuyBuckets` 或待 T4d 写点集成 |
 | T4b/T4c/T4e 分界 | T4b 的 `_curBlock/_curBlockClose/_curBlockHigh/_prevBlockClose/_blockRiseRing/_blockCloseRing/_maxBlock*`（价格块链） vs T4e 的 `_blkCur/_prevClosedBlkClose/_prevBlockStat/_sellStreakBlocks`（买卖额+可靠收盘+卖块 streak） | **完全独立两套状态**：T4e `_updateCurBlockTick/Reliable` 在价格段 step 24/29 写，不写 T4b 字段；T4b 不写 `_blkCur*` | 防止双写/误读；T4a spec Q19 已同裁定 |
 | T4c/T4e 分界 | `_blockBuyAgg` 写 T4e / 读 T4c `legGap*` | T4e 严格按 JS L4146–4156 写 `{t,b,bnbB,wallets}` | T4c spec Q2 已同裁定 |
-| T4e 不实现 | `maxBlockBuyWallets`/`postSweepMedBlockBuyBnb`（T4d 键）、`maxBlockBuyCircPct`（T4d 键）、`secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets`（T4f 键）、`tradedBlkWin30/60s`（T4b 键，读 `_actBlockTs`）、`postPeak*`（T4g） | 不属 T4e 81 键 | 见 §13 Q1 |
+| T4e 不实现 | `maxBlockBuyWallets`/`postSweepMedBlockBuyBnb`（T4d 键 + T4d helper `sweep_block_stats`）、`maxBlockBuyCircPct`（T4d 键 + T4d helper `max_block_buy_circ_pct`）、`_evenBuyBuckets` 写点（T4d）、`secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets` 与 `_entrySmallSellBundleFactors` reader（T4f）、`tradedBlkWin30/60s`（T4b 键，读 `_actBlockTs`）、`postPeak*`（T4g） | 不属 T4e 81 键 / 不属 T4e 交付面 | 见 §13 Q1（已闭合） |
 
-### 1.4 plan 与 JS 实测核对偏差 / 关键事实（写入实现约束）
+### 1.4 plan 与 JS 实测核对偏差 / 关键事实（写入实现约束；Lead 裁定项已闭合）
 
-1. **`maxBlockBuyCircPct` 归属冲突**：plan §4.F4 文字把 `maxBlockBuyCircPct` 列入 bundle 簇，但 plan §5.2 键清单把它放在 **T4d**（T4e=81 不含）；JS `_bundleClusterFactors` 返回 12 键（含它），`_buildFactorMap` L10075–10102 对仅需 `maxBlockBuyCircPct` 有独立快路径（L10089–10098），L9595–9604 子集亦直算。**本 spec：T4e helper 返回整 12 值，键所有权归 T4d。**
-2. **`_entrySmallSellBundleFactors` 方法归属冲突**：plan §4.F4 把该函数列在 T4e 范围，但其输出键 `secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets` 在 **T4f** 清单；依赖 `pos`（`_positions/_lastPositionKey`）。**本 spec：T4e 负责写事件状态与 `curBlockSellBundleDump`（81 键之一），并把该 read helper 公式写清供 T4f 调用（默认 T4f 实现；Lead 可裁定共享）。**
-3. **`_sweepBlockStats` / `maxBlockBuyWallets` / `postSweepMedBlockBuyBnb`**：函数在 plan §4.F4（T4e 范围），两键在 plan §5.2 T4d。T4e 写 `_blockBuyWalletsAll`/`_blockBuyBnbAll`；建议 T4e 提供 `_sweepBlockStats` 纯函数，T4d 发射两键。
-4. **`_evenBuyBuckets` 写点归属冲突**：plan §6 T4e 范围与本文按 T4e；T4a spec §1.3 行 T4d 把 `_evenBuyBuckets` 列 T4d。全仓读点仅 `_bundleClusterFactors`（T4e 键）；建议 T4e 写，T4d 不写。
-5. **plan §6 的 `fa-t4e-orders-001` 断言对 launch 族不成立**：plan 写「直推 vs 钱包段乱序回推，`bundle*`/`_buyBlocks`/`bundleCluster*` 逐键相同」——**不包含 launch 族时成立**；若把 launch 键也算入则**错误**：`_launchWindowAdvance` 在钱包段逐行调用，乱序回推时**先到的出窗行（ts−firstTickAt > launchBundleWinMs）会立刻冻结窗口**，后续在窗内的行被 `_launchWindowClosed` 跳过。Node 实例：9 tick（5 窗内块 100/2 块 101/1 块 102+1 出窗块 103），`deferWallet` 钱包段按链序 apply 得 `launchBundleClusterSize=5, launchFirstBlockWallets=5, launchFirstWaveWallets=8, launchEqualClusterWallets=7`；先把出窗行 apply（`[8,0,…]`）再 apply 窗内行得 **全 0**（`closed=true`）。fixture 必须分开：**ordered defer ≡ direct**；**unordered defer 仅对 bundle/buyBlock/bundleCluster 类键断言收敛**（§2.5/§8.6）。
+1. **`maxBlockBuyCircPct` 归属（Lead 已裁）**：plan §4.F4 文字把 `maxBlockBuyCircPct` 列入 bundle 簇，但 plan §5.2 键清单把它放在 **T4d**（T4e=81 不含）；JS `_bundleClusterFactors` 返回 12 键（含它），`_buildFactorMap` L10075–10102 对仅需 `maxBlockBuyCircPct` 有独立快路径（L10089–10098），L9595–9604 子集亦直算。**本 spec：T4e helper 只产 11 键，不实现/不复制第 12 键公式；`maxBlockBuyCircPct` 由 T4d 共享 helper `max_block_buy_circ_pct(state, circ_den)` 提供并由 T4d/T4i 组装；需要 JS 12 值形状时调用 T4d helper。**
+2. **`_entrySmallSellBundleFactors` 归属（Lead 已裁）**：plan §4.F4 把该函数列在 T4e 范围，但其输出键 `secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets` 在 **T4f** 清单；依赖 `pos`（`_positions/_lastPositionKey`）。**本 spec：reader `_entrySmallSellBundleFactors` 与两键发射仅 T4f 实现（T4f §5.9）；T4e 只负责写事件状态（`_trackEntrySmallSellBundle` 四字段）与 81 键之一 `curBlockSellBundleDump`；§6.7.3 仅保留跨切片参考公式，不属 T4e 交付/验收。**
+3. **`_sweepBlockStats` / `maxBlockBuyWallets` / `postSweepMedBlockBuyBnb`（Lead 已裁）**：函数在 plan §4.F4（旧 T4e 范围），两键在 plan §5.2 T4d。**T4d 提供共享纯 helper `sweep_block_stats(...)` 与 `max_block_buy_circ_pct(state, circ_den)`（T4d §4.7/Q13）；T4e 只写 `_blockBuyWalletsAll`/`_blockBuyBnbAll`/`_maxBuyBlockWallets` 状态，不实现/不复制 helper 公式。**
+4. **`_evenBuyBuckets` 写点归属（Lead 已裁）**：写点在 JS 钱包段 L4258–4265，**归 T4d**；T4e 只在 `_bundleClusterFactors` 读 `_evenBuyBuckets` 产 `evenCluster*` 三键（§6.10.8/§7.1）。T4e 独立 fixture 用 `patchTokenState` 种 `_evenBuyBuckets` 或声明依赖 T4d 写点集成，不自行写该表。
+5. **plan §6 的 `fa-t4e-orders-001` 断言对 launch 族与 bundleCluster* 不成立（Lead 已裁：严格复刻 quirk、按实测拆 fixture）**：
+   - **launch 族**：`_launchWindowAdvance` 在钱包段逐行调用，乱序回推时**先到的出窗行（ts−firstTickAt > launchBundleWinMs）会立刻冻结窗口**，后续在窗内的行被 `_launchWindowClosed` 跳过。Node 实例：9 tick（5 窗内块 100/2 块 101/1 块 102+1 出窗块 103），`deferWallet` 钱包段按链序 apply 得 `launchBundleClusterSize=5, launchFirstBlockWallets=5, launchFirstWaveWallets=8, launchEqualClusterWallets=7`；先把出窗行 apply（`[8,0,…]`）再 apply 窗内行得 **全 0**（`closed=true`）。
+   - **`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader`**：无序 defer 结构性不收敛（`_bundleEvents` 多次 push + 读点先 cutoff 后 dedupe；最小 4-tick 反例见 §8.17 P24：direct `size0/share0` vs reverse apply `size2/share100`，与 64 裁剪/浮点无关）。
+   - **fixture 规则**：ordered defer ≡ direct；unordered defer **不得对 launch* 与上述 5 个 bundleCluster 键断言收敛**，必须逐臂录 JS 期望；另设 `fa-t4e-launch-defer-001` 与 `fa-t4e-bundle-defer-unordered-001` 锁定 quirk。
 6. **`_maxEqualBundleWallets` 乱序不收敛**：`_pendingBundleBlock` 单槽在块号变化时结算；钱包段乱序回推会把同一块拆段。Node 实例：8 钱包同块 500 各 0.02 + 块 501 一笔 0.05，直推/链序 defer → `_maxEqualBundleWallets=8`；钱包段倒序/交错（先 501 再 500 或 500 分两半）→ `1`。非 T4e 键但 T4f `sinceEntryEqualBundleWallets` 读它；fixture 需锁定。
 7. **`_blockBuyAgg.t` 是首个到达买 tick 的 `tick.timestamp`（非 min）**：L4152–4155 新建条目时 `t: tick.timestamp`，后续不复写；乱序回推时该值依赖 apply 序 → T4c `legGap*` 读 `bb.t` 时同样受影响（T4c spec 写「块首笔买单 tick ts」仅在链序下成立）。`_bundleBlocks.firstTs` 同样是价格段首个到达买 tick 的 ts（非 min）。
-8. **P-20261222-4163-rtwave 写点在 `_roundTripNoteTick` 内**：JS L3621–3639 在卖出 `same>0` 且 `_positions.size>0` 时写 `pos._pwRtWaveGroups`/`_pwRtWaveMax`（T4f 状态）。该写依赖卖单到达时 `same` 已成立：乱序钱包段先 apply 卖后 apply 同额买时，整数计数器 `_rtExactSellCount` 经 L3573–3580 全量重算会收敛，但 pos 波次**不会补记**（Node 实例：直推 `_pwRtWaveMax=1`；defer 先卖后买 `=0`、`exactRoundTripSellSharePct` 仍 `100`）。T4e 需实现同一函数，T4f 提供 pos 字段。
+8. **P-20261222-4163-rtwave 写点在 `_roundTripNoteTick` 内**：JS L3621–3639 在卖出 `same>0` 且 `_positions.size>0` 时写 `pos._pwRtWaveGroups`/`_pwRtWaveMax`（T4f 状态）。该写依赖卖单到达时 `same` 已成立：乱序钱包段先 apply 卖后 apply 同额买时，整数计数器 `_rtExactSellCount` 经 L3573–3580 全量重算会收敛，但 pos 波次**不会补记**（Node 实例：直推 `_pwRtWaveMax=1`；defer 先卖后买 `=0`、`exactRoundTripSellSharePct` 仍 `100`）。`_roundTripNoteTick` 属 T4e，写 pos 字段经 T4f `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或同位置逐字同式；字段类型以 T4f 当前 §3.3/§1.4 #15 为准（时间 `TimeMs=f64`；计数 `_pwRtWaveGroups: IndexMap<String,i64>`、`_pwRtWaveMax: i64`）。
 9. **`_trackEqualBundleBuy` 的 `blockNumber` 0 falsy quirk**：`if (!isBuy || !blockNumber || !walletAddr) return;`（L6581）——块号 0（合法数字但 falsy）整行跳过；`_pendingBundleBlock` 最后一块永不结算（只在块切换时 settle）；`_maxEqualBundleWallets` 是峰桶钱包数（T147 阈值 8 在 T4f 卖臂，不在写点）。Node：块号 0 8 钱包 → `_maxEqualBundleWallets=0, _pendingBundleBlock=null`。
 10. **`_trackEqualBundleBuy` 排除聚合路由**：写点用 `String(walletAddr).toLowerCase()` 查 `AGGREGATOR_ROUTER_ADDRS`（9 址），命中直接 return；桶 key `bnbAmount.toFixed(4)`；尘门 `bnbAmount < EQUAL_BUNDLE_WALLET_DUST_BNB (0.01)` 返回（严格 `<`）。
 11. **`_buyBlockTrack` 的 `e.large` 是单笔阈值**：`if (bnbAmount >= 0.3) e.large = true;`（L3302）按每笔 tick 判定，非块合计；块合计 0.4 由两笔 0.2 组成时 `large=false`。`_test_bundle_block_density` 标题/注释写「闭合块 ≥8 才出值」是**陈旧注释**：代码 L11209 为 `state._buyBlockCount >= 4`（≥4 出值），实测见 §8.6。
-12. **`_buyAmountsAll` / `_evenBuyBuckets` 不要求 blockNumber**：`_buyAmountsAll.push` 在 `if (isBuy)` 下、`if (bnbAmount>0)` 即执行（L4144，block null 也收）；`_evenBuyBuckets` 在 `if (walletAddr && bnbAmount >= fp.earlyUniformDustBnb)` 下（L4258），block null 也收；`_buyBlockTrack` 才在内部 `if (blockNumber != null)`（L4270）。Node 实测 block=null 3 钱包各 0.05 → `_evenBuyBuckets` 有 1 桶 size3 / `_buyAmountsAll` 3 项 / `_blockBuyAgg` size0 / `launchFirstBuys` 3 项。
+12. **`_buyAmountsAll` / `_evenBuyBuckets` 不要求 blockNumber**：`_buyAmountsAll.push` 在 `if (isBuy)` 下、`if (bnbAmount>0)` 即执行（L4144，block null 也收；**T4e 写**）；`_evenBuyBuckets` 在 `if (walletAddr && bnbAmount >= fp.earlyUniformDustBnb)` 下（L4258），block null 也收（**写点归 T4d，T4e 只读**）；`_buyBlockTrack` 才在内部 `if (blockNumber != null)`（L4270）。Node 实测 block=null 3 钱包各 0.05 → `_evenBuyBuckets` 有 1 桶 size3 / `_buyAmountsAll` 3 项 / `_blockBuyAgg` size0 / `launchFirstBuys` 3 项。
 13. **`_blockBuyWalletsAll` / `_blockBuyWalletBnbAll` / `_trackSmallBundle5Block` / `_maxBlockBuy*` 不设尘门**：只要 `isBuy && blockNumber !== null`（且 walletAddr 真值对应处）就写入，dust/0 bnb/负 bnb 也计入；`bundleBlockDensityPct`/`bundle2WalletBnbShare*` 的块表 `_buyBlocks` 只收 `bnbAmount >= fp.earlyUniformDustBnb`（默认 0.01）。`blockLiquidity` 的 `_blockLiqMap` 只要 `bnbAmount > 0`（无尘门），`singleSeller` 的 `_sellBlockMap` 只要 `!isBuy && bnbAmount > 0 && blockNumber !== null`（无尘门；null wallet 行的卖方不计入 Set 但金额计入块累计，见 §8.7）。
 14. **`firstBlockBuyShare` 与 `firstBlockBuySupplyPct`/`firstBlockBuyAmountSharePct` 口径不同**：`_firstBlockBuyBnb` = `_firstBuyAt` 起 `ts-_firstBuyAt < firstBlockWindowMs` 的全部买（跨块）；`_firstBlockBuyBnbAmount`/`_firstBlockBuyTokens` = `blockNumber === firstBlockNumber` 的买（首块 only）。`firstBlockBuyShare` 分母 `totalBuyBnb`（全史），窗口前提 `now - _firstBuyAt >= firstBlockWindowMs`（`>=`，恰等出值）。
 15. **`launch*` 详情**：`_launchFirstBuys` 仅在 `_walletFirstBuyTs` 出现更早 ts 时更新（`ts < pb` strict，同 ts 先到胜；Map.set 保留首次插入位置）；`_launchWalletBuys`/`_launchBlockBuys`/`_launchBuyBnb`/`_launchWalletSells`/`_launchBlkFirstTs` 在 `_launchWindowClosed=false` 时每行累加（`_launchBlockBuys`/`_launchBlockSellWallets` 还要求 blockNumber非null、walletAddr真值）；`_launchWindowAdvance` 先于本行所有 launch 写，故触发出窗行不入窗；`_launchFrozen` 取得后永远返回同一快照。
-16. **`_launchWindowAdvance` 的 `firstTickAt` 空值**：JS `ts - state.firstTickAt`；`firstTickAt===null` 时 `ts - null = ts`（通常立即出窗冻结）。Rust 须按 JS 语义处理（`state.first_tick_at.unwrap_or(0) as f64`，或按 typed 契约 fixture 保证非 null；见 §13 Q3/Q7）。
+16. **`_launchWindowAdvance` 的 `firstTickAt` 空值**：JS `ts - state.firstTickAt`；`firstTickAt===null` 时 `ts - null = ts`（通常立即出窗冻结）。Rust 严格按 JS 语义：`Option::None` 等价 JS `null` 转 0 参与减法（`ts - 0.0`），不得跳过/拒绝；fixture 补 `patchTokenState` 无 `firstTickAt` 用例（§12.3）。
 17. **`_firstBigBuySinceFactors` 的 `since.length` 下界语义**：`chain.filter(x => x.blockNumber >= anchor)` 只扫 `_tradedBlockPrices` 保留链（T4a 最多 40 块）；anchor 块若已滑出保留链，`tradedBlkCountSinceFirstBigBuyXX` = 保留链中 ≥anchor 的条数（可能 0），`minMaxBlockSpanSinceFirstBigBuyXX` 仅在 ≥2 条时计算；`buyVolumeBnbSinceFirstBigBuyXX` 对 `_blockBuyBnbAll` 的 ≥anchor 项求和（包含负值，无 v>0 过滤；选 anchor 时却要求 `v>0`）。
 18. **`_bundledAvgTradeFactors` 硬编码 0.001**：`e.bnb < 0.001` 不入块分组（非 `earlyUniformDustBnb`）；`nBuyers` 仍含该钱包；`winBuyBnb` 仍含其金额。D3.53 合并：`Math.round(bnb*10000)` 桶键升序后贪心合并 `abs(m.k-k)/max(m.k,k) <= 0.02`；≥2 行成实体，并集钱包用于 `effBuyers = max(nBuyers - bundleWallets.size + bundleEntities, 1)`。
 19. **`_roundTripNoteTick` 非数字 `tokenAmount` 会 TypeError**：`rtAmountKey` 直接 `tokenAmount.toPrecision(10)`（L161）；`tick.token_amount || 0` 不转 Number，字符串 `'100000000'` 在 `tokenAmount > 0` 成立进入调用 → 抛 `TypeError: tokenAmount.toPrecision is not a function`。现存 `_test_first_block_buy_supply_pct.cjs` L109–110 的「字符串 token_amount」用例因此 **基线红**（见 §10）。Rust `FaTick.token_amount: f64` 只接受数值；字符串强转标 `jsOnly`。
@@ -180,9 +185,10 @@
 21. **`_launchBundleFactors` 首时点块集合无下界**：`ts - fbTs < 1000`（L8702）对 `ts < fbTs` 的块也为真（负差 <1000），会被纳入 `firstSecondBlocks`。
 22. **`_curBlockSellBundleDump` 恒返回数值 0/1 或 null（不是 bool）**；且缺当前块 `_blkCur` 返回 null、有当前块但 `_entrySmallSellBlocks` 无该块/空返回 0（有证据零值）。
 23. **`sellStreakBlocks` 按舍入后的 `_prevSellSharePct` 判定**：`_prevSellSharePct = parseFloat((100*sell/total).toFixed(2))`，`_streak = (_prevSellSharePct !== null && _prevSellSharePct >= 50) ? prev+1 : 0`；实测总 1.0、卖 0.49996 → `toFixed(2)="50.00"` → 50 → 计 streak。`_prevBlockStat` 存 `{bn, sellSharePct, chgPct, sellStreakBlocks}`，输出只读前两键 + `state._sellStreakBlocks`。
-24. **`_firstBlockBuyMaxWalletBnb` 读 T4f 写点**：JS L3696–3699 条件 `isBuy && walletAddr && bnbAmount>0 && blockNumber!==null && state.firstBlockNumber!==null && Number(blockNumber)===state.firstBlockNumber`；key 为原始 walletAddr（不 lower）；累加 bnb；max 初始 `-1`，`>=0` 才输出（空 map/全负 → null）。
+24. **`_firstBlockBuyMaxWalletBnb` 读 T4f 写点**：JS L3696–3699 条件 `isBuy && walletAddr && bnbAmount>0 && blockNumber!==null && blockNumber!==undefined && state.firstBlockNumber!==null && Number(blockNumber)===state.firstBlockNumber`；key 为原始 walletAddr（不 lower）；累加 bnb；max 初始 `-1`，`>=0` 才输出（空 map/全负 → null）。
 25. **`blockGapLe1Pct16/64` 窗口分母**：`_blockGapRing.length >= 2` 才出值；`slice(-16)` 为 16 窗（ring 不足 16 取全部）；窗内 `g <= 1` 计数 ÷ slice 长度 ×100 `toFixed(2)`。实测 17 个 gap `[5×11,1×6]` → 16 键 `37.5`、64 键 `35.29`（§8.15）。
 26. **plan §4.F4 行号范围含 JSDoc**：本 spec §1.2/§6 给实际方法体范围；`_launchWindowAdvance` 实际 8446–8451（8440–8496 含注释），`_entrySmallSellBundleFactors` 9025–9056 等。
+27. **`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader` 无序 defer 结构性不收敛（Lead 已裁：严格复刻）**：`_applyWalletAggregation` L4297–4307 在乱序下可对同一钱包多次 push 不同时间的 `_bundleEvents` 行；`_bundleClusterFactors` 读点先按 `e.ts < cutoff` 过滤再按钱包 dedup，晚到的更早首买不会删除已 push 的较晚行。最小 4-tick 反例（§8.17 P24，事件数 <64）：direct `size=0/share=0`；reverse apply `size=2/share=100/ratio=1/evenGap=1/sameTrader=50`。不得把该 5 键列入 unordered defer 收敛断言集。
 
 ---
 
@@ -193,7 +199,7 @@
 | 字段 | JS 读取规则 / T4e 用途 | Rust 类型建议 |
 |---|---|---|
 | `token_address` | 同 T4a；空/缺 → `processTick`/`applyWalletTick` 返回 null（apply 另有 state 检查） | `String` |
-| `timestamp` | 数值毫秒；`processTick`/`applyWalletTick` 0/缺 falsy 返回 null；用于 `ts`、`_bundleBlocks.firstTs`、`_blockFirstTsAll`、`_entrySmallSellBlocks.ts`、`_launch*`、`_blkCur.lastTs`、prune `now` 等 | `Option<i64>`（0 → None；亚秒阻塞见 §13 Q3） |
+| `timestamp` | 数值毫秒（可小数）；`processTick`/`applyWalletTick` 0/缺 falsy 返回 null；用于 `ts`、`_bundleBlocks.firstTs`、`_blockFirstTsAll`、`_entrySmallSellBlocks.ts`、`_launch*`、`_blkCur.lastTs`、prune `now` 等 | **`Option<TimeMs>`（`TimeMs = f64`；0 → None）**；全链时间统一 f64，不截断小数（§2.4） |
 | `trade_type` | `isBuy = tick.trade_type === 'buy'`；其余按 sell（含缺失） | `Option<JsValue>`/`String` |
 | `trader_address` | `_bundleEvents.trader = tick.trader_address \|\| null`（原样大小写，参与 `bundleClusterSameTrader` 模态）；`walletAddr = sender \|\| trader \|\| null` | `Option<String>` |
 | `sender_address` | 钱包口径；defer 价格段缺真 sender（回退 trader）；`applyWalletTick` 后才真 | `Option<String>` |
@@ -204,7 +210,7 @@
 | `block_number` | `tick.block_number != null ? Number(tick.block_number) : null`；`_bundleEvents.blk`/`_launchFirstBuys.blk` 用该值；`_activityEvents.bn` 是原始字段（T4b） | `Option<i64>`（0 合法；多个写点以 falsy/`!== null` 区分，见 §1.4） |
 | `log_index` | 局部 `logIdx = tick.log_index != null ? Number(...) : null`；`_sbEqBnb` 缺/非有限回落到达序 `1e12+seq`；`_bundleEvents.li`/`_launchFirstBuys.li` = Number 或 null；`_roundTripNoteTick` ord = `block*1e7 + (li ?? 0)` | `Option<i64>` |
 | `tx_hash` | T4e 不直接读（T4d dev 用）；fixture 可留 |
-| `vt` | **T4e 新依赖（`_roundTripNoteTick` L3624–3626）**：`typeof tick.vt === 'number' && Number.isFinite(tick.vt)` → `_evTs` 优先用 `tick.vt`，否则 finite `tick.timestamp`，否则 null（skips pos wave）。BacktestEngine 亚秒块时钟 `tick.vt` 可为小数（`nowTs=fireTs` 也可小数） | `Option<f64>`；FaTick 需新增 `vt` 字段（T4a `FaTick` 当前无此字段！§3.4） |
+| `vt` | **T4e 新依赖（`_roundTripNoteTick` L3624–3626）**：`typeof tick.vt === 'number' && Number.isFinite(tick.vt)` → `_evTs` 优先用 `tick.vt`，否则 finite `tick.timestamp`，否则 null（skips pos wave）。BacktestEngine 亚秒块时钟 `tick.vt` 可为小数（`nowTs=fireTs` 也可小数） | **`Option<TimeMs>`（`TimeMs = f64`）**；FaTick 需新增 `vt` 字段（T4a `FaTick` 当前无此字段！§3.4） |
 | `price_outlier` / `price_accepted` | T4e 不消费（T4a/T4g/apply smartBot 用） | 同 T4a |
 
 > `tick.trader_address` 为空串/缺 → `_bundleEvents.trader = null`；`sender_address` 空串 falsy 回退 trader（T4a）。
@@ -212,9 +218,9 @@
 ### 2.2 公开 API 契约（T4e 视角）
 
 - `processTick(tick, opts)`：T4e 写点见 §5.1；非法/缺 token/timestamp 返回 null（不增 stats）；`emitFactors:false` 跳过构建/emit 但所有状态写点仍执行；`deferWallet:true` **只跳过钱包段**（T4e 钱包写点全部延后到 `applyWalletTick`）——价格段 T4e 写点仍执行。
-- `applyWalletTick(tick, opts)`：无 state **throw**（T4a 文案 `[FA] applyWalletTick: token ${tokenAddress} 无 state——价格段必须先行（processTick deferWallet）`）；执行 T4e 钱包段（§5.2）；`opts.emitFactors !== false` 时用 `tick.timestamp` 构建因子并发事件（**注意：乱序 deferred 的 wallet emit 以该旧 tick 的 ts 作为 as-of**，T4b QA B1 已定）。
-- `buildFactorMap(token, now)` / `buildTriggerFactorMap(token, now, null)`：T4e 读点全部**纯读无状态推进**（`_bundleClusterFactors/_bundledAvgTradeFactors/_launchBundleFactors/_firstBigBuySinceFactors/_curBlockPriceFactors/_prevBlockPriceFactors/_peakMcapFactor/_curBlockSellBundleDump` 均无副作用；`_launchBundleFactors` 命中 `_launchFrozen` 时直接返回冻结对象；`_entrySmallSellBundleFactors` T4f 辅助亦纯读）。无 state → null。
-- `_buildFactorMap(state, now, {neededKeys})`（T4i 对照）：T4e 占位/缺键行为见 §7.9.2；`getFactorKeys()` 探针（T4a §2.5）不受 T4e 影响，仍 490 键。
+- `applyWalletTick(tick, opts)`：无 state **throw**（T4a 文案 `[FA] applyWalletTick: token ${tokenAddress} 无 state——价格段必须先行（processTick deferWallet）`）；执行 T4e 钱包段（§5.2）；`opts.emitFactors !== false` 时用 `tick.timestamp`（`TimeMs`，可为小数）构建因子并发事件（**注意：乱序 deferred 的 wallet emit 以该旧 tick 的 ts 作为 as-of**，T4b QA B1 已定）。
+- `buildFactorMap(token, now)` / `buildTriggerFactorMap(token, now, null)`：`now: TimeMs = f64`；T4e 读点全部**纯读无状态推进**（`_bundleClusterFactors/_bundledAvgTradeFactors/_launchBundleFactors/_firstBigBuySinceFactors/_curBlockPriceFactors/_prevBlockPriceFactors/_peakMcapFactor/_curBlockSellBundleDump` 均无副作用；`_launchBundleFactors` 命中 `_launchFrozen` 时直接返回冻结对象；`_entrySmallSellBundleFactors` 属 T4f 亦纯读）。无 state → null。
+- `_buildFactorMap(state, now, {neededKeys})`（T4i 对照）：`now: TimeMs`；T4e 占位/缺键行为见 §7.9.2；`getFactorKeys()` 探针（T4a §2.5）不受 T4e 影响，仍 490 键。投影模式见 §12.1（full / neededKeys / subset 三模式）。
 - `getTokenState(addr)` 暴露 state（返回活引用）：T4e 字段名/结构须与 JS 一致以便 fixture 观察/patch（§3）。
 - 错误：`_applyWalletAggregation` 钱包段 buy 块表缺块 → **throw**，文案逐字（§5.2 / §6.4 / §6.7）；`_roundTripNoteTick` 对非数值 `tokenAmount` 在 JS 仅抛 TypeError（Rust typed 不接，fixture 不喂非数值；§1.4 #19）。
 
@@ -234,11 +240,12 @@
   - **唯一其它默认**：`bundledEffBuyers300 = 1`。（38+42+1=81）
 - **NaN/Infinity**：JS 比较/排序行为保持；正常 fixture 有限；非有限输出用 `$jsNumber` 编码；不得静默转 null。`_bundleCluster` 在负金额下可产生 `-0`（`Math.round(-0.04*10)/10`）——用 `jsnum::round` 保留，序列化按 codec。
 
-### 2.4 时间/时钟注入
+### 2.4 时间/时钟注入（**Lead 已裁定：统一 `TimeMs = f64`，无整数截断回退**）
 
-- T4e 所有周期判定只读 `buildFactorMap(state, now)` 的 `now` 入参：`_bundleClusterFactors`（cutoff=now−`bundleWinMs`）、`_bundledAvgTradeFactors`（cutoff=now−`slowDevAvgWinMs`）、`_firstBigBuySinceFactors`（age/sec 用 now）、`firstBlockBuyShare`（now−`_firstBuyAt`≥`firstBlockWindowMs`）、`_curBlockSellBundleDump`（不读 now）；**禁 `Date.now()`/系统钟**。
-- 写点时间只用 `tick.timestamp`/`tick.vt`（`_updateCurBlockTick`/`_launchWindowAdvance`/`_trackEntrySmallSellBundle`/`_launch*`/`_bundleTrackBlock`/`_blockFirstTsAll`/`_pruneBundleEvents`/`_updateCurBlockTick` 等）；`_roundTripNoteTick` 的 `_pwRtWave` 事件时刻=`tick.vt`（若 finite number）否则 `tick.timestamp`（若 finite）；都无则不计。
-- **now 整数 vs 小数风险**：T4a 已定 Rust API `now_ms: i64`；但 JS 回测 `fireTs` 可带亚秒（`nowTs=fireTs`，blockClock 开时 `tick.vt` 为小数）且 `pos.buyTime` 可为小数；T4e 的 `_bundleCountingSince`（由 T4f `setBuyState` 写 `pos.buyTime || Date.now()`）与 `_pwRtWave` elapsed 比较对小数敏感。**OPEN-QUESTION §13 Q3**：建议 T4e/T4f 内部对 `now`/`buyTime`/`_bundleCountingSince`/`vt` 用 f64 或显式明确夹具只喂整数；不得静默截断。当前 spec 的数值例全为整数 ms；`_bundleCountingSince` 字段类型需从 T4a `Option<i64>` 改为 `Option<f64>`（§3.4）。
+- **类型**：`pub type TimeMs = f64;`。T4e 全部时间值一律 `TimeMs`：`buildFactorMap`/`_buildFactorMap` 的 `now`，`tick.timestamp`/`tick.vt`，`_evTs`，`pos.buyTime`/`pos.buySignalAt`，`_bundleCountingSince`，`_bundleEvents.ts`、`_blockBuyAgg.t`、`_blockFirstTsAll` 值、`_walletFirstBuyTs` 值、`_bundleBlocks.firstTs`、`_entrySmallSellBlocks.ts`、`_entrySmallSellBundlePruneAt`、`_blkCur.lastTs`、`_launchBlkFirstTs` 值、`_launchFirstBuys.ts`、`_bundleClusterTs` 元素、`_rtAmtBook` 时间无关（ord 仍 f64）；以及 T4a/T4b/T4c/T4f/T4i 的对应 `now`/`timestamp` 签名（上游接口同步补丁，见 §3.4）。**禁止整数 ms 截断或“仅整数 fixture”回退**。
+- **周期判定只读 `now` 入参**：`_bundleClusterFactors`（cutoff=now−`bundleWinMs`）、`_bundledAvgTradeFactors`（cutoff=now−`slowDevAvgWinMs`）、`_firstBigBuySinceFactors`（age/sec 用 now）、`firstBlockBuyShare`（now−`_firstBuyAt`≥`firstBlockWindowMs`）、`_curBlockSellBundleDump`（不读 now）；**禁 `Date.now()`/系统钟**。T4f `_entrySmallSellBundleFactors` 的 `now/anchor` 同为 `TimeMs`（T4f 实现）。
+- **写点时间只用 `tick.timestamp`/`tick.vt`**（`_updateCurBlockTick`/`_launchWindowAdvance`/`_trackEntrySmallSellBundle`/`_launch*`/`_bundleTrackBlock`/`_blockFirstTsAll`/`_pruneBundleEvents`/`_updateCurBlockTick` 等）；`_roundTripNoteTick` 的 `_pwRtWave` 事件时刻=`tick.vt`（若 finite number）否则 `tick.timestamp`（若 finite）；都无则不计。
+- **必须覆盖整数与小数**：`fa-t4e-vt-fractional-001` 为必含 fixture，且覆盖：`now`/`fireTs` 小数对 `_bundleClusterFactors` cutoff、`_bundledAvgTradeFactors` cutoff、`_firstBigBuySinceFactors` age/tps、`firstBlockBuyShare` 窗口边界；`vt` 与 `buyTime`/`buySignalAt` 小数对 `_pwRtWave` elapsed 边界 `[0,10000]`；`_bundleCountingSince` 小数与 firstTs（整数/小数）比较；整数 ms 对照。`fa-t4e-default/launch/curblock/firstbigbuy` 也各加一例小数 `buyTime/now/vt`。含分数字面量必须编解码往返无损（`$jsNumber` 或 JSON number 精确 f64；不得 `parseInt`/`round`/`as i64`）。
 
 ### 2.5 两阶段喂食与乱序/跨路径语义（**T4b QA B1 同款分级；禁止错误等价断言**）
 
@@ -253,7 +260,8 @@
 | `firstBlockBuyShare/SupplyPct/RiseFromLaunchPct/AmountSharePct/TotalBnb` | 是 | 是 | 是（价格段链/首块）/T4a | 纯价格段/T4c 峰链 |
 | `firstBlockBuyMaxWalletBnb` | 是 | 是（同钱包多笔浮点尾差；max 通常稳） | 否 | 按 `_firstBlockBuyerBnb`（T4f 写）；C 收敛（和交换） |
 | `curBlockSellBundleDump` | **价格段 emit 滞后**（wallet 段写前与直推不同，§2.5.1） | 通常收敛（`perW` 和/Set 幂等；`e.ts` min；qualCount 终态由终值判定），**但 `_entrySmallSellBundle` 30s/120s/64 裁剪依赖到达 ts 序，可能丢不同块**；浮点边界 | 是（`_blkCur` 当前块） | fixture 需分 emit 时点；乱序裁剪用例单列 |
-| `bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader/HoldCircPct/top2/top3/evenClusterHoldCircPct/evenClusterWallets/evenClusterGroups` | 是 | **基本是**（`_bundleEvents` 每钱包最早行 min 语义；`_activityEvents`/Map 顺序仅浮点尾差；`_bundleEvents` 64 条裁剪按到达序可丢不同事件） | 是（`_blockBuyWalletsAll` 等与 `now` 无关；价格段 `_bundleTrackBlock` 不影响本组） | 实测 B1/B2/E1/E2/F 被单测锁定；`_bundleEvents` 裁剪边界 C 需逐臂录制 |
+| `bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader` | 是 | **否（结构性不收敛）**：`_bundleEvents` 可多次 push 同一钱包不同 ts 行（L4297–4307），读点先 `e.ts < cutoff` 过滤再 dedup（不按 `_walletFirstBuyTs` 剪除）；乱序下晚到的更早首买不删除已 push 的较晚行 → cutoff 后仍留下较晚行参与聚簇；**即使事件数 <64 也发生**（§1.4 #27 / §8.17 P24 最小 4-tick 反例：direct size0/share0 vs reverse size2/share100） | 是（`_bundleEvents` ts 到达序；`_activityEvents` 分母同） | **禁止对该 5 键断言 A≡C**；逐臂录 JS 期望；`fa-t4e-bundle-defer-unordered-001` 单列。`_bundleEvents` >64 头部裁剪按到达序可进一步改变保留集 |
+| `bundleClusterHoldCircPct/top2BundleClusterHoldCircPct/top3BundleClusterHoldCircPct/evenClusterHoldCircPct/evenClusterWallets/evenClusterGroups` | 是 | 是（`_blockBuyWalletsAll`（T4e 写）与 `_evenBuyBuckets`（**T4d 写**）为 Set/Map，插入序仅影响浮点尾差；无跨 cutoff 多 push 语义） | 否（源自块买家集合；与 `now` 无关；D 只影响价格段表 `_bundleTrackBlock`，不写 `_blockBuyWalletsAll/_evenBuyBuckets`） | 实测（3 seeds×220 tick）direct≡reverse 无差异；`_evenBuyBuckets` 由 T4d 写点提供，T4e 独立 fixture 用 patch |
 | `bundle2WalletBnbSharePct/WinPct/Win32Pct`、`bundleBlockDensityPct` | 是 | 是（`_buyBlocks` 按块差分修正；`_test_mm_pure_pair_arm` B8/B11 5040 排列实测 bit 一致） | 否（块内累加交换；浮点尾差容差） | `_buyBlockWinRing` 终态=最大 32 闭合块 |
 | `bundle4WalletBuyerSharePct`、`bundle4WalletPerWalletMedianBnb`、`smallBundle5WalletBuyerSharePct`、`maxSingleBuyTickBnb`、`microBundleBlockCount/Streak`、`buyAmountCoreCount/Ratio` | 是 | 是（Set/Map 幂等、块和交换、排序中位；浮点尾差/扣线边界） | 否 | `_trackSmallBundle5Block` 跨线/掉线增量维护终态=集合语义 |
 | `maxBlockBuyBnb`、`top2BlockBuyBnb`、`maxBlockBuyCircPct`(T4d) | 是 | 是（按块累计单调；浮点尾差；`_maxBuyBlockWallets` Set 引用） | 否 | `maxBlockBuyCircPct` 键归 T4d；token 量并列 tie 依赖到达（罕见） |
@@ -277,25 +285,25 @@
 
 ## 3. 状态与数据结构
 
-> T4a 已在 `TokenState` 预留全部字段（§3.3 全清单），但部分为 `Value`/`Vec<()>`/错类型占位。**T4e 必须把下列字段改为强类型并保持字段名/初值/编码形状；不得在别处另建同名 state 或重复写点。** 原 JS 名保留在括号中。
+> T4a 已在 `TokenState` 预留全部字段（§3.3 全清单），其中部分为 `Value`/错类型占位（`_positions` 当前已是 `IndexMap<String, PositionSeed>`，不属 T4e 替换项，T4f 对齐）。**T4e 必须把下列 T4e 字段改为强类型并保持字段名/初值/编码形状；不得在别处另建同名 state 或重复写点。** 原 JS 名保留在括号中。
 
 ### 3.1 T4e 读写字段（初值 = JS `_createEmptyState`，见 L5283–5545）
 
 | Rust 字段（JS 名） | JS 初值 | T4e 类型建议 | 写点 | 读点 / 容量 / 裁剪 |
 |---|---|---|---|---|
-| `_bundle_events` (`_bundleEvents`) | `[]` | `Vec<BundleEvent{ts:f64, blk:Option<i64>, li:Option<i64>, w:String, bnb:f64, trader:Option<String>}>` | 钱包段首买 min 更新（L4300） | `_bundleClusterFactors`；T4a `_pruneBundleEvents`（len>64 且头部 ts<now−2×bundleWinMs 才 splice；§6.12） |
-| `_wallet_first_buy_ts` (`_walletFirstBuyTs`) | `Map()` | `IndexMap<String, i64>` | 钱包段 L4297–4299（min ts） | 首买判定；全史不裁 |
-| `_block_buy_agg` (`_blockBuyAgg`) | `Map()` | `IndexMap<i64, BlockBuyAgg{t:f64,b:f64,bnb_b:f64,wallets:IndexSet<String>}>` | 钱包段 L4145–4156（buy & blockNumber非null） | `_pruneBundleEvents`（size>64 删 `t<now−2*bundleWinMs`）；T4c `legGap*` 只读；全史不裁（除 prune） |
+| `_bundle_events` (`_bundleEvents`) | `[]` | `Vec<BundleEvent{ts:TimeMs, blk:Option<i64>, li:Option<i64>, w:String, bnb:f64, trader:Option<String>}>` | 钱包段首买 min 更新（L4300） | `_bundleClusterFactors`；T4a `_pruneBundleEvents`（len>64 且头部 ts<now−2×bundleWinMs 才 splice；§6.12） |
+| `_wallet_first_buy_ts` (`_walletFirstBuyTs`) | `Map()` | `IndexMap<String, TimeMs>` | 钱包段 L4297–4299（min ts） | 首买判定；全史不裁 |
+| `_block_buy_agg` (`_blockBuyAgg`) | `Map()` | `IndexMap<i64, BlockBuyAgg{t:TimeMs,b:f64,bnb_b:f64,wallets:IndexSet<String>}>` | 钱包段 L4145–4156（buy & blockNumber非null） | `_pruneBundleEvents`（size>64 删 `t<now−2*bundleWinMs`）；T4c `legGap*` 只读；全史不裁（除 prune） |
 | `_max_block_buy_tokens` (`_maxBlockBuyTokens`) | `0` | `f64` | 钱包段 L4173–4177 | 单调 max；`_bundleClusterFactors` out |
 | `_max_block_buy_blk` (`_maxBlockBuyBlk`) | `null` | `Option<i64>` | 同上 | out/debug |
 | `_max_block_buy_bnb` (`_maxBlockBuyBnb`) | `0` | `f64` | 钱包段 L4190–4199 | `maxBlockBuyBnb/top2` 读 |
 | `_max_block_buy_bnb_blk` (`_maxBlockBuyBnbBlk`) | `null` | `Option<i64>` | 钱包段 L4198–4199 | `_secondBlockBuyBnbBlk` 去重 |
 | `_second_block_buy_bnb` (`_secondBlockBuyBnb`) | `0` | `f64` | 钱包段 L4196–4206 | top2 |
 | `_second_block_buy_blk` (`_secondBlockBuyBlk`) | `null` | `Option<i64>` | 同上 | 去重 |
-| `_max_buy_block_wallets` (`_maxBuyBlockWallets`) | `null` | `Option<SharedWalletSet>`（见下） | 钱包段 L4176 赋值引用 | `_bundleClusterFactors`/T4d `maxBlockBuyCircPct`；**与 `_blockBuyAgg[blk].wallets` 同引用** |
-| `_block_buy_wallets_all` (`_blockBuyWalletsAll`) | `Map()` | `IndexMap<i64, IndexSet<String>>` | 钱包段 L4213–4220 | T4d `_sweepBlockStats`；`_bundleClusterFactors` top2/top3；全史不裁 |
-| `_block_buy_bnb_all` (`_blockBuyBnbAll`) | `Map()` | `IndexMap<i64, f64>` | 钱包段 L4160 | `_firstBigBuySinceFactors`；T4d `_sweepBlockStats`；全史不裁 |
-| `_block_first_ts_all` (`_blockFirstTsAll`) | `Map()` | `IndexMap<i64, i64>` | 价格段 L2653–2656（min ts；**所有 tick**） | `_firstBigBuySinceFactors`；全史不裁 |
+| `_max_buy_block_wallets` (`_maxBuyBlockWallets`) | `null` | `Option<SharedWalletSet>`（`Rc<RefCell<IndexSet<String>>>`，见 §3.2） | 钱包段 L4176 赋值引用（T4e 写） | T4d `max_block_buy_circ_pct` helper 只读；**T4e 不计算 maxBlockBuyCircPct**；与 `_blockBuyAgg[blk].wallets` 同引用 |
+| `_block_buy_wallets_all` (`_blockBuyWalletsAll`) | `Map()` | `IndexMap<i64, IndexSet<String>>` | 钱包段 L4213–4220 | T4d `sweep_block_stats`；`_bundleClusterFactors` top2/top3；全史不裁 |
+| `_block_buy_bnb_all` (`_blockBuyBnbAll`) | `Map()` | `IndexMap<i64, f64>` | 钱包段 L4160 | `_firstBigBuySinceFactors`；T4d `sweep_block_stats`；全史不裁 |
+| `_block_first_ts_all` (`_blockFirstTsAll`) | `Map()` | `IndexMap<i64, TimeMs>` | 价格段 L2653–2656（min ts；**所有 tick**） | `_firstBigBuySinceFactors`；全史不裁 |
 | `_block_tick_count_all` (`_blockTickCountAll`) | `Map()` | `IndexMap<i64, i64>` | 价格段 L2657（**所有 tick**） | `_firstBigBuySinceFactors`；全史不裁 |
 | `_multi_wallet_block_buyers` (`_multiWalletBlockBuyers`) | `Set()` | `IndexSet<String>` | 钱包段 L4225–4231 | `bundle4WalletBuyerSharePct`；全史不裁 |
 | `_block_buy_wallet_bnb_all` (`_blockBuyWalletBnbAll`) | `Map()` | `IndexMap<i64, IndexMap<String, f64>>` | 钱包段 L4236–4242 | `bundle4WalletPerWalletMedianBnb`/`microBundle*`/`_trackSmallBundle5Block`；全史不裁 |
@@ -315,7 +323,7 @@
 | `_sb_eq_bnb_sell_count` (`_sbEqBnbSellCount`) | `0` | `i64` | L3532 | share 分母 |
 | `_sb_eq_bnb_block_sells` (`_sbEqBnbBlockSells`) | `Map()` | `IndexMap<i64, Vec<SbEqSell{li:f64,bnb:f64,used:bool}>>` | L3507–3533 | 写点自身；裁剪见 §6.1 |
 | `_sb_eq_bnb_arrival_seq` (`_sbEqBnbArrivalSeq`) | `0` | `i64` | L3506（log_index 缺失/非有限时自增） | 合成 li=`1e12+seq` |
-| `_even_buy_buckets` (`_evenBuyBuckets`) | `Map()` | `IndexMap<String, IndexSet<String>>` | 钱包段 L4258–4265（`walletAddr && bnbAmount>=earlyUniformDustBnb`；**block 可 null**） | `evenCluster*`；全史不裁 |
+| `_even_buy_buckets` (`_evenBuyBuckets`) | `Map()` | `IndexMap<String, IndexSet<String>>` | **T4d 写点（钱包段 L4258–4265；`walletAddr && bnbAmount>=earlyUniformDustBnb`；block 可 null）；T4e 不写** | T4e `_bundleClusterFactors` 只读产 `evenCluster*` 三键；全史不裁 |
 | `_buy_block_count` (`_buyBlockCount`) | `0` | `i64` | `_buyBlockApply` L3387 | `bundleBlockDensityPct` |
 | `_bundle_block_count` (`_bundleBlockCount`) | `0` | `i64` | L3388 | 同上 |
 | `_buy_blocks` (`_buyBlocks`) | `null`（lazy） | `Option<IndexMap<i64, BuyBlockEntry>>`（§3.2） | `_buyBlockTrack` L3283–3316 | join `_buyBlockWinRing`；**全史不裁**（无裁剪） |
@@ -325,28 +333,28 @@
 | `_total_buy_block_bnb` (`_totalBuyBlockBnb`) | `0` | `f64` | L3389 差分 | 分母 |
 | `_block_liq_map` (`_blockLiqMap`) | `null`（lazy Map） | `Option<IndexMap<i64, f64>>` | 价格段 L2644–2647（`blockNumber!==null && bnbAmount>0`） | `blockLiquidityMedBnb/Cv`；全史不裁 |
 | `_sell_block_map` (`_sellBlockMap`) | `null`（lazy） | `Option<IndexMap<i64, SellBlockEntry{bnb:f64, wallets:IndexSet<String>}>>` | 钱包段 L3705–3712 | `singleSellerBlockSellBnb`；全史不裁 |
-| `_entry_small_sell_blocks` (`_entrySmallSellBlocks`) | `null`（lazy） | `Option<IndexMap<i64, EntrySmallSellBlock>>` | `_trackEntrySmallSellBundle` L8822–8860 | `curBlockSellBundleDump` / T4f helper； prune 见 §6.7 |
-| `_entry_small_sell_bundle_candidate_blocks` (`_entrySmallSellBundleCandidateBlocks`) | `null`（lazy Set） | `Option<IndexSet<i64>>` | 同上 L8839–8845 | `_entrySmallSellBundleFactors`（T4f） |
-| `_entry_small_sell_bundle_prune_at` (`_entrySmallSellBundlePruneAt`) | `0` | `f64`（或 i64；JS 数值） | L8850 | 30s 节流 |
-| `_wallet_first_buy_block` (`_walletFirstBuyBlock`) | `null`（lazy Map） | `Option<IndexMap<String, i64>>` | `_trackEntrySmallSellBundle` L8815–8817（lowercase 钱包→min block） | `curBlockSellBundleDump` / T4f helper；全史不裁 |
+| `_entry_small_sell_blocks` (`_entrySmallSellBlocks`) | `null`（lazy） | `Option<IndexMap<i64, EntrySmallSellBlock>>` | `_trackEntrySmallSellBundle` L8822–8860（T4e 写） | T4e `curBlockSellBundleDump` / T4f reader（只读）；prune 见 §6.7 |
+| `_entry_small_sell_bundle_candidate_blocks` (`_entrySmallSellBundleCandidateBlocks`) | `null`（lazy Set） | `Option<IndexSet<i64>>` | 同上 L8839–8845（T4e 写） | T4f `_entrySmallSellBundleFactors` 只读（T4e 不实现 reader） |
+| `_entry_small_sell_bundle_prune_at` (`_entrySmallSellBundlePruneAt`) | `0` | `TimeMs`（JS number；与 tick.ts 同域） | L8850（T4e 写） | 30s 节流 |
+| `_wallet_first_buy_block` (`_walletFirstBuyBlock`) | `null`（lazy Map） | `Option<IndexMap<String, i64>>` | `_trackEntrySmallSellBundle` L8815–8817（lowercase 钱包→min block；T4e 写） | T4e `curBlockSellBundleDump` / T4f reader；全史不裁 |
 | `_blk_cur` (`_blkCur`) | `null` | `Option<BlkCur>`（§3.2） | `_updateCurBlockTick`/`_updateCurBlockReliable` | `_curBlockPriceFactors`/`_curBlockSellBundleDump` |
 | `_prev_closed_blk_close` (`_prevClosedBlkClose`) | `null` | `Option<f64>` | `_updateCurBlockTick` L8903 | `curBlockChgPct`/prev chg |
 | `_prev_block_stat` (`_prevBlockStat`) | `null` | `Option<PrevBlockStat{bn:i64, sell_share_pct:Option<f64>, chg_pct:Option<f64>, sell_streak_blocks:i64}>` | L8896–8901 | `_prevBlockPriceFactors` |
 | `_sell_streak_blocks` (`_sellStreakBlocks`) | `0` | `i64` | L8895 | `sellStreakBlocks` |
-| `_bundle_blocks` (`_bundleBlocks`) | `null`（lazy Map） | `Option<IndexMap<i64, BundleBlockEntry{first_ts:f64, wallets:IndexSet<String>, total:f64, counted:bool}>>` | 价格段登记 `_bundleTrackBlock`；钱包段写 `_applyWalletAggregation` | `_bundleEvalBlock`；上限 256（删最小块号） |
+| `_bundle_blocks` (`_bundleBlocks`) | `null`（lazy Map） | `Option<IndexMap<i64, BundleBlockEntry{firstTs:TimeMs, wallets:IndexSet<String>, total:f64, counted:bool}>>` | 价格段登记 `_bundleTrackBlock`；钱包段写 `_applyWalletAggregation` | `_bundleEvalBlock`；上限 256（删最小块号） |
 | `_bundle_max_buy_block` (`_bundleMaxBuyBlock`) | `null` | `Option<i64>` | `_bundleTrackBlock` L3405–3407 | 闭合判据 |
-| `_bundle_counting_since` (`_bundleCountingSince`) | `null` | `Option<f64>`（**建议 f64**；T4a 暂 `Option<i64>`，见 §13 Q3） | T4f `setBuyState` L4925；`revertEntryAnchors` L4744 清 null | `_bundleEvalBlock`：`null` 或 `firstTs < since` 不计 |
+| `_bundle_counting_since` (`_bundleCountingSince`) | `null` | **`Option<TimeMs>`（f64；Lead 已裁）** | T4f `setBuyState` L4925；`revertEntryAnchors` L4744 清 null | `_bundleEvalBlock`：`null` 或 `firstTs < since` 不计 |
 | `_entry_bundle_buy_clusters` (`_entryBundleBuyClusters`) | `0` | `i64` | `_bundleEvalBlock` L3436；revert 清零 | `entryBundleBuyClusters` |
 | `_entry_bundle_pair_min_gap_sec` (`_entryBundlePairMinGapSec`) | `null` | `Option<f64>` | `_bundleEvalBlock` L3444；revert 清 null | `entryBundlePairGapSec` |
-| `_bundle_cluster_ts` (`_bundleClusterTs`) | `null`（lazy `[]`） | `Option<Vec<f64>>`（升序，≤64） | `_bundleEvalBlock` L3437–3446；revert null | 相邻间距锁存 |
+| `_bundle_cluster_ts` (`_bundleClusterTs`) | `null`（lazy `[]`） | `Option<Vec<TimeMs>>`（升序，≤64） | `_bundleEvalBlock` L3437–3446；revert null | 相邻间距锁存 |
 | `_pending_bundle_block` (`_pendingBundleBlock`) | `null` | `Option<PendingBundleBlock{block:i64, buckets:IndexMap<String, IndexSet<String>>}>`（**T4a 当前占位 `Option<i64>` 错误，必须改**） | `_trackEqualBundleBuy` / `_settleEqualBundleBlock` | `_trackEqualBundleBuy` |
 | `_max_equal_bundle_wallets` (`_maxEqualBundleWallets`) | `0` | `i64` | `_settleEqualBundleBlock` L6601（单调 max）；T4f `setBuyState` L4923 清零 | T4f `entryMaxEqualBundleWallets`/`sinceEntryEqualBundleWallets` |
 | `_launch_window_closed` (`_launchWindowClosed`) | `false` | `bool` | `_launchWindowAdvance` L8449 | `_launchBundleFactors`/全部 launch 写点 |
 | `_launch_frozen` (`_launchFrozen`) | `null` | `Option<LaunchFrozen>`（15 字段强类型；或 encoded value） | `_launchWindowAdvance` L8450 | `_launchBundleFactors` 首行直接返回 |
 | `_launch_wallet_buys` (`_launchWalletBuys`) | `Map()` | `IndexMap<String, f64>` | 钱包段 L4279–4281（窗未关且 isBuy） | launch 读点 |
-| `_launch_first_buys` (`_launchFirstBuys`) | `Map()` | `IndexMap<String, LaunchFirstBuy{ts:f64,blk:Option<i64>,li:Option<i64>,w:String,bnb:f64,trader:Option<String>}>` | 钱包段 L4311–4322（firstBuyTs 更新且窗未关且 cap/已有） | launch 读点 |
+| `_launch_first_buys` (`_launchFirstBuys`) | `Map()` | `IndexMap<String, LaunchFirstBuy{ts:TimeMs,blk:Option<i64>,li:Option<i64>,w:String,bnb:f64,trader:Option<String>}>` | 钱包段 L4311–4322（firstBuyTs 更新且窗未关且 cap/已有） | launch 读点 |
 | `_launch_buy_bnb` (`_launchBuyBnb`) | `0` | `f64` | 钱包段 L4331（窗未关且 isBuy，**无 walletAddr 门**） | launch share/dominance 分母 |
-| `_launch_blk_first_ts` (`_launchBlkFirstTs`) | `Map()` | `IndexMap<i64, f64>`（min ts） | 钱包段 L4354–4358 | first wave/firstSecond |
+| `_launch_blk_first_ts` (`_launchBlkFirstTs`) | `Map()` | `IndexMap<i64, TimeMs>`（min ts） | 钱包段 L4354–4358 | first wave/firstSecond |
 | `_launch_wallet_sells` (`_launchWalletSells`) | `Map()` | `IndexMap<String, f64>` | 钱包段 L4338–4340（窗未关且 !isBuy && walletAddr） | sell cluster 尘线 |
 | `_launch_block_sell_wallets` (`_launchBlockSellWallets`) | `Map()` | `IndexMap<i64, IndexSet<String>>` | 钱包段 L4341–4348 | sell cluster |
 | `_launch_block_buys` (`_launchBlockBuys`) | `Map()` | `IndexMap<i64, IndexMap<String, f64>>` | 钱包段 L4288–4295（walletAddr && blockNumber非null） | waves/firstSecond/dominance |
@@ -356,17 +364,18 @@
 ### 3.2 嵌套结构精确形状
 
 ```text
-BundleEvent      { ts: f64, blk: Option<i64>, li: Option<i64>, w: String, bnb: f64, trader: Option<String> }
-BlockBuyAgg      { t: f64, b: f64, bnbB: f64, wallets: IndexSet<String> }  // t=首个到达买 tick ts（非 min）
+type TimeMs = f64;  // 全片时间字段统一；不截断小数
+BundleEvent      { ts: TimeMs, blk: Option<i64>, li: Option<i64>, w: String, bnb: f64, trader: Option<String> }
+BlockBuyAgg      { t: TimeMs, b: f64, bnbB: f64, wallets: IndexSet<String> }  // t=首个到达买 tick ts（非 min）
 BuyBlockEntry    { bnb: f64, wallets: IndexSet<String>, large: bool, judged: bool, bundle: bool, two: bool }
 SellBlockEntry   { bnb: f64, wallets: IndexSet<String> }                  // wallets = lowercase 卖方钱包
 BlkCur           { bn: i64, buyBnb: f64, sellBnb: f64, buyTrades: i64, sellTrades: i64,
-                   relClose: Option<f64>, relLogIdx: Option<i64>, lastTs: Option<f64> }
+                   relClose: Option<f64>, relLogIdx: Option<i64>, lastTs: Option<TimeMs> }
 PrevBlockStat    { bn: i64, sellSharePct: Option<f64>, chgPct: Option<f64>, sellStreakBlocks: i64 }
-EntrySmallSellBlock { bn: i64, ts: f64, perW: IndexMap<String, f64>, qualCount: i64 } // keys lowercase
+EntrySmallSellBlock { bn: i64, ts: TimeMs, perW: IndexMap<String, f64>, qualCount: i64 } // keys lowercase
 PendingBundleBlock  { block: i64, buckets: IndexMap<String, IndexSet<String>> }   // key=bnb.toFixed(4)
-BundleBlockEntry    { firstTs: f64, wallets: IndexSet<String>, total: f64, counted: bool }
-LaunchFirstBuy      { ts: f64, blk: Option<i64>, li: Option<i64>, w: String, bnb: f64, trader: Option<String> }
+BundleBlockEntry    { firstTs: TimeMs, wallets: IndexSet<String>, total: f64, counted: bool }
+LaunchFirstBuy      { ts: TimeMs, blk: Option<i64>, li: Option<i64>, w: String, bnb: f64, trader: Option<String> }
 RtAmountBucket      { buyMin: IndexMap<String, f64>, sells: Vec<RtSell{w:String, ord:f64}>,
                       c: RtContrib{same:i64,cross:i64,exact:i64}, min1:f64, min2:f64, w1:Option<String>, maxSellOrd:f64 }
 RtSell              { w: String, ord: f64 }
@@ -374,14 +383,15 @@ SbEqSell            { li: f64, bnb: f64, used: bool }
 LaunchFrozen        { 15 个 launch 键值（§7.8 #1–#15），按 JS 快照对象字段同文 }
 ```
 
-- `_maxBuyBlockWallets` 引用语义：JS 中 `_maxBuyBlockWallets = _bbCur.wallets` 与 `_blockBuyAgg[blockNumber].wallets` **同一 Set**；之后同块新买家 `.add` 同时并入；`_blockBuyAgg` 被 prune 删除后旧 Set 对象仍被 `_maxBuyBlockWallets` 持有（该块晚到新条目新建 Set 不再共享）。Rust 必须保留该语义（`Rc<RefCell<IndexSet<String>>>` 或等价显式共享句柄；并有独立性说明）；不得简单深拷贝导致晚到买家不入 `maxBlockBuyCircPct`，也不得在 prune 后因 map 重建而错误并入新 Set。
+- `_maxBuyBlockWallets` 引用语义：JS 中 `_maxBuyBlockWallets = _bbCur.wallets` 与 `_blockBuyAgg[blockNumber].wallets` **同一 Set**；之后同块新买家 `.add` 同时并入；`_blockBuyAgg` 被 prune 删除后旧 Set 对象仍被 `_maxBuyBlockWallets` 持有（该块晚到新条目新建 Set 不再共享）。Rust 固定采用单线程共享句柄 **`Rc<RefCell<IndexSet<String>>>`**（`FactorAggregator.states` 为单线程字段；`BlockBuyAgg.wallets` 与 `MaxBuyBlockWallets` 同型共享；须提供 prune 后旧句柄与新条目独立性、编码 `$jsSet`、clone/equality 往返单测）；不得深拷贝导致晚到买家不入 T4d `max_block_buy_circ_pct`，也不得在 prune 后因 map 重建而错误并入新 Set。
+- `_positions`（T4f 拥有）：当前 Rust 基线已是 `IndexMap<String, PositionSeed>`（`state.rs:243`；`PositionSeed { buy_time: Option<i64>, fields: IndexMap<String, Value> }`，`types.rs:971`），**不是 `Vec<()>`**。T4f 将 `PositionSeed`/`PositionState` 强类型化；T4e 的 `_roundTripNoteTick` 仅写 `_pwRtWaveGroups`/`_pwRtWaveMax`（当前 T4f 类型 `IndexMap<String,i64>`/`i64`；时间 `TimeMs`），调用 T4f helper/同式，不另建字段。
 - `_rtAmtBook.buyMin`/`sells` 的链上序 `ord` 是 `f64`（`block*1e7 + li` 可超 2^53? 链块 ~1e8、li ~1e3 → ~1e15 < 2^53=9e15；仍按 JS double）。`min1/min2=Infinity`、`w1=null`、`maxSellOrd=-Infinity` 初值（Rust f64::INFINITY/NEG_INFINITY/None）。
 - `_blkCur.bn` 等 block 号在 JS 为 Number；Rust 用 `i64`（tick typed；若 patched 非整数按 fixture 禁止/整数化 §13）。
-- `firstTs`/`ts` 数值可为小数（vt 不用于这些；tick.timestamp 通常整数 ms；Rust f64 或 i64 需与 T4f/契约统一，建议 f64 保 JS 比较语义；不影响整数 fixture 输出）。
+- `firstTs`/`ts`/`lastTs` 等时间字段统一 `TimeMs = f64`（Lead 裁定，§2.4）；可小数，禁止整数截断；整数/小数均须 fixture 覆盖。
 
 ### 3.3 与 T4a `_tradedBlockPrices` 链/块字段的衔接
 
-- T4a 在价格段 step 34.2 写 `state._tradedBlockPrices: Vec<TradedBlockPrice{blockNumber:Option<i64>, ts:i64, price:f64}>`（同块更新末价、新块 push、>60 块裁到末 40 块、`_tradedBlockCount` 全史计数不回退），T4e **只读**：
+- T4a 在价格段 step 34.2 写 `state._tradedBlockPrices: Vec<TradedBlockPrice{blockNumber:Option<i64>, ts:TimeMs, price:f64}>`（同块更新末价、新块 push、>60 块裁到末 40 块、`_tradedBlockCount` 全史计数不回退；时间字段统一 `TimeMs`），T4e **只读**：
   - `_firstBigBuySinceFactors`：`chain.filter(x => x.blockNumber >= anchor)` 得 `since`；`tradedBlkCountSinceFirstBigBuyXX = since.length`；`minMaxBlockSpanSinceFirstBigBuyXX` 对 `since` 仅用 `price` 找 min/max 下标（严格 `<` / `>`，平手取先出现；`spanned = since.length>=2`）。
   - 注意 `TradedBlockPrice.blockNumber` 在 T4a 可为 `Option<i64>`（JS null 时 `blockNumber` 仍 `null` 会进链？见 T4a；`_firstBigBuySince` 的 `x.blockNumber >= anchor` 在 null 时 JS `null >= anchor` 为 false/true? `null >= 0` true! T4a `_tradedBlockPrices` `blockNumber` 可 null? T4a step 34.2 在 `priceReliable` 下且 `blockNumber` 可能 null（T4a 代码 push `{blockNumber}` 无条件在该段；若 blockNumber null 且 priceReliable... priceReliable 不要求 blockNumber；JS `x.blockNumber >= anchor`：`null >= anchor` 对 anchor>0 false，anchor=0 true；typed Rust Option 需按 JS 语义处理：`None` 与数字比较按 `null` 转 0。fixture 仅在带块 tick 上测；记 §13 Q7）。`ts`/`price` 仅 price 用于 span；`ts` 不参与 `_firstBigBuy`（用 `_blockFirstTsAll`）。
 - 首块字段（T4a 写）：`firstBlockNumber`（首个 block_number!=null 的 tick，任意买卖）、`_firstBuyAt`（首个 isBuy tick ts）、`_firstBlockBuyBnb`（`_firstBuyAt` 起 window 内买额）、`_firstBlockBuyTokens`/`_firstBlockBuyBnbAmount`（首块内买）、`_firstBlockLastRelPriceBnb`（首块内可靠价）；T4e 读它们产 `firstBlock*` 6 键（§7.7），**不得重写**。
@@ -392,17 +402,17 @@ LaunchFrozen        { 15 个 launch 键值（§7.8 #1–#15），按 JS 快照�
 
 ### 3.4 Rust state / encode / harness 必须同步的改动（可执行清单）
 
-1. `rust/crates/richer-fa/src/state.rs`：将 §3.1 中 T4e 字段从 `Option<Value>`/`Value`/`Vec<Value>` 占位替换为 §3.2 强类型；特别修正 T4a 现在**错误/不足**的字段：
-   - `_pending_bundle_block: Option<i64>` → `Option<PendingBundleBlock>`（JS 是 `{block, buckets:Map}`）。
-   - `_bundle_counting_since: Option<i64>` → `Option<f64>`（建议；见 §13 Q3）。
-   - `_max_buy_block_wallets: Option<Value>` → 共享钱包集合（§3.2）。
-   - `_block_buy_agg: Vec<(Value,Value)>` → `IndexMap<i64, BlockBuyAgg>`（同步 `prune_bundle_events_at` 改强类型，保持 `t` 语义）。
+1. **当前 Rust 基线（2026-12-24 工作树核对，HEAD 含 T4b/T4c 改动）**：`state.rs` 已有 `_positions: IndexMap<String, PositionSeed>`（L243；**不是旧 spec 写的 `Vec<()>`**），`types.rs:971` `PositionSeed { buy_time: Option<i64>, fields: IndexMap<String, Value> }`，`encode.rs` 已支持 `_positions` 快照/patch（T4b/T4c 种子依赖）；T4e **不得回退/破坏**这些 T4b/T4c 既有字段与 fixture。仍需按 §3.1/§3.2 修改的 T4e 字段：
+   - `_pending_bundle_block: Option<i64>` → `Option<PendingBundleBlock>`（JS 是 `{block, buckets:Map}`；当前 state.rs:291）。
+   - `_bundle_counting_since: Option<i64>` → **`Option<TimeMs>`（= Option<f64>，Lead 已裁无回退；当前 state.rs:84）**。
+   - `_max_buy_block_wallets: Option<Value>` → 共享钱包集合 `Option<Rc<RefCell<IndexSet<String>>>>`（当前 state.rs:208；§3.2；单线程可行，编码/克隆/相等往返单测固定）。
+   - `_block_buy_agg: Vec<(Value,Value)>` → `IndexMap<i64, BlockBuyAgg>`（当前 state.rs:201；同步 `prune_bundle_events_at` 改强类型，保持 `t` 语义）。
    - `_small_bundle5_block_qualified`/`_small_bundle5_wallet_block_count` → typed Option 集合/映射（初值 None 对应 JS null）。
-   - 其余 `_blk_cur/_prev_block_stat/_launch_frozen/_launch_first_buys/_rt_amt_book/_sb_eq_bnb_block_sells/_entry_small_sell_blocks/_entry_small_sell_bundle_candidate_blocks/_wallet_first_buy_block/_buy_blocks/_buy_block_win_ring/_bundle_blocks/_bundle_cluster_ts/_block_liq_map/_sell_block_map` 等强类型化；保留 JS 原名映射/快照编码。
-2. `rust/crates/richer-fa/src/types.rs::FaTick`：新增 `pub vt: Option<f64>`（`from_json` 解析数值 `vt`；非 number/非有限 → None），用于 `_roundTripNoteTick`；另 `timestamp` 目前 `Option<i64>`（整数 ms；若最终决定保留 i64，则 fixture 的 `vt`/`buyTime` 可小数而 `timestamp` 仍整数，`_evTs` 用 f64 转换）。
-3. `rust/crates/richer-fa/src/encode.rs`：`DEFAULT_STATE_FIELDS`/`EXTRA_STATE_FIELDS` 与 `patch_state_field`/state 快照增加 T4e 全部字段（§3.1）与其嵌套 Map/Set/object 编码；确保 `_jsUndefined` 惰性字段（`_rtArrivalSeq`）形状保持 T4a 约定。
-4. `scripts/rust-parity/fa-t4a-fixture-harness.cjs`（或新 T4e harness）：`ALL_STATE_FIELDS` 扩展 §3.1 全部字段；`projectFactors` 支持 81 键投影（并断言 81 键 `hasOwnProperty` 全真）；`getFactorKeys` 期望键数按已实现切片参数化（不要硬编码 61/143）。
-5. `state.rs::_positions`：T4f 的 `PositionState` 需包含 `buy_time: Option<f64>`、`buy_signal_at: Option<f64>`、`_pwRtWaveGroups: IndexMap<String, i64>`、`_pwRtWaveMax: i64`（T4e 只写后两字段）；T4e 独立 fixture 可 `patchTokenState` 种最小 pos（§12）。
+   - 其余 `_blk_cur/_prev_block_stat/_launch_frozen/_launch_first_buys/_rt_amt_book/_sb_eq_bnb_block_sells/_entry_small_sell_blocks/_entry_small_sell_bundle_candidate_blocks/_wallet_first_buy_block/_buy_blocks/_buy_block_win_ring/_bundle_blocks/_bundle_cluster_ts/_block_liq_map/_sell_block_map` 等强类型化；保留 JS 原名映射/快照编码；所有时间字段 `TimeMs=f64`。
+2. **`types.rs::FaTick` 与时间类型**：新增 `pub vt: Option<TimeMs>`（`from_json` 解析数值 `vt`；非 number/非有限 → None），用于 `_roundTripNoteTick`；`timestamp` 当前 `Option<i64>`（types.rs:485）须改为 **`Option<TimeMs>`**（T4a 类型补丁；不得以边界转换截断小数）；`factor_map.rs` 当前 `build_factor_map_inner(state, now_ms: i64, ...)`（L40）及 T4b/T4c/T4f/T4i 相关 `now`/时间入参一并统一 `TimeMs`（接口补丁，Lead 已裁）。T4e 内部不得出现时间 `as i64`/`round`/`parseInt`。
+3. **`state.rs` / `types.rs` 的 T4f 对齐（不重定义）**：T4f 拥有 `PositionSeed`/`PositionState` 与 `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)`；T4e 不得回退 `PositionSeed.fields` 或另建 pos 字段。与 T4f 对齐的最小契约：`buy_time: Option<TimeMs>`、`buy_signal_at: Option<TimeMs>`、`_pwRtWaveGroups: IndexMap<String,i64>`、`_pwRtWaveMax: i64`（计数；当前 T4f §3.3/§1.4 #15；若 T4f 改型须同步）；T4e `_roundTripNoteTick` 调用 T4f helper 或同位置逐字同式；T4e 独立 fixture 可 `patchTokenState` 种最小 pos（§12）。
+4. `rust/crates/richer-fa/src/encode.rs`：`DEFAULT_STATE_FIELDS`/`EXTRA_STATE_FIELDS` 与 `patch_state_field`/state 快照增加 T4e 全部字段（§3.1）与其嵌套 Map/Set/object 编码；嵌套对象 JSON 键保持 JS camelCase（Rust snake_case 字段须显式映射）；`_maxBuyBlockWallets` 共享集合编码 `$jsSet` 并测共享引用语义；确保 `_jsUndefined` 惰性字段（`_rtArrivalSeq`）形状保持 T4a 约定。
+5. **harness**：以现有 `scripts/rust-parity/fa-t4b-fixture-harness.cjs`（`SLICE_CONFIG` 143 键 / 41 字段，含 `_positions/_firstBigBuyer/_walletEvents`）为基参数化扩展 M1-T4e slice（81 hash、已实现切片键集、full/neededKeys/subset 三种投影，不得硬编码 61/143）；`ALL_STATE_FIELDS` 扩展 §3.1 全部字段与 §12.2 上游字段；`_firstBlockBuyerBnb` 当前不在 T4b 白名单，需 T4f 或 T4e fixture 临时补入。`getFactorKeys` 期望按当前切片集合参数化。
 6. 错误文案：`WalletTickWithoutState` 已有；新增 bundle 缺块表错误（§6.4 逐字），T4a harness `$jsThrow`/单测断言正则 `/两阶段喂食契约被破坏/`。
 
 ### 3.5 模块级状态
@@ -456,14 +466,14 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 | `_LAUNCH_MAX_WALLETS` | 5000 | 945 | `_launchFirstBuys` 新钱包帽（已有钱包不拒） |
 | `LAUNCH_FIRST_WAVE_MS` | 2000 | 952 | 首波块 `ts−fbTs <= 2000` |
 | `LAUNCH_BUNDLE_WAVE_MIN_WALLETS` | 5 | 956 | 两波捆绑波次块钱包数门 |
-| `ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS/MIN_WALLET_BNB/MAX_WALLET_BNB/MAX_PRIOR_BUY_SHARE` | 10 / 0.015 / 0.15 / 0.2 | entry 文件 17–25 | `_trackEntrySmallSellBundle` / `_curBlockSellBundleDump` exact / T4f helper |
+| `ENTRY_SMALL_SELL_BUNDLE.MIN_WALLETS/MIN_WALLET_BNB/MAX_WALLET_BNB/MAX_PRIOR_BUY_SHARE` | 10 / 0.015 / 0.15 / 0.2 | entry 文件 17–25 | `_trackEntrySmallSellBundle` / `_curBlockSellBundleDump` exact / T4f reader（不属 T4e 实现） |
 | `ENTRY_SMALL_SELL_BUNDLE_LOOSE05.MIN_WALLETS/MAX_MEDIAN_BNB/MIN_NO_PRIOR_BUY_SHARE` | 5 / 0.055 / 0.8 | entry 文件 31–34 | `_curBlockSellBundleDump` loose05 |
 
 > 另有**字面量硬编码**（非命名常量）：`_launchBundleFactors` T151/T169 大户线 `0.19`（两处）；T172 4 位 round `Math.round(e.bnb*1e4)/1e4`；`_bundledAvgTradeFactors` 小单线 `0.001`、合并相对带 `0.02`、桶 `Math.round(bnb*10000)`；`_trackSmallBundle5Block` `0.2` 来自常量但平均式 `total / size`；`_curBlockSellBundleDump` 边界容差 `1e-9`；`_launchBundleFactors` 等额链式相对差 `<1e-5`（分母 `Math.max(prev,1e-12)`）、首波 `2000`（常量）、首时点 `<1000`（硬编码）；`_trackEntrySmallSellBundle` 区间上限 `MAX_WALLET_BNB + 1e-9`、prune `30000/120000/64`；`_firstBigBuySinceFactors` 无硬编码阈值（常量 0.5/0.8）；`_curBlockSellBundleDump` 精确 10 / <20%、loose 5 / 0.055 / 0.8 来自常量但 `hi` 加 `1e-9`。
 
 ### 4.3 键组常量 / 子集清单（T4i 接口）
 
-- `_BUNDLE_CLUSTER_FACTOR_KEYS` 12 键（含 T4d 的 `maxBlockBuyCircPct`）；`_BUNDLE_CLUSTER_ZERO` 全 0（`_buildFactorMap`/`_buildSubsetFactorMap` 未计算时占位）。
+- `_BUNDLE_CLUSTER_FACTOR_KEYS` 12 键（含 T4d 的 `maxBlockBuyCircPct`）；T4e 只产其中 11 键，第 12 键由 T4d helper `max_block_buy_circ_pct` 提供（§1.3）。`_BUNDLE_CLUSTER_ZERO` 全 0（JS 占位常量；Rust 集成层未计算时用）。
 - `_BUNDLED_AVG_FACTOR_KEYS` 2 键。
 - `_LAUNCH_BUNDLE_FACTOR_KEYS` 15 键；`_LAUNCH_BUNDLE_ZERO` 全 0。
 - `_CUR_BLOCK_FACTOR_KEYS` 5 键；`_SELLPOINT_BLOCK_EXTRA_KEYS` 4 键（`peakMcapBnb,prevBlockSellSharePct,prevBlockChgPct,sellStreakBlocks`）。
@@ -524,7 +534,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 13. `if (walletAddr)`：
     - `if (tokenAmount > 0)`（严格 >0）：
       - T4a `_walletNetTokens` 更新；
-      - **（L3795）** `this._roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick);`（含 pos `_pwRtWave` 写，§6.2）
+      - **（L3795）** `this._roundTripNoteTick(state, walletAddr, isBuy, tokenAmount, blockNumber, tick);`（T4e 拥有；pos `_pwRtWave` 写经 T4f `note_post_fill_rt_wave` helper/同式，§6.2）
       - （L3798–3815）T4f `_fbExitAt` 锁存
       - T4a fresh/allHoldTokens；T4d smart 持仓/famous 分组；T4a holderCount/holderCountExDust；T4d bigBuyersHeldDust、firstBigBuyer、gmgn routed buy
 14. T4a K 组（`_buyerAddresses/_buyerVolume/_seller...`；T4d gmgn/bigBuyerCohort）
@@ -543,8 +553,8 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
          - `_maxBlockBuyBnb/_secondBlockBuyBnb` top1/top2 分支（L4189–4208）
          - `if (walletAddr)`（L4213–4246）：`_blockBuyWalletsAll` + `_multiWalletBlockBuyers`（L4214–4231）→ `_blockBuyWalletBnbAll`（L4236–4242）→ `_trackSmallBundle5Block(state, blockNumber, _bwb, walletAddr, _bwbHas)`（L4245）
        - `if (walletAddr && bnbAmount >= this._fp.earlyUniformDustBnb)`（L4258–4275）：
-         - `_evenBuyBuckets`（L4259–4265；**无 block 门**）
-         - `if (blockNumber != null) this._buyBlockTrack(state, Number(blockNumber), walletAddr, bnbAmount);`（L4270–4274）
+         - `_evenBuyBuckets`（L4259–4265；**无 block 门**；**写点归 T4d，T4e 不实现，仅只读**——§6.10.8）
+         - `if (blockNumber != null) this._buyBlockTrack(state, Number(blockNumber), walletAddr, bnbAmount);`（L4270–4274，T4e 写）
        - `if (walletAddr)`（L4276–4324）：
          - `if (!state._launchWindowClosed)`：`_launchWalletBuys` 累加；`if (blockNumber !== null)` `_launchBlockBuys` 累加（L4279–4295）
          - `_pb = _walletFirstBuyTs.get(walletAddr)`; `if (_pb===undefined || tick.timestamp < _pb)`（L4297–4323）：
@@ -633,7 +643,8 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
      - `bk.sells.push({w, ord}); state._rtTotalSells++; if (ord > bk.maxSellOrd) bk.maxSellOrd = ord;`
      - `same=0,cross=0,exact=0`；若 `bk.buyMin.size > 0`：`ownOrd = bk.buyMin.get(w); own = ownOrd !== undefined && ownOrd < ord; otherOrd = bk.w1 !== w ? bk.min1 : bk.min2; oth = otherOrd < ord; if(own) same++; if(oth) cross++; if(own||oth) exact++;`
      - `bk.c.same += same; bk.c.cross += cross; bk.c.exact += exact; if (cross) _rtCrossExactSellCount += cross; if (exact) _rtExactSellCount += exact;`
-     - **post-fill rt wave（L3621–3639，T4f pos 写）**：
+     - **post-fill rt wave（L3621–3639；T4e 拥有 `_roundTripNoteTick`，pos 字段/T4f helper）**：
+       **必须调用 T4f 导出 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)`，或在 `same > 0` 同位置逐字同式**（语义等价、单字段源、不得双份字段/语义/类型；字段定义以 T4f §3.3 为准：时间 `TimeMs=f64`，计数 `_pwRtWaveGroups: IndexMap<String,i64>` / `_pwRtWaveMax: i64`）。JS 参考：
        ```js
        if (same > 0 && state._positions && state._positions.size > 0) {
          const ownOrdWave = bk.buyMin.get(walletAddr);
@@ -654,7 +665,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
          }
        }
        ```
-       注意 `wk` 用 buy 块与 sell 块（ord/1e7 取整）字符串；`ownOrdWave>=1e7 && ord>=1e7` 排除无块号到达序；`_evTs` 优先 `vt`（亚秒）、否则 `timestamp`；`elapsed` 区间 `[0,10000]` 闭区间；写所有 `_positions.values()`（多仓均计）；若卖单先于同额买到达（乱序 defer），此刻 `same=0` 不写，后续买触发全量重算只修 `c/counters`，**不补写 pos 波次**（§1.4 #8/§8.13）。
+       注意 `wk` 用 buy 块与 sell 块（ord/1e7 取整）字符串；`ownOrdWave>=1e7 && ord>=1e7` 排除无块号到达序；`_evTs` 优先 `vt`（亚秒，`TimeMs`）、否则 `timestamp`（`TimeMs`）；`elapsed` 区间 `[0,10000]` 闭区间；写所有 `_positions.values()`（多仓均计）；若卖单先于同额买到达（乱序 defer），此刻 `same=0` 不写，后续买触发全量重算只修 `c/counters`，**不补写 pos 波次**（§1.4 #8/§8.13）。
 - **乱序收敛性**：`_rtExactSellCount/_rtCrossExactSellCount/bk.c` 经 `sellsMayChange` 全量重算收敛到最终 `rtBookContribution`（实测乱序 exact 仍 100%；tie ord 时 `min1/w1` 依 Map 插入序，极端同 ord 可能差）；`_rtWalletExactCount` 收敛；`_rtTotalSells` 计数收敛；`pos._pwRtWave*` 不收敛。
 - 读点见 §7.8 #48–50。
 
@@ -741,7 +752,9 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   - `wasQ && nowQ && !wasInBlock`：`inc(walletAddr)`
 - 调用点：仅 `isBuy && blockNumber!==null && walletAddr` 下、`_blockBuyWalletBnbAll` 更新后调用；`wasInBlock = _bwb.has(walletAddr)`（更新前）；无尘门/无金额门（bnb 0/负也入；新钱包 0 可增大 size 使平均下降/合格）。终态计数=「参与任一当前合格块的钱包→合格块数」，任意到达序收敛（浮点和边界除外）；`smallBundle5WalletBuyerSharePct = _buyerAddresses.size>0 ? parseFloat((100*(counts?counts.size:0)/_buyerAddresses.size).toFixed(2)) : null`。
 
-### 6.7 `_trackEntrySmallSellBundle`（L8808–8861）与 entrySmallSell 事件
+### 6.7 `_trackEntrySmallSellBundle`（L8808–8861，T4e 交付）与 entrySmallSell 事件
+
+> T4e 交付面 = 6.7.1 写点 + 状态字段 + 6.7.2 `curBlockSellBundleDump`（81 键之一）；**6.7.3 reader `_entrySmallSellBundleFactors` 与两键仅 T4f 实现（T4f §5.9），不属 T4e 交付/验收**。
 
 #### 6.7.1 写点（`_applyWalletAggregation` 步 3；外层门 `walletAddr && bnbAmount > 0`）
 1. `w = String(walletAddr || '').toLowerCase(); if (!w) return;`
@@ -771,7 +784,9 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   - `noPriorAll/n` 用**全部卖方**（不限 band）；median 用**全部卖方**单块累计卖额；`cur.sellBnb > cur.buyBnb` 严格；median `<= 0.055`。
 - 否则 `return 0`。恒返回 number 1/0 或 null（不是 bool）。注意：`e` 空/缺→0；`_blkCur` 存在但当前块无 entry→0；`_blkCur` 缺→null；`qualCount` 未达 10 仍可能 loose 返回 1（§8.10 ES3：5 钱包有 `perW` 无 candidate → dump=1）。
 
-#### 6.7.3 `_entrySmallSellBundleFactors(state, pos, now)`（L9025–9056；**T4f 两键 read helper；公式固定供 T4f/集成验收**）
+#### 6.7.3 `_entrySmallSellBundleFactors(state, pos, now)`（L9025–9056；**T4f 独占实现；跨切片参考公式，不属 T4e 交付面**）
+
+> 本节仅供 T4e/T4f 集成核对，**不得**在 T4e 模块或 fixture 中实现/验收；T4f §5.9 为权威规格，时间 `now/anchor` 为 `TimeMs`。T4e 只保证 §6.7.1 写出的 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock` 形状与 §6.7.2 `curBlockSellBundleDump`。
 - `anchor = pos.buySignalAt ?? pos.buyTime; empty={secSinceEntrySmallSellBundle:null, entrySmallSellBundleWallets:0}; if (!Number.isFinite(anchor) || !Number.isFinite(now)) return empty;`
 - `cset = state._entrySmallSellBundleCandidateBlocks; if (!cset || cset.size===0 || !state._entrySmallSellBlocks) return empty;`
 - `lo=0.015; hi=0.15+1e-9; latestTs=null; maxW=0;`
@@ -855,7 +870,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 - 裁剪由 `_pruneBundleEvents`（§6.12）：size>64 时删 `t < now - 2*bundleWinMs`（`t` 为首次到达 ts，乱序旧行可致早剪/留存不同）。
 
 #### 6.10.4 `_blockBuyBnbAll`（L4160）
-- 同条件（isBuy && blockNumber!==null），无 walletAddr/尘门：`set(bn, (get||0) + bnbAmount)`；全史不裁；`_firstBigBuySinceFactors` 与 `_sweepBlockStats` 读。
+- 同条件（isBuy && blockNumber!==null），无 walletAddr/尘门：`set(bn, (get||0) + bnbAmount)`；全史不裁；`_firstBigBuySinceFactors` 读；T4d `sweep_block_stats` 只读。
 
 #### 6.10.5 `_blockBuyWalletsAll` / `_multiWalletBlockBuyers`（L4213–4231）
 - `if (walletAddr)`（在 isBuy && blockNumber!==null 内；无尘门/无 bnb 门）：`_bw = _blockBuyWalletsAll.get(bn) ||= new Set(); _bwBefore = _bw.size; _bw.add(walletAddr);`
@@ -877,10 +892,10 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   - 初值 `_maxBlockBuyBnb=0,_maxBlockBuyBnbBlk=null,_secondBlockBuyBnb=0,_secondBlockBuyBlk=null`；同块多笔只更新当前槽不把中间值当第二块；负/0 不顶替（0>0 false）；`_maxBlockBuyBnbBlk`/`_secondBlockBuyBlk` 保证不同块（分支 2 旧 top1 降 top2；分支 4 新块非 top1/top2）。
 - 注意：`_maxBlockBuyBnb` 等每次买 tick 增量更新（含失败/被 prune 后新条目从 0 起，max 已锁存不回退）；钱包段 defer 价格段 emit 时仍为旧值。
 
-#### 6.10.8 `_buyAmountsAll` / `_evenBuyBuckets`（L4144, 4258–4265）
-- `if (isBuy && bnbAmount > 0) state._buyAmountsAll.push(bnbAmount);`（**无 block/wallet/尘门**；全史追加；0 不推、负不推）。
-- `if (isBuy && walletAddr && bnbAmount >= fp.earlyUniformDustBnb)`（无 block 门）：`_ek = (Math.round(bnbAmount * 1e4) / 1e4).toFixed(4);`（JS `Math.round` 先 ×1e4 再 /1e4，再 `toFixed(4)` 字符串；`bnbAmount` 可负/0? 0>=default false；若 earlyUniformDustBnb<=0，0 也可入，key "0.0000"）；`_evenBuyBuckets.get(_ek) ||= new Set(); add(walletAddr)`（raw）；Set 幂等；全史不裁。
-- 读取：`buyAmountCoreCount/Ratio`（§7.8 #53–54）；`evenCluster*`（§7.1）。
+#### 6.10.8 `_buyAmountsAll`（T4e 写） / `_evenBuyBuckets`（**T4d 写点契约，T4e 只读不实现**）（L4144, 4258–4265）
+- **`_buyAmountsAll`（T4e 写）**：`if (isBuy && bnbAmount > 0) state._buyAmountsAll.push(bnbAmount);`（**无 block/wallet/尘门**；全史追加；0 不推、负不推）。
+- **`_evenBuyBuckets`（写点归 T4d，T4e 不实现）**：JS L4258–4265（T4d 钱包段写点契约）`if (isBuy && walletAddr && bnbAmount >= fp.earlyUniformDustBnb)`（无 block 门）：`_ek = (Math.round(bnbAmount * 1e4) / 1e4).toFixed(4);`（JS `Math.round` 先 ×1e4 再 /1e4，再 `toFixed(4)` 字符串；`bnbAmount` 可负/0? 0>=default false；若 earlyUniformDustBnb<=0，0 也可入，key "0.0000"）；`_evenBuyBuckets.get(_ek) ||= new Set(); add(walletAddr)`（raw）；Set 幂等；全史不裁。**T4e 不在钱包段写该表，只读用于 §7.1 step 12 `evenCluster*`**；T4e 独立 fixture 用 `patchTokenState` 种该表，集成验收待 T4d 写点合入。
+- 读取：`buyAmountCoreCount/Ratio`（§7.8 #53–54，`_buyAmountsAll`）；`evenCluster*`（§7.1，`_evenBuyBuckets` 只读）。
 
 #### 6.10.9 `_buyBlockTrack` 调用（L4270–4274）
 - 在上述 `if (walletAddr && bnbAmount >= earlyUniformDustBnb)` 内且 `if (blockNumber != null)`：`this._buyBlockTrack(state, Number(blockNumber), walletAddr, bnbAmount)`；调用点顺序在 `_evenBuyBuckets` 之后；`_buyBlockTrack` 内部仅买额 `>= earlyUniformDustBnb` 入表（调用点已保证）；无 walletAddr 门？调用点有 walletAddr 真值；blockNumber null 跳过。
@@ -910,9 +925,9 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 
 ## 7. 读点：因子算法与 81 键逐键规格
 
-### 7.1 `_bundleClusterFactors(state, now, circDen, out)`（L8243–8438；T4e 11 键 + 返回 T4d 的 `maxBlockBuyCircPct`）
+### 7.1 `_bundleClusterFactors(state, now, circDen, out)`（L8243–8438；**T4e 11 键**；第 12 键 `maxBlockBuyCircPct` 归 T4d helper，本片不计算）
 
-**输入**：`state`（只读）、`now`（ms）、`circDen`（§7.10）、可选 `out`（调试对象；引擎不传）。**纯读，无状态变更**。
+**输入**：`state`（只读）、`now: TimeMs`、`circDen`（§7.10）、可选 `out`（调试对象；引擎不传）。**纯读，无状态变更**。T4e 实现 11 键；`maxBlockBuyCircPct` 必须由 T4d `max_block_buy_circ_pct(state, circ_den)` 计算并被 T4d/T4i 组装（需要 JS 12 值形状时调用 T4d helper），**T4e 禁止实现/复制该公式**。
 
 1. `cutoff = now - fp.bundleWinMs`。
 2. **首买事件窗口去重** `perWallet: Map<wallet, row>`：遍历 `state._bundleEvents`（**Vec 到达序**，不做上界过滤）：
@@ -935,7 +950,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 8. `bundleClusterEvenGap`：`size >= 2` 时 `lis = rows.map(r => r.li)`；`if (lis.every(v => v !== null)) { lis.sort((a,b)=>a-b); evenGap=1; for (let i=2; i<lis.length; i++) if (lis[i]-lis[i-1] !== lis[1]-lis[0]) { evenGap=0; break; } }`；否则 `0`。
    - **size=2 且两 li 非 null → 恒 1（循环不执行）**；size<2 → 0；任一 li null → 0；排序后相邻差全等（严格 `!==`）→1。
 9. `bundleClusterSameTrader`：`size >= 1` 时 `cnt = Map<trader, count>` 遍历 rows（**`r.trader` 原样大小写/null**）；`mode = max(count)`（严格 `>`，首个最大者）；`sameTrader = mode / size * 100`；`Math.round(sameTrader*10)/10`；`size=0 → 0`。全 null trader → 单一 key null count=size → 100。
-10. `maxBlockBuyCircPct`（T4d 键，helper 一并算）：`maxBlkHold = Σ_{w ∈ state._maxBuyBlockWallets} max(0, _walletNetTokens.get(w))`（只正净持仓；Set 迭代序浮点）；`circPct = maxBlkHold > 0 && circDen > 0 ? maxBlkHold / circDen * 100 : 0;` 输出 `Math.round(circPct*10)/10`。`_maxBuyBlockWallets` null → 0。
+10. `maxBlockBuyCircPct`（**T4d 键；不属 T4e 11 键，本片不实现/不复制公式**）：由 T4d 共享 helper `max_block_buy_circ_pct(state, circ_den)` 计算（T4d §4.7：`maxBlkHold = Σ_{w ∈ state._maxBuyBlockWallets} max(0, ...)`，`Math.round(circPct*10)/10`）；T4e 仅保证 `_maxBuyBlockWallets`/`_blockBuyAgg[*].wallets` 同引用语义（§3.2）。若集成层需要 JS 12 值形状，调用 T4d helper 组装第 12 值。
 11. **全史块买家持仓 top1/top2/top3**：遍历 `state._blockBuyWalletsAll.values()`（Map 插入序；每块 `_ws` Set）：
     - `_s = Σ_{w ∈ _ws} max(0, _walletNetTokens.get(w))`；
     - 初值 `maxAllBlkHold=0; _top2Sum=-1; _top3Sum=-1; _top1Ws=null; _top2Ws=null; _top3Ws=null;`
@@ -960,9 +975,9 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
     - `_evenGroups++; _evenUnion ||= new Set(); for (_w of _ws) _evenUnion.add(_w);`
     - `_evenHold = 0`；若 `_evenUnion`：for `_w`：v=`_walletNetTokens.get(_w)`；if v>0 add（并集去重）；
     - `evenClusterHoldCircPct = _evenHold > 0 && circDen > 0 ? Math.round(_evenHold/circDen*100*10)/10 : 0`；`evenClusterWallets = _evenUnion ? _evenUnion.size : 0`；`evenClusterGroups = _evenGroups`。
-13. **`out`（仅显式传入时写；非因子键）**：`out.blk = best ? best.blk : null; out.wallets = rows.map(r=>r.w); out.windowBuyBnb = winBuyBnb; out.circTokens = state._circTokens; out.maxBlockBuyTokens = state._maxBlockBuyTokens; out.maxBlockBuyBlk = state._maxBlockBuyBlk; out.maxBlockBuyHoldTokens = maxBlkHold; out.maxAllBlockHoldTokens = maxAllBlkHold; out.top2UnionHoldTokens = top2UnionHold; out.top3UnionHoldTokens = top3UnionHold; out.evenUnionHoldTokens = _evenHold;`
-14. **返回 12 值**（顺序/键名）：`bundleClusterSize, bundleClusterSharePct, bundleClusterAmountRatio, bundleClusterEvenGap, bundleClusterSameTrader, maxBlockBuyCircPct, bundleClusterHoldCircPct, top2BundleClusterHoldCircPct, top3BundleClusterHoldCircPct, evenClusterHoldCircPct, evenClusterWallets, evenClusterGroups`。T4e 81 键取其中除 `maxBlockBuyCircPct` 的 11 个。
-15. **`_buildFactorMap` 仅需 `maxBlockBuyCircPct` 快路径**（L10075–10102，T4d/T4i）：若 `_neededKeys` 不含 11 个 bundle 键但含 `maxBlockBuyCircPct`：不调满 helper，直接算 `maxBlkHold` 与 `circPct` 返回 `{..._BUNDLE_CLUSTER_ZERO, maxBlockBuyCircPct: Math.round(circPct*10)/10}`（其余 11 键 0 占位，但字面量发射时用 `bundle` 这些 0——注意此时其他 bundle 键即便未请求也发射 0；若请求任一 bundle 键则 `_needBundleFull` true→走满 helper 并发射全部 12 真值，§7.9）。
+13. **`out`（仅显式传入时写；非因子键；T4e 部分）**：`out.blk = best ? best.blk : null; out.wallets = rows.map(r=>r.w); out.windowBuyBnb = winBuyBnb; out.circTokens = state._circTokens; out.maxBlockBuyTokens = state._maxBlockBuyTokens; out.maxBlockBuyBlk = state._maxBlockBuyBlk; out.maxAllBlockHoldTokens = maxAllBlkHold; out.top2UnionHoldTokens = top2UnionHold; out.top3UnionHoldTokens = top3UnionHold; out.evenUnionHoldTokens = _evenHold;`（`out.maxBlockBuyHoldTokens` 属 T4d helper 调试字段，由 T4d 调用侧填，T4e 不计算）
+14. **T4e 返回 11 键**（顺序/键名）：`bundleClusterSize, bundleClusterSharePct, bundleClusterAmountRatio, bundleClusterEvenGap, bundleClusterSameTrader, bundleClusterHoldCircPct, top2BundleClusterHoldCircPct, top3BundleClusterHoldCircPct, evenClusterHoldCircPct, evenClusterWallets, evenClusterGroups`。第 12 键 `maxBlockBuyCircPct` 由 T4d helper 提供（不在 T4e 返回面/81 键）。
+15. **JS 12 键形状 / `_buildFactorMap` 仅需 `maxBlockBuyCircPct` 快路径（L10075–10102）归 T4d/T4i 集成**：T4e 不实现该快路径、不内联该公式；`maxBlockBuyCircPct` 由 T4d `max_block_buy_circ_pct` 计算（完整路径、neededKeys 慢路径与 subset 均由 T4d/T4i 调用同一 helper）。T4e 仅负责 11 键读点与 `_neededKeys` 下 11 键的占位/真值行为（§7.9.2）。
 
 ### 7.2 `_bundledAvgTradeFactors(state, now)`（L8190–8241）
 
@@ -995,7 +1010,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
    `sized = buyDust > 0 ? rows.filter(e => (state._launchWalletBuys.get(e.w) || 0) >= buyDust) : rows;`
    - 注意用**窗口累计买入**（`_launchWalletBuys`）判尘线；含复购；不随卖出回落。
 4. **T172 同块等额首买分组与大户合计**（`dust = fp.earlyUniformDustBnb`；注意这里读的是属性，默认 0.01）：
-   - `eqGroups = Map<"blk|round4(bnb)", wallet[]>`；遍历 `rows`：`if (e.blk === null || e.bnb < dust) continue;`；`k = e.blk + '|' + (Math.round(e.bnb * 1e4) / 1e4)`；push `e.w`。
+   - `eqGroups = Map<"blk|round4(bnb)", wallet[]>`；遍历 `rows`：`if (e.blk === null || e.bnb < dust) continue;`；`k = e.blk + '|' + (Math.round(e.bnb * 1e4) / 1e4)`；push `e.w`。**Rust key 格式化必须用 `richer_core::jsnum::number_to_string` 对 `Math.round(e.bnb * 1e4) / 1e4` 结果做 JS 数字转字符串**（匹配 JS 的负零/指数/省略尾零等规则；不得用 Rust `format!`）。
    - `grouped = Set`；for arr of `eqGroups.values()`：if `arr.length >= 2` for w of arr `grouped.add(w)`。
    - `bigBuySum = 0`：遍历 `state._launchWalletBuys`（Map 插入序）：`if (grouped.has(w)) continue; if (v >= 0.19) bigBuySum += v;`（字面量 0.19）
    - for arr of `eqGroups.values()`：`if (arr.length < 2) continue; merged = Σ_{w∈arr} (_launchWalletBuys.get(w) || 0); if (merged >= 0.19) bigBuySum += merged;`
@@ -1069,7 +1084,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   - `_liqVals = [..._blockLiqMap.values()]`（Map 插入序）；`_liqSorted = _liqVals.slice().sort((a,b)=>a-b)`；`_blockLiquidityMedBnb = parseFloat(_liqSorted[Math.floor(_liqSorted.length/2)].toFixed(4))`（升序上中位）
   - 若 `_liqVals.length >= 2`：`_liqMean = _liqVals.reduce((s,v)=>s+v,0) / _liqVals.length`（Map 插入序求和）；若 `_liqMean > 0`：`_sq = Σ(v-_liqMean)^2`（同插入序）；`_blockLiquidityCv = parseFloat((Math.sqrt(_sq/_liqVals.length)/_liqMean).toFixed(3))`；否则 null。
 - 空/无 map → 两键 null；单块 → med=该块额（toFixed4），CV null。
-- 调用由 `_needAny` 门控（完整路径 true；子集 fast list 含两者 → 需同式实现；T4i 对照）。
+- 调用由单个 `_needAny(['blockLiquidityMedBnb','blockLiquidityCv'])` 门控：**请求任一即同时计算并输出两键真值**（两键都未请求才 null/null）；完整路径 true；子集 fast list 含两者 → 需同式实现；T4i 对照。
 
 #### 7.6.2 `singleSellerBlockSellBnb`（L10426–10433）
 - `if (_needAny(['singleSellerBlockSellBnb']) && _sellBlockMap && _sellBlockMap.size > 0)`：`_soloSell=0; for (_se of values) if (_se.wallets.size === 1) _soloSell += _se.bnb; parseFloat(_soloSell.toFixed(4))`；否则（map null/空/未 need）0（有证据零值）。
@@ -1117,7 +1132,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 - `launchToFirstBigBuyXXSec` 用 `state.firstTickAt`（T4a 首 tick 锚）非 `createdAtMs`；`age` 用 `now`。
 
 ### 7.7 首块 6 键补充（已在上节；此处列边界）
-- `firstBlockBuyShare`：高开/无买入、`_firstBuyAt` null → null；`firstBlockWindowMs` 可通过 factorParams 覆盖（默认 3000；恰等 `>=` 出值；`<` 累加）；`totalBuyBnb` 为 0 → null；返回**原始比值**不四舍五入。
+- `firstBlockBuyShare`：**精确条件 `_firstBuyAt !== null && now - _firstBuyAt >= firstBlockWindowMs && totalBuyBnb > 0`**；不满足（含 `_firstBuyAt` null / 窗口未到 / `totalBuyBnb <= 0`）→ null；满足时返回 `_firstBlockBuyBnb / totalBuyBnb`（**原始比值不四舍五入**，可为 0）。注意买 tick `bnb=0` 仍可建立 `_firstBuyAt`，窗外买使 `totalBuyBnb>0` 而窗内买额 0 时输出 **0** 而非 null。`firstBlockWindowMs` 可通过 factorParams 覆盖（默认 3000；恰等 `>=` 出值；`<` 累加）。
 - `firstBlockBuySupplyPct`：`totalSupply <=0` 或 `firstBlockNumber === null` → null；`0` 买入量 → 0。
 - `firstBlockRiseFromLaunchPct`：首块无可靠价（`_firstBlockLastRelPriceBnb=0`）→ null；锚 `<=0` → null；滚动最低低于常量时锚下移（`floor = min(const, minRel||firstBuy)`）。
 - `firstBlockBuyAmountSharePct`：`firstBlockNumber===null` 或 `totalBuyBnb<=0` → null；首块无买 → 0。
@@ -1159,7 +1174,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 | 27 | `bundleClusterSize` | int / 0 | §7.1 步2–6 best block rows 数（窗口内首买钱包去重） | 写 `_bundleEvents`（T4e）；dep `bundleWinMs` |
 | 28 | `maxBlockBuyBnb` | num / 0 | §7.6.7 `_maxBlockBuyBnb>0 ? parseFloat(toFixed(4)) : 0` | 写 `_maxBlockBuyBnb`（T4e） |
 | 29 | `top2BlockBuyBnb` | num / 0 | §7.6.7 `_maxBlockBuyBnb>0 ? parseFloat((_maxBlockBuyBnb+(_secondBlockBuyBnb||0)).toFixed(4)) : 0` | 同上 |
-| 30 | `evenClusterGroups` | int / 0 | §7.1 步12 `_evenBuyBuckets` 桶 size>=3 个数 | 写 `_evenBuyBuckets`（T4e） |
+| 30 | `evenClusterGroups` | int / 0 | §7.1 步12 `_evenBuyBuckets` 桶 size>=3 个数 | 读 `_evenBuyBuckets`（**T4d 写点**；T4e 只读） |
 | 31 | `evenClusterHoldCircPct` | num / 0 | §7.1 步12 合格桶并集正净持仓和 `Math.round(x/circDen*100*10)/10`（>0 else0） | 读 `_evenBuyBuckets/_walletNetTokens` |
 | 32 | `evenClusterWallets` | int / 0 | §7.1 步12 合格桶钱包并集 size（无→0） | 同上 |
 | 33 | `top2BundleClusterHoldCircPct` | num / 0 | §7.1 步11 top1+top2 并集去重正净和 / circDen ×100，`Math.round(*10)/10`（>0 else0） | 读 `_blockBuyWalletsAll/_walletNetTokens` |
@@ -1217,31 +1232,32 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 ### 7.9 `_buildFactorMap` 集成 / neededKeys / 子集（T4i 对照）
 
 #### 7.9.1 完整路径（`_neededKeys=null`，`_need/_needAny` 恒 true）
-- 顺序（JS 行号）：`_circDen` 计算先于 bundle（L10068–10072 → bundle L10075–10102）；`bundledAvg` L10105–10106；`launch` L10109–10110；`_sweep` L10403–10405（T4d 键）；`curBlock` 局部 L10440–10447；prev/peak L10453–10459；bundle4/small/maxSingle L10461–10471；firstBlockBuyTotal/MaxWallet L10488–10498；bundle4Median L10502–10514；micro L10519–10539；buyAmountCore L10545–10571；exact/sbEq L10572–10584；firstBlockRise/AmountShare L10382–10392；字面量发射 L11176–11329、11515–11580、11610–11613；firstBigBuy 循环 L11806–11810。T4e 读点全部纯读，无状态推进副作用。
-- 字面量关键调用：`bundle` IIFE 在 L10075–10102（`_neededKeys` 为 null 时直接 `_bundleClusterFactors`）；`bundle.bundleClusterSize…` 在 L11269–11291（含 `maxBlockBuyCircPct` L11274）；`bundledAvg` 在 L11182–11183；`launch.*` L11295–11329；curBlock 5 键 L11241–11245；peak/prev/sellStreak L11246–11249；singleSeller L11252；blockLiquidity L11238–11239；blockGap L11193–11203（无条件读 `_blockGapRing`）；bundleBlockDensity/bundle2 L11209–11224；maxBlockBuyBnb/top2 L11228–11233；bundle4/small/maxSingle L11543–11554；firstBlock 6 键 L11516–11533；micro/buyAmountCore L11559–11567；exactRoundTrip/sbEqBnb L11574–11580；entryBundle L11611–11613；firstBigBuy 循环 L11809。
+- 顺序（JS 行号）：`_circDen` 计算先于 bundle（L10068–10072 → bundle L10075–10102）；`bundledAvg` L10105–10106；`launch` L10109–10110；`_sweep` L10403–10405（T4d 键 + T4d helper）；`curBlock` 局部 L10440–10447；prev/peak L10453–10459；bundle4/small/maxSingle L10461–10471；firstBlockBuyTotal/MaxWallet L10488–10498；bundle4Median L10502–10514；micro L10519–10539；buyAmountCore L10545–10571；exact/sbEq L10572–10584；firstBlockRise/AmountShare L10382–10392；字面量发射 L11176–11329、11515–11580、11610–11613；firstBigBuy 循环 L11806–11810。T4e 读点全部纯读，无状态推进副作用。完整路径 `maxBlockBuyCircPct` 的 12th 值由 T4d helper 计算（T4e 不内联公式）。
+- 字面量关键调用：`bundle` IIFE 在 L10075–10102（`_neededKeys` 为 null 时直接 `_bundleClusterFactors`；T4e 只承担 11 键，第 12 键走 T4d helper）；`bundle.bundleClusterSize…` 在 L11269–11291（含 T4d `maxBlockBuyCircPct` L11274）；`bundledAvg` 在 L11182–11183；`launch.*` L11295–11329；curBlock 5 键 L11241–11245；peak/prev/sellStreak L11246–11249；singleSeller L11252；blockLiquidity L11238–11239；blockGap L11193–11203（无条件读 `_blockGapRing`）；bundleBlockDensity/bundle2 L11209–11224；maxBlockBuyBnb/top2 L11228–11233；bundle4/small/maxSingle L11543–11554；firstBlock 6 键 L11516–11533；micro/buyAmountCore L11559–11567；exactRoundTrip/sbEqBnb L11574–11580；entryBundle L11611–11613；firstBigBuy 循环 L11809。
 - **未请求占位**：完整路径无未请求；所有 81 键真实值。
 #### 7.9.2 `_buildFactorMap(state, now, {neededKeys})` 慢路径行为（T4i 对照）
 
 | 组 | neededKeys 慢路径行为（实测 `neededKeys:['age']` 空态 → 69 键在场、12 absent，§8.17） |
 |---|---|
-| `_BUNDLE_CLUSTER_FACTOR_KEYS` 12 | 若 `_neededKeys` 不含任何 bundle 键且不含 `maxBlockBuyCircPct` → `bundle=_BUNDLE_CLUSTER_ZERO`，字面量 12 键全 0；若含 `maxBlockBuyCircPct` 而不含 11 bundle 键 → 特算 maxBlockBuyCircPct，其余 11 零；若含任一 bundle 键 → `_needBundleFull` true → `_bundleClusterFactors` 满算，**字面量 12 键全部输出真值**（即使只请求其一） |
+| `_BUNDLE_CLUSTER_FACTOR_KEYS` 12（T4e 11 + T4d `maxBlockBuyCircPct`） | 若 `_neededKeys` 不含任何 bundle 键且不含 `maxBlockBuyCircPct` → JS 字面量 12 键全 0（`_BUNDLE_CLUSTER_ZERO` 占位）；若含 `maxBlockBuyCircPct` 而不含 11 bundle 键 → 由 **T4d helper `max_block_buy_circ_pct`** 特算该键、11 个 T4e 键 0；若含任一 bundle 键 → T4e 11 键满算并全输出真值（即使只请求其一；T4d `maxBlockBuyCircPct` 按 JS 同时由 T4d helper 填充，T4e 不复制公式） |
 | `_LAUNCH_BUNDLE_FACTOR_KEYS` 15 | `_needAny(launch keys)` true → 满算并 15 键全真值；否则 `_LAUNCH_BUNDLE_ZERO` → 15 键全 0（始终在场） |
 | `_BUNDLED_AVG_FACTOR_KEYS` 2 | 任一 need → `_bundledAvgTradeFactors` 真值；否则 `{winBuyBnb:0,effBuyers:1}` → 两键 0/1（始终在场） |
 | `_CUR_BLOCK_FACTOR_KEYS` 5 | 任一 need → 调 `_curBlockPriceFactors`（各键仅按 `_need` 赋局部值；未请求键保持 null；`curBlockSellBundleDump` 仅 `_need` 调）；无任一 need → 5 键全 null（始终在场）；注意 `curBlock*` 局部在无 need 时默认 null |
 | `_SELLPOINT_BLOCK_EXTRA_KEYS` 4 | 任一 need → `_prevBlockPriceFactors`、`_peakMcapFactor` 按 `_need` 赋；未请求保持 null/sellStreak 0；无 need 时 `peakMcapBnb=null, prev*=null, sellStreakBlocks=0`（始终在场） |
 | `firstBigBuy 12` | 在字面量**之后**：`if (_needAny(_FIRST_BIG_BUY_FACTOR_KEYS)) for (k of keys) if (_need(k)) factors[k]=...` → 无任一 need → **12 键全部缺席**；仅请求部分 → 只有被请求键在场（其余缺席），非零/占位都不补 |
 | `blockGapLe1Pct16/64`、`bundleBlockDensityPct`、`bundle2WalletBnbSharePct`、`maxBlockBuyBnb`、`top2BlockBuyBnb`、`bundle4WalletBuyerSharePct`、`smallBundle5WalletBuyerSharePct`、`maxSingleBuyTickBnb`、`exactRoundTrip*`、`crossWalletExactSellCount`、`sbEqBnbPairCount/SellSharePct`、`entryBundleBuyClusters/entryBundlePairGapSec` | 字面量内无条件表达式（无 `_need` 外门）→ 始终在场并按状态计算（空态默认值）；`bundle2WalletBnbShareWinPct/Win32Pct` 反而有 `_need` 门 → 未请求时输出 `null`（即使状态有值） |
-| `blockLiquidityMedBnb/Cv`、`singleSellerBlockSellBnb` | `_needAny` 门 → 未请求时分别 null/null 与 0（仍发射） |
+| `blockLiquidityMedBnb/Cv` | **两键共用同一个 `_needAny(['blockLiquidityMedBnb','blockLiquidityCv'])` 门且字面量无条件发两值**：两键都未请求 → null/null；请求任一 → **两键均按状态计算并输出真值**（实测 2 块状态 `neededKeys:['blockLiquidityMedBnb']` → med=1、cv=0.429；只请求 Cv 同理会算出 med） |
+| `singleSellerBlockSellBnb` | 单键 `_needAny(['singleSellerBlockSellBnb'])` 门 → 未请求时 0（仍发射） |
 | `firstBlockBuyTotalBnb/MaxWalletBnb/RiseFromLaunchPct/AmountSharePct` | `_need` 门 → 未请求时 null（仍发射）；`firstBlockBuyShare/SupplyPct` 无 `_need` 门（始终计算） |
 | `microBundle*`、`buyAmountCore*`、`bundle4WalletPerWalletMedianBnb` | `_needAny`/`_need` 门 → 未请求时 micro 0/0、core 0/null、median null（仍发射） |
 
 - 空态慢路径实测：81 中 69 在场（69 个按上表默认/占位值），12 个 firstBigBuy 键缺席（列表见 §8.17）。
 
 #### 7.9.3 子集快路径 `_buildSubsetFactorMap(state, now, requested, _effNeeded)`（T4i 归 T4i，但 T4e 须提供等价 helper/公式）
-- 32 个 T4e 键在 `_SUBSET_FAST_KEY_LIST`（§4.3）；子集直接调用同一 helper（`_curBlockPriceFactors`/`_curBlockSellBundleDump`/`_prevBlockPriceFactors`/`_peakMcapFactor`/`_launchBundleFactors`/`_buyBlockWinSharePct`/`blockGap` 同式/`maxBlockBuyBnb/top2`/`entryBundle`/`firstBlock*`/`launch*` 等），必须与完整路径逐键 `Object.is`（T4i `_test_backtest_trigger_factor_subset` B4 覆盖部分 T4e 键；T4e 额外单测见 §11）。
-- `maxBlockBuyCircPct`（T4d 键）在子集走 L9595–9604 独立快算，不在 T4e 32 键列表；但 T4e `_bundleClusterFactors` 同式，必须一致。
-- `blockLiquidity*`/`singleSeller` 在子集 L~?（fast list 含 blockLiquidity；T4i 实现需同式；singleSeller 不在 fast list? 查 `_SUBSET_FAST_KEY_LIST` 无 `singleSellerBlockSellBnb` → 回落慢路径）。
-- 慢路径 `neededKeys` 请求 T4e 不在 fast list 的键（49 个）→ 回落 `_buildFactorMap({neededKeys})`（上表行为）；fixture 应锁定 `required` 集合与返回键集形状（T4i 职责）。
+- 32 个 T4e 键在 `_SUBSET_FAST_KEY_LIST`（§4.3）；**`buildTriggerFactorMap(token, now, fastKeys32)` / `_buildSubsetFactorMap` 的返回对象只包含 requested 集合（实测恰 32 键，无额外键）**，不再套 81 键全在场断言；子集直接调用同一 helper（`_curBlockPriceFactors`/`_curBlockSellBundleDump`/`_prevBlockPriceFactors`/`_peakMcapFactor`/`_launchBundleFactors`/`_buyBlockWinSharePct`/`blockGap` 同式/`maxBlockBuyBnb/top2`/`entryBundle`/`firstBlock*`/`launch*` 等），与完整路径同键值 `Object.is` 全等（实测 32/32；T4i `_test_backtest_trigger_factor_subset` B4 覆盖部分 T4e 键；T4e 额外单测见 §11）。`neededKeys` 慢路径传入同 32 键时，返回对象含 JS 字面量占位（445 键），但 32 个请求键与子集/full `Object.is` 全等。
+- `maxBlockBuyCircPct`（T4d 键）在子集走 L9595–9604 独立快算路径，**归 T4d/T4i 调用 T4d `max_block_buy_circ_pct` helper**；不在 T4e 32 键列表，T4e 不实现该公式。
+- `blockLiquidity*` 在 fast list（两键同一 `_needAny` 门）；`singleSellerBlockSellBnb` 不在 fast list → 回落慢路径。
+- 慢路径 `neededKeys` 请求 T4e 不在 fast list 的键（49 个）→ 回落 `_buildFactorMap({neededKeys})`（上表行为）；fixture 必须按 §12.1 三投影模式记录（full / neededKeys / subset），不得对 neededKeys/subset 强制 81 键存在（B4）。
 
 ### 7.10 `_circDen` 助手（T4d/T4e 共用；§1.3 依赖）
 
@@ -1253,7 +1269,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   ```
 - 触发：完整路径由 `_needAny(_CIRC_DEN_FACTOR_KEYS)` 门控（`_neededKeys=null` 恒真；`_CIRC_DEN_FACTOR_KEYS` 含 `..._BUNDLE_CLUSTER_FACTOR_KEYS` 的 12 键、top1/top2、名单族等）；子集只对 `maxBlockBuyCircPct` 及名单环需要（`needAny(_CIRC_DEN_FACTOR_KEYS)` 会命中 bundle 12 键但子集未列它们 → 只算 maxBlockBuyCircPct 时也会走该 if，但只用 maxBlockBuyCircPct 分支）。
 - 语义：单趟遍历 `_walletNetTokens` **Map 插入序**求和；`Math.max` 若 `_circTokens` 为 NaN？JS Math.max(NaN,x)=NaN；正常数值；`_posNetSum=0` 空 map；`_circTokens` 可负（仅卖/退款）→ 取 max。
-- T4e `_bundleClusterFactors` 接收该值；T4d `maxBlockBuyCircPct` 可用 T4e helper 或直接同式（JS 子集/快路径）；`_circTokens` 写点 T4a 已实现。`_circDen` 不缓存（每 build 现算）。
+- T4e `_bundleClusterFactors` 接收该值用于 11 键中的 hold/even 分母；T4d `max_block_buy_circ_pct(state, circ_den)` helper 接收同一 `circ_den` 计算 `maxBlockBuyCircPct`（含 JS 子集/快路径）；T4e 禁止复制该公式。`_circTokens` 写点 T4a 已实现。`_circDen` 不缓存（每 build 现算）。
 
 ---
 
@@ -1303,7 +1319,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 
 - 场景：9 tick（5×块100 ts+1000/2×块101 ts+1500/1×块102 ts+1900/1×块103 ts+6100）；`launchBundleWinMs=5000,holderDustBnb=0.015`；全部 `processTick(deferWallet:true)` 后按不同顺序 `applyWalletTick`。
 - 结果：`chain [0..8] → {size:5,f0:5,wave:8,eqW:7}`；`lateFirst [8,0,1,2,3,4,5,6,7] → {size:0,f0:0,wave:0,eqW:0}`；`reverse [8,7,...,0] → 全0`（`_launchWindowClosed=true`）。证明 **launch 族不满足无序 defer 收敛**（§1.4 #5/§2.5）。
-- 边界：恰 `ts-firstTickAt === launchBundleWinMs` 仍在窗内（`<=` 不关窗）；出窗行 `>` 关窗且其自身 launch 写全跳过；`launchFirstBlockWallets` 用 `holderDustBnb` 累计过滤；`_launchFirstBuys` 5000 帽；`_launchWindowAdvance` 的 `firstTickAt=null` 见 §1.4 #16（需 §13 Q7）。
+- 边界：恰 `ts-firstTickAt === launchBundleWinMs` 仍在窗内（`<=` 不关窗）；出窗行 `>` 关窗且其自身 launch 写全跳过；`launchFirstBlockWallets` 用 `holderDustBnb` 累计过滤；`_launchFirstBuys` 5000 帽；`_launchWindowAdvance` 的 `firstTickAt=null` 见 §1.4 #16 / §13 Q6（None 按 0 减法；补 patch 用例）。
 
 ### 8.5 curBlock / prevBlock / peakMcap / streak（P6 / P21）
 
@@ -1347,7 +1363,7 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 - P10 结果：`{fresh10:1, prior3:0, loose5:1, medfail:0, empty:null}`：
   - `fresh10`：块400 10 个新钱包各卖 0.02（有无关块399买 .05）：exact `q=10,qNoPrior=10,priorShare=0<=0.2+1e-9` → dump=1；候选集 `[400]`，entry `{bn:400,ts:T0+2001,perW:10×0.02,qualCount:10}`。
   - `prior3`：10 钱包中 3 个在块399 买过（fb=399<400→前买）→ q=10,qNoPrior=7, priorShare=.3>.2；loose noPrior 7/10=.7<.8-1e-9 → 0。
-  - `loose5`：5 新钱包各卖 0.02（无候选，qualCount<10）→ exact 不成立；loose n=5, noPriorAll=1, med=.02<=.055, sellBnb>.buyBnb(0) → 1。
+  - `loose5`：5 新钱包各卖 0.02（无候选，qualCount<10）→ exact 不成立；loose n=5, **noPriorAll=5（5/5=1）**, med=.02<=.055, sellBnb>.buyBnb(0) → 1。
   - `medfail`：5 钱包各卖 0.06 → loose med=.06>.055 → 0。
   - `empty`：无 `_blkCur` → null。
 - `_test_sellpoint_cur_block_factors` D1–D4 覆盖 exact 恰 80%（2/10 前买放行）、9 钱包、0.014/0.16 出界、前买 30%、同块先买后卖算前买（保守）、loose 中位 .055 恰线/奇偶列、sell<=buy 边界、非数值/无 entry 零值；`_test_entry_small_sell_bundle_exit` B1–B10 覆盖事件成立/反例/时间窗 30s/30.01s/入仓前后/多次事件取最近（由 T4f 键读出）。
@@ -1391,11 +1407,39 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
 
 - 场景 P14：`slowDevAvgWinMs=60000`；w1 .05 blk800 ts+1000；w2 .05 blk800 ts+1100；w3 .05 blk801 ts+2000；w1 .05 blk802 ts+3000（复买）；w4 .0005 blk802 ts+3100（小单）；`now=T0+5000`。
 - 结果：`bundledAvgTradeBnb300=0.0668, bundledEffBuyers300=3`（ring 5 行 winBuyBnb=.2005；perWallet={w1 blk800,w2 blk800,w3 blk801,w4 blk802} → nBuyers=4；byBlock 分组跳过 w4 .0005<0.001；块800 两钱包组 1 entity/2 wallets → eff=4-2+1=3；avg .2005/3=.0668333→0.0668）。
-- 边界：窗 cutoff `e.ts < now-slowDevAvgWinMs` 跳过（恰等保留）；ring 128 裁剪只从头连续；同块同额 2% 贪心合并（`Math.round(bnb*10000)` 桶）；wallet 最早行 tie 需 blk/li 非 null；`_test_t280g`? bundled avg tests likely elsewhere? plan T4e test list no dedicated; fixture cover.
+- 边界：窗 cutoff `e.ts < now-slowDevAvgWinMs` 跳过（恰等保留）；ring 128 裁剪只从头连续；同块同额 2% 贪心合并（`Math.round(bnb*10000)` 桶）；wallet 最早行 tie 需 blk/li 非 null。
+- 测试锚：**`test/_test_slow_develop_factors.cjs` 是 T236 专门测试（17/0 rc0）**，覆盖 A 一姐形状精确值、B 2% 邻格合并、C 0.001 尘买、D 复买同钱包、E defer 乱序 parity、F 窗口裁剪、G 卖行/纯卖票、H 空态+探针（其中 `sinceLaunchTrades` 属 T4a 键）；plan T4e 清单未列该测试，但属本片 bundledAvg 行为锚（§10）。
 
-### 8.17 neededKeys 慢路径与边界清单（P16）
+### 8.17 neededKeys 慢路径、bundleCluster 无序反例与边界清单（P16 / P24）
 
-- P16：`_buildFactorMap(state, now=T0+60000, {neededKeys:['age']})` 空态 → T4e 81 中 **69 在场、12 缺席**（缺席恰为 12 个 `*SinceFirstBigBuy*`：`buyVolumeBnbSinceFirstBigBuy05/08, tokenAgeSecSinceFirstBigBuy05/08, tradedBlkCountSinceFirstBigBuy05/08, tradesPerSecSinceFirstBigBuy05/08, minMaxBlockSpanSinceFirstBigBuy05/08, launchToFirstBigBuy05Sec/08Sec`）；`bundledEffBuyers300=1`、`curBlockTotalBnb=null`、`maxSingleBuyTickBnb=0`（其余按 §7.9 表占位）。
+- **P16（投影模式）**：`_buildFactorMap(state, now=T0+60000, {neededKeys:new Set(['age'])})` 空态 → 返回对象总键数 **445**（非 490），T4e 81 中 **69 在场、12 缺席**（缺席恰为 12 个 `*SinceFirstBigBuy*`：`buyVolumeBnbSinceFirstBigBuy05/08, tokenAgeSecSinceFirstBigBuy05/08, tradedBlkCountSinceFirstBigBuy05/08, tradesPerSecSinceFirstBigBuy05/08, minMaxBlockSpanSinceFirstBigBuy05/08, launchToFirstBigBuy05Sec/08Sec`）；`bundledEffBuyers300=1`、`curBlockTotalBnb=null`、`maxSingleBuyTickBnb=0`（其余按 §7.9 表占位）。`buildTriggerFactorMap(token, now, fastKeys32)` 返回**恰好 32 个请求键**（无额外键），32 键与 full 对应值 `Object.is` 全等；`neededKeys` 慢路径传同 32 键时返回 445 键但 32 请求键值与 full/subset `Object.is` 全等。`neededKeys:['blockLiquidityMedBnb']`（2 块）→ `med=1, cv=0.429`（两键共享 `_needAny` 门，只请求其一也计算输出另一键）。投影规则见 §12.1（full / neededKeys / subset 三模式，禁止统一强制 81 存在）。
+- **P24（`bundleCluster*` 无序 defer 最小反例，亲测，`bundleWinMs=10000`、`now=T0+12000`、cutoff=`T0+2000`）**：
+  - 4 tick：`w1 buy 0.1 blk100 ts=T0+1000 li1`；`w1 buy 0.2 blk110 ts=T0+9000 li2`；`w2 buy 0.1 blk100 ts=T0+1000 li3`；`w2 buy 0.2 blk110 ts=T0+9000 li4`（事件数 4 < 64，无裁剪）。
+  - 命令（仓库根 cwd，零 DB）与输出：
+    ```js
+    const FA=require('./src/services/FourMemeFactorAggregator.js');
+    const T0=1700000000000;
+    const mk=o=>({token_address:'0xt',trade_type:'buy',trader_address:o.wallet||null,
+      sender_address:o.sender!==undefined?o.sender:(o.wallet||null),price_bnb:1e-8,price_usd:6e-6,
+      bnb_amount:o.bnb,token_amount:1e7,block_number:o.blk,timestamp:o.ts,tx_hash:'0x'+Math.random(),log_index:o.li});
+    const ticks=[{wallet:'w1',bnb:0.1,blk:100,ts:T0+1000,li:1},{wallet:'w1',bnb:0.2,blk:110,ts:T0+9000,li:2},
+      {wallet:'w2',bnb:0.1,blk:100,ts:T0+1000,li:3},{wallet:'w2',bnb:0.2,blk:110,ts:T0+9000,li:4}];
+    const K=['bundleClusterSize','bundleClusterSharePct','bundleClusterAmountRatio','bundleClusterEvenGap','bundleClusterSameTrader'];
+    function run(order){const fa=new FA({fourmemeWs:{factorParams:{bundleWinMs:10000}}});
+      fa.registerToken('0xt',{createdAtMs:T0,totalSupply:1e9});
+      if(order===null){for(const t of ticks)fa.processTick(mk(t),{emitFactors:false});}
+      else{for(const t of ticks)fa.processTick(mk({...t,sender:null}),{emitFactors:false,deferWallet:true});
+        for(const i of order){const t=ticks[i];fa.applyWalletTick(mk({...t,sender:t.wallet,price_accepted:true}),{emitFactors:false});}}
+      const f=fa.buildFactorMap('0xt',T0+12000);
+      return {vals:Object.fromEntries(K.map(k=>[k,f[k]])),ev:fa.getTokenState('0xt')._bundleEvents.length};}
+    console.log(JSON.stringify({direct:run(null),ordered:run([0,1,2,3]),reverse:run([3,2,1,0])}));
+    ```
+    ```text
+    direct  {"vals":{"bundleClusterSize":0,"bundleClusterSharePct":0,"bundleClusterAmountRatio":0,"bundleClusterEvenGap":0,"bundleClusterSameTrader":0},"ev":2}
+    ordered {"vals":{"bundleClusterSize":0,"bundleClusterSharePct":0,"bundleClusterAmountRatio":0,"bundleClusterEvenGap":0,"bundleClusterSameTrader":0},"ev":2}
+    reverse {"vals":{"bundleClusterSize":2,"bundleClusterSharePct":100,"bundleClusterAmountRatio":1,"bundleClusterEvenGap":1,"bundleClusterSameTrader":50},"ev":4}
+    ```
+  - 实测结论：`direct` 与 `ordered` 的 `_bundleEvents` 2 行（w1@1000,w2@1000）→ 全被 cutoff 过滤；`reverse` 的 `_bundleEvents` 4 行（保留 9000 两行）→ 5 键显著改变；其余 T4e 键（Hold/top2/top3/evenCluster* 等）均为 0/100 与 direct 一致。证明该 5 键无序 defer 结构性不收敛，非浮点/非裁剪误差（§1.4 #27/§2.5）。
 - 边界/反例专项清单（实现/QA 必测）：
   1. `_bundleClusterFactors`：`e.ts === cutoff` 保留、`cutoff-1` 出局；`blk:null` 跳过聚簇；perWallet 同 ts tie（blk/li 非空才比较）；`bundleClusterEvenGap` size2→1；`bundleClusterAmountRatio` raw；`_blockBuyWalletsAll` 空/零和 top3 槽 quirk；`circDen` `_circTokens` vs Σ正净；`even` 桶 size<3；`_activityEvents` 无上界/含 null wallet；`out` 不传零变化。
   2. `_bundledAvgTradeFactors`：`slowDevAvgWinMs` 恰等；`e.bnb=0.001` 入组、`0.0009` 跳过但计 nBuyers/winBuyBnb；2% 边界 `<=0.02`；空 ring 0/1；复买只入 winBuyBnb 不入 perWallet/分组。
@@ -1404,14 +1448,14 @@ T4e **不新增模块级可变状态**（无 roster/override/market 全局）；
   5. cur/prev：第一块 chg null；rollover 无可靠收盘 carry-forward（prevStat chg=0 vs 前前收盘）；late old block 忽略；block null 不创建；`prevBlockStat` 初始 null；`sellStreakBlocks` 舍入 50 边界；`curBlockSellBundleDump` no cur null / no entry 0 / exact 20%+1e-9 / loose 80%-1e-9 / median .055 / sell>buy / int 非 bool。
   6. block/liq/single：`_buyBlockTrack` dust 门 `>=0.01`；`large` 单笔 `>=0.3`；块闭合 ring 32/`bWin` 16、32；`bundleBlockDensity` `_buyBlockCount>=4`；`_blockLiqMap` bnb>0 无尘；`singleSeller` 块买卖/同钱包多卖/null-wallet 金额；`blockGap` 16 vs 64 窗口。
   7. sbEq/roundtrip：配 |ln| 1e-6 边界、同额多卖取最小 li、同卖只配一次、跨块不配、li null 合成、KEEP16 稀疏跳块、反向到达不回补；rt `toPrecision(10)` 字符串桶、own vs cross、ord 同块 0 合法、无块 ord 到达序、卖先到后买全量重算收敛（整数）vs pos 波次不收敛、tokenAmount 0 skip、wallet null skip。
-  8. entrySmall：`bnbAmount>0` 门、block 缺失/非有限不记（买卖都不记）、0.015/0.15+1e-9 边界、同钱包多卖累计跨线/掉线、同块 vs 跨块、前买同块保守、prune 30s/120s/64、dump 与 T4f helper 候选集差异。
+  8. entrySmall：`bnbAmount>0` 门、block 缺失/非有限不记（买卖都不记）、0.015/0.15+1e-9 边界、同钱包多卖累计跨线/掉线、同块 vs 跨块、前买同块保守、prune 30s/120s/64、dump 与 T4f reader 候选集差异（reader 归 T4f，仅参考）。
   9. equalBundle/small/micro/core：blockNumber 0 falsy、pending 最后块不结算、乱序 max 不收敛、路由排除、`toFixed(4)` 桶；`_trackSmallBundle5Block` size/avg 恰 0.2 边界、跨线补全/掉线整减、dust 0 买行影响 size；micro 连续差严格 1；buyAmountCore 去尘 0.01/median*0.5/ratio null。
   10. 两阶段/defer：价格段 emit vs 钱包段 emit 差异（§2.5.1）；`applyWalletTick` 无 state throw 不增 `walletDeferredApplied`；bundle 缺块表 throw 文案；`emitFactors:false` 不构建不 emit 但状态写；乱序 apply 对照：仅断言 §2.5 标“是”的键/状态。
 
 ### 8.18 探针脚本（P0–P16，实跑）
 
 ```js
-// 运行：仓库根目录 node - <<'EOF' < 以下脚本 > EOF
+// 运行：必须从 richer-js 仓库根目录执行 `node - <<'EOF'`（下方 require('./src/...') 是相对仓库根路径；勿在 /tmp 等其它 cwd 执行）
 const FA=require('./src/services/FourMemeFactorAggregator.js');
 const T0=1700000000000;
 const mk=(o={})=>({token_address:'0xt',trade_type:o.type||'buy',trader_address:o.trader!==undefined?o.trader:(o.wallet||null),sender_address:o.sender!==undefined?o.sender:(o.wallet||null),price_bnb:o.price!==undefined?o.price:1e-8,price_usd:o.priceUsd!==undefined?o.priceUsd:6e-6,bnb_amount:o.bnb!==undefined?o.bnb:0.1,token_amount:o.tok!==undefined?o.tok:1e7,offers:0,funds_bnb:0,block_number:o.blk!==undefined?o.blk:100,timestamp:o.ts!==undefined?o.ts:T0+1000,tx_hash:o.tx||('0x'+Math.random()),log_index:o.li!==undefined?o.li:1,...(o.vt!==undefined?{vt:o.vt}:{})});
@@ -1509,7 +1553,7 @@ P16-needed 69 absent=12 eff=1 cur=null maxSingle=0
 ### 8.19 补充探针（P17–P23，实跑）
 
 ```js
-// 运行：仓库根目录 node - <<'EOF' < 以下脚本 > EOF
+// 运行：必须从 richer-js 仓库根目录执行 `node - <<'EOF'`（下方 require('./src/...') 是相对仓库根路径；勿在 /tmp 等其它 cwd 执行）
 const FA=require('./src/services/FourMemeFactorAggregator.js');
 const T0=1700000000000;
 const mk=(o={})=>({token_address:'0xt',trade_type:o.type||'buy',trader_address:o.trader!==undefined?o.trader:(o.wallet||null),sender_address:o.sender!==undefined?o.sender:(o.wallet||null),price_bnb:o.price!==undefined?o.price:1e-8,price_usd:6e-6,bnb_amount:o.bnb!==undefined?o.bnb:0.1,token_amount:o.tok!==undefined?o.tok:1e7,offers:0,funds_bnb:0,block_number:o.blk!==undefined?o.blk:100,timestamp:o.ts!==undefined?o.ts:T0+1000,tx_hash:'0x'+Math.random(),log_index:o.li||1,...(o.vt!==undefined?{vt:o.vt}:{})});
@@ -1570,7 +1614,7 @@ P23-density {"density":100,"bundle2":100,"closed":4,"bundleBlocks":4,"microStrea
 ## 9. 停用模块耦合 / 默认值 / getFactorKeys
 
 - T4e 81 键**无** narrative/issuer/gmgnEntry/cheat/factorPreBuy 投影键；不依赖 `SharedFaState` 的名单/override/fresh/market；停用服务开关（`onlineProfile`/`gmgnWalletStats`/`gmgnPreBuy`/`accountHealthCheck`/`gmgnEntryCheck`）不影响 T4e 键或写点。
-- 间接耦合只经 T4a/T4b/T4c/T4d/T4f 状态：`_circTokens/_walletNetTokens/_buyerAddresses`（T4a）、`_activityEvents`（T4b）、`_relHighestPriceBnb`（T4c）、`_slowDevBuyRing`（T4d）、`_blockGapRing`（T4b）、`_firstBlockBuyerBnb/_positions/_bundleCountingSince`（T4f）。默认值方向不得擅自改：空态 38 零/42 null/1 见 §2.3。
+- 间接耦合只经 T4a/T4b/T4c/T4d/T4f 状态：`_circTokens/_walletNetTokens/_buyerAddresses/_tradedBlockPrices/_tradedBlockCount`（T4a）、`firstTickAt`（T4a；`launchToFirstBigBuyXXSec` 与 `_launchWindowAdvance`）、`firstBlockNumber/totalBuyBnb/_minRelPriceBnb/_firstBuyPriceBnb/_relFirstPriceBnb/_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`（T4a；firstBlock/rise 读点）、`_activityEvents`（T4b）、`_relHighestPriceBnb`（T4c）、`_slowDevBuyRing`（T4d）、`_evenBuyBuckets`（**T4d 写/T4e 只读**）、`_blockGapRing`（T4b）、`_firstBlockBuyerBnb/_positions/_bundleCountingSince`（T4f）。默认值方向不得擅自改：空态 38 零/42 null/1 见 §2.3。
 - `getFactorKeys()`（JS 探针）：T4e 不改探针行为；空实例 JS 490 键/sha `07d95b...`；Rust 侧 `get_factor_keys` 期望按已实现切片参数化（T4a 61 / T4a+T4b 143 / T4a+T4b+T4c 200 / 再加 T4e 81 且无重复=**281**（若 T4d 未先落；若 T4d 先落加 75 →356；以实际切片集合为准），T4i 最终 490）。T4e 81 键中无渐进键（全部完整路径恒在场）。
 - `_maintainCls=false` 不影响 T4e 键/写点（T4e 不写 `_clsTicks`）；`grade/cheat` 无耦合。
 
@@ -1583,10 +1627,15 @@ P23-density {"density":100,"bundle2":100,"closed":4,"bundleBlocks":4,"microStrea
 | 测试文件 | T4e 相关段 / 关键断言 | 实跑结果 / 重放说明 |
 |---|---|---|
 | `test/_test_bundle_block_density.cjs` | 全部 8 项：`<4` 闭合 null（测试标题写 8 陈旧）、≥3 钱包做市、单笔≥0.3、大额下界 0.299/0.3、bundle2 加权 33.33/100/0、尘埃门 <0.01 不进块表 | **8/0 exit0**；全部行为重放（注意阈值 4 §8.6） |
-| `test/_test_bundle_cluster_factors.cjs` | A BITCAT（size5/share52.6/ratio1/evenGap1/sameTrader100/maxBlockBuyCircPct63.3/分母197.36M）、B 巨鲸（size1/share48/ratio0/evenGap0/trader100/maxBlk45.4）、C 窗边界（恰 cutoff 留/1ms 出局+maxBlockBuyCircPct 全史不回零）、D 非首买不进簇（复买只计分母）/E 逆序乱序 bit 一致、F 裁剪（`_bundleEvents` 80→36、`_blockBuyAgg` 71→27、窗内簇完整）、G 流通分母、H 空窗零值+探针、I bundleWinMs 覆盖/blk 缺失、J 源码锁、K StrategyEngine/ConditionEvaluator | **92/0 exit0**；A–I/K 行为重放；J 改结构断言 |
+| `test/_test_bundle_cluster_factors.cjs` | A BITCAT（size5/share52.6/ratio1/evenGap1/sameTrader100/maxBlockBuyCircPct63.3/分母197.36M）、B 巨鲸（size1/share48/ratio0/evenGap0/trader100/maxBlk45.4）、C 窗边界（恰 cutoff 留/1ms 出局+maxBlockBuyCircPct 全史不回零）、D 非首买不进簇（复买只计分母）/E 逆序乱序 bit 一致（仅限无「晚到更早首买跨 cutoff」场景；§2.5 五键结构性不收敛反例见 §8.17 P24）、F 裁剪（`_bundleEvents` 80→36、`_blockBuyAgg` 71→27、窗内簇完整）、G 流通分母、H 空窗零值+探针、I bundleWinMs 覆盖/blk 缺失、J 源码锁、K StrategyEngine/ConditionEvaluator | **92/0 exit0**；A–I/K 行为重放（maxBlockBuyCircPct 相关读点归 T4d helper）；J 改结构断言 |
 | `test/_test_launch_bundle_factors.cjs` | A Agentum（size4/share43.7/快枪等额归0/冻结后 eq3 .4455/share40.1/冻结恒定）、B Konasu 同块等额（eq3 .6/size3 share52.2）、C defer 价格段全0/乱序收敛 size3 eq3 share60、D 尘埃等额不聚簇、E FLY 两钱包等额不触发/尘埃分母、G 源码防 Date.now/分母口径、H 键集探针/FactorBuilder、I 首两波 f0=4 wave=8、J 波长 2000/2001 边界、K 纯卖块/波窗全块、L f0<2 真值/跨块去重、M 乱序回推、N 触发出窗行不入 map | **141/0 exit0**；A–I/K–N 行为重放；G 源码改结构断言 |
 | `test/_test_even_cluster_factors.cjs` | A 案源（groups2/wallets6/hold74.3/单块14.9/top3 44.6）、B 2 钱包不聚簇、C 并集去重、D 清仓归零、E 尘门 .0099、F 逆序/defer bit 一致、G 探针/透传/门适用、H 写点源码锁、I T78 微差四位桶/跨档不并/6位严格键禁复活 | **26/0 exit0**；A–G/I 行为重放；H 改结构断言 |
+| `test/_test_slow_develop_factors.cjs` | A 一姐形状精确值（`sinceLaunchTrades` T4a + `bundledAvgTradeBnb300/bundledEffBuyers300`）、B 2% 邻格合并、C 0.001 尘买不入簇、D 复买同钱包、E defer 乱序 parity、F 窗口裁剪、G 卖行/纯卖票、H 空态零值与探针 | **17/0 exit0**；T4e bundledAvg 专门测试（T236；**plan T4e 清单未列**）；A–H 行为重放（`sinceLaunchTrades` 归 T4a） |
+| `test/_test_peak_mcap_factor.cjs` | A1–A5 真 FA `peakMcapBnb`：空态 null、round4、尘 tick 不推进峰、新峰/卖回落不改峰、`totalSupply` 缺失/0 null、与 `_relHighestPriceBnb` 同源、defer 一致、full/subset/cheap Object.is、探针 | **6/0 exit0**；全部属 T4e `peakMcapBnb` 读点行为重放 |
+| `test/_test_mm_rhythm_factors.cjs` | A `tradesPerSecSinceLaunch`（T4a）、B `blockGapLe1Pct64` 精确值 [0,1,4,1]→75、C 环尾裁剪 64、D 环不足 2 gap→null、E 乱序负间隔钳 0、F 探针收键、G chg 键（T4c） | **rc0（6 组断言全过）**；B–E（T4e `blockGapLe1Pct64`）行为重放（ring 由 T4b 写）；A/F/G 归 T4a/T4c |
+| `test/_test_mm_exact_roundtrip_arm.cjs` | A 纯函数/注册 + B1–B7 真 FA T4e `exactRoundTripWalletSharePct/SellSharePct/crossWalletExactSellCount`（含 defer 乱序多序位一致） | **12 通过 / 6 失败 exit1**：A2/A3/B1–B7 真 FA 行为全过；失败 A1/C1/C3/C4/D1/D3 为注册表版本/臂顺序/源码锁陈旧（非 T4e 回归）；T4e 重放 A2/A3/B1–B7 |
 | `test/_test_first_block_buy_supply_pct.cjs` | 数值段（totalSupply=0→null；无块→null；首块全卖→0；8e7/5e7=15% 等）；末尾“字符串 token_amount”用例 | **exit1 基线红**：在 `tok:'100000000'` 触发 `TypeError: tokenAmount.toPrecision is not a function`（JS L161 `rtAmountKey`←`_roundTripNoteTick` L3558）；前置数值断言通过。原因 §1.4 #19；Rust 只重放数值输入段，字符串用例标 `jsOnly` |
+| `test/_test_first_block_exit.cjs` | A–E 首块买入钱包出口（FA `_firstBlockBuyerBnb`/`_fbExitAt`/`getFirstBlockBuyerExit`、3s 窗、资格过滤、clear/再买、defer≡直推） | **30/0 exit0**；**归属 T4f**（`_firstBlockBuyerBnb` 写点与出口 API 属 T4f）；T4e 仅只读 `_firstBlockBuyerBnb` 产 `firstBlockBuyMaxWalletBnb`（fixture patch 种子）；不作 T4e 行为验收项 |
 | `test/_test_mm_first_block_pump_fade_arm.cjs` | A1–A6 FA 两键（50/25 精确、地板锚、离群/尘/无块、defer 乱序、探针/透传、SHAmy 案）+ B 臂/C 门行 | **10 通过 / 6 失败 exit1**：A 全过；B1/B3/B4/B6、C1/C3 为 FP/注册表版本/臂顺序/源码锁陈旧（如 B6 期望 `mm_big_block_buy` 实际 `mm_first_block_pump_fade`）；B2/B5/B7/C2 过。T4e 重放 A 全段 |
 | `test/_test_mm_first_block_small_bundle_arm.cjs` | A/B/C 臂注册 + D1–D4 真 FA（QRT 首块 6 钱包 total .7132/max .1485、大额混小、尘首块、探针） | **8 通过 / 5 失败 exit1**：A2/A3/B2/B3/C2/D2/D3/D4 过；A1/B1/C1/C3 陈旧注册/版本/顺序；D1 FA 值断言通过但 final deepEqual 因后增臂 `mm_small_bundle_share_high` 也命中多出一项 |
 | `test/_test_mm_micro_bundle_streak.cjs` | A/B/C 臂注册 + D1 真 FA 3 块 6×0.05 streak=3/断块/不足/中位>0.08、D2 defer 乱序一致 | **11/0 exit0**；D1/D2 全行为重放 |
@@ -1606,7 +1655,7 @@ P23-density {"density":100,"bundle2":100,"closed":4,"bundleBlocks":4,"microStrea
 | `test/_test_sellpoint_round0d_types.cjs` | 卖点类型注册/条件/短名/UI 模板 | **12/0 exit0**；不属 T4e FA 行为 |
 | `test/_test_sellpoint_round0e_types.cjs` | round0e 类型注册/条件/MM 清单/短名 | **13/0 exit0**；不属 T4e FA 行为 |
 | `test/_test_round0f_types.cjs` | round0f 类型注册/条件/短名 | **14/0 exit0**；不属 T4e FA 行为 |
-| `test/_test_entry_small_sell_bundle_exit.cjs` | A 常量/卖腿形状/求值；B1–B10 FA 事件（案源10钱包 .061~.072、9 钱包、0.015/0.15 边、0.0149/0.1501、同钱包合并、超0.15出界、跨块、2/10 20% 成立、3/10 30% 不成立、后块买不算、同块买算、入场前后/清仓、多事件取最近、真实跌幅链路）；C1/C2 direct≡defer+同块乱序；D 门豁免；E 键登记/包校验 | **20/0 exit0**；B/C 行为依赖 T4f `_entrySmallSellBundleFactors` + T4f 持仓键；T4e 写点/状态/`curBlockSellBundleDump` 可先行验证（B 的 T4f 键待 T4f 落地联合重放）；D/E 归 M3/策略 |
+| `test/_test_entry_small_sell_bundle_exit.cjs` | A 常量/卖腿形状/求值；B1–B10 FA 事件（案源10钱包 .061~.072、9 钱包、0.015/0.15 边、0.0149/0.1501、同钱包合并、超0.15出界、跨块、2/10 20% 成立、3/10 30% 不成立、后块买不算、同块买算、入场前后/清仓、多事件取最近、真实跌幅链路）；C1/C2 direct≡defer+同块乱序；D 门豁免；E 键登记/包校验 | **20/0 exit0**；B/C **reader 两键归 T4f 验收**（T4f `_entrySmallSellBundleFactors` + 持仓键）；T4e 只重放其写点状态（`_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`）与 `curBlockSellBundleDump` 可先行验证；T4e 不实现/不验收 reader；D/E 归 M3/策略 |
 | `test/_test_post_fill_wash_exit.cjs` | A1–A10 FA sbEqBnb 真值（初 0/null、同块 .3→.3、|ln| .9e-6/.1.1e-6、先买后卖、跨块、同钱包、多卖多买最小 li、defer、KEEP 裁剪、探针）；B getPostFillWashStats（T4f）；C/D/E 引擎/腿/源码；F 事故链 | **32/0 exit0**；A 全行为重放；B 归 T4f；C–F 归 T4f/M3 |
 | `test/_test_post_fill_rt_wave_exit.cjs` | A1–A7 `getPostFillRtWaveStats`（无仓 null、无仓卖不记/建仓初 0、同块进出 1/2/3/4、非原数、跨钱包不计、组隔离、成交前不计/清仓重锚）+ E5/E6 窗后；D 源码锁；B/C/E 引擎/腿/事故 | **33/0 exit0**；A 中 T4e 写点（`_roundTripNoteTick` pos 波次）经 T4f 读点验证；A 全重放；D 改结构断言 |
 | `test/_test_t280g_bundle_pump_exit.cjs` | A entryBundleBuyClusters 簇判定；B entryBundlePairGapSec；D defer 两阶段/乱序/缺块表 throw/裁剪300；E factorParams.bundlePumpMinWallets 覆盖；C 投影/包；F/G 卖腿条件 | **44/0 exit0**；A/B/D/E 全行为重放（含 D6 throw 正则/`D8` 事故）；C/F/G 归策略/M3 |
@@ -1614,7 +1663,7 @@ P23-density {"density":100,"bundle2":100,"closed":4,"bundleBlocks":4,"microStrea
 | `test/_test_launch_price_p0.cjs` | A p0BnbFromMaxRaising、B fitFlapP0Bnb、C _perTokenLaunch、D flap 惰性拟合 | **13/0 exit0**；T4a launch_price 行为；T4e 仅 `firstBlockRiseFromLaunchPct` 引用 `_perTokenLaunch/floor`（T4a 已验收） |
 | **补充（跨片）** `test/_test_circ_denominator_cap.cjs` | A 孙权分母、A2 top2=100、A3 全 ÷circ ≤100、B 正常票 bit 不变、C 负净、D 全清零值、E 恒等式、F defer 乱序、G 源码口径（含 G4 `_bundleClusterFactors` 签名） | **19/0 exit0**；T4a 已重放 `_circTokens`；**T4e 验收须覆盖 bundle/even ÷circ 键（A2/A3/E/F/G4）** |
 | **补充** `test/_test_fourmeme_fa_factors.cjs` | 键集白名单（81 T4e 键全列）、getFactorKeys 删除集、trend/RSI 等 | **42/0 exit0**（依赖 `git show 7cbbdee` 历史文件；T4e fixture 不得依赖 `git show`） |
-| **补充** `test/_test_backtest_trigger_factor_subset.cjs` | B4 含 T4e 键 `bundleClusterHoldCircPct/evenClusterGroups/top2BundleClusterHoldCircPct/bundledAvgTradeBnb300/bundledEffBuyers300` 等 Object.is | **18/0 exit0**；T4i 主导；T4e helper 需可共享 |
+| **补充** `test/_test_backtest_trigger_factor_subset.cjs` | B4 含 T4e 键 `bundleClusterHoldCircPct/evenClusterGroups/top2BundleClusterHoldCircPct/bundledAvgTradeBnb300/bundledEffBuyers300` 等 Object.is | **18/0 exit0**；T4i 主导；T4e 纯读 helper 需与 T4i 共用同一实现 |
 | **补充（联动）** `test/_test_mm_tail_quiet_arm.cjs` | D1 16 笔 tail/prevGap/maxTickGap/`blockGapLe1Pct16` | **8 通过 / 5 失败 exit1**（A1/B1/C1/C3 版本/臂表源码锁、D1 最终臂列表 deepEqual 陈旧；T4b 报告已列）；T4e 的 `blockGapLe1Pct16` 由本片 fixture 独立锁定 |
 | **补充（联动）** `test/_test_organic_shape_memory.cjs` | 24/0 过；12 依赖键含 T4e 4 键（`blockGapLe1Pct16/bundle2WalletBnbSharePct/firstBlockBuySupplyPct/launchBundleClusterSharePct`） | **24/0 exit0**；T4i/T4g 主导；T4e 须保证 D 值 |
 
@@ -1628,45 +1677,47 @@ P23-density {"density":100,"bundle2":100,"closed":4,"bundleBlocks":4,"microStrea
 
 ```text
 src/
-  bundle.rs          # _bundleClusterFactors, _bundledAvgTradeFactors, _bundleTrackBlock/_bundleEvalBlock,
+  bundle.rs          # _bundleClusterFactors（仅 11 键；不实现 maxBlockBuyCircPct 公式；集成层调用 T4d max_block_buy_circ_pct）、
+                     #   _bundledAvgTradeFactors, _bundleTrackBlock/_bundleEvalBlock,
                      #   _buyBlockTrack/_buyBlockJudge/_registerClosedBuyBlock/_buyBlockWinSharePct,
                      #   _trackEqualBundleBuy/_settleEqualBundleBlock, _trackSmallBundle5Block, blockGap/firstBlock 读点
   roundtrip.rs       # rtApproxEq, rtAmountKey(to_precision), rtBookContribution, _rtBookRefreshMin,
-                     #   _roundTripNoteTick（含 pos _pwRtWave 写）, _noteSameBlockEqBnbPair
+                     #   _roundTripNoteTick（pos _pwRtWave 经 T4f note_post_fill_rt_wave 或逐字同式）, _noteSameBlockEqBnbPair
   cur_block.rs       # _updateCurBlockTick/_updateCurBlockReliable, _curBlockPriceFactors,
                      #   _prevBlockPriceFactors, _peakMcapFactor, _curBlockSellBundleDump
-  entry_small_sell.rs# _trackEntrySmallSellBundle (+ 状态), _entrySmallSellBundleFactors 可选共享 helper
+  entry_small_sell.rs# 仅 _trackEntrySmallSellBundle（写四状态字段）；不实现 _entrySmallSellBundleFactors reader（T4f 独占）
   launch.rs          # _launchWindowAdvance, _launchBundleFactors, launch 钱包段写 helper
   block_tables.rs    # _blockLiqMap/_blockFirstTsAll/_blockTickCountAll/_blockBuyAgg/_blockBuyBnbAll/
                      #   _blockBuyWalletsAll/_blockBuyWalletBnbAll/_multiWalletBlockBuyers/_maxBlockBuy* 写 helper
-  t4e_factors.rs     # 81 键发射编排 + neededKeys 占位/子集共用；调用上述纯函数
+                     #   （不写 _evenBuyBuckets——T4d 写点；不实现 sweep/maxBlockBuyCircPct helper——T4d）
+  t4e_factors.rs     # T4e 81 键发射编排 + neededKeys 占位/子集共用；调用上述纯函数与 T4d helper（12th 键）
   tests/fa_t4e_*.rs  # 单测 + fixture 驱动
 ```
-- 既有文件修改：`state.rs`（强类型字段，§3.4）、`types.rs`（`FaTick.vt`、`TokenState` 嵌套类型、T4E_KEYS 常量）、`encode.rs`（新字段快照/patch）、`process_tick.rs`（§5.1 槽位：步10/23/24/29）、`wallet.rs`（§5.2 槽位：步2/3/5/6/12/13/18）、`factor_map.rs`（§7.9 调用/发射；`build_subset_factor_map` 的 T4e 32 键由 T4i 接线）、`config.rs`（常量，复用已有 factorParams；必确认 `bundle_pump_min_wallets` 等默认与 `FactorParams` 字段存在——T4a 已含 56 项；若无则补）。
+- 既有文件修改：`state.rs`（强类型字段 + `TimeMs`，§3.4）、`types.rs`（`FaTick.timestamp: Option<TimeMs>`、`FaTick.vt: Option<TimeMs>`、`TimeMs=f64`、`TokenState` 嵌套类型、T4E_KEYS 常量；保留 T4b/T4c `PositionSeed` 既有字段，T4f 对齐 `PositionState`）、`encode.rs`（新字段快照/patch + camelCase 映射）、`process_tick.rs`（§5.1 槽位：步10/23/24/29）、`wallet.rs`（§5.2 槽位：步2/3/5/6/12/13/18；不写 `_evenBuyBuckets`）、`factor_map.rs`（§7.9 调用/发射；`now/TimeMs`；`build_subset_factor_map` 的 T4e 32 键由 T4i 接线；`maxBlockBuyCircPct` 由 T4d helper）、`config.rs`（常量，复用已有 factorParams；必确认 `bundle_pump_min_wallets` 等默认与 `FactorParams` 字段存在——T4a 已含 56 项；若无则补）；T4a/T4b/T4c/T4f/T4i 的 `now/timestamp` 签名同步 `TimeMs`。
 - 依赖：仅 `richer-core`（`jsnum::{to_fixed,to_precision,parse_float,round,number_to_string}`、`launch_price::{resolve_launch_price_bnb,floor_launch_price_bnb}`、`fa_shared_constants::AGGREGATOR_ROUTER_ADDRS`）+ serde/indexmap；**不得**依赖 DB/网络/系统时钟/异步 crate。`entry-small-sell-bundle-exit.js` 常量以 Rust 常量复制（值与 JS 文件同文，单测锁定），不引入 JS 运行时依赖。
 
 ### 11.2 数值/类型/副作用硬约束
 
 - 所有 `toFixed`/`toPrecision`/`Math.round` 走 `richer_core::jsnum`；禁止 `format!`/`f64::round()`；`Math.round(x*10)/10` 用 `jsnum::round`。
-- 所有 `now` 显式入参；无 `SystemTime::now()`；`_bundleCountingSince`/`pos.buyTime`/`tick.vt` 小数风险见 §13 Q3。
-- 集合保序：`IndexMap/IndexSet`；`_rtAmtBook.buyMin`、`_blockBuyWalletsAll`、`_evenBuyBuckets`、`_bundleBlocks`、`_launchFirstBuys` 等插入序影响 `Σ` 浮点尾差/tie；`_launchFirstBuys` Map.set 既有键保序。
+- 所有 `now` 显式入参；无 `SystemTime::now()`；`now`/`tick.timestamp`/`tick.vt`/`pos.buyTime`/`pos.buySignalAt`/`_bundleCountingSince` 全为 `TimeMs=f64`（§2.4，Lead 已裁），禁止截断小数。
+- 集合保序：`IndexMap/IndexSet`；`_rtAmtBook.buyMin`、`_blockBuyWalletsAll`、`_bundleBlocks`、`_launchFirstBuys` 等插入序影响 `Σ` 浮点尾差/tie；`_launchFirstBuys` Map.set 既有键保序；`_evenBuyBuckets` 仅只读（T4d 写）。
 - `_maxBuyBlockWallets` 与 `_blockBuyAgg[blk].wallets` 的 Set 引用语义必须保留（§3.2）。
 - 错误：bundle 钱包段缺块表抛错文案逐字（§5.2）；`applyWalletTick` 无 state 既有错误；不吞错（不得 `unwrap_or_default` 冒充）。
 
 ### 11.3 验收清单（T4e）
 
 1. `cargo test -p richer-fa` 全绿零警告；零 DB/零网络/无系统钟；数值无 `format!`/`f64::round()` 替代 `jsnum`。
-2. **键数/哈希**：§1.1 81 键清单 sha `c70a58...` 复核；完整 `build_factor_map` 空态输出 81 键全部在场且默认与 §8.1 逐键相同；`get_factor_keys` 按已实现切片集合（T4a+T4b+T4c+T4e=281 若 T4d 未先落；最终 T4i=490）；JS oracle 490/sha 记录。
-3. **JS↔Rust 对拍**：§12 全部 fixture 经 compare.cjs（非浮点逐位、浮点 ≤1e-9、rounded 键精确十进制、缺失≠null、events 逐条）；`fa-t4e-default-001` 空态与各 family fixture 通过。
+2. **键数/哈希**：§1.1 81 键清单 sha `c70a58...` 复核；完整 `build_factor_map` 空态输出 81 键全部在场且默认与 §8.1 逐键相同；`get_factor_keys` 按已实现切片集合（T4a+T4b+T4c+T4e=281 若 T4d 未先落；若 T4d 先落含其 75 键=356；最终 T4i=490）；JS oracle 490/sha 记录。
+3. **JS↔Rust 对拍**：§12 全部 fixture 经 compare.cjs（非浮点逐位、浮点 ≤1e-9、rounded 键精确十进制、缺失≠null、events 逐条）；**投影按 §12.1 三模式**（full 81 全在 / neededKeys 记录在场+缺席集 / subset 仅 requested）；`fa-t4e-default-001` 空态与各 family fixture 通过；`fa-t4e-vt-fractional-001` 必含整数+小数。
 4. **JS 测试行为重放**：§10 所有可重放段；基线红仅是 §10 标注的陈旧版本/注册表/源码锁/字符串 TypeError，不作为 T4e 失败；源码锁改 Rust 结构断言。
 5. **写点顺序/两段**：
    - 价格段：步10 `_noteSameBlockEqBnbPair` → 步23 `_bundleTrackBlock` → 步24 `_blockLiqMap/_updateCurBlockTick/_blockFirstTsAll/_blockTickCountAll` → 步29 `_updateCurBlockReliable`；
-   - 钱包段：§5.2 步2/3/5/6/12/13/18a–g 精确顺序与门；bundle 缺块表 throw（文案）；`emitFactors:false` 状态仍写；`applyWalletTick` emit 以 tick.timestamp 构建。
+   - 钱包段：§5.2 步2/3/5/6/12/13/18a–g 精确顺序与门（**不写 `_evenBuyBuckets`——T4d**）；bundle 缺块表 throw（文案）；`emitFactors:false` 状态仍写；`applyWalletTick` emit 以 `tick.timestamp: TimeMs` 构建。
 6. **分支精确单测**：`_bundleClusterFactors`（top2/top3 槽零和 quirk、evenGap size2、ratio raw、sameTrader null）、`_bundledAvgTradeFactors`（0.001、2%、effBuyers）、`_launchBundleFactors`（冻结/触发行不入窗、T172 0.19 合并、eq<3 归0、波长 2000/2001、firstSecond <1000、5000 帽）、`_firstBigBuySinceFactors`（0.5/0.8、链裁剪下界、负 buySince）、`_updateCurBlockTick`（rollover/carry/round/streak/迟到旧块）、`_curBlockSellBundleDump`（exact/loose/边界/int）、`_noteSameBlockEqBnbPair`（ln 边界/最小 li/KEEP/反向）、`_roundTripNoteTick`（toPrecision 桶/own/cross/重算/pos wave 顺序）、`_trackEqualBundleBuy`（block0/最后块不结算/乱序）、`_trackSmallBundle5Block`（跨线/掉线/avg 0.2）、`_trackEntrySmallSellBundle`（0.015/0.15+1e-9/前买/prune）。
-7. **cross-path 断言按 §2.5 分类**：ordered defer ≡ direct；unordered defer 只对收敛类断言；launch/`_maxEqualBundleWallets`/pos wave 的 quirk 用独立 fixture 锁定；`_blockBuyAgg.t` 到达序语义锁定。
-8. **neededKeys/子集**：§7.9 占位表；`neededKeys:['age']` 69 在场/12 缺席；32 fast keys subset 与 full 逐键；T4i 热路径辅助可共享（`_bundleClusterFactors` 返回 out 可空）。
+7. **cross-path 断言按 §2.5 分类**：ordered defer ≡ direct；unordered defer 只对收敛类断言，**launch*/`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader`/`_maxEqualBundleWallets`/pos wave/`_blockBuyAgg.t` 全部结构性不收敛**，逐臂录 JS 期望并用独立 fixture 锁定（§8.17 P24）。
+8. **neededKeys/子集**：§7.9 占位表；`neededKeys:['age']` 69 在场/12 缺席（slow 总键 445）；32 fast keys subset 恰返 32 请求键、值与 full 逐键 `Object.is`；三投影模式按 §12.1；T4d/T4i 共享 `_circDen` 与 T4d `max_block_buy_circ_pct` helper（T4e 不复制）。
 9. **停用/默认**：81 键默认无 nar/gmgn/cheat 依赖；空态 38 零/42 null/1；`getFactorKeys` 探针行为不回退。
-10. **记录与留痕**：新古怪行为回填 §13/`divergence.json`；Lead 按 `crate-dependency-adjudication.md` §6 同步 `ledger.json`/`test-matrix.json`（本 spec 不改 JSON）。
+10. **记录与留痕**：新古怪行为回填 §13/`divergence.json`；Lead 按 `crate-dependency-adjudication.md` §6 同步 `ledger.json`/`test-matrix.json`；并同步 T4a/T4d/T4f/plan 的跨文档归属与 `TimeMs` 签名（本 spec 不改其它文件）。
 
 ---
 
@@ -1675,13 +1726,17 @@ src/
 ### 12.1 录制协议（复用 T4a §9.1 / codec）
 
 - 目录：`rust/fixtures/fa/t4e/`（小 fixture 进 git）；录制脚本建议 `scripts/rust-parity/record-fa-t4e-fixtures.cjs` + `fa-t4e-fixture-harness.cjs`（复用 `core-fixture-codec.cjs`：`$jsNumber/$jsUndefined/$jsMap/$jsSet/$jsThrow`；固定 `Date.now`；不依赖 `git show`）。
-- 顶层元数据：`fixtureId, slice:"M1-T4e", baselineCommit:"093732b3", config, clock.nowMs, ops, expect`；`projection:{sliceKeys(81), sliceKeyCount:81, sliceKeySha256:"c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72", fullFactorsProjected:true}`；`sourceSha256`（FourMemeFactorAggregator.js / entry-small-sell-bundle-exit.js / launch-price.js）。
-- **投影规则**：81 键必须全部 `hasOwnProperty`（JS 运行断言），按 codec 编码；缺失/undefined 不补 null；`-0/NaN/±Infinity` 用 `$jsNumber`；events 逐条记录 `{instance,name,tokenAddress,tick全字段,factors(81投影)}`；defer 两段分别录（价格段/钱包段），`applyWalletTick` 乱序按 op 顺序录。
-- **共享 fixture 录制约束**：所有期望必须由真实 JS 运行产生；对 path-dependent 用例，直接按各 arm 的真实 JS 输出录制（不要只录一个 oracle 后手算另一 arm）。
+- 顶层元数据：`fixtureId, slice:"M1-T4e", baselineCommit:"093732b3", config, clock.nowMs, ops, expect`；`projection:{mode, sliceKeys(81), sliceKeyCount:81, sliceKeySha256:"c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72", fullFactorsProjected}`；`sourceSha256`（FourMemeFactorAggregator.js / entry-small-sell-bundle-exit.js / launch-price.js）。
+- **投影三模式（必须显式区分；不得对 neededKeys/subset 强制 81 全在）**：
+  1. `mode:"full"`：完整 `buildFactorMap(token, now)` / full events（`_neededKeys=null`）→ T4e 81 键必须全部 `hasOwnProperty`（JS 运行断言），`expect.factors` 按 codec 编码全部 81 键；`presentKeys` 81、`absentKeys:[]`。
+  2. `mode:"neededKeys"`：`_buildFactorMap(state, now, {neededKeys})` 慢路径 → 不要求 81 全在；记录 `{presentKeys: T4e∩present, absentKeys: T4e∩absent, values: {presentKey: value}}`（JS 实际响应的 T4e 键值；缺失/undefined 不补 null）。`neededKeys:['age']` 实测 present 69 / absent 12（12 个 `*SinceFirstBigBuy*`，§7.9.2/§8.17），返回对象总键 445；`neededKeys` 传 32 fast keys 时记录 32 请求键值与 absent 集（仍不套 81 全在）。
+  3. `mode:"subset"`：`buildTriggerFactorMap(token, now, fastKeys32)` / `_buildSubsetFactorMap` → 返回对象恰为 requested 集合（实测 32 键，无额外键）；记录 `requestedKeys`、`actualKeys`、`values`（仅 requested）；断言 `actualKeys == requestedKeys`，不要求 81 全在；Rust 侧另与 full 同键值 `Object.is` 比较。
+- 其余编码：`-0/NaN/±Infinity` 用 `$jsNumber`；events 逐条记录 `{instance,name,tokenAddress,tick全字段,factors(按该 op 的 projection mode 投影)}`；defer 两段分别录（价格段/钱包段），`applyWalletTick` 乱序按 op 顺序录（unordered arm 逐臂录 JS 期望，不得复用 direct oracle）。分数时间用 JSON number/`$jsNumber` 保留 f64 精度（不可截断为 int）。
+- **共享 fixture 录制约束**：所有期望必须由真实 JS 运行产生；对 path-dependent 用例（含 launch 与 bundleCluster* 无序 defer），直接按各 arm 的真实 JS 输出录制（不要只录一个 oracle 后手算另一 arm）。
 
 ### 12.2 state 白名单 / patch 扩展（harness 与 Rust encode 同步）
 
-在 T4a harness `ALL_STATE_FIELDS` 与 Rust `DEFAULT_STATE_FIELDS/EXTRA_STATE_FIELDS` 新增（均可 `getTokenState` 观察、可 `patchTokenState` 种状态）：
+**以现有 `scripts/rust-parity/fa-t4b-fixture-harness.cjs`（`SLICE_CONFIG` 143 键 / 41 字段，已含 `_positions/_firstBigBuyer/_walletEvents`）为基参数化扩展**（`fa-t4a-fixture-harness.cjs` 仍硬编码 T4a 61 键投影，不要在其上硬编码回退）；新增/扩展字段（均可 `getTokenState` 观察、可 `patchTokenState` 种状态）：
 
 ```text
 _bundleEvents, _walletFirstBuyTs, _blockBuyAgg, _maxBlockBuyTokens, _maxBlockBuyBlk,
@@ -1701,74 +1756,79 @@ _entryBundlePairMinGapSec, _bundleClusterTs, _pendingBundleBlock, _maxEqualBundl
 _launchWindowClosed, _launchFrozen, _launchWalletBuys, _launchFirstBuys, _launchBuyBnb,
 _launchBlkFirstTs, _launchWalletSells, _launchBlockSellWallets, _launchBlockBuys
 ```
-- 另需读取/patch 的上游字段（已在 T4a/T4b/T4c/T4d/T4f 白名单或由各自补齐）：`_blockGapRing`（T4b）、`_slowDevBuyRing`（T4d）、`_relHighestPriceBnb`（T4c）、`_positions/_lastPositionKey`（T4f；最小 shape 需 `buyTime/buySignalAt/_pwRtWaveGroups/_pwRtWaveMax`）、`_firstBlockBuyerBnb`（T4f）、`_activityEvents`、`_tradedBlockPrices/_tradedBlockCount`、`_circTokens/_walletNetTokens/_buyerAddresses`、`_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`、`firstTickAt/firstBlockNumber/totalBuyBnb/totalSupply/_minRelPriceBnb/_firstBuyPriceBnb/_relFirstPriceBnb`。
-- 编码：`_blockBuyAgg`（Map 数值键→对象含 wallets Set）、`_rtAmtBook`（Map String→对象含 buyMin Map/sells 数组/c 对象）、`_entrySmallSellBlocks`（Map 数值键→对象含 perW Map）、`_pendingBundleBlock`（对象含 buckets Map）、`_bundleBlocks`（Map 数值键→对象含 wallets Set）、`_buyBlocks`（Map 数值键→对象含 wallets Set）、`_launchFirstBuys`（Map→对象）、`_blkCur/_prevBlockStat/_launchFrozen`（对象）、`_sbEqBnbBlockSells`（Map 数值键→数组）、`_smallBundle5*`（Set/Map）。
+> 其中 `_evenBuyBuckets` 写点归 T4d（T4e 只读），T4e 独立 fixture 通过 `patchTokenState` 种入。
+- 另需读取/patch 的上游字段（已在 T4a/T4b/T4c/T4d/T4f 白名单或由各自补齐）：`_blockGapRing`（T4b）、`_slowDevBuyRing`（T4d）、`_relHighestPriceBnb`（T4c）、`_positions/_lastPositionKey`（T4f；最小 shape 需 `buyTime/buySignalAt/_pwRtWaveGroups/_pwRtWaveMax`，时间为 `TimeMs=f64`）、**`_firstBlockBuyerBnb`（T4f；注意 T4b harness 白名单当前不含它，需 T4f 或 T4e fixture 临时补入）**、`_activityEvents`、`_tradedBlockPrices/_tradedBlockCount`、`_circTokens/_walletNetTokens/_buyerAddresses`、`_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`、`firstTickAt/firstBlockNumber/totalBuyBnb/totalSupply/_minRelPriceBnb/_firstBuyPriceBnb/_relFirstPriceBnb`；`_evenBuyBuckets` 写点归 T4d，T4e 独立测试用 patch 种子（可用 `$jsMap` 钱包桶 Set）。
+- 编码：**JSON 嵌套键名保持 JS camelCase（`_blockBuyAgg` 内 `t/b/bnbB/wallets`、`_rtAmtBook` 内 `buyMin/sells/c/min1/min2/w1/maxSellOrd`、`_entrySmallSellBlocks` 内 `bn/ts/perW/qualCount`、`_pendingBundleBlock` 内 `block/buckets`、`_blkCur` 内 `bn/buyBnb/sellBnb/buyTrades/sellTrades/relClose/relLogIdx/lastTs`、`_bundleBlocks` 内 `firstTs/wallets/total/counted`、`_launchFrozen` 内 15 键同 JS 字段名；Rust struct snake_case 必须显式映射）**；`_blockBuyAgg`（Map 数值键→对象含 wallets Set）、`_rtAmtBook`（Map String→对象含 buyMin Map/sells 数组/c 对象，Infinity 用 `$jsNumber`）、`_entrySmallSellBlocks`（Map 数值键→对象含 perW Map）、`_pendingBundleBlock`（对象含 buckets Map）、`_bundleBlocks`（Map 数值键→对象含 wallets Set）、`_buyBlocks`（Map 数值键→对象含 wallets Set）、`_launchFirstBuys`（Map→对象）、`_blkCur/_prevBlockStat/_launchFrozen`（对象）、`_sbEqBnbBlockSells`（Map 数值键→数组）、`_smallBundle5*`（Set/Map）、`_maxBuyBlockWallets`（`$jsSet`，并测与 `_blockBuyAgg[blk].wallets` 共享引用/prune 后独立性/往返）。
 - harness 需要扩展的设施（可执行清单）：
-  1. `projectFactors` 投影 81 键（断言全 81 全在）；`getFactorKeys` 期望按当前切片集合参数化（禁止硬编码 61/143）。
+  1. `projectFactors(factors, {mode:'full'|'neededKeys'|'subset', requestedKeys?})`：按 §12.1 三模式投影（full 断言 81 全在；neededKeys 输出 presentKeys/absentKeys/values；subset 断言 actualKeys==requestedKeys 仅 32 键）；`getFactorKeys` 期望按当前切片集合参数化（禁止硬编码 61/143）。
   2. `patchTokenState` 对上述嵌套 Map/Set/number 键正确解码为 JS Map/Set（`$jsMap`/`$jsSet`），`_pendingBundleBlock` 等普通对象按 JS 原形。
-  3. 可选 ops：`callBundleClusterFactors {token,now,circDen,out?,expectId}`（调试/`out` 对照）、`callFirstBigBuySinceFactors`、`callCurBlockSellBundleDump`、`callCurBlockPriceFactors`、`callEntrySmallSellBundleFactors`（T4f 联测）、`setBuyState/clearBuyState/revertEntryAnchors`（若 T4f 已落，用于真实锚/pos 场景；否则用 patch）。
-  4. Rust `encode.rs` 同步全部字段快照/patch；`FaTick` 解析 `vt`；`state.rs` 强类型替换。
+  3. 可选 ops：`callBundleClusterFactors {token,now,circDen,out?,expectId}`（调试/`out` 对照；**11 键**；`maxBlockBuyCircPct` 由 T4d helper 单独测）、`callFirstBigBuySinceFactors`、`callCurBlockSellBundleDump`、`callCurBlockPriceFactors`、`setBuyState/clearBuyState/revertEntryAnchors`（若 T4f 已落，用于真实锚/pos 场景；否则用 patch）。`callEntrySmallSellBundleFactors` 属 T4f harness/T4f 联测，**不在 T4e 验收**。
+  4. Rust `encode.rs` 同步全部字段快照/patch（camelCase 嵌套键 + `$jsSet`/`$jsMap` 往返）；`FaTick` 解析 `vt`/`timestamp` 为 `Option<TimeMs>`；`state.rs` 强类型替换与 `TimeMs` 全链；单测固定 `_maxBuyBlockWallets` 共享句柄编码/克隆/相等与 prune 独立性。
 
 ### 12.3 必含 fixture 清单（覆盖 81 键 + 全部 path/quirk）
 
 | fixture id | 场景 | 关键断言/键 |
 |---|---|---|
-| `fa-t4e-default-001` | 空态 `registerToken`→`buildFactorMap(now+60s)`；state 空态观察；`getFactorKeys` oracle | 81 键全在场、38 零/42 null/`bundledEffBuyers300=1`（§8.1）；`_blkCur=null` 等状态初值 |
-| `fa-t4e-bundle-001` | bundleCluster：BITCAT 形状/巨鲸优先/窗边界（恰 cutoff 留、-1ms 出）/非首买只计分母/逆序乱序/even 并集去重/清仓/尘门/`_activityEvents` 含 null 钱包与无上界/`circDen` cap；`_bundleEvents` 裁剪（>64）形状 | #22–27,30–34（及 T4d maxBlockBuyCircPct 可附带）；`_test_bundle_cluster_factors` A–I、`_test_even_cluster_factors` A–I、`_test_circ_denominator_cap` |
-| `fa-t4e-launch-001` | 出生窗冻结（恰等 `==launchBundleWinMs` 不关/`+1` 关）、触发行不入窗、出窗后写点停但 `_walletFirstBuyTs/_bundleEvents` 仍推、5000 帽（可缩小 fixture 规模或 patch cap 场景）、首两波/2s 边界/纯卖块、T172 0.19/round4 合并、等额跨块链/2钱包归0/尘门、两波/首时点 `<1000`（含负差 quirk）、sell cluster | #1–15；`_test_launch_bundle_factors` A–N、`_test_mm_thin_main_blocks_arm` C4/C5 |
+| `fa-t4e-default-001` | 空态 `registerToken`→`buildFactorMap(now+60s)`；state 空态观察；`getFactorKeys` oracle；**附加一例小数 `now`（如 `T0+60000.5`）与整数对照** | 81 键全在场、38 零/42 null/`bundledEffBuyers300=1`（§8.1）；`_blkCur=null` 等状态初值；小数 now 不截断 |
+| `fa-t4e-bundle-001` | bundleCluster 11 键：BITCAT 形状/巨鲸优先/窗边界（恰 cutoff 留、-1ms 出）/非首买只计分母/**有序 defer 或逆向但无跨 cutoff 多 push 的乱序（bit 一致仅限该条件；含跨 cutoff 场景见 bundle-defer-unordered-001）**/even 并集去重/清仓/尘门/`_activityEvents` 含 null 钱包与无上界/`circDen` cap；`_bundleEvents` 裁剪（>64）形状。**even 段用 `patchTokenState` 种 `_evenBuyBuckets`（T4d 写点）或待 T4d 集成**；投影只含 T4e 11 键，`maxBlockBuyCircPct` 不在 T4e 断言（T4d helper 验收） | #22–27（T4e 部分）,#30–34；`_test_bundle_cluster_factors` A–I（除 maxBlock 读点归 T4d）、`_test_even_cluster_factors` A–I（A–G/I 读点；写点 H 归 T4d）、`_test_circ_denominator_cap` |
+| `fa-t4e-launch-001` | 出生窗冻结（恰等 `==launchBundleWinMs` 不关/`+1` 关）、触发行不入窗、出窗后写点停但 `_walletFirstBuyTs/_bundleEvents` 仍推、**5000 帽（`_LAUNCH_MAX_WALLETS` 为模块级常量，不能经 factorParams/patch 缩小：由 Rust 结构/边界单测以参数化 cap 断言，或生成 5001 钱包大 fixture，二选一，不得写“patch cap 场景”）**、首两波/2s 边界/纯卖块、T172 0.19/round4 合并、等额跨块链/2钱包归0/尘门、两波/首时点 `<1000`（含负差 quirk）、sell cluster；**附加 `patchTokenState` 无 `firstTickAt` 用例（None→0 立即冻结）与一例小数 `buyTime`/`now`** | #1–15；`_test_launch_bundle_factors` A–N、`_test_mm_thin_main_blocks_arm` C4/C5；整数+小数各一例 |
 | `fa-t4e-launch-defer-001` | launch 有序 defer（链序 apply）≡ direct；以及 **无序 defer 冻结 quirk**（先 apply 出窗行 → 全 0；窗内乱序但出窗最后的结果/Map 顺序） | #1–15；`events` 两段；§8.4 P5 |
 | `fa-t4e-blocktables-001` | `_buyBlockTrack` 3→4 跨线/晚到差量/closed 32 ring/Win 16·32/`bund2`/density 阈值 4 与 8/large 单笔 0.3/dust <0.01 不进 `_buyBlocks` 但进 `_blockBuyWalletBnbAll` 等；直推=有序 defer=乱序 defer（B8/B11/B12 形状） | #16–21,28–29,41–44,43,53–54；`_test_bundle_block_density`、`_test_mm_pure_pair_arm` B1–B14、`_test_mm_multi_wallet_bundle_arm` B1–B11、`_test_mm_micro_bundle_streak` D1/D2、`_test_mm_uniform_buy_amount` D1–D5、`_test_mm_small_bundle_share_high_arm` B1–B7 |
-| `fa-t4e-firstblock-001` | `firstBlockNumber` 首 tick sell 建立/后续 buy 累计；firstBlockWindowMs 2000/3000/恰等；`firstBlockBuyShare` null→值；supplyPct 无 supply/null/0；rise floor 常量/滚动最低/未知平台 fallback/null；amountShare/分母；totalBnb；maxWallet（patch `_firstBlockBuyerBnb` 或 T4f 写） | #35–40；`_test_first_block_buy_supply_pct` 数值段、`_test_mm_first_block_pump_fade_arm` A、`_test_mm_first_block_small_bundle_arm` D2–D3 |
-| `fa-t4e-firstbigbuy-001` | 0.5/0.8 锚（最小块号/恰线/0.4999/0.7999/仅05/仅08/无锚全null）；chain 裁剪后 anchor 滑出；firstTs 缺失；`since.length=1` span null；age=0；now<firstTs；buySince 含负；now 推进 age/sec；直推 vs 有序 defer vs 乱序 defer 终态（浮点容差） | #57–68；`_test_mm_first_big_buy_blocks_arm` D1–D6、`_test_mm_first_big_buy_stale_arm` D1/D2 |
-| `fa-t4e-curblock-001` | curBlock/prev/peak/streak：空/无块；首块 chg null；块切换/跳块；同块可靠后到胜；尘/outlier/chainLate 流量；空块 carry-forward；迟到旧块忽略；无块 tick 不创建；round4/round2 边界（-8.5/-8.49、.12345+.00006）；sellShare 49.996→50 streak；`peakMcapBnb` 用 patch `_relHighestPriceBnb`；defer 价格段一致 | #69–70,72–77；`_test_sellpoint_cur_block_factors` A–C/G、`_test_round0f_cur_block_buy` A1–A6 |
+| `fa-t4e-firstblock-001` | `firstBlockNumber` 首 tick sell 建立/后续 buy 累计；firstBlockWindowMs 2000/3000/恰等；`firstBlockBuyShare` null→值（含 bnb=0 首买建锚+窗外买 totalBuyBnb>0 → 0 例）；supplyPct 无 supply/null/0；rise floor 常量/滚动最低/未知平台 fallback/null；amountShare/分母；totalBnb；maxWallet（**patch `_firstBlockBuyerBnb` 或 T4f 写；该字段当前不在 T4b harness 白名单，需补入**）；**附加一例小数 `now`** | #35–40；`_test_first_block_buy_supply_pct` 数值段、`_test_mm_first_block_pump_fade_arm` A、`_test_mm_first_block_small_bundle_arm` D2–D3 |
+| `fa-t4e-firstbigbuy-001` | 0.5/0.8 锚（最小块号/恰线/0.4999/0.7999/仅05/仅08/无锚全null）；chain 裁剪后 anchor 滑出；firstTs 缺失；`since.length=1` span null；age=0；now<firstTs；buySince 含负；now 推进 age/sec；直推 vs 有序 defer vs 乱序 defer 终态（浮点容差）；**附加一例小数 `now`（age/tps/firstTs 比较）** | #57–68；`_test_mm_first_big_buy_blocks_arm` D1–D6、`_test_mm_first_big_buy_stale_arm` D1/D2 |
+| `fa-t4e-curblock-001` | curBlock/prev/peak/streak：空/无块；首块 chg null；块切换/跳块；同块可靠后到胜；尘/outlier/chainLate 流量；空块 carry-forward；迟到旧块忽略；无块 tick 不创建；round4/round2 边界（-8.5/-8.49、.12345+.00006）；sellShare 49.996→50 streak；`peakMcapBnb` 用 patch `_relHighestPriceBnb`；defer 价格段一致；**附加一例小数 `now`/`tick.timestamp`** | #69–70,72–77；`_test_sellpoint_cur_block_factors` A–C/G、`_test_round0f_cur_block_buy` A1–A6 |
 | `fa-t4e-eqbnb-001` | sbEqBnb：初 0/null；同块卖÷买 0.3/0.3、|ln| 0.9e-6/1.1e-6、恰1e-6；先买后卖/跨块/同钱包/多卖多买最小 li/每卖一次；li null 合成；KEEP16 密/跳块；反向到达（先买后卖→0）；defer/chainLate；dump 独立 | #46–47；`_test_post_fill_wash_exit` A1–A10 及 §8.8 P19 |
 | `fa-t4e-roundtrip-001` | toPrecision(10) 桶（1000/500/1e9/1e-7/微差）；own vs cross、ord block 0 合法、无 block 到达序；卖先到后买全量重算收敛；sell/buy tokenAmount=0 跳过；pos `_pwRtWave` 直推 vs 乱序 defer quirk；多仓/买卖窗/elapsed 边界 | #48–50；`_test_post_fill_rt_wave_exit` A1–A7/E5/E6、§8.9 P9、§8.13 P20 |
-| `fa-t4e-entrysmall-001` | 事件写点：0.015/0.15+1e-9 边界、同钱包累计跨线/掉线、10/9 钱包、同块/跨块、前买同块/更早/更晚/无、candidate 加删、ts min、prune 30s/120s/64（乱序节流）；dump exact 20%+1e-9/loose 80%-1e-9/median .055/sell>buy/int/空/缺 entry；直推/有序 defer/乱序（无非剪）；若有 T4f helper：`_entrySmallSellBundleFactors` 联测 | #71 + T4f 辅助；`_test_sellpoint_cur_block_factors` D、`_test_entry_small_sell_bundle_exit` B/C、§8.10 P10 |
+| `fa-t4e-entrysmall-001` | 事件写点：0.015/0.15+1e-9 边界、同钱包累计跨线/掉线、10/9 钱包、同块/跨块、前买同块/更早/更晚/无、candidate 加删、ts min；dump exact 20%+1e-9/loose 80%-1e-9/median .055/sell>buy/int/空/缺 entry；**乱序仅测非 prune 场景（prune 30s/120s/64 的乱序节流单列 `fa-t4e-entrysmall-prune-order-001`）**；**T4f reader `_entrySmallSellBundleFactors` 不由 T4e 验收/联测（T4f 自己 fixture）** | #71（T4e 写点状态+`curBlockSellBundleDump`）；`_test_sellpoint_cur_block_factors` D、`_test_entry_small_sell_bundle_exit` B/C 写点段、§8.10 P10 |
+| `fa-t4e-entrysmall-prune-order-001` | prune 30s/120s/64 乱序节流：乱序旧 ts 不触发/剪不同块/头部 `ent.ts` 变化后后续剪枝；每 arm（direct/ordered/unordered）逐臂录 JS 期望 | `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_entrySmallSellBundlePruneAt` 状态 + dump；§2.5/§6.7.1 |
 | `fa-t4e-equalbundle-001` | `_pendingBundleBlock`/`_maxEqualBundleWallets` 状态（patch观察）：8 钱包同块 0.02→块切换结算 8；最后块不结算；block 0 falsy 跳过；0.01 恰入/0.0099 跳；路由排除；`toFixed(4)` 桶；直推/链序=8 vs 交错/倒序=1 quirk | 状态（T4f 读数）；§8.11 P11/P18 |
-| `fa-t4e-misc-001` | blockGapLe1 16/64（T4b ring 驱动/或 patch）；blockLiquidity med/CV（含空/单块/浮点序）；singleSeller（null-wallet 金额/同钱包多卖/2 卖方）；entryBundle 簇/间距/256块裁剪 throw/64簇裁剪/minGap；bundledAvg（0.001/2%/effBuyers/窗/乱序裁剪）；module-scope 常量边界 | #45,51–52,55–56,78–81；`_test_mm_pure_pair_arm` B13/B14、`_test_t280g` A/B/D/E、§8.15/§8.16 |
-| `fa-t4e-defer-order-001` | 随机 tick 流：direct vs 有序 defer（81 键全断言）；unordered defer 仅断言 §2.5“是”类键/状态的收敛；events 两段逐条；价格段 emit 滞后（§2.5.1） | 81 键投影；按 §2.5 分类排除不收敛键 |
-| `fa-t4e-random-001..N` | 确定性 PRNG 200–500 tick（种子落 fixture）：direct / ordered defer / unordered defer（独立期望）；随机 factorParams（bundleWinMs/bundlePumpMinWallets/launchBundleWinMs/holderDustBnb/earlyUniformDustBnb/slowDevAvgWinMs）、block=0/null、dust/0/负 bnb、li null、chainLate、随机 patch state（`_positions/_bundleCountingSince/_firstBlockBuyerBnb/_slowDevBuyRing/_blockGapRing/_relHighestPriceBnb`）；每检查点 81 键全量 | 边界 fuzz；§8.17 清单 |
+| `fa-t4e-misc-001` | blockGapLe1 16/64（T4b ring 驱动/或 patch）；blockLiquidity med/CV（含空/单块/浮点序）；singleSeller（null-wallet 金额/同钱包多卖/2 卖方）；entryBundle 簇/间距/256块裁剪 throw/64簇裁剪/minGap；bundledAvg（0.001/2%/effBuyers/窗/乱序裁剪） | #45,51–52,55–56,78–81；`_test_mm_pure_pair_arm` B13/B14、`_test_t280g` A/B/D/E、§8.15/§8.16；**模块级常量边界移至 Rust 单测（harness 无对应 op）** |
+| `fa-t4e-defer-order-001` | 随机 tick 流：direct vs 有序 defer（81 键全断言）；unordered defer **仅对 §2.5 标“是”的收敛类键/状态断言相同；对 launch* 与 `bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader` 等不收敛项逐臂录 JS 期望单独比对**；events 两段逐条；价格段 emit 滞后（§2.5.1） | 投影按 §12.1（full 81；neededKeys/subset 另 op）；按 §2.5 分类排除不收敛断言（B3） |
+| `fa-t4e-bundle-defer-unordered-001` | **bundleCluster* 无序 defer 最小反例（§8.17 P24）**：4 tick（w1/w2 各 blk100 ts+1000 0.1 与 blk110 ts+9000 0.2；bundleWinMs=10000；now=T0+12000）；direct/ordered/reverse/其它序各 arm；断言 reverse `size=2/share=100/ratio=1/evenGap=1/sameTrader=50` vs direct/ordered 全 0 | #22–27；§8.17 P24；逐臂录 JS 期望 |
+| `fa-t4e-random-001..N` | 确定性 PRNG 200–500 tick（种子落 fixture）：direct / ordered defer / unordered defer（**每 arm 独立 JS 期望，不假设无序收敛**）；随机 factorParams（bundleWinMs/bundlePumpMinWallets/launchBundleWinMs/holderDustBnb/earlyUniformDustBnb/slowDevAvgWinMs）、block=0/null、dust/0/负 bnb、li null、chainLate、随机 patch state（`_positions/_bundleCountingSince/_firstBlockBuyerBnb/_slowDevBuyRing/_blockGapRing/_relHighestPriceBnb/_evenBuyBuckets`）；每检查点 full 81 键；**含整数与小数时间混合** | 边界 fuzz；§8.17 清单；unordered 逐臂录制 |
 | `fa-t4e-prune-001` | `_pruneBundleEvents`（`_bundleEvents` >64 头部剪/尾部滞留；`_blockBuyAgg` >64 按 `t` 删；调用点 tick.ts）；`_bundleBlocks` >256 删最小；`_bundleClusterTs` >64 shift；sbEqBnb 块表 KEEP；entrySmallSell prune 30/120/64 | 状态 + 读点；`_test_bundle_cluster_factors` F、`_test_t280g` D7、§6.12 |
 | `fa-t4e-errors-001` | 钱包段缺 `_bundleBlocks` 条目 throw 文案；`applyWalletTick` 无 state throw；`emitFactors:false` 无事件且状态更新；`tokenAmount` 字符串（jsOnly/$jsThrow） | 复用/扩展 T4a errors fixture；§5.2/§6.4 |
 | `fa-t4e-keys-001` | `getFactorKeys` JS oracle 490/sha；T4e 81 键 ⊆；Rust 已实现切片键集 | 键集/哈希 |
-| `fa-t4e-neededkeys-001` | `_buildFactorMap` neededKeys 慢路径（`age` → 69/12；各单组请求：bundle 部分请求→12 全真、launch 部分→15 全真、WinPct/Win32 未请求 null 等）；`_buildSubsetFactorMap` 32 fast keys 逐键 Object.is（T4i 协作） | §7.9；P16 |
-| `fa-t4e-vt-fractional-001`（视 §13 Q3 裁定） | `vt`/`buyTime` 小数（如 1700000001200.5）下 pos wave elapsed 边界；`_bundleCountingSince` 小数与 firstTs 整数比较 | `_roundTripNoteTick`/`_bundleEvalBlock`；若保留 i64 API 记 `jsOnly` |
+| `fa-t4e-neededkeys-001` | **projection mode=neededKeys**：`_buildFactorMap` 慢路径（`age` → present 69 / absent 12 / slow 总键 445；各单组请求：bundle 11 键真+ T4d 12th 归 T4d helper、launch 部分→15 全真、WinPct/Win32 未请求 null、仅请求 blockLiquidityMedBnb→med/cv 均算等）；**projection mode=subset**：`buildTriggerFactorMap` 32 fast keys 返回恰 32 请求键、与 full 同键值 Object.is（T4i 协作） | §7.9/§8.17；P16；按三投影模式编码（B4） |
+| `fa-t4e-vt-fractional-001`（**必含**） | **整数与小数各一套**：小数 `now`/`fireTs`（如 `T0+1200.5`）对 `_bundleClusterFactors` cutoff、`_bundledAvgTradeFactors` cutoff、`_firstBigBuySinceFactors` age/tps、`firstBlockBuyShare` 窗口边界；小数 `vt` 与 `buyTime`/`buySignalAt` 对 `_pwRtWave` elapsed 边界 `[0,10000]`（恰 0/10000 附近 frac）；`_bundleCountingSince` 小数与整数/小数 firstTs 比较；整数 ms 对照 | `TimeMs=f64` 全链无截断；`_roundTripNoteTick`/`_bundleEvalBlock`/`_bundleClusterFactors`/`_bundledAvgTradeFactors`/`_firstBigBuySinceFactors`；**不得标 jsOnly** |
 | `fa-large-t4e-001`（可选，182） | 历史窗口 1–2 token 全量 tick（链序 + 随机钱包回推序） | 81 键每检查点；大文件不进 git，登记 `fixture-index.json`（182 路径+sha256） |
 
-- 覆盖门禁：全部 fixture 的 81 键投影并集 == 81 键集合；`fa-t4e-default-001` 锁定空态默认；`events` 逐条比对（双 emit 顺序/tick 全字段）；`compare.cjs` 非浮点逐位/浮点≤1e-9/rounded 精确十进制/缺失≠null。
+- 覆盖门禁：**full 模式 fixture 的 81 键投影并集 == 81 键集合**；neededKeys/subset 按 §12.1 各自记录（禁止用 81 全在断言压它们）；`fa-t4e-default-001` 锁定空态默认；`fa-t4e-vt-fractional-001` 必含且含整数+小数；`events` 逐条比对（双 emit 顺序/tick 全字段）；`compare.cjs` 非浮点逐位/浮点≤1e-9/rounded 精确十进制/缺失≠null。
 
 ---
 
-## 13. OPEN-QUESTIONS（真正未决；默认按“严格逐位复刻 JS”）
+## 13. 已闭合裁定与余下未决（Lead 裁定项标「已闭合」；余下默认严格逐位复刻 JS）
 
-| # | 问题 | JS 事实/实测 | 默认裁定 / 待裁点 |
+| # | 问题 | JS 事实/实测 | 裁定 / 说明 |
 |---|---|---|---|
-| Q1 | **跨切片所有权冲突**（需 Lead 签字并同步 T4d/T4f/plan） | (a) `maxBlockBuyCircPct` 在 plan §5.2 属 T4d，但由 `_bundleClusterFactors` 计算且 `_buildFactorMap` L10089 快路径/T4d helper；(b) `_sweepBlockStats`/`maxBlockBuyWallets`/`postSweepMedBlockBuyBnb` 函数在 T4e 范围、键在 T4d；(c) `_entrySmallSellBundleFactors` 在 plan §4.F4 T4e、键 `secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets` 在 T4f；(d) `_evenBuyBuckets` 写点 plan §6/T4e 但 T4a §1.3 行 T4d 列了它；(e) `_firstBlockBuyerBnb` T4f 写、T4e 读；`_maxEqualBundleWallets` T4e 写/T4f 清零读；`_bundleCountingSince` T4f 写/T4e 读；`_slowDevBuyRing` T4d 写/T4e 读；`_blockGapRing` T4b 写/T4e 读；`_blockBuyAgg` T4e 写/T4c 读 | 建议：T4e 实现 `_bundleClusterFactors`（返回 12 值，T4d 只发射 maxBlockBuyCircPct 键）、`_sweepBlockStats` 纯 helper（T4d 发射两键）、`_evenBuyBuckets` 写；T4f 实现 `_entrySmallSellBundleFactors`（或 T4e 提供共享 helper，T4f 发射 T4f 键）；其余写点归属按 §1.3 表；**需 Lead 签并回写 T4a/T4d/T4f spec** |
-| Q2 | plan `fa-t4e-orders-001` 对 launch 的收敛断言 | 实测 §8.4：出窗行先 apply 使 launch 全 0，与直推/链序 5/5/8/7 不同 | 建议将 `fa-t4e-orders-001` 收敛断言限定为 `bundle*`/`_buyBlocks`/`bundleCluster*`（+ `bundle4*`/`smallBundle5*`/`micro*`/`buyAmountCore*`/`exactRoundTrip*`/`entryBundle*`）；新设 `fa-t4e-launch-defer-001` 分 ordered≡direct 与 unordered quirk 两段；**Lead/用户确认**（不改 JS 语义） |
-| Q3 | 亚秒/小数时间类型（`now_ms` i64 vs f64；`_bundleCountingSince`/`pos.buyTime`/`vt`） | JS 回测 `nowTs=fireTs` 可小数（blockClock `tick.vt`）；`_bundleCountingSince = pos.buyTime || Date.now()`（可小数）；`_pwRtWave elapsed=vt-buyTime`；T4a `FaTick.timestamp: Option<i64>`、`_bundle_counting_since: Option<i64>`、`now_ms: i64` | 建议 T4e/T4f 把 `_bundleCountingSince`/`buyTime`/`now` 内部建模为 f64（或 API 接受 f64；保证整数 fixture bit 一致），`FaTick` 增 `vt: Option<f64>`；若坚持 i64，须在 divergence 记录“小数输入截断/不支持”，fixture 只用整数 ms；**需 Lead 定 API 签名** |
-| Q4 | `_bundleClusterFactors` 返回 `maxBlockBuyCircPct`（T4d 键）与 `_buildFactorMap` 慢路径键集 quirk | 部分请求 bundle 键时字面量输出全部 12 真值；仅请求 maxBlockBuyCircPct 时 11 键 0 占位 | 严格复刻；T4e 81 键投影不含它；T4d 若独立实现必须调同 helper / 同式；T4i fixture 锁定 |
-| Q5 | T4a 现有 Rust state 占位类型错误/缺失 | `_pending_bundle_block: Option<i64>`（JS 对象）；`_block_buy_agg: Vec<(Value,Value)>`；`_max_buy_block_wallets: Option<Value>`；`_positions: Vec<()>`；T4a `FaTick` 无 `vt` | T4e 必须按 §3.4 改强类型并扩 encode/patch；需 T4f 同步 PositionState；若 `_maxBuyBlockWallets` 共享 Set 语义用 `Rc<RefCell<IndexSet>>` 与 Send/编码约束需 Lead 确认（或显式世代双写，但须逐位等价） |
-| Q6 | `_launchWindowAdvance` 的 `firstTickAt=null` 与 `_launchFrozen` 快照语义 | JS `ts - null = ts`；冻结后返回同一对象，之后 patch state 不重算 | 严格复刻（`None` 按 0 参与减法易立即冻结；或 typed 契约要求 firstTickAt 非 null）；fixture 记录 `_launchFrozen` 对象与冻结后 patch 不生效；**需确认 typed fixture 是否允许 firstTickAt 缺失** |
-| Q7 | JS 古怪边界保留与否（strict vs 修） | (a) `bundleClusterEvenGap` size2→1；(b) `_trackEqualBundleBuy` blockNumber 0 falsy 跳过；(c) `_blockBuyAgg.t` 首到达非 min；(d) `_launchBundleFactors` firstSecond `ts-fbTs<1000` 无下界；(e) `_firstBigBuySinceFactors` `x.blockNumber >= anchor` 的 null 比较；(f) `_buyBlockTrack` `large` 按单笔非块合计；(g) `_trackSmallBundle5Block`/`_blockBuyWalletBnbAll` 无尘门含 0/负；(h) `_launchBundleFactors` `buyDust||0` 负参数行为；(i) `_bundleClusterFactors` top3 零和槽 | 默认全部严格复刻并 fixture 锁定；若 Lead/用户认定 (a)(b)(c)(d) 属缺陷需修复，必须另立变更（会改变历史回放/策略帧值），**本迁移不修** |
+| Q1 | **跨切片所有权（Lead 已闭合）** | (a) `maxBlockBuyCircPct` 键在 T4d、JS helper 在 `_bundleClusterFactors` L8319–8326，且 `_buildFactorMap` L10089 快路径/子集另有内联同式；(b) `_sweepBlockStats` 供 T4d 两键；(c) `_entrySmallSellBundleFactors` 在 plan §4.F4 T4e、键在 T4f；(d) `_evenBuyBuckets` 写点 L4258–4265；(e) `_roundTripNoteTick` 写 T4f pos 字段；`_firstBlockBuyerBnb` T4f 写/T4e 读；`_maxEqualBundleWallets` T4e 写/T4f 清零读；`_bundleCountingSince` T4f 写/T4e 读；`_slowDevBuyRing` T4d 写/T4e 读；`_blockGapRing` T4b 写/T4e 读；`_blockBuyAgg` T4e 写/T4c 读 | **已按 Lead 裁定落实**：T4d 提供共享纯 helper `sweep_block_stats(...)`/`max_block_buy_circ_pct(state, circ_den)`，T4e **不实现/不复制**任何一公式；`maxBlockBuyCircPct` 键归 T4d；`_evenBuyBuckets` 写点归 T4d 钱包段、T4e 只读；`_entrySmallSellBundleFactors` reader 仅 T4f、T4e 只写四状态字段 + `curBlockSellBundleDump`；`_roundTripNoteTick` 属 T4e，pos 写入经 T4f `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式（当前 T4f 计数类型 `i64`、时间 `TimeMs`）；上述均见 §1.3/§3.4/§6.10.8/§7.1。仍需 Lead/PM 同步 T4a/T4d/T4f/plan 文档旧文（非本 spec 可改） |
+| Q2 | plan `fa-t4e-orders-001` 收敛断言（**Lead 已裁：严格复刻、拆 fixture**） | 实测 launch 出窗行先 apply → 全 0（§8.4 P5）；`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader` 跨 cutoff 多 push → direct size0/share0 vs reverse size2/share100（§8.17 P24，非 64 裁剪/非浮点） | **已裁**：**禁止**对 `launch*` 与上述 5 个 bundleCluster 键断言 unordered defer ≡ direct；ordered defer ≡ direct；无序 arm 逐臂录 JS 期望，拆 `fa-t4e-launch-defer-001` / `fa-t4e-bundle-defer-unordered-001`；其余收敛类键仍断言收敛（§2.5） |
+| Q4 | `_bundleClusterFactors` 12th 键 `maxBlockBuyCircPct` 与慢路径 quirk（**Lead 已闭合**） | 部分请求 bundle 键时 JS 字面量输出全部 12 真值；仅请求 maxBlockBuyCircPct 时 11 键 0 占位 | T4e 只实现 11 键；第 12 键与快路径/慢路径/子集公式统一由 T4d `max_block_buy_circ_pct` helper 提供并由 T4d/T4i 组装；T4e 不复制公式；T4i fixture 锁定组装形状 |
+| Q5 | Rust state 基线占位类型/缺失（**按当前工作树更新**） | 当前：`_positions: IndexMap<String, PositionSeed>`（`state.rs:243`，`PositionSeed{buy_time:Option<i64>,fields}` `types.rs:971`，非 `Vec<()>`）；`_pending_bundle_block: Option<i64>`；`_block_buy_agg: Vec<(Value,Value)>`；`_max_buy_block_wallets: Option<Value>`；`_bundle_counting_since: Option<i64>`；`FaTick` 无 `vt`、`timestamp: Option<i64>`；`build_factor_map_inner now_ms: i64` | T4e 按 §3.4 强类型替换并扩 encode/patch，**保留 T4b/T4c `PositionSeed` 既有能力**；与 T4f 对齐 `PositionState`（`buy_time/buy_signal_at: Option<TimeMs>`，`_pwRtWaveGroups: IndexMap<String,i64>`，`_pwRtWaveMax: i64`）并由 T4f 输出 `note_post_fill_rt_wave`；`TimeMs=f64` 全链；`_maxBuyBlockWallets` 固定单线程共享句柄 `Rc<RefCell<IndexSet<String>>>`（需编码/克隆/相等往返单测）；不再列 open |
+| Q6 | `_launchWindowAdvance` 的 `firstTickAt=null` 与 `_launchFrozen` 快照语义 | JS `ts - null = ts`；冻结后返回同一对象，之后 patch state 不重算 | 严格复刻：Rust `Option::None` 等价 JS `null` 转 0 参与减法（`ts - 0.0`），不得拒绝/跳过；fixture 补 `patchTokenState` 无 `firstTickAt` 用例并记录 `_launchFrozen` 冻结后 patch 不生效 |
+| Q7 | JS 古怪边界保留（**Lead 已裁：全部严格复刻、不修 JS**） | (a) `bundleClusterEvenGap` size2→1；(b) `_trackEqualBundleBuy` blockNumber 0 falsy；(c) `_blockBuyAgg.t` 首到达非 min；(d) `_launchBundleFactors` firstSecond `ts-fbTs<1000` 无下界；(e) `_firstBigBuySinceFactors` `x.blockNumber >= anchor` 的 null 比较（None 按 0）；(f) `_buyBlockTrack` `large` 按单笔；(g) `_trackSmallBundle5Block`/`_blockBuyWalletBnbAll` 无尘门含 0/负；(h) `_launchBundleFactors` `buyDust||0` 负参数行为；(i) `_bundleClusterFactors` top3 零和槽；(j) `bundleCluster*` 跨 cutoff 多 push 无序不收敛 | 全部严格复刻并 fixture 锁定；**本迁移不修任何一项**；若未来业务要修须另立变更（会改变历史回放/策略帧值） |
 | Q8 | entrySmallSell 事件候选集与 loose05 口径差 | `_entrySmallSellBundleCandidateBlocks` 仅 qualCount>=10（band 10 钱包）加入；`curBlockSellBundleDump` loose05 可由 5 钱包无 candidate 返回 1；T4f `_entrySmallSellBundleFactors` 只扫 candidate（需 qualCount>=10） | 严格保留两套口径（dump 键=当前块过滤；T4f 事件键=候选集 + 重算）；fixture 分列；不把 loose05 结果接进 T4f 事件键 |
 | Q9 | `_trackEntrySmallSellBundle` prune 顺序依赖/`_entrySmallSellBlocks` 体量 | 剪枝由卖行 tick.ts 30s 节流且 size>64 才剪 120s；乱序旧 ts 不触发；T4f 候选集可因剪枝不同 | 严格复刻；fixture 必录有序/乱序 prune 期望；若 Lead 认为需改为 min ts 排序请另裁（改语义） |
 | Q10 | `_blockBuyAgg` 的 `t` 语义与 T4c spec 措辞不一致 | JS 首到达 ts；T4c spec L693 注释「块首笔买单 tick ts」在乱序 defer 不成立 | 严格按 JS 首到达；建议 T4c/T4d 文档同步；T4c fixture 若用 patch 种 `_blockBuyAgg` 自行给 t |
-| Q11 | 现有 JS 测试基线红处理 | `_test_first_block_buy_supply_pct` 字符串 token_amount 触发 TypeError（T326 后代码破坏该用例）；5 个臂测试陈旧版本/政策/源码锁红；`_test_mm_tail_quiet_arm` D1 臂表红 | 不修 JS（本任务禁改）；Rust 验收仅重放行为段并记录基线红；建议 Lead 另行维护 JS 测试（或标 jsOnly）后再做全量回归 |
-| Q12 | plan 列测试错配 | `_test_traded_block_prune_survival`（T4a/T4c 键）、`_test_launch_price_p0`（T4a launch_price）、`_test_mm_split_t409`/`_test_*_types`（注册表/UI）无 T4e FA 键行为；`_test_first_block_buy_supply_pct` 属 T4e | 本 spec §10 已标明“非 T4e 行为/只做键存在性”；Lead 可在 test-matrix 修正归属 |
+| Q11 | 现有 JS 测试基线红处理（按修订 §10 表） | 基线红：① `_test_first_block_buy_supply_pct` 字符串 token_amount 触发 TypeError；② 5 个臂测试陈旧注册/版本/顺序/源码锁（`_test_mm_first_block_pump_fade_arm` 10/6、`_test_mm_first_block_small_bundle_arm` 8/5、`_test_mm_multi_wallet_bundle_arm` 18/4、`_test_mm_thin_main_blocks_arm` 8/4、`_test_mm_low_block_liquidity_arm` 6/5）；③ `_test_mm_tail_quiet_arm` 8/5（含 D1 臂表）；④ **`_test_mm_exact_roundtrip_arm` 12/6（A1/C1/C3/C4/D1/D3 陈旧；A2/A3/B1–B7 真 FA 行为全过）**。绿色新增锚：`_test_slow_develop_factors` 17/0、`_test_peak_mcap_factor` 6/0、`_test_mm_rhythm_factors` rc0、`_test_first_block_exit` 30/0（属 T4f） | 不修 JS（任务禁改）；Rust 验收仅重放行为段（`_test_mm_exact_roundtrip_arm` 重放 A2/A3/B1–B7；`_test_first_block_exit` 不属 T4e 验收），基线红已记录；建议 Lead 另维护 JS 测试或标 jsOnly |
+| Q12 | plan 列测试错配/漏列 | `_test_traded_block_prune_survival`（T4a/T4c 键）、`_test_launch_price_p0`（T4a launch_price）、`_test_mm_split_t409`/`_test_*_types`（注册表/UI）无 T4e FA 键行为；`_test_first_block_buy_supply_pct` 属 T4e；**漏列 `_test_slow_develop_factors`、`_test_peak_mcap_factor`、`_test_mm_rhythm_factors`、`_test_mm_exact_roundtrip_arm`；`_test_first_block_exit` 实归 T4f（T4e 只读 firstBlockBuyMaxWalletBnb）** | 本 spec §10 已标明“非 T4e 行为/只做键存在性”与上述新增锚/归属；Lead 可在 test-matrix 修正 |
+
+> 原 Q3（亚秒/小数时间类型）已由 Lead 裁定关闭并移出表：统一 `TimeMs = f64`（§2.4/§3.4），必含整数+小数 fixture，无 i64 截断回退。
 
 ---
 
 ## 14. 关联文件（绝对路径）
 
 - 上游计划：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`
-- 前序 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`、`M1-T4b-spec.md`、`M1-T4c-spec.md`
+- 前序/关联 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`、`M1-T4b-spec.md`、`M1-T4c-spec.md`、`M1-T4d-spec.md`（共享 helper `sweep_block_stats`/`max_block_buy_circ_pct` + `_evenBuyBuckets` 写点）、`M1-T4f-spec.md`（`_entrySmallSellBundleFactors` reader + `note_post_fill_rt_wave` + `PositionState`）
 - QA 标准：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T4b.md`
+- 本轮 QA 预审：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T4e.md`（B1–B7 + 非阻断勘误）
 - 目标 JS：`/Users/nobody1/Desktop/Codes/richer-js/src/services/FourMemeFactorAggregator.js`
 - 外部常量/依赖 JS：`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/entry-small-sell-bundle-exit.js`（`ENTRY_SMALL_SELL_BUNDLE` / `_LOOSE05`）、`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/launch-price.js`（`floorLaunchPriceBnb`）、`/Users/nobody1/Desktop/Codes/richer-js/src/trading-engine/pre-check/aggregator-routers.js`（`AGGREGATOR_ROUTER_ADDRS`）
 - 前置 core：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/jsnum.rs`（`to_fixed/to_precision/parse_float/round`）、`fa_shared_constants.rs`、`launch_price.rs`
 - 现有 Rust（T4a 骨架）：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-fa/src/{lib,config,state,shared,types,util,encode,lifecycle,prefilter,flap_p0,process_tick,wallet,factor_map}.rs`
-- 现有 fixture 编码/harness：`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`、`fa-t4a-fixture-harness.cjs`；参考 fixture `/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/fa/t4a/`
-- 测试锚（§10）：`/Users/nobody1/Desktop/Codes/richer-js/test/` 下 §10 表列全部文件（特别是 `_test_bundle_block_density.cjs`、`_test_bundle_cluster_factors.cjs`、`_test_launch_bundle_factors.cjs`、`_test_even_cluster_factors.cjs`、`_test_first_block_buy_supply_pct.cjs`、`_test_sellpoint_cur_block_factors.cjs`、`_test_round0f_cur_block_buy.cjs`、`_test_mm_pure_pair_arm.cjs`、`_test_mm_multi_wallet_bundle_arm.cjs`、`_test_mm_micro_bundle_streak.cjs`、`_test_mm_uniform_buy_amount.cjs`、`_test_mm_first_big_buy_blocks_arm.cjs`、`_test_mm_first_big_buy_stale_arm.cjs`、`_test_mm_double_giant_block.cjs`、`_test_mm_giant_buy_block_arm.cjs`、`_test_mm_small_bundle_share_high_arm.cjs`、`_test_t280g_bundle_pump_exit.cjs`、`_test_post_fill_wash_exit.cjs`、`_test_post_fill_rt_wave_exit.cjs`、`_test_entry_small_sell_bundle_exit.cjs`、`_test_circ_denominator_cap.cjs`）
+- 现有 fixture 编码/harness：`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`、`fa-t4b-fixture-harness.cjs`（**参数化扩展基线：143 键 / 41 字段**）、`fa-t4a-fixture-harness.cjs`（旧硬编码 61 键，不作 T4e 基线）；参考 fixture `/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/fa/t4b/` 与 `t4a/`
+- 测试锚（§10）：`/Users/nobody1/Desktop/Codes/richer-js/test/` 下 §10 表列全部文件（特别是 `_test_bundle_block_density.cjs`、`_test_bundle_cluster_factors.cjs`、`_test_launch_bundle_factors.cjs`、`_test_even_cluster_factors.cjs`、`_test_first_block_buy_supply_pct.cjs`、`_test_sellpoint_cur_block_factors.cjs`、`_test_round0f_cur_block_buy.cjs`、`_test_mm_pure_pair_arm.cjs`、`_test_mm_multi_wallet_bundle_arm.cjs`、`_test_mm_micro_bundle_streak.cjs`、`_test_mm_uniform_buy_amount.cjs`、`_test_mm_first_big_buy_blocks_arm.cjs`、`_test_mm_first_big_buy_stale_arm.cjs`、`_test_mm_double_giant_block.cjs`、`_test_mm_giant_buy_block_arm.cjs`、`_test_mm_small_bundle_share_high_arm.cjs`、`_test_t280g_bundle_pump_exit.cjs`、`_test_post_fill_wash_exit.cjs`、`_test_post_fill_rt_wave_exit.cjs`、`_test_entry_small_sell_bundle_exit.cjs`、`_test_circ_denominator_cap.cjs`、`_test_slow_develop_factors.cjs`、`_test_peak_mcap_factor.cjs`、`_test_mm_rhythm_factors.cjs`、`_test_mm_exact_roundtrip_arm.cjs`、`_test_first_block_exit.cjs`（T4f 归属，仅说明））
 - 矩阵/台账同步：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/{pointtype-arm-matrix.json,test-matrix.json,ledger.json}`、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/design/crate-dependency-adjudication.md` §6（Lead/PM 执行；本 spec 不改 JSON）
 
 ---
@@ -1777,3 +1837,13 @@ _launchBlkFirstTs, _launchWalletSells, _launchBlockSellWallets, _launchBlockBuys
 
 - 2026-12-24：首次产出 M1-T4e spec（rm-js-archaeologist）；仅新建本文件，未改 JS/Rust 代码、未 commit。
 - 校对：81 键列表 sha `c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72` 本地复核；空态 P1 81 键（38 zero/42 null/1），全部探针 P0–P23 实跑（Node v23.4.0，基线 093732b3）；现有 §10 测试逐文件实跑并标注基线红。
+- 2026-12-24 修订（rm-js-archaeologist，响应 `qa-m1-spec-review-T4e.md` B1–B7 + §3 非阻断勘误）：
+  - B1：落实 Lead 跨切片裁定——T4d 共享 helper `sweep_block_stats`/`max_block_buy_circ_pct`（T4e 不实现/不复制；`_bundleClusterFactors` 只产 11 键，第 12 键由 T4d helper 组装）；`_evenBuyBuckets` 写点归 T4d（T4e 只读）；`_entrySmallSellBundleFactors` reader 仅 T4f；`_roundTripNoteTick` 属 T4e，pos 写入经 T4f `note_post_fill_rt_wave` 或逐字同式（类型对齐当前 T4f §3.3：计数 i64、时间 TimeMs）。
+  - B2：统一 `TimeMs = f64` 全链（`now/timestamp/vt/buyTime/buySignalAt/_bundleCountingSince` 等），删除原 Q3 与整数截断回退；`fa-t4e-vt-fractional-001` 改必含（整数+小数）。
+  - B3：`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader` 列为无序 defer 结构性不收敛，新增最小 4-tick 反例 P24（§8.17）与 `fa-t4e-bundle-defer-unordered-001`；§13 Q2 同步移除收敛断言。
+  - B4：§12.1 投影拆为 full / neededKeys / subset 三模式（full 81 全在；neededKeys 记录 present 69/absent 12/values，slow 总键 445；subset 仅 32 requested 键）；同步 harness/验收清单。
+  - B5：补测试锚 `_test_slow_develop_factors`（17/0）、`_test_peak_mcap_factor`（6/0）、`_test_mm_rhythm_factors`（rc0）、`_test_mm_exact_roundtrip_arm`（12/6 基线红，B1–B7 行为过）；说明 `_test_first_block_exit`（30/0）归 T4f；Q11/Q12 同步。
+  - B6：§8.10 loose5 `noPriorAll=5 (5/5=1)`；§7.9.2 blockLiquidity 共用 `_needAny` 门（请求任一即两键均算并输出真值）。
+  - B7：按当前工作树重写 §3.4/Q5（`_positions` 已是 `IndexMap<String, PositionSeed>` 非 `Vec<()>`；列出需替换的 `_pending_bundle_block/_bundle_counting_since/_max_buy_block_wallets/_block_buy_agg` 与时间类型；对齐 T4f PositionState；固定 `Rc<RefCell<IndexSet<String>>>` 共享句柄）。
+  - 非阻断勘误：§1.4 #24 补 `blockNumber!==undefined`；§7.3 eqGroups key 用 `number_to_string`；§7.7 firstBlockBuyShare 精确条件；§13 Q2/Q7 标已裁；Q6 None 按 0 减法 + fixture；§9 补全间接耦合字段；§12.2 编码 camelCase + `$jsSet` 共享往返；launch 5000 帽改 Rust 参数化单测/5001 钱包（禁 patch cap）；module-scope 常量移 Rust 单测；harness 基线改 T4b 参数化；entrySmall prune 乱序单列 fixture；§8.18/§8.19 注明仓库根 cwd。
+  - 本轮文件 sha256 见最终报告；键清单 sha 保持 `c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72` 不变。
