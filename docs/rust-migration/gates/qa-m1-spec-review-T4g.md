@@ -13,7 +13,7 @@
 
 | 对象 | 结论 | 一句话理由 |
 |---|---|---|
-| `M1-T4g-spec.md` | **NEEDS-FIX** | 31 键清单/sha、7 个 0 + 24 个 null 空态、dip/shakeout、mmShape 宽松+严格、organic、EPR、postPeak/EPR 累计、市场截面 14 键的公式主体与写点槽位经逐项核对与 JS 一致，§7 数值例绝大多数命中，既有测试锚计数与基线红清单真实；但存在**跨切片前置排期/验收范围未定**（T4b/T4c/T4e/T4i 与 `_postPeakReset` 未落时大量 fixture/行为锚不可闭环）、**慢路径组值语义写错**（dip/EPR 组任一请求即全组实值，非默认/null）、**`_clsTicks`/`_maintainCls` 属主缺失**、**多处边界/方向/计数事实错误**（cmp 方向、负 mk、heap 1-based、`-0`、T4e 依赖计数等）、**clock 契约（`now_ms: i64`）与非有限/非整数 `now` 测试冲突**、**`getFactorKeys` Q3 与 T4a 已落契约冲突**、**跨路径终态断言有 JS 反例**、以及 harness/Rust encode 清单不完整。 |
+| `M1-T4g-spec.md` | **NEEDS-FIX（r1）→ r2 复验 FAIL（见 §7 最终结论）** | 31 键清单/sha、7 个 0 + 24 个 null 空态、dip/shakeout、mmShape 宽松+严格、organic、EPR、postPeak/EPR 累计、市场截面 14 键的公式主体与写点槽位经逐项核对与 JS 一致，§7 数值例绝大多数命中，既有测试锚计数与基线红清单真实；但存在**跨切片前置排期/验收范围未定**（T4b/T4c/T4e/T4i 与 `_postPeakReset` 未落时大量 fixture/行为锚不可闭环）、**慢路径组值语义写错**（dip/EPR 组任一请求即全组实值，非默认/null）、**`_clsTicks`/`_maintainCls` 属主缺失**、**多处边界/方向/计数事实错误**（cmp 方向、负 mk、heap 1-based、`-0`、T4e 依赖计数等）、**clock 契约（`now_ms: i64`）与非有限/非整数 `now` 测试冲突**、**`getFactorKeys` Q3 与 T4a 已落契约冲突**、**跨路径终态断言有 JS 反例**、以及 harness/Rust encode 清单不完整。 |
 
 > **实测要点**：plan §5.2 / spec §1.1 / JS `getFactorKeys()` / `pointtype-arm-matrix.json` 31 键完全一致（0 多 0 少），sha `90bbeb6b…`；全量 490 键 sha `07d95b24…`；空 state 31 键全在场且精确 7 个 0 + 24 个 null；`_SUBSET_FAST_KEY_LIST` ∩ T4g=25、`_TRIGGER_CHEAP_KEY_LIST` ∩ T4g=11、organic 12 依赖全在 fast list；§7.2–§7.8 数值例除 §2.3 的 `-0` 断言、§7.5#7 写法歧义、§4.6.2 负 mk 描述外全部复现；20 个 T4g 相关 JS 测试实跑计数与基线红清单全与 spec §9.3 一致。**公式主体未发现误抄**，问题集中在边界/语义口径/跨切片治理/验收范围。
 
@@ -332,3 +332,85 @@
 | B8 | 中 | harness/Rust 改动清单不完整：Rust `encode.rs` 35 字段 snapshot/patch 缺失未列；`_secVol` 编码未定案；setMarketFeedEnabled 已有；callIsMmShapeAlive require 路径；`shared.marketFeedEnabled` schema；`sliceKeys` 数组；getFactorKeys 投影/前置；Rust parity 测试与 fixture-index | spec L1231–1252、L1301–1332；encode.rs:709+；core-fixture-codec.cjs |
 
 **放行条件**：上述 8 项修正（B1 须 Lead 明确排期/验收 scope 并签 T4e/T4c 归属；B2/B4/B5/B6/B7 修订 spec 文本；B3 落实属主；B8 给出可执行 harness/Rust encode 清单）后，建议做一次针对性复审（重点复核 B1 的 scope 表、B2 的慢路径表述、B4 表格勘误、B5/B6 契约选择、B7 的路径分类与 §9.2 断言），无需重审全部公式。修复前不建议派 rust-dev 实现 T4g 或录制 `fa-t4g-*` fixtures。
+
+
+---
+
+## 7. r2 复验与最终结论（commit `524d85c8`）
+
+- 复验对象：`docs/rust-migration/specs/richer-fa/M1-T4g-spec.md`（1725 行；sha256 `656a341d498cf9d8ff5f5a93daed0c8034f6fcda71f9322d9dfd4c6c5f15a764`；31 键 sha `90bbeb6b…` 未变）
+- 复验基线：commit `524d85c8`（T4g spec r2）；语义基线 `093732b3` 目标 JS 文件 diff 仍为空；当前 Rust HEAD（提交 `e073de03`）为 T4a+T4b 已落、T4c/T4d/T4e/T4f/T4g/T4h/T4i 未落（工作树另有并行未提交 T4c 改动）
+- 方法：重读 r2 全文并逐项对照上一轮 B1–B8 + 非阻断勘误；独立重跑零 DB/零网络探针（B2 §7.9、B4 §7.10、B7 §7.11、cls/T4c 依赖、`_test_fa_wallet_denomination`/`_test_recent_ticks_scan`/`_test_token_classifier`）；对 HEAD `e073de03` 的 Rust 源码 grep 核对 §2.6 放宽清单与 §9.1 42 字段/encode 清单。只改本报告，不改 spec/代码，不 commit。
+
+### 7.1 上一轮 B1–B8 闭合矩阵
+
+| 项 | 状态 | 核对结论 |
+|---|---|---|
+| B1 跨切片前置/验收范围 | **部分闭合（受 R1 影响）** | §1.5 新增 Phase 1/Phase 2 分层与签字表（L129–140）、§9.2 逐 fixture `scope/requires`（L1564–1589）、§9.5 分层验收（L1666–1688）、§6.2 T4e/T4c/T4h/Lead 三项归属（L1235–1254）已到位；mmshape/organic/postpeak/neededkeys/slow-groups/keys-integration/random 等集成项均已标 Phase 2。**但 Phase 1 ⑨ 把 cls 轨迹列为「仅需 T4a、不依赖 T4c」不成立（见 §7.2 R1）**；Phase 1 仍写「不依赖 T4b」而 T4b 已落（表述陈旧，非阻断）；其余 Phase 1 项（default/dip/epr/postpeak-indep/market/mmshape-indep/organic-indep/state-encode/keys-indep/feedon）经复核可独立闭环。 |
+| B2 慢路径组级语义 | **闭合** | §2.3 L191–202、§5.1 L1146、§5.3 L1166、§7.9 L1384–1389、§9.2 `fa-t4g-slow-groups-001`（L1578）已写明 dip/EPR/market 组级 all-or-nothing、subset 逐键 `need(k)`。独立探针复跑 §7.9：dip（supply=1000，100→86）`neededKeys=['dipActive']` → `{dipActive:1,dipPreHighMcap:100000,dipTriggerDropPct:-14,dipReboundPct:0,shakeoutReclaim:0}`，`['tokenAgeSec']` → 全默认；EPR（t0 0.1@1e-8 + t+5s 0.05@8e-9）`['upLegNetBnb']` → `{age:0,reb:0,mdd:20,up:0.1,wave:100}`，未请求 → 全 null；与 spec 逐值一致。 |
+| B3 cls 族认领 + 42 字段表 | **认领与字段表闭合；Phase 1 依赖未闭合（R1）** | §1.2 L86、§3.1 L312–318、§4.7 L1071–1138、§6.2 L1243、§9.1 L1492–1560 已唯一认领 `_clsTicks/_lastBigTickAt/_pruneClsTicks/_relHighestPriceUsd/_afterFirst9s*` 并列出 7 个 cls 字段；35 核心 + 7 cls = **42 字段**（脚本核对 §9.1 表 42 行编号 1–42 无重无缺），字段名/编码/解码与 JS 源码 L1516–1525/2971–2984/3109–3117/8744–8756 一致；`_maintainCls` 开关、`_lastBigTickAt` 无 max、`_pruneClsTicks` peakCutoff/min/严格 `<`/1500 截尾只从头剪、afterFirst9s 顺序均与 JS 逐行一致。**但 Phase 1 独立验收依赖 T4c 峰字段（R1）。** |
+| B4 边界/方向/计数/数值勘误 | **闭合** | 实测复核 §7.10（L1391–1398）全部命中：`_eprKeyCmp` 方向已改「≤0 不晚于」；heap 已改 0-based；负 mk 已改「抛 TypeError、非写负 slot.k」+ mk=0 quirk；`-0` 已承认 round 路径可产（独立探针：首峰 buy 0.004 @1e-8 + 新峰 sell 0.00400006 @2e-8 → `upLegNetBnb=-0`、`Object.is(-0)=true`，state 同 -0）；`dipReboundPct` 正常恒 ≥0 已改；mmShape T4e 3 键/organic 依赖 3+2+3+4=12 计数已在 §1.3 L96、§5 #6–#8、§6.1 L1223 修正；§7.5#7 已拆 A/B/C/D 四独立子场景（与实测一致）。§2.3 L204 `_secVol` 洞→null 定案并明确不改 codec；§4.4.2 补 JS String/Number 强制语义；§2.4 L210 禁止同结构 key patch 组合。 |
+| B5 TimeMs f64 契约与放宽清单 | **未闭合（R2）** | §2.2 L163–176、§2.6 L235–266 已把 API/状态时间统一为 `TimeMs=f64`、明确 `now=NaN/±Inf/小数/-0/0` 语义与 `now=0` mk=0 quirk，并列出 T4a 主入口、state 字段、T4b 部分模块与 encode 时间字段；**但放宽清单漏了当前 T4a/T4b 代码中的多个 i64 时间结构体/签名（见 §7.2 R2），按现清单实现会编译失败或截断非整数/NaN tick 时间。** |
+| B6 `getFactorKeys` Q3 | **闭合** | §2.2 L175、§7.8、§9.1 `fa-t4g-keys-independent-001`/`keys-feedon-001`、§9.6 Q3（L1698）已改为严格复刻探针（T4a Q2/T4i Q7）、不做纯函数化；preFilter 23 键/skipped+1 与 feed-on memo 副作用单列并验证；空实例 490/sha 记录、Phase 1 投影 T4g 31 子集、Phase 2 231 键、T4i 锁 490 分层清楚。 |
+| B7 跨路径终态分类 | **闭合** | §2.5 L217–233 已逐键分类可断言/不可断言集合；§7.11 L1400–1418 三臂反例；独立复跑与原文逐值一致：mmShape direct `since=T0+1000, brokenSec=1` / defer 正序 `T0+1500, 0.5` / 逆序 `T0+2000, 0`；organic（8 块 tick，末 build T0+20000）direct/正序 `lastMs=T0+4100, sec=15.9`，逆序 `null/null`；market 同分钟 memo direct=1 vs defer=0。§9.2 `fa-t4g-defer-order-001`/`random-*` 明确 direct/defer 正序/defer 逆序三臂独立录制、不做被禁终态断言；EPR wave 仅 pending=0 后可比。 |
+| B8 harness/encode 可执行清单 | **闭合（含非阻断勘误）** | §9.1 L1434–1562 已给出：fixture schema（`scope`/`requires` 在顶层、`projection.sliceKeys` 为 31 键数组、`shared.marketFeedEnabled` schema 与 harness 复位规则、clock/op 的 `$jsNumber` 支持）；T4b harness `SLICE_CONFIG` 复用 + M1-T4g slice 配置、独立/集成 getFactorKeys 模式、feed-on/preFilter 两 fixture；42 字段 JS harness 扩展 + **Rust `encode.rs` 42 行逐字段 snapshot/patch 编码表**（含 `-0`/Infinity/`$jsMap`/`$jsSet`/物理序/`_secVol` 洞→null）；新增 op 清单（含 callPruneClsTicks/callMarketOnTick/callEpr* 等，已注明 `setMarketFeedEnabled` 已有）；Phase1/2 cargo 命令、`T4G_INTEGRATION=1` 门禁、`fixture-index.json` small/large 登记、禁止 patch 组合、T4a/T4b 回归要求。可实施性成立（小勘误见 §7.4）。 |
+| 上一轮非阻断 11 条 | **基本闭合** | D1–D14 已改（§9.3 L1598）；行号/静态导出 12317/12318 已改；T4h 尾三键顺序已写进 §2.4 L215；依赖计数已改；mk=0/负 mk 已写；成熟态定义已补（§9.2 L1589）；`secSinceOrganicShape` 非负已改；自问句已消；市场 feed off→on 不补注册已加 fixture；heap patch 禁令已加。残留小项见 §7.4。 |
+
+### 7.2 剩余阻断（必须修正后 T4g 才可开工/验收）
+
+#### R1（阻断，B1/B3 残留）cls 轨迹 Phase 1 独立性不成立：`_relHighestPriceUsd` 与 `_pruneClsTicks` 依赖 T4c 峰链 `_relHighestPriceBnb`/`_relHighestAt`
+
+**位置**：spec §1.5 L135（Phase 1 ⑨「仅需 T4a priceReliable/firstTickAt；`fa-t4g-cls-001`」）、L137（签字⑤只列 T4a/T4b 放宽）、§4.7.1 L1075–1084（条件 `priceBnb > state._relHighestPriceBnb`）、§4.7.3 L1124–1127（`peakCutoff = state._relHighestAt || 0`）、§9.2 L1575（`fa-t4g-cls-001` scope `independent / ["T4a"]`，且断言「两开关下 …`_relHighestPriceBnb/_relHighestAt` 仍更新」、`_relHighestPriceUsd` 非峰不回填、`_pruneClsTicks` peakCutoff min）、§9.3 L1616–1618、§9.5 L1672/L1679（Phase 1 JS 行为锚列 `_test_fa_wallet_denomination`/`_test_recent_ticks_scan`/`_test_token_classifier` cls 段）。
+
+**JS/当前 Rust 事实**：
+
+1. `_relHighestPriceBnb`/`_relHighestAt` 由 T4c 峰链（L3014–3023）在 `priceReliable` 块内、cls 写点（L2971–2984）**之后**更新；T4a/T4b 不写它们。对 HEAD `e073de03` grep：`_rel_highest_price_bnb =` / `_rel_highest_at =` 仅出现在 `encode.rs:807–808`（patch），无运行期写点。
+2. JS 实测（token `0xcls`，`maintainClassifierTracks:true`）：t0 可靠价 1e-8 usd=1 → t+1s 可靠价 0.8e-8 usd=0.8：`_relHighestPriceBnb=1e-8`、`_relHighestAt=T0`、`_relHighestPriceUsd=1`（非峰 tick 不回填）；再 t+70s 可靠价 0.7e-8：`_pruneClsTicks` 因 `peakCutoff=T0`、`cutoff=min(now-60s, T0)=T0` 保留 `_clsTicks` 全部 `[T0,T0+1000,T0+70000]`。若无 T4c 峰链（Phase 1 仅有 T4a/T4b+T4g）：`_relHighestPriceBnb` 恒 0 → 第 2 笔会被判为新峰并覆写 `_relHighestPriceUsd=0.8`；`_relHighestAt` 恒 0 → 70s 后 `cutoff=T0+10000`，T0/T0+1s 两条被裁掉。行为完全不同。
+3. JS 既有测试 `_test_token_classifier.cjs` §4（L479–507：peak 后全留、pre-peak 60s 裁剪、1500 上限、`_relHighestPriceUsd` BNB 峰 USD 快照）与 `_test_fa_wallet_denomination.cjs` H1/H2（L386–396）都依赖 T4c 峰链更新；`fa-t4g-cls-001`「`_relHighestPriceBnb/_relHighestAt` 仍更新」在 Phase 1（T4c 未落）无法成立。`_test_recent_ticks_scan.cjs` 并无 cls 行为断言（仅用 `_pruneClsTicks` 作源码切片边界，见 §7.4）。
+
+**正确期望 / 修改要求**（任选其一并全片同步）：
+
+- **(a) 拆 Phase 1/2（推荐）**：`fa-t4g-cls-001` 的 peak 耦合部分——`_relHighestPriceUsd` 首峰/新峰/非峰不回填、`_pruneClsTicks` 的 `peakCutoff=min(now-60s,_relHighestAt)`、两开关下 `_relHighestPriceBnb/_relHighestAt` 仍更新——标 `requires:["T4c"]` / 移入 Phase 2（或 `both` 段）；Phase 1 独立段只验 `_maintainCls` 开关、afterFirst9s 族（仅需 T4a `priceReliable/firstTickAt`）、`_clsTicks` 字段/push、`_lastBigTickAt`、`_pruneClsTicks` 60s 窗/1500 上限/只从头剪（且 fixture 通过 `patchTokenState` 显式种 `_relHighestPriceBnb/_relHighestAt` 为 0 或给定值，使 JS/Rust 同输入）。§1.5 ⑨、§9.2 该行、§9.5 L1672/L1679 同步修改；把 `_test_token_classifier` §4、`_test_fa_wallet_denomination` H 从 Phase 1 行为锚移到 Phase 2（或明确 patch 方案）。
+- **(b) 把 T4c 最小峰链 hook（仅 `_relHighestPriceBnb/_relHighestAt` 更新 + `post_peak_reset` 信号，不含 T4c 其余 80 键）提前到 T4g Phase 1 前置**：需与 T4c spec/Lead 协调并写入 §1.5 前置/签字，明确重复实现风险与归属（不推荐，破坏 T4c 单一所有权）。
+
+#### R2（阻断，B5 残留）§2.6 TimeMs f64 放宽清单不完整（漏当前 T4a/T4b 时间字段/签名）
+
+**位置**：spec §2.6 L235–257（尤其 L248–257 表）、§9.5 L1680（要求「§2.6 i64→f64 放宽后重跑 T4a/T4b fixtures 全字节不变」）。
+
+**HEAD `e073de03` 源码实测漏项**（逐项来自 `git show HEAD:rust/crates/richer-fa/src/...`）：
+
+1. **`types.rs::EventTick.timestamp: i64`**（types.rs:545/551）与 `EventTick::to_json` 用 `Value::Number(self.timestamp.into())`（types.rs:586–588）；构造点 `process_tick.rs:513`（首段 emit）与 `wallet.rs:277`（apply emit）。§2.2/§2.6 要求 `tick.timestamp` 为 TimeMs f64 且 fixture 支持 `$jsNumber`（NaN/±Inf/小数），若 EventTick 不改 f64 + `encode_number`，非整数/非有限 tick 的 emitted event 会截断或无法编码，且与 §9.1「events 逐条全字段」矛盾。当前清单只写了 `FaTick.timestamp`，未写 EventTick。
+2. **`types.rs::TradedBlockPrice.ts: i64`**（types.rs:715/717，`state._traded_block_prices` 元素）；写点 `process_tick.rs:401–408`、`encode.rs::traded_block_json` L223 `Value::Number(e.ts.into())`、`decode_traded_blocks` L685–687 `decode_i64`；`state.rs` `_traded_block_prices: Vec<TradedBlockPrice>` 亦未列。T4a 步 34.2 每 tick 写本 tick `ts`，非整数/NaN ts 会截断/丢精度，state 快照对拍必错。
+3. **T4b 模块函数签名遗漏**（§2.6 L252 只列了部分）：
+   - `activity.rs:441` `write_activity_wallet_segment(..., ts: i64, ...)`（只列 L106/L364/L397/L521）；
+   - `momentum.rs:35` `push_rel_price_trend(..., ts: i64, ...)`、`:53` `update_dip_state_hook(_state, _ts: i64, ...)`（只列 L207/L253/L318/L346；T4g 会替换 hook，但 T4b 当前调用点仍须同步）；
+   - `block_window.rs:16` `update_block_chain(..., ts: i64, ...)`（只列 `recent_max_block_rise_pct` L114）；
+   - `quiet_burst.rs:36` `snapshot_quiet_exit(..., ts: i64, ...)`、`:120` `quiet_state_update(..., ts: i64, ...)`、`:157` `burst_state_update(..., ts: i64, ...)`（只列 `quiet_burst_factors` L232）；
+   - `gaps.rs:54` `update_substantial_watermark(..., ts: i64, ...)`（只列 `update_tick_gaps`/`gap_idle_factors`）。
+4. **调用方/辅助类型遗漏**：`process_tick.rs:475` `state.last_tick_at = Some(js_max_i64(prev, ts))`（应改 f64 `js_max2`；否则 `lastTickAt`/`maxTickGapAfter20TradesSec` 等语义受 i64 截断）；`wallet.rs:47,162` `tick.timestamp.unwrap_or(0)` 进入上述 i64 签名；`lifecycle.rs:20` `truthy_or_zero_i64` 用于 `prune_stale_tokens` 的 `last_tick_at/created_at_ms` 比较；`state.rs::TokenState::new(created_at_ms: i64)`（L30/37）与 `created_at_ms: i64`（L31）签名；`types.rs::FaTick::from_value` L340 `value_to_opt_i64`（对应字段改 `value_to_opt_f64`）。
+5. **T4f 种子**：`types.rs::PositionSeed.buy_time: Option<i64>`、`from_buy_time(ms: i64)`、`from_encoded` 的 `value_to_opt_i64`（types.rs:795–821/972–1012 区域），被 T4b `momentum.rs:333` `buy_time_number()` 相关路径接触；若按 §2.2 全局 TimeMs f64，需同步放宽或在清单显式注明「T4f 落盘时随 T4f 改（当前先保持；仅整数 seed）」，避免列表不完整。
+6. **`scripts/rust-parity/fa-t4a/t4b-fixture-harness.cjs` 路径笔误**：实际为两个文件 `fa-t4a-fixture-harness.cjs`、`fa-t4b-fixture-harness.cjs`（非目录）；同时 T4g harness 必须继承 T4b harness 的 `T4B_EXTRA_STATE_FIELDS`（41 字段）再合并 42 字段（§9.1 L1496 的 `ALL_STATE_FIELDS = DEFAULT ∪ EXTRA` 表述易读成只用 T4a DEFAULT+T4g 42，需明确 union T4b extras）。
+
+**正确期望**：在 §2.6 表补齐上述 1–5（含精确文件/符号/修改值：`EventTick.timestamp`/`TradedBlockPrice.ts`/`PositionSeed.buy_time` → f64、`EventTick::to_json` 与 `traded_block_json`→`encode_number`、`decode_traded_blocks`→`decode_f64`、各 T4b 函数 `ts/now_ms` → `TimeMs`、process_tick/wallet 的 EventTick 构造与 `js_max`、`TokenState::new`、`FaTick::from_value`、`truthy_or_zero`），并在 §9.5 L1680 验收项中列出这些回归点。修完后与 HEAD 实际文件逐项对照确认无剩余 i64 时间参数/字段（block_number/log_index/seq/count 保持 i64）。
+
+### 7.3 非阻断残留与勘误
+
+1. **§9.1 L1496 无 `fields` 行为写错**：现文「无 `fields` 仅返回 `DEFAULT_STATE_FIELDS`」；JS harness 实际 `getTokenState` 无 fields 时返回 `fa.getTrackedTokens()`（T4a harness L477 / T4b harness L471–473 附近）。因 T4g 所有 fixture 明确要求传 fields，不阻断；改为「无 fields 沿用 harness 返回 trackedTokens，T4g fixture 必须传 fields」即可。
+2. **§9.3 L1617 `_test_recent_ticks_scan.cjs` 描述不实**：该文件全文无 `_clsTicks/_relHighestPriceUsd/_afterFirst9s` 断言（grep 仅命中 L268 源码切片结束标记字符串 `_pruneClsTicks`）；实跑 25/0 但只是 `_recentTicks`/`_scanRecentTicks` 锚。建议从 cls 锚点移除或改为「`_recentTicks` 热路径锚，非 cls 行为」；`_test_fa_wallet_denomination`（62/0，H1/H2 确有 cls 字段断言）与 `_test_token_classifier`（128/0，§4 L479–507 确有 `_clsTicks` 动态保留/1500/USD 快照断言）描述属实。
+3. **§1.2 L86「T4a/T4b/T4c/T4e spec 均已指向 T4g」不完全成立**：T4a spec L658（step 34.5）仍标 `[T4c/OPB]`，T4c spec L135/L462 写「T4a/T4g 负责」；T4b L992/T4e L1575 已指 T4g。建议 Lead/PM 同步 T4a/T4c 文本（与 §6.2 签字项一致），避免后续切片误解。
+4. **§9.3 表格格式**：L1615 空行把 `_test_fa_wallet_denomination`（L1616）起三行隔在表外，渲染不成表；建议删空行。
+5. **§9.1 `_secVol` 稀疏编码**：JS `encode` 对稀疏数组 `.map` 会保留洞（非 dense null），仅 JSON 序列化后洞→null；记录脚本须确认 `expect` 经 JSON roundtrip 再落盘/比较，否则 JS 内存侧可能把洞与 Rust dense null 判不等。建议 §9.1 item 3/7 补一句「expect 落盘/比较前 JSON roundtrip（洞→null），Rust 侧 dense null」。
+6. **§1.5 Phase 1 表述陈旧**：写「不依赖 T4b 实现」，但 HEAD `e073de03` T4b 已落；Phase1 实际运行于 T4a+T4b Rust 之上（T4g 31 子集投影不受影响）。建议更新为「T4a+T4b 已落（或按当前 HEAD）」。
+
+### 7.4 最终结论
+
+**`M1-T4g-spec.md` r2（commit `524d85c8`）：FAIL（未完全闭合，仅剩 2 项阻断 R1/R2）。**
+
+| 编号 | 严重度 | 剩余阻断 | 关键位置 |
+|---|---|---|---|
+| R1 | 阻断（高-中） | cls 轨迹 Phase 1 独立性错误：`_relHighestPriceUsd` 依赖 T4c `_relHighestPriceBnb`（非峰不回填）、`_pruneClsTicks` 依赖 T4c `_relHighestAt`（peakCutoff）；`fa-t4g-cls-001` 的 `requires:["T4a"]` 与「`_relHighestPriceBnb/_relHighestAt` 仍更新」在 T4c 未落 Phase 1 不可能（JS 实测：无 T4c 时第 2 笔覆写 USD、70s 后裁掉峰前 tick）；`_test_token_classifier` §4 / `_test_fa_wallet_denomination` H 同依赖。须按 R1(a) 拆 Phase/`requires:["T4c"]` 或 R1(b) 提前 T4c 最小峰链 hook 并签归属 | spec L135/L137、L1075–1084、L1124–1127、L1575、L1672/L1679 |
+| R2 | 阻断（中） | §2.6 TimeMs f64 放宽清单漏 current T4a/T4b 时间结构体/签名：`types.rs::EventTick.timestamp`（含 `to_json` `Value::Number(i64)`）、`types.rs::TradedBlockPrice.ts`（含 `traded_block_json`/`decode_traded_blocks`/process_tick 写点）、T4b `write_activity_wallet_segment(ts)`/`push_rel_price_trend(ts)`/`update_dip_state_hook(ts)`/`update_block_chain(ts)`/`snapshot_quiet_exit(ts)`/`quiet_state_update(ts)`/`burst_state_update(ts)`/`update_substantial_watermark(ts)`、`process_tick.rs:475 js_max_i64`、`wallet.rs` ts 入口、`TokenState::new`、`FaTick::from_value value_to_opt_i64`；`PositionSeed.buy_time` 需放宽或明确 T4f 延后；harness 路径笔误/`ALL_STATE_FIELDS` union 表述 | spec L235–257、L1496、L1680；HEAD `types.rs:551,717,796`；`encode.rs:223,685`；`activity.rs:441`；`momentum.rs:35,53`；`block_window.rs:16`；`quiet_burst.rs:36,120,157`；`gaps.rs:54` |
+
+**已闭合**：B2（组级 all-or-nothing 与实测一致）、B3 所有权认领与 42 字段表、B4 全部边界/方向/计数/`-0` 修正、B6 getFactorKeys 探针契约、B7 跨路径三臂分类与实测、B8 harness/encode 可执行清单（含 42 行逐字段表/命令/fixture-index/禁用 patch 组合）、以及上一轮 B1 的 Phase2 分层与 T4c/T4e/T4h 签字（除 R1 的 cls Phase1 死口）、上一轮 11 条非阻断勘误（除 §7.3 小项）。
+
+**放行条件**：修正 R1 与 R2（R1 须同步 §1.5/§9.2/§9.5/§9.3 与 T4c 协调；R2 补齐 §2.6 表并与 HEAD `e073de03` 源码逐项核对）+ §7.3 小项后，可再复验（仅需复核 R1 的 cls Phase 分层/`requires` 与新增清单、R2 的完整字段表即可；无需重审已闭合公式）。在 R1/R2 修正前，T4g Phase 1 仍会被 cls 依赖与 TimeMs 编译缺口阻断，不建议派 rust-dev 开工/录制 `fa-t4g-*`。
