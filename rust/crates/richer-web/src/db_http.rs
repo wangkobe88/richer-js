@@ -54,6 +54,61 @@ pub fn encode_q(s: &str) -> String {
     out
 }
 
+/// JS regex `\s` (ECMAScript WhiteSpace + LineTerminator; note Rust's
+/// `char::is_whitespace` additionally matches U+0085 and misses U+FEFF).
+fn js_is_whitespace(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0009}'
+            | '\u{000A}'
+            | '\u{000B}'
+            | '\u{000C}'
+            | '\u{000D}'
+            | '\u{0020}'
+            | '\u{00A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+            | '\u{FEFF}'
+    )
+}
+
+/// supabase-js `.select(columns)` whitespace cleanup (`PostgrestQueryBuilder.ts`
+/// / `PostgrestTransformBuilder.ts`): remove whitespace outside double quotes,
+/// toggling `quoted` on every `"` (so quoted identifiers keep spaces verbatim,
+/// while aliases/nested/function expressions lose outside whitespace).
+pub fn clean_select_columns(columns: &str) -> String {
+    let mut quoted = false;
+    let mut out = String::with_capacity(columns.len());
+    for ch in columns.chars() {
+        if js_is_whitespace(ch) && !quoted {
+            continue;
+        }
+        if ch == '"' {
+            quoted = !quoted;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn in_values_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
+            (Some(x), Some(y)) => (x.is_nan() && y.is_nan()) || x == y,
+            _ => false,
+        },
+        (Value::String(x), Value::String(y)) => x == y,
+        _ => false,
+    }
+}
+
 fn filter_value_string(v: &Value) -> String {
     match v {
         Value::Null => "null".to_string(),
@@ -91,8 +146,8 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
         params.push(format!("on_conflict={}", encode_q("id")));
     }
     if matches!(call.op.as_str(), "select" | "count_head") {
-        let cols = call.columns.as_deref().unwrap_or("*");
-        params.push(format!("select={}", encode_q(cols)));
+        let cols = clean_select_columns(call.columns.as_deref().unwrap_or("*"));
+        params.push(format!("select={}", encode_q(&cols)));
     }
 
     let mut orders: Vec<String> = Vec::new();
@@ -112,10 +167,35 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
                 );
             }
             "in" => {
-                let items: Vec<String> = match val.as_array() {
-                    Some(arr) => arr.iter().map(filter_value_string).collect(),
-                    None => Vec::new(),
-                };
+                // supabase-js `.in()`: Set-dedupe (first occurrence wins) and
+                // wrap string values containing postgrest reserved chars
+                // `,()` in double quotes before joining.
+                let mut unique: Vec<&Value> = Vec::new();
+                if let Some(arr) = val.as_array() {
+                    for item in arr {
+                        if !unique.iter().any(|prev| in_values_equal(prev, item)) {
+                            unique.push(item);
+                        }
+                    }
+                }
+                let items: Vec<String> = unique
+                    .iter()
+                    .map(|item| {
+                        let reserved = matches!(
+                            item,
+                            Value::String(s)
+                                if s.contains(',') || s.contains('(') || s.contains(')')
+                        );
+                        if reserved {
+                            match item {
+                                Value::String(s) => format!("\"{s}\""),
+                                other => filter_value_string(other),
+                            }
+                        } else {
+                            filter_value_string(item)
+                        }
+                    })
+                    .collect();
                 push_filter(&mut params, col, &format!("in.({})", items.join(",")));
             }
             "is" => {
@@ -158,7 +238,8 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     }
     if is_mutation {
         if let Some(cols) = &call.columns {
-            params.push(format!("select={}", encode_q(cols)));
+            let cleaned = clean_select_columns(cols);
+            params.push(format!("select={}", encode_q(&cleaned)));
         }
     }
 

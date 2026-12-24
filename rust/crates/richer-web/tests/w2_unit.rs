@@ -14,8 +14,8 @@ use richer_web::crypto::{
 };
 use richer_web::db::{DbCall, FakeDb};
 use richer_web::db_http::{
-    build_curl_args, build_curl_config, build_request, check_curl_available, decode_response,
-    timeout_message,
+    build_curl_args, build_curl_config, build_request, check_curl_available,
+    clean_select_columns, decode_response, timeout_message,
 };
 use richer_web::fs::{RealFs, WebRoots};
 use richer_web::ids::CounterIds;
@@ -834,6 +834,87 @@ fn db_http_request_builder_maps_postgrest_shapes() {
 }
 
 #[test]
+fn db_http_select_columns_clean_matches_supabase_js() {
+    let cfg = DbConfig {
+        url: "https://example.supabase.co".to_string(),
+        key: "svc".to_string(),
+        key_source: KeySource::ServiceKey,
+    };
+    // B5-R: explicit columns with spaces are cleaned outside quotes before
+    // URLSearchParams encoding (commas `%2C`, no `+` from column separators).
+    let plain = "id, name, description, definition, version, created_at, updated_at";
+    let req = build_request(
+        &cfg,
+        &Query::select("strategy_library", plain).eq_str("id", "x").call,
+    );
+    assert_eq!(
+        clean_select_columns(plain),
+        "id,name,description,definition,version,created_at,updated_at"
+    );
+    assert!(req.url.contains(
+        "select=id%2Cname%2Cdescription%2Cdefinition%2Cversion%2Ccreated_at%2Cupdated_at"
+    ), "url={}", req.url);
+    assert!(!req.url.contains("select=id%2C+name"), "url={}", req.url);
+    assert!(!req.url.contains("select=id,+name"), "url={}", req.url);
+
+    // Aliases / nested calls / quoted identifiers: supabase-js strips all
+    // whitespace outside `"..."` and keeps quoted spaces verbatim (then URL
+    // encoding turns them into `+`).
+    let complex = " id , name as n , \"full name\" , nested ( a , b ) , \"quoted \"\"inner space\"\" col\" ";
+    let cleaned = clean_select_columns(complex);
+    assert_eq!(
+        cleaned,
+        "id,nameasn,\"full name\",nested(a,b),\"quoted \"\"inner space\"\" col\""
+    );
+    let req = build_request(&cfg, &Query::select("t", complex).call);
+    assert!(
+        req.url.contains(
+            "select=id%2Cnameasn%2C%22full+name%22%2Cnested%28a%2Cb%29%2C%22quoted+%22%22inner+space%22%22+col%22"
+        ),
+        "url={}",
+        req.url
+    );
+
+    // JS `\s` includes U+FEFF and line terminators; U+0085 is not JS \s.
+    assert_eq!(
+        clean_select_columns(" id\t,\nname\r,\u{FEFF}alias\u{00A0}x "),
+        "id,name,aliasx"
+    );
+    assert_eq!(
+        clean_select_columns(" id\u{0085}x "),
+        "id\u{0085}x"
+    );
+
+    // Mutation `.select()` (PostgrestTransformBuilder) uses the same cleanup.
+    let upd = Query::update("t", json!({"a": 1}))
+        .eq_str("id", "e")
+        .select_after(" id , name as n , \"full name\" ");
+    let req = build_request(&cfg, &upd.call);
+    assert!(req.url.contains("select=id%2Cnameasn%2C%22full+name%22"), "url={}", req.url);
+    assert!(!req.url.contains("select=+id"), "url={}", req.url);
+
+    // `.in()`: Set-dedupe (first occurrence) + quote strings with `,()`.
+    let inq = Query::select("t", "*").in_list(
+        "id",
+        vec![
+            json!("a"),
+            json!("a,(b)"),
+            json!("a,(b)"),
+            json!(5),
+            json!("5"),
+            json!(null),
+            json!("null"),
+        ],
+    );
+    let req = build_request(&cfg, &inq.call);
+    assert!(
+        req.url.contains("id=in.%28a%2C%22a%2C%28b%29%22%2C5%2C5%2Cnull%2Cnull%29"),
+        "url={}",
+        req.url
+    );
+}
+
+#[test]
 fn db_http_response_decode_fail_closed_count_and_body() {
     let cfg = DbConfig {
         url: "https://example.supabase.co".to_string(),
@@ -1021,11 +1102,14 @@ fn db_http_curl_adapter_loopback_wire_and_count_fail_closed() {
         key_source: KeySource::ServiceKey,
     });
 
-    let select = Query::select_count("experiments", "*")
-        .eq_str("status", "stopped")
-        .order("created_at", false)
-        .order("id", true)
-        .range(0, 49);
+    let select = Query::select_count(
+        "experiments",
+        " id , name as n , \"full name\" , nested ( a , b ) , \"quoted \"\"inner space\"\" col\" ",
+    )
+    .eq_str("status", "stopped")
+    .order("created_at", false)
+    .order("id", true)
+    .range(0, 49);
     let res = db.execute(&select.call).expect("select via curl");
     assert_eq!(res.rows.len(), 1);
     assert_eq!(res.rows[0]["id"], json!("e"));
@@ -1046,7 +1130,16 @@ fn db_http_curl_adapter_loopback_wire_and_count_fail_closed() {
     assert_eq!(captures.len(), 4);
     let get_raw = String::from_utf8_lossy(&captures[0]);
     let get_lower = get_raw.to_ascii_lowercase();
-    assert!(get_raw.starts_with("GET /rest/v1/experiments?"));
+    // B5-R actual wire through curl: explicit select spaces cleaned outside
+    // quotes, encoded as URLSearchParams (`%2C`/`%22`/`%28`); quoted inner
+    // spaces remain (`+`).
+    assert!(
+        get_raw.starts_with(
+            "GET /rest/v1/experiments?select=id%2Cnameasn%2C%22full+name%22%2Cnested%28a%2Cb%29%2C%22quoted+%22%22inner+space%22%22+col%22&status=eq.stopped&"
+        ),
+        "raw={get_raw}"
+    );
+    assert!(!get_raw.contains("select=+id"), "raw={get_raw}");
     // B5 actual wire through curl: single merged, URLSearchParams-encoded order.
     assert!(get_raw.contains("order=created_at.desc%2Cid.asc"), "raw={get_raw}");
     assert!(!get_raw.contains("&order=id.asc"));
