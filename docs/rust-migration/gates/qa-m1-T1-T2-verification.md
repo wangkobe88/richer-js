@@ -1,225 +1,189 @@
-# QA 验证报告：M1-T1 ConditionEvaluator / M1-T2 StrategyEngine 实现
+# QA 验证报告：M1-T1 ConditionEvaluator / M1-T2 StrategyEngine（含 B-1..B-6 复验）
 
 - 审阅人：rm-qa（独立 QA）
-- 日期：2026-12-24
-- 语义基线：`093732b3`（`rust-migration-base-20261224`）；验证时 HEAD `04c6d535`（`2215c157` 为 M1-T1/T2 实现提交）
-  - 已核对：`git diff 093732b3..HEAD -- src/strategies src/web/services/StrategyLibraryService.js src/market-analysis src/trading-engine/core/entry-premise.js src/trading-engine/core/sell-gate-layer.js src/trading-engine/pre-check scripts/deploy-trading-strategy.cjs` 为空；T2 fixture 的 21 个 `sourceDigests` 全部与当前文件一致。
-  - 验证期间工作树中 `rust/crates/richer-strategy`、`rust/fixtures/strategy` 无改动（`git status --porcelain` 为空）。
-- 被测对象：
-  - T1：`rust/crates/richer-strategy/src/{condition_evaluator,ast,error,js_value,numeric}.rs` 及 `tests/condition_evaluator_spec.rs`、`tests/condition_fixtures_parity.rs`
-  - T2：`rust/crates/richer-strategy/src/strategy/{engine,normalize,validate,pack,point_type,sell_point_type,module_registry,priority,leg,value,constants,constants_generated}.rs`、`strategy/point_types_v1.json` 及 `tests/strategy_engine_spec.rs`、`tests/strategy_fixtures_parity.rs`
-  - fixtures：`rust/fixtures/strategy/conditions/*.json`、`rust/fixtures/strategy/engine/*.json`、`rust/crates/richer-strategy/tests/fixtures/main_pack_*.json`
-- spec：`docs/rust-migration/specs/richer-strategy/condition-evaluator.md`、`docs/rust-migration/specs/richer-strategy/strategy-engine-legs.md`
+- 日期：2026-12-24（复验）
+- 语义基线：`093732b3`（`rust-migration-base-20261224`）；验证时 HEAD `0b0ea7be`
+  - 相关提交：`2215c157`（T1/T2 初版实现）→ `cf7195ea`（QA blocking B-1..B-4 + 非阻塞修复）→ `66db0fb2`（fuzz 10k + benchmark 工具/报告）→ `87e62291`（ConditionEvaluator hot path 优化 + ToPrimitive 关系比较）→ `0b0ea7be`（richer-core jsnum 修复，T1/T2 复验在其上通过）。
+  - JS 基线核对：`git diff 093732b3..HEAD -- src/strategies src/web/services/StrategyLibraryService.js src/market-analysis src/trading-engine/core/entry-premise.js src/trading-engine/core/sell-gate-layer.js src/trading-engine/pre-check scripts/deploy-trading-strategy.cjs` 为空；T1/T2 相关 JS 源与 oracle 未被改动。
+  - 验证时工作树：`rust/crates/richer-strategy`、`rust/crates/richer-cli`、`rust/fixtures/strategy`、`scripts/rust-parity/{fuzz,benchmark,condition-parity-cli}.cjs` 干净；仅 `docs/rust-migration/gates/qa-m1-T1-T2-verification.md`（本报告）由 QA 更新，未改代码、未 commit。
+- 被审对象：
+  - T1：`rust/crates/richer-strategy/src/{condition_evaluator,ast,error,js_value,numeric,fast,fast_plan}.rs`、`tests/condition_evaluator_spec.rs`、`tests/condition_fixtures_parity.rs`
+  - T2：`rust/crates/richer-strategy/src/strategy/{engine,normalize,validate,pack,point_type,sell_point_type,module_registry,priority,leg,value,constants,constants_generated}.rs`、`strategy/point_types_v1.json`、`tests/strategy_engine_spec.rs`、`tests/strategy_fixtures_parity.rs`、`tests/priority_sort_oracle.rs` + `tests/fixtures/priority_sort_oracle.json`
+  - 工具：`rust/crates/richer-cli/src/{condition,main}.rs`、`scripts/rust-parity/{fuzz,benchmark,condition-parity-cli}.cjs`
+- 前次 QA 报告（`730652b0` 归档前状态）结论为 FAIL（B-1..B-6）；本次为独立复验。
 
 ## 结论摘要
 
-**结论：FAIL（有 blocking 项；主体语义与现有 fixture 对拍通过，但存在 strict parity 语义不一致、priority 排序契约违约与 T1 验收缺口）**
+**结论：PASS（B-1..B-6 全部闭合；未发现新阻断/偷工；仅余非阻断文档与覆盖改进项，见 §5）**
 
-| 项 | 状态 |
+| 项 | 结果 |
 |---|---|
-| `cargo test -p richer-strategy` | 全绿：72 tests passed / 0 failed（14 unit + 23 T1 spec + 3 T1 parity + 29 T2 spec + 3 T2 parity） |
-| T1 fixtures 1578 例（1552 通过 / 26 jsOnly / 5 fixture-declared skip） | 通过，0 diff；来源已独立重录验证 |
-| T2 fixtures 564 例（564 执行 / 564 通过 / 0 跳过 / 2 个带 jsOnly 标记仍实际执行通过） | 通过，0 diff；来源已独立重录验证 |
-| 相关 JS oracle 单测（19 个文件） | 全绿 |
-| T1 公开/递归 knownKeys falsy 分叉 | 按真实 JS 两路径分别复刻（见 §3.1） |
-| T2 21 步校验顺序 / signalGate 6 键 / 28 vs 29 / main pack v185 / getStrategy / 三键集 / 版本常量 | 抽查通过（例外见 blocking） |
-| 严格对拍/验收缺口 | **FAIL**：6 项 blocking（见 §2） |
+| `cargo test -p richer-strategy` | 全绿：**82 tests passed / 0 failed**（14 unit + 25 T1 spec + 3 T1 parity + 2 priority oracle + 35 T2 spec + 3 T2 parity） |
+| `cargo test -p richer-cli` | 全绿：6 passed / 0 failed |
+| T1 fixtures 1578 例（1552 过 / 26 jsOnly / 5 语料跳过） | 0 diff（与上轮一致） |
+| T2 fixtures 564 例（564 执行 / 564 过 / 0 跳过） | 0 diff（与上轮一致） |
+| B-1 priority V8 TimSort | **闭合**：412 oracle + QA 独立 3000 随机混合/NaN 0 diff；QA 最小 64 腿反例逐位一致 |
+| B-2 Number::toString | **闭合**：zmij 最短 + ES 阈值；QA 独立 30,000 bit-exact double 0 diff；最小 `619768206561690.2` T1/T2 反例一致 |
+| B-3 `from_config(null)` | **闭合**：精确 `TypeError: Cannot read properties of null (reading 'strategies')`；undefined 走默认 |
+| B-4 空聚合严格相等 | **闭合**：`Arc` 身份；不同 `[]`/`{}` 严格不等、`getStrategy([])` 不误命中 |
+| B-5 T1 差分 fuzz | **闭合**：真实 10,000 mixed / 10,000 valid / 10,000 invalid / 第二 seed 5,000 全 PASS 0 diff |
+| B-6 T1 性能基准 | **闭合**：独立 benchmark 纯求值 **4.46× / 2.97× / 2.54× / 2.80×**（evaluate / evaluateTri / evaluateAst / evaluateTriAst），checksum 两侧一致 |
 
 ## 0. 执行命令与原始结果
 
-### 0.1 Rust 测试
+### 0.1 Rust 测试（HEAD 0b0ea7be）
 
 ```bash
 export PATH="$HOME/.cargo/env:$HOME/.cargo/bin:$PATH"
 cargo test --manifest-path rust/Cargo.toml -p richer-strategy -- --nocapture
+cargo test --manifest-path rust/Cargo.toml -p richer-cli
 ```
 
-结果：`EXIT=0`；72 个测试全绿（日志 `/tmp/qa_richer_strategy_test_rerun.log`，重复运行结果一致）：
+`richer-strategy`：`EXIT=0`，82 tests passed / 0 failed：
 
 | test target | 结果 |
 |---|---|
 | `unittests src/lib.rs` | 14 passed; 0 failed |
-| `tests/condition_evaluator_spec.rs` | 23 passed; 0 failed |
-| `tests/condition_fixtures_parity.rs` | 3 passed; 0 failed（见下表） |
-| `tests/strategy_engine_spec.rs` | 29 passed; 0 failed |
+| `tests/condition_evaluator_spec.rs` | 25 passed; 0 failed（新增 ToPrimitive 关系比较、深混合嵌套等） |
+| `tests/condition_fixtures_parity.rs` | 3 passed; 0 failed |
+| `tests/priority_sort_oracle.rs` | 2 passed; 0 failed（412 oracle + 最小 64 反例） |
+| `tests/strategy_engine_spec.rs` | 35 passed; 0 failed（新增 from_config null、strict_eq 聚合身份、number tie、key 序、label、tri 三入口） |
 | `tests/strategy_fixtures_parity.rs` | 3 passed; 0 failed |
 | Doc-tests | 0 |
 
-T1 fixture 逐文件输出：
+T1 fixture 逐文件（未变）：`edge-syntax-eval` 979 total / 953 compared / 953 passed / 26 jsOnly / 3 fixture-declared / 0 diff；`fuzz-corpus` 500 / 500 / 500 / 0 / 0 / 0；`real-conditions` 99 / 99 / 99 / 0 / 2 / 0；合计 **1578 total / 1552 passed / 26 jsOnly / 0 diff**。
 
-| 文件 | total | compared | passed | skipped_jsOnly | skipped_fixture_declared | diffs |
-|---|---:|---:|---:|---:|---:|---:|
-| `edge-syntax-eval.json` | 979 | 953 | 953 | 26 | 3 | 0 |
-| `fuzz-corpus.json` | 500 | 500 | 500 | 0 | 0 | 0 |
-| `real-conditions.json` | 99 | 99 | 99 | 0 | 2 | 0 |
-| **合计** | **1578** | **1552** | **1552** | **26** | **5**（非 case） | **0** |
+T2 fixture（未变）：`pack-v185-load.json` 16 + `invalid-cases.json` 463 + `eval-sort-cases.json` 85 = **564 例全部执行并断言通过，0 跳过**（2 个 `jsOnly` 标记用例由 Rust 实际执行通过）。
 
-- 26 个 `jsOnly` 组成：Object 原型链 12、tri 非 Set knownKeys 8、validate 纯数值短路线 1、T5 1、validate 非 AST 入参 4。
-- 5 条 `skipped` 是语料条目（非 case）：`normal` pointType/sellPointType（condition=null）2；boxed String、`Object.create(null)`、Map 对象身份键 3。
-- `real-conditions.json` 覆盖恰为：28 pointType（含全部 18 inactive）+ 6 sellPointType + 62 pack legs + 1 premise.confirmCondition + 2 marketMaker 条件 = 99；每例 13~148 帧。
+`richer-cli`：6 passed / 0 failed。相关 JS oracle 源文件相对基线 diff 为空（上一轮 19 个 JS 单测全绿，本轮仅验证 Rust 变更未破 fixture）。
 
-T2 fixture 文件与用例数（fixture 自身 `counts`，3 个测试均 ok）：
+### 0.2 B-1 复核：priority V8 TimSort
 
-| 文件 | cases | 说明 |
-|---|---:|---|
-| `pack-v185-load.json` | 16 | 主包 validate/resolve/load + assembly-contract |
-| `invalid-cases.json` | 463 | 必填/退役/未知因子/rule/normalize/validateLegs/validatePack/EPT/resolve pack |
-| `eval-sort-cases.json` | 85 | priority-sort 10 / evaluate 31 / mayTrigger 25 / evaluateCondition 10 / statMethods 5 / constructor 4 |
-| **合计** | **564** | **564 执行、564 通过、0 跳过、0 diff** |
+- 实现：`strategy/priority.rs` 已逐行移植 V8 `array-sort.tq` TimSort（`CountAndMakeRun` / `BinaryInsertionSort` / `GallopLeft` / `GallopRight` / `MergeAt` / `MergeLow` / `MergeHigh` 含 `minGallop` 持久状态 / `MergeCollapse` 含第二条 invariant / `MergeForceCollapse`），`tests/priority_sort_oracle.rs` 锁 412 例。
+- QA 独立复核：
+  1. 对 `tests/fixtures/priority_sort_oracle.json` 的 412 例用 Node v23.4.0 的 `Array.prototype.sort((i,j)=>vals[i]-vals[j])` 重新计算期望：**412/412 一致**（fixture 非手写）。
+  2. QA 独立随机生成 3,000 组混合/NaN priority 数组（含 `null/bool/字符串/""/NaN/±Infinity/-0/大数/空格数字`，长度 1..520；1,800 组 len≥64）对拍 V8：**3000/3000 0 diff**。
+  3. 上轮最小反例（64 腿 `s0=1, s33=NaN, 其余 0`）走实际 `StrategyEngine::load_strategies` 与 JS `StrategyEngine.loadStrategies`：两者均为 `s1,s2,...,s63,s0`；`sort_permutation_by_priority` 返回 `[1..63,0]`。**闭合。**
 
-- `eval-sort-cases.json` 中 2 个带 `jsOnly: true`（`SE-MAY-002a/b`，非 Set knownKeys）；T2 harness 未实现 skip 分支，**实际执行并断言通过**（Rust `KnownKeys::Raw` 正确复现 T3 TypeError / mayTrigger catch → true），因此“跳过数=0”。
-- 注意：T2 harness 对缺失 fixture 会静默打印 skip 并返回 0，且测试只在 `n > 0` 时断言下限（见 §4.2）；本次三文件均在位，实际 count 来自 fixture 文件用例数并与下限断言一致。
+### 0.3 B-2 复核：JS `Number::toString`
 
-### 0.2 JS oracle 单测（零 DB 零网络）
+- 实现：`numeric.rs:155+` 改为 `zmij` 最短数字串 + ES `Number::toString` 记数阈值，修正 tie-even；`condition_evaluator_spec` / `strategy_engine_spec` 补 tie 反例。
+- QA 独立复核（bit-exact 输入，避免 serde 解析误差）：30,000 个随机有限 double 位模式（去重后 29,992）+ 特殊值（0/-0/subnormal/1e±300/2^53/大数/tie 例）与 Node `String(n)` 对比：**29,992/29,992 0 diff**（修复前为 7 例不一致）。
+- 上轮最小反例（实际 crate vs JS）：
+  - `collectFactorKeys({type:'IS_NULL', operand:619768206561690.2})` → 两侧均 `"619768206561690.2"`；
+  - `loadStrategies([{id:619768206561690.2,name:'n',action:'hold',priority:1,condition:'x > 1'}])` → 两侧错误消息均为 `策略[619768206561690.2]的action必须是 'buy' 或 'sell'`。**闭合。**
 
-逐个直接运行均 exit 0：
+### 0.4 B-3 / B-4 复核
 
-- `_test_unknown_factor_reject` 24/0、`_test_strategy_library_validate_legs` 81/0、`_test_strategy_pack` 88/0、`_test_sell_debounce_leg_config` 282/0、`_test_card_position_mechanisms` 28/0、`_test_signal_gate_engine` 143/0、`_test_point_types_picker` 41/0、`_test_point_type_router` exit 0、`_test_sell_point_type_router` 107/0、`_test_point_type_card_quota` exit 0；
-- `_test_fa_prefilter` 40 断言、`_test_backtest_trigger_factor_subset` 18/0、`_test_fa_backtest_speedups` 7/0、`_test_prebuy_known_factor_short_circuit` 59/0、`_test_token_age_sec` 43/0、`_test_live_prefilter_parity` 24/0、`_test_launch_bundle_factors` 141/0、`_test_high_hold_rise_leg_condition` 6/0、`_test_sellside_s2_legs` 41/0。
+- **B-3**：`engine.rs:79-94` 对 `JsVal::Null` 返回 `TypeError: Cannot read properties of null (reading 'strategies')`，`Undefined` 走默认空配置。独立 probe 与 JS `new StrategyEngine(null)` / `new StrategyEngine(undefined)` 输出一致；单测 `from_config_null_throws_and_undefined_defaults` 已加。**闭合。**
+- **B-4**：`strategy/value.rs` 的 `JsVal::Array/Object` 改为 `Arc` 承载共享身份；`js_strict_eq` 对聚合按身份比较，空数组/空对象不再因 dangling ptr 误等。独立 probe：`JsVal::array(vec![]).js_strict_eq(&另一空数组)==false`、空对象 `false`；对 `id: []` 策略 `get_strategy(&[] )` 为 `None`，与 JS `getStrategy([])===undefined` 一致；单测 `js_strict_eq_aggregate_identity` 已加。**闭合。**
 
-### 0.3 fixture 真实性复核（独立重录，不写盘到仓库）
+### 0.5 B-5 复核：真实差分 fuzz
 
 ```bash
-node scripts/rust-parity/record-strategy-fixtures.cjs --out-dir /tmp/qa-t1-fixtures
-node scripts/rust-parity/record-strategy-engine-fixtures.cjs --out-dir /tmp/qa-t2-fixtures
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224 --only-valid
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224 --only-invalid
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 5000  --seed 987654321
 ```
 
-对 6 个 fixture 文件做结构 diff：**每个文件仅 `.recordedAtGitHead` 不同**（重录时 HEAD 已前进），`cases/expect/counts/versions/sourceDigests` 全部一致；主包 `tests/fixtures/main_pack_v185.json` 与 `scripts/deploy-trading-strategy.cjs` 的 `PACK_DEFINITION` 当前值逐位一致（22 buy / 40 sell，modules `factorCheck:v1, cheatCheck:v2, actFrontGate:v2, buyPointCheck:v2, pointType:v1`）；`tests/fixtures/main_pack_expected.json` 的 `live_buy/live_sell/bt_buy/bt_sell` 与 JS oracle 录制的 `pack-v185-load.json` 子集（SE-PACK-007/009 按 action 过滤）结构逐位一致，`resolve` 摘要与 SE-PACK-004 一致。
+独立实测结果（均 exit 0）：
 
-### 0.4 版本常量与三键集核对（对 JS 基线实时计算）
+| 运行 | cases | valid/invalid/real/special/random | ops 比较 | jsOnly skip | 结果 |
+|---|---:|---|---:|---:|---|
+| mixed seed 20261224 | 10,000 | 5572 / 4428 / 78 / 45 / 9712 | 75,523 | 31 | PASS 0 diff（Rust CLI wall 989ms，elapsed 1951ms） |
+| `--only-valid` | 10,000 | 10000 / 0 / 78 / 0 / 9854 | 80,000 | 0 | PASS 0 diff |
+| `--only-invalid` | 10,000 | 0 / 10000 / 0 / 0 / 9955 | 70,000 | 0 | PASS 0 diff |
+| second seed 987654321 | 5,000 | 2800 / 2200 / 78 / 45 / 4712 | 37,751 | 31 | PASS 0 diff |
 
-| 常量/键集 | Rust | JS 实测 | 结论 |
-|---|---:|---:|---|
-| `FACTOR_PREBUY_VERSION` | FP183 | FP183 | 一致 |
-| `CHEAT/ACT_FRONT/BUY_POINT_FACTOR_VERSION` | CF1 / AF3 / BPF3 | CF1 / AF3 / BPF3 | 一致 |
-| `POINT_TYPE_VERSION` / `SELL_POINT_TYPE_VERSION` | PT333 / SPT8 | PT333 / SPT8 | 一致 |
-| Jev v1 常量 | D3.81 / AF1 / BP69 | D3.81 / AF1 / BP69 | 一致 |
-| FA 键集（含硬编码 59 并集） | 490，顺序/集合一致 | 490 | 一致；`gmgnRiskCovered` 不在 FA |
-| PreBuy 键集（停用服务保留校验） | 82，顺序/集合一致 | 82 | 一致 |
-| GMGN 键集（停用服务保留校验） | 28，顺序/集合一致 | 28 | 一致 |
-| `point_types_v1.json`（PT333） | 29 条 | 29 条 | `id/active/condition/policy/premise/顺序` 全一致；**均缺 `label` 字段**（见 §4） |
-| sellPointType 条件/policy（SPT8） | 7 条 | 7 条 | 条件全文与 policy 一致（Rust 侧均缺 `label`） |
+- 真实性检查：`scripts/rust-parity/fuzz.cjs`（1,216 行，非占位）使用真实 JS `ConditionEvaluator`（`record-strategy-fixtures.cjs` 的 `runOp`）作 oracle，Rust 侧经 `richer` CLI（`rust/crates/richer-cli/src/condition.rs:261+`）调用 `richer_strategy` 公开 API 逐 op 比对；比较用 `scripts/rust-parity/compare.cjs`；无硬编码期望/跳过失败路径。
+- 31 个 jsOnly skip 分布：T3 非 Set knownKeys ×10、T5 非 Set availableFactorIds ×5、OPEN-7 Object 原型链 ×16（符合 spec §3.2/§3.4 允许范围）。QA 另独立构造 **134 例扩展差分**（fuzz 随机值域外的数组/对象因子值关系比较、同因子聚合 `b == b`、Map knownKeys、Map availableFactorIds、T3/T5 非 Set 原始值）对拍 JS 与 Rust CLI：**134/134 0 diff**，确认 skip 未掩盖缺陷、ToPrimitive 新语义正确。
+- 代码审阅：`87e62291` 新增 `fast.rs` / `fast_plan.rs` 的 TLS 4-slot plan cache 仅缓存编译计划（内容精确比较 key + evaluator id + clear_cache generation；不缓存求值结果）；`evaluate_tri_ast_borrowed`/`evaluate_tri_arc` 指针缓存有 `strong_count>0` 存活校验；`evaluate_str` 空串/trim/缓存错路径与 JS 一致。**B-5 闭合。**
 
-无 DB/网络依赖：`richer-strategy` 依赖仅 `serde`/`serde_json`/`richer-core`（`richer-core` 当前未被 lib 使用，cargo 报 unused dependency warning），src 中无 `reqwest`/`supabase`/`std::net`/`std::time::{SystemTime,Instant}`/`Date.now`；tests 仅用 `std::fs` 读 fixture。
-
-## 1. 抽查结论（spec / JS 源码 / QA 已确认语义）
-
-### 1.1 T1 ConditionEvaluator
-
-- **公开 `evaluateTri` 与内部递归 `_evaluateNodeTri` 的 knownKeys falsy 分叉：按真实 JS 分别复刻（通过）。**
-  - JS 实测（Node v23.4.0）：`evaluateTri('missing IS NULL', {}, null)` → `true`（`_compileTriOperand`: `if (knownKeys && !knownKeys.has(operand))`，falsy=不过滤）；`_evaluateNodeTri(ast, {}, null)` → `null`（`_getOperandTri`: `if (!knownKeys || !knownKeys.has(operand)) return {known:false}`）。
-  - Rust：`condition_evaluator.rs:300-303`（编译路径 Falsy → 直接查因子）与 `958-959`（递归路径 Falsy → UNKNOWN）分别复刻；`tests/condition_evaluator_spec.rs:967-1005` 断言两路径在 `KnownKeys::All`/`Raw(0)` 的分叉及 truthy Set 一致；fixtures 中 edge 9 例 `triRefObserved` + fuzz 166 例 `evaluateTriRefObserved` 均对拍到 JS 私有递归观测值。
-  - ⚠ 文档一致性（非阻断）：recorder `fixtureContract` 写「不要求 Rust 复刻该私有实现分叉；Rust 递归参考实现应对齐公开 evaluateTri 语义」，`ledger.json` 写「以公开 API 为准」，而实现/测试按 Lead「严格逐位复刻 JS 行为」复刻了私有分叉。公开 API（生产路径，`StrategyEngine.may_trigger` 用 `evaluate_tri_arc`）行为正确；建议 Lead 统一 spec §2.3.3/§2.3.4（现文“语义完全相同”与真实 JS 不符）与 ledger 文案。
-- **错误消息逐字（基本通过，数值 ToString 例外见 B-2）**：8 条解析错误（含优先级表）、`条件表达式必须是字符串`、T1–T7 TypeError 文案、`未知因子: <key>` 均由 JS oracle fixtures + 单测锁定；`ConditionError::Display`/`name()` 与 `$jsThrow` 编码一致。`_evaluateNode` 保持对其它 crate 可见（`pub fn evaluate_node`）。
-- **解析/求值/校验/收集/提取/评分**：解析器逐行对照 JS（无 EOF 检查、AND/OR/IS/NULL 无词边界+ASCII 大小写不敏感、三套数值 helper 独立、`[A-Za-z0-9_.]` 词法、单引号无转义、8 错误优先级）；短路/异常顺序（`1 == 2 AND x > 1` with null → false；`1 == 1 AND x > 1` with null → T1 TypeError）；Map/Object 查找与 hand AST JsValue 类型保留；`validateCondition` IS NULL 操作数校验；`collectFactorKeys` 左值无条件收集 + ASCII `[0-9]` 正则 + 非 ASCII 数字入键；`extractBuyRangeFromCondition` 的 `{}` vs `null`（`Option<AgeRange>`）与 `rightString` 不看、`Number()` 转换；`evaluateWithScore` 叶子异常吞掉/OR 不短路；均与源码一致，fixture 0 diff。
-- **API/性能小风险（非阻断）**：`evaluate_tri(ConditionInput::Ast(&Ast))`（`condition_evaluator.rs:764-779`）每次重新编译，未走 `Arc` 身份缓存；JS `WeakMap` 对同一 AST 对象缓存。`evaluate_tri_arc`（`:792-800`）已缓存且 `StrategyEngine::may_trigger`（`engine.rs:720`）使用它；M2/M5 调用方须用 `_arc`/字符串路径，避免性能回退。
-
-### 1.2 T2 StrategyEngine / legs / validation
-
-- **21 步校验顺序与错误优先级**：逐行对照 `StrategyEngine.js:345-680`，Rust `engine.rs:203-577` 命中顺序一致（必填→action→退役字段 groups/cycle/sellPercentage→parse→FA condition→PreBuy 两字段→FA 四字段+signalGate.recheckCondition→C84 互斥→GMGN→buyPhase→cheat 仅买→signalGate normalize/仅买/七字段互斥→去抖→factorSellFilter→sellKind→组装）；`invalid-cases.json` 463 例（含 rule 87、unknown-factor 22、load-required 20、load-legacy 15 等）0 diff。
-- **signalGate 6 键**：`normalize.rs:664-827` 键白名单与顺序 `maxTriggers/cheatRecheck/recheckCondition/bpPassLevels/triggerCooldownSec/fpRetry`、缺省 `1/false/null/['good','neutral']/3/0`、字段校验顺序、未 trim 原文保留、标量 bpPassLevels 包装、长度按 UTF-16、`''` 报错、各 JSON 文案均与 `StrategyEngine.js:220-310` 一致；`invalid-cases` 36 例 normalizeSignalGate + rule 互斥用例通过。
-- **priority 排序**：**不通过（见 B-1）**。当前主包 62 条（全有限数值）及 fixtures 85 例（最长 priority 数组 5）通过；混合类型 / NaN 长数组（≥64）与 V8 TimSort 不一致。
-- **validateLegs / validatePack / validateExperimentPointTypes 与 28/29 差异**：通过。`validate.rs` 与 `StrategyLibraryService.js:84-320` 逐条一致（顶层 side/legs 短路；leg 对象/condition/cards/C84/buyPhase/去抖/factorSellFilter/sellKind/cheat/pointType/signalGate 4+1 模板与 else-if 短路/CONDITION_FIELDS 收集序；validatePack 顶层键白名单、burstCooldown 五条消息、modules 未知模块双错误同序不去重、pointType 模块绑定；EPT 双错误并列）。28 vs 29：`validateLegs` 用 `non_normal_point_type_ids()`（28 项，不含 normal）于 `point_type.rs:225-258`；`assertLegPointTypeBindings` 用 `point_type_ids()`（29 项含 normal 末位）于 `:297-360`；`SE-VL-008g/l` 输出逐字符合 JS。
-- **main pack v185 输出**：通过。`pack-v185-load.json` 16 例 + `strategy_engine_spec` 的 `main_pack_v185_parity_live_and_backtest`/`main_pack_resolve_oracle` 覆盖：`validatePack` valid；默认 PT333 过滤 10 买腿（disabled `[22,23,27,32,21,28,35,36,37,38,39,41]`）、40 卖腿、F24b 顺序与 cooldown 数组；`strategyResolved` 形状/版本 `{FP183,CF1,AF3,BPF3,PT333}`/审计 `sellPointTypes`/premise（`mm_early_confirm`, `mm_early_sellpoint`）；live/backtest 组装差异用例 SE-PACK-013~018 通过。
-- **getStrategy undefined / status null**：通过（空数组 id 例外见 B-4）。Rust `get_strategy` 返回 `Option<&Strategy>`（missing → None，`engine.rs:759`）；fixture `$jsUndefined:true` 与 `getStrategyStatus` missing `null` 区分；`SE-STAT-001b`（probeId `no-such-id`）真查 missing 并期望 `$jsUndefined`；重复 id 退化首项也已锁。
-- **停用服务键集校验**：通过。PreBuy 82 / GMGN 28 冻结常量与 JS 基线集合/顺序完全一致并仍参与 `loadStrategies`/`validateLegs` 校验（`constants.rs`、`validate.rs`）；`factor_key_sets_baseline` 逐键验证 490/82/28 接受与跨集拒绝，`gmgnRiskCovered` 不在 FA 集。
-- **版本常量来源**：通过。`constants.rs` 六项基线常量与三项 Jev v1 常量均等于当前 JS 源导出；`module_registry` 变体表与 JS `REGISTRY` 一致；`$m0` diff 为空，非硬编码过期值。
-
-## 2. Blocking 清单（最小反例与证据行号）
-
-### B-1 priority 排序在长混合/NaN 数组上与 V8 TimSort 不一致（契约违约）
-
-- 契约：spec §4.1 + §5.6 + Lead 裁定 Q7/Q25 明文——必须复刻 `(a,b)=>a.priority-b.priority` 的 V8 TimSort 比较序列，**逐位一致，不得以输入边界或 divergence 回避；实测不一致即修实现**。
-- 证据：
-  - `rust/crates/richer-strategy/src/strategy/priority.rs:26-27` `min_gallop` 字段 dead code；`merge_low`（`:310-330`）/`merge_high`（`:332-353`）为通用线性合并，缺少 V8/Java TimSort `MergeLow/MergeHigh` 的退化/跳跃逻辑（例如 MergeLow 预置 B[0] 与 `len1 == 1` 快速分支）；`merge_collapse`（`:385-399`）亦缺第二条件。最小反例正是 gallop 修剪后 `len1 == 1` 的 MergeLow 分支。
-  - 现有覆盖不足：`eval-sort-cases.json` priority 数组最大长度 5（`SE-EVAL-003a~j`），`strategy_engine_spec.rs:1276` 单测最长 7；主包 62 腿全为有限数值（传递 comparator，恰好一致）。
-- 独立最小反例（本机 Node v23.4.0 对真实 JS `StrategyEngine.loadStrategies`；Rust 对实际 `StrategyEngine::load_strategies` / `sort_permutation_by_priority`）：
-  - 64 条买腿，`priority`：`s0=1`、`s33=NaN`、其余 63 条 `=0`（`condition:'x > 1'`）。
-  - JS 结果顺序：`s1,s2,...,s63,s0`
-  - Rust 结果顺序：`s1,s2,...,s32,s0,s33,...,s63`
-  - 即单个 NaN + 一个 1 + 其余 0、长度 64 即可复现；随机混合/NaN 数组扫描 1000 例中 184 例不一致（全部 `len≥64`；最短 64）。
-- 影响：当前主包（全数值）与 ≤63 元素数组不受影响；但 Q7/Q25 明文要求支持混合类型/NaN 且禁止登记 divergence 或按边界规避。**必须改为复刻 V8 TimSort**（补齐 MergeLow/MergeHigh 的 B[0] 预置、`len1==1`/`len2==0` 分支、minGallop 跳跃合并与 MergeCollapse 完整条件），并在 `eval-sort-cases.json` 增补 ≥64 混合/NaN 反例（含上述最小例）。
-
-### B-2 JS `Number::toString` 最短表示平局规则不一致（T1/T2 双模块影响）
-
-- 证据：`rust/crates/richer-strategy/src/numeric.rs:155-204` 用 Rust `format!("{:e}", abs)` 生成最短表示（`:169`）；Rust 与 V8 的最短平局取舍不同（tie-odd vs V8 tie-even）。
-- 独立实测（正确位模式输入，排除 serde_json 解析误差）：30,000 个随机有限 double 位模式中 7 例不一致（0.023%），例：
-  - `619768206561690.2`：JS `String` = `"619768206561690.2"`，Rust `js_number_to_string` = `"619768206561690.3"`（另有 `-1785568599259355.2`、`1802677504824551.2`、`-11386215960006.062`、`-209233491811365.12` 等；两种十进制串 parse 回同一 double，但 ToString 文本不同）。
-- 实际 API 反例（直接对当前 crate 与 JS 运行）：
-  - T1：`ConditionEvaluator.collectFactorKeys({type:'IS_NULL', operand:619768206561690.2})` → JS `["619768206561690.2"]`，Rust `{"619768206561690.3"}`（`js_value.rs:371` / `condition_evaluator.rs:1150-1180`）。
-  - T2：`loadStrategies([{id:619768206561690.2,name:'n',action:'hold',priority:1,condition:'x > 1'}])` → JS `策略[619768206561690.2]的action必须是 'buy' 或 'sell'`，Rust `策略[619768206561690.3]的action必须是 'buy' 或 'sell'`（`engine.rs:243-250` 经 `JsVal::js_to_string`；同样影响 `collectFactorKeys` 输出、错误消息中的 `JSON.stringify`/模板、手构 AST 非数值查表键以外的 ToString 结果）。
-- 影响：T1 错误消息/收集结果与 T2 错误消息/数值转字符串字段在极端 double 值上不逐位一致（spec §2.1.1/§2.1.4、§1.5.1 要求 JS 语义）。建议复用已落地的 `richer-core` 最短/tie-even 数字实现（或修正 tie-even 规则），并补该反例 fixture。
-
-### B-3 `StrategyEngine` 构造器对 `null` 配置行为不一致
-
-- 证据：`rust/crates/richer-strategy/src/strategy/engine.rs:79-90` `from_config` 将 `config.is_nullish()` 一律归一为无 strategies 并返回 `Ok(engine)`。
-- 最小反例：
-  - JS：`new StrategyEngine(null)` → `TypeError: Cannot read properties of null (reading 'strategies')`（`StrategyEngine.js:323-333`；默认参数 `config = {}` 只对 `undefined` 生效）。
-  - Rust：`StrategyEngine::from_config(&JsVal::Null)` → `Ok` 且 `get_strategy_count()==0`，不报错。
-- 现有测试：`SE-CONSTRUCT-001~004` 未覆盖 `null` 配置。要求：`JsVal::Null` 返回对应 `TypeError`（`Undefined` 走默认 `{}`），并补 fixture/单测。
-
-### B-4 `JsVal::js_strict_eq` 将不同空数组/空对象判为严格相等
-
-- 证据：`rust/crates/richer-strategy/src/strategy/value.rs:339-355` 对 Array/Object 使用 `same_ref(a.as_ptr(), b.as_ptr())`；空 `Vec` 的 dangling ptr 相同且非 null，导致两个不同空数组/空对象返回 `true`。
-- 最小反例（实际 crate vs JS）：
-  - JS：`[] === []` / `{} === {}` 为 false；`engine.getStrategy([])` 在 `id: []` 策略上返回 `undefined`。
-  - Rust：`JsVal::Array(vec![]).js_strict_eq(&JsVal::Array(vec![])) == true`；`JsVal::Object(vec![]).js_strict_eq(&JsVal::Object(vec![])) == true`；`engine.get_strategy(&JsVal::Array(vec![]))` 返回 `Some`。
-- 影响：`getStrategy`（`engine.rs:759`）、`setStrategyEnabled`（`:779`）、`isStrategyEligible` 的 `excludeStrategyIds` 匹配（`:608`）在空数组/空对象 id 上误命中；`id: []` 是 truthy 合法 id。要求修正严格相等（聚合值仅在确有同一身份时 true，不能靠空 Vec dangling pointer；必要时明示 Rust Value API 的引用身份限制并补反例测试）。
-
-### B-5 T1 差分 fuzz 验收未完成（<10k 且 fuzz.cjs 仍为占位）
-
-- 证据：`scripts/rust-parity/fuzz.cjs:2,10-11` 仍 `NOT_READY M0` / `exit 2`；提交的 `rust/fixtures/strategy/conditions/fuzz-corpus.json` 仅 **500 例**且按 recorder 说明“默认仅生成合法表达式”；无 `fuzz-regressions.json`，无 Rust 回放器。
-- 契约：`docs/rust-migration/tasks/M1-T1-condition-evaluator.md:15` 与 spec §3.4 要求随机合法/非法表达式 **≥10,000 例**、`fuzz.cjs` 接入并支持 `evaluateTri` vs 递归随机对拍；QA 预审 `qa-m1-spec-review-T1-T3.md:136,314` 明确要求先实现 fuzz 驱动。当前 1578 fixture 中的 fuzz 仅为 500 例合法表达式，未达验收。
-- 要求：实现 `fuzz.cjs` JS oracle + Rust replay（固定 seed，落 regressions 文件），跑 ≥10k 例并记录 seed/结果；或用正式 Lead 豁免并同步修订任务卡/spec（目前台账/spec 无豁免记录）。
-
-### B-6 T1 性能基准验收缺失
-
-- 证据：`docs/rust-migration/tasks/M1-T1-condition-evaluator.md:17` 要求“条件求值性能不低于 JS（目标 ≥2×，记录报告）”；`scripts/rust-parity/benchmark.cjs:2,10-11` 仍是 M2 占位（exit 2）；`docs/rust-migration/` 下无 T1 benchmark 报告，`condition_evaluator_spec.rs` 无基准。
-- 要求：补 T1 条件求值（含 `evaluate`/`evaluateTri` 编译缓存命中 vs JS）基准报告，或由 Lead 明确书面豁免并更新任务卡。
-
-## 3. 非阻塞观察 / 测试质量风险
-
-1. **T2 parity harness 存在恒真/替代字段（未掩盖已发现的实现 bug，但削弱对拍独立性）**：
-   - `strategy_fixtures_parity.rs:296-303` `getStrategyMissing` 恒输出 `$jsUndefined`、`getStrategyMissingIsNull` 恒 false；`314-315` `getAllStrategiesIsCopy`/`getAllStrategiesElementsSameRefs` 恒 true；
-   - `:418-421` `buySameAsDefinitionBuyLegs` 用 `point_type_active_by_id.is_none()` 代替实际与定义数组比较、`sellSameAsDefinitionSellLegs` 恒 true；
-   - `:513-522` `updateConfigMergedHasResolved`/`memoryConfigObjectReplaced` 用 `update_called`/`memory_updated` 代替检查 merged 内容。
-   - 真正的 missing 与 merged 内容在 `SE-STAT-001b` 和 `strategy_engine_spec` 单测中有覆盖；建议把这些字段改为真实比较或明确标为不可用 JSON 表达。
-2. **T2 harness 缺失 fixture 静默跳过**：`strategy_fixtures_parity.rs:597-600,630-651` 文件缺失时 `n=0` 且测试仍通过（仅当 `n>0` 断言下限）。建议缺失直接 panic/`unwrap`。
-3. **T1 jsOnly 略保守**：26 例中 `CE-EDGE-TRI-060~067`（非 Set knownKeys）、`VALIDATE-010`（T4 纯数值短路）、`VALIDATE-TYPEERROR-002`（T5）、`VALIDATE-NONAST-001~004` Rust 实际均能表达且已实现，但 fixture 因 spec 允许而标 jsOnly 跳过；对应行为由 `condition_evaluator_spec.rs:889-965` 单测覆盖（本 QA 抽查通过），未发现借 jsOnly 掩盖 bug。`proto-object` 12 例属 OPEN-7 允许的 jsOnly。
-4. **fixture 编码器排序 key 与错误消息键序**：`strategy-fixtures-encoding.cjs:71-75` 将输入对象 key 字典序输出，而 JS 错误消息多处嵌入 `JSON.stringify(raw)` / `Object.keys` 首键；现有用例未暴露（均通过），但非规范键序的多未知键/JSON.stringify 错误文案未被 fixture 锁定。实现侧 `JsVal` 反序列化保留插入序（`value.rs:700+`），但 `JsVal::from_json_value` 因 serde_json 默认 BTreeMap 会排序（`value.rs:60-72`），M2/M5 接线须注意用有序反序列化并补单测。
-5. **数值输入解析 1 ulp 风险（环境/依赖）**：`Cargo.toml` 的 `serde_json` 未启 `float_roundtrip`；实测 `serde_json::from_str("6.214220940698814e+302")` 与正确舍入相差 1 ulp（0x...89a0 vs 0x...899f）。T1/T2 现有 fixture 数值简单未受影响，但高精度配置/JSON 输入在 M2/M5 需评估（T3 已有同类讨论）。
-6. **T2 `assert_point_types_valid` 差异（基线不可达）**：缺 JS 的 `type.active` 布尔检查；condition/premise parse 异常被包装成 `...解析失败：...` 而 JS 裸抛；policy 校验对 `normal`（JS 因 condition==null 跳过）照算。因注册表为内嵌快照且基线合法，当前无行为差异；注册表编辑/新版本同步时须补。
-7. **注册表 label 缺失（M3 交接）**：`point_types_v1.json` 29 条全部缺 `label`；`PointTypeEntry` 与 `SellPointTypeEntry` 均无 `label`（sell 侧 `note` 为简化文本，非 JS 全文/美元备注）。T2 纯校验/审计不消费 label，但 M3 分类产物/信号页需要 `label`/`note`，须在 M3 spec 补齐，勿视为已迁移。
-8. **`build_strategy_config` 引用身份**：spec §2.5.3 步骤 14 要求无 pointType 时返回 `buyStrategies` 与 definition 同引用；Rust `JsVal` 为值类型，`pack.rs:440-480` 返回 clone（值相等但非同引用）；harness 用 surrogate 布尔掩盖。若 M2/M5 不依赖外部就地修改则功能等价，否则需明确 Value 语义/返回共享引用或登记差异。
-9. **`load_strategies(&mut self)` 失败后半状态**：JS 保留前 i 条；Rust `engine.rs:164-201` 同样保留（fixture 未断言）；spec Q18 写“Rust 不暴露半初始化引擎”，`with_strategies`/`from_config` 满足，但直接复用 `&mut StrategyEngine` 调用后仍可观察前 i 条；建议文档明确或失败回滚。
-10. **`evaluate_tri` Ast 入口未缓存**（见 §1.1）；`PointTypes` snapshot 缺 label 见上条。
-11. **`JsVal` 空聚合严格相等**已列 B-4；另 `JsVal::js_to_string` 对字符串的 `prop` 取索引按 char 而非 UTF-16 code unit、`resolve_modules`/`from_config` 等边缘弱类型输入存在非生产差异，建议后续补齐边界单测。
-
-## 4. 建议 Gate 前置动作
-
-1. 修 B-1：复刻 V8 TimSort 的 MergeLow/MergeHigh（含 B[0] 预置、`len1==1`/`len2==0`、minGallop 跳跃）与 MergeCollapse 第二条件；补 ≥64 混合/NaN priority fixtures（含 64 项 `1 + NaN + 0` 最小例）并加 fuzz/随机长数组对拍；不得登记 divergence。
-2. 修 B-2：将 `js_number_to_string` 改为与 V8 一致的最短 tie-even（建议复用 `richer-core` 已落数字实现或移植），补 tie 反例；修 B-3 `from_config(null)` TypeError；修 B-4 空聚合 `js_strict_eq` 并补单测/fixture。
-3. 补 B-5：实现 `scripts/rust-parity/fuzz.cjs` 的 JS oracle + Rust 回放与 ≥10k 随机合法/非法表达式差分 fuzz（记录 seed / regressions），或取得 Lead 书面豁免并更新任务卡/spec。
-4. 补 B-6：补 T1 条件求值基准报告（JS vs Rust，含编译缓存命中），或取得 Lead 书面豁免。
-5. 清理 §4 非阻塞测试质量问题（尤其是 harness 替代字段、缺失 fixture 静默跳过、key 序编码）并与 Lead 同步 `knownKeys` falsy 分叉在 spec/ledger 与 recorder 注释中的口径；M3 交接前补齐 `label`/`note`。
-
-## 5. 复现命令/最小反例（供研发复核）
+### 0.6 B-6 复核：性能基准
 
 ```bash
-# 1) Rust 全量
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.cargo/env:$HOME/.cargo/bin:$PATH"
+node scripts/rust-parity/benchmark.cjs --module strategy.condition \
+  --expressions 300 --frames 100 --iters 7 --warmup 2 --json
+```
+
+本机（Apple M3 / arm64，Node v23.4.0 / V8 12.9，rustc 1.100.1，`richer` **release**）独立结果：`EXIT=0`、`checksumOk=true`（四 mode 均 `0xb5399662`，JS↔Rust 逐 mode 一致）、`targetMet=true`（`>=2x (pure ns/op)`），总 300 表达式 × 100 帧 = 30,000 op/轮，预热 2 + 计时 7 轮：
+
+| mode | JS median ns/op | Rust 纯求值 median ns/op | 纯求值加速比 | target ≥2× | Rust CLI wall (ms) | e2e 加速比 | checksum |
+|---|---:|---:|---:|---|---:|---:|---|
+| `evaluate`（字符串，parse/TLS 计划缓存命中） | 197.4 | 44.3 | **4.46×** | 是 | 64.3 | 3.31× | 0xb5399662 一致 |
+| `evaluateTri`（字符串，parse+tri 编译缓存） | 136.6 | 46.0 | **2.97×** | 是 | 64.3 | 2.29× | 一致 |
+| `evaluateAst`（AST，编译计划缓存） | 161.4 | 63.6 | **2.54×** | 是 | 64.3 | 2.71× | 一致 |
+| `evaluateTriAst`（AST，tri 编译缓存） | 114.5 | 41.0 | **2.80×** | 是 | 64.3 | 1.92× | 一致 |
+
+（与协调方上一轮数 3.94×/3.05×/2.47×/3.01× 的差异在运行波动范围内；四 mode 纯求值均 ≥2×，唯一低于 2× 的是 `evaluateTriAst` 的 e2e 口径 1.92×，主口径纯求值达标。）
+
+- 数字真实性检查：`scripts/rust-parity/benchmark.cjs`（394 行，非占位）JS 侧用真实 `ConditionEvaluator` + `process.hrtime.bigint()`；Rust 侧用 `richer parity condition-bench` 进程内 `Instant::now()`，`condition.rs:638-704` 每轮真实调用 `evaluate_str` / `evaluate_tri_str` / `evaluate_ast` / `evaluate_tri_arc` 并 `black_box` + 计算 FNV-1a checksum，无结果缓存/硬编码；原始 7 轮耗时数组非恒定（如 evaluate Rust 1.32-1.34ms/iter，JS 5.73-6.62ms/iter），checksum 对锁通过。**B-6 闭合。**
+
+### 0.7 前次非阻断项复核（已一并修复）
+
+- `strategy_fixtures_parity.rs` 替代/恒真字段已改为真实断言：`missing_is_null`/`missing_val`、`all_is_copy`（两次调用数组指针不同）、`all_same_refs`、`buySameAsDefinitionBuyLegs`/`sellSameAsDefinitionSellLegs`（`js_strict_eq` 真实比较）、`updateConfigMergedHasResolved`（`merged_config` 实际检查）；缺失 fixture 由 `load_fixture` 直接 panic，不再静默跳过；测试不再 `if n > 0` 绕过下限。
+- `point_types_v1.json` / `PointTypeEntry` / `SellPointTypeEntry` 已补 `label`（29 条 pointType + 7 条 sellPointType）；`assert_point_types_valid` 已补 `active` 布尔检查与裸 parse 语义对齐。
+- `richer-core` 的 `serde_json` 已开启 `preserve_order` 与 `float_roundtrip`（Cargo feature 统一）；T1/T2 fixture 键序/精度风险已下降。
+
+## 1. B-1..B-6 闭合对照表
+
+| # | 原问题 | 修复证据 | 独立复验 | 状态 |
+|---|---|---|---|---|
+| B-1 | priority 长混合/NaN 与 V8 TimSort 不一致 | `priority.rs` V8 逐行移植 + `priority_sort_oracle.rs`/412 fixture | 412 oracle Node 重算一致；3000 随机 0 diff；最小 64 腿一致 | **闭合** |
+| B-2 | `Number::toString` tie-odd | `numeric.rs` zmij 最短 + ES 阈值 + tie 单测 | 30k bit-exact double 0 diff；`619768206561690.2` T1/T2 一致 | **闭合** |
+| B-3 | `from_config(null)` 未抛错 | `engine.rs:79-94` + 单测 | 实际 probe/JS 均 TypeError 精确消息；Undefined 默认 | **闭合** |
+| B-4 | 空聚合 strict_equal 误等 | `JsVal` 改 `Arc` 身份 + 单测 | 空数组/空对象严格不等；`getStrategy([])` 不命中 | **闭合** |
+| B-5 | T1 差分 fuzz 仅 500 / fuzz.cjs 占位 | 真实 fuzz 驱动 + CLI + 报告 | 10k mixed/valid/invalid + seed2 全 PASS 0 diff；非占位 | **闭合** |
+| B-6 | T1 无性能基准 / 未达 2× | `87e62291` hot path + benchmark 工具 | 独立 benchmark 纯求值 4.46×/2.97×/2.54×/2.80×，checksum 一致 | **闭合** |
+
+## 2. 新回归 / 偷工检查
+
+- 旧 fixtures（T1 1578 例 + T2 564 例）与新单测（82 tests）全绿；JS 基线源 diff 为空。
+- `fast.rs` / `fast_plan.rs` 的缓存均只缓存解析/编译计划（非求值结果），带精确 key 比较、evaluator id + clear_cache generation 失效、Arc 存活校验；`evaluate_tri(Ast)` 也已接入计划缓存（上轮性能 API 小风险已闭合）。
+- fuzz 与 benchmark 均走真实 JS oracle 与 Rust `richer` CLI 公开 API；未发现按 fixture 名称/seed 硬编码结果、伪造 checksum 或恒定返回；独立重算 412 priority 期望、30k double ToString、134 扩展差分均 0 diff。
+- ToPrimitive 修复后，开发报告曾记载的 5 例数组/对象因子值差异在当前 HEAD 已消除（QA 独立复现 `a < b, a=[], b=[1,2]` 两侧 `true`）；`condition_evaluator_spec` 新增 `relational_to_primitive_arrays_objects` 覆盖。
+
+## 3. 前次验收抽查项复核（仍通过）
+
+- T1 公开 `evaluateTri` vs 内部递归 `knownKeys` falsy 分叉：仍按真实 JS 两路径分别复刻（`condition_evaluator.rs` 编译/递归路径 + 单测/`triRefObserved`）；生产 `may_trigger` 使用 `evaluate_tri_arc`（编译路径）。文档口径建议仍见 §4。
+- 错误消息逐字：解析 8 错 + T1-T7 + `未知因子:`；本轮新增 tie/键序单测与 fuzz 10k 覆盖通过。
+- T2 21 步校验顺序 / signalGate 6 键 / 28 vs 29 消息 / validateLegs/validatePack/EPT：T2 564 fixtures + 35 spec 测试全绿。
+- main pack v185：fixture 与当前 `PACK_DEFINITION`（22 buy/40 sell，modules v1/v2/v2/v2/v1）一致；10 买/40 卖、F24b 顺序、cooldown、`strategyResolved`（FP183/CF1/AF3/BPF3/PT333）通过。
+- `getStrategy` missing `$jsUndefined` / status `null`、停用服务三键集（FA 490 / PreBuy 82 / GMGN 28，顺序/集合一致）、版本常量与 JS 导出一致、无 DB/网络/墙钟依赖：均保持通过。
+
+## 4. 非阻断观察 / 文档与覆盖改进项
+
+1. **开发证据报告已陈旧（非阻断，但 Gate 归档前须更新）**：`docs/rust-migration/gates/m1-t1-fuzz-benchmark.md` 仍停留在 `66db0fb2` 时的结论（HEAD `cf7195ea`、性能“0.33–0.48× 未达 2×”、ToPrimitive 数组/对象差异未修、数组/对象因子值移出随机值域）。当前 HEAD（含 `87e62291`）实测已全面 ≥2× 纯求值且 ToPrimitive 已修；建议 rust/integration-dev 按本报告独立数据更新该证据报告并归档，避免 Gate 材料口径矛盾。QA 结论不依赖该陈旧报告，而是基于本节独立复跑。
+2. **fuzz 随机值域仍不含数组/对象因子值**：`fuzz.cjs:119-127` 注释仍称其为域外行为并排除；spec §3.4 本身也不含该值域，但实现现已支持（ToPrimitive）。QA 用 134 例扩展差分独立验证 0 diff；建议后续把数组/对象（及 Map/Set）因子值纳入随机 palette 作为退化回归防线。
+3. **fuzz jsOnly 略保守**：`fuzz.cjs` 将 Map knownKeys / Map availableFactorIds 也归入 T3/T5 jsOnly（Map 有 `.has`，且 Rust `KnownKeys::Raw`/`AvailableFactorIds::Other` 已实现）；QA 独立验证这些类别 0 diff，属覆盖可加强项，不掩盖失败。
+4. **`fuzz-regressions.json` 自动落盘未实现**：spec §3.4 提到失败样例自动落该文件；当前 10k 全部 0 diff，失败路径在 stdout/JSON 输出首差异/最短反例/复现命令。建议在后续失败路径补充文件落盘。
+5. **文档口径**：`ledger.json` / recorder 注释中“公开 evaluateTri 以公开 API 为准、不要求复刻私有分叉”与实现/单测复刻私有分叉（严格按真实 JS）需 Lead 统一措辞；不影响生产路径（公开 API 正确）。
+6. **`evaluateTriAst` e2e 口径 1.92×**：纯求值 2.80× 达标；若 Lead 要求 e2e 也 ≥2× 需进一步优化 CLI/JSON 外层，否则按任务卡纯求值口径记录即可。
+7. **其余**：`JsVal::from_json_value` 仍从 `serde_json::Map` 迭代（在 feature 统一后有序）；M2/M5 接线建议用直接 `JsVal` 反序列化保序并补单测。
+
+## 5. 复现命令（本轮独立执行）
+
+```bash
+export PATH="$HOME/.cargo/env:$HOME/.cargo/bin:$PATH"
 cargo test --manifest-path rust/Cargo.toml -p richer-strategy -- --nocapture
+cargo test --manifest-path rust/Cargo.toml -p richer-cli
 
-# 2) JS oracle 重录（只写 /tmp）
-node scripts/rust-parity/record-strategy-fixtures.cjs --out-dir /tmp/qa-t1-fixtures
-node scripts/rust-parity/record-strategy-engine-fixtures.cjs --out-dir /tmp/qa-t2-fixtures
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224 --only-valid
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 10000 --seed 20261224 --only-invalid
+node scripts/rust-parity/fuzz.cjs --module strategy.condition --cases 5000  --seed 987654321
+
+node scripts/rust-parity/benchmark.cjs --module strategy.condition \
+  --expressions 300 --frames 100 --iters 7 --warmup 2 --json
 ```
 
-- B-1 最小例：64 条策略，priority 依次为 `[1,0,...,0(NaN 在第 33 项),0,...]`；JS `StrategyEngine` 顺序 `s1..s63,s0`，Rust `s1..s32,s0,s33..s63`（可用 64 项 `priority` 数组直接对拍 `Array.prototype.sort((a,b)=>a-b)` 与 `sort_permutation_by_priority`）。
-- B-2 最小例：`ConditionEvaluator.collectFactorKeys({type:'IS_NULL',operand:619768206561690.2})` → JS `619768206561690.2` vs Rust `619768206561690.3`；或 `loadStrategies` 数字 id `619768206561690.2` 的 action 错误消息。
-- B-3 最小例：`new StrategyEngine(null)` JS 抛 `TypeError: Cannot read properties of null (reading 'strategies')`；Rust `from_config(&JsVal::Null)` 返回 `Ok`。
-- B-4 最小例：`getStrategy([])` 对 `id: []` 策略 JS 返回 `undefined`，Rust 返回 `Some`；`JsVal::Array(vec![]).js_strict_eq(&JsVal::Array(vec![]))` Rust 为 `true`、JS 为 `false`。
+关键原始输出摘要（本轮）：
+- `cargo test -p richer-strategy`：`82 passed; 0 failed`；fixtures 1578 / 1552 / 26 / 5 / 0 diff；564 / 564 / 0 skip / 0 diff；priority oracle 2 passed。
+- fuzz：`PASS 10000/10000 cases, 75523/75523 ops 全部一致`（mixed）；`PASS 10000/10000 cases, 80000/80000 ops`（valid）；`PASS 10000/10000 cases, 70000/70000 ops`（invalid）；`PASS 5000/5000 cases, 37751/37751 ops`（seed2）。
+- benchmark：`checksumOk=true`、`targetMet=true`；`evaluate 4.46× / evaluateTri 2.97× / evaluateAst 2.54× / evaluateTriAst 2.80×`（纯求值 median）。
 
-## 6. 结论
+## 6. 最终结论
 
-**FAIL**：当前实现主体语义、T1/T2 已录 fixture 与 JS oracle 对拍质量较高（1578 + 564 例 0 diff，JS oracle 单测全绿，版本/键集/主包快照均验证一致），但存在 B-1 priority 长混合/NaN 数组契约违约、B-2 数值 ToString 平局差异、B-3 构造器 null 分歧、B-4 空聚合严格相等误判，以及 B-5/B-6 两项 T1 验收缺口；需修复/豁免并补齐覆盖后重验。
+**PASS**。B-1..B-6 全数闭合，QA 最小反例（64 腿 priority、619768206561690.2、`from_config(null)`、空聚合 `getStrategy([])`）与独立随机/差分测试均通过；无新回归，未发现偷工或硬编码规避实现。非阻断项（重点：`m1-t1-fuzz-benchmark.md` 需按当前 HEAD 实测更新）建议在 Gate 归档前处理，但不影响 T1/T2 技术验收结论。
