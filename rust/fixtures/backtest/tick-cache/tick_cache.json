@@ -28369,10 +28369,11 @@
     {
       "id": "bt.tick_cache.engine_load",
       "op": "tick_cache.engine_load",
-      "description": "引擎装载接缝：cacheEnabled=false 直拉（双平台并行、链序排序、闭区间时间窗过滤、stripSenderAddress、quote_token 透传）；缓存 warm→frozen 共享快照 + tokenAddressFilter 二次过滤 + processedDataPoints 不双计；窗口 scope 通道 env BACKTEST_TICK_CACHE_FROZEN=1；cacheEnabled=false ∧ frozenTickCache 互斥 fail-fast。",
-      "sourceTest": "spec §2.7 / §2.6 / _test_backtest_load_fast D",
+      "description": "引擎装载接缝：cacheEnabled=false 直拉（双平台并行、链序排序、闭区间时间窗过滤、stripSenderAddress、quote_token 透传）；缓存 warm→frozen 共享快照 + tokenAddressFilter 二次过滤 + processedDataPoints 不双计；窗口 scope 通道 env BACKTEST_TICK_CACHE_FROZEN=1；构造期缓存互斥（frozenTickCache ∧ cacheEnabled=false / forceRefreshCache=true）用真实 BacktestEngine 构造守卫源码求值 fail-fast，logs/queries/artifacts 全空。",
+      "sourceTest": "spec §2.7 / §2.6 / §2.11 B8 / _test_backtest_load_fast D",
       "notes": {
-        "ordering": "双平台并行装载的日志/查询完成序依赖磁盘 I/O 完成序（JS 真实并发不可确定）——fixture 对 logs 各数组与 queries 数组排序后记录（内容取自真实 JS 执行）；ticks 已由 _loadWssTicks chain-order 排序确定。"
+        "ordering": "双平台并行装载的日志/查询完成序依赖磁盘 I/O 完成序（JS 真实并发不可确定）——fixture 对 logs 各数组与 queries 数组排序后记录（内容取自真实 JS 执行）；ticks 已由 _loadWssTicks chain-order 排序确定。",
+        "constructorMutex": "constructor_mutex_frozen_and_forceRefresh 的 error 来自 BacktestEngine.js 构造函数守卫源码块（new Function 执行，非手写文案）；Rust load_wss_ticks 构造期互斥须同文案且不触 I/O。"
       },
       "input": {
         "cases": [
@@ -29374,6 +29375,208 @@
               "sourceExperimentId": "exp-src",
               "cacheEnabled": false,
               "frozenTickCache": true
+            },
+            "rows": [
+              {
+                "id": 1,
+                "token_address": "0xaaa",
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": 0.000001,
+                "price_usd": 0.0007,
+                "bnb_amount": 0.05,
+                "token_amount": 1000,
+                "block_number": 4999999,
+                "block_time": "2026-12-14T07:50:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "log_index": 2,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 3,
+                "token_address": "0xaaa",
+                "trade_type": "buy",
+                "trader_address": "0xtrader3",
+                "sender_address": null,
+                "price_bnb": 0.000003,
+                "price_usd": 0.0021,
+                "bnb_amount": 0.15000000000000002,
+                "token_amount": 3000,
+                "block_number": 4999997,
+                "block_time": "2026-12-14T08:10:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+                "log_index": 4,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 5,
+                "token_address": "0xaaa",
+                "trade_type": "buy",
+                "trader_address": "0xtrader5",
+                "sender_address": "0xsender5",
+                "price_bnb": 0.0000049999999999999996,
+                "price_usd": 0.0035,
+                "bnb_amount": 0.25,
+                "token_amount": 5000,
+                "block_number": 4999995,
+                "block_time": "2026-12-14T08:30:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+                "log_index": 2,
+                "price_outlier": true,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 7,
+                "token_address": "0xaaa",
+                "trade_type": "buy",
+                "trader_address": "0xtrader7",
+                "sender_address": "0xsender7",
+                "price_bnb": 0.000007,
+                "price_usd": 0.0049,
+                "bnb_amount": 0.35000000000000003,
+                "token_amount": 7000,
+                "block_number": 4999993,
+                "block_time": "2026-12-14T08:50:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000007",
+                "log_index": 4,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 9,
+                "token_address": "0xaaa",
+                "trade_type": "buy",
+                "trader_address": "0xtrader9",
+                "sender_address": null,
+                "price_bnb": 0.000009,
+                "price_usd": 0.0063,
+                "bnb_amount": 0.45,
+                "token_amount": 9000,
+                "block_number": 4999991,
+                "block_time": "2026-12-14T09:10:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000009",
+                "log_index": 2,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 11,
+                "token_address": "0xbbb",
+                "trade_type": "buy",
+                "trader_address": "0xtrader11",
+                "sender_address": "0xsender11",
+                "price_bnb": 0.000011,
+                "price_usd": 0.0077,
+                "bnb_amount": 0.55,
+                "token_amount": 11000,
+                "block_number": 4999989,
+                "block_time": "2026-12-14T09:30:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000011",
+                "log_index": 4,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 13,
+                "token_address": "0xbbb",
+                "trade_type": "buy",
+                "trader_address": "0xtrader13",
+                "sender_address": "0xsender13",
+                "price_bnb": 0.000013,
+                "price_usd": 0.0091,
+                "bnb_amount": 0.65,
+                "token_amount": 13000,
+                "block_number": 4999987,
+                "block_time": "2026-12-14T09:50:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000013",
+                "log_index": 2,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 15,
+                "token_address": "0xbbb",
+                "trade_type": "buy",
+                "trader_address": "0xtrader15",
+                "sender_address": null,
+                "price_bnb": 0.000014999999999999999,
+                "price_usd": 0.0105,
+                "bnb_amount": 0.75,
+                "token_amount": 15000,
+                "block_number": 4999985,
+                "block_time": "2026-12-14T10:10:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000015",
+                "log_index": 4,
+                "price_outlier": true,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 17,
+                "token_address": "0xbbb",
+                "trade_type": "buy",
+                "trader_address": "0xtrader17",
+                "sender_address": "0xsender17",
+                "price_bnb": 0.000017,
+                "price_usd": 0.011899999999999999,
+                "bnb_amount": 0.8500000000000001,
+                "token_amount": 17000,
+                "block_number": 4999983,
+                "block_time": "2026-12-14T10:30:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000017",
+                "log_index": 2,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "id": 19,
+                "token_address": "0xbbb",
+                "trade_type": "buy",
+                "trader_address": "0xtrader19",
+                "sender_address": "0xsender19",
+                "price_bnb": 0.000018999999999999998,
+                "price_usd": 0.0133,
+                "bnb_amount": 0.9500000000000001,
+                "token_amount": 19000,
+                "block_number": 4999981,
+                "block_time": "2026-12-14T10:50:00.000Z",
+                "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000019",
+                "log_index": 4,
+                "price_outlier": false,
+                "platform": "fourmeme",
+                "quote_token": null
+              }
+            ],
+            "phases": [
+              {
+                "name": "mutex"
+              }
+            ]
+          },
+          {
+            "name": "constructor_mutex_frozen_and_forceRefresh",
+            "platforms": [
+              "fourmeme"
+            ],
+            "addresses": [
+              "0xaaa"
+            ],
+            "sourceExperimentId": "exp-src",
+            "backtestConfig": {
+              "cacheEnabled": true,
+              "frozenTickCache": true,
+              "forceRefreshCache": true
             },
             "rows": [
               {
@@ -30885,6 +31088,34 @@
                     "$jsThrow": {
                       "name": "Error",
                       "message": "backtest.frozenTickCache 与 backtest.cacheEnabled=false 互斥（冻结只读模式需要 tick 缓存）"
+                    }
+                  },
+                  "processedDataPoints": 0
+                },
+                "logs": {
+                  "info": [],
+                  "warn": [],
+                  "error": []
+                },
+                "queries": [],
+                "artifacts": {
+                  "files": [],
+                  "dirs": []
+                }
+              }
+            ]
+          },
+          {
+            "name": "constructor_mutex_frozen_and_forceRefresh",
+            "phases": [
+              {
+                "name": "mutex",
+                "outcome": {
+                  "ok": false,
+                  "error": {
+                    "$jsThrow": {
+                      "name": "Error",
+                      "message": "backtest.frozenTickCache 与 backtest.forceRefreshCache 互斥（冻结只读模式不能重建缓存）"
                     }
                   },
                   "processedDataPoints": 0

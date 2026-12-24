@@ -2899,7 +2899,7 @@
       "description": "run-backtests-parallel.cjs collectTaskResult 日志解析（真实源码函数求值 + fake fs/logs/git）：完整性三条 E/W/G 逐行 includes 计数；lastLineWith/afterLastMarker/afterLastBracket 截取 STATS/REPLAY/PACK(260)/PT(200)/TYPES(前4行 each300 多行)；doneText 字段顺序；失败 note 文案（退出码/三条/无收益统计/无主包/无 PT/超时）；LOG=NONE 短形状；最新 mtime 日志选择（>= 后到覆盖）；中文/emoji .slice UTF-16 截断；elapsed Math.round 与 summaryLine。",
       "sourceTest": "spec §5.2.4 / §5.5 / QA §5",
       "notes": {
-        "paths": "doneText 内 LOG= 路径已规范化为 __TMP__/wt/logs/...；执行器在临时目录重建；git rev-parse 由 mock 返回 abc1234。",
+        "paths": "outPath 使用真实 runner 公式 path.join(LOG_DIR, `run-parallel-${TAG}-${task.id}.out`)（TAG=tag）；doneText 内 LOG= 路径规范化为 __TMP__/wt/logs/...；git rev-parse 由 mock 返回 abc1234。",
         "serialDiff": "serial 脚本的 grep/sed/cut 解析为 shell 实现（未导出，无单测）；本 fixture 覆盖 parallel 规则（与 serial 等价性依赖 sed 贪婪/cut 字节差异，见 spec §5.3 差异表与 RN-OQ-12）。"
       },
       "input": {
@@ -3131,7 +3131,7 @@
             },
             "noteLines": [
               "[2026-12-24T08:37:40Z] FAIL exp5 超时 3600s，已 kill",
-              "[2026-12-24T08:37:40Z] FAIL exp5 引擎退出码 signal:SIGTERM（见 logs/exp5.out 尾部）"
+              "[2026-12-24T08:37:40Z] FAIL exp5 引擎退出码 signal:SIGTERM（见 logs/run-parallel-tag-exp5.out 尾部）"
             ]
           },
           {
@@ -3144,7 +3144,7 @@
               }
             },
             "noteLines": [
-              "[2026-12-24T08:37:40Z] FAIL exp6 找不到日志（out: __TMP__/wt/logs/exp6.out）"
+              "[2026-12-24T08:37:40Z] FAIL exp6 找不到日志（out: __TMP__/wt/logs/run-parallel-tag-exp6.out）"
             ]
           },
           {

@@ -20,7 +20,7 @@
       "tick_cache.sample_js_base": "输出 {gzipBytes,gzipSha256,payloadBytes,payloadSha256,lineCount,newlineCount,headerHex10,trailerHex8,metaRaw,metaSha256,meta,firstLines,lastLines,firstRow,lastRow,idsStrictlyIncreasing,firstId,lastId}；input.path 为仓库相对路径；完整 2.99MB 样本路径见 largeFixtures（<REMOTE_182_WT> 占位）。",
       "tick_cache.json_serialization": "stringifyCases/parseStringifyCases/sidecarNumeric 为 JSON.stringify 逐字节文本；cacheWrite 为真实 BacktestTickCache MISS 落盘 payload 文本/sha/bytes/meta/artifacts。",
       "tick_cache.concurrent_dedup": "同 key 两并发 getOrFetch：fetch1Calls/fetch2Calls、sameResultRef、sameRowsRef、r1/r2、pendingBeforeRelease/pendingAfter。",
-      "runner.task_result_parse": "results[].{out{ok,result{ok,doneText,logPath,summaryLine}|error},noteLines}；真实 collectTaskResult 源码函数在 fake fs/process/execSync 下执行；LOG 路径规范化为 __TMP__；noteLines 含 frozen 时钟 ISO。",
+      "runner.task_result_parse": "results[].{out{ok,result{ok,doneText,logPath,summaryLine}|error},noteLines}；真实 collectTaskResult 源码函数在 fake fs/process/execSync 下执行；outPath=run-parallel-<TAG>-<task.id>.out（TAG=tag）；LOG 路径规范化为 __TMP__；noteLines 含 frozen 时钟 ISO。",
       "tick_cache.flows": "input.cases[].runs[]: 真实 BacktestTickCache.getOrFetch 脚本。run.outcome {ok,result{source,rows}|error}；calls 为脚本回调调用序；logs 三参日志；artifacts {files[{path,bytes,sha256?,text?,json?,payloadBytes,payloadSha256?,payloadText?,headerHex10,trailerHex8,gunzipError?}],dirs}（path 相对缓存根；__TMP__ 占位）；scopeDirExists。Rust 写侧 gzipBytes 按自身实际 size 自洽，比对 payload 字节/sha 与 meta 除 gzipBytes 外字段。",
       "tick_cache.helpers": "readMeta/validateRowId/metaJson*/hasClear/getOrFetchValidation 直调结果。",
       "tick_cache.sidecars": "tokenMeta/graduation 两组 phases：驱动真实 _loadTokenMetadataFromEvents/_loadGraduationEvents；artifacts 内 sidecar 文件 text 为逐字节契约（savedAt 已冻结）；queries 含表名/操作序；frozen phase 断言 queries=[] & getClientCalls=0。",
@@ -36,7 +36,7 @@
       "stats.log_format": "rendered 为真实 BacktestEngine 模板表达式求值文本；toFixedCases 为 JS Number.toFixed 舍入与 x>=0 判定；templateSource 原文。",
       "round_pnl": "roundResults[].{value(rounds/tokenPnl/spent/received/remainingCost),official,officialPnl,diff,reconcileThrows}；attributeExperimentResults 含 byType/perToken/st/unmatched/printedLines/queries 或 $jsThrow 对账错误。",
       "hourly_stats.pure": "7 个导出纯函数输入输出；Map 转有序 [key,[...]] 数组。",
-      "hourly_stats.orchestration": "results[].{out{ok,result|steps|error},calls(或 compactCalls 摘要含 anyOrderOnWssEvents),timerDelays}；assert wss_events never has order（experiment_tokens 允许 order）。",
+      "hourly_stats.orchestration": "results[].{out{ok,result|steps|error},calls(或 compactCalls 摘要含 anyOrderOnWssEvents),timerDelays,logs{info,warn,error},status?(仅错误带 status 时，如 metadata 404)}；logs 为 StubLogger 记录的第三参 message；assert wss_events never has order（experiment_tokens 允许 order）。",
       "runner.scope_planner": "scopeResults/buildKeys（含 planner windowScopeKey vs engine buildWindowCacheScopeKey）/plannerResults 逐步 steps + final state。"
     }
   },
@@ -44,8 +44,8 @@
     {
       "domain": "tick-cache",
       "file": "tick-cache/tick_cache.json",
-      "bytes": 1291773,
-      "sha256": "02d165d995e5fdb5dd9503c7401b97f901c4622a0bb5bdc3428b8871c62f7023",
+      "bytes": 1300961,
+      "sha256": "737d8f0f00987163f6b4a2261acac4678a36a79bea940e4cb1eafa6640bf46f4",
       "fixtureCount": 11,
       "fixtureIds": [
         "bt.tick_cache.sample_js_base",
@@ -101,8 +101,8 @@
     {
       "domain": "hourly",
       "file": "hourly/hourly_stats.json",
-      "bytes": 199224,
-      "sha256": "ed46c77b3b9f20ad4c75c305cce94dbcd62b97317964f63af23dba64b9d37f1f",
+      "bytes": 201882,
+      "sha256": "97ae6b722417d8ed5611e076614f5edd0740bf565512104bd5ca9a9d33c14b8f",
       "fixtureCount": 2,
       "fixtureIds": [
         "bt.hourly_stats.pure",
@@ -112,8 +112,8 @@
     {
       "domain": "runner",
       "file": "runner/scope_planner.json",
-      "bytes": 104775,
-      "sha256": "b44c739f283f43c0e5f34191bd2cb9c4f9fb4255dec02b4deadf8e21b3e6210e",
+      "bytes": 104880,
+      "sha256": "766173841dcbdbe585dd4ed93cf79005df0093ac1724f2f360abb2d78614dc9d",
       "fixtureCount": 2,
       "fixtureIds": [
         "bt.runner.scope_planner",

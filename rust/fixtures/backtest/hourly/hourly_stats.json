@@ -1459,8 +1459,8 @@
     {
       "id": "bt.hourly_stats.orchestration",
       "op": "hourly_stats.orchestration",
-      "description": "Hourly 编排（假 client）：普通 both 12 桶/双口径；backtest source+config 窗口；dirty window（windowSource=missing、summary 平台取 expandPlatforms）；平台集来自 tokensByHour 有效行（无效 discovered_at 不带平台）；毕业失配/count null/重试最多3次(2×1000ms)/耗尽平台失败 null 传播；count>1000 ms 二分；token 30 满页截断（恰 30000 行）；缓存 60s HIT 与 refresh；元数据错误文案含（message）；45d clamp（windowEndSource=clamped）；查询红线（wss_events 无 order、单平台 eq）。",
-      "sourceTest": "spec §4.3 / §4.6 / QA B4 / 非阻断#6",
+      "description": "Hourly 编排（假 client）：普通 both 12 桶/双口径；backtest source+config 窗口；dirty window（windowSource=missing、summary 平台取 expandPlatforms）；平台集来自 tokensByHour 有效行（无效 discovered_at 不带平台）；毕业失配/count null/重试最多3次(2×1000ms)/耗尽平台失败 null 传播；count>1000 ms 二分；token 30 满页截断（恰 30000 行）；缓存 60s HIT 与 refresh；元数据错误文案含（message）且顶层 status=404；45d clamp（windowEndSource=clamped）；查询红线（wss_events 无 order、单平台 eq）；每条结果带 logs{info,warn,error}（StubLogger 第三参 message，真实服务调用）。",
+      "sourceTest": "spec §4.3 / §4.6 / QA B4 + B7 / 非阻断#6",
       "notes": null,
       "input": {
         "cases": [
@@ -2560,7 +2560,12 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "backtest_source_experiment_empty_tokens",
@@ -2793,7 +2798,12 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "dirty_window_missing_start_source_platform_both",
@@ -2914,7 +2924,14 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [
+                "时间窗不可用（start=null end=2026-11-18T12:00:00.000Z），返回空序列"
+              ],
+              "error": []
+            }
           },
           {
             "name": "dirty_window_end_le_start",
@@ -3035,7 +3052,14 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [
+                "时间窗不可用（start=2026-11-18T12:00:00.000Z end=2026-11-18T12:00:00.000Z），返回空序列"
+              ],
+              "error": []
+            }
           },
           {
             "name": "platform_set_from_valid_tokensByHour",
@@ -3284,7 +3308,12 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "grad_mismatch_platform_error_null_propagation",
@@ -3843,7 +3872,14 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": [
+                "毕业事件拉取失败（platform=fourmeme）: 毕业窗口对账失配（无序页 1 ≠ count 5）: platform=fourmeme 2026-11-18T00:30:00.000Z~2026-11-18T06:30:00.000Z"
+              ]
+            }
           },
           {
             "name": "grad_count_null_platform_error",
@@ -4402,7 +4438,14 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": [
+                "毕业事件拉取失败（platform=flap）: wss_events graduation count 形状异常（null）: platform=flap"
+              ]
+            }
           },
           {
             "name": "grad_retry_two_failures_then_success",
@@ -4672,7 +4715,12 @@
             "timerDelays": [
               1000,
               1000
-            ]
+            ],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "grad_fail_three_attempts",
@@ -4941,7 +4989,14 @@
             "timerDelays": [
               1000,
               1000
-            ]
+            ],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": [
+                "毕业事件拉取失败（platform=fourmeme）: wss_events graduation 查询失败（fourmeme 2026-11-18T01:00:00.000Z~2026-11-18T02:00:00.000Z，连续 3 次）: grad boom"
+              ]
+            }
           },
           {
             "name": "grad_bisection_count_gt_1000",
@@ -5367,7 +5422,12 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "token_pages_30_full_truncated",
@@ -5586,7 +5646,14 @@
               ],
               "anyOrderOnWssEvents": false
             },
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [
+                "experiment_tokens 超过 30000 行保护上限，截断统计"
+              ],
+              "error": []
+            }
           },
           {
             "name": "cache_hit_and_refresh",
@@ -6277,7 +6344,12 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           },
           {
             "name": "metadata_error_with_message_suffix",
@@ -6307,7 +6379,13 @@
                 ]
               }
             ],
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            },
+            "status": 404
           },
           {
             "name": "window_clamped_45d",
@@ -6526,7 +6604,12 @@
               ],
               "anyOrderOnWssEvents": false
             },
-            "timerDelays": []
+            "timerDelays": [],
+            "logs": {
+              "info": [],
+              "warn": [],
+              "error": []
+            }
           }
         ]
       }

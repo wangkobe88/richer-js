@@ -694,14 +694,24 @@ function buildTickCacheDefs() {
       rows: engRows.filter((r) => r.platform === 'fourmeme'),
       phases: [{ name: 'mutex' }],
     },
+    {
+      name: 'constructor_mutex_frozen_and_forceRefresh',
+      platforms: ['fourmeme'],
+      addresses: ['0xaaa'],
+      sourceExperimentId: 'exp-src',
+      backtestConfig: { cacheEnabled: true, frozenTickCache: true, forceRefreshCache: true },
+      rows: engRows.filter((r) => r.platform === 'fourmeme'),
+      phases: [{ name: 'mutex' }],
+    },
   ];
   defs.push({
     id: 'bt.tick_cache.engine_load',
     op: 'tick_cache.engine_load',
-    description: '引擎装载接缝：cacheEnabled=false 直拉（双平台并行、链序排序、闭区间时间窗过滤、stripSenderAddress、quote_token 透传）；缓存 warm→frozen 共享快照 + tokenAddressFilter 二次过滤 + processedDataPoints 不双计；窗口 scope 通道 env BACKTEST_TICK_CACHE_FROZEN=1；cacheEnabled=false ∧ frozenTickCache 互斥 fail-fast。',
-    sourceTest: 'spec §2.7 / §2.6 / _test_backtest_load_fast D',
+    description: '引擎装载接缝：cacheEnabled=false 直拉（双平台并行、链序排序、闭区间时间窗过滤、stripSenderAddress、quote_token 透传）；缓存 warm→frozen 共享快照 + tokenAddressFilter 二次过滤 + processedDataPoints 不双计；窗口 scope 通道 env BACKTEST_TICK_CACHE_FROZEN=1；构造期缓存互斥（frozenTickCache ∧ cacheEnabled=false / forceRefreshCache=true）用真实 BacktestEngine 构造守卫源码求值 fail-fast，logs/queries/artifacts 全空。',
+    sourceTest: 'spec §2.7 / §2.6 / §2.11 B8 / _test_backtest_load_fast D',
     notes: {
       ordering: '双平台并行装载的日志/查询完成序依赖磁盘 I/O 完成序（JS 真实并发不可确定）——fixture 对 logs 各数组与 queries 数组排序后记录（内容取自真实 JS 执行）；ticks 已由 _loadWssTicks chain-order 排序确定。',
+      constructorMutex: 'constructor_mutex_frozen_and_forceRefresh 的 error 来自 BacktestEngine.js 构造函数守卫源码块（new Function 执行，非手写文案）；Rust load_wss_ticks 构造期互斥须同文案且不触 I/O。',
     },
     input: { cases: engCases },
   });
@@ -2068,8 +2078,8 @@ function buildHourlyDefs() {
   defs.push({
     id: 'bt.hourly_stats.orchestration',
     op: 'hourly_stats.orchestration',
-    description: 'Hourly 编排（假 client）：普通 both 12 桶/双口径；backtest source+config 窗口；dirty window（windowSource=missing、summary 平台取 expandPlatforms）；平台集来自 tokensByHour 有效行（无效 discovered_at 不带平台）；毕业失配/count null/重试最多3次(2×1000ms)/耗尽平台失败 null 传播；count>1000 ms 二分；token 30 满页截断（恰 30000 行）；缓存 60s HIT 与 refresh；元数据错误文案含（message）；45d clamp（windowEndSource=clamped）；查询红线（wss_events 无 order、单平台 eq）。',
-    sourceTest: 'spec §4.3 / §4.6 / QA B4 / 非阻断#6',
+    description: 'Hourly 编排（假 client）：普通 both 12 桶/双口径；backtest source+config 窗口；dirty window（windowSource=missing、summary 平台取 expandPlatforms）；平台集来自 tokensByHour 有效行（无效 discovered_at 不带平台）；毕业失配/count null/重试最多3次(2×1000ms)/耗尽平台失败 null 传播；count>1000 ms 二分；token 30 满页截断（恰 30000 行）；缓存 60s HIT 与 refresh；元数据错误文案含（message）且顶层 status=404；45d clamp（windowEndSource=clamped）；查询红线（wss_events 无 order、单平台 eq）；每条结果带 logs{info,warn,error}（StubLogger 第三参 message，真实服务调用）。',
+    sourceTest: 'spec §4.3 / §4.6 / QA B4 + B7 / 非阻断#6',
     input: { cases: orchCases },
   });
   return defs;
@@ -2342,7 +2352,7 @@ function buildPlannerDefs() {
     description: 'run-backtests-parallel.cjs collectTaskResult 日志解析（真实源码函数求值 + fake fs/logs/git）：完整性三条 E/W/G 逐行 includes 计数；lastLineWith/afterLastMarker/afterLastBracket 截取 STATS/REPLAY/PACK(260)/PT(200)/TYPES(前4行 each300 多行)；doneText 字段顺序；失败 note 文案（退出码/三条/无收益统计/无主包/无 PT/超时）；LOG=NONE 短形状；最新 mtime 日志选择（>= 后到覆盖）；中文/emoji .slice UTF-16 截断；elapsed Math.round 与 summaryLine。',
     sourceTest: 'spec §5.2.4 / §5.5 / QA §5',
     notes: {
-      paths: 'doneText 内 LOG= 路径已规范化为 __TMP__/wt/logs/...；执行器在临时目录重建；git rev-parse 由 mock 返回 abc1234。',
+      paths: 'outPath 使用真实 runner 公式 path.join(LOG_DIR, `run-parallel-${TAG}-${task.id}.out`)（TAG=tag）；doneText 内 LOG= 路径规范化为 __TMP__/wt/logs/...；git rev-parse 由 mock 返回 abc1234。',
       serialDiff: 'serial 脚本的 grep/sed/cut 解析为 shell 实现（未导出，无单测）；本 fixture 覆盖 parallel 规则（与 serial 等价性依赖 sed 贪婪/cut 字节差异，见 spec §5.3 差异表与 RN-OQ-12）。',
     },
     input: { cases: runnerParseCases },
@@ -2494,7 +2504,7 @@ async function main() {
           'tick_cache.sample_js_base': '输出 {gzipBytes,gzipSha256,payloadBytes,payloadSha256,lineCount,newlineCount,headerHex10,trailerHex8,metaRaw,metaSha256,meta,firstLines,lastLines,firstRow,lastRow,idsStrictlyIncreasing,firstId,lastId}；input.path 为仓库相对路径；完整 2.99MB 样本路径见 largeFixtures（<REMOTE_182_WT> 占位）。',
           'tick_cache.json_serialization': 'stringifyCases/parseStringifyCases/sidecarNumeric 为 JSON.stringify 逐字节文本；cacheWrite 为真实 BacktestTickCache MISS 落盘 payload 文本/sha/bytes/meta/artifacts。',
           'tick_cache.concurrent_dedup': '同 key 两并发 getOrFetch：fetch1Calls/fetch2Calls、sameResultRef、sameRowsRef、r1/r2、pendingBeforeRelease/pendingAfter。',
-          'runner.task_result_parse': 'results[].{out{ok,result{ok,doneText,logPath,summaryLine}|error},noteLines}；真实 collectTaskResult 源码函数在 fake fs/process/execSync 下执行；LOG 路径规范化为 __TMP__；noteLines 含 frozen 时钟 ISO。',
+          'runner.task_result_parse': 'results[].{out{ok,result{ok,doneText,logPath,summaryLine}|error},noteLines}；真实 collectTaskResult 源码函数在 fake fs/process/execSync 下执行；outPath=run-parallel-<TAG>-<task.id>.out（TAG=tag）；LOG 路径规范化为 __TMP__；noteLines 含 frozen 时钟 ISO。',
           'tick_cache.flows': 'input.cases[].runs[]: 真实 BacktestTickCache.getOrFetch 脚本。run.outcome {ok,result{source,rows}|error}；calls 为脚本回调调用序；logs 三参日志；artifacts {files[{path,bytes,sha256?,text?,json?,payloadBytes,payloadSha256?,payloadText?,headerHex10,trailerHex8,gunzipError?}],dirs}（path 相对缓存根；__TMP__ 占位）；scopeDirExists。Rust 写侧 gzipBytes 按自身实际 size 自洽，比对 payload 字节/sha 与 meta 除 gzipBytes 外字段。',
           'tick_cache.helpers': 'readMeta/validateRowId/metaJson*/hasClear/getOrFetchValidation 直调结果。',
           'tick_cache.sidecars': 'tokenMeta/graduation 两组 phases：驱动真实 _loadTokenMetadataFromEvents/_loadGraduationEvents；artifacts 内 sidecar 文件 text 为逐字节契约（savedAt 已冻结）；queries 含表名/操作序；frozen phase 断言 queries=[] & getClientCalls=0。',
@@ -2510,7 +2520,7 @@ async function main() {
           'stats.log_format': 'rendered 为真实 BacktestEngine 模板表达式求值文本；toFixedCases 为 JS Number.toFixed 舍入与 x>=0 判定；templateSource 原文。',
           'round_pnl': 'roundResults[].{value(rounds/tokenPnl/spent/received/remainingCost),official,officialPnl,diff,reconcileThrows}；attributeExperimentResults 含 byType/perToken/st/unmatched/printedLines/queries 或 $jsThrow 对账错误。',
           'hourly_stats.pure': '7 个导出纯函数输入输出；Map 转有序 [key,[...]] 数组。',
-          'hourly_stats.orchestration': 'results[].{out{ok,result|steps|error},calls(或 compactCalls 摘要含 anyOrderOnWssEvents),timerDelays}；assert wss_events never has order（experiment_tokens 允许 order）。',
+          'hourly_stats.orchestration': 'results[].{out{ok,result|steps|error},calls(或 compactCalls 摘要含 anyOrderOnWssEvents),timerDelays,logs{info,warn,error},status?(仅错误带 status 时，如 metadata 404)}；logs 为 StubLogger 记录的第三参 message；assert wss_events never has order（experiment_tokens 允许 order）。',
           'runner.scope_planner': 'scopeResults/buildKeys（含 planner windowScopeKey vs engine buildWindowCacheScopeKey）/plannerResults 逐步 steps + final state。',
         },
       },

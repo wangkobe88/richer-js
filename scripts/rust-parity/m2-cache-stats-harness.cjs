@@ -693,6 +693,28 @@ OPS['tick_cache.engine_load'] = async (input, ctx) => {
   const { BacktestTickCache } = getCacheMod();
   const B = getEngineMod();
   const proto = B.BacktestEngine.prototype;
+  const enginePath = path.join(ROOT, 'src/trading-engine/implementations/BacktestEngine.js');
+  const engineSrc = fs.readFileSync(enginePath, 'utf8');
+  const guardStart = engineSrc.indexOf('    {\n      const _btCacheCfg = this._experiment?.config?.backtest || {};');
+  const guardEndMarker = '\n    }\n    const wsSection';
+  const guardEnd = guardStart >= 0 ? engineSrc.indexOf(guardEndMarker, guardStart) : -1;
+  if (guardStart < 0 || guardEnd < 0) throw new Error('[harness] 未找到 BacktestEngine 构造期缓存互斥守卫源码');
+  const guardSrc = engineSrc.slice(guardStart, guardEnd + '\n    }'.length);
+  const guardRequire = (id) => {
+    if (String(id).startsWith('.')) return require(path.resolve(path.dirname(enginePath), id));
+    return require(id);
+  };
+  const runConstructorCacheGuard = (btCfg, logger) => {
+    const fakeThis = {
+      _experiment: { config: { backtest: btCfg } },
+      _experimentId: 'bt-m2',
+      _frozenTickCache: false,
+      _tickCache: null,
+      logger,
+    };
+    const fn = new Function('require', 'process', guardSrc);
+    fn.call(fakeThis, guardRequire, process);
+  };
   const results = [];
   for (const c of input.cases || []) {
     const caseDir = path.join(ctx.tmpRoot, 'eng-' + c.name);
@@ -738,18 +760,37 @@ OPS['tick_cache.engine_load'] = async (input, ctx) => {
     const caseOut = { name: c.name, phases: [] };
     for (const phase of c.phases || []) {
       logger.reset();
-      const { stub, fake } = mkStub(phase);
       if (phase.envFrozen) process.env.BACKTEST_TICK_CACHE_FROZEN = '1';
       let outcome;
+      let fake;
+      let metricsRef = null;
       try {
-        await stub._loadWssTicks();
-        outcome = {
-          ok: true,
-          ticks: stub._ticks,
-          processedDataPoints: stub.metrics.processedDataPoints,
-        };
+        const btCfg = Object.assign({}, c.backtestConfig || {});
+        const effectiveFrozen = btCfg.frozenTickCache === true || process.env.BACKTEST_TICK_CACHE_FROZEN === '1';
+        let guardError = null;
+        if (effectiveFrozen && (btCfg.cacheEnabled === false || btCfg.forceRefreshCache === true)) {
+          try {
+            runConstructorCacheGuard(btCfg, logger);
+          } catch (e) {
+            guardError = e;
+          }
+        }
+        if (guardError) {
+          fake = { calls: [] };
+          outcome = { ok: false, error: guardError, processedDataPoints: 0 };
+        } else {
+          const st = mkStub(phase);
+          fake = st.fake;
+          metricsRef = st.stub.metrics;
+          await st.stub._loadWssTicks();
+          outcome = {
+            ok: true,
+            ticks: st.stub._ticks,
+            processedDataPoints: st.stub.metrics.processedDataPoints,
+          };
+        }
       } catch (e) {
-        outcome = { ok: false, error: e, processedDataPoints: stub.metrics.processedDataPoints };
+        outcome = { ok: false, error: e, processedDataPoints: metricsRef ? metricsRef.processedDataPoints : 0 };
       } finally {
         if (phase.envFrozen) delete process.env.BACKTEST_TICK_CACHE_FROZEN;
       }
@@ -1861,12 +1902,24 @@ OPS['round_pnl'] = async (input, ctx) => {
   return { roundResults, attributeExperimentResults: expResults };
 };
 
-function loadHourlyModuleWithStub(fakeRef) {
+function loadHourlyModuleWithStub(fakeRef, logSink) {
   const srcPath = path.join(ROOT, 'src/web/services/ExperimentHourlyStatsService.js');
   const src = fs.readFileSync(srcPath, 'utf8');
   class StubLogger {
     constructor() {}
-    info() {} warn() {} error() {} debug() {}
+    _push(level, args) {
+      if (!logSink) return;
+      let msg;
+      if (args.length >= 3 && typeof args[2] === 'string') msg = args[2];
+      else if (args.length >= 2 && typeof args[1] === 'string') msg = args[1];
+      else if (typeof args[0] === 'string') msg = args[0];
+      else msg = args.map((x) => String(x)).join(' ');
+      logSink[level].push(msg);
+    }
+    info(...args) { this._push('info', args); }
+    warn(...args) { this._push('warn', args); }
+    error(...args) { this._push('error', args); }
+    debug(...args) { this._push('debug', args); }
   }
   const customRequire = (id) => {
     if (String(id).includes('dbManager')) return { dbManager: { getClient: () => fakeRef.client } };
@@ -2032,10 +2085,12 @@ OPS['hourly_stats.orchestration'] = async (input, ctx) => {
   const results = [];
   for (const c of input.cases || []) {
     const fake = makeHourlyFake(c.script || {});
-    const mod = loadHourlyModuleWithStub(fake);
+    const logs = { info: [], warn: [], error: [] };
+    const mod = loadHourlyModuleWithStub(fake, logs);
     const svc = new mod.ExperimentHourlyStatsService();
     const tBefore = ctx.timers.length;
     let out;
+    let errorStatus;
     try {
       if (c.callsPlan) {
         const steps = [];
@@ -2081,6 +2136,7 @@ OPS['hourly_stats.orchestration'] = async (input, ctx) => {
       }
     } catch (e) {
       out = { ok: false, error: e };
+      errorStatus = e && e.status;
     }
     let callsOut = fake.calls;
     if (c.compactCalls) {
@@ -2103,12 +2159,15 @@ OPS['hourly_stats.orchestration'] = async (input, ctx) => {
         anyOrderOnWssEvents,
       };
     }
-    results.push({
+    const entry = {
       name: c.name,
       out,
       calls: callsOut,
       timerDelays: ctx.timers.slice(tBefore),
-    });
+      logs,
+    };
+    if (errorStatus !== undefined) entry.status = errorStatus;
+    results.push(entry);
   }
   return { results };
 };
@@ -2122,8 +2181,9 @@ OPS['runner.task_result_parse'] = async (input, ctx) => {
   src = src.replace(/\nmain\(\)\.catch\(\(e\) => \{[\s\S]*$/, '\n');
   src += '\nmodule.exports.__test = { collectTaskResult, countLinesWith, lastLineWith, afterLastMarker, afterLastBracket };\n';
   const runnerCodec = src;
+  const runnerTag = input.tag || 'tag';
   const fakeProcess = {
-    argv: ['node', 'run-backtests-parallel.cjs', 'ancestor', 'tag', '3600', 'PT333', 'v185', 'exp1'],
+    argv: ['node', 'run-backtests-parallel.cjs', 'ancestor', runnerTag, '3600', 'PT333', 'v185', 'exp1'],
     env: { EXPECT_FP: 'FP183', FROZEN_MODE: 'auto' },
     exit(code) { throw new Error(`[harness] runner process.exit(${code})`); },
     on() {},
@@ -2173,7 +2233,8 @@ OPS['runner.task_result_parse'] = async (input, ctx) => {
     let out;
     try {
       const t0 = H_FROZEN_NOW_MS() - (c.elapsedMs === undefined ? 0 : c.elapsedMs);
-      const outPath = path.join(fakeWt, 'logs', c.outPathName || `${c.task.id}.out`);
+      const caseTag = c.tag || runnerTag;
+      const outPath = path.join(logsDir, `run-parallel-${caseTag}-${c.task.id}.out`);
       const res = test.collectTaskResult(c.task, c.frozen === true, c.code === undefined ? 0 : c.code, c.signal === undefined ? null : c.signal, c.timedOut === true, t0, outPath);
       out = { ok: true, result: res };
     } catch (e) {
