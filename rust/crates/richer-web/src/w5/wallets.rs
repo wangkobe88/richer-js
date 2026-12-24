@@ -47,6 +47,32 @@ pub fn get_wallet_by_address(state: &WebAppState, address: &str, chain: &str) ->
     }
 }
 
+/// `getWalletByAddress` when the address value cannot be coerced to a string:
+/// the JS fake client records the select query with the raw filter value and
+/// throws during matching; getWalletByAddress catches → null.
+fn get_wallet_by_address_raw(state: &WebAppState, filter_val: Value) -> Option<Value> {
+    let mut q = Query::select("wallets", "*");
+    q.call
+        .filters
+        .push(("ilike".to_string(), "address".to_string(), filter_val));
+    let q = q.eq_str("chain", "bsc").single();
+    match repo::exec(state.db.as_ref(), q) {
+        Ok(resp) => resp.rows.into_iter().next().filter(js::truthy),
+        Err(_) => None,
+    }
+}
+
+/// Wallet lookup with JS ToPrimitive semantics for body-sourced addresses.
+fn lookup_wallet_address(state: &WebAppState, addr_jv: &JsVal) -> Option<Value> {
+    match addr_jv.js_to_string_checked() {
+        Ok(s) => get_wallet_by_address(state, &s, "bsc"),
+        Err(_) => {
+            let raw = js::jsval_to_value(addr_jv).unwrap_or(Value::Null);
+            get_wallet_by_address_raw(state, raw)
+        }
+    }
+}
+
 /// `getWalletById(id)` — `.eq('id', id).single()`; errors → null.
 #[allow(dead_code)]
 pub fn get_wallet_by_id(state: &WebAppState, id: &str) -> Option<Value> {
@@ -86,15 +112,15 @@ impl CreateOutcome {
 }
 
 /// `createWallet({address, name?, category?, chain?})`.
-fn create_wallet_with_addr_str(
+fn create_wallet_inner(
     state: &WebAppState,
+    address_jv: &JsVal,
     address: Value,
-    address_str: &str,
     name: Option<Value>,
     category: Option<Value>,
 ) -> CreateOutcome {
     let mut body = Map::new();
-    body.insert("address".to_string(), address.clone());
+    body.insert("address".to_string(), address);
     body.insert("chain".to_string(), Value::String("bsc".to_string()));
     let name_val = match name {
         Some(v) if js::truthy(&v) => v,
@@ -116,7 +142,7 @@ fn create_wallet_with_addr_str(
         }
         Err(err) => {
             if is_duplicate_error(&err) {
-                let existing = get_wallet_by_address(state, address_str, "bsc");
+                let existing = lookup_wallet_address(state, address_jv);
                 CreateOutcome::AlreadyExists(existing.unwrap_or(Value::Null))
             } else {
                 CreateOutcome::Failed(err.message)
@@ -131,8 +157,8 @@ pub fn create_wallet(
     name: Option<Value>,
     category: Option<Value>,
 ) -> CreateOutcome {
-    let addr_str = js::to_string_opt(Some(&address));
-    create_wallet_with_addr_str(state, address, &addr_str, name, category)
+    let jv = JsVal::from_json_value(&address);
+    create_wallet_inner(state, &jv, address, name, category)
 }
 
 /// `updateWallet(id, {name?, category?})` — errors → null.
@@ -173,11 +199,26 @@ pub fn delete_wallet_by_address(state: &WebAppState, address: &str) -> bool {
 }
 
 /// `deleteWalletsByAddresses(addresses)` → `(deleted, notFound)`.
+///
+/// Per-address JS behaviors:
+/// - checked `String(address)` throws (object with non-callable `toString`):
+///   `getWalletByAddress` catches and returns null (fake client records the
+///   select with the raw filter value before matching throws) → `notFound++`;
+/// - lookup error/null → `notFound++`;
+/// - delete error caught → neither counter increments.
 pub fn delete_wallets_by_addresses(state: &WebAppState, addresses: &[JsVal]) -> (i64, i64) {
     let mut deleted = 0i64;
     let mut not_found = 0i64;
     for address in addresses {
-        let addr_str = js::to_string_js_val(address);
+        let addr_str = match address.js_to_string_checked() {
+            Ok(s) => s,
+            Err(_) => {
+                let raw = js::jsval_to_value(address).unwrap_or(Value::Null);
+                let _ = get_wallet_by_address_raw(state, raw);
+                not_found += 1;
+                continue;
+            }
+        };
         let existing = get_wallet_by_address(state, &addr_str, "bsc");
         if existing.is_none() {
             not_found += 1;
@@ -213,7 +254,7 @@ pub fn bulk_create_wallets(state: &WebAppState, wallets: &[Value]) -> Result<Bul
         };
         let addr = match address_val {
             None | Some(Value::Null) => None,
-            Some(Value::String(s)) => Some(s.to_ascii_lowercase()),
+            Some(Value::String(s)) => Some(s.to_lowercase()),
             Some(_) => {
                 return Err(W5Error::plain(
                     "w.address.toLowerCase is not a function",
@@ -269,11 +310,12 @@ pub fn create_wallet_route(state: &WebAppState, req: &Request) -> Response {
     if !address.as_ref().map(js::truthy_js).unwrap_or(false) {
         return error_json(400, "钱包地址不能为空");
     }
-    let address_str = js::to_string_opt_js(address.as_ref());
-    let outcome = create_wallet_with_addr_str(
+    let address_jv = address.unwrap_or(JsVal::Null);
+    let address_val = js::jsval_to_value(&address_jv).unwrap_or(Value::Null);
+    let outcome = create_wallet_inner(
         state,
-        address.as_ref().and_then(js::jsval_to_value).unwrap_or(Value::Null),
-        &address_str,
+        &address_jv,
+        address_val,
         body_prop(req, "name").and_then(|v| js::jsval_to_value(&v)),
         body_prop(req, "category").and_then(|v| js::jsval_to_value(&v)),
     );
@@ -350,12 +392,9 @@ pub fn add_single_wallet(state: &WebAppState, req: &Request) -> Response {
     if !address.as_ref().map(js::truthy_js).unwrap_or(false) {
         return error_json(400, "钱包地址不能为空");
     }
-    let addr_val = address
-        .as_ref()
-        .and_then(js::jsval_to_value)
-        .unwrap_or(Value::Null);
-    let addr_str = js::to_string_opt_js(address.as_ref());
-    if let Some(existing) = get_wallet_by_address(state, &addr_str, "bsc") {
+    let address_jv = address.unwrap_or(JsVal::Null);
+    let addr_val = js::jsval_to_value(&address_jv).unwrap_or(Value::Null);
+    if let Some(existing) = lookup_wallet_address(state, &address_jv) {
         let body = obj_req(vec![
             ("success", Value::Bool(true)),
             ("message", Value::String("钱包已存在".to_string())),
@@ -372,7 +411,7 @@ pub fn add_single_wallet(state: &WebAppState, req: &Request) -> Response {
         body_prop(req, "category").as_ref(),
         Value::String("pump_group".to_string()),
     );
-    let result = create_wallet_with_addr_str(state, addr_val, &addr_str, Some(name), Some(category));
+    let result = create_wallet_inner(state, &address_jv, addr_val, Some(name), Some(category));
     match result {
         CreateOutcome::Created(data) => {
             let body = obj_req(vec![

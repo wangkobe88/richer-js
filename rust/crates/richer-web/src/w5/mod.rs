@@ -98,11 +98,27 @@ pub fn obj_pairs(pairs: Vec<(&str, Value)>) -> Value {
     Value::Object(map)
 }
 
-/// JS `value || ''` over an optional JS value.
-pub fn or_empty_string(v: Option<&JsVal>) -> String {
+/// JS `String(value || '')` with ToPrimitive TypeError propagation.
+pub fn or_empty_string_checked(v: Option<&JsVal>) -> Result<String, String> {
     match v {
-        Some(x) if js::truthy_js(x) => js::to_string_js_val(x),
-        _ => String::new(),
+        Some(x) => x.js_or_empty_string_checked(),
+        None => Ok(String::new()),
+    }
+}
+
+/// JS `String(value)` on an optional JS value (`None` = `undefined`).
+pub fn to_string_opt_checked(v: Option<&JsVal>) -> Result<String, String> {
+    match v {
+        Some(x) => x.js_to_string_checked(),
+        None => Ok("undefined".to_string()),
+    }
+}
+
+/// JS `Number(value)` on an optional JS value (`None` = `undefined` -> NaN).
+pub fn number_opt_checked(v: Option<&JsVal>) -> Result<f64, String> {
+    match v {
+        Some(x) => x.js_to_number_checked(),
+        None => Ok(f64::NAN),
     }
 }
 

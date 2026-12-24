@@ -3,7 +3,7 @@
 //! `/ave-tx-test` is registered near the end of the baseline router and included
 //! here.
 
-use crate::http::Request;
+use crate::http::{decode_path_param, Request};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PagePattern {
@@ -77,46 +77,81 @@ pub fn strip_optional_trailing_slash(path: &str) -> &str {
     }
 }
 
+/// Result of matching a GET/HEAD page request (Express 5 route matching +
+/// `decodeURIComponent` on captured params: malformed percent → 500
+/// `Failed to decode param '<raw>'` via the error middleware, zero DB).
+pub enum PageMatch {
+    NoMatch,
+    Matched(&'static PageRoute),
+    DecodeError(String),
+}
+
 /// Match a GET/HEAD page request to its route.
-pub fn match_page(req: &Request) -> Option<&'static PageRoute> {
+pub fn match_page(req: &Request) -> PageMatch {
     if !(req.method_is("GET") || req.method_is("HEAD")) {
-        return None;
+        return PageMatch::NoMatch;
     }
     let path = strip_optional_trailing_slash(req.path());
     for route in PAGE_ROUTES {
-        if pattern_matches(route.pattern, path) {
-            return Some(route);
+        match pattern_match(route.pattern, path) {
+            PatternOutcome::NoMatch => {}
+            PatternOutcome::Matched => return PageMatch::Matched(route),
+            PatternOutcome::DecodeError(msg) => return PageMatch::DecodeError(msg),
         }
     }
-    None
+    PageMatch::NoMatch
 }
 
-fn pattern_matches(pattern: PagePattern, path: &str) -> bool {
+enum PatternOutcome {
+    NoMatch,
+    Matched,
+    DecodeError(String),
+}
+
+fn pattern_match(pattern: PagePattern, path: &str) -> PatternOutcome {
     match pattern {
-        PagePattern::Static(literal) => path.eq_ignore_ascii_case(literal),
+        PagePattern::Static(literal) => {
+            if path.eq_ignore_ascii_case(literal) {
+                PatternOutcome::Matched
+            } else {
+                PatternOutcome::NoMatch
+            }
+        }
         PagePattern::ParamSuffix { prefix, suffix } => {
             if path.len() <= prefix.len() + suffix.len() {
-                return false;
+                return PatternOutcome::NoMatch;
             }
             let lower = path.to_ascii_lowercase();
             let prefix_l = prefix.to_ascii_lowercase();
             let suffix_l = suffix.to_ascii_lowercase();
             if !lower.starts_with(&prefix_l) || !lower.ends_with(&suffix_l) {
-                return false;
+                return PatternOutcome::NoMatch;
             }
             let middle = &path[prefix.len()..path.len() - suffix.len()];
-            !middle.is_empty() && !middle.contains('/')
+            if middle.is_empty() || middle.contains('/') {
+                return PatternOutcome::NoMatch;
+            }
+            match decode_path_param(middle) {
+                Ok(_) => PatternOutcome::Matched,
+                Err(msg) => PatternOutcome::DecodeError(msg),
+            }
         }
         PagePattern::ParamOnly { prefix } => {
             if path.len() <= prefix.len() {
-                return false;
+                return PatternOutcome::NoMatch;
             }
             let prefix_l = prefix.to_ascii_lowercase();
             if !path.to_ascii_lowercase().starts_with(&prefix_l) {
-                return false;
+                return PatternOutcome::NoMatch;
             }
             let middle = &path[prefix.len()..];
-            !middle.is_empty() && !middle.contains('/')
+            if middle.is_empty() || middle.contains('/') {
+                return PatternOutcome::NoMatch;
+            }
+            match decode_path_param(middle) {
+                Ok(_) => PatternOutcome::Matched,
+                Err(msg) => PatternOutcome::DecodeError(msg),
+            }
         }
     }
 }

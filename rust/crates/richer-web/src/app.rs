@@ -248,15 +248,19 @@ impl WebApp {
         if let Some(resp) = crate::w6::dispatch(&self.state, req) {
             return resp;
         }
-        if let Some(page) = pages::match_page(req) {
-            return match self.serve_page(req, page) {
-                StaticOutcome::Handled(resp) => resp,
-                StaticOutcome::Error(message) => self.error_response(&message),
-                StaticOutcome::HttpError { message, headers } => {
-                    self.error_response_with_headers(&message, &headers)
-                }
-                StaticOutcome::NotHandled => not_found_response(),
-            };
+        match pages::match_page(req) {
+            pages::PageMatch::Matched(page) => {
+                return match self.serve_page(req, page) {
+                    StaticOutcome::Handled(resp) => resp,
+                    StaticOutcome::Error(message) => self.error_response(&message),
+                    StaticOutcome::HttpError { message, headers } => {
+                        self.error_response_with_headers(&message, &headers)
+                    }
+                    StaticOutcome::NotHandled => not_found_response(),
+                };
+            }
+            pages::PageMatch::DecodeError(message) => return self.error_response(&message),
+            pages::PageMatch::NoMatch => {}
         }
         not_found_response()
     }

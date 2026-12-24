@@ -1103,6 +1103,35 @@ fn w5_route_dispatch_edges_and_pages() {
     assert_eq!(resp.status, 200);
     assert_eq!(body_json(&resp), json!({"success": true, "data": []}));
 
+    // Shared page routes: Express decodes captured `:param` segments; malformed
+    // percent → 500 `Failed to decode param '<raw>'` zero DB (all W1-W8 pages).
+    let b = build(json!({"wallets": []}), json!({}));
+    for (path, raw) in [
+        ("/experiment/%ZZ/manual", "%ZZ"),
+        ("/experiment/%E0%A4%A/manual", "%E0%A4%A"),
+        ("/experiment/%ZZ", "%ZZ"),
+        ("/experiment/%ZZ/signals", "%ZZ"),
+        ("/trader/%ZZ", "%ZZ"),
+    ] {
+        let resp = b.app.handle(req("GET", path, None));
+        assert_eq!(resp.status, 500, "path {path}");
+        assert_eq!(
+            body_json(&resp),
+            json!({"success": false, "error": format!("Failed to decode param '{raw}'")}),
+            "path {path}"
+        );
+    }
+    assert!(calls(&b.db).is_empty(), "page decode errors must not touch DB");
+    // Valid percent-encoded params decode fine and still serve the template.
+    let resp = b.app.handle(req("GET", "/experiment/%61bc/manual", None));
+    assert_eq!(resp.status, 200);
+    assert_eq!(resp.header("content-type"), Some("text/html; charset=utf-8"));
+    let resp = b.app.handle(req("GET", "/trader/%61bc", None));
+    assert_eq!(resp.status, 200);
+    // Malformed percent on a static literal page does not match/decode → 404.
+    let resp = b.app.handle(req("GET", "/wallets%ZZ", None));
+    assert_eq!(resp.status, 404);
+
     // Pages (W5): served via W1 template mechanism; bytes equal template file.
     let repo_root = WebRoots::default_repo_root().repo_root;
     for (path, template) in [

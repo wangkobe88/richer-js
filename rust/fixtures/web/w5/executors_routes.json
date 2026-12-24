@@ -3317,6 +3317,340 @@
           }
         ]
       }
+    },
+    {
+      "id": "w5-exec-create-name-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": {
+            "toString": 1
+          },
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-address-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": {
+            "toString": 1
+          },
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-reserve-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-put-name-tostring",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-put-address-tostring",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-put-reserve-tostring",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "reserve_native": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
     }
   ]
 }

@@ -46,7 +46,7 @@ pub fn list_live_wallets(state: &WebAppState) -> Response {
                 );
             }
         };
-        let addr_lower = addr_str.to_ascii_lowercase();
+        let addr_lower = addr_str.to_lowercase();
         if seen.contains(&addr_lower) {
             continue;
         }
