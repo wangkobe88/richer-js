@@ -1027,16 +1027,17 @@ _calculateBuyAmount(signal):
     - normal（且 writeNormalSignals=true 才有 signalId）：`{execution_status:'blocked', execution_reason:'未归入任何点位类型（丢弃不交易）'}`。
     - 统一门层（`_gateLayerEvaluate` 内部经 `_queueSignalMetadataWrite`→`_updateSignalMetadata`→buffer）：`{factorCheck, tpaGate, actFrontGate, cheatCheck, buyPoint, gateLayer, [tpaFactors]}`（各段形状见 M3 gate-layer spec；五段恒在场，`computed` 紧凑版）。
     - 旧门链：`{factorCheck: info}` / `{actFrontGate: …}` / `{cheatCheck: info}` / `{buyPoint: …}` 逐门 `_updateSignalMetadata`（失败 warn 吞）；FP/Bp/作弊拒时 `_updateSignalStatus(signalId,'failed',{message,reason})` → 覆写 `_bufferSignalUpdate` 合并为 `{executed:false, metadata:{execution_status:'failed', execution_reason:…, execution_error?}}`（`_updateSignalStatus` 覆写 L4752：`result.message`/`result.reason`→execution_reason，`result.error`→execution_error）。
+    - **signal `executed_at` 无键（R2）**：BacktestEngine 覆写 `_updateSignalStatus`（L4752-4761）不写 `metadata.executed_at`（基类墙钟 executed_at 不带；`TradeSignal.toDatabaseFormat` 亦无该列）→ 全部回测信号（blocked/executed/failed）metadata 恒无 `executed_at`；fixture 断言 absent。
     - FP 拒后重试：`_fpRetryOnReject`/`__fpRetryTickInner` 写 `metadata.fpRetry`（`{budget, firePriceBnb, signalCreatedAt, attempts:[{n,verdict,reason,at}], skipped?, exhausted?, expired?}`；键存在性按 core spec §10）。
     - 预检查/legacy：失败 `{tokenCreateTime, trendFactors, narrativeCall, narrativeLeaderCheck, preBuyCheckFactors:{...buildPreBuyCheckFactorValues(preBuyCheckResult||{}), permanentBlockTriggered, permanentBlockCondition}, preBuyCheckResult:{canBuy:false, reason:blockReason}, execution_status:'failed'}` + `executed:false`；GMGN 失败 `{gmgnCheck:{...gmgnCheckInfo, execution_status:'failed'}, executed:false}`；通过 `{tokenCreateTime, trendFactors, narrativeCall, narrativeLeaderCheck, gmgnCheck: gmgnCheckInfo, preBuyCheckFactors: buildPreBuyCheckFactorValues(preBuyCheckResult), preBuyCheckResult:{canBuy:true, reason: preBuyCheckResult.checkReason||'passed'}}`。
     - burstCooldown 启用且有 signalId：`{burstCooldownArm:{armed: t189SbwBurst}}`。
     - 买入成功：`{executed:true, metadata:{execution_status:'executed'}}`；失败：`{executed:false, metadata:{execution_status:'failed', tradeResult: result}}`。
 - **SELL INSERT**（`_emitSellSignal`）：`signal_type:'SELL', action:'sell', confidence:80, reason: strategy.name, executed:false, created_at: nowTs ISO`；metadata：`price, strategyId, strategyName, buyPrice（= holding?.averagePurchasePrice||token.buyPrice → 恒 token.buyPrice=最后买入价）, profitPercent(按同一 buyPrice 现算), holdDuration((nowTs-token.buyTime)/1000 或 null), ...signal.factors(trendFactors), [stallClose: stallTriggerContext(factors,strategy) 当 isStallSellLeg], [sellPointType, sellGateLayer 当 sellGate?.gateLayer], [sellDebounce]`；signal 构造期带 `cardTrade`（cards 启用时）。
-  - **被卖过滤拦截行全键（B5 补全）**：`TradeSignal.toDatabaseFormat` 全键同 SELL INSERT（`id`, `experiment_id`, `token_address`, `token_symbol`, `chain`, `signal_type:'SELL'`, `action:'sell'`, `confidence:0`, `reason:'🛡 因子卖出过滤拦截（<rule>）'`, `gmgn_security_raw_data:null`, `gmgn_token_info_raw_data:null`, `executed:false`, `created_at`）；metadata 全键 `{execution_status:'blocked', execution_reason:reason, factorSellFilter:res.info, strategyId, strategyName, price, currentPrice, profitPercent, buyPrice, holdDuration, sellPercentage, [cardTrade], [stallClose], [sellPointType], [sellGateLayer], [sellDebounce?]}`（以 `_persistFactorSellFilterSignal` 基类实参为准；`factorSellFilter` info 形状见 `factor-sell-filter.js`；同 (token,腿) 连续拦截只落首行）。
+  - **被卖过滤拦截行全键（B5 补全）**：`TradeSignal.toDatabaseFormat` 全键同 SELL INSERT（`id`, `experiment_id`, `token_address`, `token_symbol`, `chain`, `signal_type:'SELL'`, `action:'sell'`, `confidence:0`, `reason:'🛡 因子卖出过滤拦截（<rule>）'`, `gmgn_security_raw_data:null`, `gmgn_token_info_raw_data:null`, `executed:false`, `created_at`）；metadata 全键 `{execution_status:'blocked', execution_reason:reason, factorSellFilter:res.info, strategyId, strategyName, price, currentPrice, profitPercent, [stallClose], [sellPointType], [sellGateLayer]}`（**8 必选键 + 3 可选段；无 `buyPrice/holdDuration/sellPercentage/cardTrade/sellDebounce`**；JS 实参 `_persistFactorSellFilterSignal` L2993-3022；`factorSellFilter` info 形状见 `factor-sell-filter.js`；同 (token,腿) 连续拦截只落首行；fixture 须断言 absent 这 5 键）。
   - sellDebounce 留痕：旁路 `{mode:'bypass'}`（`sellDebounceBypassTrace`）；确认窗 fire `sellDebounceFireTrace(info, fireTs)` = `{mode:'window', debounceMs, minTicks, maxWaitMs, waitMs: Math.max(0,Math.round(fireTs-startTs)), ticks: info.ticksSeen, [type: info.typeKey 若 truthy], [forced:true 若 info.forced===true]}`；硬出口/强平/毕业不传=无该键。
   - sellGateLayer/sellPointType：仅 `sellGate && sellGate.gateLayer` 时写入（`sellPointType: sellGate.pointType`）；硬出口/过滤未启用不写。
   - 更新：成功 `{executed:true, metadata:{execution_status:'executed'}}`；失败 `{executed:false, metadata:{execution_status:'failed', tradeResult: result}}`。
-- **被卖出过滤门拦截行**（`_persistFactorSellFilterSignal` 基类 L2993，**直接 `TradeSignal.save()`，不走 writeBuffer**）：`signalType:'SELL', action:'sell', confidence:0, reason:'🛡 因子卖出过滤拦截（<rule>）', executed:false, created_at: (finite(nowTs)? nowTs : Date.now())`；metadata：`{execution_status:'blocked', execution_reason: reason, factorSellFilter: res.info, strategyId, strategyName, price, currentPrice, profitPercent, [stallClose], [sellPointType], [sellGateLayer]}`。同 `(token,腿)` 连续拦截只落首行（`_factorSellFilterLogSeen` 去重）。
+- **被卖出过滤门拦截行**（`_persistFactorSellFilterSignal` 基类 L2993，**直接 `TradeSignal.save()`，不走 writeBuffer**）：`signalType:'SELL', action:'sell', confidence:0, reason:'🛡 因子卖出过滤拦截（<rule>）', executed:false, created_at: (finite(nowTs)? nowTs : <注入 Clock SellFilterSignalCreatedAtFallback>)`；metadata：`{execution_status:'blocked', execution_reason: reason, factorSellFilter: res.info, strategyId, strategyName, price, currentPrice, profitPercent, [stallClose], [sellPointType], [sellGateLayer]}`（`strategyId`/`strategyName` 来自 `strategy?.id || null`、`strategy?.name || null`；**无 buyPrice/holdDuration/sellPercentage/cardTrade/sellDebounce**）。同 `(token,腿)` 连续拦截只落首行（`_factorSellFilterLogSeen` 去重）。
 - **强平信号行**（`_forceSellAllRemaining`）：`signal_type:'SELL', action:'sell', confidence:80, reason:'回放结束强平', created_at: lastTs ISO`；metadata `{price, reason:'回放结束强平', strategyId:'force_sell', strategyName:'回放结束强平', ...trendFactors}`；成功时更新 `{executed:true, metadata:{execution_status:'executed'}}`；**失败路径不写更新**（行保持 executed=false 无 execution_status）。
 - **normal 不落库 quirk**：`_skipNormalSignalWrite` 时 `signalId=null` → `_bufferSignalUpdate` 空操作；`metrics.totalSignals++` 仍发生；触发记账 `_sgRecordTrigger` 在 normal 分支（`!resume`）仍发生（`_test_backtest_skip_normal_signal` B：0 insert/0 update、recordTrigger 1 次、totalSignals 1、返回 blocked）。
 
@@ -1080,7 +1081,7 @@ _calculateBuyAmount(signal):
 #### 5.2.5 `experiments`
 
 - status：`start()` 前/中 `_updateExperimentStatus('running')`（基类：`status, updated_at, started_at=注入 Clock ISO, stopped_at=null`）；`_runMainLoop` finally `completed` 写 `{status, updated_at, stopped_at=ISO}`；**`failed` 写 `{status, updated_at}` 且不写 `stopped_at`**（B5/B6：基类条件仅 `stopped|completed|error`）；`stop()` 中途 → `stopped`（写 stopped_at）。**基类 `_updateExperimentStatus` 内部 catch 只 log error 不抛** → `_finalStatusSet=true` 即使 DB 更新失败（quirk 逐位复刻）。
-- `config.strategyResolved`：`_resolveStrategyPack` 末尾经 `ExperimentFactory.updateConfig(expId, merged)` 写回（best-effort：返回 `success===false` 或抛异常仅 warn，**不更新内存 config**；成功/异常? 成功则 `this._experiment.config = merged`；异常只 warn 不改内存）。
+- `config.strategyResolved`：`_resolveStrategyPack` 末尾经 `ExperimentFactory.updateConfig(expId, merged)` 写回（best-effort：`updateConfig` 返回 `success===false` 仅 warn 且不更新内存；成功才替换 `this._experiment.config = merged`；抛异常同样只 warn 且不更新）。
 - `stats`：见 §5.4（权威配套 spec §4.1.4；仅 completed && `_finalStatusSet` 写 experiments.stats）。
 - 写回值中时间字段（`updated_at`/`started_at`/`stopped_at`/`strategyResolved.resolvedAt`/`savedAt`）在确定性模式下全部读注入 `Clock`（§7.2）；`experiments.status` 变更/失败不阻断进程退出码（§1.4）。
 
@@ -1088,9 +1089,9 @@ _calculateBuyAmount(signal):
 
 `BacktestWriteBuffer` 的权威契约（构造/归一化参数、六队列、`addSignalInsert` 累积器、`addSignalUpdate` 合并与全量 metadata 覆写、`flush` 串行链、`_doFlush` 四阶段顺序、表批大小 100/500、`_dbCallWithRetry` 瞬断判定/退避、降级逐条、`_batchSignalUpdates` 有界并发 8、`_batchTokenStatusUpdates` 串行、测试锚 50 项、fixture、切片 W1–W3）在 `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md` §3/§6/§7，**本文件不重复定义**。BacktestEngine 侧只锁下列接缝与 quirk：
 
-- 构造/开关：`_writeBufferEnabled = experimentConfig.backtest?.writeBufferEnabled !== false`；enabled 且 `new BacktestWriteBuffer(client, logger, opts)` 时懒建；`_writeBufferEnabled` 传 opts 来自 `backtest.dbWrite*`/`signalUpdateConcurrency`（数值归一化按权威 §3.1）。
+- 构造/开关（R4）：`initialize` 第 7 步**无条件** `new BacktestWriteBuffer(supabase, this.logger)`（**不传 opts、非懒建**；构造器默认 `dbWriteMaxAttempts=4`、`dbWriteRetryBaseMs=500`、`signalUpdateConcurrency=8`；BacktestWriteBuffer.js 支持 opts 但引擎从不传）；随后 `_writeBufferEnabled = experimentConfig.backtest?.writeBufferEnabled !== false`。**不存在 `backtest.dbWrite*` / `signalUpdateConcurrency` 配置键**（`config/default.json` 与引擎均无；opts 仅测试/宿主显式注入可传，若 Rust 暴露 opts 只作内部/测试参数，不得映射为实验配置键，映射须 divergence+Lead）。
 - 引擎写点路由（`_flushSignalWrites` / `_bufferSignalUpdate` / `executeTrade` 落 trade / `_registerToken` / token 状态更新 / snapshot）：enabled → 入队对应 `addSignalInsert/addTradeInsert/addSnapshotInsert/addTokenInsert/addTokenStatusUpdate/addSignalUpdate`；disabled → INSERT 走直写（snapshot 走 `super._createPortfolioSnapshot()` 墙钟）。
-- **quirk（§3.8 Q-WB-1，默认逐位复刻）**：`writeBufferEnabled=false` 时 `_bufferSignalUpdate` 是空操作 → 所有 signal 状态/metadata 更新（门层 metadata、executed/execution_status、失败 reason、强平 executed、burstCooldownArm 等）**静默丢失**，且不报错（代码注释「缓冲关闭仅调试用」）。Rust 默认照抄；修复只能 divergence+Lead。payload 形状/合并规则/阶段顺序/重试语义一律按权威 §3，不得另定。
+- **quirk（§3.8 Q-WB-OFF，默认逐位复刻）**：`writeBufferEnabled=false` 时 `_bufferSignalUpdate` 是空操作 → 所有 signal 状态/metadata 更新（门层 metadata、executed/execution_status、失败 reason、强平 executed、burstCooldownArm 等）**静默丢失**，且不报错（代码注释「缓冲关闭仅调试用」）。Rust 默认照抄；修复只能 divergence+Lead。payload 形状/合并规则/阶段顺序/重试语义一律按权威 §3，不得另定。
 - `primary` 关键后果（引用权威，不重复算法）：INSERT 阶段 signals 先行（trades FK 23503 约束）；trades/snapshots/experiment_tokens 并行；signal updates 等 INSERT；token status 等 INSERT；瞬断整批放弃（不逐条降级），确定性错误逐条降级丢坏保好；update 超时/重试日志为 WARN 不算 ERROR（完整性红线仍按 §5.5）。
 - `flush` 触发：主循环每 5000 tick 段边界 fire-and-forget（catch 留痕）；收尾/stop 前 `await flush`；`pendingCount` 观测。fixture/对拍输出仅比较最终行与日志语义，不比较耗时/并发交错（observation）。切片 M2-T7 消费 W1–W3（定义见权威 §6）。
 
@@ -1099,7 +1100,7 @@ _calculateBuyAmount(signal):
 `ExperimentStatsService.calculateExperimentStats/calculateTokenPnL/calculateStatsFromReturns` 的权威语义（官方统计 FIFO：过滤 success、三级排序 `created_at → executed_at → id`、epsilon 1e-8 删桶、超卖剩余仍全记 `outputAmount`、`totalCost || 1`、tie-breaker、无交易默认值、周统计澄清见权威 §4.4）与 `round-pnl`/`HourlyStats` 均定义在 `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md` §4/§6/§7，**本文件不重复展开**。本文件只锁 BacktestEngine 调用与写回耦合：
 
 - 触发：`_runMainLoop` finally 仅在 `finalStatus==='completed' && this._finalStatusSet` 时调用 `statsService.calculateExperimentStats(expId)`，随后 `_getClient().from('experiments').update({stats}).eq('id', expId)`；失败仅 `logger.error`（终态不变）；日志 `收益统计已写入` 仅此时出现（runner 判完成锚，§5.5）。
-- **trades 读取输入（B3 补全）**：`ExperimentStatsService.getTrades(expId)` 分页 `PAGE_SIZE=1000`，查询 `trades.select('*').eq('experiment_id', expId).range(offset, offset+999).order('created_at',{ascending:true})`（**无次级 order**；页循环至某页 <1000；`42P01`/`PGRST116` 错误返回 `[]` 兼容表不存在，其它 throw `查询交易数据失败: …`）。该查询是外部输入，**必须录制进 fixture**（§7.1 #23）：响应行的顺序/内容决定 FIFO tie 与 stats；对拍不得改用内部内存 trades 代替（JS 真实读 DB）。
+- **trades 读取输入（B3 补全；R3 对齐权威 §4.0 #4）**：`ExperimentStatsService.getTrades(expId)` 分页 `PAGE_SIZE=1000`。**严格对拍默认查询形状（权威 spec-B v2 §4.0 #4）**：`trades.select('*').eq('experiment_id', expId).order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset, offset+999)`（逻辑 `ORDER BY created_at ASC, id ASC`，`id` 确定序 tie；页循环至某页 <1000；`42P01`/`PGRST116` 返回 `[]`，其它 throw `查询交易数据失败: …`）。**JS 现行源码**仅 `.order('created_at',{ascending:true})` 无 id 次级键，为**已登记 divergence**（不得擅改 JS）；严格对拍 fixture 必须保证同刻行不跨页（单页或 `created_at` 唯一），使 JS 现行结果与确定序 oracle 逐位一致；录制器按 JS 实际查询形状记录、compare 允许该已登记差异（或以确定序 oracle 为比较基准）。该查询是外部输入，**必须录制进 fixture**（§7.1 #23）：响应行的顺序/内容决定 FIFO tie 与 stats；对拍不得改用内部内存 trades 代替（JS 真实读 DB）。
 - **确定性（B2/B3 硬契约）**：stats 结果按写入 DB 的 `trades.created_at`（虚拟时刻）→ `executed_at`（**由注入 Clock 产出的确定性 ISO**）→ `id`（**由注入 IdGenerator 产出的确定性 UUID**）三级排序逐位一致；**不做“事后忽略 id/executed_at 字段”的规范化**——相同确定性注入下 stats 数值、行 id、executed_at 必须逐位相等（§7.2/§7.3）。若未提供确定性注入（真实墙钟/随机 uuid），则不得声称 exact 对拍，仅作 observation/范围断言（不得进 Gate）。
 - **已闭合（§12.1 C3）**：原「executed_at 墙钟/uuid 随机导致统计非确定」不再作为风险挂起——Lead 裁定 Clock/IdGenerator 注入后逐位对拍；fixture 以注入时钟/ID 序列锁定。
 - 写回字段：`experiments.stats` 按权威 §4.1.4 形状；`calculatedAt` 读注入 Clock；`experiments.status` 终态规则见 §5.2.5。
@@ -1192,12 +1193,12 @@ Gate 0（active-surface.md）不迁：叙事引擎/Jev v1、gang、gmgnPreBuy/gm
 | 15 | 配置默认 | `config/default.json` 相关段（`minTickBnb=0.001`、`signalDebounceMs=200`、`signalDebounceMaxWaitMs=1000`、`buySignalCooldownMs=3000`、`buySignalMaxPerToken=5`、`buySignalCooldownTicks=0`、`cheatCheck`/`buyPointCheck` 段等） | 录制 default.json 哈希/内容；浅合并规则按 §2.3/§2.4 |
 | 16 | 文件路径/cwd | tick cache 默认 `cwd/data/tick-cache/backtest`；`flap-p0-fit-cache-v1.jsonl` | 注入 cacheDir/cwd；隔离临时目录；flap p0 并发写按 §7.2 E 处理 |
 | 17 | 环境变量 | `BACKTEST_TICK_CACHE_FROZEN==='1'`；DB env 由入口显式注入；`config/.env` 不隐式加载到库层 | 显式 config/flag；禁隐式 env |
-| 18 | 墙钟（决策/落库语义） | 全部调用点见 §7.2 表；关键落库：`trades.executed_at`、`experiments.updated_at/started_at/stopped_at`、`signal metadata.executed_at`、`portfolio_snapshots.snapshot_time/metadata.timestamp`、`experiments.stats.calculatedAt`、token status `updated_at`、sidecar `savedAt`、`strategyResolved.resolvedAt`、`portfolioId` | **必须注入 `Clock`**（§7.2 A）；fixture 提供 per-site 序列；不得靠忽略字段 |
+| 18 | 墙钟（决策/落库语义） | 全部调用点见 §7.2 表；关键落库：`trades.executed_at`、`experiments.updated_at/started_at/stopped_at`、`portfolio_snapshots.snapshot_time/metadata.timestamp`、`experiments.stats.calculatedAt`、token status `updated_at`、sidecar `savedAt`、`strategyResolved.resolvedAt`、`portfolioId` | **必须注入 `Clock`**（§7.2 A）；fixture 提供 per-site 序列；不得靠忽略字段 |
 | 19 | UUID / RNG | `TradeSignal.id`/`Trade.id`（`uuidv4`）；`Trade.markAsSuccess` 墙钟；PM `trade_${Date.now()}_${Math.random…}`、`rebalance_…`、`portfolio_${n}_${Date.now()}`；engine fallback `engine_${Date.now()}_${Math.random…}`；`BacktestEngine` ctor `backtest_${Date.now()}` | **必须注入 `IdGenerator` + Clock**（§7.2 A）；fixture 提供 id 序列；`Math.random` 调用全部由 IdGenerator 替代，零直接随机 |
 | 20 | 网络/外部 API | 回测仅 DB HTTP；legacy 服务不迁（§2.7 fail-fast/零调用）；因子代门链零 Jev/零外部；无链上 RPC | 对拍禁用网络；fixture HTTP 层返回 recorded response；未录请求=显式失败（不静默空） |
 | 21 | 进程级 static 状态 | FA rosters、fresh profiles、TPA cache、FA marketFeed 开关、叙事 override（不迁）等 | 每 fixture 新进程或显式 reset/注入；复位顺序固定；fixture 记录静态输入 |
 | 22 | 排序/时间顺序副作用 | JS `Array.sort` 稳定、Map/Set 插入序、`Promise.all` 完成序、`_mapPool` 输入序 | Rust 保序容器（IndexMap/Vec）；并发完成序按 §7.2 B/C 的脚本；禁止改用无序 map/并行未控序 |
-| 23 | **stats trades 读取输入（B3 新增）** | `ExperimentStatsService.getTrades(expId)`：`trades.select('*').eq('experiment_id',expId).range(offset,offset+999).order('created_at',{ascending:true})`（`PAGE_SIZE=1000`；无次级 order；`42P01`/`PGRST116`→`[]`，其它 throw） | **录制该查询的每页 response（含行序）**；`trades` 行由本回放写入后才会被读——fixture 同时锁定写入行与读回页；Rust 必须真实执行该查询读取（不得换成内存账本） |
+| 23 | **stats trades 读取输入（B3 新增；R3 对齐权威 §4.0 #4）** | `ExperimentStatsService.getTrades(expId)`：**严格对拍默认形状** `trades.select('*').eq('experiment_id',expId).order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+999)`（`PAGE_SIZE=1000`；逻辑 `ORDER BY created_at ASC, id ASC`）。JS 现行仅 `.order('created_at')` 无 id tie = **已登记 divergence**（不得擅改 JS）；fixture 保证同刻行不跨页；录制器按 JS 实际查询形状记录、compare 允许该 divergence/以确定序 oracle 为基准；`42P01`/`PGRST116`→`[]`，其它 throw | **录制该查询的每页 response（含行序）**；`trades` 行由本回放写入后才会被读——fixture 同时锁定写入行与读回页；Rust 必须真实执行该查询读取（不得换成内存账本） |
 | 24 | experiments 写回序列 | `updateStatus`（running/completed/failed/stopped）、`config.strategyResolved`、`stats` 更新 | 录制写操作序列（table/payload/顺序）并逐位对拍（含时间字段来自 Clock） |
 
 ### 7.2 确定性硬契约（B2/B3/B4 写死）
@@ -1206,11 +1207,14 @@ Gate 0（active-surface.md）不迁：叙事引擎/Jev v1、gang、gmgnPreBuy/gm
 
 ```rust
 // richer-core（M2 引入；M5 共享）
+// 注：ClockSite 不含 SignalExecutedAt——BacktestEngine 覆写 _updateSignalStatus（L4752-4761）不写 metadata.executed_at（基类 L948 墙钟仅 live/基类路径）；回测信号恒无该键。M5 若需复刻基类/live executed_at 须另定义非回测站点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClockSite {
     EngineIdBootstrap, StrategyResolvedAt, SidecarTokenMetaSavedAt, SidecarGraduationSavedAt,
-    TradeExecutedAt, TradeCreatedAtFallback, SignalCreatedAtFallback, SignalExecutedAt,
-    PortfolioId, PmInternalTradeSuffix, PmInternalRebalanceSuffix, PmPositionLastUpdated,
+    TradeExecutedAt, TradeCreatedAtFallback, SignalCreatedAtFallback,
+    PortfolioId, PmInitNow, PmTradeTimestamp, PmInternalTradeSuffix, PmInternalRebalanceSuffix,
+    PmRecordTradeFallback, PmPortfolioLastUpdated, PmPositionLastUpdated, PmInternalNow,
+    TrackerSnapshotTime, TrackerSnapshotIdTime, SellFilterSignalCreatedAtFallback,
     TokenPoolCreatedAtFallback, TokenPoolBuyTimeFallback, TokenPoolPeakTimestamp,
     TokenPoolSoldAt, TokenPoolScanNow, TokenStatusUpdatedAt, ExperimentStatusUpdatedAt,
     ExperimentStatusStartedAt, ExperimentStatusStoppedAt, StatsCalculatedAt,
@@ -1223,7 +1227,7 @@ pub trait Clock: Send + Sync {
     fn now_iso(&self, site: ClockSite) -> String; // UTC RFC3339 毫秒（Date.toISOString 同格式）
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum IdKind { Signal, Trade, InternalTrade, InternalRebalance, EngineFallback, PortfolioSeq, RandomSuffix }
+pub enum IdKind { Signal, Trade, InternalTrade, InternalRebalance, EngineFallback, PortfolioSeq, RandomSuffix, SnapshotSuffix }
 pub trait IdGenerator: Send + Sync {
     fn next_id(&self, kind: IdKind) -> String; // Signal/Trade = uuid v4 格式字符串，由脚本给定
     fn next_u64(&self, kind: IdKind) -> u64;
@@ -1231,7 +1235,7 @@ pub trait IdGenerator: Send + Sync {
 ```
 
 - **生产实现**：`SystemClock`（`SystemTime` 毫秒；`now_iso` 同 JS `Date.toISOString()` 固定 3 位毫秒 UTC）与 `UuidV4Generator`（`uuid::Uuid::new_v4()`；随机后缀同 JS）。**确定性实现**：`ScriptedClock`（`HashMap<ClockSite, VecDeque<i64>>` + 可缺省 wildcard 序列；**脚本耗尽=显式 Err/Panic（不回落系统时钟）**；`allowed_unconsumed` 显式可容忍观测站点）、`ScriptedIdGenerator`（per-kind 队列；耗尽=显式失败；uuid 值由 fixture 给定，不校验是否符合 uuid 语法但必须输出原串）。确定性模式由 `BacktestEngineOptions { clock: Arc<dyn Clock>, ids: Arc<dyn IdGenerator>, ... }` 必填（缺省构造 `SystemClock`/`UuidV4Generator` 仅生产路径；fixture 运行器强制传入脚本实现）。
-- **JS 录制器**：`scripts/rust-parity` M2 新增 `record-backtest.cjs`：启动时 patch `Date.now`/`new Date()`（无参）/`uuid.v4`/`crypto.randomUUID`/`Math.random`（仅被测模块调用栈）——按调用栈映射到 `ClockSite`/`IdKind`，记录 `{site, value}` 顺序写入 fixture `clockScript`/`idScript`；未映射调用=录制器报错（不得漏记）。Rust fixture 的 `clockScript` 为 per-site 序列（录制器按映射重排；同一 site 多次调用按发生顺序），测试断言每 site 消费数=脚本数（ObservationOnly 除外）。
+- **JS 录制器**：`scripts/rust-parity` M2 新增 `record-backtest.cjs`：启动时 patch `Date.now`/`new Date()`（无参）/`uuid.v4`/`crypto.randomUUID`/`Math.random`（仅被测模块调用栈）——按调用栈映射到 `ClockSite`/`IdKind`（含 `PortfolioManager` / `PortfolioTracker` 栈；`_getCurrentTimestamp` 按调用者映射 `PmInitNow`/`PmTradeTimestamp`/`PmInternalNow`），记录 `{site, value}` 顺序写入 fixture `clockScript`/`idScript`；未映射调用=录制器报错（不得漏记）。**R5 内部站点专门规则**：`PmInitNow`、`PmTradeTimestamp`、`PmRecordTradeFallback`、`PmPortfolioLastUpdated`、`PmPositionLastUpdated`、`PmInternalNow`、`TrackerSnapshotTime`、`TrackerSnapshotIdTime`（+ `SnapshotSuffix`）这些 PM/PortfolioTracker 内部对象值**不落 DB**（`persistenceEnabled=false`，仅内存 portfolio/trades/tracker 快照）→ 录制器**仍须映射**（保证干净录制不因未映射失败），Rust 端标 `ObservationOnly`/`allowUnused`：可消费脚本值复刻内部状态，也可省略内部 tracker 快照实现（二者均可），但**不得调用系统钟/随机**。`SellFilterSignalCreatedAtFallback` 仅 `nowTs` 非有限时触发且落 `strategy_signals.created_at`，触发时属 exact。Rust fixture 的 `clockScript` 为 per-site 序列（录制器按映射重排；同一 site 多次调用按发生顺序），测试断言每 site 消费数=脚本数（`ObservationOnly`/`allowUnused` 站点除外）。
 - **语义时钟与观测时钟分离**：回测决策/事件时间一律虚拟（tick `timestamp`/`vt`/BlockClock；`fireTs`；`nowTs`）；`Clock` **只产墙钟派生字段**（上表/下表），**不得**用于 FA prune/去抖/卖确认/冷却/门层 as-of 等决策（红线 6 继续由单测源码锁）。`ObservationOnly`（`_perf`、`duration`、`replayYield`、日志时间、flush `durationMs`）不参与 exact expect；可读系统时钟或脚本时间，均不比较绝对值。
 - **所有墙钟/随机调用点 → 替代规则**（逐项，源码行号基线 `093732b3`）：
 
@@ -1246,10 +1250,17 @@ pub trait IdGenerator: Send + Sync {
 | `Trade` ctor fallback | `createdAt = new Date()`（无 createdAt/metadata.timestamp） | `clock.now_iso(TradeCreatedAtFallback)` | 是（若触发） |
 | `TradeSignal` ctor fallback | `createdAt = new Date()`（无 createdAt） | `clock.now_iso(SignalCreatedAtFallback)` | 是（若触发） |
 | `TradeSignal` 插入 id / `Trade` 插入 id | `uuidv4()` | `ids.next_id(Signal)` / `ids.next_id(Trade)` | **是（PK 逐位）** |
-| `_updateSignalStatus` | `newMetadata.executed_at = new Date().toISOString()` | `clock.now_iso(SignalExecutedAt)` | 是（signal metadata） |
-| PM 新仓/更新仓/组合 | `lastUpdated: Date.now()` | `clock.now_ms(PmPositionLastUpdated)`（不落 DB 则仅内部一致；若快照/日志暴露则同值） | 内部/否；DB 无此列 |
-| PM `generatePortfolioId` | `portfolio_${nextPortfolioId++}_${Date.now()}` | `clock.now_ms(PortfolioId)`；`portfolio_<seq>_<ms>` | 日志/内部；非 DB |
-| PM 内部 trade/rebalance id | `trade_${Date.now()}_${Math.random().toString(36).substr(2,9)}` | `clock.now_ms(PmInternalTradeSuffix)` + `ids.next_id(RandomSuffix)`（36 进制 9 位脚本） | 否（不落 DB；日志若有则同值） |
+| `_updateSignalStatus`（**BacktestEngine 覆写 L4752-4761**） | 覆写只写 `{executed: status==='executed', metadata:{execution_status, [execution_reason?], [execution_error?]}}`，**不写 `metadata.executed_at`**；基类 L885-948 的 `newMetadata.executed_at = new Date().toISOString()` 在回测从未调用 | **无 Clock 调用**（`SignalExecutedAt` 删除）；回测 signal metadata 恒无 `executed_at`（fixture 断言 absent） | 否；但断言无该键 |
+| PM 新仓/更新仓（含 `updatePosition` 内部路径 PM L711/736/771 等） | `lastUpdated: Date.now()` | `clock.now_ms(PmPositionLastUpdated)`（不落 DB；若快照/日志暴露则同值） | 内部/否（`ObservationOnly`/`allowUnused`；DB 无此列） |
+| PM `createPortfolio`（L137） | `_getCurrentTimestamp()` → `Date.now()`（BacktestEngine 从不 `setTimeAdapter`）→ `metadata.createdAt/updatedAt/createdAt/lastUpdated` | `clock.now_ms(PmInitNow)`（同一调用内到处复用同一 `now` 值） | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| PM `createSnapshot`→`PortfolioTracker.createSnapshot`（Tracker L100） | `metadata.backtestTime \|\| metadata.historicalTime \|\| Date.now()`（portfolio.metadata 无两键 → `Date.now()`） | `clock.now_ms(TrackerSnapshotTime)` | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| `PortfolioTracker.generateSnapshotId`（Tracker L420） | `snapshot_${Date.now()}_${Math.random().toString(36).substr(2,9)}` | `clock.now_ms(TrackerSnapshotIdTime)` + `ids.next_id(SnapshotSuffix)`（36 进制 9 位脚本） | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| PM `executeTrade` 内部 trade 记录（PM L678/L687；失败 also L802） | `timestamp: this._getCurrentTimestamp()`（`_getCurrentTimestamp` fallback `Date.now()`） | `clock.now_ms(PmTradeTimestamp)` | 内部/非 DB（`ObservationOnly`/`allowUnused`；不落 trades 表） |
+| PM `recordTrade`（PM L644） | `timestamp: trade.timestamp \|\| Date.now()`；`portfolio.lastUpdated = Date.now()` | `clock.now_ms(PmRecordTradeFallback)`（fallback 仅当 trade.timestamp 缺失）；`PmPortfolioLastUpdated` | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| PM `portfolio.lastUpdated`（PM L404/646/896/910/1098 等） | `Date.now()` | `clock.now_ms(PmPortfolioLastUpdated)` | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| PM 其余内部/未走回测路径 | `_getCurrentTimestamp`/`Date.now()`（executeRebalance、export/backup、archive、setStopLoss、cleanup 等） | `clock.now_ms(PmInternalNow)`（统一 catch-all；未调用亦须可映射） | 内部/非 DB（`ObservationOnly`/`allowUnused`） |
+| `_persistFactorSellFilterSignal` fallback（Abstract L3020） | `new Date(Number.isFinite(nowTs) ? nowTs : Date.now())` | 正常用虚拟 `nowTs`；仅非有限 fallback → `clock.now_iso/ms(SellFilterSignalCreatedAtFallback)`（落 `created_at`） | 是（仅触发 fallback 时；normal 走虚拟 `nowTs` 不读 Clock） |
+| PM 内部 trade/rebalance id | `trade_${Date.now()}_${Math.random().toString(36).substr(2,9)}` / `rebalance_${Date.now()}_${Math.random().toString(36).substr(2,9)}` | `clock.now_ms(PmInternalTradeSuffix / PmInternalRebalanceSuffix)` + `ids.next_id(RandomSuffix)`（36 进制 9 位脚本） | 否（不落 DB；日志若有则同值） |
 | `_executeBuy` buyTime fallback | `timestamp !== null ? timestamp : Date.now()` | 正常走虚拟 timestamp；fallback `clock.now_ms(RoundLedgerBuyTimeFallback)`（仅 timestamp=null） | 是（若触发） |
 | `_executeSell` ledger fallbacks | `buyTime: Date.now()` / `sellTime = … : Date.now()` | `clock.now_ms(RoundLedgerBuyTimeFallback / RoundLedgerSellTimeFallback)` | 是（RoundSummary/内部） |
 | `_roundLedger` buyTime on buy | `timestamp !== null ? timestamp : Date.now()` | 同上 | 是（若触发） |
@@ -1275,7 +1286,7 @@ JS 真实并发（`Promise.all`、二分递归、`_mapPool`、批 query）导致
 
 - **`windowCreateTrace`**（窗口 token_create 二分并发）：`{platforms:{<p>:{leaves:[{id, sMs, eMs, count, rows:[…]}], completionOrder:[leafId…], absorbOrder:[leafId…], entries:[["0x…",{九键}]…], platformCounts:{p:n}}} …}`。录制器记录真实 leaf 完成顺序；Rust 测试执行器按 `completionOrder` 逐个 resolve 挂起的前两半任务（逻辑并发，单线程调度），`absorb` 在每次 resolve 后立即执行 → entries 序自然复现；**禁止先收齐再按地址/时间排序**。`entries` order mismatch=fail。同 `block_time` 同地址替换条件保持 `<` 严格（相等保留先 absorb 行，§3.1.b）。
 - **`graduationTrace`**（同刻同序）：`{tokenMetaKeyOrder:[…], batches:[{batchIdx, rows:[{token_address,payload,block_time}]}…], mapPoolCompletionOrder?:[…], sortedEvents:[…]}`。录制器记录批序、批内 DB 返回序、`_tokenMeta` 键序；稳定排序后同 tsMs 顺序由输入序决定；Rust 按同输入序执行稳定排序（`sort_by_key` 稳定版本/IndexMap），不得额外次级排序。`_mapPool` 批结果按输入索引回填（非完成序），fixture 独立锁 `batches`。
-- **`settleScript` / `promiseAllFailureWinner`**：对每个 `Promise.all`（`_runLoadPipeline` groupA、`_loadGraduationEvents` 内批查询、`_loadWssTicks` 平台并行、`_mapPool` 查询）录制各任务完成事件序列 `[{taskId, outcome:'ok'|'err', error?, order}]`；JS 取**最先 settle 的 rejected promise** 作为 `Promise.all` rejection；fixture 记录 `failureWinner:{taskId, error:{message,code,status}}` 与完整 settle 序。Rust 确定性执行器按同一脚本 resolve/reject（错误消息/类型一致），对外错误必须等于 winner 且不等待剩余任务（JS 行为）；多条并发错误时不得用「输入序首错」替代（如 JS 实际 winner 非首任务，fixture 明确锁定）。单失败夹具、双失败夹具（不同序）各 1。
+- **`settleScript` / `promiseAllFailureWinner`**：对每个 `Promise.all`（`_runLoadPipeline` groupA、`_loadGraduationEvents` 内批查询、`_loadWssTicks` 平台并行、`_mapPool` 查询）录制各任务完成事件序列 `[{taskId, outcome:'ok'|'err', error?, order}]`；JS 取**最先 settle 的 rejected promise** 作为 `Promise.all` rejection；fixture 记录 `promiseAllFailureWinner:{groupId, winnerTaskId, error:{message,code,status}, settleOrder}`（完整 settle 序）。Rust 确定性执行器按同一脚本 resolve/reject（错误消息/类型一致），对外错误必须等于 winner 且不等待剩余任务（JS 行为）；多条并发错误时不得用「输入序首错」替代（如 JS 实际 winner 非首任务，fixture 明确锁定）。单失败夹具、双失败夹具（不同序）各 1。
 - **`_mapPool`**：Rust 结果数组按输入索引序（非完成序，与 JS `Promise` 数组保序一致）；内部任务启动/完成按 `settleScript` 执行。**空数组 `items=[]`** 仍创建 n=1 worker 并立即退出、结果 `[]`（无请求发出；quirk §3.8 Q-MAPPOOL-EMPTY）。
 - **DB 分页/行序**：所有 DB 响应行序是输入（fixture 显式数组）；Rust 不得对响应行重排（除规范明确排序点：`_loadWssTicks` 链上真序、graduation `tsMs` 稳定排序、FIFO 排序）。
 - **`Promise.all` 之外的并发**：writeBuffer flush 的 `Promise.all`（trades/snapshots/tokens 三插入）输出行集合按表独立；其执行顺序/耗时属 observation，不比较日志交错；重试 sleep 用虚拟 timer 脚本（`sleepScript`），不真实等待（权威 §3）。并行跑批器的进程并发归权威配套 spec §5，不在本文件对拍范围。
@@ -1304,15 +1315,19 @@ JS 真实并发（`Promise.all`、二分递归、`_mapPool`、批 query）导致
   "slice": "M2-T2",
   "baselineCommit": "093732b3",
   "locale": "C.UTF-8",
+  "tz": "UTC",
   "versions": { "PT": "PT333", "SPT": "SPT8", "FP": "FP183", "CF": "CF1", "AF": "AF3", "BPF": "BPF3" },
   "coverage": { "pointTypes": {}, "sellPointTypes": {}, "gateArms": {}, "factorKeys": {} },
   "config": { "experiment": { "id": "...", "config": {} },
               "defaultConfig": {}, "frozenEnv": "1|unset" },
-  "clockScript": { "StrategyResolvedAt": ["2026-12-01T00:00:00.000Z"], "TradeExecutedAt": ["..."], "ObservationOnly": "*" },
-  "idScript": { "Signal": ["uuid-1"], "Trade": ["uuid-2"], "InternalTrade": [], "RandomSuffix": ["abc123def"] },
+  "clockScript": { "StrategyResolvedAt": ["2026-12-01T00:00:00.000Z"], "TradeExecutedAt": ["..."], "PmInitNow": ["..."], "TrackerSnapshotTime": ["..."], "ObservationOnly": "*" },
+  "idScript": { "Signal": ["uuid-1"], "Trade": ["uuid-2"], "InternalTrade": [], "RandomSuffix": ["abc123def"], "SnapshotSuffix": ["snap000000"] },
   "dbScript": [
     { "op": "query", "queryKey": "windowCreate:fourmeme:[s,e]:chunk0", "table": "wss_events", "shape": {}, "response": { "count": 3, "data": [] } },
-    { "op": "settle", "taskId": "windowCreate:fourmeme:[s,e]:left", "outcome": "ok" }
+    { "op": "query", "queryKey": "tradesStats:created_at_id:offset0", "table": "trades", "shape": { "order": [["created_at","asc"],["id","asc"]], "range": [0, 999] }, "response": { "data": [] } }
+  ],
+  "settleScript": [
+    { "groupId": "loadPipeline:groupA", "taskId": "windowCreate:fourmeme:[s,e]:left", "outcome": "ok", "error": null, "order": 0 }
   ],
   "windowCreateTrace": { "completionOrder": [], "absorbOrder": [], "entries": [], "platformCounts": {} },
   "graduationTrace": { "tokenMetaKeyOrder": [], "batches": [], "sortedEvents": [] },
@@ -1337,11 +1352,11 @@ JS 真实并发（`Promise.all`、二分递归、`_mapPool`、批 query）导致
 ```
 
 规则：
-- **exact expect 必含**全部确定性字段：`trades`（含 `id`, `created_at`, `executed_at`, 数值字符串, 完整 `metadata` 含 `factors`）、`signals`（含 `id`, `created_at`, 全部 metadata 段与更新合并结果）、`snapshots`（含 `snapshot_time`、`metadata`）、`experimentsWrites`（status/config/stats 全 payload 含时间字段）、`tokenStatuses`（含状态时间）、`tokenMeta`、`metrics`、`counters`（业务计数器）、`statsTradesPages` 输入、以及 `expr` 精确数值。**id/executed_at 等不得排除**（B2）；未注入时钟/ID 的 fixture 一律不能标 `"expectMode":"exact"`，仅可标 `"observation"` 且不得列入 Gate/覆盖清单。
+- **exact expect 必含**全部确定性字段：`trades`（含 `id`, `created_at`, `executed_at`, 数值字符串, 完整 `metadata` 含 `factors`）、`signals`（含 `id`, `created_at`, 全部 metadata 段与更新合并结果；**并断言全部信号 metadata 无 `executed_at` 键**——R2）、`snapshots`（含 `snapshot_time`、`metadata`）、`experimentsWrites`（status/config/stats 全 payload 含时间字段）、`tokenStatuses`（含状态时间）、`tokenMeta`、`metrics`、`counters`（业务计数器）、`statsTradesPages` 输入、以及 `expr` 精确数值。**id/executed_at 等不得排除**（B2）；未注入时钟/ID 的 fixture 一律不能标 `"expectMode":"exact"`，仅可标 `"observation"` 且不得列入 Gate/覆盖清单。
 - **移出 exact expect（B3）**：`replayYield.yields/maxGapMs`、`durationMs`、`_perf` 分桶、日志时间戳、flush 耗时 `durationMs`、`console.error('[MEM-MISS-DEBUG]')` 出现次数（属调试噪声，可断言存在/不存在但不逐字时间）、进程 RSS 等 → 只放 `observation` 做**范围/不变式断言**（非负、耗时≤上限、yield 单调/非负、决策中性由单独测试锁定）。`logsMustContain/NotContain` 只匹配稳定文案锚（不含耗时/时间数字）；`事件循环让出=N次(最长占用Xms)` 不作为 exact 文本，改用 regex 存在性放 observation（但若 `logsMustContain` 含该行，仅匹配前缀，数字忽略）。
-- **`clockScript`/`idScript`** 为必需（exact）；`ObservationOnly` 可为 `"*"` 通配（不消耗计数检查）。脚本消费数断言：每 site 消费完（除 `ObservationOnly` 与显式 `allowUnused`）。
-- **DB 写入/读回**：`dbScript` 记录所有查询与写入（含 `strategy_signals` INSERT/UPDATE、`trades` INSERT、`experiment_tokens`、`portfolio_snapshots`、`experiments`、`trades` stats 读页）；Rust 对拍器执行内存 DB 模拟器（按 fixture 返回，记录写行为）并与 `expect` 比较（写序列顺序按逻辑阶段，不比较同阶段并行完成交错，除非 fixture 显式锁）。
-- **窗口/graduation/失败协议字段**：`windowCreateTrace`、`graduationTrace`、`promiseAllFailureWinner`、`settleScript` 为对应 fixture 必需（§7.2 B）；`failureWinner` 同时断言对外错误 message/code 及无后续副作用（未写入部分）。
+- **`clockScript`/`idScript`** 为必需（exact）；`ObservationOnly` 可为 `"*"` 通配（不消耗计数检查）；PM/PortfolioTracker 内部站点（`PmInitNow`/`PmTradeTimestamp`/`PmRecordTradeFallback`/`PmPortfolioLastUpdated`/`PmPositionLastUpdated`/`PmInternalNow`/`TrackerSnapshotTime`/`TrackerSnapshotIdTime`）虽必被录制器映射，但按 `ObservationOnly`/`allowUnused` 处理（Rust 可消费或省略内部快照）；其余 site 消费完。脚本消费数断言：每 site 消费完（除 `ObservationOnly` 与显式 `allowUnused`）。
+- **DB 写入/读回**：`dbScript` 记录所有查询与写入（含 `strategy_signals` INSERT/UPDATE、`trades` INSERT、`experiment_tokens`、`portfolio_snapshots`、`experiments`、`trades` stats 读页）；**getTrades query fingerprint 按严格对拍默认 `(created_at ASC, id ASC)` 记录；录制器按 JS 实际 `.order('created_at')` 形状记录并在 fingerprint 中标注已登记 divergence；fixture 保证同刻行不跨页**（R3）。Rust 对拍器执行内存 DB 模拟器（按 fixture 返回，记录写行为）并与 `expect` 比较（写序列顺序按逻辑阶段，不比较同阶段并行完成交错，除非 fixture 显式锁）。**环境固定 `TZ=UTC`、时间串带显式偏移**（对齐权威 spec-B §4.0 #1/#3）；fixture 中不得有无偏移时间串。
+- **窗口/graduation/失败协议字段**：`windowCreateTrace`、`graduationTrace`、`promiseAllFailureWinner`（统一名，不用 `failureWinner`）、顶层 `settleScript`（统一顶层字段，`dbScript` 不再放 settle op）为对应 fixture 必需（§7.2 B）；断言 `promiseAllFailureWinner.winnerTaskId` 与 `error` 的对外 message/code 及无后续副作用（未写入部分）。
 - **录制工具**：`scripts/rust-parity/record-backtest.cjs`（M2 新增；只读运行/本地 mock DB）产出上述 fixture 的 JS 快照；`scripts/rust-parity/compare.cjs` 扩展支持 backtest fixture（逐位 + 观测范围）；大窗口在 182 跑 warm 后存索引/摘要。
 - **fixture 编号/命名**：`bt-<slice>-<主题>-<nnn>`，覆盖矩阵引用（§6.3）。每个 quirk 必有 `bt-quirk-<id>` 并列 §3.8。
 
@@ -1521,7 +1536,7 @@ JS 真实并发（`Promise.all`、二分递归、`_mapPool`、批 query）导致
 
 - **Gate 0 fail-fast 验收**：§2.7 A 表每行至少正例 + 反例；聚合/顺序/文案/`code`/exit 1；允许路径零调用监视器；旧 legacy 测试不参与 oracle。
 - **确定性验收**：所有 exact fixture 的 `clockScript`/`idScript` 消费数精确、输出逐位；`windowCreateTrace`/`graduationTrace`/`promiseAllFailureWinner`/`settleScript` 复现完成序/失败赢家；`statsTradesPages` 真实查询输入录制；无字段事后忽略。JS 录制器 `record-backtest.cjs` 可重放产出同 fixture。
-- **输出/metadata 事实（B5）**：trades.metadata 含 `factors`；failed 不写 `stopped_at`；持仓无 `averagePurchasePrice`、`buyPrice` 回落 `token.buyPrice`；snapshot metadata 三键 `"0"`；PM 新仓 `blockchain:'bnb'`；卖过滤拦截行全键；`writeBufferEnabled=false` 更新丢失 quirk；`_getAllHoldings` 插入序。全部有 fixture/探针断言。
+- **输出/metadata 事实（B5 + R1/R2/R4）**：trades.metadata 含 `factors`；failed 不写 `stopped_at`；持仓无 `averagePurchasePrice`、`buyPrice` 回落 `token.buyPrice`；snapshot metadata 三键 `"0"`；PM 新仓 `blockchain:'bnb'`；**blocked 卖过滤拦截行 metadata 仅 8 必选+3 可选段（无 buyPrice/holdDuration/sellPercentage/cardTrade/sellDebounce）**；**回测信号 metadata 无 `executed_at`（覆写不写）**；**WriteBuffer 无条件 `new BacktestWriteBuffer(supabase, logger)` 无 opts、无 dbWrite*/signalUpdateConcurrency 配置键**；`writeBufferEnabled=false` 更新丢失 quirk；`_getAllHoldings` 插入序。全部有 fixture/探针断言。
 - **退出码（B6）**：启动/初始化/锁拒绝 fail-fast exit 1；回放内部失败 status=failed、ERROR 日志、无 `收益统计已写入`、自然 exit **0**（main.js 路径）；成功 exit 0；runner 判败按 ERROR/无 stats 行。
 - **quirk 验收**：§3.8 清单逐 ID 通过；任何 divergence 有 Lead 批准 + 双行为 fixture；未批准即 fail。
 - **覆盖验收**：§11.3 差集=0；`coverage-matrix.json` 可复跑；29/7/119/490 逐项有 fixture 映射。
