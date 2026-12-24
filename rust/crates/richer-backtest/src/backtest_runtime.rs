@@ -3,13 +3,16 @@
 //! execution core (`_emitSellSignal`/`_forceSellAllRemaining`), and integration
 //! with `BacktestExecution` + `ReplaySink` (WriteBuffer seam).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use richer_core::sell_debounce::{
     resolve_sell_leg_debounce, sell_debounce_bypass_trace, sell_debounce_fire_trace, FireInfo,
 };
 use richer_core::sell_confirm_debouncer::SellLegOpts;
+use richer_core::fp_retry_tracker::{
+    FpRegisterInput, FpRetryTracker, FpTickCheck,
+};
 use richer_engine::factor_adapter::adapter_for_frame;
 use richer_engine::ledger::sell_card_sizing;
 use richer_engine::token_pool::PoolToken;
@@ -372,6 +375,8 @@ pub struct BacktestRuntime {
     gate_services: Option<AnalysisGateServices>,
     fsf: SellGateWrapper,
     premise_eval: PremiseEvaluator,
+    fp_retry: FpRetryTracker,
+    fp_inflight: HashSet<String>,
     sell_active_js: JsVal,
     sell_policy_js: JsVal,
     pull_index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
@@ -391,20 +396,6 @@ impl BacktestRuntime {
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdGenerator>,
     ) -> Result<Self, String> {
-        if init.signal_gate_real {
-            if let Some(fp) = init
-                .strategy_engine
-                .strategies()
-                .iter()
-                .filter_map(|s| s.signal_gate.as_ref().map(|g| g.fp_retry))
-                .find(|n| n.is_finite() && *n > 0.0)
-            {
-                return Err(format!(
-                    "M2-T5 FP retry 尚未接线（leg fpRetry={}，显式 fail-loud）",
-                    fp
-                ));
-            }
-        }
         let cards_enabled = init.per_card_bnb.is_some();
         let per_card_bnb = init.per_card_bnb.unwrap_or(0.0);
         let exec = BacktestExecution::new(
@@ -454,6 +445,8 @@ impl BacktestRuntime {
             gate_services,
             fsf,
             premise_eval: PremiseEvaluator::new(),
+            fp_retry: FpRetryTracker::default(),
+            fp_inflight: HashSet::new(),
             sell_active_js,
             sell_policy_js,
             pull_index,
@@ -470,6 +463,34 @@ impl BacktestRuntime {
 
     pub fn has_gate_services(&self) -> bool {
         self.gate_services.is_some()
+    }
+
+    /// Public FP-retry registration seam (same core as gate-FP-reject path;
+    /// `signal_id` is the existing signal row id).
+    pub fn fp_retry_register(
+        &mut self,
+        token_address: &str,
+        leg_id: &str,
+        signal_id: &str,
+        budget: f64,
+        now_ms: f64,
+        strategy_name: &str,
+    ) -> bool {
+        let budget_json = serde_json::Number::from_f64(budget)
+            .map(Value::Number)
+            .unwrap_or(Value::Null);
+        self.fp_retry
+            .register(
+                token_address,
+                FpRegisterInput {
+                    leg_id: Some(Value::String(leg_id.to_string())),
+                    signal_id: Some(Value::String(signal_id.to_string())),
+                    budget: budget_json,
+                    now_ms: richer_core::js::JsNum::Number(now_ms),
+                    strategy_name: Some(Value::String(strategy_name.to_string())),
+                },
+            )
+            .is_some()
     }
 
     pub fn has_tpa_service(&self) -> bool {
@@ -1020,6 +1041,44 @@ impl BacktestRuntime {
                 }
                 t189_sbw_burst = outcome.t189_sbw_burst;
                 if !outcome.pass {
+                    let primary_gate_fp = matches!(
+                        outcome.primary.prop("gate"),
+                        JsVal::String(ref s) if s == "fp"
+                    );
+                    if primary_gate_fp {
+                        if let (Some(sg), Some(sid)) = (&strategy.signal_gate, &signal_id) {
+                            if sg.fp_retry > 0.0 {
+                                let leg_id = strategy.id.js_to_string();
+                                let budget_json = serde_json::Number::from_f64(sg.fp_retry)
+                                    .map(Value::Number)
+                                    .unwrap_or(Value::Null);
+                                if self
+                                    .fp_retry
+                                    .register(
+                                        token_address,
+                                        FpRegisterInput {
+                                            leg_id: Some(Value::String(leg_id.clone())),
+                                            signal_id: Some(Value::String(sid.clone())),
+                                            budget: budget_json.clone(),
+                                            now_ms: richer_core::js::JsNum::Number(now_ts),
+                                            strategy_name: Some(Value::String(strat_name.clone())),
+                                        },
+                                    )
+                                    .is_some()
+                                {
+                                    ctx.sink.add_signal_update(
+                                        Value::String(sid.clone()),
+                                        json!({"metadata": {"fpRetry": {
+                                            "budget": budget_json,
+                                            "firePriceBnb": fire_price_bnb,
+                                            "signalCreatedAt": now_ts,
+                                            "attempts": []
+                                        }}}),
+                                    );
+                                }
+                            }
+                        }
+                    }
                     return Ok(());
                 }
             }
@@ -1553,6 +1612,442 @@ impl BacktestRuntime {
             ctx,
             state,
         )
+    }
+
+    // ── T5 FP retry/resume helpers ──
+
+    fn update_signal_fp_meta(&self, sid: &str, fp: Value, ctx: &mut ReplayCtx) {
+        ctx.sink.add_signal_update(
+            Value::String(sid.to_string()),
+            json!({"metadata": {"fpRetry": fp}}),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn resume_after_gate_pass(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        strategy: &Strategy,
+        strategy_js: &JsVal,
+        signal_id: &str,
+        factors: &FactorMap,
+        pt_info: Option<&richer_strategy::strategy::PointTypeInfo>,
+        now_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) {
+        let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
+        let trend_factors = build_factor_values_for_time_series(&factors_val);
+        if let Some(pt) = pt_info {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
+            );
+        }
+        let prebuy_proj = default_pre_buy_check_projection();
+        let prebuy_meta = default_pre_buy_check_metadata();
+        let prebuy_factors_js = build_pre_buy_check_factor_values(Some(
+            &js_json::parse_json(&prebuy_proj.to_json().stringify()).unwrap_or(JsonValue::Null),
+        ));
+        let prebuy_factors_val =
+            serde_json::from_str(&prebuy_factors_js.stringify()).unwrap_or(Value::Object(Map::new()));
+        ctx.sink.add_signal_update(
+            Value::String(signal_id.to_string()),
+            json!({"metadata": {
+                "tokenCreateTime": token.created_at,
+                "trendFactors": trend_factors,
+                "narrativeCall": Value::Null,
+                "narrativeLeaderCheck": Value::Null,
+                "gmgnCheck": Value::Null,
+                "preBuyCheckFactors": prebuy_factors_val,
+                "preBuyCheckResult": json!({"canBuy": prebuy_meta.can_buy, "reason": prebuy_meta.reason}),
+            }}),
+        );
+        let latest_price = factor_field_number(factors, "currentPrice").unwrap_or(0.0);
+        let timestamp_str = crate::time_iso::to_iso_string(now_ts).unwrap_or_default();
+        let mut trade_meta = Map::new();
+        trade_meta.insert("signalId".into(), Value::String(signal_id.to_string()));
+        trade_meta.insert("loopCount".into(), json!(ctx.loop_count));
+        trade_meta.insert("timestamp".into(), Value::String(timestamp_str));
+        trade_meta.insert("factors".into(), json!({"trendFactors": trend_factors}));
+        let quota = self.point_type_card_quota(pt_info.map(|p| p.type_id.as_str()));
+        let signal_cards = strategy.to_fixture_json().get("cards").cloned();
+        let result = self.exec.execute_buy(
+            token_address,
+            token.symbol.as_deref().unwrap_or_default(),
+            latest_price,
+            Some(signal_id),
+            signal_cards.as_ref(),
+            &quota,
+            Value::Object(trade_meta),
+            Some(now_ts),
+            ctx.sink,
+        );
+        if result.executed_attempt {
+            state.metrics.total_trades += 1;
+            if result.success {
+                state.metrics.successful_trades += 1;
+            } else {
+                state.metrics.failed_trades += 1;
+                if let Some(pm) = &result.pm_error {
+                    ctx.logger.log(
+                        LogLevel::Error,
+                        Some(&self.init.experiment_id),
+                        "BacktestEngine",
+                        &format!(
+                            "PM 交易异常(回放) | {} buy {}",
+                            token.symbol.clone().unwrap_or_default(),
+                            pm
+                        ),
+                    );
+                }
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!(
+                        "买入失败(回放) | {} reason={}",
+                        token.symbol.clone().unwrap_or_default(),
+                        result.reason.clone().unwrap_or_default()
+                    ),
+                );
+            }
+        }
+        if result.success {
+            state.mark_token_bought(token_address, Some("bsc"), Some(latest_price), Some(now_ts));
+            sync_token_cards(state, token_address, self.exec.cards.get(token_address), self.cards_enabled);
+            self.sync_state_from_exec(state);
+            ctx.sink.add_token_status_update_direct(token_address, "bought");
+            let buy_price_bnb = ctx
+                .fa
+                .get_state(token_address)
+                .map(|s| s.current_price_bnb)
+                .unwrap_or(0.0);
+            ctx.fa
+                .set_buy_state_default(token_address, buy_price_bnb, latest_price, now_ts, now_ts, now_ts);
+            let pt_type = pt_info.map(|p| p.type_id.clone());
+            ctx.fa
+                .mark_bought_by_point_type(token_address, pt_type.as_deref());
+            ctx.fa.mark_entry_activity(token_address, now_ts);
+            ctx.fa.mark_entry_weak_zhuang(
+                token_address,
+                pt_type.as_deref() == Some("suspected_weak_zhuang"),
+            );
+            {
+                let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+                premise_arm_at_fill(
+                    self.init.premise_enabled,
+                    &self.init.premise_by_type,
+                    pt_type.as_deref(),
+                    now_ts,
+                    &mut adapter,
+                    token_address,
+                );
+            }
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                build_signal_status_update("executed", None),
+            );
+            state.metrics.executed_signals += 1;
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "BacktestEngine",
+                &format!(
+                    "✅ 买入成功(回放) | {} price={} amount={}",
+                    token.symbol.clone().unwrap_or_default(),
+                    latest_price,
+                    result.amount_in_bnb.unwrap_or(0.0)
+                ),
+            );
+        } else {
+            let tr = result.to_signal_trade_result();
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                json!({"executed": false, "metadata": {
+                    "execution_status": "failed", "tradeResult": tr
+                }}),
+            );
+        }
+        let _ = strategy_js;
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fp_retry_try_inner(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
+        tick_now: f64,
+        st: FpTickCheck,
+        pending: &richer_core::fp_retry_tracker::FpPending,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool {
+        let signal_id = match &pending.signal_id {
+            Value::String(s) => s.clone(),
+            Value::Number(n) => n
+                .as_f64()
+                .map(richer_core::js::js_number_to_string)
+                .unwrap_or_default(),
+            _ => {
+                self.fp_retry.clear(token_address);
+                return true;
+            }
+        };
+        if signal_id.is_empty() {
+            self.fp_retry.clear(token_address);
+            return true;
+        }
+        // 1. expired
+        if let FpTickCheck::Expired { budget, attempts } = st {
+            self.fp_retry.clear(token_address);
+            let mut fp = Map::new();
+            fp.insert("budget".into(), budget.to_json_value());
+            fp.insert(
+                "attempts".into(),
+                serde_json::to_value(&attempts).unwrap_or(Value::Array(Vec::new())),
+            );
+            if pending.skips > 0 {
+                fp.insert("skipped".into(), Value::from(pending.skips));
+            }
+            fp.insert("expired".into(), Value::Bool(true));
+            self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+            return true;
+        }
+        // 2. strategy lookup (buy + signalGate + legId match)
+        let leg_want = match &pending.leg_id {
+            Value::String(s) => Some(s.clone()),
+            _ => None,
+        };
+        let strategy = self
+            .init
+            .strategy_engine
+            .strategies()
+            .iter()
+            .find(|s| {
+                s.is_buy()
+                    && s.signal_gate.is_some()
+                    && match (&s.id, &leg_want) {
+                        (JsVal::String(id), Some(want)) => id == want,
+                        _ => false,
+                    }
+            })
+            .cloned();
+        let Some(strategy) = strategy else {
+            self.fp_retry.clear(token_address);
+            return true;
+        };
+        let Some(fm) = factors
+            .cloned()
+            .or_else(|| ctx.fa.build_factor_map(token_address, tick_now))
+        else {
+            return true;
+        };
+        let fr = adapter_for_frame(&fm);
+        // 3. T203d leg condition gate (AST direct; false/err skips without burning budget)
+        let passes = if strategy.condition_text.trim().is_empty() {
+            true
+        } else {
+            match self
+                .init
+                .strategy_engine
+                .evaluator()
+                .evaluate_ast(strategy.condition.as_ref(), &fr)
+            {
+                Ok(b) => b,
+                Err(e) => {
+                    ctx.logger.log(
+                        LogLevel::Warn,
+                        Some(&self.init.experiment_id),
+                        "FpRetry",
+                        &format!("FP Retry 条件复评异常: {}", e.message()),
+                    );
+                    false
+                }
+            }
+        };
+        if !passes {
+            self.fp_retry.note_skip(token_address);
+            ctx.logger.log(
+                LogLevel::Debug,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                &format!("[FP Retry] 条件已翻假，跳过本次重评（不烧预算）| {}", token_address),
+            );
+            if let Some(p) = self.fp_retry.pending_of(token_address) {
+                let mut fp = Map::new();
+                fp.insert("budget".into(), p.budget.to_json_value());
+                fp.insert(
+                    "attempts".into(),
+                    serde_json::to_value(&p.attempts).unwrap_or(Value::Array(Vec::new())),
+                );
+                if p.skips > 0 {
+                    fp.insert("skipped".into(), Value::from(p.skips));
+                }
+                self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+            }
+            return true;
+        }
+        if !self.init.unified_gate_layer {
+            ctx.logger.log(
+                LogLevel::Error,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                "FP Retry 需要 unified v2 门层（当前包模式不支持）",
+            );
+            return true;
+        }
+        // 4. re-evaluate unified gate layer (no anchorMs on retry)
+        let pt_info = if self.init.pack_point_type {
+            classify_point_type(&fr, self.init.point_type_active_by_id.as_ref())
+        } else {
+            None
+        };
+        let policy = pt_info.as_ref().map(|p| p.policy.clone()).unwrap_or(JsVal::Null);
+        let pt_js = pt_info
+            .as_ref()
+            .map(|p| p.to_js_val())
+            .unwrap_or(JsVal::Null);
+        let factors_js = factor_results_to_jsval(&fr);
+        let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
+        let fa_state = ctx.fa.fa_state_jsval(token_address).unwrap_or(JsVal::Null);
+        let leg_js = JsVal::from_json_value(&strategy.to_fixture_json());
+        let p_name = match &pending.strategy_name {
+            Value::String(s) => s.clone(),
+            _ => String::new(),
+        };
+        let fire_price_bnb = factor_field_number(&fm, "currentPriceBnb").unwrap_or(0.0);
+        let gl_ctx = GateLayerContext {
+            anchor_ms: None,
+            fire_price_bnb: Some(fire_price_bnb),
+            strategy_name: Some(p_name),
+            signal_created_at: Some(tick_now),
+            point_type_policy: policy,
+            fire_factors: factors_js,
+            point_type_info: pt_js,
+        };
+        let exp = self.init.experiment_id.clone();
+        let act_front = self.init.pack_act_front;
+        let gl = {
+            let services = self.gate_services.as_mut();
+            match services {
+                Some(svc) => evaluate_gate_layer_pure(
+                    svc,
+                    token_address,
+                    &token_js,
+                    &fa_state,
+                    Some(&signal_id),
+                    &leg_js,
+                    &gl_ctx,
+                    &exp,
+                    act_front,
+                    false,
+                ),
+                None => Err("门层服务未构造".to_string()),
+            }
+        };
+        let gl = match gl {
+            Ok(gl) => gl,
+            Err(e) => {
+                ctx.logger.log(
+                    LogLevel::Warn,
+                    Some(&self.init.experiment_id),
+                    "FpRetry",
+                    &format!("FP Retry 门层重评异常: {}", e),
+                );
+                return true;
+            }
+        };
+        if let Some(meta) = gl.meta_update.as_ref() {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                json!({"metadata": jsval_to_serde(meta)}),
+            );
+        }
+        if let Some(proj) = gl.fa_projection.as_ref() {
+            ctx.fa
+                .set_factor_pre_buy_factors(token_address, &jsval_to_serde(proj));
+        }
+        // 5. record result
+        let primary_gate_fp = matches!(gl.primary.prop("gate"), JsVal::String(ref s) if s == "fp");
+        let fp_pass = !primary_gate_fp;
+        let reason_val = if fp_pass {
+            Value::Null
+        } else {
+            let reason = gl.sections.prop("factorCheck").prop("reason");
+            let reason_str = match reason {
+                JsVal::String(s) => s,
+                JsVal::Undefined | JsVal::Null => "null".to_string(),
+                other => other.js_to_string(),
+            };
+            Value::String(format!("因子门拒买（{}）", reason_str))
+        };
+        let rec = self
+            .fp_retry
+            .record_result(token_address, &Value::Bool(fp_pass), &reason_val, tick_now);
+        let Some(rec) = rec else { return true; };
+        let mut fp = Map::new();
+        fp.insert("budget".into(), pending.budget.to_json_value());
+        fp.insert(
+            "attempts".into(),
+            serde_json::to_value(&rec.attempts).unwrap_or(Value::Array(Vec::new())),
+        );
+        if pending.skips > 0 {
+            fp.insert("skipped".into(), Value::from(pending.skips));
+        }
+        if rec.exhausted {
+            fp.insert("exhausted".into(), Value::Bool(true));
+        }
+        self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+        if rec.pass {
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                &format!(
+                    "FpRetry 重评通过 → 续跑 | {} leg={} signal={}",
+                    token_address,
+                    strategy.id.js_to_string(),
+                    signal_id
+                ),
+            );
+            self.resume_after_gate_pass(
+                token_address,
+                token,
+                &strategy,
+                &leg_js,
+                &signal_id,
+                &fm,
+                pt_info.as_ref(),
+                tick_now,
+                ctx,
+                state,
+            );
+            return true;
+        }
+        let remaining = rec.remaining.to_number();
+        ctx.logger.log(
+            LogLevel::Info,
+            Some(&self.init.experiment_id),
+            "FpRetry",
+            &if rec.exhausted {
+                format!(
+                    "FpRetry 重评仍拒（预算耗尽→终态）| {} leg={}",
+                    token_address,
+                    strategy.id.js_to_string()
+                )
+            } else {
+                format!(
+                    "FpRetry 重评仍拒（剩 {} 次）| {} leg={}",
+                    remaining,
+                    token_address,
+                    strategy.id.js_to_string()
+                )
+            },
+        );
+        true
     }
 
     // ── T5 premise helpers ──
@@ -2354,25 +2849,46 @@ impl LoopRuntime for BacktestRuntime {
 
     fn fp_retry_due(
         &mut self,
-        _token_address: &str,
-        _tick_now: f64,
+        token_address: &str,
+        tick_now: f64,
         _ctx: &mut ReplayCtx,
         _state: &mut ReplayState,
     ) -> bool {
-        false
+        self.fp_retry.tick_check(token_address, tick_now).is_some()
     }
 
     fn try_fp_retry(
         &mut self,
-        _token_address: &str,
-        _token: &PoolToken,
-        _factors: Option<&FactorMap>,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
         _tick: &ReplayTick,
-        _tick_now: f64,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) -> bool {
-        false
+        let Some(st) = self.fp_retry.tick_check(token_address, tick_now) else {
+            return false;
+        };
+        if self.fp_inflight.contains(token_address) {
+            return false;
+        }
+        let Some(pending) = self.fp_retry.pending_of(token_address) else {
+            return false;
+        };
+        self.fp_inflight.insert(token_address.to_string());
+        let result = self.fp_retry_try_inner(
+            token_address,
+            token,
+            factors,
+            tick_now,
+            st,
+            &pending,
+            ctx,
+            state,
+        );
+        self.fp_inflight.remove(token_address);
+        result
     }
 
     fn premise_observe(

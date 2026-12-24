@@ -596,17 +596,76 @@ fn t6_sell_confirm_window_fires_after_debounce_and_traces() {
 }
 
 #[test]
-fn t5_fp_retry_unwired_fail_loud() {
+fn t5_fp_retry_expired_and_condition_flip_skip() {
+    use richer_backtest::replay::{LoopRuntime, ReplayCtx, ReplayState};
+    use richer_core::buy_signal_throttle::BuySignalThrottle;
+    use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
     let buy = json!({
         "id": "buy_fp", "name": "GateBuy", "action": "buy", "priority": 1,
         "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1, "fpRetry": 2}
     });
-    let mut init2 = base_init(buy);
-    init2.signal_gate_real = true;
+    let mut init = base_init(buy);
+    init.signal_gate_real = true;
     let clock = Arc::new(AllClock(1_700_000_000_000));
     let ids = Arc::new(SeqIds::new());
-    let err2 = BacktestRuntime::new(init2, clock, ids).err().unwrap();
-    assert!(err2.contains("FP retry"), "{}", err2);
+    let mut rt = BacktestRuntime::new(init, clock.clone(), ids).unwrap();
+    assert!(rt.fp_retry_register("0xt", "buy_fp", "sig-fp", 2.0, 1000.0, "GateBuy"));
+
+    let cfg = config();
+    let meta = meta_map();
+    let logger = RecordingLogger::new();
+    let mut sk = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        Arc::new(RecordingLogger::new()),
+        Arc::new(NoopSleeper),
+        true,
+    );
+    let store = sk.store.clone();
+    let mut throttle = BuySignalThrottle::new(Some(0.0), Some(0.0), Some(0.0));
+    let mut debouncer = SellConfirmDebouncer::new(Some(0.0), 0.0, 0.0, DebounceMode::Virtual);
+    let mut state = ReplayState::new(100.0, clock.clone());
+    state.add_pool_token(&json!({"token":"0xt","chain":"bsc","symbol":"TST","platform":"fourmeme","created_at":1700000000}));
+    let token = state.get_pool_token("0xt", Some("bsc")).unwrap().clone();
+    let mut fa = SimpleFa::new();
+    let mut ctx = ReplayCtx {
+        fa: &mut fa,
+        sink: &mut sk,
+        clock: &*clock,
+        config: &cfg,
+        token_meta: &meta,
+        logger: &logger,
+        buy_signal_throttle: &mut throttle,
+        sell_confirm_debouncer: &mut debouncer,
+        ticks: &[],
+        loop_count: 1,
+    };
+    // spacing 200ms: not due at 1050; due at 1200
+    assert!(!rt.fp_retry_due("0xt", 1050.0, &mut ctx, &mut state));
+    assert!(rt.fp_retry_due("0xt", 1200.0, &mut ctx, &mut state));
+    // condition flips false (currentPrice<=0) -> skip without burning budget
+    let mut fm = FactorMap::new();
+    fm.insert_number("currentPrice", 0.0);
+    let tick0 = tick("0xt", 1_200_000.0);
+    let handled = rt.try_fp_retry("0xt", &token, Some(&fm), &tick0, 1200.0, &mut ctx, &mut state);
+    assert!(handled);
+    ctx.sink.flush("exp-t5").unwrap();
+    let updates: Vec<_> = store.lock().unwrap().signal_updates.clone();
+    assert_eq!(updates.len(), 1);
+    assert_eq!(updates[0].1["metadata"]["fpRetry"]["skipped"].as_u64(), Some(1));
+    assert_eq!(updates[0].1["metadata"]["fpRetry"]["attempts"].as_array().unwrap().len(), 0);
+    // pending retained after skip (skip does not burn budget)
+    // expiry > 30s after registration (1000 + 30000 => 31001)
+    assert!(rt.fp_retry_due("0xt", 31_001.0, &mut ctx, &mut state));
+    let tick1 = tick("0xt", 31_001_000.0);
+    rt.try_fp_retry("0xt", &token, Some(&fm), &tick1, 31_001.0, &mut ctx, &mut state);
+    ctx.sink.flush("exp-t5").unwrap();
+    let updates: Vec<_> = store.lock().unwrap().signal_updates.clone();
+    let last = updates.last().unwrap();
+    assert_eq!(last.1["metadata"]["fpRetry"]["expired"], true);
+    assert_eq!(last.1["metadata"]["fpRetry"]["budget"].as_f64(), Some(2.0));
+    assert!(!rt.fp_retry_due("0xt", 32_000.0, &mut ctx, &mut state));
+    let _ = logger;
 }
 
 #[test]
