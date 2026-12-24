@@ -1160,12 +1160,15 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             Some(v) => js::to_string_js(v),
             None => "undefined".to_string(),
         };
+        let detail = match &pack_check.thrown {
+            Some(t) => t.clone(),
+            None => pack_check.errors.join("; "),
+        };
         return super::error_json(
             400,
             &format!(
                 "策略包 {} definition 非法: {}",
-                pack_name,
-                pack_check.errors.join("; ")
+                pack_name, detail
             ),
         );
     }
@@ -1176,9 +1179,13 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             let pt_js = JsVal::from_json_value(pt);
             let pt_check = validate_experiment_point_types(&pt_js, Some(&def_jsval));
             if !pt_check.valid {
+                let detail = match &pt_check.thrown {
+                    Some(t) => t.clone(),
+                    None => pt_check.errors.join("；"),
+                };
                 return super::error_json(
                     400,
-                    &format!("pointTypes 非法：{}", pt_check.errors.join("；")),
+                    &format!("pointTypes 非法：{}", detail),
                 );
             }
             config.insert("pointTypes".to_string(), pt.clone());

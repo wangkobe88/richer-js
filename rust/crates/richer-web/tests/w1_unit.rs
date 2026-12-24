@@ -1294,7 +1294,18 @@ fn body_semantics_b3_b4_unit() {
     }
     let big = format!("{{\"a\":1{}}}", "0".repeat(400));
     assert!(parse_json_strict(&big).is_ok());
-    assert_eq!(parse_json_strict("{\"a\":1e400}"), Ok(json!({"a": null})));
+    // B2: ±Infinity is preserved until validation/coercion (runtime marker);
+    // JSON.stringify output maps it to null.
+    let inf = parse_json_strict("{\"a\":1e400}").expect("parsed");
+    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&inf);
+    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::INFINITY));
+    assert_eq!(richer_web::jsjson::stringify(&inf), "{\"a\":null}");
+    let ninf = parse_json_strict("{\"a\":-1e400}").expect("parsed");
+    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&ninf);
+    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::NEG_INFINITY));
+    let bigv = parse_json_strict(&big).expect("parsed");
+    let jv = richer_strategy::strategy::value::JsVal::from_json_value(&bigv);
+    assert!(matches!(jv.prop("a"), richer_strategy::strategy::value::JsVal::Number(n) if n == f64::INFINITY));
 }
 
 #[test]

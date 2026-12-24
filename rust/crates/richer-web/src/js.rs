@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use crate::time_fmt::{iso_from_ms, parse_http_date_ms};
+use richer_strategy::strategy::value::runtime_nonfinite_number;
 
 pub fn truthy(v: &Value) -> bool {
     match v {
@@ -41,6 +42,9 @@ pub fn to_string_opt(v: Option<&Value>) -> String {
 }
 
 pub fn to_string_js(v: &Value) -> String {
+    if let Some(n) = runtime_nonfinite_number(v) {
+        return richer_core::jsnum::number_to_string(n);
+    }
     match v {
         Value::Null => "null".to_string(),
         Value::Bool(b) => {
@@ -67,6 +71,20 @@ pub fn to_string_js(v: &Value) -> String {
     }
 }
 
+/// JS `String(value)` with ToPrimitive TypeError propagation (shared
+/// `richer-strategy` implementation; runtime non-finite markers decode to
+/// JS numbers first).
+pub fn to_string_js_checked(v: &Value) -> Result<String, String> {
+    let jv = richer_strategy::strategy::value::JsVal::from_json_value(v);
+    jv.js_to_string_checked()
+}
+
+/// JS `String(value || '')` with ToPrimitive TypeError propagation.
+pub fn or_empty_string_checked(v: &Value) -> Result<String, String> {
+    let jv = richer_strategy::strategy::value::JsVal::from_json_value(v);
+    jv.js_or_empty_string_checked()
+}
+
 pub fn js_parse_float(v: Option<&Value>) -> f64 {
     let s = to_string_opt(v);
     richer_core::jsnum::parse_float(&s)
@@ -79,6 +97,11 @@ pub fn js_parse_int(v: Option<&Value>, radix: Option<f64>) -> f64 {
 
 /// JS `Number(value)` (strict whole-string conversion).
 pub fn js_number(v: Option<&Value>) -> f64 {
+    if let Some(x) = v {
+        if let Some(n) = runtime_nonfinite_number(x) {
+            return n;
+        }
+    }
     match v {
         None => f64::NAN,
         Some(Value::Null) => 0.0,
@@ -125,13 +148,19 @@ pub fn js_number(v: Option<&Value>) -> f64 {
 
 /// JSON serialization helper: JS `number_to_string` / non-finite → null.
 pub fn js_num_value(x: f64) -> Value {
-    if x.is_finite() {
-        match serde_json::Number::from_f64(x) {
-            Some(n) => Value::Number(n),
-            None => Value::Null,
-        }
-    } else {
-        Value::Null
+    if !x.is_finite() {
+        return Value::Null;
+    }
+    if x == 0.0 {
+        // JSON.stringify(-0) === "0".
+        return Value::from(0i64);
+    }
+    if x.fract() == 0.0 && x.abs() <= 9_007_199_254_740_992.0 {
+        return Value::from(x as i64);
+    }
+    match serde_json::Number::from_f64(x) {
+        Some(n) => Value::Number(n),
+        None => Value::Null,
     }
 }
 

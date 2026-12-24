@@ -41,10 +41,10 @@ impl ServiceError {
 
 const LIB_COLUMNS: &str = "id, name, description, definition, version, created_at, updated_at";
 
-fn description_string(raw: Option<&Value>) -> String {
+fn description_string(raw: Option<&Value>) -> Result<String, ServiceError> {
     match raw {
-        Some(v) if js::truthy(v) => js::to_string_js(v),
-        _ => String::new(),
+        Some(v) => js::or_empty_string_checked(v).map_err(ServiceError::plain),
+        None => Ok(String::new()),
     }
 }
 
@@ -139,18 +139,19 @@ pub fn create(
     definition: &Value,
 ) -> Result<Value, ServiceError> {
     let check = validate_definition(definition);
+    if let Some(t) = check.thrown {
+        return Err(ServiceError::plain(t));
+    }
     if !check.valid {
         return Err(ServiceError::with_status(400, check.errors.join("; ")));
     }
+    let description = description_string(description_raw)?;
     let mut body = Map::new();
     body.insert(
         "name".to_string(),
         Value::String(js_trim(name_raw).to_string()),
     );
-    body.insert(
-        "description".to_string(),
-        Value::String(description_string(description_raw)),
-    );
+    body.insert("description".to_string(), Value::String(description));
     body.insert("definition".to_string(), definition.clone());
     let q = Query::insert("strategy_library", Value::Object(body))
         .select_after("id, name, version")
@@ -179,9 +180,13 @@ pub fn update(
 ) -> Result<Value, ServiceError> {
     let _existing = get_by_id(state, id)?;
     let check = validate_definition(definition);
+    if let Some(t) = check.thrown {
+        return Err(ServiceError::plain(t));
+    }
     if !check.valid {
         return Err(ServiceError::with_status(400, check.errors.join("; ")));
     }
+    let description = description_string(description_raw)?;
     let updated_at = match iso_now(state.clock.as_ref()) {
         Ok(value) => value,
         Err(err) => return Err(ServiceError::plain(err.message())),
@@ -191,10 +196,7 @@ pub fn update(
         "name".to_string(),
         Value::String(js_trim(name_raw).to_string()),
     );
-    body.insert(
-        "description".to_string(),
-        Value::String(description_string(description_raw)),
-    );
+    body.insert("description".to_string(), Value::String(description));
     body.insert("definition".to_string(), definition.clone());
     body.insert(
         "version".to_string(),

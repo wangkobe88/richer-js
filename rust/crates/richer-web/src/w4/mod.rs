@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use crate::app::WebAppState;
 use crate::http::{Request, Response};
 use crate::js;
-use crate::w2::{error_json, is_get, match_pattern, ok_data};
+use crate::w2::{error_json, is_get, match_pattern, ok_data, route_params};
 
 pub mod service;
 pub mod sync;
@@ -240,76 +240,76 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         if match_pattern(path, &["api", "case-collections", "tags"]).is_some() {
             return Some(handle_list_tags(state));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", "tags", ":tag"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", "tags", ":tag"])) {
             return Some(handle_find_by_tag(state, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "case-collections", "tokens", ":tokenAddress", "tags"])
+            route_params!(match_pattern(path, &["api", "case-collections", "tokens", ":tokenAddress", "tags"]))
         {
             return Some(handle_get_token_tags(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id", "tags"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id", "tags"])) {
             return Some(handle_collection_tags(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id", "sync-status"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id", "sync-status"])) {
             return Some(handle_sync_status(state, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "case-collections", ":id", "derived-experiments"])
+            route_params!(match_pattern(path, &["api", "case-collections", ":id", "derived-experiments"]))
         {
             return Some(handle_derived_experiments(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id"])) {
             return Some(handle_get_detail(state, &p[0]));
         }
     }
 
     if req.method_is("POST") {
         if let Some(p) =
-            match_pattern(path, &["api", "case-collections", "tokens", ":tokenAddress", "tags"])
+            route_params!(match_pattern(path, &["api", "case-collections", "tokens", ":tokenAddress", "tags"]))
         {
             return Some(handle_post_token_tag(state, req, &p[0]));
         }
         if match_pattern(path, &["api", "case-collections"]).is_some() {
             return Some(handle_create(state, req));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id", "sync"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id", "sync"])) {
             return Some(handle_sync_all(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id", "tokens"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id", "tokens"])) {
             return Some(handle_add_token(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &["api", "case-collections", ":id", "tokens", ":tokenAddress", "sync"],
-        ) {
+        )) {
             return Some(handle_sync_token(state, &p[0], &p[1]));
         }
     }
 
     if req.method_is("PUT") {
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id"])) {
             return Some(handle_update(state, req, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "case-collections", ":id", "tokens", ":tokenAddress"])
+            route_params!(match_pattern(path, &["api", "case-collections", ":id", "tokens", ":tokenAddress"]))
         {
             return Some(handle_update_note(state, req, &p[0], &p[1]));
         }
     }
 
     if req.method_is("DELETE") {
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &["api", "case-collections", "tokens", ":tokenAddress", "tags", ":tag"],
-        ) {
+        )) {
             return Some(handle_delete_token_tag(state, &p[0], &p[1]));
         }
-        if let Some(p) = match_pattern(path, &["api", "case-collections", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "case-collections", ":id"])) {
             return Some(handle_remove(state, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "case-collections", ":id", "tokens", ":tokenAddress"])
+            route_params!(match_pattern(path, &["api", "case-collections", ":id", "tokens", ":tokenAddress"]))
         {
             return Some(handle_remove_token(state, &p[0], &p[1]));
         }

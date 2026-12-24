@@ -81,14 +81,14 @@ fn w3_all_http_fixtures() {
         failures.len(),
         failures.join("\n")
     );
-    assert_eq!(total_pass, 118, "expected 118 W3 HTTP fixture cases");
+    assert_eq!(total_pass, 188, "expected 188 W3 HTTP fixture cases");
 }
 
 #[test]
 fn w3_fixture_structure_and_semantics() {
     let endpoints = load_http_spec("strategy_library_endpoints.json");
     let registries = load_http_spec("registries.json");
-    assert_eq!(endpoints.cases.len(), 90);
+    assert_eq!(endpoints.cases.len(), 160);
     assert_eq!(registries.cases.len(), 28);
     let mut ids = BTreeSet::new();
     for case in endpoints.cases.iter().chain(registries.cases.iter()) {
@@ -341,6 +341,121 @@ fn w3_fixture_structure_and_semantics() {
     assert_eq!(d["types"][6]["condition"], Value::Null);
     assert!(d["types"][0]["condition"].is_string());
 
+    // B1: float definition wire values / version bump.
+    let c = get(&endpoints, "w3-float-definition-update");
+    assert_eq!(c.expect.status, 200);
+    let calls = c.expect.db_calls.as_ref().expect("calls");
+    assert_eq!(calls[1]["body"]["version"], 2);
+    assert_eq!(calls[1]["body"]["definition"]["buyLegs"][0]["x"], 0.000001);
+    assert_eq!(calls[1]["body"]["definition"]["buyLegs"][0]["z"], 1e-7);
+
+    // B2: ±Infinity preserved through validation, serialized null at DB boundary.
+    let c = get(&endpoints, "w3-inf-description");
+    assert_eq!(c.expect.status, 201);
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["description"],
+        "Infinity"
+    );
+    let c = get(&endpoints, "w3-inf-description-neg");
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["description"],
+        "-Infinity"
+    );
+    let c = get(&endpoints, "w3-inf-pointType");
+    assert_eq!(c.expect.status, 400);
+    assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(0));
+    assert!(err(c).contains("pointType 绑定非法 null"));
+    let c = get(&endpoints, "w3-inf-burst-c1");
+    assert_eq!(
+        err(c),
+        "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）; burstCooldown.check2Sec(30) 必须大于 check1Sec(Infinity)——批2 观察段为空则快线/兜底永不可达"
+    );
+    let c = get(&endpoints, "w3-inf-burst-c2");
+    assert_eq!(err(c), "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）");
+    let c = get(&endpoints, "w3-inf-extra-field-insert");
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["definition"]["buyLegs"][0]["foo"],
+        Value::Null
+    );
+    let c = get(&endpoints, "w3-inf-burst");
+    assert_eq!(c.expect.status, 400);
+    assert!(err(c).contains("burstCooldown 段形状非法"));
+
+    // B4: ToPrimitive TypeError → 500 zero DB; Control 400/201 paths.
+    for id in [
+        "w3-b4-desc-toString",
+        "w3-b4-desc-toString-null",
+        "w3-b4-desc-toString-valueOf-mix",
+        "w3-b4-desc-array-toString",
+        "w3-b4-leg-cheat-toString",
+        "w3-b4-leg-trigger-toString",
+        "w3-b4-leg-call-toString",
+        "w3-b4-signalgate-conflict-toString",
+        "w3-b4-sellkind-toString",
+        "w3-b4-passgate-toString",
+        "w3-b4-sellDebounce-value-toString",
+        "w3-b4-sellDebounce-byType-debounceMs-toString",
+        "w3-b4-burst-c1-toString",
+    ] {
+        let c = get(&endpoints, id);
+        assert_eq!(c.expect.status, 500, "{id}");
+        assert_eq!(err(c), "Cannot convert object to primitive value", "{id}");
+        assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(0), "{id}");
+    }
+    for id in [
+        "w3-b4-sellDebounce-proto-toString",
+        "w3-b4-sellDebounce-proto-constructor",
+        "w3-b4-sellDebounce-byType-proto",
+    ] {
+        let c = get(&endpoints, id);
+        assert_eq!(c.expect.status, 500, "{id}");
+        assert_eq!(err(c), "lim is not iterable", "{id}");
+        assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(0), "{id}");
+    }
+    let c = get(&endpoints, "w3-b4-update-desc-toString");
+    assert_eq!(c.expect.status, 500);
+    assert_eq!(err(c), "Cannot convert object to primitive value");
+    assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(1));
+    let c = get(&endpoints, "w3-b4-desc-toString-bad-pack");
+    assert_eq!(c.expect.status, 400);
+    assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(0));
+    let c = get(&endpoints, "w3-b4-sellDebounce-proto-null");
+    assert_eq!(c.expect.status, 400);
+    let c = get(&endpoints, "w3-b4-desc-valueOf");
+    assert_eq!(c.expect.status, 201);
+    assert_eq!(
+        c.expect.db_calls.as_ref().expect("calls")[0]["body"]["description"],
+        "[object Object]"
+    );
+
+    // B3: malformed percent-encoded path params → 500 zero DB; valid encodings unaffected.
+    for (id, raw) in [
+        ("w3-bad-percent-zz", "%ZZ"),
+        ("w3-bad-percent-incomplete", "%E0%A4%A"),
+        ("w3-bad-percent-short", "a%2"),
+        ("w3-bad-percent-overlong", "%C0%AF"),
+        ("w3-bad-percent-surrogate", "%ED%A0%80"),
+        ("w3-bad-percent-usage", "%ZZ"),
+        ("w3-bad-percent-put", "%ZZ"),
+        ("w3-bad-percent-delete", "%ZZ"),
+    ] {
+        let c = get(&endpoints, id);
+        assert_eq!(c.expect.status, 500, "{id}");
+        assert_eq!(err(c), format!("Failed to decode param '{raw}'"), "{id}");
+        assert_eq!(c.expect.db_calls.as_ref().map(Vec::len), Some(0), "{id}");
+    }
+    let c = get(&endpoints, "w3-bad-percent-unknown-shape");
+    assert_eq!(c.expect.status, 404);
+    assert_eq!(err(c), "Not found");
+    for id in [
+        "w3-valid-percent-cjk",
+        "w3-valid-percent-emoji",
+        "w3-valid-percent-plus",
+        "w3-valid-percent-plus2",
+    ] {
+        assert_eq!(get(&endpoints, id).expect.status, 200, "{id}");
+    }
+
     // Method/shape guards.
     for id in ["w3-patch-collection", "w3-post-id", "w3-put-collection", "w3-deep-unknown"] {
         let c = get(&endpoints, id);
@@ -374,42 +489,49 @@ fn check_validate_case(case: &Value, key_sets: &FactorKeySets) {
     let target = case["target"].as_str().expect("target");
     let args = &case["args"];
     let expect = &case["expect"];
-    let expect_errors: Vec<String> = expect["errors"]
-        .as_array()
-        .expect("expect.errors")
-        .iter()
-        .map(|v| v.as_str().expect("error str").to_string())
-        .collect();
-    let (valid, errors): (bool, Vec<String>) = match target {
+    let expect_errors: Vec<String> = match expect.get("errors").and_then(Value::as_array) {
+        Some(items) => items
+            .iter()
+            .map(|v| v.as_str().expect("error str").to_string())
+            .collect(),
+        None => Vec::new(),
+    };
+    let (valid, errors, thrown): (bool, Vec<String>, Option<String>) = match target {
         "validatePack" => {
-            let def = JsVal::from_json_value(&args["definition"]);
+            let def = JsVal::from_fixture_json(&args["definition"]).expect("fixture def");
             let out = validate_pack(&def, key_sets);
-            (out.valid, out.errors)
+            (out.valid, out.errors, out.thrown)
         }
         "validateLegs" => {
-            let side = JsVal::from_json_value(&args["side"]);
-            let legs = JsVal::from_json_value(&args["legs"]);
+            let side = JsVal::from_fixture_json(&args["side"]).expect("fixture side");
+            let legs = JsVal::from_fixture_json(&args["legs"]).expect("fixture legs");
             let out = validate_legs_value(&side, &legs, key_sets);
-            (out.valid, out.errors)
+            (out.valid, out.errors, out.thrown)
         }
         "validateBurstCooldownSection" => {
-            let bc = JsVal::from_json_value(&args["bc"]);
-            let errs = validate_burst_cooldown_section(&bc);
-            (errs.is_empty(), errs)
+            let bc = JsVal::from_fixture_json(&args["bc"]).expect("fixture bc");
+            let out = validate_burst_cooldown_section(&bc);
+            (out.valid, out.errors, out.thrown)
         }
         "validateExperimentPointTypes" => {
-            let pt = JsVal::from_json_value(&args["pointTypes"]);
-            let pack = args
-                .get("packDefinition")
-                .map(JsVal::from_json_value);
+            let pt = JsVal::from_fixture_json(&args["pointTypes"]).expect("fixture pointTypes");
+            let pack = match args.get("packDefinition") {
+                Some(v) => Some(JsVal::from_fixture_json(v).expect("fixture packDefinition")),
+                None => None,
+            };
             let out = validate_experiment_point_types(&pt, pack.as_ref());
-            (out.valid, out.errors)
+            (out.valid, out.errors, out.thrown)
         }
         other => panic!("{id}: unknown target {other}"),
     };
-    let want_valid = expect["valid"].as_bool().expect("expect.valid");
-    assert_eq!(valid, want_valid, "{id}: valid mismatch; errors={errors:?}");
-    assert_eq!(errors, expect_errors, "{id}: errors mismatch");
+    if let Some(want_thrown) = expect.get("thrown").and_then(Value::as_str) {
+        assert_eq!(thrown.as_deref(), Some(want_thrown), "{id}: thrown mismatch");
+    } else {
+        assert_eq!(thrown, None, "{id}: unexpected throw; errors={errors:?}");
+        let want_valid = expect["valid"].as_bool().expect("expect.valid");
+        assert_eq!(valid, want_valid, "{id}: valid mismatch; errors={errors:?}");
+        assert_eq!(errors, expect_errors, "{id}: errors mismatch");
+    }
 }
 
 #[test]
@@ -419,7 +541,7 @@ fn w3_validate_pack_fixtures() {
     assert_eq!(doc["slice"], "w3");
     assert_eq!(doc["id"], "w3-validate-pack");
     let cases = doc["cases"].as_array().expect("cases");
-    assert_eq!(cases.len(), 215, "validate fixture case count");
+    assert_eq!(cases.len(), 303, "validate fixture case count");
     let mut ids = BTreeSet::new();
     let mut counts = std::collections::BTreeMap::new();
     for case in cases {
@@ -510,4 +632,44 @@ fn w3_validate_pack_fixtures() {
         c["expect"]["errors"][0],
         "引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）"
     );
+    // B2 Infinity pure-function semantics.
+    let c = find_validate(&doc, "-inf-definition");
+    assert_eq!(
+        c["expect"]["errors"][0],
+        "definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）"
+    );
+    let c = find_validate(&doc, "-inf-buy-phase");
+    assert_eq!(
+        c["expect"]["errors"][0],
+        "腿[0] buyPhase 非法值 null（T100：仅支持 'first' | 'repeat'）"
+    );
+    let c = find_validate(&doc, "-burst-inf-c1");
+    assert_eq!(
+        c["expect"]["errors"][1],
+        "burstCooldown.check2Sec(30) 必须大于 check1Sec(Infinity)——批2 观察段为空则快线/兜底永不可达"
+    );
+    // N1 relational ToPrimitive.
+    let c = find_validate(&doc, "-rel-obj-empty-str30");
+    assert_eq!(
+        c["expect"]["errors"][2],
+        "burstCooldown.check2Sec(30) 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达"
+    );
+    // B4 direct validator throws.
+    let c = find_validate(&doc, "-throw-trigger-toString");
+    assert_eq!(c["expect"]["thrown"], "Cannot convert object to primitive value");
+    let c = find_validate(&doc, "-throw-sd-proto-toString");
+    assert_eq!(c["expect"]["thrown"], "lim is not iterable");
+    let c = find_validate(&doc, "-throw-burst-c1-toString");
+    assert_eq!(c["expect"]["thrown"], "Cannot convert object to primitive value");
+    let c = find_validate(&doc, "-throw-pack-leg-trigger-toString");
+    assert_eq!(c["expect"]["thrown"], "Cannot convert object to primitive value");
+    let c = find_validate(&doc, "-sd-proto-null-skip");
+    assert_eq!(c["expect"]["valid"], true);
+    // N5 coverage: sellDebounce.byType + cardQuota.
+    assert!(doc["cases"].as_array().expect("cases").iter().any(|c| {
+        c["id"].as_str().map(|id| id.contains("sd-bytype-valid")).unwrap_or(false)
+    }));
+    assert!(doc["cases"].as_array().expect("cases").iter().any(|c| {
+        c["id"].as_str().map(|id| id.contains("pt-cardquota-valid")).unwrap_or(false)
+    }));
 }

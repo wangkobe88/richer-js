@@ -8,6 +8,7 @@
 use serde_json::{Map as JsonMap, Number, Value};
 
 use crate::http::Request;
+use richer_strategy::strategy::value::runtime_nonfinite_marker;
 
 pub const DEFAULT_BODY_LIMIT_BYTES: usize = 50 * 1024 * 1024;
 
@@ -572,14 +573,29 @@ impl<'a> JsonParser<'a> {
         }
         // Valid JSON number grammar but outside serde_json's finite f64 range:
         // JS JSON.parse yields ±Infinity (1e400 / -1e400 / 400-digit integers)
-        // and 0 for underflow. serde_json::Value cannot hold Infinity, so store
-        // null (matching JSON.stringify(Infinity) === "null") after accepting.
+        // and 0 for underflow. Keep ±Infinity as a runtime marker until
+        // validation/coercion (JSON.stringify maps it to null at output time).
         match slice.parse::<f64>() {
             Ok(f) if f.is_finite() => match Number::from_f64(f) {
                 Some(n) => Ok(Value::Number(normalize_js_number(n))),
                 None => Ok(Value::Null),
             },
-            _ => Ok(Value::Null),
+            Ok(f) if f.is_infinite() => Ok(match runtime_nonfinite_marker(f) {
+                Some(v) => v,
+                None => Value::Null,
+            }),
+            _ => {
+                let sign_neg = slice.starts_with('-');
+                let inf = if sign_neg {
+                    f64::NEG_INFINITY
+                } else {
+                    f64::INFINITY
+                };
+                Ok(match runtime_nonfinite_marker(inf) {
+                    Some(v) => v,
+                    None => Value::Null,
+                })
+            }
         }
     }
 

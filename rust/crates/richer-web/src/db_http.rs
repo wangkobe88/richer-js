@@ -21,6 +21,7 @@ use serde_json::Value;
 use crate::config::{DbConfig, KeySource};
 use crate::db::{DbCall, DbError, DbResponse, WebDb};
 use crate::js;
+use crate::jsjson;
 
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
@@ -295,10 +296,7 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
 
     let body = if is_mutation && call.op != "delete" {
         match &call.body {
-            Some(v) => match serde_json::to_string(v) {
-                Ok(s) => Some(s),
-                Err(_) => None,
-            },
+            Some(v) => Some(jsjson::stringify(v)),
             None => None,
         }
     } else {

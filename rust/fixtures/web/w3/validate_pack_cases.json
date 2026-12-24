@@ -4087,6 +4087,1981 @@
           "引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）"
         ]
       }
+    },
+    {
+      "id": "w3-val-215-inf-definition",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-216-inf-burst-section",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "burstCooldown": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown 段形状非法（须为对象；{}=全默认启用）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-217-inf-modules",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "modules": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "modules 段形状非法（须为对象：{模块名: 版本键}，键在场=模块启用）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-218-inf-stallClose",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "stallClose": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "definition 携带未知顶层键 stallClose（可用：buyLegs/sellLegs/burstCooldown/modules）",
+          "stallClose: 已退役（T233 腿化——断流卖出改为 stall 签名卖腿〔condition 含 idleSecSinceLastSubstantialTick〕，请将包升级为 stall 卖腿形态）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-219-inf-buy-phase",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "buyPhase": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] buyPhase 非法值 null（T100：仅支持 'first' | 'repeat'）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-220-inf-point-type",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "pointType": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] pointType 绑定非法 null（T242：须为注册表内非 normal 类型 id——downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound）",
+          "买腿携带 pointType 绑定但 modules.pointType 未启用（T242：腿↔点位类型绑定依赖类型路由，无模块=绑定无消费点）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-221-inf-sell-percentage",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true,
+              "sellPercentage": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] 携带已退役字段 sellPercentage（2026-10-24：卡牌 cards 是唯一卖出 sizing）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-222-inf-factor-sell-filter",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "factorSellFilter": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] 携带已退役字段 factorSellFilter（T157b 全腿化：卖出过滤=实验级 fourmemeWs.factorSellFilter 配置全腿生效，不逐腿标记）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-223-inf-cards",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": {
+                "$jsNumber": "Infinity"
+              },
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] 卖腿必须配置 cards（'all'=全清 或 ≥1 的整数张数；sellPercentage 已退役）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-224-inf-cheat-buy",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "cheatCheckCondition": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-225-inf-trigger-call-bind",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "narrativeTriggerCondition": {
+                "$jsNumber": "Infinity"
+              },
+              "narrativeCallCondition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] narrativeTriggerCondition 与 narrativeCallCondition 互斥（C84：触发轮后台分析新链 vs fire 同步直调旧链）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-226-inf-buy-leg-element",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "$jsNumber": "Infinity"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0]必须是对象"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-227-neg-inf-buy-phase",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "buyPhase": {
+                "$jsNumber": "-Infinity"
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] buyPhase 非法值 null（T100：仅支持 'first' | 'repeat'）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-228-legs-inf-condition",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": {
+              "$jsNumber": "Infinity"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0]缺少 condition"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-229-legs-inf-buy-phase",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "buyPhase": {
+              "$jsNumber": "Infinity"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] buyPhase 非法值 null（T100：仅支持 'first' | 'repeat'）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-230-legs-inf-point-type",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "pointType": {
+              "$jsNumber": "Infinity"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] pointType 绑定非法 null（T242：须为注册表内非 normal 类型 id——downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-231-legs-inf-cards",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": {
+              "$jsNumber": "Infinity"
+            },
+            "bypassDebounce": true
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] 卖腿必须配置 cards（'all'=全清 或 ≥1 的整数张数；sellPercentage 已退役）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-232-legs-inf-sell-debounce",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 1",
+            "cards": "all",
+            "sellDebounce": {
+              "debounceMs": {
+                "$jsNumber": "Infinity"
+              },
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.debounceMs 非法值 null（须数值 ∈ [0, 600000]）（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-233-legs-inf-signal-gate",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "signalGate": {
+              "maxTriggers": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] signalGate.maxTriggers 非法值 null（须整数 ∈ [1, 100]）（T117 信号源门链）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-234-burst-inf-c1",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec(30) 必须大于 check1Sec(Infinity)——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-235-burst-inf-c2",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check2Sec": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-236-burst-neg-inf-c1",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {
+            "$jsNumber": "-Infinity"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-237-burst-inf-order-string",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {
+            "$jsNumber": "Infinity"
+          },
+          "check2Sec": "30"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec(30) 必须大于 check1Sec(Infinity)——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-238-pt-inf-types",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "$jsNumber": "Infinity"
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes 须为对象 {active: {类型 id: 布尔}, cardQuota?: {类型 id: 比例}}"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-239-pt-inf-pack",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          }
+        },
+        "packDefinition": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-240-rel-obj-empty-str30",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {},
+          "check2Sec": "30"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec(30) 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-241-rel-obj-empty-empty",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {},
+          "check2Sec": ""
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec() 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-242-rel-arr-empty-empty",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": [],
+          "check2Sec": ""
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec() 必须大于 check1Sec()——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-243-rel-obj-empty-arr",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {},
+          "check2Sec": []
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec() 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-244-rel-obj-empty-obj",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {},
+          "check2Sec": {}
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec([object Object]) 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-245-rel-arr-str5",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": [],
+          "check2Sec": "5"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-246-rel-str-arr",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": "5",
+          "check2Sec": []
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec() 必须大于 check1Sec(5)——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-247-rel-num-obj",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {},
+          "check2Sec": 30
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-248-rel-obj-num",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": 30,
+          "check2Sec": {}
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-249-rel-arr-nested-obj",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": [
+            1,
+            [
+              2
+            ]
+          ],
+          "check2Sec": "1,2"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
+          "burstCooldown.check2Sec 须为整数 [2,3600]（批2 兜底检查点秒）",
+          "burstCooldown.check2Sec(1,2) 必须大于 check1Sec(1,2)——批2 观察段为空则快线/兜底永不可达"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-250-throw-trigger-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeTriggerCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-251-throw-trigger-toString-null",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeTriggerCondition": {
+              "toString": null
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-252-throw-call-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeTriggerCondition": "tokenAgeSec >= 0",
+            "narrativeCallCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-253-call-toString-shortcircuit",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeCallCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-254-throw-cheat-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "cheatCheckCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-255-throw-cheat-toString-sell",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "cheatCheckCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-256-throw-conflict-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "signalGate": {
+              "maxTriggers": 1
+            },
+            "preBuyCheckCondition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-257-throw-sellkind-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellKind": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-258-throw-passgate-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellKind": "detection",
+            "passGate": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-259-throw-sd-value-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "debounceMs": {
+                "toString": 1
+              },
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-260-throw-sd-bytype-debounce-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": {
+                    "toString": 1
+                  },
+                  "minTicks": 1,
+                  "maxWaitMs": 1000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-261-throw-sd-bytype-value-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": {
+                    "toString": 1
+                  },
+                  "maxWaitMs": 1000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-262-throw-sd-proto-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-263-throw-sd-proto-valueOf",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "valueOf": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-264-throw-sd-proto-constructor",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "constructor": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-265-throw-sd-proto-__proto__",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "__proto__": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-266-throw-sd-proto-hasOwnProperty",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "hasOwnProperty": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-267-throw-sd-proto-isPrototypeOf",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "isPrototypeOf": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-268-throw-sd-proto-propertyIsEnumerable",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "propertyIsEnumerable": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-269-throw-sd-proto-toLocaleString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "toLocaleString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-270-throw-sd-proto-__defineGetter__",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "__defineGetter__": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-271-throw-sd-proto-__lookupSetter__",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "__lookupSetter__": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-272-throw-sd-bytype-proto-toString",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000,
+                  "toString": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-273-throw-sd-bytype-proto-constructor",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000,
+                  "constructor": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-274-throw-sd-bytype-proto-__proto__",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000,
+                  "__proto__": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "lim is not iterable"
+      }
+    },
+    {
+      "id": "w3-val-275-sd-proto-null-skip",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "toString": null
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-276-sd-proto-null-skip-constructor",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "constructor": null
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-277-burst-c1-toString-buy-control",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0"
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-278-throw-burst-c1-toString",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {
+            "toString": 1
+          }
+        }
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-279-throw-burst-c2-toString",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check2Sec": {
+            "toString": 1
+          }
+        }
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-280-throw-burst-both-toString",
+      "target": "validateBurstCooldownSection",
+      "args": {
+        "bc": {
+          "check1Sec": {
+            "toString": 1
+          },
+          "check2Sec": {
+            "toString": 1
+          }
+        }
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-281-throw-pack-leg-trigger-toString",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0",
+              "narrativeTriggerCondition": {
+                "toString": 1
+              }
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-282-throw-pack-burst-toString",
+      "target": "validatePack",
+      "args": {
+        "definition": {
+          "buyLegs": [
+            {
+              "condition": "tokenAgeSec >= 0"
+            }
+          ],
+          "sellLegs": [
+            {
+              "condition": "profitPercent >= 100",
+              "cards": "all",
+              "bypassDebounce": true
+            }
+          ],
+          "burstCooldown": {
+            "check1Sec": {
+              "toString": 1
+            }
+          }
+        }
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-283-valueOf-object-no-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellKind": {
+              "valueOf": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellKind 非法值 \"[object Object]\"（仅支持 'proactive' | 'detection'）（T29X 卖出信号二分类）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-284-array-of-toString-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeTriggerCondition": [
+              {
+                "toString": 1
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "thrown": "Cannot convert object to primitive value"
+      }
+    },
+    {
+      "id": "w3-val-285-array-of-valueOf-no-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "narrativeTriggerCondition": [
+              {
+                "valueOf": 1
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-286-json-stringify-object-no-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "pointType": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] pointType 绑定非法 {\"toString\":1}（T242：须为注册表内非 normal 类型 id——downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-287-json-stringify-buyphase-no-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": "tokenAgeSec >= 0",
+            "buyPhase": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] buyPhase 非法值 {\"toString\":1}（T100：仅支持 'first' | 'repeat'）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-288-condition-object-toString-no-throw",
+      "target": "validateLegs",
+      "args": {
+        "side": "buy",
+        "legs": [
+          {
+            "condition": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0]缺少 condition"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-289-sd-bytype-valid",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 1",
+            "cards": "all",
+            "sellDebounce": {
+              "debounceMs": 100,
+              "minTicks": 1,
+              "maxWaitMs": 1000,
+              "byType": {
+                "normal": {
+                  "debounceMs": 50,
+                  "minTicks": 0,
+                  "maxWaitMs": 500
+                },
+                "ultra_cap": {
+                  "debounceMs": 200,
+                  "minTicks": 2,
+                  "maxWaitMs": 2000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-290-sd-bytype-unknown-type",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "nope": {
+                  "debounceMs": 100,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.byType 未知卖出点位类型 \"nope\"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-291-sd-bytype-missing-keys",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.byType.normal 三键须齐全（覆盖条目是完整确认窗），缺：maxWaitMs（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-292-sd-bytype-unknown-key",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 100,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000,
+                  "extra": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.byType.normal 未知键 \"extra\"（仅支持 minTicks/debounceMs/maxWaitMs）（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-293-sd-bytype-debounce-zero",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": 0,
+                  "minTicks": 1,
+                  "maxWaitMs": 1000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.byType.normal.debounceMs=0（确认窗冻结时间须 >0）（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-294-sd-bytype-debounce-string",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": {
+                "normal": {
+                  "debounceMs": "50",
+                  "minTicks": "1",
+                  "maxWaitMs": "1000"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] 卖腿同时携带 bypassDebounce:true 与 sellDebounce（互斥）：立即卖=只留 bypassDebounce；确认窗=去掉 bypassDebounce 并配齐 sellDebounce 三键（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-295-sd-bytype-not-object",
+      "target": "validateLegs",
+      "args": {
+        "side": "sell",
+        "legs": [
+          {
+            "condition": "profitPercent >= 100",
+            "cards": "all",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "byType": []
+            }
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "腿[0] sellDebounce.byType 必须是对象 {卖出点位类型 id: {debounceMs,minTicks,maxWaitMs}}，实际 []（T109/T263 卖腿去抖）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-296-pt-cardquota-valid",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {
+            "high_hold_retail": 0.5,
+            "normal": 1
+          }
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "w3-val-297-pt-cardquota-unknown-type",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {
+            "nope": 0.5
+          }
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota 未知类型 \"nope\"（可用：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-298-pt-cardquota-out-of-range",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {
+            "high_hold_retail": 1.5
+          }
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 1.5"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-299-pt-cardquota-zero",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {
+            "high_hold_retail": 0
+          }
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 0"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-300-pt-cardquota-string",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {
+            "high_hold_retail": "0.5"
+          }
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 \"0.5\""
+        ]
+      }
+    },
+    {
+      "id": "w3-val-301-pt-cardquota-empty",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": {}
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota 为空（无覆盖请删除该键）"
+        ]
+      }
+    },
+    {
+      "id": "w3-val-302-pt-cardquota-non-object",
+      "target": "validateExperimentPointTypes",
+      "args": {
+        "pointTypes": {
+          "active": {
+            "normal": true
+          },
+          "cardQuota": []
+        },
+        "packDefinition": {
+          "modules": {
+            "pointType": "v1"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          "[pointType] 实验 config.pointTypes.cardQuota 须为对象 {类型 id: 比例(0,1]}"
+        ]
+      }
     }
   ]
 }

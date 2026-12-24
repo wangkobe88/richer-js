@@ -3,7 +3,9 @@
 use serde_json::{Map, Value};
 
 use crate::app::WebAppState;
-use crate::http::{parse_query, percent_decode, query_get, QueryValue, Request, Response};
+use crate::http::{
+    decode_path_param, parse_query, query_get, QueryValue, Request, Response,
+};
 use crate::jsjson;
 
 pub mod data;
@@ -126,30 +128,63 @@ pub fn qv_truthy(req: &Request, key: &str) -> Option<Value> {
     qv(req, key).filter(crate::js::truthy)
 }
 
-/// Match path segments against a pattern with `:param` captures. Literal
-/// segments are matched case-insensitively (Express default); captures are
-/// percent-decoded without `+` → space.
-pub(crate) fn match_pattern(path: &str, pattern: &[&str]) -> Option<Vec<String>> {
+/// Result of matching a path against a route pattern. Literal segments match
+/// case-insensitively (Express default); `:param` captures use strict
+/// `decodeURIComponent` (`decode_path_param`), surfacing malformed encoding as
+/// `DecodeError` (Express 500 `Failed to decode param '<raw>'`, zero DB).
+pub(crate) enum RouteMatch {
+    NoMatch,
+    Matched(Vec<String>),
+    DecodeError(String),
+}
+
+impl RouteMatch {
+    /// Literal route checks only care whether the pattern matched; literal
+    /// patterns never produce `DecodeError`.
+    pub fn is_some(&self) -> bool {
+        matches!(self, RouteMatch::Matched(_))
+    }
+}
+
+pub(crate) fn match_pattern(path: &str, pattern: &[&str]) -> RouteMatch {
     let path = crate::pages::strip_optional_trailing_slash(path);
     let stripped = path.strip_prefix('/').unwrap_or(path);
     let segs: Vec<&str> = stripped.split('/').collect();
     if segs.len() != pattern.len() {
-        return None;
+        return RouteMatch::NoMatch;
     }
     let mut params = Vec::new();
     for (seg, pat) in segs.iter().zip(pattern.iter()) {
-        if let Some(name) = pat.strip_prefix(':') {
-            let _ = name;
+        if pat.starts_with(':') {
             if seg.is_empty() {
-                return None;
+                return RouteMatch::NoMatch;
             }
-            params.push(percent_decode(seg, false));
+            match decode_path_param(seg) {
+                Ok(decoded) => params.push(decoded),
+                Err(message) => return RouteMatch::DecodeError(message),
+            }
         } else if !seg.eq_ignore_ascii_case(pat) {
-            return None;
+            return RouteMatch::NoMatch;
         }
     }
-    Some(params)
+    RouteMatch::Matched(params)
 }
+
+/// Unwrap a `match_pattern` result for routes with captures; malformed
+/// percent-encoded params short-circuit the dispatch with Express's 500 JSON
+/// error (zero DB).
+macro_rules! route_params {
+    ($e:expr) => {
+        match $e {
+            $crate::w2::RouteMatch::Matched(p) => Some(p),
+            $crate::w2::RouteMatch::NoMatch => None,
+            $crate::w2::RouteMatch::DecodeError(msg) => {
+                return Some($crate::w2::error_json(500, &msg))
+            }
+        }
+    };
+}
+pub(crate) use route_params;
 
 pub(crate) fn is_get(req: &Request) -> bool {
     req.method_is("GET") || req.method_is("HEAD")
@@ -173,53 +208,53 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         if match_pattern(path, &["api", "stats"]).is_some() {
             return Some(experiments::system_stats(state));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id"])) {
             return Some(experiments::get_experiment(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "stats"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "stats"])) {
             return Some(data::get_experiment_stats(state, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "experiment", ":id", "holder-blacklist-stats"])
+            route_params!(match_pattern(path, &["api", "experiment", ":id", "holder-blacklist-stats"]))
         {
             return Some(experiments::holder_blacklist_stats(state, &p[0]));
         }
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &["api", "experiment", ":id", "early-trader-blacklist-stats"],
-        ) {
+        )) {
             return Some(experiments::early_trader_blacklist_stats(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "signals"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "signals"])) {
             return Some(data::get_signals(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "cheat-detections"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "cheat-detections"])) {
             return Some(data::get_cheat_detections(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "rejection-stats"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "rejection-stats"])) {
             return Some(data::get_rejection_stats(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "trades"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "trades"])) {
             return Some(data::get_trades(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "portfolio"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "portfolio"])) {
             return Some(data::get_portfolio(state, req, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "experiment", ":id", "tokens-with-signals"])
+            route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens-with-signals"]))
         {
             return Some(data::get_tokens_with_signals(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "tokens"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens"])) {
             return Some(data::get_tokens(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "tokens", "stats"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens", "stats"])) {
             return Some(data::get_token_stats(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "tokens", ":address"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens", ":address"])) {
             return Some(data::get_token(state, &p[0], &p[1]));
         }
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &[
                 "api",
@@ -229,10 +264,10 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
                 ":address",
                 "judge",
             ],
-        ) {
+        )) {
             return Some(data::get_judge(state, &p[0], &p[1]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "kline"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "kline"])) {
             return Some(kline::get_kline(state, req, &p[0]));
         }
     }
@@ -244,19 +279,19 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         if match_pattern(path, &["api", "experiments", "analyze-all"]).is_some() {
             return Some(experiments::analyze_all(state));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "signals", "point-types"])
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "signals", "point-types"]))
         {
             return Some(data::post_signal_point_types(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "tokens", "metadata"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens", "metadata"])) {
             return Some(data::post_tokens_metadata(state, req, &p[0]));
         }
         if let Some(p) =
-            match_pattern(path, &["api", "experiment", ":id", "tokens", "refresh-prices"])
+            route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens", "refresh-prices"]))
         {
             return Some(kline::refresh_prices(state, &p[0]));
         }
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &[
                 "api",
@@ -266,25 +301,25 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
                 ":address",
                 "judge",
             ],
-        ) {
+        )) {
             return Some(data::post_judge(state, req, &p[0], &p[1]));
         }
     }
 
     if req.method_is("PUT") {
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "name"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "name"])) {
             return Some(experiments::rename_experiment(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "status"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "status"])) {
             return Some(experiments::update_status(state, req, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "stats"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "stats"])) {
             return Some(experiments::recompute_stats(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id", "tokens", ":address"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id", "tokens", ":address"])) {
             return Some(data::put_token_status(state, req, &p[0], &p[1]));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id"])) {
             return Some(experiments::update_experiment(state, req, &p[0]));
         }
     }
@@ -293,10 +328,10 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         if match_pattern(path, &["api", "experiments", "clear-all"]).is_some() {
             return Some(experiments::clear_all(state));
         }
-        if let Some(p) = match_pattern(path, &["api", "experiment", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "experiment", ":id"])) {
             return Some(experiments::delete_experiment(state, &p[0]));
         }
-        if let Some(p) = match_pattern(
+        if let Some(p) = route_params!(match_pattern(
             path,
             &[
                 "api",
@@ -306,7 +341,7 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
                 ":address",
                 "judge",
             ],
-        ) {
+        )) {
             return Some(data::delete_judge(state, &p[0], &p[1]));
         }
     }

@@ -69,6 +69,9 @@ function assertBaselineClean() {
     'src/strategies/ConditionEvaluator.js', 'src/strategies/StrategyEngine.js',
     'src/trading-engine/pre-check/PreBuyCheckService.js',
     'src/trading-engine/pre-check/GmgnRiskCheckService.js',
+    'src/market-analysis/market-maker-types.js',
+    'src/trading-engine/core/factor-sell-filter.js',
+    'src/trading-engine/core/stall-sell-leg.js',
   ];
   const diff = git(['diff', '--name-only', BASELINE, '--', ...paths]).trim();
   if (diff) throw new Error(`baseline drift vs ${BASELINE}: ${diff}`);
@@ -3193,6 +3196,185 @@ function buildW3EndpointCases() {
   add({ id: 'w3-usage-head', method: 'HEAD', path: '/api/strategy-library/pack-a/usage',
     state: { experiments: [{ id: 'e1', config: { strategyId: 'pack-a' } }] } });
 
+  // ---- B1: mutation bodies with float definitions / int version text ----
+  const DEF_FLOAT = { buyLegs: [{ condition: 'tokenAgeSec >= 0', x: 1e-6, y: 1e20, z: 1e-7, w: 0.1 }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] };
+  add({ id: 'w3-float-definition-create', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'float-def', description: 'f', definition: DEF_FLOAT },
+    state: {}, responses: okResp('float-1', 'float-def', 1) });
+  add({ id: 'w3-float-definition-update', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'float-def', description: 'f', definition: DEF_FLOAT, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-version-41-float-body', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n41', description: 'd', definition: W3_VALID_PACK_DEF, expectedVersion: 41 },
+    state: { strategy_library: [w3LibRow({ version: 41 })] } });
+
+  // ---- B2: JSON number overflow (±Infinity) ----
+  const DEF_JSON = JSON.stringify(W3_VALID_PACK_DEF);
+  const rawInf = (fields) => `{${fields}}`;
+  add({ id: 'w3-inf-description', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-desc","description":1e400,"definition":${DEF_JSON}}`,
+    state: {}, responses: okResp('inf-1', 'inf-desc', 1) });
+  add({ id: 'w3-inf-description-neg', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-desc-neg","description":-1e400,"definition":${DEF_JSON}}`,
+    state: {}, responses: okResp('inf-2', 'inf-desc-neg', 1) });
+  add({ id: 'w3-inf-description-bigint', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-big","description":1${'0'.repeat(400)},"definition":${DEF_JSON}}`,
+    state: {}, responses: okResp('inf-3', 'inf-big', 1) });
+  add({ id: 'w3-inf-description-array', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-arr","description":[1e400],"definition":${DEF_JSON}}`,
+    state: {}, responses: okResp('inf-4', 'inf-arr', 1) });
+  add({ id: 'w3-inf-description-object', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-obj","description":{"x":1e400},"definition":${DEF_JSON}}`,
+    state: {}, responses: okResp('inf-5', 'inf-obj', 1) });
+  add({ id: 'w3-inf-definition', method: 'POST', path: '/api/strategy-library',
+    body: '{"name":"inf-def","definition":1e400}', state: {} });
+  add({ id: 'w3-inf-pointType', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-pt","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","pointType":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-buyPhase', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-bp","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","buyPhase":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-sellPercentage', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-sp","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true,"sellPercentage":1e400}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-factorSellFilter', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-fsf","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","factorSellFilter":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-stallClose', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-stall","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}],"stallClose":1e400}}`,
+    state: {} });
+  add({ id: 'w3-inf-burst', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-burst","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}],"burstCooldown":1e400}}`,
+    state: {} });
+  add({ id: 'w3-inf-burst-c1', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-bc1","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}],"burstCooldown":{"check1Sec":1e400}}}`,
+    state: {} });
+  add({ id: 'w3-inf-burst-c2', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-bc2","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}],"burstCooldown":{"check2Sec":1e400}}}`,
+    state: {} });
+  add({ id: 'w3-inf-modules', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-mod","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}],"modules":1e400}}`,
+    state: {} });
+  add({ id: 'w3-inf-narrative', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-narr","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","narrativeTriggerCondition":1e400,"narrativeCallCondition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-cards', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-cards","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":1e400,"bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-signalGate', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-sg","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","signalGate":{"maxTriggers":1e400}}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-sellDebounce', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-sd","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0"}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","sellDebounce":{"debounceMs":1e400,"minTicks":1,"maxWaitMs":1000}}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-cheatCheckCondition', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-cheat","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","cheatCheckCondition":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {}, responses: okResp('inf-6', 'inf-cheat', 1) });
+  add({ id: 'w3-inf-extra-field-insert', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-extra","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","foo":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {}, responses: okResp('inf-7', 'inf-extra', 1) });
+  add({ id: 'w3-inf-extra-field-update', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: `{"name":"inf-extra-u","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","foo":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]},"expectedVersion":1}`,
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-inf-buyLegs-element', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":"inf-el","definition":{"buyLegs":[1e400],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+    state: {} });
+  add({ id: 'w3-inf-name', method: 'POST', path: '/api/strategy-library',
+    body: `{"name":1e400,"definition":${DEF_JSON}}`, state: {} });
+  add({ id: 'w3-inf-expectedVersion', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: `{"name":"n","definition":${DEF_JSON},"expectedVersion":1e400}`,
+    state: { strategy_library: [w3LibRow()] } });
+
+  // ---- B4: ToPrimitive TypeError / V8 String coercion ----
+  add({ id: 'w3-b4-desc-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', description: { toString: 1 }, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-b4-desc-toString-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', description: { toString: null }, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-b4-desc-toString-valueOf-mix', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', description: { valueOf: 1, toString: 1 }, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-b4-desc-valueOf', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b4-vo', description: { valueOf: 1 }, definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('b4-1', 'b4-vo', 1) });
+  add({ id: 'w3-b4-desc-array-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', description: [{ toString: 1 }], definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-b4-desc-array-valueOf', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b4-av', description: [{ valueOf: 1 }], definition: W3_VALID_PACK_DEF },
+    state: {}, responses: okResp('b4-2', 'b4-av', 1) });
+  add({ id: 'w3-b4-desc-toString-bad-pack', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', description: { toString: 1 }, definition: { buyLegs: [], sellLegs: [] } }, state: {} });
+  add({ id: 'w3-b4-update-desc-toString', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', description: { toString: 1 }, definition: W3_VALID_PACK_DEF, expectedVersion: 1 },
+    state: { strategy_library: [w3LibRow()] } });
+  add({ id: 'w3-b4-update-desc-toString-missing-row', method: 'PUT', path: '/api/strategy-library/missing',
+    body: { name: 'n', description: { toString: 1 }, definition: W3_VALID_PACK_DEF, expectedVersion: 1 }, state: {} });
+  add({ id: 'w3-b4-leg-cheat-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', cheatCheckCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-leg-trigger-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', narrativeTriggerCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-leg-call-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', narrativeTriggerCondition: 'tokenAgeSec >= 0', narrativeCallCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-leg-call-shortcircuit', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'b4-sc', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', narrativeCallCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } },
+    state: {}, responses: okResp('b4-3', 'b4-sc', 1) });
+  add({ id: 'w3-b4-signalgate-conflict-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', signalGate: { maxTriggers: 1 }, preBuyCheckCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-sellkind-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true, sellKind: { toString: 1 } }] } }, state: {} });
+  add({ id: 'w3-b4-passgate-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true, sellKind: 'detection', passGate: { toString: 1 } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-value-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { debounceMs: { toString: 1 }, minTicks: 1, maxWaitMs: 1000 } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-byType-debounceMs-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { byType: { normal: { debounceMs: { toString: 1 }, minTicks: 1, maxWaitMs: 1000 } } } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-proto-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { toString: 1 } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-proto-constructor', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { constructor: 1 } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-byType-proto', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { byType: { normal: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000, constructor: 1 } } } }] } }, state: {} });
+  add({ id: 'w3-b4-sellDebounce-proto-null', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { toString: null } }] } }, state: {} });
+  add({ id: 'w3-b4-burst-c1-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }], burstCooldown: { check1Sec: { toString: 1 } } } }, state: {} });
+  add({ id: 'w3-b4-pointType-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', pointType: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-condition-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: 'n', definition: { buyLegs: [{ condition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } }, state: {} });
+  add({ id: 'w3-b4-name-toString', method: 'POST', path: '/api/strategy-library',
+    body: { name: { toString: 1 }, definition: W3_VALID_PACK_DEF }, state: {} });
+  add({ id: 'w3-b4-expectedVersion-toString', method: 'PUT', path: '/api/strategy-library/pack-1',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: { toString: 1 } },
+    state: { strategy_library: [w3LibRow()] } });
+
+  // ---- B3: malformed percent-encoded path params ----
+  add({ id: 'w3-bad-percent-zz', method: 'GET', path: '/api/strategy-library/%ZZ',
+    state: { strategy_library: [w3LibRow({ id: '%ZZ' })] } });
+  add({ id: 'w3-bad-percent-incomplete', method: 'GET', path: '/api/strategy-library/%E0%A4%A',
+    state: { strategy_library: [w3LibRow({ id: '%E0%A4%A' })] } });
+  add({ id: 'w3-bad-percent-short', method: 'GET', path: '/api/strategy-library/a%2',
+    state: { strategy_library: [w3LibRow({ id: 'a%2' })] } });
+  add({ id: 'w3-bad-percent-overlong', method: 'GET', path: '/api/strategy-library/%C0%AF',
+    state: {} });
+  add({ id: 'w3-bad-percent-surrogate', method: 'GET', path: '/api/strategy-library/%ED%A0%80',
+    state: {} });
+  add({ id: 'w3-bad-percent-usage', method: 'GET', path: '/api/strategy-library/%ZZ/usage', state: {} });
+  add({ id: 'w3-bad-percent-put', method: 'PUT', path: '/api/strategy-library/%ZZ',
+    body: { name: 'n', definition: W3_VALID_PACK_DEF, expectedVersion: 1 }, state: {} });
+  add({ id: 'w3-bad-percent-delete', method: 'DELETE', path: '/api/strategy-library/%ZZ', state: {} });
+  add({ id: 'w3-bad-percent-unknown-shape', method: 'GET', path: '/api/strategy-library/point-types/%ZZ', state: {} });
+  add({ id: 'w3-bad-percent-query-tolerant', method: 'GET', path: '/api/strategy-library',
+    query: { include: '%ZZ' }, state: {} });
+  add({ id: 'w3-valid-percent-cjk', method: 'GET', path: '/api/strategy-library/%E4%B8%AD',
+    state: { strategy_library: [w3LibRow({ id: '中' })] } });
+  add({ id: 'w3-valid-percent-emoji', method: 'GET', path: '/api/strategy-library/%F0%9F%98%80',
+    state: { strategy_library: [w3LibRow({ id: '😀' })] } });
+  add({ id: 'w3-valid-percent-plus', method: 'GET', path: '/api/strategy-library/a+b',
+    state: { strategy_library: [w3LibRow({ id: 'a+b' })] } });
+  add({ id: 'w3-valid-percent-plus2', method: 'GET', path: '/api/strategy-library/a%2Bb',
+    state: { strategy_library: [w3LibRow({ id: 'a+b' })] } });
+  add({ id: 'w3-encoded-literal-falls-to-id', method: 'GET', path: '/api/strategy-library/%6dodule-versions',
+    state: { strategy_library: [w3LibRow({ id: 'module-versions' })] } });
+
   // ---- method / shape guards ----
   add({ id: 'w3-patch-collection', method: 'PATCH', path: '/api/strategy-library', body: {}, state: {} });
   add({ id: 'w3-post-id', method: 'POST', path: '/api/strategy-library/pack-1', body: {}, state: {} });
@@ -3240,20 +3422,46 @@ function buildW3RegistryCases() {
   return defs;
 }
 
+function w3EncodeValue(v) {
+  if (v === undefined) return { $jsUndefined: true };
+  if (typeof v === 'number') {
+    if (Number.isNaN(v)) return { $jsNumber: 'NaN' };
+    if (v === Infinity) return { $jsNumber: 'Infinity' };
+    if (v === -Infinity) return { $jsNumber: '-Infinity' };
+    if (Object.is(v, -0)) return { $jsNumber: '-0' };
+    return v;
+  }
+  if (Array.isArray(v)) return v.map(w3EncodeValue);
+  if (v && typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v)) {
+      Object.defineProperty(out, k, {
+        value: w3EncodeValue(v[k]), enumerable: true, writable: true, configurable: true,
+      });
+    }
+    return out;
+  }
+  return v;
+}
+
 function buildW3ValidateCases() {
   const svc = require(path.join(ROOT, 'src/web/services/StrategyLibraryService.js'));
   const cases = [];
   let seq = 0;
   const add = (slug, target, args, run) => {
-    const result = run(args);
     let expect;
-    if (target === 'validateBurstCooldownSection') {
-      expect = { valid: result.length === 0, errors: result };
-    } else {
-      expect = { valid: result.valid, errors: result.errors };
+    try {
+      const result = run(args);
+      if (target === 'validateBurstCooldownSection') {
+        expect = { valid: result.length === 0, errors: result };
+      } else {
+        expect = { valid: result.valid, errors: result.errors };
+      }
+    } catch (e) {
+      expect = { thrown: e.message };
     }
     const id = `w3-val-${String(seq++).padStart(3, '0')}-${slug}`;
-    cases.push({ id, target, args, expect });
+    cases.push({ id, target, args: w3EncodeValue(args), expect });
   };
   const VP = (slug, definition) => add(slug, 'validatePack', { definition }, (a) => svc.validatePack(a.definition));
   const VL = (slug, side, legs) => add(slug, 'validateLegs', { side, legs }, (a) => svc.validateLegs(a.side, a.legs));
@@ -3524,25 +3732,104 @@ function buildW3ValidateCases() {
   VE('pt-pack-pointtype-v2', { active: { normal: true } }, { modules: { pointType: 'v2' } });
   VE('pt-both-invalid', { active: { normal: false } }, { buyLegs: [], sellLegs: [] });
   VE('pt-invalid-types-and-missing-modules', { active: { nope: true } }, { modules: { cheatCheck: 'v2' } });
-  return cases;
-}
 
-function w3ExpectFromManual(def, rustExpect) {
-  const bodyStr = JSON.stringify(rustExpect.json);
-  const headers = {
-    'content-type': 'application/json; charset=utf-8',
-    'content-length': String(Buffer.byteLength(bodyStr)),
-    vary: 'Origin',
-    'access-control-allow-credentials': 'true',
-  };
-  return {
-    status: rustExpect.status,
-    headers_subset: headers,
-    json: rustExpect.json,
-    body_sha256: sha256(Buffer.from(bodyStr, 'utf8')),
-    body_length: Buffer.byteLength(bodyStr, 'utf8'),
-    db_calls: rustExpect.db_calls || [],
-  };
+  // ---- B2: JSON number overflow ±Infinity semantics ----
+  VP('inf-definition', Infinity);
+  VP('inf-burst-section', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { burstCooldown: Infinity }));
+  VP('inf-modules', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { modules: Infinity }));
+  VP('inf-stallClose', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { stallClose: Infinity }));
+  VP('inf-buy-phase', { buyLegs: [buyLeg({ buyPhase: Infinity })], sellLegs: [sellLeg()] });
+  VP('inf-point-type', { buyLegs: [buyLeg({ pointType: Infinity })], sellLegs: [sellLeg()] });
+  VP('inf-sell-percentage', { buyLegs: [buyLeg()], sellLegs: [sellLeg({ sellPercentage: Infinity })] });
+  VP('inf-factor-sell-filter', { buyLegs: [buyLeg({ factorSellFilter: Infinity })], sellLegs: [sellLeg()] });
+  VP('inf-cards', { buyLegs: [buyLeg()], sellLegs: [sellLeg({ cards: Infinity })] });
+  VP('inf-cheat-buy', { buyLegs: [buyLeg({ cheatCheckCondition: Infinity })], sellLegs: [sellLeg()] });
+  VP('inf-trigger-call-bind', { buyLegs: [buyLeg({ narrativeTriggerCondition: Infinity, narrativeCallCondition: 'tokenAgeSec >= 0' })], sellLegs: [sellLeg()] });
+  VP('inf-buy-leg-element', { buyLegs: [Infinity], sellLegs: [sellLeg()] });
+  VP('neg-inf-buy-phase', { buyLegs: [buyLeg({ buyPhase: -Infinity })], sellLegs: [sellLeg()] });
+  VL('legs-inf-condition', 'buy', [{ condition: Infinity }]);
+  VL('legs-inf-buy-phase', 'buy', [buyLeg({ buyPhase: Infinity })]);
+  VL('legs-inf-point-type', 'buy', [buyLeg({ pointType: Infinity })]);
+  VL('legs-inf-cards', 'sell', [sellLeg({ cards: Infinity })]);
+  VL('legs-inf-sell-debounce', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: Infinity, minTicks: 1, maxWaitMs: 1000 } }]);
+  VL('legs-inf-signal-gate', 'buy', [buyLeg({ signalGate: { maxTriggers: Infinity } })]);
+  VB('burst-inf-c1', { check1Sec: Infinity });
+  VB('burst-inf-c2', { check2Sec: Infinity });
+  VB('burst-neg-inf-c1', { check1Sec: -Infinity });
+  VB('burst-inf-order-string', { check1Sec: Infinity, check2Sec: '30' });
+  VE('pt-inf-types', Infinity, { modules: { pointType: 'v1' } });
+  VE('pt-inf-pack', { active: { normal: true } }, Infinity);
+
+  // ---- N1: relational ToPrimitive (objects/arrays vs primitives) ----
+  VB('rel-obj-empty-str30', { check1Sec: {}, check2Sec: '30' });
+  VB('rel-obj-empty-empty', { check1Sec: {}, check2Sec: '' });
+  VB('rel-arr-empty-empty', { check1Sec: [], check2Sec: '' });
+  VB('rel-obj-empty-arr', { check1Sec: {}, check2Sec: [] });
+  VB('rel-obj-empty-obj', { check1Sec: {}, check2Sec: {} });
+  VB('rel-arr-str5', { check1Sec: [], check2Sec: '5' });
+  VB('rel-str-arr', { check1Sec: '5', check2Sec: [] });
+  VB('rel-num-obj', { check1Sec: {}, check2Sec: 30 });
+  VB('rel-obj-num', { check1Sec: 30, check2Sec: {} });
+  VB('rel-arr-nested-obj', { check1Sec: [1, [2]], check2Sec: '1,2' });
+
+  // ---- B4: ToPrimitive TypeError / prototype-key quirks (validateLegs) ----
+  VL('throw-trigger-toString', 'buy', [buyLeg({ narrativeTriggerCondition: { toString: 1 } })]);
+  VL('throw-trigger-toString-null', 'buy', [buyLeg({ narrativeTriggerCondition: { toString: null } })]);
+  VL('throw-call-toString', 'buy', [buyLeg({ narrativeTriggerCondition: 'tokenAgeSec >= 0', narrativeCallCondition: { toString: 1 } })]);
+  VL('call-toString-shortcircuit', 'buy', [buyLeg({ narrativeCallCondition: { toString: 1 } })]);
+  VL('throw-cheat-toString', 'buy', [buyLeg({ cheatCheckCondition: { toString: 1 } })]);
+  VL('throw-cheat-toString-sell', 'sell', [sellLeg({ cheatCheckCondition: { toString: 1 } })]);
+  VL('throw-conflict-toString', 'buy', [buyLeg({ signalGate: { maxTriggers: 1 }, preBuyCheckCondition: { toString: 1 } })]);
+  VL('throw-sellkind-toString', 'sell', [sellLeg({ sellKind: { toString: 1 } })]);
+  VL('throw-passgate-toString', 'sell', [sellLeg({ sellKind: 'detection', passGate: { toString: 1 } })]);
+  VL('throw-sd-value-toString', 'sell', [sellLeg({ sellDebounce: { debounceMs: { toString: 1 }, minTicks: 1, maxWaitMs: 1000 } })]);
+  VL('throw-sd-bytype-debounce-toString', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: { toString: 1 }, minTicks: 1, maxWaitMs: 1000 } } } })]);
+  VL('throw-sd-bytype-value-toString', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: 100, minTicks: { toString: 1 }, maxWaitMs: 1000 } } } })]);
+  for (const [k, v] of [
+    ['toString', 1], ['valueOf', 1], ['constructor', 1], ['__proto__', 1],
+    ['hasOwnProperty', 1], ['isPrototypeOf', 1], ['propertyIsEnumerable', 1],
+    ['toLocaleString', 1], ['__defineGetter__', 1], ['__lookupSetter__', 1],
+  ]) {
+    const sd = {};
+    Object.defineProperty(sd, k, { value: v, enumerable: true, writable: true, configurable: true });
+    VL(`throw-sd-proto-${k}`, 'sell', [sellLeg({ sellDebounce: sd })]);
+  }
+  for (const k of ['toString', 'constructor', '__proto__']) {
+    const entry = { debounceMs: 100, minTicks: 1, maxWaitMs: 1000 };
+    Object.defineProperty(entry, k, { value: 1, enumerable: true, writable: true, configurable: true });
+    VL(`throw-sd-bytype-proto-${k}`, 'sell', [sellLeg({ sellDebounce: { byType: { normal: entry } } })]);
+  }
+  VL('sd-proto-null-skip', 'sell', [sellLeg({ sellDebounce: { toString: null } })]);
+  VL('sd-proto-null-skip-constructor', 'sell', [sellLeg({ sellDebounce: { constructor: null } })]);
+  VL('burst-c1-toString-buy-control', 'buy', [buyLeg()]);
+  VB('throw-burst-c1-toString', { check1Sec: { toString: 1 } });
+  VB('throw-burst-c2-toString', { check2Sec: { toString: 1 } });
+  VB('throw-burst-both-toString', { check1Sec: { toString: 1 }, check2Sec: { toString: 1 } });
+  VP('throw-pack-leg-trigger-toString', { buyLegs: [buyLeg({ narrativeTriggerCondition: { toString: 1 } })], sellLegs: [sellLeg()] });
+  VP('throw-pack-burst-toString', Object.assign({ buyLegs: [buyLeg()], sellLegs: [sellLeg()] }, { burstCooldown: { check1Sec: { toString: 1 } } }));
+  VL('valueOf-object-no-throw', 'sell', [sellLeg({ sellKind: { valueOf: 1 } })]);
+  VL('array-of-toString-throw', 'buy', [buyLeg({ narrativeTriggerCondition: [{ toString: 1 }] })]);
+  VL('array-of-valueOf-no-throw', 'buy', [buyLeg({ narrativeTriggerCondition: [{ valueOf: 1 }] })]);
+  VL('json-stringify-object-no-throw', 'buy', [buyLeg({ pointType: { toString: 1 } })]);
+  VL('json-stringify-buyphase-no-throw', 'buy', [buyLeg({ buyPhase: { toString: 1 } })]);
+  VL('condition-object-toString-no-throw', 'buy', [{ condition: { toString: 1 } }]);
+
+  // ---- N5: sellDebounce.byType + validateExperimentPointTypes.cardQuota ----
+  VL('sd-bytype-valid', 'sell', [{ condition: 'profitPercent >= 1', cards: 'all', sellDebounce: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000, byType: { normal: { debounceMs: 50, minTicks: 0, maxWaitMs: 500 }, ultra_cap: { debounceMs: 200, minTicks: 2, maxWaitMs: 2000 } } } }]);
+  VL('sd-bytype-unknown-type', 'sell', [sellLeg({ sellDebounce: { byType: { nope: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000 } } } })]);
+  VL('sd-bytype-missing-keys', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: 100, minTicks: 1 } } } })]);
+  VL('sd-bytype-unknown-key', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: 100, minTicks: 1, maxWaitMs: 1000, extra: 1 } } } })]);
+  VL('sd-bytype-debounce-zero', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: 0, minTicks: 1, maxWaitMs: 1000 } } } })]);
+  VL('sd-bytype-debounce-string', 'sell', [sellLeg({ sellDebounce: { byType: { normal: { debounceMs: '50', minTicks: '1', maxWaitMs: '1000' } } } })]);
+  VL('sd-bytype-not-object', 'sell', [sellLeg({ sellDebounce: { byType: [] } })]);
+  VE('pt-cardquota-valid', { active: { normal: true }, cardQuota: { high_hold_retail: 0.5, normal: 1 } }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-unknown-type', { active: { normal: true }, cardQuota: { nope: 0.5 } }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-out-of-range', { active: { normal: true }, cardQuota: { high_hold_retail: 1.5 } }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-zero', { active: { normal: true }, cardQuota: { high_hold_retail: 0 } }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-string', { active: { normal: true }, cardQuota: { high_hold_retail: '0.5' } }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-empty', { active: { normal: true }, cardQuota: {} }, { modules: { pointType: 'v1' } });
+  VE('pt-cardquota-non-object', { active: { normal: true }, cardQuota: [] }, { modules: { pointType: 'v1' } });
+  return cases;
 }
 
 function recordW3() {
@@ -3698,6 +3985,27 @@ function runW3Oracle() {
       state: { strategy_library: [row()] } },
     { id: 'o-post-id-404', method: 'POST', path: '/api/strategy-library/pack-1', body: {}, state: {} },
     { id: 'o-patch-404', method: 'PATCH', path: '/api/strategy-library', body: {}, state: {} },
+    { id: 'o-b1-float-update', method: 'PUT', path: '/api/strategy-library/pack-1',
+      body: { name: 'f', description: 'd', expectedVersion: 1,
+        definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', a: 1e-6, b: 1e20, c: 1e-7 }],
+          sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } },
+      state: { strategy_library: [row()] } },
+    { id: 'o-b2-inf-desc', method: 'POST', path: '/api/strategy-library',
+      body: `{"name":"n","description":1e400,"definition":${JSON.stringify(packDef)}}`,
+      state: {}, responses: { 'strategy_library.insert': [{ id: 'i', name: 'n', version: 1 }] } },
+    { id: 'o-b2-inf-pointtype', method: 'POST', path: '/api/strategy-library',
+      body: `{"name":"n","definition":{"buyLegs":[{"condition":"tokenAgeSec >= 0","pointType":1e400}],"sellLegs":[{"condition":"profitPercent >= 100","cards":"all","bypassDebounce":true}]}}`,
+      state: {} },
+    { id: 'o-b3-bad-percent', method: 'GET', path: '/api/strategy-library/%ZZ',
+      state: { strategy_library: [row({ id: '%ZZ' })] } },
+    { id: 'o-b4-desc-toString', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'n', description: { toString: 1 }, definition: packDef }, state: {} },
+    { id: 'o-b4-sd-proto', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0' }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', sellDebounce: { toString: 1 } }] } },
+      state: {} },
+    { id: 'o-b4-leg-cheat-toString', method: 'POST', path: '/api/strategy-library',
+      body: { name: 'n', definition: { buyLegs: [{ condition: 'tokenAgeSec >= 0', cheatCheckCondition: { toString: 1 } }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] } },
+      state: {} },
   ];
   const built = defs.map((d) => w2BuildCase(d));
   const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
@@ -3940,6 +4248,52 @@ function runW3Oracle() {
     check('PATCH /api/strategy-library → 404 Not found', r.status === 404 && json && json.error === 'Not found',
       { status: r.status, json });
   }
+  {
+    const { r } = get('o-b1-float-update');
+    const upd = r.db_calls.find((c) => c.op === 'update');
+    const raw = JSON.stringify(upd && upd.body);
+    check('B1 update body JS JSON.stringify: version:2 (no 2.0), 0.000001/1e-7 formatted',
+      r.status === 200 && raw.includes('"version":2,') && !raw.includes('2.0')
+        && raw.includes('"a":0.000001') && raw.includes('"c":1e-7')
+        && r.db_calls[0].op === 'select' && r.db_calls.length === 2,
+      { status: r.status, raw });
+  }
+  {
+    const { r, json } = get('o-b2-inf-desc');
+    const ins = r.db_calls.find((c) => c.op === 'insert');
+    check('B2 description:1e400 → String(Infinity)="Infinity" inserted',
+      r.status === 201 && ins && ins.body.description === 'Infinity', { status: r.status, json, ins });
+  }
+  {
+    const { r, json } = get('o-b2-inf-pointtype');
+    check('B2 pointType:1e400 → 400 invalid binding null, 0 DB',
+      r.status === 400 && json && json.error.includes('pointType 绑定非法 null') && r.db_calls.length === 0,
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-b3-bad-percent');
+    check('B3 malformed path %ZZ → 500 Failed to decode param, 0 DB',
+      r.status === 500 && json && json.error === "Failed to decode param '%ZZ'" && r.db_calls.length === 0,
+      { status: r.status, json, calls: r.db_calls });
+  }
+  {
+    const { r, json } = get('o-b4-desc-toString');
+    check('B4 description {toString:1} → 500 Cannot convert object to primitive value, 0 DB',
+      r.status === 500 && json && json.error === 'Cannot convert object to primitive value' && r.db_calls.length === 0,
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-b4-sd-proto');
+    check('B4 sellDebounce prototype key toString → 500 lim is not iterable, 0 DB',
+      r.status === 500 && json && json.error === 'lim is not iterable' && r.db_calls.length === 0,
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-b4-leg-cheat-toString');
+    check('B4 buy leg cheatCheckCondition {toString:1} → 500, 0 DB',
+      r.status === 500 && json && json.error === 'Cannot convert object to primitive value' && r.db_calls.length === 0,
+      { status: r.status, json });
+  }
   // Pure validation oracle (direct JS functions, no fixture files).
   {
     const r = svc.validatePack(null);
@@ -3996,6 +4350,19 @@ function runW3Oracle() {
     check('validateExperimentPointTypes missing modules.pointType exact text',
       r.valid === false && r.errors.length === 1
         && r.errors[0] === '引用策略包未启用 modules.pointType——点位类型激活覆盖无消费点（请换启用 pointType 的包，或不提交 pointTypes）', r);
+  }
+  const throwsMsg = (fn) => { try { fn(); return null; } catch (e) { return e.message; } };
+  check('B4 validateLegs trigger {toString:1} throws', throwsMsg(() => svc.validateLegs('buy', [{ condition: 'tokenAgeSec >= 0', narrativeTriggerCondition: { toString: 1 } }])) === 'Cannot convert object to primitive value', null);
+  check('B4 validateBurstCooldown c1 {toString:1} throws', throwsMsg(() => svc.validateBurstCooldownSection({ check1Sec: { toString: 1 } })) === 'Cannot convert object to primitive value', null);
+  check('B4 validateLegs sellDebounce prototype key throws lim', throwsMsg(() => svc.validateLegs('sell', [{ condition: 'profitPercent >= 1', cards: 'all', bypassDebounce: true, sellDebounce: { toString: 1 } }])) === 'lim is not iterable', null);
+  {
+    const r = svc.validateBurstCooldownSection({ check1Sec: {}, check2Sec: '30' });
+    check('N1 relational ToPrimitive object vs string adds order error',
+      r.length === 3 && r[2] === 'burstCooldown.check2Sec(30) 必须大于 check1Sec([object Object])——批2 观察段为空则快线/兜底永不可达', r);
+  }
+  {
+    const r = svc.validatePack({ buyLegs: [{ condition: 'tokenAgeSec >= 0', pointType: Infinity }], sellLegs: [{ condition: 'profitPercent >= 100', cards: 'all', bypassDebounce: true }] });
+    check('B2 validatePack pointType Infinity → 400 binding null', r.valid === false && r.errors[0].includes('pointType 绑定非法 null'), r);
   }
   const ok = checks.every((c) => c.ok);
   console.log(JSON.stringify({ ok, mode: 'w3-oracle', total: checks.length, passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok) }, null, 2));

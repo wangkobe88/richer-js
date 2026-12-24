@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::app::WebAppState;
 use crate::http::{Request, Response};
 use crate::js;
-use crate::w2::{is_get, match_pattern, qv};
+use crate::w2::{is_get, match_pattern, route_params, qv};
 
 pub mod registries;
 pub mod strategy_library;
@@ -177,10 +177,10 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         if match_pattern(path, &["api", "strategy-library", "sell-point-types"]).is_some() {
             return Some(handle_sell_point_types(req));
         }
-        if let Some(p) = match_pattern(path, &["api", "strategy-library", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "strategy-library", ":id"])) {
             return Some(handle_get_by_id(state, &p[0]));
         }
-        if let Some(p) = match_pattern(path, &["api", "strategy-library", ":id", "usage"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "strategy-library", ":id", "usage"])) {
             return Some(handle_usage(state, &p[0]));
         }
     }
@@ -192,13 +192,13 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
     }
 
     if req.method_is("PUT") {
-        if let Some(p) = match_pattern(path, &["api", "strategy-library", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "strategy-library", ":id"])) {
             return Some(handle_update(state, req, &p[0]));
         }
     }
 
     if req.method_is("DELETE") {
-        if let Some(p) = match_pattern(path, &["api", "strategy-library", ":id"]) {
+        if let Some(p) = route_params!(match_pattern(path, &["api", "strategy-library", ":id"])) {
             return Some(handle_delete(state, &p[0]));
         }
     }

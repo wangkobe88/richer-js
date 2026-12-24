@@ -359,13 +359,11 @@ pub fn json_equal_ignore_object_order(a: &Value, b: &Value) -> bool {
                 .all(|(x, y)| json_equal_ignore_object_order(x, y))
         }
         (Value::Number(na), Value::Number(nb)) => {
-            if na == nb {
-                return true;
-            }
-            match (na.as_f64(), nb.as_f64()) {
-                (Some(x), Some(y)) => x == y,
-                _ => false,
-            }
+            // Strict serde_json representation equality: response bodies are
+            // compared byte-level via body_sha256, and DB call bodies are
+            // canonicalized through JS JSON.stringify before recording/compare
+            // (so 2 vs 2.0 cannot silently pass fixture matching).
+            na == nb
         }
         _ => a == b,
     }

@@ -6,6 +6,7 @@
 use serde_json::Value;
 
 use richer_core::jsnum::number_to_string;
+use richer_strategy::strategy::value::runtime_nonfinite_number;
 
 pub fn stringify(value: &Value) -> String {
     let mut out = String::new();
@@ -14,13 +15,21 @@ pub fn stringify(value: &Value) -> String {
 }
 
 fn write_value(value: &Value, out: &mut String) {
+    if runtime_nonfinite_number(value).is_some() {
+        out.push_str("null");
+        return;
+    }
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
         Value::Number(n) => {
             let x = n.as_f64().unwrap_or(f64::NAN);
-            out.push_str(&number_to_string(x));
+            if x.is_finite() {
+                out.push_str(&number_to_string(x));
+            } else {
+                out.push_str("null");
+            }
         }
         Value::String(s) => write_string(s, out),
         Value::Array(items) => {

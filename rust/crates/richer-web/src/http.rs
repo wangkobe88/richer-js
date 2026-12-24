@@ -167,6 +167,42 @@ pub fn percent_decode(input: &str, plus_as_space: bool) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Express/path-to-regexp `decode_param` semantics: strict
+/// `decodeURIComponent` on a captured path segment. Malformed `%XX` escapes or
+/// invalid UTF-8 (overlong/surrogates) throw
+/// `Failed to decode param '<raw>'` (route error middleware -> 500).
+pub fn decode_path_param(raw: &str) -> Result<String, String> {
+    if !raw.contains('%') {
+        return Ok(raw.to_string());
+    }
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err(format!("Failed to decode param '{raw}'"));
+            }
+            let hi = hex_val(bytes[i + 1]);
+            let lo = hex_val(bytes[i + 2]);
+            match (hi, lo) {
+                (Some(h), Some(l)) => {
+                    out.push((h << 4) | l);
+                    i += 3;
+                }
+                _ => return Err(format!("Failed to decode param '{raw}'")),
+            }
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    match String::from_utf8(out) {
+        Ok(decoded) => Ok(decoded),
+        Err(_) => Err(format!("Failed to decode param '{raw}'")),
+    }
+}
+
 fn hex_val(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
