@@ -1,0 +1,745 @@
+//! Insertion-ordered JS value model for `StrategyEngine` / strategy-library semantics.
+//!
+//! Why not reuse `crate::js_value::JsValue`? Its `Object` is a `BTreeMap` (sorted keys),
+//! while `Object.keys` iteration order and `JSON.stringify` output order are observable
+//! in this module (normalization error precedence, unknown-key lists, error messages).
+//! `JsVal` preserves object insertion order and decodes the fixture schema markers
+//! (`$jsNumber`, `$jsUndefined`) while deserializing straight from JSON text.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+
+use serde::de::{MapAccess, Visitor};
+use serde::{Deserialize, Deserializer};
+
+use crate::js_value::JsValue;
+use crate::numeric::{js_number_parse_str, js_number_to_string, js_trim};
+
+/// Ordered JS value. `Object` keeps JS property insertion order (unique keys).
+#[derive(Debug, Clone)]
+pub enum JsVal {
+    Undefined,
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Array(Vec<JsVal>),
+    Object(Vec<(String, JsVal)>),
+}
+
+impl JsVal {
+    pub fn str<S: Into<String>>(s: S) -> Self {
+        JsVal::String(s.into())
+    }
+
+    pub fn object() -> Self {
+        JsVal::Object(Vec::new())
+    }
+
+    pub fn object_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<JsVal>,
+    {
+        let mut entries: Vec<(String, JsVal)> = Vec::new();
+        for (k, v) in pairs {
+            insert_ordered(&mut entries, k.into(), v.into());
+        }
+        JsVal::Object(entries)
+    }
+
+    /// Convert a plain `serde_json::Value` (no fixture markers decoded).
+    pub fn from_json_value(value: &serde_json::Value) -> JsVal {
+        match value {
+            serde_json::Value::Null => JsVal::Null,
+            serde_json::Value::Bool(b) => JsVal::Bool(*b),
+            serde_json::Value::Number(n) => JsVal::Number(n.as_f64().unwrap_or(f64::NAN)),
+            serde_json::Value::String(s) => JsVal::String(s.clone()),
+            serde_json::Value::Array(items) => {
+                JsVal::Array(items.iter().map(JsVal::from_json_value).collect())
+            }
+            serde_json::Value::Object(map) => {
+                // serde_json::Map is BTreeMap (sorted) without `preserve_order`.
+                JsVal::Object(
+                    map.iter()
+                        .map(|(k, v)| (k.clone(), JsVal::from_json_value(v)))
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    /// Decode fixture schema v1 (mirrors T1 `JsValue::from_fixture_json`).
+    pub fn from_fixture_json(value: &serde_json::Value) -> Result<JsVal, String> {
+        match value {
+            serde_json::Value::Null => Ok(JsVal::Null),
+            serde_json::Value::Bool(b) => Ok(JsVal::Bool(*b)),
+            serde_json::Value::Number(n) => Ok(JsVal::Number(
+                n.as_f64()
+                    .ok_or_else(|| format!("schema 错误: 无法转换为 f64 的数字 {n}"))?,
+            )),
+            serde_json::Value::String(s) => Ok(JsVal::String(s.clone())),
+            serde_json::Value::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    out.push(JsVal::from_fixture_json(item)?);
+                }
+                Ok(JsVal::Array(out))
+            }
+            serde_json::Value::Object(map) => {
+                if map.len() == 1 {
+                    let (k, v) = map.iter().next().unwrap();
+                    match k.as_str() {
+                        "$jsNumber" => {
+                            return match v.as_str() {
+                                Some("NaN") => Ok(JsVal::Number(f64::NAN)),
+                                Some("Infinity") => Ok(JsVal::Number(f64::INFINITY)),
+                                Some("-Infinity") => Ok(JsVal::Number(f64::NEG_INFINITY)),
+                                Some("-0") => Ok(JsVal::Number(-0.0)),
+                                _ => Err(
+                                    "schema 错误: 非法 $jsNumber 值".to_string(),
+                                ),
+                            };
+                        }
+                        "$jsUndefined" => {
+                            if v == &serde_json::Value::Bool(true) {
+                                return Ok(JsVal::Undefined);
+                            }
+                            return Err("schema 错误: $jsUndefined 必须为 true".to_string());
+                        }
+                        _ => {}
+                    }
+                }
+                let mut out = Vec::new();
+                for (k, v) in map {
+                    out.push((k.clone(), JsVal::from_fixture_json(v)?));
+                }
+                Ok(JsVal::Object(out))
+            }
+        }
+    }
+
+    /// Plain conversion from T1 `JsValue` (object keys sorted — BTreeMap order).
+    pub fn from_js_value(v: &JsValue) -> JsVal {
+        match v {
+            JsValue::Undefined => JsVal::Undefined,
+            JsValue::Null => JsVal::Null,
+            JsValue::Bool(b) => JsVal::Bool(*b),
+            JsValue::Number(n) => JsVal::Number(*n),
+            JsValue::String(s) => JsVal::String(s.clone()),
+            JsValue::Array(items) => JsVal::Array(items.iter().map(JsVal::from_js_value).collect()),
+            JsValue::Object(map) => JsVal::Object(
+                map.iter()
+                    .map(|(k, v)| (k.clone(), JsVal::from_js_value(v)))
+                    .collect(),
+            ),
+            JsValue::Map(entries) => JsVal::Object(
+                entries
+                    .iter()
+                    .map(|(k, v)| (js_to_string_val(&JsVal::from_js_value(k)), JsVal::from_js_value(v)))
+                    .collect(),
+            ),
+            JsValue::Set(items) => JsVal::Array(items.iter().map(JsVal::from_js_value).collect()),
+        }
+    }
+
+    pub fn to_js_value(&self) -> JsValue {
+        match self {
+            JsVal::Undefined => JsValue::Undefined,
+            JsVal::Null => JsValue::Null,
+            JsVal::Bool(b) => JsValue::Bool(*b),
+            JsVal::Number(n) => JsValue::Number(*n),
+            JsVal::String(s) => JsValue::String(s.clone()),
+            JsVal::Array(items) => JsValue::Array(items.iter().map(JsVal::to_js_value).collect()),
+            JsVal::Object(entries) => {
+                let mut map = std::collections::BTreeMap::new();
+                for (k, v) in entries {
+                    map.insert(k.clone(), v.to_js_value());
+                }
+                JsValue::Object(map)
+            }
+        }
+    }
+
+    /// Fixture schema v1 encoding (`$jsNumber` for non-finite/-0, `$jsUndefined`).
+    pub fn to_fixture_json(&self) -> serde_json::Value {
+        match self {
+            JsVal::Undefined => serde_json::json!({"$jsUndefined": true}),
+            JsVal::Null => serde_json::Value::Null,
+            JsVal::Bool(b) => serde_json::Value::Bool(*b),
+            JsVal::Number(n) => number_to_fixture_json(*n),
+            JsVal::String(s) => serde_json::Value::String(s.clone()),
+            JsVal::Array(items) => {
+                serde_json::Value::Array(items.iter().map(|v| v.to_fixture_json()).collect())
+            }
+            JsVal::Object(entries) => {
+                let mut map = serde_json::Map::new();
+                for (k, v) in entries {
+                    map.insert(k.clone(), v.to_fixture_json());
+                }
+                serde_json::Value::Object(map)
+            }
+        }
+    }
+
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, JsVal::Undefined | JsVal::Null)
+    }
+
+    pub fn is_object_like(&self) -> bool {
+        matches!(self, JsVal::Object(_) | JsVal::Array(_))
+    }
+
+    pub fn is_plain_object(&self) -> bool {
+        matches!(self, JsVal::Object(_))
+    }
+
+    pub fn is_string(&self) -> bool {
+        matches!(self, JsVal::String(_))
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            JsVal::String(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            JsVal::Number(n) => Some(*n),
+            _ => None,
+        }
+    }
+
+    pub fn as_array(&self) -> Option<&[JsVal]> {
+        match self {
+            JsVal::Array(v) => Some(v.as_slice()),
+            _ => None,
+        }
+    }
+
+    pub fn as_object(&self) -> Option<&[(String, JsVal)]> {
+        match self {
+            JsVal::Object(v) => Some(v.as_slice()),
+            _ => None,
+        }
+    }
+
+    /// JS property read (null/undefined -> `Undefined` without throwing).
+    pub fn prop(&self, key: &str) -> JsVal {
+        match self {
+            JsVal::Object(entries) => entries
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+                .unwrap_or(JsVal::Undefined),
+            JsVal::Array(items) => {
+                if key == "length" {
+                    JsVal::Number(items.len() as f64)
+                } else if let Ok(idx) = key.parse::<usize>() {
+                    items.get(idx).cloned().unwrap_or(JsVal::Undefined)
+                } else {
+                    JsVal::Undefined
+                }
+            }
+            JsVal::String(s) => {
+                if key == "length" {
+                    JsVal::Number(s.encode_utf16().count() as f64)
+                } else if let Ok(idx) = key.parse::<usize>() {
+                    s.chars()
+                        .nth(idx)
+                        .map(|c| JsVal::String(c.to_string()))
+                        .unwrap_or(JsVal::Undefined)
+                } else {
+                    JsVal::Undefined
+                }
+            }
+            _ => JsVal::Undefined,
+        }
+    }
+
+    /// Property presence check (`key in obj` / `hasOwnProperty`) for plain objects.
+    pub fn has_own(&self, key: &str) -> bool {
+        match self {
+            JsVal::Object(entries) => entries.iter().any(|(k, _)| k == key),
+            JsVal::Array(_) => key == "length" || key.parse::<usize>().is_ok(),
+            _ => false,
+        }
+    }
+
+    pub fn keys(&self) -> Vec<String> {
+        match self {
+            JsVal::Object(entries) => entries.iter().map(|(k, _)| k.clone()).collect(),
+            JsVal::Array(items) => (0..items.len()).map(|i| i.to_string()).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn own_entries(&self) -> Vec<(String, JsVal)> {
+        match self {
+            JsVal::Object(entries) => entries.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn js_truthy(&self) -> bool {
+        match self {
+            JsVal::Undefined | JsVal::Null => false,
+            JsVal::Bool(b) => *b,
+            JsVal::Number(n) => *n != 0.0 && !n.is_nan(),
+            JsVal::String(s) => !s.is_empty(),
+            JsVal::Array(_) | JsVal::Object(_) => true,
+        }
+    }
+
+    /// JS `String(value)`.
+    pub fn js_to_string(&self) -> String {
+        js_to_string_val(self)
+    }
+
+    /// JS `Number(value)` (`ToNumber`).
+    pub fn js_to_number(&self) -> f64 {
+        match self {
+            JsVal::Undefined => f64::NAN,
+            JsVal::Null => 0.0,
+            JsVal::Bool(true) => 1.0,
+            JsVal::Bool(false) => 0.0,
+            JsVal::Number(n) => *n,
+            _ => js_number_parse_str(&js_to_string_val(self)),
+        }
+    }
+
+    /// JS `trim()` on this value's string form.
+    pub fn js_to_string_trimmed(&self) -> String {
+        js_trim(&js_to_string_val(self)).to_string()
+    }
+
+    /// `String(v || '')` usage throughout the JS source.
+    pub fn js_or_empty_string(&self) -> String {
+        if self.js_truthy() {
+            self.js_to_string()
+        } else {
+            String::new()
+        }
+    }
+
+    /// `JSON.stringify(value)` rendering (used inside error message templates).
+    /// Top-level `undefined` renders as `"undefined"` (matching template `${JSON.stringify(undefined)}`).
+    pub fn js_json_stringify(&self) -> String {
+        match json_stringify_inner(self) {
+            Some(s) => s,
+            None => "undefined".to_string(),
+        }
+    }
+
+    /// JS strict equality `===`.
+    pub fn js_strict_eq(&self, other: &JsVal) -> bool {
+        match (self, other) {
+            (JsVal::Undefined, JsVal::Undefined) => true,
+            (JsVal::Null, JsVal::Null) => true,
+            (JsVal::Bool(a), JsVal::Bool(b)) => a == b,
+            (JsVal::Number(a), JsVal::Number(b)) => a == b, // NaN != NaN, +0 == -0
+            (JsVal::String(a), JsVal::String(b)) => a == b,
+            (JsVal::Array(a), JsVal::Array(b)) => same_ref(a.as_ptr(), b.as_ptr()) && a.len() == b.len(),
+            (JsVal::Object(a), JsVal::Object(b)) => same_ref(a.as_ptr(), b.as_ptr()) && a.len() == b.len(),
+            _ => false,
+        }
+    }
+}
+
+fn same_ref<T>(a: *const T, b: *const T) -> bool {
+    a == b && !a.is_null()
+}
+
+fn insert_ordered(entries: &mut Vec<(String, JsVal)>, key: String, value: JsVal) {
+    if let Some(slot) = entries.iter_mut().find(|(k, _)| *k == key) {
+        slot.1 = value;
+    } else {
+        entries.push((key, value));
+    }
+}
+
+/// SameValueZero equality for Sets (`NaN == NaN`, `-0 == +0`) on primitives; aggregates by structure.
+impl PartialEq for JsVal {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (JsVal::Undefined, JsVal::Undefined) => true,
+            (JsVal::Null, JsVal::Null) => true,
+            (JsVal::Bool(a), JsVal::Bool(b)) => a == b,
+            (JsVal::Number(a), JsVal::Number(b)) => {
+                (a.is_nan() && b.is_nan()) || a == b
+            }
+            (JsVal::String(a), JsVal::String(b)) => a == b,
+            (JsVal::Array(a), JsVal::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+            }
+            (JsVal::Object(a), JsVal::Object(b)) => {
+                a.len() == b.len()
+                    && a.iter().all(|(k, v)| {
+                        b.iter().find(|(bk, _)| bk == k).is_some_and(|(_, bv)| v == bv)
+                    })
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Eq for JsVal {}
+
+impl Hash for JsVal {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            JsVal::Undefined | JsVal::Null => {}
+            JsVal::Bool(b) => b.hash(state),
+            JsVal::Number(n) => {
+                if n.is_nan() {
+                    f64::NAN.to_bits().hash(state);
+                } else if *n == 0.0 {
+                    0.0f64.to_bits().hash(state);
+                } else {
+                    n.to_bits().hash(state);
+                }
+            }
+            JsVal::String(s) => s.hash(state),
+            JsVal::Array(items) => items.hash(state),
+            JsVal::Object(entries) => {
+                entries.len().hash(state);
+                for (k, v) in entries {
+                    k.hash(state);
+                    v.hash(state);
+                }
+            }
+        }
+    }
+}
+
+impl From<&str> for JsVal {
+    fn from(s: &str) -> Self {
+        JsVal::String(s.to_string())
+    }
+}
+impl From<String> for JsVal {
+    fn from(s: String) -> Self {
+        JsVal::String(s)
+    }
+}
+impl From<bool> for JsVal {
+    fn from(b: bool) -> Self {
+        JsVal::Bool(b)
+    }
+}
+impl From<f64> for JsVal {
+    fn from(n: f64) -> Self {
+        JsVal::Number(n)
+    }
+}
+impl From<i64> for JsVal {
+    fn from(n: i64) -> Self {
+        JsVal::Number(n as f64)
+    }
+}
+
+pub fn js_to_string_val(v: &JsVal) -> String {
+    match v {
+        JsVal::Undefined => "undefined".to_string(),
+        JsVal::Null => "null".to_string(),
+        JsVal::Bool(true) => "true".to_string(),
+        JsVal::Bool(false) => "false".to_string(),
+        JsVal::Number(n) => js_number_to_string(*n),
+        JsVal::String(s) => s.clone(),
+        JsVal::Array(items) => {
+            let mut parts = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    JsVal::Null | JsVal::Undefined => parts.push(String::new()),
+                    other => parts.push(js_to_string_val(other)),
+                }
+            }
+            parts.join(",")
+        }
+        JsVal::Object(_) => "[object Object]".to_string(),
+    }
+}
+
+pub fn number_to_fixture_json(n: f64) -> serde_json::Value {
+    if n.is_nan() {
+        serde_json::json!({"$jsNumber": "NaN"})
+    } else if n == f64::INFINITY {
+        serde_json::json!({"$jsNumber": "Infinity"})
+    } else if n == f64::NEG_INFINITY {
+        serde_json::json!({"$jsNumber": "-Infinity"})
+    } else if n == 0.0 && n.is_sign_negative() {
+        serde_json::json!({"$jsNumber": "-0"})
+    } else if n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
+        serde_json::Value::Number(serde_json::Number::from(n as i64))
+    } else {
+        serde_json::Number::from_f64(n)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null)
+    }
+}
+
+fn json_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{0008}' => out.push_str("\\b"),
+            '\u{000c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn json_stringify_inner(v: &JsVal) -> Option<String> {
+    match v {
+        JsVal::Undefined => None,
+        JsVal::Null => Some("null".to_string()),
+        JsVal::Bool(true) => Some("true".to_string()),
+        JsVal::Bool(false) => Some("false".to_string()),
+        JsVal::Number(n) => {
+            if n.is_finite() {
+                Some(js_number_to_string(*n))
+            } else {
+                Some("null".to_string())
+            }
+        }
+        JsVal::String(s) => Some(json_quote(s)),
+        JsVal::Array(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .map(|item| json_stringify_inner(item).unwrap_or_else(|| "null".to_string()))
+                .collect();
+            Some(format!("[{}]", parts.join(",")))
+        }
+        JsVal::Object(entries) => {
+            let mut parts = Vec::new();
+            for (k, val) in entries {
+                if let Some(sv) = json_stringify_inner(val) {
+                    parts.push(format!("{}:{}", json_quote(k), sv));
+                }
+            }
+            Some(format!("{{{}}}", parts.join(",")))
+        }
+    }
+}
+
+/// JS `Number.isInteger(n)` for an already-numeric f64.
+pub fn is_js_integer(n: f64) -> bool {
+    n.is_finite() && n.fract() == 0.0
+}
+
+/// JS `Number.isInteger(v)` where `v` must actually be a number primitive (`typeof === 'number'`).
+pub fn is_js_integer_value(v: &JsVal) -> bool {
+    matches!(v, JsVal::Number(n) if is_js_integer(*n))
+}
+
+/// JS relational `a <= b` on arbitrary values (`ToPrimitive` is identity for JSON values).
+pub fn js_lte(a: &JsVal, b: &JsVal) -> bool {
+    js_relational(a, b, |ord| ord != std::cmp::Ordering::Greater)
+}
+
+/// JS relational `a < b`.
+pub fn js_lt(a: &JsVal, b: &JsVal) -> bool {
+    js_relational(a, b, |ord| ord == std::cmp::Ordering::Less)
+}
+
+fn js_relational(a: &JsVal, b: &JsVal, accept: impl Fn(std::cmp::Ordering) -> bool) -> bool {
+    if let (JsVal::String(sa), JsVal::String(sb)) = (a, b) {
+        return accept(cmp_utf16(sa, sb));
+    }
+    let na = a.js_to_number();
+    let nb = b.js_to_number();
+    if na.is_nan() || nb.is_nan() {
+        return false;
+    }
+    accept(na.partial_cmp(&nb).unwrap_or(std::cmp::Ordering::Equal))
+}
+
+fn cmp_utf16(a: &str, b: &str) -> std::cmp::Ordering {
+    let ua: Vec<u16> = a.encode_utf16().collect();
+    let ub: Vec<u16> = b.encode_utf16().collect();
+    ua.cmp(&ub)
+}
+
+/// Priority comparator: `(a, b) => a.priority - b.priority` with V8 semantics
+/// (NaN diff -> 0/Equal; `-0` -> 0).
+pub fn js_priority_compare(a: &JsVal, b: &JsVal) -> std::cmp::Ordering {
+    let diff = a.js_to_number() - b.js_to_number();
+    if diff.is_nan() {
+        std::cmp::Ordering::Equal
+    } else if diff < 0.0 {
+        std::cmp::Ordering::Less
+    } else if diff > 0.0 {
+        std::cmp::Ordering::Greater
+    } else {
+        std::cmp::Ordering::Equal
+    }
+}
+
+impl fmt::Display for JsVal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.js_to_string())
+    }
+}
+
+impl From<serde_json::Value> for JsVal {
+    fn from(v: serde_json::Value) -> Self {
+        JsVal::from_json_value(&v)
+    }
+}
+
+impl From<&JsVal> for JsVal {
+    fn from(v: &JsVal) -> Self {
+        v.clone()
+    }
+}
+
+// ── Deserialization preserving object insertion order ────────────────────────
+
+struct JsValVisitor;
+
+impl<'de> Visitor<'de> for JsValVisitor {
+    type Value = JsVal;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("any JSON value")
+    }
+
+    fn visit_bool<E>(self, v: bool) -> Result<JsVal, E> {
+        Ok(JsVal::Bool(v))
+    }
+    fn visit_i64<E>(self, v: i64) -> Result<JsVal, E> {
+        Ok(JsVal::Number(v as f64))
+    }
+    fn visit_u64<E>(self, v: u64) -> Result<JsVal, E> {
+        Ok(JsVal::Number(v as f64))
+    }
+    fn visit_f64<E>(self, v: f64) -> Result<JsVal, E> {
+        Ok(JsVal::Number(v))
+    }
+    fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<JsVal, E> {
+        Ok(JsVal::String(v.to_string()))
+    }
+    fn visit_string<E>(self, v: String) -> Result<JsVal, E> {
+        Ok(JsVal::String(v))
+    }
+    fn visit_none<E>(self) -> Result<JsVal, E> {
+        Ok(JsVal::Null)
+    }
+    fn visit_unit<E>(self) -> Result<JsVal, E> {
+        Ok(JsVal::Null)
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<JsVal, A::Error> {
+        let mut out = Vec::new();
+        while let Some(item) = seq.next_element::<JsVal>()? {
+            out.push(item);
+        }
+        Ok(JsVal::Array(out))
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<JsVal, A::Error> {
+        let mut entries: Vec<(String, JsVal)> = Vec::new();
+        while let Some((k, v)) = map.next_entry::<String, JsVal>()? {
+            insert_ordered(&mut entries, k, v);
+        }
+        if entries.len() == 1 {
+            let (k, v) = &entries[0];
+            match k.as_str() {
+                "$jsNumber" => {
+                    return match v.as_str() {
+                        Some("NaN") => Ok(JsVal::Number(f64::NAN)),
+                        Some("Infinity") => Ok(JsVal::Number(f64::INFINITY)),
+                        Some("-Infinity") => Ok(JsVal::Number(f64::NEG_INFINITY)),
+                        Some("-0") => Ok(JsVal::Number(-0.0)),
+                        _ => Err(serde::de::Error::custom("schema 错误: 非法 $jsNumber 值")),
+                    };
+                }
+                "$jsUndefined" => {
+                    if matches!(v, JsVal::Bool(true)) {
+                        return Ok(JsVal::Undefined);
+                    }
+                    return Err(serde::de::Error::custom("schema 错误: $jsUndefined 必须为 true"));
+                }
+                _ => {}
+            }
+        }
+        Ok(JsVal::Object(entries))
+    }
+}
+
+impl<'de> Deserialize<'de> for JsVal {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(JsValVisitor)
+    }
+}
+
+/// Convenience: lookup a key in an ordered map vector.
+pub fn map_get<'a>(entries: &'a [(String, JsVal)], key: &str) -> Option<&'a JsVal> {
+    entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+}
+
+/// Ordered map helper for outputs built programmatically.
+#[derive(Debug, Clone, Default)]
+pub struct OrderedMap(pub Vec<(String, JsVal)>);
+
+impl OrderedMap {
+    pub fn new() -> Self {
+        Self(Vec::new())
+    }
+    pub fn insert(&mut self, key: String, value: JsVal) {
+        insert_ordered(&mut self.0, key, value);
+    }
+    pub fn get(&self, key: &str) -> Option<&JsVal> {
+        map_get(&self.0, key)
+    }
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.0.iter().any(|(k, _)| k == key)
+    }
+    pub fn into_js_val(self) -> JsVal {
+        JsVal::Object(self.0)
+    }
+    pub fn to_js_val(&self) -> JsVal {
+        JsVal::Object(self.0.clone())
+    }
+    pub fn entries(&self) -> &[(String, JsVal)] {
+        &self.0
+    }
+}
+
+impl From<OrderedMap> for JsVal {
+    fn from(m: OrderedMap) -> Self {
+        m.into_js_val()
+    }
+}
+
+/// Helper: build an ordered object and drop `undefined` values (JS object spread mimic is not used).
+pub fn ordered_object(pairs: Vec<(&str, JsVal)>) -> JsVal {
+    JsVal::Object(
+        pairs
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
+    )
+}
+
+/// Lookup helper for a `HashMap<String, ...>` from a JsVal object's string keys.
+pub fn js_string_map(v: &JsVal) -> HashMap<String, JsVal> {
+    match v {
+        JsVal::Object(entries) => entries.iter().cloned().collect(),
+        _ => HashMap::new(),
+    }
+}

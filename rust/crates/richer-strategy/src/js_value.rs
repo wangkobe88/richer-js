@@ -1,0 +1,672 @@
+//! JS value model for hand-constructed ASTs, factor tables and fixture I/O.
+//!
+//! Original AST fields are `String`, but external (JSON) ASTs may carry
+//! non-string values (numbers, booleans, `null`/`undefined`, arrays, objects,
+//! Maps, Sets). Per spec §1.4 / OPEN-3/5/7 we preserve the JS value kind rather
+//! than eagerly `String()`-normalizing.
+
+use std::collections::{BTreeMap, HashSet};
+use std::hash::{Hash, Hasher};
+
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::numeric::{js_number_parse, js_number_to_string, js_trim};
+
+/// Any JS value needed by `ConditionEvaluator` semantics.
+///
+/// `PartialEq`/`Eq`/`Hash` implement SameValueZero on numbers (`NaN == NaN`,
+/// `-0 == 0`) and structural equality for aggregates (JS identity is not
+/// representable from JSON; identity-key fixtures are `jsOnly`).
+#[derive(Debug, Clone)]
+pub enum JsValue {
+    Undefined,
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Array(Vec<JsValue>),
+    Object(BTreeMap<String, JsValue>),
+    Map(Vec<(JsValue, JsValue)>),
+    Set(Vec<JsValue>),
+}
+
+impl JsValue {
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, JsValue::Null | JsValue::Undefined)
+    }
+
+    pub fn is_string(&self) -> bool {
+        matches!(self, JsValue::String(_))
+    }
+
+    pub fn as_string(&self) -> Option<&str> {
+        match self {
+            JsValue::String(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            JsValue::Number(n) => Some(*n),
+            _ => None,
+        }
+    }
+
+    pub fn object() -> Self {
+        JsValue::Object(BTreeMap::new())
+    }
+
+    pub fn from_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<JsValue>,
+    {
+        let mut map = BTreeMap::new();
+        for (k, v) in pairs {
+            map.insert(k.into(), v.into());
+        }
+        JsValue::Object(map)
+    }
+
+    /// Fixture schema v1 decode (mirrors `scripts/rust-parity/strategy-fixtures-encoding.cjs`
+    /// `decodeValue`). Zero DB / zero network.
+    pub fn from_fixture_json(value: &serde_json::Value) -> Result<JsValue, String> {
+        match value {
+            serde_json::Value::Null => Ok(JsValue::Null),
+            serde_json::Value::Bool(b) => Ok(JsValue::Bool(*b)),
+            serde_json::Value::Number(n) => {
+                let f = n
+                    .as_f64()
+                    .ok_or_else(|| format!("schema 错误: 无法转换为 f64 的数字 {n}"))?;
+                Ok(JsValue::Number(f))
+            }
+            serde_json::Value::String(s) => Ok(JsValue::String(s.clone())),
+            serde_json::Value::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    out.push(JsValue::from_fixture_json(item)?);
+                }
+                Ok(JsValue::Array(out))
+            }
+            serde_json::Value::Object(map) => {
+                if map.len() == 1 {
+                    let (k, v) = map.iter().next().unwrap();
+                    match k.as_str() {
+                        "$jsNumber" => {
+                            return match v.as_str() {
+                                Some("NaN") => Ok(JsValue::Number(f64::NAN)),
+                                Some("Infinity") => Ok(JsValue::Number(f64::INFINITY)),
+                                Some("-Infinity") => Ok(JsValue::Number(f64::NEG_INFINITY)),
+                                Some("-0") => Ok(JsValue::Number(-0.0)),
+                                _ => Err(format!(
+                                    "schema 错误: 非法 $jsNumber 值 {}",
+                                    serde_json::to_string(v).unwrap_or_else(|_| "<unprintable>".into())
+                                )),
+                            };
+                        }
+                        "$jsUndefined" => {
+                            if v == &serde_json::Value::Bool(true) {
+                                return Ok(JsValue::Undefined);
+                            }
+                            return Err("schema 错误: $jsUndefined 必须为 true".to_string());
+                        }
+                        "$jsMap" => {
+                            let pairs = v
+                                .as_array()
+                                .ok_or_else(|| "schema 错误: $jsMap 必须是二元组数组".to_string())?;
+                            let mut out = Vec::with_capacity(pairs.len());
+                            for (i, pair) in pairs.iter().enumerate() {
+                                let arr = pair.as_array().filter(|a| a.len() == 2).ok_or_else(|| {
+                                    format!("schema 错误: $jsMap[{i}] 必须是 [key, value]")
+                                })?;
+                                out.push((
+                                    JsValue::from_fixture_json(&arr[0])?,
+                                    JsValue::from_fixture_json(&arr[1])?,
+                                ));
+                            }
+                            return Ok(JsValue::Map(out));
+                        }
+                        "$jsSet" => {
+                            let items = v
+                                .as_array()
+                                .ok_or_else(|| "schema 错误: $jsSet 必须是数组".to_string())?;
+                            let mut out = Vec::with_capacity(items.len());
+                            for item in items {
+                                out.push(JsValue::from_fixture_json(item)?);
+                            }
+                            return Ok(JsValue::Set(out));
+                        }
+                        "$jsThrow" => {
+                            return Err(
+                                "schema 错误: $jsThrow 只用于期望输出，不能作为输入解码".to_string()
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+                let mut out = BTreeMap::new();
+                for (k, v) in map {
+                    out.insert(k.clone(), JsValue::from_fixture_json(v)?);
+                }
+                Ok(JsValue::Object(out))
+            }
+        }
+    }
+
+    /// Fixture schema v1 encode (mirrors `encodeValue`): special numbers as
+    /// `{"$jsNumber":..}`, Undefined as `{"$jsUndefined":true}`, Map/Set tags,
+    /// object keys sorted (BTreeMap order).
+    pub fn to_fixture_json(&self) -> serde_json::Value {
+        match self {
+            JsValue::Undefined => serde_json::json!({ "$jsUndefined": true }),
+            JsValue::Null => serde_json::Value::Null,
+            JsValue::Bool(b) => serde_json::Value::Bool(*b),
+            JsValue::Number(n) => number_to_fixture_json(*n),
+            JsValue::String(s) => serde_json::Value::String(s.clone()),
+            JsValue::Array(items) => {
+                serde_json::Value::Array(items.iter().map(|v| v.to_fixture_json()).collect())
+            }
+            JsValue::Object(map) => {
+                let mut out = serde_json::Map::new();
+                for (k, v) in map {
+                    out.insert(k.clone(), v.to_fixture_json());
+                }
+                serde_json::Value::Object(out)
+            }
+            JsValue::Map(entries) => serde_json::json!({
+                "$jsMap": entries
+                    .iter()
+                    .map(|(k, v)| serde_json::json!([k.to_fixture_json(), v.to_fixture_json()]))
+                    .collect::<Vec<_>>()
+            }),
+            JsValue::Set(items) => serde_json::json!({
+                "$jsSet": items
+                    .iter()
+                    .map(|v| v.to_fixture_json())
+                    .collect::<Vec<_>>()
+            }),
+        }
+    }
+}
+
+fn number_to_fixture_json(n: f64) -> serde_json::Value {
+    if n.is_nan() {
+        serde_json::json!({ "$jsNumber": "NaN" })
+    } else if n == f64::INFINITY {
+        serde_json::json!({ "$jsNumber": "Infinity" })
+    } else if n == f64::NEG_INFINITY {
+        serde_json::json!({ "$jsNumber": "-Infinity" })
+    } else if n == 0.0 && n.is_sign_negative() {
+        serde_json::json!({ "$jsNumber": "-0" })
+    } else if n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
+        // Match JS JSON.stringify: integer-safe numbers print without ".0".
+        serde_json::Value::Number(serde_json::Number::from(n as i64))
+    } else {
+        serde_json::Number::from_f64(n)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null)
+    }
+}
+
+impl PartialEq for JsValue {
+    fn eq(&self, other: &Self) -> bool {
+        js_same_value_zero(self, other)
+    }
+}
+
+impl Eq for JsValue {}
+
+impl Hash for JsValue {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        hash_js_value(self, state);
+    }
+}
+
+fn hash_js_value<H: Hasher>(v: &JsValue, state: &mut H) {
+    match v {
+        JsValue::Undefined => 0u8.hash(state),
+        JsValue::Null => 1u8.hash(state),
+        JsValue::Bool(b) => {
+            2u8.hash(state);
+            b.hash(state);
+        }
+        JsValue::Number(n) => {
+            3u8.hash(state);
+            let bits = if n.is_nan() {
+                0x7ff8_0000_0000_0000u64
+            } else if *n == 0.0 {
+                0u64
+            } else {
+                n.to_bits()
+            };
+            bits.hash(state);
+        }
+        JsValue::String(s) => {
+            4u8.hash(state);
+            s.hash(state);
+        }
+        JsValue::Array(items) => {
+            5u8.hash(state);
+            items.len().hash(state);
+            for item in items {
+                hash_js_value(item, state);
+            }
+        }
+        JsValue::Object(map) => {
+            6u8.hash(state);
+            map.len().hash(state);
+            for (k, val) in map {
+                k.hash(state);
+                hash_js_value(val, state);
+            }
+        }
+        JsValue::Map(entries) => {
+            7u8.hash(state);
+            entries.len().hash(state);
+            for (k, val) in entries {
+                hash_js_value(k, state);
+                hash_js_value(val, state);
+            }
+        }
+        JsValue::Set(items) => {
+            8u8.hash(state);
+            items.len().hash(state);
+            for item in items {
+                hash_js_value(item, state);
+            }
+        }
+    }
+}
+
+/// SameValueZero with structural equality on aggregates (used by `Eq`/`Hash`
+/// and `FactorKeySet`). Numbers: `NaN == NaN`, `-0 == 0`.
+pub fn js_same_value_zero(a: &JsValue, b: &JsValue) -> bool {
+    match (a, b) {
+        (JsValue::Undefined, JsValue::Undefined) => true,
+        (JsValue::Null, JsValue::Null) => true,
+        (JsValue::Bool(x), JsValue::Bool(y)) => x == y,
+        (JsValue::Number(x), JsValue::Number(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (JsValue::String(x), JsValue::String(y)) => x == y,
+        (JsValue::Array(x), JsValue::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| js_same_value_zero(a, b))
+        }
+        (JsValue::Object(x), JsValue::Object(y)) => {
+            x.len() == y.len()
+                && x.iter().zip(y.iter()).all(|((ka, va), (kb, vb))| {
+                    ka == kb && js_same_value_zero(va, vb)
+                })
+        }
+        (JsValue::Map(x), JsValue::Map(y)) => {
+            x.len() == y.len()
+                && x.iter().zip(y.iter()).all(|((ka, va), (kb, vb))| {
+                    js_same_value_zero(ka, kb) && js_same_value_zero(va, vb)
+                })
+        }
+        (JsValue::Set(x), JsValue::Set(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| js_same_value_zero(a, b))
+        }
+        _ => false,
+    }
+}
+
+/// SameValueZero for borrowed JS values where aggregates compare by identity
+/// (pointer equality). Used for `Map.get` / `Set.has` key lookups on
+/// JSON-decoded data (distinct aggregate objects never match in JS).
+pub fn js_same_value_zero_ref(a: &JsValue, b: &JsValue) -> bool {
+    match (a, b) {
+        (JsValue::Undefined, JsValue::Undefined) => true,
+        (JsValue::Null, JsValue::Null) => true,
+        (JsValue::Bool(x), JsValue::Bool(y)) => x == y,
+        (JsValue::Number(x), JsValue::Number(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (JsValue::String(x), JsValue::String(y)) => x == y,
+        (JsValue::Array(_), JsValue::Array(_))
+        | (JsValue::Object(_), JsValue::Object(_))
+        | (JsValue::Map(_), JsValue::Map(_))
+        | (JsValue::Set(_), JsValue::Set(_)) => std::ptr::eq(a, b),
+        _ => false,
+    }
+}
+
+/// JS strict equality `===` (after nullish short-circuit checks in callers).
+///
+/// Primitive comparison: no coercion (`false === 0` is false, `NaN === NaN`
+/// false, `-0 === 0` true). Aggregates compare by reference identity (pointer
+/// equality; distinct decoded objects are never identical).
+pub fn js_strict_eq(a: &JsValue, b: &JsValue) -> bool {
+    match (a, b) {
+        (JsValue::Undefined, JsValue::Undefined) => true,
+        (JsValue::Null, JsValue::Null) => true,
+        (JsValue::Bool(x), JsValue::Bool(y)) => x == y,
+        (JsValue::Number(x), JsValue::Number(y)) => x == y,
+        (JsValue::String(x), JsValue::String(y)) => x == y,
+        (JsValue::Array(_), JsValue::Array(_))
+        | (JsValue::Object(_), JsValue::Object(_))
+        | (JsValue::Map(_), JsValue::Map(_))
+        | (JsValue::Set(_), JsValue::Set(_)) => std::ptr::eq(a, b),
+        _ => false,
+    }
+}
+
+/// JS `ToBoolean`.
+pub fn js_truthy(value: &JsValue) -> bool {
+    match value {
+        JsValue::Undefined | JsValue::Null => false,
+        JsValue::Bool(b) => *b,
+        JsValue::Number(n) => *n != 0.0 && !n.is_nan(),
+        JsValue::String(s) => !s.is_empty(),
+        JsValue::Array(_) | JsValue::Object(_) | JsValue::Map(_) | JsValue::Set(_) => true,
+    }
+}
+
+/// JS `ToString` (also `ToPropertyKey` for non-Symbol values).
+pub fn js_to_string(value: &JsValue) -> String {
+    match value {
+        JsValue::Undefined => "undefined".to_string(),
+        JsValue::Null => "null".to_string(),
+        JsValue::Bool(true) => "true".to_string(),
+        JsValue::Bool(false) => "false".to_string(),
+        JsValue::Number(n) => js_number_to_string(*n),
+        JsValue::String(s) => s.clone(),
+        JsValue::Array(items) => {
+            let mut parts = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    JsValue::Null | JsValue::Undefined => parts.push(String::new()),
+                    other => parts.push(js_to_string(other)),
+                }
+            }
+            parts.join(",")
+        }
+        JsValue::Object(_) => "[object Object]".to_string(),
+        JsValue::Map(_) => "[object Map]".to_string(),
+        JsValue::Set(_) => "[object Set]".to_string(),
+    }
+}
+
+/// JS `ToNumber` (strict; used by relational comparisons and `Number()`).
+pub fn js_to_number(value: &JsValue) -> f64 {
+    js_number_parse(value)
+}
+
+/// JS truthiness of a `ToString` result used in `isNumericLiteral`.
+pub fn js_is_numeric_literal(value: &JsValue) -> bool {
+    if matches!(value, JsValue::Null | JsValue::Undefined) {
+        return false;
+    }
+    let s = js_to_string(value);
+    crate::numeric::js_numeric_literal_regex_str(js_trim(&s))
+}
+
+/// `factorResults` argument:
+/// - `Object`: plain JS object (ToPropertyKey lookup, no prototype chain — OPEN-7)
+/// - `Map`: JS `Map` (SameValueZero on original key value)
+/// - `Null` / `Undefined`: property access on them throws V8 TypeError T1/T2
+/// - `Other`: boxed primitive / array / etc. (property lookup implemented for
+///   arrays and strings; other primitives yield `undefined`)
+#[derive(Debug, Clone, PartialEq)]
+pub enum FactorResults {
+    Object(BTreeMap<String, JsValue>),
+    Map(Vec<(JsValue, JsValue)>),
+    Null,
+    Undefined,
+    Other(JsValue),
+}
+
+impl FactorResults {
+    pub fn from_js_value(value: &JsValue) -> Self {
+        match value {
+            JsValue::Object(map) => FactorResults::Object(map.clone()),
+            JsValue::Map(entries) => FactorResults::Map(entries.clone()),
+            JsValue::Null => FactorResults::Null,
+            JsValue::Undefined => FactorResults::Undefined,
+            other => FactorResults::Other(other.clone()),
+        }
+    }
+
+    pub fn from_fixture_json(value: &serde_json::Value) -> Result<Self, String> {
+        let decoded = JsValue::from_fixture_json(value)?;
+        Ok(FactorResults::from_js_value(&decoded))
+    }
+
+    pub fn from_object_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<JsValue>,
+    {
+        let mut map = BTreeMap::new();
+        for (k, v) in pairs {
+            map.insert(k.into(), v.into());
+        }
+        FactorResults::Object(map)
+    }
+
+    pub fn empty_object() -> Self {
+        FactorResults::Object(BTreeMap::new())
+    }
+}
+
+/// JS `Set<JsValue>` used for `knownKeys` / `availableFactorIds` in the typed API.
+///
+/// Membership uses SameValueZero (`-0`/`0`, `NaN` equal) and preserves value
+/// kinds (string `"true"` is distinct from boolean `true`).
+#[derive(Debug, Clone, Default)]
+pub struct FactorKeySet {
+    inner: HashSet<JsValue>,
+}
+
+impl FactorKeySet {
+    pub fn new() -> Self {
+        Self {
+            inner: HashSet::new(),
+        }
+    }
+
+    pub fn from_values<I: IntoIterator<Item = JsValue>>(values: I) -> Self {
+        let mut set = Self::new();
+        for v in values {
+            set.insert(v);
+        }
+        set
+    }
+
+    pub fn from_strings<I, S>(values: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut set = Self::new();
+        for s in values {
+            set.insert_str(&s.into());
+        }
+        set
+    }
+
+    pub fn insert(&mut self, value: JsValue) {
+        self.inner.insert(value);
+    }
+
+    pub fn insert_str(&mut self, value: &str) {
+        self.inner.insert(JsValue::String(value.to_string()));
+    }
+
+    pub fn contains(&self, value: &JsValue) -> bool {
+        self.inner.contains(value)
+    }
+
+    pub fn contains_str(&self, value: &str) -> bool {
+        self.inner.contains(&JsValue::String(value.to_string()))
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &JsValue> {
+        self.inner.iter()
+    }
+}
+
+impl FromIterator<JsValue> for FactorKeySet {
+    fn from_iter<T: IntoIterator<Item = JsValue>>(iter: T) -> Self {
+        Self::from_values(iter)
+    }
+}
+
+impl Serialize for JsValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.to_fixture_json().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for JsValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = serde_json::Value::deserialize(deserializer)?;
+        JsValue::from_fixture_json(&raw).map_err(serde::de::Error::custom)
+    }
+}
+
+impl Serialize for FactorKeySet {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut arr: Vec<&JsValue> = self.inner.iter().collect();
+        arr.sort_by_key(|v| js_to_string(v));
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry("$jsSet", &arr)?;
+        map.end()
+    }
+}
+
+/// Convenience conversions for tests / consumers.
+impl From<&str> for JsValue {
+    fn from(s: &str) -> Self {
+        JsValue::String(s.to_string())
+    }
+}
+
+impl From<String> for JsValue {
+    fn from(s: String) -> Self {
+        JsValue::String(s)
+    }
+}
+
+impl From<bool> for JsValue {
+    fn from(b: bool) -> Self {
+        JsValue::Bool(b)
+    }
+}
+
+impl From<f64> for JsValue {
+    fn from(n: f64) -> Self {
+        JsValue::Number(n)
+    }
+}
+
+impl From<i64> for JsValue {
+    fn from(n: i64) -> Self {
+        JsValue::Number(n as f64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn fixture_roundtrip_special_values() {
+        let input = json!({
+            "nan": {"$jsNumber": "NaN"},
+            "inf": {"$jsNumber": "Infinity"},
+            "ninf": {"$jsNumber": "-Infinity"},
+            "negzero": {"$jsNumber": "-0"},
+            "undef": {"$jsUndefined": true},
+            "map": {"$jsMap": [["a", 1], [true, {"$jsNumber": "NaN"}]]},
+            "set": {"$jsSet": ["x", 2]},
+            "arr": [1, "b", null]
+        });
+        let decoded = JsValue::from_fixture_json(&input).unwrap();
+        let reencoded = decoded.to_fixture_json();
+        assert_eq!(reencoded, input);
+        assert_eq!(decoded, JsValue::from_fixture_json(&reencoded).unwrap());
+    }
+
+    #[test]
+    fn fixture_decode_rejects_bad_schema() {
+        assert!(JsValue::from_fixture_json(&json!({"$jsNumber": "bogus"})).is_err());
+        assert!(JsValue::from_fixture_json(&json!({"$jsUndefined": false})).is_err());
+        assert!(JsValue::from_fixture_json(&json!({"$jsMap": [1]})).is_err());
+        assert!(JsValue::from_fixture_json(&json!({"$jsSet": 1})).is_err());
+        assert!(JsValue::from_fixture_json(&json!({"$jsThrow": {"name": "Error", "message": "x"}})).is_err());
+    }
+
+    #[test]
+    fn to_string_coercions() {
+        assert_eq!(js_to_string(&JsValue::Null), "null");
+        assert_eq!(js_to_string(&JsValue::Undefined), "undefined");
+        assert_eq!(js_to_string(&JsValue::Bool(true)), "true");
+        assert_eq!(js_to_string(&JsValue::Number(-0.0)), "0");
+        assert_eq!(
+            js_to_string(&JsValue::Array(vec![
+                JsValue::Number(1.0),
+                JsValue::Null,
+                JsValue::String("x".into())
+            ])),
+            "1,,x"
+        );
+        assert_eq!(js_to_string(&JsValue::Array(vec![])), "");
+        assert_eq!(js_to_string(&JsValue::object()), "[object Object]");
+        assert_eq!(js_to_string(&JsValue::Map(vec![])), "[object Map]");
+        assert_eq!(js_to_string(&JsValue::Set(vec![])), "[object Set]");
+        assert_eq!(
+            js_to_string(&JsValue::Array(vec![JsValue::Array(vec![
+                JsValue::Number(1.0),
+                JsValue::Number(2.0)
+            ])])),
+            "1,2"
+        );
+    }
+
+    #[test]
+    fn strict_eq_and_same_value_zero() {
+        assert!(js_strict_eq(&JsValue::Number(-0.0), &JsValue::Number(0.0)));
+        assert!(!js_strict_eq(&JsValue::Number(f64::NAN), &JsValue::Number(f64::NAN)));
+        assert!(!js_strict_eq(&JsValue::Bool(false), &JsValue::Number(0.0)));
+        assert!(!js_strict_eq(&JsValue::String("2".into()), &JsValue::Number(2.0)));
+        assert!(js_same_value_zero(&JsValue::Number(f64::NAN), &JsValue::Number(f64::NAN)));
+        assert!(js_same_value_zero(&JsValue::Number(-0.0), &JsValue::Number(0.0)));
+        let arr = JsValue::Array(vec![]);
+        assert!(js_strict_eq(&arr, &arr));
+        // Distinct decoded objects are never identical in JS.
+        assert!(!js_strict_eq(&arr, &arr.clone()));
+    }
+
+    #[test]
+    fn factor_key_set_value_kinds() {
+        let set = FactorKeySet::from_strings(["true", "a"]);
+        assert!(set.contains_str("true"));
+        assert!(!set.contains(&JsValue::Bool(true)));
+        let set2 = FactorKeySet::from_values([JsValue::Bool(true)]);
+        assert!(set2.contains(&JsValue::Bool(true)));
+        assert!(!set2.contains_str("true"));
+        let set3 = FactorKeySet::from_values([JsValue::Number(f64::NAN)]);
+        assert!(set3.contains(&JsValue::Number(f64::NAN)));
+        let set4 = FactorKeySet::from_values([JsValue::Number(0.0)]);
+        assert!(set4.contains(&JsValue::Number(-0.0)));
+    }
+}
