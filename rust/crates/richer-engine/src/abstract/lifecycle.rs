@@ -43,7 +43,7 @@ use crate::config::{
 use crate::entities::{Experiment, RoundSummary};
 use crate::factor_adapter::adapter_for_frame;
 use crate::ledger::PortfolioManager;
-use crate::r#abstract::gate_orchestrator::GateServices;
+use crate::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
 use crate::r#abstract::hard_exit::{is_stall_sell_leg, HardExitView};
 use crate::r#abstract::premise::{PremiseEvaluator, PremiseState};
 use crate::r#abstract::sell_gate_wrapper::SellGateWrapper;
@@ -329,6 +329,9 @@ pub struct EnginePorts {
     pub event_sink: Option<Box<dyn EventSink>>,
     pub alert_sink: Option<Box<dyn AlertSink>>,
     pub gate_services: Option<Box<dyn GateServices>>,
+    /// Dynamic `GateServices` factory called after strategy pack resolution
+    /// when `gate_services` is None (production wiring derives pack modules).
+    pub gate_services_factory: Option<Box<dyn GateServicesFactory>>,
     pub external_watcher: Option<Box<dyn ExternalMarketWatcher>>,
     pub external_market_factory: Option<Box<dyn ExternalMarketFactory>>,
     pub collectors: Vec<Box<dyn Collector>>,
@@ -375,6 +378,7 @@ impl EnginePorts {
             event_sink: None,
             alert_sink: None,
             gate_services: None,
+            gate_services_factory: None,
             external_watcher: None,
             external_market_factory: None,
             collectors: Vec::new(),
@@ -1160,12 +1164,42 @@ impl AbstractEngine {
         // `_initializeDataSources()`
         self.initialize_data_sources(&pack)?;
 
+        self.build_dynamic_gate_services()?;
         self.install_gate_pull_ticks();
         self.status = EngineStatus::Stopped;
         self.is_stopped = true;
         self.initialized = true;
         let tag = self.exp_tag();
         self.log_info(&tag, "引擎初始化完成");
+        Ok(())
+    }
+
+    /// Resolve dynamic `GateServices` from the resolved strategy pack modules
+    /// (production wiring): called once after `initialize_data_sources`, before
+    /// `install_gate_pull_ticks`. No-op when `gate_services` is already
+    /// injected or no factory port is present.
+    fn build_dynamic_gate_services(&mut self) -> Result<(), EngineError> {
+        if self.ports.gate_services.is_some() {
+            return Ok(());
+        }
+        let factory = match self.ports.gate_services_factory.take() {
+            Some(f) => f,
+            None => return Ok(()),
+        };
+        let modules = self
+            .strategy_definition
+            .as_ref()
+            .map(|def| def.prop("modules"));
+        let modules_opt = match &modules {
+            Some(JsVal::Undefined) | Some(JsVal::Null) | None => None,
+            Some(_) => modules.as_ref(),
+        };
+        let ws_merged = self.ws_merged.clone();
+        let experiment_config = self.experiment_config.clone();
+        let services = factory
+            .create(&ws_merged, modules_opt, &experiment_config)
+            .map_err(EngineError::new)?;
+        self.ports.gate_services = Some(services);
         Ok(())
     }
 

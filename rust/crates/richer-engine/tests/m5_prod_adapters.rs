@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 
 use richer_engine::r#abstract::live::adapters::prod::{
     build_curl_args, build_curl_config, build_count_head_request, build_mutation_request,
-    build_production_gate_services, build_production_gate_services_with_db, build_select_request,
+    build_production_gate_services, build_production_gate_services_with_db,
+    ProdGateServicesFactory, build_select_request,
     check_curl_available, clean_select_columns, AnalysisDbAdapter,
     curl_config_quote, encode_q, filters_from_json, parse_content_range_count, parse_curl_stdout,
     write_curl_config_file, CurlTelegramHttp, GateModuleFlags, HttpChainRpc, PgFilter,
@@ -1257,7 +1258,7 @@ fn dotenv_file_never_overrides_process_env_b2() {
     ));
     std::fs::write(
         &path,
-        "RICHER_ENGINE_TEST_MODE=0\nSUPABASE_URL=http://file\nSUPABASE_SERVICE_KEY=file-key\nANKR_HTTP_RPC_URL=http://file-rpc\nONLY_IN_FILE=from_file\n",
+        "RICHER_ENGINE_TEST_MODE=0\nSUPABASE_URL=http://file\nSUPABASE_SERVICE_KEY=file-key\nANKR_HTTP_RPC_URL=http://file-rpc\nONLY_IN_FILE=from_file\nONLY_IN_FILE=second_wins\nPROC_DUP=file_first\nPROC_DUP=file_second\n",
     )
     .unwrap();
     let env = StdEnvConfig::from_pairs(&[
@@ -1265,6 +1266,7 @@ fn dotenv_file_never_overrides_process_env_b2() {
         ("SUPABASE_URL", "http://proc"),
         ("SUPABASE_SERVICE_KEY", "proc-key"),
         ("ANKR_HTTP_RPC_URL", "http://proc-rpc"),
+        ("PROC_DUP", "proc_wins"),
     ])
     .with_dotenv_file(&path.to_string_lossy());
     let _ = std::fs::remove_file(&path);
@@ -1272,8 +1274,11 @@ fn dotenv_file_never_overrides_process_env_b2() {
     assert_eq!(env.get_env("SUPABASE_URL").as_deref(), Some("http://proc"));
     assert_eq!(env.get_env("SUPABASE_SERVICE_KEY").as_deref(), Some("proc-key"));
     assert_eq!(env.get_env("ANKR_HTTP_RPC_URL").as_deref(), Some("http://proc-rpc"));
-    // Missing keys are still filled from the dotenv file.
-    assert_eq!(env.get_env("ONLY_IN_FILE").as_deref(), Some("from_file"));
+    // Missing keys are filled from the dotenv file; within-file duplicate uses
+    // the LAST value (Node dotenv 16.6.1 parse semantics verified locally).
+    assert_eq!(env.get_env("ONLY_IN_FILE").as_deref(), Some("second_wins"));
+    // Process env still wins over a duplicate-only-in-file key.
+    assert_eq!(env.get_env("PROC_DUP").as_deref(), Some("proc_wins"));
 }
 
 #[test]
@@ -1445,4 +1450,79 @@ fn production_gate_services_wire_db_seam_n2() {
     // Default (no DB) construction still leaves arb_bot_wallets unset (no forced
     // empty injection) and remains constructible.
     assert!(build_production_gate_services(&ws, &flags, &json!({})).is_ok());
+}
+
+
+#[test]
+fn prod_gate_services_factory_maps_pack_modules_flags_and_zero_build_io() {
+    let ws = json!({
+        "cheatCheck": {"enabled": false},
+        "buyPointCheck": {"enabled": false, "factorCheck": {}}
+    });
+    let modules = json!({
+        "cheatCheck": "v2",
+        "actFrontGate": "v2",
+        "buyPointCheck": "v2",
+        "factorCheck": "v2"
+    });
+
+    // dry-run: real flags + zero I/O at construction (no-op DB seam).
+    let t_dry = SharedTransport::new(vec![Ok(resp_json(
+        200,
+        r#"[{"address":"0xZZ","tags":["wash_trader"]}]"#,
+    ))]);
+    let factory_dry = ProdGateServicesFactory {
+        store: store_with(&t_dry),
+        dry_run: true,
+    };
+    let mut svc_dry = factory_dry
+        .build_analysis(&ws, Some(&modules), &json!({}))
+        .unwrap();
+    assert!(svc_dry.cheat.enabled());
+    assert!(svc_dry.cheat.factor_mode());
+    assert!(svc_dry.buy_point.enabled());
+    assert!(svc_dry.buy_point.factor_mode());
+    assert!(
+        t_dry.requests().is_empty(),
+        "dry-run gate construction must not touch DB"
+    );
+    // dry-run seam is no-op: load fails open (no HTTP) rather than reading DB.
+    let _ = svc_dry.buy_point.load_arb_bot_wallets();
+    assert!(t_dry.requests().is_empty());
+
+    // non-dry-run: real DB seam wired; ctor preload GET (JS parity) loads
+    // arb_bot_wallets, subsequent call is cached.
+    let t = SharedTransport::new(vec![Ok(resp_json(
+        200,
+        r#"[{"address":"0xZZ","tags":["wash_trader"]}]"#,
+    ))]);
+    let factory = ProdGateServicesFactory {
+        store: store_with(&t),
+        dry_run: false,
+    };
+    let mut svc = factory
+        .build_analysis(&ws, Some(&modules), &json!({}))
+        .unwrap();
+    assert!(svc.cheat.enabled() && svc.cheat.factor_mode());
+    assert!(svc.buy_point.enabled() && svc.buy_point.factor_mode());
+    assert_eq!(t.requests().len(), 1, "ctor preload is JS parity (one page GET)");
+    assert!(t.requests()[0]
+        .url
+        .contains("gmgn_wallet_profiles?select=address%2Ctags"));
+    let wallets = svc.buy_point.load_arb_bot_wallets().unwrap();
+    assert_eq!(wallets, vec!["0xzz".to_string()]);
+    assert_eq!(t.requests().len(), 1, "roster cached on the service instance");
+
+    // Missing modules => gates disabled / non-factor mode (pure pack parity).
+    let t2 = SharedTransport::new(vec![]);
+    let factory2 = ProdGateServicesFactory {
+        store: store_with(&t2),
+        dry_run: true,
+    };
+    let svc2 = factory2.build_analysis(&ws, None, &json!({})).unwrap();
+    assert!(!svc2.cheat.enabled());
+    assert!(!svc2.cheat.factor_mode());
+    assert!(!svc2.buy_point.enabled());
+    assert!(!svc2.buy_point.factor_mode());
+    assert!(t2.requests().is_empty());
 }

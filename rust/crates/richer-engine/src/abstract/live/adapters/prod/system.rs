@@ -157,6 +157,10 @@ impl StdEnvConfig {
     /// and `SUPABASE_*`/`ANKR_*` cannot be flipped by an env file).
     pub fn with_dotenv_file(mut self, path: &str) -> Self {
         if let Ok(text) = std::fs::read_to_string(path) {
+            // Node dotenv `parse()`: later duplicate keys in the same file win
+            // (plain object assignment); `populate()` then skips keys already
+            // present in process.env unless override=true.
+            let mut parsed: BTreeMap<String, String> = BTreeMap::new();
             for line in text.lines() {
                 let trimmed = line.trim();
                 if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -166,9 +170,12 @@ impl StdEnvConfig {
                     let key = k.trim();
                     let val = v.trim().trim_matches('"').trim_matches('\'');
                     if !key.is_empty() {
-                        self.vars.entry(key.to_string()).or_insert_with(|| val.to_string());
+                        parsed.insert(key.to_string(), val.to_string());
                     }
                 }
+            }
+            for (k, v) in parsed {
+                self.vars.entry(k).or_insert(v);
             }
         }
         self

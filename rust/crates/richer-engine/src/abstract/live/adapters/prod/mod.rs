@@ -32,6 +32,7 @@ pub use curl_http::{
 pub use analysis_db::{AnalysisDbAdapter, PARTICIPANT_PROFILE_COLUMNS};
 pub use gate::{
     build_production_gate_services, build_production_gate_services_with_db, GateModuleFlags,
+    ProdGateServicesFactory,
 };
 pub use postgrest::{
     build_count_head_request, build_mutation_request, build_select_request, clean_select_columns,

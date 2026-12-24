@@ -4,8 +4,10 @@
 mod m5_orchestration_support;
 
 use m5_orchestration_support::*;
+use richer_engine::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
 use richer_engine::r#abstract::lifecycle::EngineStatus;
-use serde_json::json;
+use richer_strategy::JsVal;
+use serde_json::{json, Value};
 
 #[test]
 fn initialize_resolves_pure_pack_and_components() {
@@ -436,4 +438,71 @@ fn portfolio_summary_shape_matches_js_undefined_omission() {
     assert!(pos.get("symbol").is_none());
     assert!(pos.get("averagePurchasePrice").is_none());
     assert!(pos.get("pnlPercentage").is_none());
+}
+
+
+#[test]
+fn dynamic_gate_services_factory_receives_resolved_pack_modules() {
+    struct CaptureFactory {
+        seen: std::rc::Rc<std::cell::RefCell<Option<Value>>>,
+        ws_seen: std::rc::Rc<std::cell::RefCell<Option<Value>>>,
+    }
+    impl GateServicesFactory for CaptureFactory {
+        fn create(
+            &self,
+            ws_merged: &Value,
+            modules: Option<&JsVal>,
+            _experiment_config: &Value,
+        ) -> Result<Box<dyn GateServices>, String> {
+            let modules_v = match modules {
+                Some(m) => serde_json::from_str(&m.js_json_stringify())
+                    .map_err(|e| format!("parse modules: {e}"))?,
+                None => Value::Null,
+            };
+            *self.seen.borrow_mut() = Some(modules_v);
+            *self.ws_seen.borrow_mut() = Some(ws_merged.clone());
+            Ok(Box::new(FakeGateServices::all_pass()))
+        }
+    }
+    let mut w = World::virtual_default();
+    w.engine.ports.gate_services = None;
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let ws_seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+    w.engine.ports.gate_services_factory = Some(Box::new(CaptureFactory {
+        seen: seen.clone(),
+        ws_seen: ws_seen.clone(),
+    }));
+    let pack = unified_pack(
+        json!([{
+            "priority": 1,
+            "cards": 4,
+            "condition": "tokenAgeSec >= 3",
+            "signalGate": {"maxTriggers": 2, "bpPassLevels": ["good", "neutral"]}
+        }]),
+        json!([default_sell_leg()]),
+    );
+    w.init(
+        pack,
+        json!({"tradeAmount": 0.1, "positionManagement": {"perCardBNB": 0.025}}),
+    )
+    .unwrap();
+    let modules = seen.borrow().clone().expect("factory called");
+    assert_eq!(modules["cheatCheck"], "v2");
+    assert_eq!(modules["actFrontGate"], "v2");
+    assert_eq!(modules["buyPointCheck"], "v2");
+    assert_eq!(modules["factorCheck"], "v1");
+    assert!(w.engine.ports.gate_services.is_some());
+    assert!(w.engine.ports.gate_services_factory.is_none());
+    assert!(ws_seen.borrow().is_some());
+
+    // When gate_services is injected directly, the factory is not called.
+    let mut w2 = World::virtual_default();
+    let seen2 = std::rc::Rc::new(std::cell::RefCell::new(None));
+    w2.engine.ports.gate_services_factory = Some(Box::new(CaptureFactory {
+        seen: seen2.clone(),
+        ws_seen: std::rc::Rc::new(std::cell::RefCell::new(None)),
+    }));
+    w2.init_simple().unwrap();
+    assert!(seen2.borrow().is_none());
+    assert!(w2.engine.ports.gate_services.is_some());
 }
