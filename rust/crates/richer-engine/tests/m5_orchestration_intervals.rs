@@ -72,6 +72,7 @@ fn run_main_loop_default_interval_set_and_delays() {
     assert_eq!(
         names,
         vec![
+            "manualTrade",
             "marketRegime",
             "portfolioSnapshot",
             "prune",
@@ -80,6 +81,7 @@ fn run_main_loop_default_interval_set_and_delays() {
             "wssDownGuard",
         ]
     );
+    assert_eq!(interval_delay(&w, "manualTrade"), Some(2000.0));
     assert_eq!(interval_delay(&w, "portfolioSnapshot"), Some(30_000.0));
     assert_eq!(interval_delay(&w, "stats"), Some(1_800_000.0));
     assert_eq!(interval_delay(&w, "wssDownGuard"), Some(60_000.0));

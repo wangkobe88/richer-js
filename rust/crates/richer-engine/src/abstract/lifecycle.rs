@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::{IndexMap, IndexSet};
 use richer_core::buy_signal_throttle::BuySignalThrottle;
+use richer_core::decimal::Decimal;
 use richer_core::fa_shared_constants::{BurstCooldownConfig, BURST_COOLDOWN_DEFAULTS};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -336,6 +337,12 @@ pub struct EnginePorts {
     pub chain_rpc: Option<Box<dyn ChainRpc>>,
     pub fresh_wallet_loader: Option<Box<dyn FreshWalletProfilesLoader>>,
     pub stats_provider: Option<Box<dyn StatsProvider>>,
+    /// Live execution seams (traders-live §4.8 / §2.2, all trait injected).
+    pub live_trader_factory: Option<Box<dyn TraderFactory>>,
+    pub wallet_decryptor: Option<Box<dyn WalletDecryptor>>,
+    pub env: Option<Box<dyn EnvConfig>>,
+    pub executor_repo: Option<Box<dyn ExecutorRepo>>,
+    pub manual_store: Option<Box<dyn crate::r#abstract::live::adapters::ManualTradeStore>>,
     pub base_root: Value,
 }
 
@@ -374,6 +381,11 @@ impl EnginePorts {
             chain_rpc: None,
             fresh_wallet_loader: None,
             stats_provider: None,
+            live_trader_factory: None,
+            wallet_decryptor: None,
+            env: None,
+            executor_repo: None,
+            manual_store: None,
             base_root: Value::Object(Map::new()),
         }
     }
@@ -549,6 +561,21 @@ pub struct AbstractEngine {
     pub own_wallets: Vec<String>,
     pub wallet_address: Option<String>,
     pub platform_override: Option<Vec<String>>,
+    // ── live execution state (traders-live §4.8) ──
+    /// Per-platform live traders (`_liveTraderMap`): fourmeme / flap (gang not migrated).
+    pub live_traders: IndexMap<String, Box<dyn Trader>>,
+    /// Platform key of `_trader` (first created trader).
+    pub live_primary_platform: Option<String>,
+    /// Lazy PCS V2 trader for graduated holdings (`_pcsTrader`).
+    pub pcs_trader: Option<Box<dyn Trader>>,
+    /// `'executor:<name>'` or `'config'` (`_walletSource`).
+    pub wallet_source: Option<String>,
+    /// `_reserveNative` (WsEngineConfig default 0.01; executor override when key absent).
+    pub reserve_native: Decimal,
+    /// NATIVE balance prefetch epoch (`_nativeBalanceEpoch`).
+    pub native_balance_epoch: u64,
+    /// LAT-6 native balance prefetch slot (`_nativeBalancePrefetch`).
+    pub native_balance_prefetch: Option<crate::r#abstract::live::NativeBalancePrefetch>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -681,6 +708,13 @@ impl AbstractEngine {
             own_wallets: Vec::new(),
             wallet_address: None,
             platform_override: None,
+            live_traders: IndexMap::new(),
+            live_primary_platform: None,
+            pcs_trader: None,
+            wallet_source: None,
+            reserve_native: crate::config::default_reserve_native(),
+            native_balance_epoch: 0,
+            native_balance_prefetch: None,
         }
     }
 
@@ -1178,6 +1212,7 @@ impl AbstractEngine {
             Some(&self.experiment_config),
         );
         self.ws = apply_ws_config(&self.ws_merged);
+        self.reserve_native = self.ws.reserve_native.clone();
         for key in retired_sell_debounce_keys(&self.experiment_config, self.ws_section) {
             let tag = self.exp_tag();
             self.log_warn(&tag, &format!("ws 卖腿去抖键 `{key}` 已退役（忽略）"));
@@ -1387,8 +1422,14 @@ impl AbstractEngine {
         if self.premise_enabled {
             self.register_interval("premiseExit", 1000.0);
         }
-        // 30. virtual restart recovery (live recovery is M5-T7)
-        if !self.is_live() {
+        // 29. live execution layer (must precede restart recovery)
+        if self.is_live() {
+            self.initialize_live_trader()?;
+        }
+        // 30. restart recovery
+        if self.is_live() {
+            self.load_holdings_live()?;
+        } else {
             self.load_holdings_virtual();
         }
         Ok(())

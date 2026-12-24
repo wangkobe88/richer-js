@@ -3,6 +3,10 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+use richer_engine::r#abstract::live::adapters::{ManualTradeStore, StoreError};
+
 
 use indexmap::{IndexMap, IndexSet};
 use richer_core::buy_signal_throttle::BuySignalThrottle;
@@ -1157,6 +1161,671 @@ impl StatsProvider for FakeStatsProvider {
     }
 }
 
+// ───────────────────────────── live execution / manual fakes ─────────────────────────────
+
+pub const FAKE_WALLET_ADDRESS: &str = "0x1111111111111111111111111111111111111111";
+pub const FAKE_PRIVATE_KEY: &str = "0x2222222222222222222222222222222222222222222222222222222222222222";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum LiveCall {
+    SetWallet { kind: String, private_key: String },
+    ShareSigner { kind: String, source: String },
+    GetNativeBalance { kind: String },
+    Buy { kind: String, token: String, amount_wei: String, options: BuyTokenOptions },
+    Sell { kind: String, token: String, amount_wei: String, options: SellTokenOptions },
+}
+
+#[derive(Default)]
+pub struct LiveTraderDomain {
+    pub set_wallet_calls: Vec<String>,
+    pub share_from: Vec<String>,
+    pub share_calls: u32,
+    pub native_balances: VecDeque<Result<String, String>>,
+    pub buy_results: VecDeque<Result<BuyTokenResult, String>>,
+    pub sell_results: VecDeque<Result<SellTokenResult, String>>,
+    pub buy_calls: Vec<(String, String, BuyTokenOptions)>,
+    pub sell_calls: Vec<(String, String, SellTokenOptions)>,
+    pub get_native_balance_calls: u32,
+    pub rpc_url: Option<String>,
+    pub wallet_pk: Option<String>,
+    pub wallet_addr: Option<String>,
+    pub fail_set_wallet: Option<String>,
+    pub fail_share: Option<String>,
+    pub prefetch_calls: u32,
+    pub tx_wait_timeout_ms: Option<f64>,
+}
+
+pub struct LiveTraderHub {
+    pub created: Vec<(String, Option<String>)>,
+    pub domains: IndexMap<String, LiveTraderDomain>,
+    pub primary_address: String,
+    pub wallet_address_override: Option<String>,
+    pub decrypt: HashMap<String, Result<String, String>>,
+    pub decrypt_calls: Vec<String>,
+    pub calls: Vec<LiveCall>,
+    pub fail_create: Option<String>,
+    pub trader_configs: Vec<(String, Value)>,
+}
+
+impl Default for LiveTraderHub {
+    fn default() -> Self {
+        Self {
+            created: Vec::new(),
+            domains: IndexMap::new(),
+            primary_address: FAKE_WALLET_ADDRESS.to_string(),
+            wallet_address_override: None,
+            decrypt: HashMap::new(),
+            decrypt_calls: Vec::new(),
+            calls: Vec::new(),
+            fail_create: None,
+            trader_configs: Vec::new(),
+        }
+    }
+}
+
+impl LiveTraderHub {
+    pub fn push_native_balance(&mut self, kind: &str, r: Result<&str, &str>) {
+        let d = self.domains.entry(kind.to_string()).or_default();
+        d.native_balances.push_back(match r {
+            Ok(s) => Ok(s.to_string()),
+            Err(e) => Err(e.to_string()),
+        });
+    }
+    pub fn push_buy(&mut self, kind: &str, r: Result<BuyTokenResult, String>) {
+        self.domains.entry(kind.to_string()).or_default().buy_results.push_back(r);
+    }
+    pub fn push_sell(&mut self, kind: &str, r: Result<SellTokenResult, String>) {
+        self.domains.entry(kind.to_string()).or_default().sell_results.push_back(r);
+    }
+    pub fn buy_calls(&self, kind: &str) -> Vec<(String, String, BuyTokenOptions)> {
+        self.domains.get(kind).map(|d| d.buy_calls.clone()).unwrap_or_default()
+    }
+    pub fn sell_calls(&self, kind: &str) -> Vec<(String, String, SellTokenOptions)> {
+        self.domains.get(kind).map(|d| d.sell_calls.clone()).unwrap_or_default()
+    }
+    pub fn buy_success(actual_out: &str, tx: &str) -> BuyTokenResult {
+        BuyTokenResult {
+            success: true,
+            tx_hash: Some(tx.to_string()),
+            actual_amount_out: Some(actual_out.to_string()),
+            gas_used: Some("21000".to_string()),
+            gas_price: Some("1".to_string()),
+            protocol: Some("FourMeme TokenManager2".to_string()),
+            method: Some("buyTokenAMAP".to_string()),
+            error: None,
+            preflight_reject: false,
+        }
+    }
+    pub fn sell_success(actual_received: &str, tx: &str) -> SellTokenResult {
+        SellTokenResult {
+            success: true,
+            tx_hash: Some(tx.to_string()),
+            actual_received: Some(actual_received.to_string()),
+            gas_used: Some("21000".to_string()),
+            gas_price: Some("1".to_string()),
+            protocol: Some("FourMeme TokenManager2".to_string()),
+            method: Some("sellToken".to_string()),
+            error: None,
+        }
+    }
+}
+
+pub struct FakeLiveTrader {
+    kind: String,
+    hub: Arc<Mutex<LiveTraderHub>>,
+}
+
+impl Trader for FakeLiveTrader {
+    fn set_wallet(&mut self, private_key: &str) -> Result<(), String> {
+        let kind = self.kind.clone();
+        let mut hub = self.hub.lock().unwrap();
+        hub.calls.push(LiveCall::SetWallet {
+            kind: kind.clone(),
+            private_key: private_key.to_string(),
+        });
+        let addr = hub
+            .wallet_address_override
+            .clone()
+            .unwrap_or_else(|| hub.primary_address.clone());
+        let d = hub.domains.entry(kind).or_default();
+        if let Some(e) = d.fail_set_wallet.clone() {
+            return Err(e);
+        }
+        d.set_wallet_calls.push(private_key.to_string());
+        d.wallet_pk = Some(private_key.to_string());
+        d.wallet_addr = Some(addr);
+        Ok(())
+    }
+    fn share_signer_from(&mut self, first: &dyn Trader) -> Result<(), String> {
+        let kind = self.kind.clone();
+        let source = first.wallet_address().unwrap_or_else(|| "none".to_string());
+        let pk = first.wallet_private_key();
+        let mut hub = self.hub.lock().unwrap();
+        hub.calls.push(LiveCall::ShareSigner {
+            kind: kind.clone(),
+            source: source.clone(),
+        });
+        let d = hub.domains.entry(kind).or_default();
+        d.share_calls += 1;
+        d.share_from.push(source);
+        if let Some(e) = d.fail_share.clone() {
+            return Err(e);
+        }
+        if let Some(pk) = pk {
+            d.wallet_pk = Some(pk);
+        }
+        Ok(())
+    }
+    fn wallet_address(&self) -> Option<String> {
+        let hub = self.hub.lock().unwrap();
+        hub.domains
+            .get(&self.kind)
+            .and_then(|d| d.wallet_addr.clone())
+    }
+    fn wallet_private_key(&self) -> Option<String> {
+        let hub = self.hub.lock().unwrap();
+        hub.domains
+            .get(&self.kind)
+            .and_then(|d| d.wallet_pk.clone())
+    }
+    fn network_rpc_url(&self) -> Option<String> {
+        let hub = self.hub.lock().unwrap();
+        hub.domains
+            .get(&self.kind)
+            .and_then(|d| d.rpc_url.clone())
+    }
+    fn prefetch_pending_nonce(&mut self) {
+        let mut hub = self.hub.lock().unwrap();
+        let d = hub.domains.entry(self.kind.clone()).or_default();
+        d.prefetch_calls += 1;
+    }
+    fn set_tx_wait_timeout_ms(&mut self, ms: f64) {
+        let mut hub = self.hub.lock().unwrap();
+        let d = hub.domains.entry(self.kind.clone()).or_default();
+        d.tx_wait_timeout_ms = Some(ms);
+    }
+    fn get_native_balance(&self) -> Result<String, String> {
+        let kind = self.kind.clone();
+        let mut hub = self.hub.lock().unwrap();
+        hub.calls.push(LiveCall::GetNativeBalance {
+            kind: kind.clone(),
+        });
+        let d = hub.domains.entry(kind).or_default();
+        d.get_native_balance_calls += 1;
+        match d.native_balances.pop_front() {
+            Some(r) => r,
+            None => Ok("1.0".to_string()),
+        }
+    }
+    fn buy_token(
+        &mut self,
+        token_address: &str,
+        amount_in_wei: &str,
+        options: &BuyTokenOptions,
+    ) -> Result<BuyTokenResult, String> {
+        let kind = self.kind.clone();
+        let mut hub = self.hub.lock().unwrap();
+        hub.calls.push(LiveCall::Buy {
+            kind: kind.clone(),
+            token: token_address.to_string(),
+            amount_wei: amount_in_wei.to_string(),
+            options: options.clone(),
+        });
+        let d = hub.domains.entry(kind).or_default();
+        d.buy_calls.push((
+            token_address.to_string(),
+            amount_in_wei.to_string(),
+            options.clone(),
+        ));
+        match d.buy_results.pop_front() {
+            Some(r) => r,
+            None => Ok(LiveTraderHub::buy_success("100", "0xtx-buy")),
+        }
+    }
+    fn sell_token(
+        &mut self,
+        token_address: &str,
+        amount_out_wei: &str,
+        options: &SellTokenOptions,
+    ) -> Result<SellTokenResult, String> {
+        let kind = self.kind.clone();
+        let mut hub = self.hub.lock().unwrap();
+        hub.calls.push(LiveCall::Sell {
+            kind: kind.clone(),
+            token: token_address.to_string(),
+            amount_wei: amount_out_wei.to_string(),
+            options: options.clone(),
+        });
+        let d = hub.domains.entry(kind).or_default();
+        d.sell_calls.push((
+            token_address.to_string(),
+            amount_out_wei.to_string(),
+            options.clone(),
+        ));
+        match d.sell_results.pop_front() {
+            Some(r) => r,
+            None => Ok(LiveTraderHub::sell_success("0.1", "0xtx-sell")),
+        }
+    }
+}
+
+pub struct FakeLiveTraderFactory {
+    pub hub: Arc<Mutex<LiveTraderHub>>,
+}
+
+impl TraderFactory for FakeLiveTraderFactory {
+    fn create_with_config(
+        &self,
+        kind: &str,
+        rpc_url: Option<&str>,
+        trader_config: &Value,
+    ) -> Result<Box<dyn Trader>, String> {
+        {
+            let mut hub = self.hub.lock().unwrap();
+            hub.trader_configs.push((kind.to_string(), trader_config.clone()));
+        }
+        self.create(kind, rpc_url)
+    }
+    fn create(&self, kind: &str, rpc_url: Option<&str>) -> Result<Box<dyn Trader>, String> {
+        let mut hub = self.hub.lock().unwrap();
+        hub.created.push((kind.to_string(), rpc_url.map(|s| s.to_string())));
+        if let Some(e) = hub.fail_create.clone() {
+            return Err(e);
+        }
+        let d = hub.domains.entry(kind.to_string()).or_default();
+        d.rpc_url = rpc_url.map(|s| s.to_string());
+        Ok(Box::new(FakeLiveTrader {
+            kind: kind.to_string(),
+            hub: self.hub.clone(),
+        }))
+    }
+}
+
+pub struct FakeWalletDecryptor {
+    pub hub: Arc<Mutex<LiveTraderHub>>,
+}
+
+impl WalletDecryptor for FakeWalletDecryptor {
+    fn decrypt(&self, ciphertext: &str) -> Result<String, String> {
+        let mut hub = self.hub.lock().unwrap();
+        hub.decrypt_calls.push(ciphertext.to_string());
+        if let Some(r) = hub.decrypt.get(ciphertext) {
+            return r.clone();
+        }
+        if let Some(rest) = ciphertext.strip_prefix("enc:") {
+            return Ok(rest.to_string());
+        }
+        Err("数据解密失败".to_string())
+    }
+}
+
+#[derive(Default)]
+pub struct ExecutorRepoState {
+    pub rows: HashMap<String, Value>,
+    pub fail: HashMap<String, String>,
+    pub load_calls: Vec<String>,
+}
+
+#[derive(Clone)]
+pub struct FakeExecutorRepo(pub Rc<RefCell<ExecutorRepoState>>);
+
+impl ExecutorRepo for FakeExecutorRepo {
+    fn load(&self, executor_id: &str) -> RepoResult<DbRow> {
+        let mut st = self.0.borrow_mut();
+        st.load_calls.push(executor_id.to_string());
+        if let Some(e) = st.fail.get(executor_id) {
+            return Err(RepoError::Db(e.clone()));
+        }
+        match st.rows.get(executor_id) {
+            Some(r) => Ok(r.clone()),
+            None => Err(RepoError::NotFound),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct FakeEnvHandle(pub Rc<RefCell<HashMap<String, String>>>);
+
+impl EnvConfig for FakeEnvHandle {
+    fn get_env(&self, key: &str) -> Option<String> {
+        self.0.borrow().get(key).cloned()
+    }
+}
+
+#[derive(Default)]
+pub struct OracleState {
+    pub bnb_usd: Option<f64>,
+    pub refresh: Option<f64>,
+}
+
+impl OracleState {
+    pub fn live_default() -> Self {
+        Self {
+            bnb_usd: Some(300.0),
+            refresh: Some(300.0),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct FakePriceOracle(pub Rc<RefCell<OracleState>>);
+
+impl PriceOracle for FakePriceOracle {
+    fn bnb_usd(&self) -> Option<f64> {
+        self.0.borrow().bnb_usd
+    }
+    fn refresh_bnb_usd_once(&self) -> Option<f64> {
+        self.0.borrow().refresh
+    }
+}
+
+pub struct ChainRpcState {
+    pub erc20: HashMap<String, Result<Option<f64>, String>>,
+    pub native: Result<String, String>,
+    pub erc20_calls: Vec<(String, String)>,
+    pub native_calls: Vec<String>,
+}
+
+impl Default for ChainRpcState {
+    fn default() -> Self {
+        Self {
+            erc20: HashMap::new(),
+            native: Ok("1.0".to_string()),
+            erc20_calls: Vec::new(),
+            native_calls: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct FakeEngineChainRpc(pub Rc<RefCell<ChainRpcState>>);
+
+impl FakeEngineChainRpc {
+    pub fn new() -> Self {
+        Self(Rc::new(RefCell::new(ChainRpcState::default())))
+    }
+    pub fn set_erc20(&self, token: &str, v: Result<Option<f64>, String>) {
+        self.0.borrow_mut().erc20.insert(token.to_string(), v);
+    }
+    pub fn clear_erc20(&self) {
+        self.0.borrow_mut().erc20.clear();
+    }
+}
+
+impl richer_engine::traits::ChainRpc for FakeEngineChainRpc {
+    fn erc20_balance_of(&self, token: &str, owner: &str) -> Result<Option<f64>, String> {
+        let mut st = self.0.borrow_mut();
+        st.erc20_calls.push((token.to_string(), owner.to_string()));
+        match st.erc20.get(token) {
+            Some(r) => r.clone(),
+            None => Ok(None),
+        }
+    }
+    fn native_balance(&self, owner: &str) -> Result<String, String> {
+        let mut st = self.0.borrow_mut();
+        st.native_calls.push(owner.to_string());
+        st.native.clone()
+    }
+}
+
+pub struct ManualStoreState {
+    pub requests: Vec<Value>,
+    pub locks: HashMap<String, Vec<String>>,
+    pub fail_locks: HashMap<String, String>,
+    pub fail_list: Option<String>,
+    pub fail_claim: Option<String>,
+    pub fail_finalize: Option<String>,
+    pub fail_expire: Option<String>,
+    pub claim_result_override: Option<bool>,
+    pub claim_calls: Vec<String>,
+    pub finalize_calls: Vec<(String, Value)>,
+    pub expire_calls: Vec<(String, String, Value)>,
+    pub tokens: HashMap<String, Vec<String>>,
+    pub experiments: HashMap<String, Value>,
+    pub lock_writes: Vec<(String, String, String, bool)>,
+    pub list_calls: Vec<(String, Vec<String>, usize)>,
+    pub next_id: u64,
+}
+
+impl Default for ManualStoreState {
+    fn default() -> Self {
+        Self {
+            requests: Vec::new(),
+            locks: HashMap::new(),
+            fail_locks: HashMap::new(),
+            fail_list: None,
+            fail_claim: None,
+            fail_finalize: None,
+            fail_expire: None,
+            claim_result_override: None,
+            claim_calls: Vec::new(),
+            finalize_calls: Vec::new(),
+            expire_calls: Vec::new(),
+            tokens: HashMap::new(),
+            experiments: HashMap::new(),
+            lock_writes: Vec::new(),
+            list_calls: Vec::new(),
+            next_id: 0,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct FakeManualStore(pub Arc<Mutex<ManualStoreState>>);
+
+impl FakeManualStore {
+    pub fn new() -> Self {
+        Self(Arc::new(Mutex::new(ManualStoreState::default())))
+    }
+    pub fn push_request(&self, row: Value) {
+        self.0.lock().unwrap().requests.push(row);
+    }
+    pub fn set_locks(&self, exp: &str, column: &str, list: &[&str]) {
+        self.0.lock().unwrap().locks.insert(
+            format!("{exp}|{column}"),
+            list.iter().map(|s| s.to_string()).collect(),
+        );
+    }
+    pub fn request(&self, id: &str) -> Option<Value> {
+        self.0
+            .lock()
+            .unwrap()
+            .requests
+            .iter()
+            .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id))
+            .cloned()
+    }
+}
+
+impl ManualTradeStore for FakeManualStore {
+    fn list_open_manual_requests(
+        &self,
+        experiment_id: &str,
+        statuses: &[&str],
+        limit: usize,
+    ) -> Result<Vec<Value>, StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.list_calls.push((
+            experiment_id.to_string(),
+            statuses.iter().map(|s| s.to_string()).collect(),
+            limit,
+        ));
+        if let Some(e) = &st.fail_list {
+            return Err(StoreError::new(e.clone()));
+        }
+        let mut rows: Vec<Value> = st
+            .requests
+            .iter()
+            .filter(|r| {
+                r.get("experiment_id").and_then(|v| v.as_str()) == Some(experiment_id)
+                    && r.get("status")
+                        .and_then(|v| v.as_str())
+                        .map(|s| statuses.contains(&s))
+                        .unwrap_or(false)
+            })
+            .cloned()
+            .collect();
+        rows.sort_by(|a, b| {
+            let ka = a.get("requested_at").and_then(|v| v.as_str()).unwrap_or("");
+            let kb = b.get("requested_at").and_then(|v| v.as_str()).unwrap_or("");
+            ka.cmp(kb)
+        });
+        rows.truncate(limit);
+        Ok(rows)
+    }
+    fn claim_manual_request(&self, request_id: &str) -> Result<bool, StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.claim_calls.push(request_id.to_string());
+        if let Some(e) = &st.fail_claim {
+            return Err(StoreError::new(e.clone()));
+        }
+        if let Some(b) = st.claim_result_override {
+            return Ok(b);
+        }
+        for r in st.requests.iter_mut() {
+            if r.get("id").and_then(|v| v.as_str()) == Some(request_id)
+                && r.get("status").and_then(|v| v.as_str()) == Some("pending")
+            {
+                if let Some(obj) = r.as_object_mut() {
+                    obj.insert("status".into(), Value::String("executing".into()));
+                }
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    fn finalize_manual_request(&self, request_id: &str, patch: &Value) -> Result<(), StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.finalize_calls.push((request_id.to_string(), patch.clone()));
+        if let Some(e) = &st.fail_finalize {
+            return Err(StoreError::new(e.clone()));
+        }
+        if let Some(r) = st
+            .requests
+            .iter_mut()
+            .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(request_id))
+        {
+            if let (Some(rm), Some(pm)) = (r.as_object_mut(), patch.as_object()) {
+                for (k, v) in pm {
+                    rm.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+    fn expire_or_fail_crashed(
+        &self,
+        request_id: &str,
+        from_status: &str,
+        patch: &Value,
+    ) -> Result<bool, StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.expire_calls.push((
+            request_id.to_string(),
+            from_status.to_string(),
+            patch.clone(),
+        ));
+        if let Some(e) = &st.fail_expire {
+            return Err(StoreError::new(e.clone()));
+        }
+        for r in st.requests.iter_mut() {
+            if r.get("id").and_then(|v| v.as_str()) == Some(request_id)
+                && r.get("status").and_then(|v| v.as_str()) == Some(from_status)
+            {
+                if let (Some(rm), Some(pm)) = (r.as_object_mut(), patch.as_object()) {
+                    for (k, v) in pm {
+                        rm.insert(k.clone(), v.clone());
+                    }
+                }
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    fn insert_manual_request(&self, row: &Value) -> Result<Value, StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.next_id += 1;
+        let mut r = row.clone();
+        if let Some(obj) = r.as_object_mut() {
+            if !obj.contains_key("id") {
+                obj.insert("id".into(), Value::String(format!("req-{}", st.next_id)));
+            }
+        }
+        st.requests.push(r.clone());
+        Ok(r)
+    }
+    fn list_recent_manual_requests(
+        &self,
+        experiment_id: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>, StoreError> {
+        let st = self.0.lock().unwrap();
+        let mut rows: Vec<Value> = st
+            .requests
+            .iter()
+            .filter(|r| r.get("experiment_id").and_then(|v| v.as_str()) == Some(experiment_id))
+            .cloned()
+            .collect();
+        rows.reverse();
+        rows.truncate(limit);
+        Ok(rows)
+    }
+    fn get_experiment(&self, id: &str) -> Result<Option<Value>, StoreError> {
+        Ok(self.0.lock().unwrap().experiments.get(id).cloned())
+    }
+    fn count_experiment_tokens(
+        &self,
+        experiment_id: &str,
+        token_address: &str,
+    ) -> Result<i64, StoreError> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .tokens
+            .get(experiment_id)
+            .map(|v| v.iter().filter(|t| t.as_str() == token_address).count() as i64)
+            .unwrap_or(0))
+    }
+    fn list_manual_locks(
+        &self,
+        experiment_id: &str,
+        column: &str,
+    ) -> Result<Vec<String>, StoreError> {
+        let key = format!("{experiment_id}|{column}");
+        let st = self.0.lock().unwrap();
+        if let Some(e) = st.fail_locks.get(&key) {
+            return Err(StoreError::new(e.clone()));
+        }
+        Ok(st.locks.get(&key).cloned().unwrap_or_default())
+    }
+    fn update_manual_lock(
+        &self,
+        experiment_id: &str,
+        token_address: &str,
+        column: &str,
+        locked: bool,
+    ) -> Result<Option<Value>, StoreError> {
+        let mut st = self.0.lock().unwrap();
+        st.lock_writes.push((
+            experiment_id.to_string(),
+            token_address.to_string(),
+            column.to_string(),
+            locked,
+        ));
+        let key = format!("{experiment_id}|{column}");
+        let entry = st.locks.entry(key).or_default();
+        entry.retain(|t| t != token_address);
+        if locked {
+            entry.push(token_address.to_string());
+        }
+        let mut row = Map::new();
+        row.insert("token_address".into(), Value::String(token_address.to_string()));
+        row.insert(column.to_string(), Value::Bool(locked));
+        Ok(Some(Value::Object(row)))
+    }
+}
+
 // ───────────────────────────── helpers ─────────────────────────────
 
 pub fn jsv(v: Value) -> JsVal {
@@ -1246,6 +1915,14 @@ pub struct World {
     pub collector_starts: Rc<Cell<u32>>,
     pub external: FakeExternalWatcher,
     pub external_installed: bool,
+    // live execution / manual fakes
+    pub live: Arc<Mutex<LiveTraderHub>>,
+    pub oracle: Rc<RefCell<OracleState>>,
+    pub chain_rpc: FakeEngineChainRpc,
+    pub manual: FakeManualStore,
+    pub executors: FakeExecutorRepo,
+    pub env_map: Rc<RefCell<HashMap<String, String>>>,
+    pub inject_live_wallet: bool,
 }
 
 pub struct WorldOpts {
@@ -1300,6 +1977,16 @@ impl World {
         let collector_reconnect = Rc::new(Cell::new(0));
         let collector_starts = Rc::new(Cell::new(0));
         let external = FakeExternalWatcher::new();
+        let live = Arc::new(Mutex::new(LiveTraderHub::default()));
+        let oracle = Rc::new(RefCell::new(if opts.mode.is_live() {
+            OracleState::live_default()
+        } else {
+            OracleState::default()
+        }));
+        let chain_rpc = FakeEngineChainRpc::new();
+        let manual = FakeManualStore::new();
+        let executors = FakeExecutorRepo(Rc::new(RefCell::new(ExecutorRepoState::default())));
+        let env_map = Rc::new(RefCell::new(HashMap::new()));
 
         let mut ports = EnginePorts::new(
             Box::new(clock.clone()),
@@ -1322,6 +2009,15 @@ impl World {
         ports.fresh_wallet_loader = Some(Box::new(FakeFreshWalletLoader {
             result: Ok(std::collections::BTreeMap::new()),
         }));
+        ports.live_trader_factory = Some(Box::new(FakeLiveTraderFactory { hub: live.clone() }));
+        ports.wallet_decryptor = Some(Box::new(FakeWalletDecryptor { hub: live.clone() }));
+        ports.env = Some(Box::new(FakeEnvHandle(env_map.clone())));
+        ports.chain_rpc = Some(Box::new(chain_rpc.clone()));
+        ports.manual_store = Some(Box::new(manual.clone()));
+        ports.executor_repo = Some(Box::new(executors.clone()));
+        if opts.mode.is_live() {
+            ports.price_oracle = Some(Box::new(FakePriceOracle(oracle.clone())));
+        }
         if opts.with_gate {
             ports.gate_services = Some(Box::new(gate.clone()));
         }
@@ -1384,6 +2080,13 @@ impl World {
             collector_starts,
             external,
             external_installed: opts.with_external,
+            live,
+            oracle,
+            chain_rpc,
+            manual,
+            executors,
+            env_map,
+            inject_live_wallet: true,
         }
     }
 
@@ -1401,7 +2104,26 @@ impl World {
             }
         }
         *self.packs.0.borrow_mut() = Some(pack);
-        self.exps.0.borrow_mut().row = Some(experiment_row(config));
+        let mut row = experiment_row(config);
+        if self.engine.is_live() && self.inject_live_wallet {
+            let has_wallet = row
+                .get("config")
+                .and_then(|c| c.get("wallet"))
+                .map(|w| !w.is_null())
+                .unwrap_or(false);
+            if !has_wallet {
+                if let Some(cfg) = row.get_mut("config").and_then(|c| c.as_object_mut()) {
+                    cfg.insert(
+                        "wallet".into(),
+                        json!({
+                            "address": FAKE_WALLET_ADDRESS,
+                            "privateKey": format!("enc:{FAKE_PRIVATE_KEY}")
+                        }),
+                    );
+                }
+            }
+        }
+        self.exps.0.borrow_mut().row = Some(row);
         self.engine
             .initialize(ExperimentInit::Id("exp-1"))
             .map_err(|e| e.to_string())
@@ -1515,6 +2237,47 @@ impl World {
                 tick_count: 1,
             },
         );
+    }
+
+    pub fn live_push_buy_ok(&self, kind: &str, actual_out: &str, tx: &str) {
+        self.live
+            .lock()
+            .unwrap()
+            .push_buy(kind, Ok(LiveTraderHub::buy_success(actual_out, tx)));
+    }
+    pub fn live_push_buy_failure(&self, kind: &str, error: &str, preflight_reject: bool) {
+        let mut r = LiveTraderHub::buy_success("0", "0x");
+        r.success = false;
+        r.error = Some(error.to_string());
+        r.preflight_reject = preflight_reject;
+        self.live.lock().unwrap().push_buy(kind, Ok(r));
+    }
+    pub fn live_push_buy_err(&self, kind: &str, error: &str) {
+        self.live
+            .lock()
+            .unwrap()
+            .push_buy(kind, Err(error.to_string()));
+    }
+    pub fn live_push_sell_ok(&self, kind: &str, actual_received: &str, tx: &str) {
+        self.live.lock().unwrap().push_sell(
+            kind,
+            Ok(LiveTraderHub::sell_success(actual_received, tx)),
+        );
+    }
+    pub fn live_push_sell_failure(&self, kind: &str, error: &str) {
+        let mut r = LiveTraderHub::sell_success("0", "0x");
+        r.success = false;
+        r.error = Some(error.to_string());
+        self.live.lock().unwrap().push_sell(kind, Ok(r));
+    }
+    pub fn live_push_sell_err(&self, kind: &str, error: &str) {
+        self.live
+            .lock()
+            .unwrap()
+            .push_sell(kind, Err(error.to_string()));
+    }
+    pub fn live_push_native_balance(&self, kind: &str, r: Result<&str, &str>) {
+        self.live.lock().unwrap().push_native_balance(kind, r);
     }
 
     pub fn advance_and_fire(&mut self, delta_ms: f64) -> usize {

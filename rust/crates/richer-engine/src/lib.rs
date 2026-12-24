@@ -18,12 +18,16 @@
 //!   FourMemeDirectTrader, FlapPortalTrader, PancakeSwapV2Trader, assertMinOut,
 //!   gas/receipt/approve/ABI (traders-live §3–§4.7)
 //! - `support::{crypto,executors,telegram,event,observation}` (traders-live §4.10)
-//! - `abstract::live::adapters` — injected live execution traits (O-15)
+//! - `abstract::live` / `abstract::live::adapters` — injected live execution traits,
+//!   wallet/trader initialization, per-platform trader routing, PCS V2 graduated
+//!   routing, `_executeBuyLive`/`_executeSellLive`/`_closeDustPosition`/live record
+//!   trade (DIV-M5-LIVE-003)/circuit breakers/sync/reconcile (traders-live §4.8)
+//! - `abstract::manual` — manual_trade_requests 2s consumer (traders-live §4.8.9)
+//! - `abstract::recover::*` — live holdings restore (`_loadHoldingsLive`)
 //!
-//! Not yet landed (later M5 slices): live trader execution wiring (`execute_buy_live`/
-//! `execute_sell_live` explicit fail seams), manual trade queue (`abstract/manual`),
-//! live holdings recovery, real DB/collector/external-factory adapters (all trait
-//! injected), TrendFactors/preBuy whitelist pending OQ-M5-16, M5-T9 fixtures.
+//! Not yet landed (later M5 slices): real DB/collector/external-factory adapters (all
+//! trait injected), TrendFactors/preBuy whitelist pending OQ-M5-16, M5-T9 JS-oracle
+//! recording (harness + Rust-spec fixtures landed; JS recording pending).
 //! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
 //! pure logic (O-15).
 

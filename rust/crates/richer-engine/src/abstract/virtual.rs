@@ -28,9 +28,13 @@ fn num_str(x: f64) -> String {
     js_number_to_string(x)
 }
 
+pub(crate) fn signal_cards_value(signal: &EngineSignal) -> Option<&Value> {
+    signal.cards.as_ref().filter(|v| !v.is_null())
+}
+
 fn signal_quota_json(signal: &EngineSignal) -> Value {
     let mut m = Map::new();
-    if let Some(v) = &signal.cards {
+    if let Some(v) = signal_cards_value(signal) {
         m.insert("cards".into(), v.clone());
     }
     if let Some(v) = signal.manual_amount_bnb {
@@ -44,7 +48,7 @@ fn signal_quota_json(signal: &EngineSignal) -> Value {
     Value::Object(m)
 }
 
-fn json_number(x: f64) -> Value {
+pub(crate) fn json_number(x: f64) -> Value {
     if x.is_finite() {
         serde_json::Number::from_f64(x)
             .map(Value::Number)
@@ -105,7 +109,7 @@ impl AbstractEngine {
     }
 
     fn signal_cards_n(signal: &EngineSignal) -> f64 {
-        match &signal.cards {
+        match signal_cards_value(signal) {
             Some(v) => crate::config::to_js_number(v),
             None => 1.0,
         }
@@ -174,7 +178,7 @@ impl AbstractEngine {
                     .unwrap_or(Value::Null),
             );
             q.insert("ratio".into(), json_number(pt_quota.ratio));
-            let leg_cards = match &signal.cards {
+            let leg_cards = match signal_cards_value(signal) {
                 Some(v) => v.clone(),
                 None => Value::from(1),
             };
@@ -357,17 +361,14 @@ impl AbstractEngine {
         })
     }
 
-    /// Virtual `_executeSell` (§7.2).
+    /// `_executeSell` (§7.2) — shared virtual/live orchestration & accounting.
     pub fn execute_sell(
         &mut self,
         signal: &EngineSignal,
         signal_id: Option<&str>,
         metadata: &Value,
-        _trader_override: Option<&mut dyn crate::traits::Trader>,
+        trader_override: Option<&mut dyn crate::traits::Trader>,
     ) -> Result<TradeOutcome, String> {
-        if self.is_live() {
-            return self.execute_sell_live(signal, signal_id, metadata, signal.sell_percentage.unwrap_or(1.0));
-        }
         let tag = self.exp_tag();
         let holding = match self.get_holding(&signal.token_address) {
             Some(h) if h.amount.to_number() > 0.0 => h,
@@ -377,47 +378,63 @@ impl AbstractEngine {
             Some(p) if p.is_finite() && p > 0.0 && p <= 1.0 => p,
             _ => 1.0,
         };
-        let amount_to_sell = holding.amount.times(&dec_from_f64(sell_pct));
-        let virtual_amount_dec = amount_to_sell.clone();
-        let price = if signal.price != 0.0 && !signal.price.is_nan() {
-            signal.price
+        let qty_before = holding.amount.to_number();
+        let mut virtual_amount_dec: Option<Decimal> = None;
+        let result: TradeOutcome = if self.is_live() {
+            match self.execute_sell_live(
+                signal,
+                signal_id,
+                metadata,
+                &holding,
+                sell_pct,
+                trader_override,
+            ) {
+                Ok(r) => r,
+                Err(e) => return Ok(TradeOutcome::fail(e)),
+            }
         } else {
-            0.0
-        };
-        let mut trade_meta = match metadata.as_object() {
-            Some(m) => m.clone(),
-            None => Map::new(),
-        };
-        if let Some(v) = signal.buy_price {
-            trade_meta.insert("buyPrice".into(), json_number(v));
-        }
-        if let Some(v) = signal.profit_percent {
-            trade_meta.insert("profitPercent".into(), json_number(v));
-        }
-        if let Some(v) = signal.hold_duration {
-            trade_meta.insert("holdDuration".into(), json_number(v));
-        }
-        trade_meta.insert("sellPercentage".into(), json_number(sell_pct));
-        if let Some(ct) = &signal.card_trade {
-            trade_meta.insert("cardTrade".into(), ct.to_value());
-        }
-        let req = TradeRequest {
-            token_address: &signal.token_address,
-            symbol: &signal.symbol,
-            direction: "sell",
-            amount: amount_to_sell.clone(),
-            price,
-            signal_id,
-            metadata: Value::Object(trade_meta),
-        };
-        let result = match self.execute_trade(&req) {
-            Ok(r) => r,
-            Err(e) => {
-                return Ok(TradeOutcome {
-                    success: false,
-                    reason: Some(e),
-                    ..TradeOutcome::default()
-                })
+            let amount_to_sell = holding.amount.times(&dec_from_f64(sell_pct));
+            virtual_amount_dec = Some(amount_to_sell.clone());
+            let price = if signal.price != 0.0 && !signal.price.is_nan() {
+                signal.price
+            } else {
+                0.0
+            };
+            let mut trade_meta = match metadata.as_object() {
+                Some(m) => m.clone(),
+                None => Map::new(),
+            };
+            if let Some(v) = signal.buy_price {
+                trade_meta.insert("buyPrice".into(), json_number(v));
+            }
+            if let Some(v) = signal.profit_percent {
+                trade_meta.insert("profitPercent".into(), json_number(v));
+            }
+            if let Some(v) = signal.hold_duration {
+                trade_meta.insert("holdDuration".into(), json_number(v));
+            }
+            trade_meta.insert("sellPercentage".into(), json_number(sell_pct));
+            if let Some(ct) = &signal.card_trade {
+                trade_meta.insert("cardTrade".into(), ct.to_value());
+            }
+            let req = TradeRequest {
+                token_address: &signal.token_address,
+                symbol: &signal.symbol,
+                direction: "sell",
+                amount: amount_to_sell.clone(),
+                price,
+                signal_id,
+                metadata: Value::Object(trade_meta),
+            };
+            match self.execute_trade(&req) {
+                Ok(r) => r,
+                Err(e) => {
+                    return Ok(TradeOutcome {
+                        success: false,
+                        reason: Some(e),
+                        ..TradeOutcome::default()
+                    })
+                }
             }
         };
         if result.success {
@@ -425,9 +442,18 @@ impl AbstractEngine {
             self.sell_fail_streak.shift_remove(&signal.token_address);
             let qty_sold_dec = match result.qty_sold {
                 Some(q) => dec_from_f64(q),
-                None => virtual_amount_dec,
+                None => match virtual_amount_dec {
+                    Some(v) => v,
+                    None => dec_from_f64(qty_before).times(&dec_from_f64(sell_pct)),
+                },
             };
-            let sell_price = result.price_usd.unwrap_or(price);
+            let sell_price = result.price_usd.unwrap_or_else(|| {
+                if signal.price != 0.0 && !signal.price.is_nan() {
+                    signal.price
+                } else {
+                    0.0
+                }
+            });
             let sell_price = if sell_price != 0.0 && !sell_price.is_nan() {
                 sell_price
             } else {
@@ -542,6 +568,84 @@ impl AbstractEngine {
             let mut out = result;
             out.qty_sold = Some(qty_sold_dec.to_number());
             Ok(out)
+        } else if self.is_live() {
+            let addr = signal.token_address.clone();
+            let reason_display = result
+                .reason
+                .clone()
+                .unwrap_or_else(|| "未知原因".to_string());
+            if result.external_disposal {
+                let cooldown = self.ws.sell_cb_cooldown_ms;
+                let min = cooldown / 60000.0;
+                self.sell_cooldown_until
+                    .insert(addr.clone(), self.now_ms() + cooldown);
+                let msg = format!(
+                    "⛓️ 链上余额为 0（外部处置，不计熔断连败）| {} 账面 {}，长冷却 {}min，请人工核查仓位",
+                    signal.symbol,
+                    result.reason.clone().unwrap_or_else(|| "undefined".to_string()),
+                    js_number_to_string(min)
+                );
+                self.log_error(&tag, &msg);
+                let alert_msg = format!(
+                    "{} 链上余额为 0（可能钱包外已卖出/转走），账面仍记持仓。已长冷却 {}min（不计熔断）。请人工核查持仓 {}",
+                    signal.symbol,
+                    js_number_to_string(min),
+                    addr
+                );
+                self.notify_live_alert("⛓️ 外部处置仓位", &alert_msg);
+                return Ok(result);
+            }
+            if result.graduated_manual {
+                let cooldown = self.ws.sell_cb_cooldown_ms;
+                let min = cooldown / 60000.0;
+                self.sell_cooldown_until
+                    .insert(addr.clone(), self.now_ms() + cooldown);
+                let msg = format!(
+                    "🎓 gang 毕业票人工处置中（不计熔断，长冷却 {}min）| {}",
+                    js_number_to_string(min),
+                    signal.symbol
+                );
+                self.log_info(&tag, &msg);
+                return Ok(result);
+            }
+            let streak = self.sell_fail_streak.get(&addr).copied().unwrap_or(0) + 1;
+            self.sell_fail_streak.insert(addr.clone(), streak);
+            let mut cooldown_ms = self.ws.sell_failure_cooldown_ms;
+            let threshold = self.ws.sell_cb_failures;
+            let reason_raw = result.reason.clone().unwrap_or_default();
+            if (streak as f64) >= threshold {
+                cooldown_ms = self.ws.sell_cb_cooldown_ms;
+                let min = self.ws.sell_cb_cooldown_ms / 60000.0;
+                let msg = format!(
+                    "🛑 卖出熔断 | {} 连续失败 {streak} 次（阈值 {}），长冷却 {}min，请人工核查（{}）",
+                    signal.symbol,
+                    js_number_to_string(threshold),
+                    js_number_to_string(min),
+                    reason_display
+                );
+                self.log_error(&tag, &msg);
+                let alert_msg = format!(
+                    "{} 连续卖出失败 {streak} 次，已长冷却 {}min。原因: {}。请人工核查持仓 {}",
+                    signal.symbol,
+                    js_number_to_string(min),
+                    reason_display,
+                    addr
+                );
+                self.notify_live_alert("🛑 卖出熔断", &alert_msg);
+            } else {
+                let sec = self.ws.sell_failure_cooldown_ms / 1000.0;
+                let msg = format!(
+                    "live 卖出失败（连败 {streak}/{}），冷却 {}s | {} {}",
+                    js_number_to_string(threshold),
+                    js_number_to_string(sec),
+                    signal.symbol,
+                    reason_raw
+                );
+                self.log_warn(&tag, &msg);
+            }
+            self.sell_cooldown_until
+                .insert(addr, self.now_ms() + cooldown_ms);
+            Ok(result)
         } else {
             Ok(result)
         }
@@ -576,35 +680,5 @@ fn pf_current_price(request_price: f64, position_price: f64) -> f64 {
         request_price
     } else {
         position_price
-    }
-}
-
-// ── live execution seam (M5-T7 owns the full implementation; explicit failure
-//    until live trader ports are wired) ──
-
-impl AbstractEngine {
-    pub fn execute_buy_live(
-        &mut self,
-        signal: &EngineSignal,
-        _signal_id: Option<&str>,
-        _metadata: &Value,
-    ) -> Result<TradeOutcome, String> {
-        let _ = signal;
-        Ok(TradeOutcome::fail(
-            "live 执行层未启用（M5-T7 live trader 端口未接线）",
-        ))
-    }
-
-    pub fn execute_sell_live(
-        &mut self,
-        signal: &EngineSignal,
-        _signal_id: Option<&str>,
-        _metadata: &Value,
-        _sell_pct: f64,
-    ) -> Result<TradeOutcome, String> {
-        let _ = signal;
-        Ok(TradeOutcome::fail(
-            "live 执行层未启用（M5-T7 live trader 端口未接线）",
-        ))
     }
 }

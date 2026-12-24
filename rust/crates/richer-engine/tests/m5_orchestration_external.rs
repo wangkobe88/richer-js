@@ -235,7 +235,8 @@ fn external_price_trailing_exit_exact_25pct_and_no_sell_below() {
     let st = w.engine.external_trailing_states.get("0xaaa").cloned().unwrap();
     assert_eq!(st["lastPriceBnb"], "7.5001");
     assert!(w.logger.messages().iter().all(|m| !m.contains("外盘回撤触发卖出")));
-    // exactly 25% → shouldSell → trigger attempt (live execution seam pending → failure keeps managed)
+    // exactly 25% → shouldSell → trigger attempt; sell failure keeps managed takeover
+    w.live_push_sell_failure("fourmeme", "sell reverted");
     assert!(!w.engine.on_external_market_price(&evt_price("0xaaa", "7.5")));
     assert!(w.logger.contains("📉 外盘回撤触发卖出"));
     assert!(w.logger.contains("外盘回撤卖单未成功（保留接管态，按冷却重试）"));
@@ -247,6 +248,39 @@ fn external_price_trailing_exit_exact_25pct_and_no_sell_below() {
     assert!(!w.engine.on_external_market_price(&evt_price("0xaaa", "8")));
     assert!(!w.engine.external_managed_tokens.contains("0xaaa"));
     assert!(w.external.0.borrow().unwatch_calls.contains(&"0xaaa".to_string()));
+}
+
+#[test]
+fn external_trailing_exit_success_sells_and_disarms() {
+    let mut w = live_external_world(true, json!({"enabled": true, "drawdownSellPct": 25}), true);
+    w.engine.start().unwrap();
+    seed_live_holding(&mut w, "0xaaa", "AAA", 1.0, 1.0);
+    assert!(w.engine.arm_external_market_watch("0xaaa", Some("0xQ"), None, Some("fourmeme")));
+    assert!(!w.engine.on_external_market_price(&evt_price("0xaaa", "10")));
+    // default fake sell succeeds: trailing exit closes position and disarms takeover
+    assert!(w.engine.on_external_market_price(&evt_price("0xaaa", "7.5")));
+    assert!(w.logger.contains("📉 外盘回撤触发卖出"));
+    assert!(w.logger.contains("✅ live 卖出成交"));
+    assert!(w.logger.contains("✅ 外盘回撤卖出成交/清仓"));
+    assert!(!w.engine.external_managed_tokens.contains("0xaaa"));
+    assert!(!w.engine.external_trailing_states.contains_key("0xaaa"));
+    assert!(w.external.0.borrow().unwatch_calls.contains(&"0xaaa".to_string()));
+    // full close accounting: sold row written, position removed, token marked sold
+    assert_eq!(w.trades.0.borrow().inserted.len(), 1);
+    let row = &w.trades.0.borrow().inserted[0];
+    assert_eq!(row["trade_direction"], "sell");
+    assert_eq!(row["success"], true);
+    assert!(w.engine.get_holding("0xaaa").is_none());
+    assert_eq!(
+        w.tokens
+            .0
+            .borrow()
+            .status_writes
+            .iter()
+            .filter(|(t, s)| t == "0xaaa" && s == "sold")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -268,10 +302,12 @@ fn retry_external_market_watcher_triggers_trailing_sell_and_rearms() {
     st.insert("lastPriceBnb".into(), Value::String("7".into()));
     st.insert("drawdownPct".into(), json!(30));
     w.engine.external_trailing_states.insert("0xaaa".into(), st);
-    // not watching → rearm first, then shouldSell → trigger
+    // not watching → rearm first, then shouldSell → trigger (failure keeps managed)
+    w.live_push_sell_failure("fourmeme", "sell reverted");
     w.engine.retry_external_market_watcher();
     assert!(w.external.0.borrow().watching.contains("0xaaa"));
     assert!(w.logger.contains("外盘回撤触发卖出"));
+    assert!(w.engine.external_managed_tokens.contains("0xaaa"));
     // managed token without holding gets disarmed
     w.engine.external_managed_tokens.insert("0xbbb".into());
     w.engine.retry_external_market_watcher();

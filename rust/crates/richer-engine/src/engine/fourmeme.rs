@@ -210,3 +210,117 @@ impl richer_collector::sinks::Callbacks for FourMemeWssTradingEngine {
         true
     }
 }
+
+// ───────────────────────────── both-platform per-collector callbacks (N2) ─────────────────────────────
+//
+// In `'both'` mode one engine hosts a fourmeme collector and a flap collector.
+// Each collector needs its own `Callbacks` object that tags events with the
+// collector's own platform (flap enables `on_quote_set`; fourmeme does not),
+// otherwise flap events are mislabeled fourmeme and `token_quote_set` is lost.
+
+/// Callback target receiving the concrete collector platform with every event.
+pub trait CallbackSink {
+    fn on_token_create(&mut self, platform: &str, info: &Value);
+    fn on_tick(&mut self, _platform: &str, _info: &Value) {}
+    fn on_graduation(&mut self, platform: &str, info: &Value);
+    fn on_quote_set(&mut self, platform: &str, info: &Value);
+    fn on_backfill_token_create(&mut self, platform: &str, info: &Value);
+    fn has_on_quote_set(&self, platform: &str) -> bool {
+        platform == "flap"
+    }
+    fn has_on_backfill_token_create(&self, _platform: &str) -> bool {
+        true
+    }
+}
+
+impl CallbackSink for AbstractEngine {
+    fn on_token_create(&mut self, platform: &str, info: &Value) {
+        hook_token_create(self, platform, info);
+    }
+    fn on_graduation(&mut self, platform: &str, info: &Value) {
+        hook_graduation(self, platform, info);
+    }
+    fn on_quote_set(&mut self, platform: &str, info: &Value) {
+        hook_quote_set(self, platform, info);
+    }
+    fn on_backfill_token_create(&mut self, platform: &str, info: &Value) {
+        hook_backfill_token_create(self, platform, info);
+    }
+}
+
+impl CallbackSink for std::rc::Rc<std::cell::RefCell<AbstractEngine>> {
+    fn on_token_create(&mut self, platform: &str, info: &Value) {
+        hook_token_create(&mut self.borrow_mut(), platform, info);
+    }
+    fn on_graduation(&mut self, platform: &str, info: &Value) {
+        hook_graduation(&mut self.borrow_mut(), platform, info);
+    }
+    fn on_quote_set(&mut self, platform: &str, info: &Value) {
+        hook_quote_set(&self.borrow(), platform, info);
+    }
+    fn on_backfill_token_create(&mut self, platform: &str, info: &Value) {
+        hook_backfill_token_create(&self.borrow(), platform, info);
+    }
+}
+
+/// Per-collector callback adapter carrying the collector's platform.
+/// Implements `richer_collector::sinks::Callbacks` (owns no engine borrow).
+pub struct PlatformCallbacks {
+    platform: String,
+    sink: Box<dyn CallbackSink>,
+}
+
+impl PlatformCallbacks {
+    pub fn new(platform: impl Into<String>, sink: Box<dyn CallbackSink>) -> Self {
+        Self {
+            platform: platform.into(),
+            sink,
+        }
+    }
+    pub fn platform(&self) -> &str {
+        &self.platform
+    }
+}
+
+impl richer_collector::sinks::Callbacks for PlatformCallbacks {
+    fn on_token_create(&mut self, info: &Value) {
+        let platform = self.platform.clone();
+        self.sink.on_token_create(&platform, info);
+    }
+    fn on_tick(&mut self, info: &Value) {
+        let platform = self.platform.clone();
+        self.sink.on_tick(&platform, info);
+    }
+    fn on_graduation(&mut self, info: &Value) {
+        let platform = self.platform.clone();
+        self.sink.on_graduation(&platform, info);
+    }
+    fn on_quote_set(&mut self, info: &Value) {
+        let platform = self.platform.clone();
+        self.sink.on_quote_set(&platform, info);
+    }
+    fn on_backfill_token_create(&mut self, info: &Value) {
+        let platform = self.platform.clone();
+        self.sink.on_backfill_token_create(&platform, info);
+    }
+    fn has_on_quote_set(&self) -> bool {
+        self.sink.has_on_quote_set(&self.platform)
+    }
+    fn has_on_backfill_token_create(&self) -> bool {
+        self.sink.has_on_backfill_token_create(&self.platform)
+    }
+}
+
+/// Build the two per-collector adapters for a `'both'` experiment (fourmeme +
+/// flap) sharing one engine handle. `on_quote_set` is enabled only for flap.
+pub fn both_platform_callbacks(
+    engine: std::rc::Rc<std::cell::RefCell<AbstractEngine>>,
+) -> Vec<(&'static str, PlatformCallbacks)> {
+    vec![
+        (
+            "fourmeme",
+            PlatformCallbacks::new("fourmeme", Box::new(engine.clone())),
+        ),
+        ("flap", PlatformCallbacks::new("flap", Box::new(engine))),
+    ]
+}

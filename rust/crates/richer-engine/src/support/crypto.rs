@@ -84,3 +84,9 @@ impl CryptoUtils {
         self.inner.decrypt_config(config)
     }
 }
+
+impl crate::traits::WalletDecryptor for CryptoUtils {
+    fn decrypt(&self, ciphertext: &str) -> Result<String, String> {
+        CryptoUtils::decrypt(self, ciphertext)
+    }
+}

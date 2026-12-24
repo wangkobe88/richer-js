@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 
 use crate::entities::{js_truthy, parse_date_ms};
 use crate::js_format::js_to_fixed;
-use crate::r#abstract::lifecycle::{AbstractEngine, RestoreAnchor};
+use crate::ledger::InitialPosition;
+use crate::r#abstract::lifecycle::{AbstractEngine, EngineError, RestoreAnchor};
 use crate::token_pool::BuyDecision;
 
 #[derive(Debug, Clone)]
@@ -418,5 +419,217 @@ impl AbstractEngine {
             );
         }
         let _ = js_number_to_string(0.0);
+    }
+}
+
+// ───────────────────────────── live restart recovery (§8.2) ─────────────────────────────
+
+#[derive(Debug, Clone)]
+struct LiveLastBuy {
+    price_usd: f64,
+    time_ms: f64,
+    metadata: Option<Value>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct LiveBookEntry {
+    qty: f64,
+    cost_usd: f64,
+    last_buy: Option<LiveLastBuy>,
+}
+
+fn or_zero(x: f64) -> f64 {
+    if x == 0.0 || x.is_nan() {
+        0.0
+    } else {
+        x
+    }
+}
+
+impl AbstractEngine {
+    /// `_loadHoldingsLive()` (traders-live §4.8.3; DIV-M4-001 hook never gated
+    /// on watcher presence).
+    pub fn load_holdings_live(&mut self) -> Result<(), EngineError> {
+        let tag = "FourMemeWssTradingEngine".to_string();
+        let rows = match self.ports.trade_repo.as_deref() {
+            Some(repo) => match repo.get_trades(&self.experiment_id, 10000) {
+                Ok(r) => r,
+                Err(e) => {
+                    self.log_error("DataService", &format!("获取交易数据失败: {e}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        let mut trades = rows;
+        trades.sort_by(|a, b| compare_created(row_created_ms(a), row_created_ms(b)));
+
+        let mut book: indexmap::IndexMap<String, LiveBookEntry> = indexmap::IndexMap::new();
+        for trade in &trades {
+            let success = get_any(trade, "success", "success")
+                .map(js_truthy)
+                .unwrap_or(false);
+            if !success {
+                continue;
+            }
+            let direction = row_str(trade, "tradeDirection", "trade_direction")
+                .or_else(|| row_str(trade, "direction", "direction"))
+                .unwrap_or_default();
+            let token_address = row_str(trade, "tokenAddress", "token_address").unwrap_or_default();
+            let is_buy = direction == "buy";
+            let qty_val = if is_buy {
+                get_any(trade, "outputAmount", "output_amount")
+            } else {
+                get_any(trade, "inputAmount", "input_amount")
+            };
+            let price_val = get_any(trade, "unitPrice", "unit_price");
+            let qty = or_zero(js_number_of(qty_val));
+            let price = or_zero(js_number_of(price_val));
+
+            // card ledger replay (independent of qty/price validity)
+            let card_after = trade
+                .get("metadata")
+                .and_then(|m| m.get("cardTrade"))
+                .and_then(|c| c.get("after"))
+                .map(|v| js_number_of(Some(v)));
+            if let Some(after) = card_after {
+                if after.is_finite() {
+                    let cards = after as i64;
+                    if cards > 0 {
+                        self.token_cards.insert(token_address.clone(), cards);
+                    } else {
+                        self.token_cards.shift_remove(&token_address);
+                    }
+                }
+            }
+            if !(qty > 0.0) || !(price > 0.0) {
+                continue;
+            }
+            let mut entry = book.get(&token_address).cloned().unwrap_or_default();
+            if is_buy {
+                entry.qty += qty;
+                entry.cost_usd += qty * price;
+                entry.last_buy = Some(LiveLastBuy {
+                    price_usd: price,
+                    time_ms: row_created_ms(trade),
+                    metadata: trade
+                        .get("metadata")
+                        .filter(|m| js_truthy(m))
+                        .cloned(),
+                });
+            } else if entry.qty > 0.0 {
+                let remain_ratio = ((entry.qty - qty) / entry.qty).max(0.0);
+                entry.cost_usd *= remain_ratio;
+                entry.qty *= remain_ratio;
+            }
+            book.insert(token_address, entry);
+        }
+
+        let mut positions: Vec<InitialPosition> = Vec::new();
+        let mut anchor_sources: Vec<(String, f64, Option<LiveLastBuy>)> = Vec::new();
+        for (token_address, entry) in &book {
+            if !(entry.qty > 0.0) {
+                continue;
+            }
+            let avg_price_usd = entry.cost_usd / entry.qty;
+            let on_chain_qty = self.get_on_chain_token_balance(token_address);
+            if let Some(q) = on_chain_qty {
+                if q <= 0.0 {
+                    let msg = format!(
+                        "⚠️ 恢复跳过：链上余额为 0（已外部处置）| {} 账面 {}",
+                        token_address,
+                        js_number_to_string(entry.qty)
+                    );
+                    self.log_warn(&tag, &msg);
+                    continue;
+                }
+            }
+            let final_qty = on_chain_qty.unwrap_or(entry.qty);
+            if let Some(q) = on_chain_qty {
+                if (q - entry.qty).abs() / entry.qty > 0.01 {
+                    let msg = format!(
+                        "⚠️ 恢复数量偏差>1%：链上 {} vs 账面 {}（以链上为准）| {}",
+                        js_number_to_string(q),
+                        js_number_to_string(entry.qty),
+                        token_address
+                    );
+                    self.log_warn(&tag, &msg);
+                }
+            }
+            let price = if avg_price_usd != 0.0 && !avg_price_usd.is_nan() {
+                avg_price_usd
+            } else {
+                entry
+                    .last_buy
+                    .as_ref()
+                    .map(|b| b.price_usd)
+                    .filter(|p| *p != 0.0 && !p.is_nan())
+                    .unwrap_or(0.0)
+            };
+            positions.push(InitialPosition {
+                token_address: token_address.clone(),
+                amount: Decimal::from_f64_with(DECIMAL20, final_qty),
+                price: Decimal::from_f64_with(DECIMAL20, price),
+                pnl: None,
+            });
+            anchor_sources.push((token_address.clone(), avg_price_usd, entry.last_buy.clone()));
+        }
+
+        self.reconcile_live_cash().map_err(EngineError::new)?;
+
+        if !positions.is_empty() {
+            self.portfolio_manager
+                .set_initial_positions(&self.portfolio_id, &positions, &*self.ports.clock)
+                .map_err(EngineError::new)?;
+            let now = self.now_ms();
+            let mut held: Vec<HeldTokenRestore> = Vec::new();
+            for (token_address, avg, last_buy) in &anchor_sources {
+                let last_price = last_buy
+                    .as_ref()
+                    .map(|b| b.price_usd)
+                    .filter(|p| *p != 0.0 && !p.is_nan())
+                    .unwrap_or(0.0);
+                let buy_price_usd = if *avg != 0.0 && !avg.is_nan() {
+                    *avg
+                } else {
+                    last_price
+                };
+                let buy_time_ms = match last_buy {
+                    Some(b) if b.time_ms.is_finite() && b.time_ms != 0.0 => b.time_ms,
+                    _ => now,
+                };
+                let point_type = last_buy
+                    .as_ref()
+                    .and_then(|b| b.metadata.as_ref())
+                    .and_then(|m| m.get("pointType"))
+                    .and_then(|p| p.as_str())
+                    .map(|s| s.to_string());
+                held.push(HeldTokenRestore {
+                    token_address: token_address.clone(),
+                    buy_price_usd,
+                    buy_time_ms,
+                    point_type,
+                });
+            }
+            self.restore_held_token_pool_state(&held);
+        }
+
+        let cash_str = self
+            .portfolio_manager
+            .get_portfolio(&self.portfolio_id)
+            .map(|pf| pf.cash_balance.to_fixed(2))
+            .unwrap_or_else(|| "0".to_string());
+        let bnb_usd = self.get_bnb_usd();
+        let msg = format!(
+            "📦 live 持仓恢复完成: {} 个代币, cash={} USD 名义（BNB/USD≈{}）",
+            positions.len(),
+            cash_str,
+            js_number_to_string(bnb_usd)
+        );
+        self.log_info(&tag, &msg);
+
+        // DIV-M4-001: never gated on watcher presence (degraded still registers managed).
+        self.register_graduated_holdings_for_external_market();
+        Ok(())
     }
 }

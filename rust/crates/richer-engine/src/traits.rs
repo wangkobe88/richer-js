@@ -429,10 +429,27 @@ pub trait Trader {
         amount_out_wei: &str,
         options: &SellTokenOptions,
     ) -> Result<SellTokenResult, String>;
+    /// LAT-8 nonce prefetch hook (`signer.prefetchPendingNonce()`); production
+    /// adapters backed by FastLegacyNonceManager override.
+    fn prefetch_pending_nonce(&mut self) {}
+    /// `trader.txWaitTimeoutMs = _liveTxWaitTimeoutMs` (L5).
+    fn set_tx_wait_timeout_ms(&mut self, _ms: f64) {}
 }
 
 pub trait TraderFactory {
     fn create(&self, kind: &str, rpc_url: Option<&str>) -> Result<Box<dyn Trader>, String>;
+    /// Full JS `traderConfig` forward (blockchain/chain/network/gasStrategy/
+    /// gasBidMultiplier/gasBidMinGwei/maxTaxBps). Production factories override
+    /// to merge it via `traders::config::validate_and_merge_config`; the default
+    /// keeps the minimal `create(kind, rpc_url)` seam.
+    fn create_with_config(
+        &self,
+        kind: &str,
+        rpc_url: Option<&str>,
+        _trader_config: &serde_json::Value,
+    ) -> Result<Box<dyn Trader>, String> {
+        self.create(kind, rpc_url)
+    }
 }
 
 pub trait ChainRpc {

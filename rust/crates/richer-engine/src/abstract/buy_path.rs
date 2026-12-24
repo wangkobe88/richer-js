@@ -94,10 +94,15 @@ impl EnginePullTicks {
     fn pull_inner(&mut self, token: &str, _anchor_ms: Option<f64>) -> Result<JsVal, String> {
         let pref = self.preferred_platform.borrow().clone();
         let collectors = self.collectors.borrow();
-        let selected = pref
-            .as_deref()
-            .and_then(|p| collectors.iter().find(|c| c.platform_label() == p))
-            .or_else(|| collectors.first());
+        // JS `_cheatRingPull`: single collector → first; multi-collector (both)
+        // selects by token platform; unknown/mismatched platform → null (never
+        // fall back to another platform's ring).
+        let selected = if collectors.len() == 1 {
+            collectors.first()
+        } else {
+            pref.as_deref()
+                .and_then(|p| collectors.iter().find(|c| c.platform_label() == p))
+        };
         let c = match selected {
             Some(c) => c,
             None => return Ok(JsVal::Null),
@@ -1057,6 +1062,10 @@ impl AbstractEngine {
             }
         });
         if !is_resume {
+            if self.is_live() {
+                self.start_native_balance_prefetch(token_address);
+                self.prefetch_live_nonce();
+            }
             let mut meta = Map::new();
             meta.insert("price".into(), serde_json::json!(latest_price));
             meta.insert(
@@ -1545,7 +1554,13 @@ pub fn build_pre_buy_check_factor_values_skipped() -> Value {
     Value::Object(m)
 }
 
-// Live trader nonce prefetch seam is a no-op until M5-T7 wiring.
+// LAT-8 live nonce prefetch: forwards to the primary trader adapter.
 impl AbstractEngine {
-    pub fn prefetch_live_nonce(&mut self) {}
+    pub fn prefetch_live_nonce(&mut self) {
+        if let Some(key) = self.primary_live_platform() {
+            if let Some(trader) = self.live_traders.get_mut(&key) {
+                trader.prefetch_pending_nonce();
+            }
+        }
+    }
 }

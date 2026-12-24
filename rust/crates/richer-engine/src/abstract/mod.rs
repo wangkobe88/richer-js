@@ -8,10 +8,14 @@
 //! - `sell_gate_wrapper` — sell-gate wrapper over `richer-analysis::engine_contract`
 //! - `status` — signal status/metadata/notification/experiment-status payload semantics
 //!
-//! M5 orchestration modules landed: `lifecycle`, `signals`, `buy_path`, `fp_retry`,
-//! `sell_path`, `scans`, `intervals`, `virtual`, `recover` (virtual restart), `external`
-//! (watcher wiring / DIV-M4-001 factory + degraded / DIV-M4-002). Not landed yet:
-//! `manual` (manual trade queue), live execution/recovery wiring, real adapters.
+//! M5 modules landed: `lifecycle`, `signals`, `buy_path`, `fp_retry`, `sell_path`,
+//! `scans`, `intervals`, `virtual`, `recover` (virtual + live `_loadHoldingsLive`),
+//! `external` (watcher wiring / DIV-M4-001 factory + degraded / DIV-M4-002),
+//! `manual` (manual_trade_requests 2s consumer), `live` (wallet/trader init,
+//! per-platform routing, PCS V2 graduated routing, `_executeBuyLive` /
+//! `_executeSellLive` / `_closeDustPosition` / `_liveRecordTrade` DIV-M5-LIVE-003 /
+//! circuit breakers / `_syncHoldings` / `_reconcileLiveCash`).
+//! Real production adapters (tokio/reqwest/alloy/fs/DB) remain outside this crate (O-15).
 
 pub mod buy_path;
 pub mod external;
@@ -20,6 +24,7 @@ pub mod gate_orchestrator;
 pub mod hard_exit;
 pub mod intervals;
 pub mod lifecycle;
+pub mod manual;
 pub mod live;
 pub mod premise;
 pub mod recover;

@@ -360,11 +360,17 @@ impl AbstractEngine {
                             dex_pool: dex,
                         }
                     }
-                    Err(_) => GraduatedInfo {
-                        graduated: true,
-                        quote_token: None,
-                        dex_pool: None,
-                    },
+                    Err(e) => {
+                        let msg = format!(
+                            "毕业持久回查失败（按未毕业处理=平台路径，失败可见）| {token_address}: {e}"
+                        );
+                        self.log_error("GraduatedPcs", &msg);
+                        GraduatedInfo {
+                            graduated: true,
+                            quote_token: None,
+                            dex_pool: None,
+                        }
+                    }
                 };
             }
         }
@@ -397,11 +403,17 @@ impl AbstractEngine {
                     dex_pool: dex,
                 }
             }
-            Err(_) => GraduatedInfo {
-                graduated: false,
-                quote_token: None,
-                dex_pool: None,
-            },
+            Err(e) => {
+                let msg = format!(
+                    "毕业持久回查失败（按未毕业处理=平台路径，失败可见）| {token_address}: {e}"
+                );
+                self.log_error("GraduatedPcs", &msg);
+                GraduatedInfo {
+                    graduated: false,
+                    quote_token: None,
+                    dex_pool: None,
+                }
+            }
         }
     }
 

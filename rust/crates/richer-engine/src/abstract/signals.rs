@@ -40,6 +40,7 @@ pub struct TradeOutcome {
     pub message: Option<String>,
     pub error: Option<String>,
     pub trade_id: Option<String>,
+    pub tx_hash: Option<String>,
     pub trade: Option<Value>,
     pub price_usd: Option<f64>,
     pub price_bnb: Option<f64>,
@@ -89,6 +90,9 @@ impl TradeOutcome {
         }
         if let Some(v) = &self.trade_id {
             m.insert("tradeId".into(), Value::String(v.clone()));
+        }
+        if let Some(v) = &self.tx_hash {
+            m.insert("txHash".into(), Value::String(v.clone()));
         }
         if let Some(v) = &self.trade {
             m.insert("trade".into(), v.clone());
@@ -259,6 +263,12 @@ impl SignalPipeline {
 }
 
 impl AbstractEngine {
+    /// Whether an async signal insert is still pending (failed first attempt,
+    /// waiting for the 150ms retry).
+    pub fn signal_insert_pending(&self, signal_id: &str) -> bool {
+        self.signals.pending_inserts.contains_key(signal_id)
+    }
+
     pub(crate) fn save_signal_once(&mut self, trade_signal: &TradeSignal) -> Result<Option<Value>, String> {
         let row = trade_signal.to_database_format()?;
         let repo = self

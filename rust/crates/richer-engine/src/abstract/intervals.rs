@@ -69,8 +69,17 @@ impl AbstractEngine {
         }
         // 8. market regime (60s)
         self.register_interval("marketRegime", 60000.0);
-        // 9. live holdings sync (M5-T7; not wired in this slice)
-        // 10. manual trade queue (M5-T7; not wired in this slice)
+        // 9. live holdings sync
+        if self.is_live() {
+            let sync_ms = if self.ws.live_holdings_sync_ms > 0.0 {
+                self.ws.live_holdings_sync_ms
+            } else {
+                300000.0
+            };
+            self.register_interval("liveSync", sync_ms);
+        }
+        // 10. manual trade queue (2s; virtual + live)
+        self.register_interval("manualTrade", 2000.0);
         // 11. holdings fallback scan
         let scan_ms = if (self.stop_loss.enabled && self.stop_loss.scan_interval_ms.is_some())
             || self.sell_leg_scan_enabled
@@ -132,7 +141,12 @@ impl AbstractEngine {
             "wssDownGuard" => self.check_wss_down_guard(),
             "prune" => self.prune_interval_step(),
             "marketRegime" => self.capture_market_regime_snapshot(),
-            "liveSync" => {}
+            "liveSync" => self.sync_holdings(),
+            "manualTrade" => {
+                if let Err(e) = self.consume_manual_trades() {
+                    self.log_error("ManualTrade", &format!("手工交易消费异常: {e}"));
+                }
+            }
             "stopLossScan" => self.scan_holdings_stop_loss(),
             "stalledSellLegs" => self.scan_stalled_sell_legs(),
             "burstCooldown" => self.scan_burst_cooldown(),
