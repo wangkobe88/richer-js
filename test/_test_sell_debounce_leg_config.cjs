@@ -521,8 +521,8 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
 
     // 特殊情况类
     const mm = byId('mmShapeBreak');
-    ok(mm && mm.condition === `(${MM}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`
-      && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（T440 做市类型前缀同步新清单 6 类）：全清 · 立即卖', mm && { c: mm.condition });
+    ok(mm && mm.condition === `(${MM}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40)) AND fallLegSecAfterEntry >= 10`
+      && mm.priority === 1 && mm.cards === 'all' && mm.cooldownSec == null && eff(mm) === 'bypass', 'F16 做市形态破位（T440 做市类型前缀同步新清单 6 类 + 本轮 S2-1 fallLegSecAfterEntry >= 10）：全清 · 立即卖', mm && { c: mm.condition });
     const spike = byId('spikeUpTrim');
     ok(spike && spike.condition === 'chg5Pct >= 30 AND profitPercent >= 20' && spike.priority === 5 && spike.cards === 1
       && spike.maxExecutions == null && spike.cooldownSec === 60 && same(eff(spike), W15),
@@ -543,9 +543,9 @@ const BT = { low_cap: WF, mid_cap: WM }; // T278 起 A/B byType 去 normal 档�
     // 分布
     ok(same(legs.filter((l) => eff(l) === 'bypass').map((l) => l.id), ['stallStop', 'mmShapeBreak', 'bundlePumpExit', 'mmBreakdownExit', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit', 'entrySmallSellBundleExit', 'highProfitNoBackingExit']), 'F18 立即卖恰 10 条（T440 8 条 + T443 entrySmallSellBundleExit + P-20261222-0406 highProfitNoBackingExit）');
     const mmBreak = byId('mmBreakdownExit');
-    ok(mmBreak && mmBreak.condition === `(${MM}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`
+    ok(mmBreak && mmBreak.condition === `(${MM}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80)) AND anchorTickIsBuy == 0`
       && mmBreak.priority === 1 && mmBreak.cards === 'all' && mmBreak.maxExecutions == null && mmBreak.cooldownSec === 10 && eff(mmBreak) === 'bypass',
-      'F18b ★ T342 做市币破位即卖 + T396 低位门槛 + T440 做市类型新清单：· 全清 · 立即卖 · P1 · 冷却 10s · 位置 id sell_28_1', mmBreak && { c: mmBreak.condition, p: mmBreak.priority });
+      'F18b ★ T342 做市币破位即卖 + T396 低位门槛 + T440 做市类型新清单 + 本轮 S2-2 anchorTickIsBuy == 0：· 全清 · 立即卖 · P1 · 冷却 10s · 位置 id sell_28_1', mmBreak && { c: mmBreak.condition, p: mmBreak.priority });
     ok(same(legs.filter((l) => same(eff(l), W15)).map((l) => l.id), ['spikeUpTrim', 'profitTakeProfit100', 'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow'])
       && same(legs.filter((l) => same(eff(l), W25)).map((l) => l.id), ['downtrendStopAMm', 'downtrendStopAUltra', 'downtrendStopAHigh', 'downtrendStopAMid', 'downtrendStopALow', 'downtrendStopBMm', 'downtrendStopBUltra', 'downtrendStopBHigh', 'downtrendStopBMid', 'downtrendStopBLow'])
       && same(legs.filter((l) => same(eff(l), W)).map((l) => l.id), ['graduationTakeProfit1'])

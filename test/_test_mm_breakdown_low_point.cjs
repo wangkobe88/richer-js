@@ -39,12 +39,13 @@ const NPC_FRAME = {
     actTotalBnb: 0.12849957851462923,
     tradesPerSecSinceLaunch: 0.8788,
     blockGapLe1Pct16: 50,
+    anchorTickIsBuy: 0,
 };
 
 check('A1 主包 mmBreakdownExit 存在且条件串 = 做市类型前缀 + currentVsLaunchPct < 70 + 其余原文', () => {
     assert.ok(leg && cond, '缺 mmBreakdownExit 卖腿');
     assert.strictEqual(cond,
-        `${MM_TYPE_PREFIX} AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`);
+        `${MM_TYPE_PREFIX} AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80)) AND anchorTickIsBuy == 0`);
 });
 check('A2 卖腿形状不变（P1 / 全清 / 立即卖 / 冷却 10s / 位置 id sell_28_1〔T440 拆分卖腿后原位索引〕）', () => {
     assert.strictEqual(leg.priority, 1);
@@ -106,8 +107,28 @@ check('B8 T390 案源帧（ZSHEEP 12:32:54 cvs=66.9 / pp=-12.83 / actTotalBnb=0.
         actTotalBnb: 0.95,
         tradesPerSecSinceLaunch: 1.97,
         blockGapLe1Pct16: 68.75,
+        anchorTickIsBuy: 0,
     };
     assert.strictEqual(ev.evaluate(cond, zsheep), true);
+});
+check('B9 本轮 S2-2：anchorTickIsBuy == 1（最新一笔是买单）不触发、== 0 触发；null/缺失 fail-closed 不触发', () => {
+    const base = { ...NPC_FRAME, currentVsLaunchPct: 50 };
+    assert.strictEqual(ev.evaluate(cond, { ...base, anchorTickIsBuy: 1 }), false, 'anchorTickIsBuy=1 不卖在买入 tick 上');
+    assert.strictEqual(ev.evaluate(cond, { ...base, anchorTickIsBuy: 0 }), true, 'anchorTickIsBuy=0 卖单帧照常触发');
+    assert.strictEqual(ev.evaluate(cond, { ...base, anchorTickIsBuy: null }), false, 'anchorTickIsBuy=null fail-closed');
+    assert.strictEqual(ev.evaluate(cond, { ...base, anchorTickIsBuy: undefined }), false, 'anchorTickIsBuy 缺失 fail-closed');
+    // 案源猴股帧（wp 12-23 04:08 market_maker_regular_pit −17.4% anchor=1：旧条件命中 → 新条件拒绝）
+    const monkey = {
+        boughtByPointType: 'market_maker_regular_pit',
+        currentVsLaunchPct: 60,
+        profitPercent: -17.4,
+        actTotalBnb: 0.5,
+        tradesPerSecSinceLaunch: 1.2,
+        blockGapLe1Pct16: 70,
+        anchorTickIsBuy: 1,
+    };
+    assert.strictEqual(ev.evaluate(cond, monkey), false, '猴股买 tick 帧不再触发');
+    assert.strictEqual(ev.evaluate(cond, { ...monkey, anchorTickIsBuy: 0 }), true, '同帧改为卖 tick → 条件仍满足（只加 anchor 门）');
 });
 
 console.log(`_test_mm_breakdown_low_point: ${pass} passed, ${fail} failed`);

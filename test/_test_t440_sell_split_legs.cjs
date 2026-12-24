@@ -57,10 +57,10 @@ console.log('A. 版本 + 做市买入类型清单（T440 当前在役做市系 6
 
 console.log('B. 全卖侧条件同步新清单 + 老新类型行为差');
 {
-    ok(leg('mmShapeBreak').condition === `(${EXPECTED_COND}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40))`,
-        'B1 mmShapeBreak 条件前缀 = 新清单（T440 全局同步）');
-    ok(leg('mmBreakdownExit').condition === `(${EXPECTED_COND}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80))`,
-        'B2 mmBreakdownExit 条件前缀 = 新清单');
+    ok(leg('mmShapeBreak').condition === `(${EXPECTED_COND}) AND blockGapLe1Pct64 < 75 AND ((marketCap >= 13.4 AND profitPercent <= -20) OR (marketCap >= 8.1 AND marketCap < 13.4 AND drawdownFromHighestSinceLastBuy <= -30) OR ((marketCap < 8.1 OR marketCap IS NULL) AND drawdownFromHighestSinceLastBuy <= -40)) AND fallLegSecAfterEntry >= 10`,
+        'B1 mmShapeBreak 条件前缀 = 新清单（T440 全局同步）+ 本轮 S2-1 持续下跌腿确认');
+    ok(leg('mmBreakdownExit').condition === `(${EXPECTED_COND}) AND currentVsLaunchPct < 70 AND profitPercent <= -10 AND (actTotalBnb < 1.4 OR (tradesPerSecSinceLaunch < 1.5 AND blockGapLe1Pct16 < 80)) AND anchorTickIsBuy == 0`,
+        'B2 mmBreakdownExit 条件前缀 = 新清单 + 本轮 S2-2 不卖在买入 tick 上');
     ok(leg('hardStopLoss').condition === `profitPercent <= -30 AND ((${EXPECTED_NOT}) OR boughtByPointType IS NULL)`,
         'B3 hardStopLoss 排除臂 = 新清单取反（移出两类型不再被排除 → 走硬止损兜底）');
     ok(PACK.buyLegs.find((l) => l.priority === 22).condition.startsWith(`(${EXPECTED_COND}) AND lastExitKind == 'downtrend'`)
@@ -74,7 +74,7 @@ console.log('B. 全卖侧条件同步新清单 + 老新类型行为差');
     ok(P22.condition.startsWith(`(${EXPECTED_COND}) AND lastExitKind == 'downtrend'`),
         'B6 注册表 P22 类型判据前缀同步新清单（POINT_TYPE_VERSION 递增留痕）');
     // 行为：新两类型进做市专属卖腿 / 做市币止损档；移出两类型不再享受做市逻辑
-    const mk = (bpt, pp, gap, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd });
+    const mk = (bpt, pp, gap, mcap = 20, dd = null) => ({ boughtByPointType: bpt, profitPercent: pp, blockGapLe1Pct64: gap, marketCap: mcap, drawdownFromHighestSinceLastBuy: dd, fallLegSecAfterEntry: 10, anchorTickIsBuy: 0 });
     for (const t of ['mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
         ok(ev.evaluate(leg('mmShapeBreak').condition, mk(t, -25, 70)) === true
             && ev.evaluate(leg('mmBreakdownExit').condition, { ...mk(t, -12, 90), currentVsLaunchPct: 60, actTotalBnb: 0.5, tradesPerSecSinceLaunch: 2, blockGapLe1Pct16: 90 }) === true

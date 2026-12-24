@@ -105,6 +105,11 @@ function isStallSellLeg(leg) {
  * 由 marketMakerBuyTypeCondition() 生成；hardStopLoss 的 `!=` 排除臂不匹配，不误归）。
  * 签名互斥（断流腿只含 idleSecSinceLastSubstantialTick、下跌腿只含 fallLegSecAfterEntry、
  * 弱庄腿只含上述字段），顺序无关但 stall 放最前（签名最独特）。
+ * ⚠loop-20261224-0440Z-sellside S2-1：mmShapeBreak 条件末尾追加 `fallLegSecAfterEntry >= 10`
+ * （持续下跌腿 ≥10s 确认）后同时含做市正向前缀与 fallLegSec 子串——它仍是做市形态破位专属卖腿
+ * （非下跌止损腿：无 fallLegDepthPct* 子串），签名判定在 downtrend 之前优先归 `mm_exit`，避免
+ * 被误归 `downtrend`（否则开启 P22 downtrend_recovery_reentry 时会把形态破位清仓当作下跌止损清仓
+ * 回补；主力 A/B/F/地板下跌止损腿都含 fallLegDepthPct*，仍归 `downtrend` 不变）。
  * 无 condition（引擎级止损/毕业卖/硬出口构造的等价 strategy）→ 'other'（不触发纠错回补）。
  * T364 特例：`noBuyExit`（T347 做市币成交后无新买盘硬出口——仅做市三类型持仓生效的做市专属硬出口）
  * 归 `mm_exit`（T364 原供 P30 回补；T371 起 P30 `mm_recovery_reentry` 已删除，mm_exit 仅留离场分类留痕）。
@@ -116,6 +121,11 @@ function isStallSellLeg(leg) {
 function classifyExitKind(leg) {
     const text = legConditionTextOf(leg) || '';
     if (text.includes(STALL_SIGNATURE_FACTOR)) return 'stall';
+    // S2-1：做市形态破位腿含 fallLegSecAfterEntry 确认子句但仍归 mm_exit（无 fallLegDepthPct*
+    // 下跌止损腿才归 downtrend；A/B/F/地板腿都含 fallLegDepthPctAfterEntry/Flex）
+    if ((text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec'))
+        && !text.includes('fallLegDepthPct')
+        && MARKET_MAKER_BUY_TYPES.some((t) => text.includes(`boughtByPointType == '${t}'`))) return 'mm_exit';
     if (text.includes('fallLegSecAfterEntry') || text.includes('fallLegSec')) return 'downtrend';
     if (text.includes('entryWeakZhuangShape')
         || (leg && leg.sellKind === 'detection' && leg.passGate === 'weak_zhuang')) return 'weak_zhuang';
