@@ -1,27 +1,107 @@
 //! Point-type registry runtime (PT333 baseline) + override/binding/premise helpers.
 //! Mirrors `point-type-router.js` (L1565-1738) and `entry-premise.js`.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
+use crate::ast::Ast;
 use crate::condition_evaluator::ConditionEvaluator;
-use crate::js_value::FactorKeySet;
+use crate::fast_plan::{eval_plan_bool, Plan};
+use crate::js_value::{FactorKeySet, FactorResults, JsValue};
+use crate::numeric::js_number_to_string;
 
-use super::constants::POINT_TYPES_BASELINE_JSON;
+use super::constants::{POINT_TYPE_VERSION, POINT_TYPES_BASELINE_JSON};
 use super::value::{JsVal, OrderedMap};
 
 #[derive(Debug, Clone)]
 pub struct PointTypeEntry {
     pub id: String,
+    /// Canonical boolean active flag (registry default). When `active_raw` is
+    /// `Some(_)`, that raw JS value is authoritative (test injection of a
+    /// non-boolean `active` for `assertPointTypesValid` parity).
     pub active: bool,
     pub label: String,
     pub condition: Option<String>,
+    /// Raw JS `condition` value override for injected registries (`None` = use `condition`).
+    pub condition_raw: Option<JsVal>,
     pub policy: JsVal,
     pub premise: Option<JsVal>,
+    /// Raw JS `active` value for injected registries (`None` = use `active`).
+    pub active_raw: Option<JsVal>,
+}
+
+impl PointTypeEntry {
+    pub fn new(
+        id: impl Into<String>,
+        active: bool,
+        label: impl Into<String>,
+        condition: Option<String>,
+        policy: JsVal,
+        premise: Option<JsVal>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            active,
+            label: label.into(),
+            condition,
+            condition_raw: None,
+            policy,
+            premise,
+            active_raw: None,
+        }
+    }
+
+    /// Inject a raw JS `active` value (for negative/assert-parity tests).
+    pub fn with_raw_active(mut self, raw: JsVal) -> Self {
+        self.active_raw = Some(raw);
+        self
+    }
+
+    /// Inject a raw JS `condition` value (non-string / null mutations).
+    pub fn with_raw_condition(mut self, raw: JsVal) -> Self {
+        self.condition_raw = Some(raw);
+        self
+    }
+}
+
+/// JS `type.active !== false` (registry default activation).
+pub fn point_type_active_default(t: &PointTypeEntry) -> bool {
+    match &t.active_raw {
+        Some(raw) => !matches!(raw, JsVal::Bool(false)),
+        None => t.active,
+    }
+}
+
+/// Effective condition field state (`type.condition` JS semantics).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConditionState<'a> {
+    /// `condition == null` (absent / null / undefined) — `normal` fallback.
+    Absent,
+    /// String condition text.
+    Text(&'a str),
+    /// Present but not a string (parseCondition throws `条件表达式必须是字符串`).
+    Error(&'a str),
+}
+
+/// Resolve `type.condition` (raw override wins when present).
+pub fn point_condition_state(entry: &PointTypeEntry) -> ConditionState<'_> {
+    if let Some(raw) = &entry.condition_raw {
+        return match raw {
+            JsVal::String(s) => ConditionState::Text(s),
+            JsVal::Null | JsVal::Undefined => ConditionState::Absent,
+            _ => ConditionState::Error("条件表达式必须是字符串"),
+        };
+    }
+    match &entry.condition {
+        Some(s) => ConditionState::Text(s),
+        None => ConditionState::Absent,
+    }
 }
 
 fn parse_registry() -> Vec<PointTypeEntry> {
-    let raw: JsVal = serde_json::from_str(POINT_TYPES_BASELINE_JSON)
-        .expect("embedded point_types_v1.json must parse");
+    let raw: JsVal = match serde_json::from_str::<JsVal>(POINT_TYPES_BASELINE_JSON) {
+        Ok(v) => v,
+        Err(_) => JsVal::Null,
+    };
     let mut out = Vec::new();
     if let JsVal::Array(items) = raw {
         for item in items.iter() {
@@ -45,8 +125,10 @@ fn parse_registry() -> Vec<PointTypeEntry> {
                 active,
                 label,
                 condition,
+                condition_raw: None,
                 policy,
                 premise,
+                active_raw: None,
             });
         }
     }
@@ -82,29 +164,36 @@ pub const POINT_POLICY_VALUE_DOMAIN: &[(&str, &[&str])] = &[
     ("tpaCheck", &["active"]),
 ];
 
-/// `assertPointTypesValid(factorKeys)`.
+/// `assertPointTypesValid(factorKeys)` — production wrapper over the embedded registry.
+///
+/// JS check order (Lead Q12/B3): `assertRegistryPremisesValid` first, then per type
+/// (including `normal`) in registry order: `active` boolean → `condition` parse/validate →
+/// `premise.confirmCondition` → `policy` dims; finally `normal` must be last.
 pub fn assert_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
-    let registry = point_types();
-    assert_registry_premises_valid(registry)?;
+    assert_point_types_valid_for(point_types(), fa_keys)
+}
+
+/// Injectable-registry form of `assertPointTypesValid`.
+pub fn assert_point_types_valid_for(
+    entries: &[PointTypeEntry],
+    fa_keys: &FactorKeySet,
+) -> Result<(), String> {
+    assert_registry_premises_valid(entries)?;
     let evaluator = ConditionEvaluator::new();
-    // JS `typeof type.active !== 'boolean'` check (structurally impossible on the
-    // embedded baseline; re-read raw JSON so a hand-edited registry still fails loud).
-    let raw: JsVal = serde_json::from_str(POINT_TYPES_BASELINE_JSON)
-        .expect("embedded point_types_v1.json must parse");
-    if let JsVal::Array(items) = raw {
-        for item in items.iter() {
-            if !matches!(item.prop("active"), JsVal::Bool(_)) {
+    for t in entries {
+        if let Some(raw) = &t.active_raw {
+            if !matches!(raw, JsVal::Bool(_)) {
                 return Err(format!(
                     "[pointType] 类型 {} 缺 active 布尔字段（2026-11-25 起必填）",
-                    item.prop("id").js_to_string()
+                    t.id
                 ));
             }
         }
-    }
-    for t in registry {
         // JS `if (type.condition == null) continue;` skips parse/premise/policy for normal.
-        let Some(cond) = &t.condition else {
-            continue;
+        let cond: &str = match point_condition_state(t) {
+            ConditionState::Absent => continue,
+            ConditionState::Text(s) => s,
+            ConditionState::Error(msg) => return Err(msg.to_string()),
         };
         let ast = evaluator
             .parse_condition(cond)
@@ -119,8 +208,7 @@ pub fn assert_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
         }
         if let Some(p) = &t.premise {
             let cc = p.prop("confirmCondition");
-            if matches!(cc, JsVal::String(_)) {
-                let text = cc.as_str().unwrap_or("");
+            if let JsVal::String(text) = &cc {
                 let past = evaluator
                     .parse_condition(text)
                     .map_err(|e| e.message().to_string())?;
@@ -134,54 +222,58 @@ pub fn assert_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
                 }
             }
         }
-        if let JsVal::Object(entries) = &t.policy {
-            for (dim, value) in entries.iter() {
-                if dim == "factorCheckArmExempt" || dim == "factorCheckArmActivate" {
-                    let is_activate = dim == "factorCheckArmActivate";
-                    let ok = match value {
-                        JsVal::Array(items) => {
-                            (is_activate || !items.is_empty())
-                                && items.iter().all(|x| matches!(x, JsVal::String(s) if !s.is_empty()))
-                        }
-                        _ => false,
-                    };
-                    if !ok {
-                        return Err(format!(
-                            "[pointType] 类型 {} policy.{} {}",
-                            t.id,
-                            dim,
-                            if is_activate {
-                                "须为字符串数组（元素非空字符串；可为空数组=无显式激活臂）"
-                            } else {
-                                "须为非空字符串数组"
-                            }
-                        ));
+        if matches!(&t.policy, JsVal::Null | JsVal::Undefined) {
+            return Err("Cannot convert undefined or null to object".to_string());
+        }
+        for dim in t.policy.keys() {
+            let value = t.policy.prop(&dim);
+            if dim == "factorCheckArmExempt" || dim == "factorCheckArmActivate" {
+                let is_activate = dim == "factorCheckArmActivate";
+                let ok = match &value {
+                    JsVal::Array(items) => {
+                        (is_activate || !items.is_empty())
+                            && items
+                                .iter()
+                                .all(|x| matches!(x, JsVal::String(s) if !s.is_empty()))
                     }
-                    continue;
-                }
-                let domain = match POINT_POLICY_VALUE_DOMAIN.iter().find(|(d, _)| d == dim) {
-                    Some((_, dom)) => *dom,
-                    None => {
-                        return Err(format!(
-                            "[pointType] 类型 {} policy 携带未知维度 {}",
-                            t.id, dim
-                        ));
-                    }
+                    _ => false,
                 };
-                let ok = matches!(value, JsVal::String(s) if domain.contains(&s.as_str()));
                 if !ok {
                     return Err(format!(
-                        "[pointType] 类型 {} policy.{} 非法值 \"{}\"（可用：{}）",
+                        "[pointType] 类型 {} policy.{} {}",
                         t.id,
                         dim,
-                        value.js_to_string(),
-                        domain.join("/")
+                        if is_activate {
+                            "须为字符串数组（元素非空字符串；可为空数组=无显式激活臂）"
+                        } else {
+                            "须为非空字符串数组"
+                        }
                     ));
                 }
+                continue;
+            }
+            let domain = match POINT_POLICY_VALUE_DOMAIN.iter().find(|(d, _)| *d == dim) {
+                Some((_, dom)) => *dom,
+                None => {
+                    return Err(format!(
+                        "[pointType] 类型 {} policy 携带未知维度 {}",
+                        t.id, dim
+                    ));
+                }
+            };
+            let ok = matches!(&value, JsVal::String(s) if domain.contains(&s.as_str()));
+            if !ok {
+                return Err(format!(
+                    "[pointType] 类型 {} policy.{} 非法值 \"{}\"（可用：{}）",
+                    t.id,
+                    dim,
+                    value.js_to_string(),
+                    domain.join("/")
+                ));
             }
         }
     }
-    if registry.last().map(|t| t.id.as_str()) != Some("normal") {
+    if entries.last().map(|t| t.id.as_str()) != Some("normal") {
         return Err("[pointType] normal 兜底类型必须位于阶梯末位".to_string());
     }
     Ok(())
@@ -315,7 +407,7 @@ pub fn effective_point_type_active(override_map: Option<&OrderedMap>) -> Ordered
     for t in point_types() {
         let val = match override_map.and_then(|ov| ov.get(&t.id)) {
             Some(v) => matches!(v, JsVal::Bool(true)),
-            None => t.active,
+            None => point_type_active_default(t),
         };
         out.insert(t.id.clone(), JsVal::Bool(val));
     }
@@ -374,7 +466,7 @@ pub fn assert_leg_point_type_bindings(
                 known.join("/")
             ));
         }
-        let id = id_val.as_str().unwrap().to_string();
+        let id = id_val.as_str().map(|s| s.to_string()).unwrap_or_default();
         if !module_enabled {
             let prio = leg.prop("priority");
             return Err(format!(
@@ -409,7 +501,7 @@ pub const PREMISE_MAX_TIMEOUT_SEC: f64 = 60.0;
 fn is_active_by(type_: &PointTypeEntry, active_by_id: Option<&OrderedMap>) -> bool {
     match active_by_id.and_then(|m| m.get(&type_.id)) {
         Some(v) => matches!(v, JsVal::Bool(true)),
-        None => type_.active,
+        None => point_type_active_default(type_),
     }
 }
 
@@ -419,8 +511,8 @@ pub fn normalize_premise(
     registry: &[PointTypeEntry],
 ) -> Result<Option<NormalizedPremise>, String> {
     let p = match &type_.premise {
-        Some(p) => p,
-        None => return Ok(None),
+        Some(p) if !p.is_nullish() => p,
+        _ => return Ok(None),
     };
     let bad = |why: String| format!("[pointType] 类型 {} premise 非法：{}", type_.id, why);
     if !p.is_plain_object() {
@@ -445,7 +537,7 @@ pub fn normalize_premise(
             if extra.is_empty() { "无".to_string() } else { extra.join("/") },
         )));
     }
-    if !matches!(&type_.condition, Some(c) if !c.is_empty()) {
+    if !matches!(point_condition_state(type_), ConditionState::Text(c) if !c.is_empty()) {
         return Err(bad(
             "携带 premise 的类型自身须有判据（normal 兜底不可携带）".to_string(),
         ));
@@ -455,19 +547,21 @@ pub fn normalize_premise(
         JsVal::String(s) => registry.iter().find(|t| &t.id == s),
         _ => None,
     };
-    if target.is_none() {
-        return Err(bad(format!(
-            "confirmType \"{}\" 不是注册表内的类型",
-            confirm_type_val.js_to_string()
-        )));
-    }
-    let target = target.unwrap();
+    let target = match target {
+        Some(t) => t,
+        None => {
+            return Err(bad(format!(
+                "confirmType \"{}\" 不是注册表内的类型",
+                confirm_type_val.js_to_string()
+            )));
+        }
+    };
     if target.id == type_.id {
         return Err(bad(
             "confirmType 不能是类型自己（前提永远与触发同时成立 = 无意义）".to_string(),
         ));
     }
-    if !matches!(&target.condition, Some(c) if !c.is_empty()) {
+    if !matches!(point_condition_state(target), ConditionState::Text(c) if !c.is_empty()) {
         return Err(bad(format!(
             "confirmType {} 没有判据（兜底类型不可作前提）",
             target.id
@@ -525,7 +619,8 @@ pub fn resolve_engine_premise(
     let registry = point_types();
     let mut all: Vec<(String, NormalizedPremise)> = Vec::new();
     for t in registry {
-        if t.premise.is_none() || !is_active_by(t, active_by_id) {
+        let has_premise = matches!(&t.premise, Some(p) if !p.is_nullish());
+        if !has_premise || !is_active_by(t, active_by_id) {
             continue;
         }
         if let Some(p) = normalize_premise(t, registry)? {
@@ -647,4 +742,526 @@ pub fn is_premise_fail_leg(leg: &JsVal) -> bool {
         },
     };
     text.contains("entryPremiseFailed")
+}
+
+// ── Condition reference extraction (`_refsOf`) ──────────────────────────────
+
+/// `_refsOf` identifier scan: `/[A-Za-z_][A-Za-z0-9_]*/g` minus
+/// `AND/OR/IS/NOT/NULL`, first-occurrence dedup (quirk: tokens inside quoted
+/// string literals are also collected — replicated verbatim).
+pub fn condition_refs(text: &str) -> Vec<String> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < len {
+        let b = bytes[i];
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            i += 1;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            let tok = &text[start..i];
+            if !matches!(tok, "AND" | "OR" | "IS" | "NOT" | "NULL")
+                && !out.iter().any(|x| x == tok)
+            {
+                out.push(tok.to_string());
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// `_refsOf(type)` for a point type entry.
+pub fn point_type_refs(entry: &PointTypeEntry) -> Vec<String> {
+    match point_condition_state(entry) {
+        ConditionState::Text(text) => condition_refs(text),
+        ConditionState::Absent | ConditionState::Error(_) => Vec::new(),
+    }
+}
+
+/// Condition text of a point type entry (`condition ?? null`).
+pub fn point_type_condition_text(entry: &PointTypeEntry) -> Option<&str> {
+    match point_condition_state(entry) {
+        ConditionState::Text(text) => Some(text),
+        ConditionState::Absent | ConditionState::Error(_) => None,
+    }
+}
+
+// ── Exported condition constants (derived from the single registry source) ──
+
+fn registry_condition(id: &str) -> &'static str {
+    point_types()
+        .iter()
+        .find(|t| t.id == id)
+        .and_then(point_type_condition_text)
+        .unwrap_or("")
+}
+
+pub fn early_pullback_hold_refined_condition() -> &'static str {
+    registry_condition("early_pullback_hold_refined")
+}
+pub fn epr_absorption_condition() -> &'static str {
+    registry_condition("epr_absorption")
+}
+pub fn mm_early_organic_absorption_condition() -> &'static str {
+    registry_condition("mm_early_organic_absorption")
+}
+pub fn mm_early_sellpoint_block_condition() -> &'static str {
+    registry_condition("mm_early_sellpoint_block")
+}
+pub fn mm_early_sellpoint_famous_condition() -> &'static str {
+    registry_condition("mm_early_sellpoint_famous")
+}
+pub fn mm_early_sellpoint_peakcap_condition() -> &'static str {
+    registry_condition("mm_early_sellpoint_peakcap")
+}
+pub fn mm_early_sellpoint_effective_buy_condition() -> &'static str {
+    registry_condition("mm_early_sellpoint_effective_buy")
+}
+pub fn mm_early_absorption_rebound_condition() -> &'static str {
+    registry_condition("mm_early_absorption_rebound")
+}
+pub fn mm_early_sellpoint_condition() -> &'static str {
+    registry_condition("mm_early_sellpoint")
+}
+pub fn early_sell_absorption_rebound_condition() -> &'static str {
+    registry_condition("early_sell_absorption_rebound")
+}
+pub fn quiet_hold_low_turnover_condition() -> &'static str {
+    registry_condition("quiet_hold_low_turnover")
+}
+pub fn mm_regular_pit_condition() -> &'static str {
+    registry_condition("market_maker_regular_pit")
+}
+pub fn mm_early_organic_momentum_condition() -> &'static str {
+    registry_condition("mm_early_organic_momentum")
+}
+pub fn high_momentum_cool_turnover_condition() -> &'static str {
+    registry_condition("high_momentum_cool_turnover")
+}
+pub fn late_pit_shakeout_reclaim_condition() -> &'static str {
+    registry_condition("late_pit_shakeout_reclaim")
+}
+pub fn steady_trend_climb_condition() -> &'static str {
+    registry_condition("steady_trend_climb")
+}
+
+const MM_EARLY_ORGANIC_MOMENTUM_SUFFIX: &str =
+    " AND gmgnRouterBuySharePct <= 60 AND riseSpeed >= 450";
+
+/// `MM_ORGANIC_MOMENTUM_BASE_CONDITION` (shared base of entries 9/10).
+pub fn mm_organic_momentum_base_condition() -> &'static str {
+    static BASE: OnceLock<String> = OnceLock::new();
+    BASE.get_or_init(|| {
+        mm_early_organic_momentum_condition()
+            .strip_suffix(MM_EARLY_ORGANIC_MOMENTUM_SUFFIX)
+            .map_or_else(String::new, |s| s.to_string())
+    })
+    .as_str()
+}
+
+/// `deriveEarlyConfirmCondition(regularCondition = MM_REGULAR_PIT_CONDITION)`.
+pub fn derive_early_confirm_condition(
+    regular_condition: Option<&str>,
+) -> Result<String, String> {
+    let default_cond = mm_regular_pit_condition();
+    let mut c = regular_condition.unwrap_or(default_cond).to_string();
+    let frags = ["tradedBlkCount >= 8 AND ", " AND minMaxBlockSpan >= 8"];
+    for frag in frags {
+        let n = c.matches(frag).count();
+        if n != 1 {
+            return Err(format!(
+                "[pointType] 早买确认判据派生：片段「{}」在普通做市币判据中应恰出现一次，实际 {}",
+                frag, n
+            ));
+        }
+        c = c.replacen(frag, "", 1);
+    }
+    let pairs = [
+        ("actTotalBnb >= 2.5", "actTotalBnb >= 2.1"),
+        ("tradesPerSecSinceLaunch >= 1.5", "tradesPerSecSinceLaunch >= 1.3"),
+        ("blockGapLe1Pct16 >= 80", "blockGapLe1Pct16 >= 75"),
+        ("currentVsLaunchPct >= 80", "currentVsLaunchPct >= 75"),
+    ];
+    for (from, to) in pairs {
+        let n = c.matches(from).count();
+        if n != 1 {
+            return Err(format!(
+                "[pointType] 早买确认判据派生：片段「{}」在普通做市币判据中应恰出现一次，实际 {}",
+                from, n
+            ));
+        }
+        c = c.replacen(from, to, 1);
+    }
+    Ok(c)
+}
+
+/// `MM_EARLY_CONFIRM_CONDITION` (derived from `MM_REGULAR_PIT_CONDITION`).
+pub fn mm_early_confirm_condition() -> &'static str {
+    static DERIVED: OnceLock<String> = OnceLock::new();
+    DERIVED
+        .get_or_init(|| {
+            derive_early_confirm_condition(None).unwrap_or_else(|_| String::new())
+        })
+        .as_str()
+}
+
+/// `STEADY_TREND_CLIMB_POLICY` — registry entry 6 policy (single source).
+pub fn steady_trend_climb_policy() -> JsVal {
+    point_types()
+        .iter()
+        .find(|t| t.id == "steady_trend_climb")
+        .map(|t| t.policy.clone())
+        .unwrap_or_else(JsVal::object)
+}
+
+/// `STEADY_ONLY_ARM_ACTIVATE`.
+pub const STEADY_ONLY_ARM_ACTIVATE: [&str; 1] = ["market_newborn_hot"];
+
+/// `STEADY_ONLY_ARM_ACTIVATE` as a JS array value.
+pub fn steady_only_arm_activate_js() -> JsVal {
+    JsVal::array(
+        STEADY_ONLY_ARM_ACTIVATE
+            .iter()
+            .map(|s| JsVal::str(*s))
+            .collect(),
+    )
+}
+
+/// `ACTIVITY_LINES = { midBnb: 0.49, midTraders: 2 }`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActivityLines {
+    pub mid_bnb: f64,
+    pub mid_traders: f64,
+}
+pub const ACTIVITY_LINES: ActivityLines = ActivityLines {
+    mid_bnb: 0.49,
+    mid_traders: 2.0,
+};
+pub fn activity_lines_js() -> JsVal {
+    JsVal::object_pairs([
+        ("midBnb", JsVal::Number(ACTIVITY_LINES.mid_bnb)),
+        ("midTraders", JsVal::Number(ACTIVITY_LINES.mid_traders)),
+    ])
+}
+
+/// One `BURST_LINES` entry (`{key, op, line}`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BurstLine {
+    pub key: &'static str,
+    pub op: &'static str,
+    pub line: f64,
+}
+pub const BURST_LINES: [BurstLine; 5] = [
+    BurstLine { key: "burstStallMs", op: ">=", line: 30000.0 },
+    BurstLine { key: "burstWaveSec", op: "<=", line: 30.0 },
+    BurstLine { key: "burstWaveBuyBnb", op: ">=", line: 0.29 },
+    BurstLine { key: "burstWaveBuyN", op: ">=", line: 3.0 },
+    BurstLine { key: "burstWaveSellBnb", op: "<", line: 0.049 },
+];
+pub fn burst_lines_js() -> JsVal {
+    JsVal::array(
+        BURST_LINES
+            .iter()
+            .map(|l| {
+                JsVal::object_pairs([
+                    ("key", JsVal::str(l.key)),
+                    ("op", JsVal::str(l.op)),
+                    ("line", JsVal::Number(l.line)),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// `NOT_BURST_CONDITION` generated from `BURST_LINES` (complement + IS NULL arms).
+pub fn not_burst_condition() -> &'static str {
+    static COND: OnceLock<String> = OnceLock::new();
+    COND.get_or_init(|| {
+        BURST_LINES
+            .iter()
+            .map(|l| {
+                let neg = match l.op {
+                    ">=" => "<",
+                    "<=" => ">",
+                    "<" => ">=",
+                    ">" => "<=",
+                    other => other,
+                };
+                format!(
+                    "{} {} {} OR {} IS NULL",
+                    l.key,
+                    neg,
+                    js_number_to_string(l.line),
+                    l.key
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" OR ")
+    })
+    .as_str()
+}
+
+/// Export-name lookup for the point-type condition constants (fixture harness helper).
+pub fn condition_constant(name: &str) -> Option<&'static str> {
+    match name {
+        "EARLY_PULLBACK_HOLD_REFINED_CONDITION" => Some(early_pullback_hold_refined_condition()),
+        "EPR_ABSORPTION_CONDITION" => Some(epr_absorption_condition()),
+        "MM_EARLY_ORGANIC_ABSORPTION_CONDITION" => Some(mm_early_organic_absorption_condition()),
+        "MM_EARLY_SELLPOINT_BLOCK_CONDITION" => Some(mm_early_sellpoint_block_condition()),
+        "MM_EARLY_SELLPOINT_FAMOUS_CONDITION" => Some(mm_early_sellpoint_famous_condition()),
+        "MM_EARLY_SELLPOINT_PEAKCAP_CONDITION" => Some(mm_early_sellpoint_peakcap_condition()),
+        "MM_EARLY_SELLPOINT_EFFECTIVE_BUY_CONDITION" => {
+            Some(mm_early_sellpoint_effective_buy_condition())
+        }
+        "MM_EARLY_ABSORPTION_REBOUND_CONDITION" => Some(mm_early_absorption_rebound_condition()),
+        "MM_EARLY_SELLPOINT_CONDITION" => Some(mm_early_sellpoint_condition()),
+        "EARLY_SELL_ABSORPTION_REBOUND_CONDITION" => {
+            Some(early_sell_absorption_rebound_condition())
+        }
+        "QUIET_HOLD_LOW_TURNOVER_CONDITION" => Some(quiet_hold_low_turnover_condition()),
+        "MM_REGULAR_PIT_CONDITION" => Some(mm_regular_pit_condition()),
+        "MM_EARLY_CONFIRM_CONDITION" => Some(mm_early_confirm_condition()),
+        "MM_ORGANIC_MOMENTUM_BASE_CONDITION" => Some(mm_organic_momentum_base_condition()),
+        "MM_EARLY_ORGANIC_MOMENTUM_CONDITION" => Some(mm_early_organic_momentum_condition()),
+        "HIGH_MOMENTUM_COOL_TURNOVER_CONDITION" => Some(high_momentum_cool_turnover_condition()),
+        "LATE_PIT_SHAKEOUT_RECLAIM_CONDITION" => Some(late_pit_shakeout_reclaim_condition()),
+        "STEADY_TREND_CLIMB_CONDITION" => Some(steady_trend_climb_condition()),
+        "NOT_BURST_CONDITION" => Some(not_burst_condition()),
+        _ => None,
+    }
+}
+
+// ── Compiled runtime + classification ───────────────────────────────────────
+
+/// Derived per-entry runtime data (borrows the registry slice; no second registry).
+#[derive(Debug)]
+pub struct CompiledPointType {
+    pub ast: Option<Arc<Ast>>,
+    pub parse_error: Option<String>,
+    pub refs: Vec<String>,
+    plan: Option<Plan>,
+}
+
+/// Runtime view derived from `&[PointTypeEntry]` (production: `point_types()`).
+pub struct PointTypeRuntime<'a> {
+    entries: &'a [PointTypeEntry],
+    compiled: Vec<CompiledPointType>,
+}
+
+impl<'a> PointTypeRuntime<'a> {
+    /// Parse every condition once (errors captured, never panic) + precompute refs.
+    pub fn from_entries(entries: &'a [PointTypeEntry]) -> Self {
+        let evaluator = ConditionEvaluator::new();
+        let mut compiled = Vec::with_capacity(entries.len());
+        for t in entries {
+            match point_condition_state(t) {
+                ConditionState::Absent => compiled.push(CompiledPointType {
+                    ast: None,
+                    parse_error: None,
+                    refs: Vec::new(),
+                    plan: None,
+                }),
+                ConditionState::Error(msg) => compiled.push(CompiledPointType {
+                    ast: None,
+                    parse_error: Some(msg.to_string()),
+                    refs: Vec::new(),
+                    plan: None,
+                }),
+                ConditionState::Text(text) => {
+                    let refs = condition_refs(text);
+                    match evaluator.parse_condition(text) {
+                        Ok(ast) => {
+                            let plan = Plan::compile(ast.as_ref());
+                            compiled.push(CompiledPointType {
+                                ast: Some(ast),
+                                parse_error: None,
+                                refs,
+                                plan: Some(plan),
+                            });
+                        }
+                        Err(e) => compiled.push(CompiledPointType {
+                            ast: None,
+                            parse_error: Some(e.message().to_string()),
+                            refs,
+                            plan: None,
+                        }),
+                    }
+                }
+            }
+        }
+        Self { entries, compiled }
+    }
+
+    pub fn entries(&self) -> &'a [PointTypeEntry] {
+        self.entries
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn condition_text(&self, idx: usize) -> Option<&str> {
+        self.entries
+            .get(idx)
+            .and_then(point_type_condition_text)
+    }
+
+    pub fn refs(&self, idx: usize) -> &[String] {
+        self.compiled
+            .get(idx)
+            .map(|c| c.refs.as_slice())
+            .unwrap_or(&[])
+    }
+
+    pub fn parse_error(&self, idx: usize) -> Option<&str> {
+        self.compiled
+            .get(idx)
+            .and_then(|c| c.parse_error.as_deref())
+    }
+}
+
+/// Production static runtime (derived once from `point_types()`; no extra JSON).
+pub fn point_type_runtime() -> &'static PointTypeRuntime<'static> {
+    static RUNTIME: OnceLock<PointTypeRuntime<'static>> = OnceLock::new();
+    RUNTIME.get_or_init(|| PointTypeRuntime::from_entries(point_types()))
+}
+
+/// Classification result (`classifyPointType` return object, key order fixed in JS
+/// as `type,label,policy,version,snapshot`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PointTypeInfo {
+    pub type_id: String,
+    pub label: String,
+    pub policy: JsVal,
+    pub version: &'static str,
+    pub snapshot: Vec<(String, JsValue)>,
+}
+
+impl PointTypeInfo {
+    pub fn type_name(&self) -> &str {
+        &self.type_id
+    }
+
+    /// JS object shape (ordered; snapshot values via plain JsValue mapping).
+    pub fn to_js_val(&self) -> JsVal {
+        let snap: Vec<(String, JsVal)> = self
+            .snapshot
+            .iter()
+            .map(|(k, v)| (k.clone(), JsVal::from_js_value(v)))
+            .collect();
+        JsVal::object_pairs([
+            ("type", JsVal::str(self.type_id.clone())),
+            ("label", JsVal::str(self.label.clone())),
+            ("policy", self.policy.clone()),
+            ("version", JsVal::str(self.version)),
+            ("snapshot", JsVal::object_from(snap)),
+        ])
+    }
+
+    /// Fixture JSON encoding (snapshot values preserve `$jsNumber`/`$jsUndefined`).
+    pub fn to_fixture_json(&self) -> serde_json::Value {
+        let mut snap = serde_json::Map::new();
+        for (k, v) in &self.snapshot {
+            snap.insert(k.clone(), v.to_fixture_json());
+        }
+        let mut out = serde_json::Map::new();
+        out.insert("type".into(), serde_json::Value::String(self.type_id.clone()));
+        out.insert("label".into(), serde_json::Value::String(self.label.clone()));
+        out.insert("policy".into(), self.policy.to_fixture_json());
+        out.insert(
+            "version".into(),
+            serde_json::Value::String(self.version.to_string()),
+        );
+        out.insert("snapshot".into(), serde_json::Value::Object(snap));
+        serde_json::Value::Object(out)
+    }
+}
+
+impl serde::Serialize for PointTypeInfo {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.to_fixture_json().serialize(serializer)
+    }
+}
+
+fn snapshot_value<'a>(factors: &'a FactorResults, key: &str) -> Option<&'a JsValue> {
+    match factors {
+        FactorResults::Object(obj) => obj.get_str(key),
+        // JS `'key' in map` checks object properties, not Map entries → snapshot empty.
+        FactorResults::Map(_) => None,
+        FactorResults::Null | FactorResults::Undefined => None,
+        // Reference keys are identifiers; `in` on arrays/strings/other primitives
+        // yields no identifier own-properties (prototype chain = DIV-M3-001).
+        FactorResults::Other(_) => None,
+    }
+}
+
+fn build_snapshot(refs: &[String], factors: &FactorResults) -> Vec<(String, JsValue)> {
+    let mut out = Vec::new();
+    for k in refs {
+        if let Some(v) = snapshot_value(factors, k) {
+            out.push((k.clone(), v.clone()));
+        }
+    }
+    out
+}
+
+/// `classifyPointType(factorResults, activeById = null)`.
+pub fn classify_point_type(
+    factors: &FactorResults,
+    active_by_id: Option<&OrderedMap>,
+) -> Option<PointTypeInfo> {
+    classify_point_type_with(factors, active_by_id, point_type_runtime())
+}
+
+/// Injectable-runtime `classifyPointType`.
+pub fn classify_point_type_with(
+    factors: &FactorResults,
+    active_by_id: Option<&OrderedMap>,
+    runtime: &PointTypeRuntime<'_>,
+) -> Option<PointTypeInfo> {
+    for (idx, entry) in runtime.entries.iter().enumerate() {
+        let active = match active_by_id.and_then(|m| m.get(&entry.id)) {
+            Some(v) => matches!(v, JsVal::Bool(true)),
+            None => point_type_active_default(entry),
+        };
+        if !active {
+            continue;
+        }
+        if matches!(point_condition_state(entry), ConditionState::Absent) {
+            return Some(PointTypeInfo {
+                type_id: entry.id.clone(),
+                label: entry.label.clone(),
+                policy: entry.policy.clone(),
+                version: POINT_TYPE_VERSION,
+                snapshot: Vec::new(),
+            });
+        }
+        let Some(comp) = runtime.compiled.get(idx) else {
+            continue;
+        };
+        let hit = match (&comp.ast, &comp.plan) {
+            (Some(_), Some(plan)) => matches!(eval_plan_bool(plan, factors), Ok(true)),
+            _ => false,
+        };
+        if hit {
+            let snapshot = build_snapshot(&comp.refs, factors);
+            return Some(PointTypeInfo {
+                type_id: entry.id.clone(),
+                label: entry.label.clone(),
+                policy: entry.policy.clone(),
+                version: POINT_TYPE_VERSION,
+                snapshot,
+            });
+        }
+    }
+    None
 }

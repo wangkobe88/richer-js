@@ -23,6 +23,14 @@ pub use condition_evaluator::{
 pub use error::ConditionError;
 pub use js_value::{FactorKeySet, FactorObject, FactorResults, JsValue};
 pub use strategy::{
-    EvalOptions, FactorKeySets, JsVal, LogSink, PackResolveDeps, PackRow, Strategy,
-    StrategyEngine, StrategyError, ValidationOutcome,
+    assert_gate0_jev_modules_allowed, assert_point_types_valid, assert_point_types_valid_for,
+    assert_sell_point_types_valid, assert_sell_point_types_valid_for, classify_point_type,
+    classify_point_type_with, classify_sell_point_type, classify_sell_point_type_with,
+    collect_gate0_jev_module_violations, effective_policy_object, fp_arm_blocks_code,
+    fp_arm_policy, gate_usage, gate_usage_opt, resolve_gate_activation, sell_point_type_condition_text,
+    ConditionState, Gate0JevModuleViolation, GateActivation, GateUsage, PointTypeInfo, PointTypeRuntime,
+    SellConditionOverride, SellConditionState,
+    SellPointTypeInfo, SellPointTypeRuntime, BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY,
+    JEV_V1_MODULE_EXCLUDED_BY_GATE0, EvalOptions, FactorKeySets, JsVal, LogSink, PackResolveDeps,
+    PackRow, Strategy, StrategyEngine, StrategyError, ValidationOutcome,
 };
