@@ -1,0 +1,1232 @@
+{
+ "schemaVersion": 1,
+ "generatedAt": "2026-12-24T06:23:31.328Z",
+ "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+ "note": "M0 提取全量路由；Gate 0 active-surface 审定哪些路由随停用服务不迁（如叙事/新闻）",
+ "routes": [
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/static"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/health"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiments"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/create-experiment"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/wallet-analysis"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/wallet-ave-query"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/token-holders"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/platform-tokens"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/signal-stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/signals"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/trades"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/tokens"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/token-returns"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/narrative"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/position-analysis"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/cheat-analysis"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/hourly-stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/token-detail"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/token-ticks"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/trader/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/narrative-analyzer"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/narrative-tasks"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/monitor"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/model-metrics"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/strategy-library"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/case-collections"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/news-monitor"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/executors"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api-status"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/news-accounts"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id/manual"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/experiment/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/narrative"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/strategy-library"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/case-collections"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/news"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/executors"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api/api-status"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "USE",
+   "path": "/api"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/supabase-config"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/events"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/events/purge"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/model-metrics"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/model-metrics/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiments"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/position-analysis"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/position-analysis/detail"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/live-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiments"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/experiment/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/experiment/:id/name"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/experiment/:id/status"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/experiment/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:id/backfill-material-id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiments/analyze-all"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/experiment/:id/stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/wallets/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallets/batch-delete"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/wallets/address/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/wallets/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallets/add-single"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/token-count"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/experiments"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallet-analysis/generate-profiles"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/generate-profiles/:taskId/status"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallet-analysis/generate-labels"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallet-analysis/sync-to-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/profiles"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/profiles/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallet-analysis/stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/token-holders/:tokenAddress"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/token-holders"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/token-holders/add-pump-group"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/token-holders/add-good-holders"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/holder-blacklist-stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/early-trader-blacklist-stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/signals"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:id/signals/point-types"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/narrative-rounds"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/cheat-detections"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/rejection-stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/trades"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/gmgn-wallet-profiles"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/metrics"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/portfolio"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/tokens-with-signals"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/tokens"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:id/tokens/metadata"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/tokens/stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/narrative"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:id/narrative"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:id/tokens/refresh-prices"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/tokens/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "PUT",
+   "path": "/api/experiment/:id/tokens/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/experiment/:experimentId/tokens/:address/judge"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/experiment/:experimentId/tokens/:address/judge"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:experimentId/tokens/:address/judge"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/twitter/description/extract"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/twitter/description/extract-detail"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/twitter/token/:address/search"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/twitter/token/:address/extract"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/twitter/tweet/:id"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/twitter/user/:handle"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/tokens/:address/twitter"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/stats"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "DELETE",
+   "path": "/api/experiments/clear-all"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/buy-point-sets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/buy-point-set"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/ticks"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/rosters/famous-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/rosters/smart-money-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/rosters/arb-bot-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/tokens/profiles"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/tokens/holder-series"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/tokens/price-series"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/token-ticks/info"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/wallets/:address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/trader/:address/analyze-position"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/trader/:address/trades"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/experiment/:id/kline"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/api/platform/tokens"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-tx/swap"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-tx/liquidity"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-tx/address"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/search"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/platform"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/detail"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/prices"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/top-holders"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-token/contract-risk"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-kline/data"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-kline/latest-price"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-wallet/pnl"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-wallet/info"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-wallet/tokens"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/ave-wallet/smart-wallets"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "GET",
+   "path": "/ave-tx-test"
+  },
+  {
+   "file": "src/web-server.js",
+   "prefix": "/",
+   "method": "POST",
+   "path": "/api/wallet/query"
+  },
+  {
+   "file": "src/web/routes/api-status.routes.js",
+   "prefix": "/api/api-status",
+   "method": "GET",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/tags"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/tags/:tag"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/tokens/:tokenAddress/tags"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "POST",
+   "path": "/tokens/:tokenAddress/tags"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "DELETE",
+   "path": "/tokens/:tokenAddress/tags/:tag"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/:id/tags"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/:id/sync-status"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/:id/derived-experiments"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "GET",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "POST",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "PUT",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "DELETE",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "POST",
+   "path": "/:id/sync"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "POST",
+   "path": "/:id/tokens"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "PUT",
+   "path": "/:id/tokens/:tokenAddress"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "DELETE",
+   "path": "/:id/tokens/:tokenAddress"
+  },
+  {
+   "file": "src/web/routes/case-collections.routes.js",
+   "prefix": "/api/case-collections",
+   "method": "POST",
+   "path": "/:id/tokens/:tokenAddress/sync"
+  },
+  {
+   "file": "src/web/routes/executors.routes.js",
+   "prefix": "/api/executors",
+   "method": "GET",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/executors.routes.js",
+   "prefix": "/api/executors",
+   "method": "GET",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/executors.routes.js",
+   "prefix": "/api/executors",
+   "method": "POST",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/executors.routes.js",
+   "prefix": "/api/executors",
+   "method": "PUT",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/executors.routes.js",
+   "prefix": "/api/executors",
+   "method": "DELETE",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/experiment-hourly-stats.routes.js",
+   "prefix": "/api",
+   "method": "GET",
+   "path": "/experiment/:id/hourly-stats"
+  },
+  {
+   "file": "src/web/routes/manual-trades.routes.js",
+   "prefix": "/api",
+   "method": "POST",
+   "path": "/experiment/:id/manual-trade"
+  },
+  {
+   "file": "src/web/routes/manual-trades.routes.js",
+   "prefix": "/api",
+   "method": "GET",
+   "path": "/experiment/:id/manual-trades"
+  },
+  {
+   "file": "src/web/routes/manual-trades.routes.js",
+   "prefix": "/api",
+   "method": "PUT",
+   "path": "/experiment/:id/manual-sell-lock"
+  },
+  {
+   "file": "src/web/routes/manual-trades.routes.js",
+   "prefix": "/api",
+   "method": "PUT",
+   "path": "/experiment/:id/manual-buy-lock"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "POST",
+   "path": "/analyze"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/result/:address"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/list"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/token/:address"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "POST",
+   "path": "/reanalyze/:address"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/tasks"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/tasks/stats"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "GET",
+   "path": "/tasks/:id"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "PUT",
+   "path": "/tasks/:id"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "POST",
+   "path": "/tasks/:id/reset"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "POST",
+   "path": "/tasks"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "DELETE",
+   "path": "/tasks/:id"
+  },
+  {
+   "file": "src/web/routes/narrative.routes.js",
+   "prefix": "/api/narrative",
+   "method": "DELETE",
+   "path": "/tasks/batch"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/status"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/latest-report"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/reports"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/report/:id"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/report/:id/events"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/events"
+  },
+  {
+   "file": "src/web/routes/news.routes.js",
+   "prefix": "/api/news",
+   "method": "GET",
+   "path": "/accounts"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/module-versions"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/point-types"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/sell-point-types"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "POST",
+   "path": "/"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "PUT",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "DELETE",
+   "path": "/:id"
+  },
+  {
+   "file": "src/web/routes/strategy-library.routes.js",
+   "prefix": "/api/strategy-library",
+   "method": "GET",
+   "path": "/:id/usage"
+  }
+ ]
+}

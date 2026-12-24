@@ -67,6 +67,12 @@ node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <s
                                            # 任意票参与者画像复盘（零配额全查库；--fetch-miss 补拉 miss top20 显式烧配额）
 ```
 
+## Rust 迁移（进行中 M0）
+- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`
+- Rust workspace：`rust/`（`source "$HOME/.cargo/env"` 后 `cargo test --manifest-path rust/Cargo.toml --workspace`；`cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status`）
+- 对拍：`node scripts/rust-parity/compare.cjs --js a.json --rust b.json`（单测 `_test_rust_parity_compare`）；矩阵重提取 `node scripts/rust-parity/extract-matrix.cjs`
+- Agent 团队：`plugins/rust-migration/agents/rm-{lead,pm,js-archaeologist,rust-dev,integration-dev,qa,live-ops}.md`（分阶段人工 Gate 审批；实盘 JS 继续跑 + Rust 影子对拍；停用模块不迁，**pointType/判据/臂全量迁移含 active:false，逐项开启对拍**）
+
 ## 单测
 
 无测试框架/CI。单测文件=`test/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接 `node test/_test_<名>.cjs` 跑、断言失败退出非零；**改到哪块跑哪块**（文件名自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）。`ls test/_test_*.cjs` 取全量清单；核心防线测试随各行架构说明括注。

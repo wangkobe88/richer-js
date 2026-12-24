@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-24T00:00:00Z",
+  "rule": "小型 fixture 放 rust/fixtures/ 进 git；大 fixture（tick 缓存/窗口元数据/graduation/语料）存 182 路径 + sha256 索引，不进 git。",
+  "smallFixtures": [],
+  "largeFixtures": []
+}

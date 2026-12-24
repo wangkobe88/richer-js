@@ -1,0 +1,4433 @@
+{
+ "schemaVersion": 1,
+ "generatedAt": "2026-12-24T06:23:31.343Z",
+ "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+ "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved",
+ "counts": {
+  "total": 491,
+  "excludedCandidate": 78,
+  "pendingTriage": 412,
+  "parityTool": 1
+ },
+ "tests": [
+  {
+   "file": "test/_test_account_corpus_invalidation.cjs",
+   "name": "account_corpus_invalidation",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_account_health_monitor.cjs",
+   "name": "account_health_monitor",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_account_recheck_engine.cjs",
+   "name": "account_recheck_engine",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_account_route_tweet_corpus.cjs",
+   "name": "account_route_tweet_corpus",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_act_front_gate.cjs",
+   "name": "act_front_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_act_judge.cjs",
+   "name": "act_judge",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_activity_window_factors.cjs",
+   "name": "activity_window_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_activity_window_multi.cjs",
+   "name": "activity_window_multi",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_anchor_tick_chain_order.cjs",
+   "name": "anchor_tick_chain_order",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_angle_timing_override.cjs",
+   "name": "angle_timing_override",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_api_status_service.cjs",
+   "name": "api_status_service",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_approve_max_grant.cjs",
+   "name": "approve_max_grant",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_async_signal_insert.cjs",
+   "name": "async_signal_insert",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_ave_social_fetcher.cjs",
+   "name": "ave_social_fetcher",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_background_insufficient_gate.cjs",
+   "name": "background_insufficient_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_block_clock.cjs",
+   "name": "backtest_block_clock",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_case_channel.cjs",
+   "name": "backtest_case_channel",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_chain_order.cjs",
+   "name": "backtest_chain_order",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_dust_tick_gate.cjs",
+   "name": "backtest_dust_tick_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_fa_prune.cjs",
+   "name": "backtest_fa_prune",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_keyset_paging.cjs",
+   "name": "backtest_keyset_paging",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_load_fast.cjs",
+   "name": "backtest_load_fast",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_load_pool.cjs",
+   "name": "backtest_load_pool",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_mem_pullticks.cjs",
+   "name": "backtest_mem_pullticks",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_narrative_gate.cjs",
+   "name": "backtest_narrative_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_parallel_runner.cjs",
+   "name": "backtest_parallel_runner",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_perf_probe.cjs",
+   "name": "backtest_perf_probe",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_platform_parallel.cjs",
+   "name": "backtest_platform_parallel",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_preload_overlap.cjs",
+   "name": "backtest_preload_overlap",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_quote_token_passthrough.cjs",
+   "name": "backtest_quote_token_passthrough",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_skip_normal_signal.cjs",
+   "name": "backtest_skip_normal_signal",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_tick_build_skip.cjs",
+   "name": "backtest_tick_build_skip",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_tick_cache.cjs",
+   "name": "backtest_tick_cache",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_token_filter.cjs",
+   "name": "backtest_token_filter",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_tpa_tick_time.cjs",
+   "name": "backtest_tpa_tick_time",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_trigger_factor_subset.cjs",
+   "name": "backtest_trigger_factor_subset",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_trigger_leg.cjs",
+   "name": "backtest_trigger_leg",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_window_token_universe.cjs",
+   "name": "backtest_window_token_universe",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_backtest_write_buffer_async.cjs",
+   "name": "backtest_write_buffer_async",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_block_rise_leg.cjs",
+   "name": "block_rise_leg",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_bluechip_dedup_gate.cjs",
+   "name": "bluechip_dedup_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_borrowed_bluechip_corpus_gate.cjs",
+   "name": "borrowed_bluechip_corpus_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_bought_by_point_type.cjs",
+   "name": "bought_by_point_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_brand_hijack_pun_exemption.cjs",
+   "name": "brand_hijack_pun_exemption",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_build_token_profiles.cjs",
+   "name": "build_token_profiles",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_bundle_block_density.cjs",
+   "name": "bundle_block_density",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_bundle_cluster_factors.cjs",
+   "name": "bundle_cluster_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_burst_cooldown_exit.cjs",
+   "name": "burst_cooldown_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_burst_wave_factors.cjs",
+   "name": "burst_wave_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_buy_circuit_breaker.cjs",
+   "name": "buy_circuit_breaker",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_buy_phase_routing.cjs",
+   "name": "buy_phase_routing",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_buy_point_check_service.cjs",
+   "name": "buy_point_check_service",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_buy_point_lib.cjs",
+   "name": "buy_point_lib",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_buy_signal_throttle.cjs",
+   "name": "buy_signal_throttle",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_card_position_mechanisms.cjs",
+   "name": "card_position_mechanisms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_case_collections_service.cjs",
+   "name": "case_collections_service",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_case_regression_lib.cjs",
+   "name": "case_regression_lib",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_case_routes.cjs",
+   "name": "case_routes",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_case_token_tags.cjs",
+   "name": "case_token_tags",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cashtag_w_route.cjs",
+   "name": "cashtag_w_route",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_crew_roster.cjs",
+   "name": "cheat_crew_roster",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_detection_lib.cjs",
+   "name": "cheat_detection_lib",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_detection_service.cjs",
+   "name": "cheat_detection_service",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_gate_engine.cjs",
+   "name": "cheat_gate_engine",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_grade.cjs",
+   "name": "cheat_grade",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_market_reset.cjs",
+   "name": "cheat_market_reset",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_mem_pull_ticks.cjs",
+   "name": "cheat_mem_pull_ticks",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_cheat_shadow_judge.cjs",
+   "name": "cheat_shadow_judge",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_china_politics_gate.cjs",
+   "name": "china_politics_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_circ_denominator_cap.cjs",
+   "name": "circ_denominator_cap",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_clone_experiment.cjs",
+   "name": "clone_experiment",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_community_name_exemption.cjs",
+   "name": "community_name_exemption",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_copy_roster_orphan_rescue.cjs",
+   "name": "copy_roster_orphan_rescue",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_copy_wallet_roster_factors.cjs",
+   "name": "copy_wallet_roster_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_corpus_gate.cjs",
+   "name": "corpus_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_corpus_lag_factor.cjs",
+   "name": "corpus_lag_factor",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_corpus_ready_prefetch.cjs",
+   "name": "corpus_ready_prefetch",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_corrective_reentry.cjs",
+   "name": "corrective_reentry",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_crash_form_gate.cjs",
+   "name": "crash_form_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_creator_reserve_retired.cjs",
+   "name": "creator_reserve_retired",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_current_vs_launch_factor.cjs",
+   "name": "current_vs_launch_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_daily_parse_summary.cjs",
+   "name": "daily_parse_summary",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_data_fetch_failed_rating.cjs",
+   "name": "data_fetch_failed_rating",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_dev_unwound_arm.cjs",
+   "name": "dev_unwound_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_dust_padded_crowd_arm.cjs",
+   "name": "dust_padded_crowd_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_early_per_wallet_factors.cjs",
+   "name": "early_per_wallet_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_early_pullback_hold_refined.cjs",
+   "name": "early_pullback_hold_refined",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_early_pullback_hold_refined_factors.cjs",
+   "name": "early_pullback_hold_refined_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_early_replay_index.cjs",
+   "name": "early_replay_index",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_early_slam_exit.cjs",
+   "name": "early_slam_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_embedded_collector_architecture.cjs",
+   "name": "embedded_collector_architecture",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_emotional_impact_carrier.cjs",
+   "name": "emotional_impact_carrier",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_empty_content_img_exempt.cjs",
+   "name": "empty_content_img_exempt",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_entity_event_mismatch.cjs",
+   "name": "entity_event_mismatch",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_entry_activity_latch.cjs",
+   "name": "entry_activity_latch",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_entry_market_cap.cjs",
+   "name": "entry_market_cap",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_entry_premise.cjs",
+   "name": "entry_premise",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_entry_small_sell_bundle_exit.cjs",
+   "name": "entry_small_sell_bundle_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_absorption.cjs",
+   "name": "epr_absorption",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_absorption_arms.cjs",
+   "name": "epr_absorption_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_absorption_combo.cjs",
+   "name": "epr_absorption_combo",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_first_block_pump.cjs",
+   "name": "epr_first_block_pump",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_gmgn_crowd_high.cjs",
+   "name": "epr_gmgn_crowd_high",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_launch_band.cjs",
+   "name": "epr_launch_band",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_epr_lifetime_volume_high.cjs",
+   "name": "epr_lifetime_volume_high",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_even_cluster_factors.cjs",
+   "name": "even_cluster_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_event_trivial_gate.cjs",
+   "name": "event_trivial_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_exec_parallel_rpc.cjs",
+   "name": "exec_parallel_rpc",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_executors_routes.cjs",
+   "name": "executors_routes",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_exp_cleanup_tool.cjs",
+   "name": "exp_cleanup_tool",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_experiment_hourly_stats.cjs",
+   "name": "experiment_hourly_stats",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_experiment_instance_lock.cjs",
+   "name": "experiment_instance_lock",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_experiment_restart_clears_stopped_at.cjs",
+   "name": "experiment_restart_clears_stopped_at",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_experiment_stats_fifo.cjs",
+   "name": "experiment_stats_fifo",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_external_cache_negative.cjs",
+   "name": "external_cache_negative",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_external_market_watcher.cjs",
+   "name": "external_market_watcher",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_external_trailing_exit.cjs",
+   "name": "external_trailing_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_backtest_speedups.cjs",
+   "name": "fa_backtest_speedups",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_deferred_wallet_feeding.cjs",
+   "name": "fa_deferred_wallet_feeding",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_early_trades_factors.cjs",
+   "name": "fa_early_trades_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_factor_map_hot_path.cjs",
+   "name": "fa_factor_map_hot_path",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_issuer_account_state.cjs",
+   "name": "fa_issuer_account_state",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_narrative_factors.cjs",
+   "name": "fa_narrative_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_prefilter.cjs",
+   "name": "fa_prefilter",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fa_wallet_denomination.cjs",
+   "name": "fa_wallet_denomination",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_factor_gate_categories.cjs",
+   "name": "factor_gate_categories",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_factor_prebuy_check.cjs",
+   "name": "factor_prebuy_check",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_factor_responders.cjs",
+   "name": "factor_responders",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_factor_sell_filter.cjs",
+   "name": "factor_sell_filter",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_famous_behavior_factors.cjs",
+   "name": "famous_behavior_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_famous_behavior_tooltip.cjs",
+   "name": "famous_behavior_tooltip",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_famous_follow_slot.cjs",
+   "name": "famous_follow_slot",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_famous_share_factors.cjs",
+   "name": "famous_share_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fast_nonce_manager.cjs",
+   "name": "fast_nonce_manager",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_first_block_buy_supply_pct.cjs",
+   "name": "first_block_buy_supply_pct",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_first_block_exit.cjs",
+   "name": "first_block_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_flap_minout_signal_anchor.cjs",
+   "name": "flap_minout_signal_anchor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_flap_quote_conversion.cjs",
+   "name": "flap_quote_conversion",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_flap_session_created_backfill_bypass.cjs",
+   "name": "flap_session_created_backfill_bypass",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_flap_tax_guard.cjs",
+   "name": "flap_tax_guard",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_flex_fall_leg.cjs",
+   "name": "flex_fall_leg",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fourmeme_actual_received.cjs",
+   "name": "fourmeme_actual_received",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fourmeme_fa_factors.cjs",
+   "name": "fourmeme_fa_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fourmeme_quote_conversion.cjs",
+   "name": "fourmeme_quote_conversion",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fp_arm_add_mix.cjs",
+   "name": "fp_arm_add_mix",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fp_arm_prune.cjs",
+   "name": "fp_arm_prune",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fp_retry_gate.cjs",
+   "name": "fp_retry_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_fresh_wallet_hold.cjs",
+   "name": "fresh_wallet_hold",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_architecture.cjs",
+   "name": "gang_architecture",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_baw_trader.cjs",
+   "name": "gang_baw_trader",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_collector_decode.cjs",
+   "name": "gang_collector_decode",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_corpus_enrich.cjs",
+   "name": "gang_corpus_enrich",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_graduation_progress.cjs",
+   "name": "gang_graduation_progress",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gang_live_wiring.cjs",
+   "name": "gang_live_wiring",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gas_dynamic.cjs",
+   "name": "gas_dynamic",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gate_layer.cjs",
+   "name": "gate_layer",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_attention_ratio.cjs",
+   "name": "gmgn_attention_ratio",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_check_layer.cjs",
+   "name": "gmgn_check_layer",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_entry_check.cjs",
+   "name": "gmgn_entry_check",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_prebuy.cjs",
+   "name": "gmgn_prebuy",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_profiled_pct.cjs",
+   "name": "gmgn_profiled_pct",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_risk_factors.cjs",
+   "name": "gmgn_risk_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_router_share.cjs",
+   "name": "gmgn_router_share",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_social_fetcher.cjs",
+   "name": "gmgn_social_fetcher",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_superip_tweet_enrich.cjs",
+   "name": "gmgn_superip_tweet_enrich",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_user_pct_factor.cjs",
+   "name": "gmgn_user_pct_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_wallet_stats_layer.cjs",
+   "name": "gmgn_wallet_stats_layer",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_gmgn_wallet_stats_service.cjs",
+   "name": "gmgn_wallet_stats_service",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_golden_dog_miss.cjs",
+   "name": "golden_dog_miss",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_golden_pit_factors.cjs",
+   "name": "golden_pit_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_graduated_pcs_routing.cjs",
+   "name": "graduated_pcs_routing",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_graduation_sell_and_anchor.cjs",
+   "name": "graduation_sell_and_anchor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_hhr_price_vs_mean180_low_arm.cjs",
+   "name": "hhr_price_vs_mean180_low_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_hhr_rise_concentration_low_arm.cjs",
+   "name": "hhr_rise_concentration_low_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_gap90_arm.cjs",
+   "name": "high_hold_gap90_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_gate_arms.cjs",
+   "name": "high_hold_gate_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_launch_big_buy_thin.cjs",
+   "name": "high_hold_launch_big_buy_thin",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_launch_mcap_dump.cjs",
+   "name": "high_hold_launch_mcap_dump",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_retail.cjs",
+   "name": "high_hold_retail",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_hold_rise_leg_condition.cjs",
+   "name": "high_hold_rise_leg_condition",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_high_profit_no_backing_exit.cjs",
+   "name": "high_profit_no_backing_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_hmct_chg30_overheat.cjs",
+   "name": "hmct_chg30_overheat",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_hmct_holders_ex_dust_low_arm.cjs",
+   "name": "hmct_holders_ex_dust_low_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_hmct_sybil_cluster_thin_arm.cjs",
+   "name": "hmct_sybil_cluster_thin_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_holder_concentration_factor.cjs",
+   "name": "holder_concentration_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_holder_series_rebuild.cjs",
+   "name": "holder_series_rebuild",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_holder_trend_slot_series.cjs",
+   "name": "holder_trend_slot_series",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_holders_ex_dust.cjs",
+   "name": "holders_ex_dust",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_holdings_replay_precision.cjs",
+   "name": "holdings_replay_precision",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_http_keepalive.cjs",
+   "name": "http_keepalive",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_image_carrier_nature.cjs",
+   "name": "image_carrier_nature",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_image_depicts_exempt.cjs",
+   "name": "image_depicts_exempt",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_image_name_text_gate.cjs",
+   "name": "image_name_text_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_instagram_pipeline.cjs",
+   "name": "instagram_pipeline",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_ipfs_race.cjs",
+   "name": "ipfs_race",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_isproject_coin_aggregator_urls.cjs",
+   "name": "isproject_coin_aggregator_urls",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_isproject_coin_url_not_ca_hit.cjs",
+   "name": "isproject_coin_url_not_ca_hit",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_issuer_ca_detection.cjs",
+   "name": "issuer_ca_detection",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_issuer_ca_expired_exempt.cjs",
+   "name": "issuer_ca_expired_exempt",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_issuer_selflaunch_account_route.cjs",
+   "name": "issuer_selflaunch_account_route",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_client_backoff.cjs",
+   "name": "jev_client_backoff",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_finding_recap_statement_gate.cjs",
+   "name": "jev_finding_recap_statement_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_product_entity.cjs",
+   "name": "jev_product_entity",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_question_consolidation.cjs",
+   "name": "jev_question_consolidation",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_regional_binance_anchor.cjs",
+   "name": "jev_regional_binance_anchor",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_jev_resonance.cjs",
+   "name": "jev_resonance",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_justoneapi_timeouts.cjs",
+   "name": "justoneapi_timeouts",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_k_group_no_materialize.cjs",
+   "name": "k_group_no_materialize",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_knowledge_builder_core.cjs",
+   "name": "knowledge_builder_core",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_knowledge_feedback.cjs",
+   "name": "knowledge_feedback",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_knowledge_loader.cjs",
+   "name": "knowledge_loader",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_knowledge_matcher.cjs",
+   "name": "knowledge_matcher",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_knowledge_section.cjs",
+   "name": "knowledge_section",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_late_reheat_arm.cjs",
+   "name": "late_reheat_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_latency_trace.cjs",
+   "name": "latency_trace",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_launch_bundle_dom.cjs",
+   "name": "launch_bundle_dom",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_launch_bundle_factors.cjs",
+   "name": "launch_bundle_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_launch_price_p0.cjs",
+   "name": "launch_price_p0",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_leg_gap_split_shape.cjs",
+   "name": "leg_gap_split_shape",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_lifetime_volume_keys.cjs",
+   "name": "lifetime_volume_keys",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_buy_amount_denomination.cjs",
+   "name": "live_buy_amount_denomination",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_buy_failure_observability.cjs",
+   "name": "live_buy_failure_observability",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_decimals_guard.cjs",
+   "name": "live_decimals_guard",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_dual_platform.cjs",
+   "name": "live_dual_platform",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_dust_close.cjs",
+   "name": "live_dust_close",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_executor_loading.cjs",
+   "name": "live_executor_loading",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_hardening.cjs",
+   "name": "live_hardening",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_nonbnb_buy_allowed.cjs",
+   "name": "live_nonbnb_buy_allowed",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_prefilter_parity.cjs",
+   "name": "live_prefilter_parity",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_record_trade_clamp.cjs",
+   "name": "live_record_trade_clamp",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_restore_point_type.cjs",
+   "name": "live_restore_point_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_live_trade_row_lost.cjs",
+   "name": "live_trade_row_lost",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_logger_console_same_file.cjs",
+   "name": "logger_console_same_file",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_loop0018_base_arms.cjs",
+   "name": "loop0018_base_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_loop0237_base_arms.cjs",
+   "name": "loop0237_base_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_loop0237_giant_relax.cjs",
+   "name": "loop0237_giant_relax",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_loop0635_base_arms.cjs",
+   "name": "loop0635_base_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_loop1355_base_arms.cjs",
+   "name": "loop1355_base_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_manual_trade_queue.cjs",
+   "name": "manual_trade_queue",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_market_newborn_hot_arm.cjs",
+   "name": "market_newborn_hot_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_market_regime.cjs",
+   "name": "market_regime",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_massive_influence_carrier.cjs",
+   "name": "massive_influence_carrier",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_max10s_drop_factor.cjs",
+   "name": "max10s_drop_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mcap_arc_exit.cjs",
+   "name": "mcap_arc_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mcap_bnb_domain.cjs",
+   "name": "mcap_bnb_domain",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mega_cap_first_reach.cjs",
+   "name": "mega_cap_first_reach",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_big_block_buy_arm.cjs",
+   "name": "mm_big_block_buy_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_big_buyer_dumping_arm.cjs",
+   "name": "mm_big_buyer_dumping_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_breakdown_low_point.cjs",
+   "name": "mm_breakdown_low_point",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_burst_then_dry_arm.cjs",
+   "name": "mm_burst_then_dry_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_dev_partial_sell.cjs",
+   "name": "mm_dev_partial_sell",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_double_giant_block.cjs",
+   "name": "mm_double_giant_block",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_fall_leg_stale_arm.cjs",
+   "name": "mm_early_fall_leg_stale_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_high_ath_arm.cjs",
+   "name": "mm_early_high_ath_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_huge_block_buy_arm.cjs",
+   "name": "mm_early_huge_block_buy_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_low_exact_sell_arm.cjs",
+   "name": "mm_early_low_exact_sell_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_organic_absorption.cjs",
+   "name": "mm_early_organic_absorption",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_real_holders_thin_arm.cjs",
+   "name": "mm_early_real_holders_thin_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_same_wallet_roundtrip_arm.cjs",
+   "name": "mm_early_same_wallet_roundtrip_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_sellpoint.cjs",
+   "name": "mm_early_sellpoint",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_early_sellpoint_block.cjs",
+   "name": "mm_early_sellpoint_block",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_exact_roundtrip_arm.cjs",
+   "name": "mm_exact_roundtrip_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_famous_heavy_arm.cjs",
+   "name": "mm_famous_heavy_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_first_big_buy_blocks_arm.cjs",
+   "name": "mm_first_big_buy_blocks_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_first_big_buy_stale_arm.cjs",
+   "name": "mm_first_big_buy_stale_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_first_block_pump_fade_arm.cjs",
+   "name": "mm_first_block_pump_fade_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_first_block_small_bundle_arm.cjs",
+   "name": "mm_first_block_small_bundle_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_giant_buy_block_arm.cjs",
+   "name": "mm_giant_buy_block_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_heavy_sell_pressure_arm.cjs",
+   "name": "mm_heavy_sell_pressure_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_holder_history_gates.cjs",
+   "name": "mm_holder_history_gates",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_holder_recent4_weak_arm.cjs",
+   "name": "mm_holder_recent4_weak_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_holder_stall_arm.cjs",
+   "name": "mm_holder_stall_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_late_type.cjs",
+   "name": "mm_late_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_launch_break_big_age_arm.cjs",
+   "name": "mm_launch_break_big_age_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_low_block_liquidity_arm.cjs",
+   "name": "mm_low_block_liquidity_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_machine_net_buy_heavy_arm.cjs",
+   "name": "mm_machine_net_buy_heavy_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_micro_bundle_streak.cjs",
+   "name": "mm_micro_bundle_streak",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_multi_wallet_bundle_arm.cjs",
+   "name": "mm_multi_wallet_bundle_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_no_buy_exit.cjs",
+   "name": "mm_no_buy_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_no_buyer_after_first_wave.cjs",
+   "name": "mm_no_buyer_after_first_wave",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_notorious_holder_arm.cjs",
+   "name": "mm_notorious_holder_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_post_peak_dry_arm.cjs",
+   "name": "mm_post_peak_dry_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_post_peak_small_buy_dominant_arm.cjs",
+   "name": "mm_post_peak_small_buy_dominant_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_pull_speed_arms.cjs",
+   "name": "mm_pull_speed_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_pure_pair_arm.cjs",
+   "name": "mm_pure_pair_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_recent_block_rise.cjs",
+   "name": "mm_recent_block_rise",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_reg_launch_bundle_cluster_dom_arm.cjs",
+   "name": "mm_reg_launch_bundle_cluster_dom_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_regular_type.cjs",
+   "name": "mm_regular_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_rhythm_factors.cjs",
+   "name": "mm_rhythm_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_shakeout_reclaim.cjs",
+   "name": "mm_shakeout_reclaim",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_shape_monitor.cjs",
+   "name": "mm_shape_monitor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_small_bundle_share_high_arm.cjs",
+   "name": "mm_small_bundle_share_high_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_split_t409.cjs",
+   "name": "mm_split_t409",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_strong_shape_lost.cjs",
+   "name": "mm_strong_shape_lost",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_tail_quiet_arm.cjs",
+   "name": "mm_tail_quiet_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_thin_main_blocks_arm.cjs",
+   "name": "mm_thin_main_blocks_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_top2_bundle_hold_low.cjs",
+   "name": "mm_top2_bundle_hold_low",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_mm_uniform_buy_amount.cjs",
+   "name": "mm_uniform_buy_amount",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_name_entity_acceptance.cjs",
+   "name": "name_entity_acceptance",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_name_image_consistency.cjs",
+   "name": "name_image_consistency",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_account_ttl.cjs",
+   "name": "narrative_account_ttl",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_address_recheck.cjs",
+   "name": "narrative_address_recheck",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_leader_incremental.cjs",
+   "name": "narrative_leader_incremental",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_memcache.cjs",
+   "name": "narrative_memcache",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_middle_parallel.cjs",
+   "name": "narrative_middle_parallel",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_parallel_fetch.cjs",
+   "name": "narrative_parallel_fetch",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_prefetch.cjs",
+   "name": "narrative_prefetch",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_preload.cjs",
+   "name": "narrative_preload",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_repo_save_thin.cjs",
+   "name": "narrative_repo_save_thin",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_retry_config.cjs",
+   "name": "narrative_retry_config",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_review_fixes.cjs",
+   "name": "narrative_review_fixes",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_rounds_route.cjs",
+   "name": "narrative_rounds_route",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_save_sanitize.cjs",
+   "name": "narrative_save_sanitize",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_schema_columns.cjs",
+   "name": "narrative_schema_columns",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_signal_gate.cjs",
+   "name": "narrative_signal_gate",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_timing_probe.cjs",
+   "name": "narrative_timing_probe",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_trigger_condition.cjs",
+   "name": "narrative_trigger_condition",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_version_columns.cjs",
+   "name": "narrative_version_columns",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrative_vision_prefetch.cjs",
+   "name": "narrative_vision_prefetch",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_narrator_two_shapes.cjs",
+   "name": "narrator_two_shapes",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_netbuy_window_factors.cjs",
+   "name": "netbuy_window_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_news_monitor.cjs",
+   "name": "news_monitor",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_nonce_manager.cjs",
+   "name": "nonce_manager",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_notable_other_exit.cjs",
+   "name": "notable_other_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_notorious_wallet.cjs",
+   "name": "notorious_wallet",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_observation_config.cjs",
+   "name": "observation_config",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_observation_signals.cjs",
+   "name": "observation_signals",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_organic_dev_selfbuy_high_arm.cjs",
+   "name": "organic_dev_selfbuy_high_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_organic_max_block_buy_wallets_low_arm.cjs",
+   "name": "organic_max_block_buy_wallets_low_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_organic_shape_memory.cjs",
+   "name": "organic_shape_memory",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_pancake_v2_route.cjs",
+   "name": "pancake_v2_route",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_pancake_v2_sell_quote_units.cjs",
+   "name": "pancake_v2_sell_quote_units",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_parent_tweet_metrics.cjs",
+   "name": "parent_tweet_metrics",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_participant_profile.cjs",
+   "name": "participant_profile",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_peak_mcap_factor.cjs",
+   "name": "peak_mcap_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_permanent_block_cache.cjs",
+   "name": "permanent_block_cache",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_platform_router_gate.cjs",
+   "name": "platform_router_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_point_type_card_quota.cjs",
+   "name": "point_type_card_quota",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_point_type_router.cjs",
+   "name": "point_type_router",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_point_types_picker.cjs",
+   "name": "point_types_picker",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_post_fill_rt_wave_exit.cjs",
+   "name": "post_fill_rt_wave_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_post_fill_wash_exit.cjs",
+   "name": "post_fill_wash_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_preapprove.cjs",
+   "name": "preapprove",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prebuy_creator_dev_cache.cjs",
+   "name": "prebuy_creator_dev_cache",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prebuy_known_factor_short_circuit.cjs",
+   "name": "prebuy_known_factor_short_circuit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prebuy_overlap.cjs",
+   "name": "prebuy_overlap",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prebuy_peak_backfill.cjs",
+   "name": "prebuy_peak_backfill",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_precheck_diagnose_condition.cjs",
+   "name": "precheck_diagnose_condition",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_precheck_fail_retry.cjs",
+   "name": "precheck_fail_retry",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_precheck_parallel_queries.cjs",
+   "name": "precheck_parallel_queries",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_precheck_tweet_freshness_bucket.cjs",
+   "name": "precheck_tweet_freshness_bucket",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prestage_evidence_audit.cjs",
+   "name": "prestage_evidence_audit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prestage_web3ip_account_only.cjs",
+   "name": "prestage_web3ip_account_only",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prestage_website_check.cjs",
+   "name": "prestage_website_check",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_price_ma_slope.cjs",
+   "name": "price_ma_slope",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_price_series_rebuild.cjs",
+   "name": "price_series_rebuild",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_prior_buyers_gone_arm.cjs",
+   "name": "prior_buyers_gone_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_profit_lock_exit.cjs",
+   "name": "profit_lock_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_publisher_proxy.cjs",
+   "name": "publisher_proxy",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_qhlt_filter_arms.cjs",
+   "name": "qhlt_filter_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_quiet_hold_low_turnover_type.cjs",
+   "name": "quiet_hold_low_turnover_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_rebound_from_low5s.cjs",
+   "name": "rebound_from_low5s",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_recent_ticks_scan.cjs",
+   "name": "recent_ticks_scan",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_referent_memeability.cjs",
+   "name": "referent_memeability",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_repeat_leg_early_pullback_hold_refined.cjs",
+   "name": "repeat_leg_early_pullback_hold_refined",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_replay_observation_factors.cjs",
+   "name": "replay_observation_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_replay_yield.cjs",
+   "name": "replay_yield",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_retail_path_gate_policy.cjs",
+   "name": "retail_path_gate_policy",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_round0f_cur_block_buy.cjs",
+   "name": "round0f_cur_block_buy",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_round0f_types.cjs",
+   "name": "round0f_types",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_round_pnl.cjs",
+   "name": "round_pnl",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-backtest",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_router_gate_state.cjs",
+   "name": "router_gate_state",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_rule5_pass_through.cjs",
+   "name": "rule5_pass_through",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_run_engine_graceful_stop.cjs",
+   "name": "run_engine_graceful_stop",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_rust_parity_compare.cjs",
+   "name": "rust_parity_compare",
+   "status": "parity-tool",
+   "suggestedCrate": "scripts/rust-parity",
+   "rustEquivalent": "richer-core compare tests",
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_same_name_appendix_shortcut.cjs",
+   "name": "same_name_appendix_shortcut",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_same_name_snapshot.cjs",
+   "name": "same_name_snapshot",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_scan_bundle_report.cjs",
+   "name": "scan_bundle_report",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_search_fallback.cjs",
+   "name": "search_fallback",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sec_since_peak.cjs",
+   "name": "sec_since_peak",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_block_cooldown.cjs",
+   "name": "sell_block_cooldown",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_debounce_leg_config.cjs",
+   "name": "sell_debounce_leg_config",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_debounce_mechanisms.cjs",
+   "name": "sell_debounce_mechanisms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_gate_layer.cjs",
+   "name": "sell_gate_layer",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_leg_scan_fallback.cjs",
+   "name": "sell_leg_scan_fallback",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_point_type_router.cjs",
+   "name": "sell_point_type_router",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sell_settle_predicate.cjs",
+   "name": "sell_settle_predicate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sellpoint_cur_block_factors.cjs",
+   "name": "sellpoint_cur_block_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sellpoint_round0d_types.cjs",
+   "name": "sellpoint_round0d_types",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sellpoint_round0e_types.cjs",
+   "name": "sellpoint_round0e_types",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sellside_s2_legs.cjs",
+   "name": "sellside_s2_legs",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sender_resolver.cjs",
+   "name": "sender_resolver",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sender_switch_and_router.cjs",
+   "name": "sender_switch_and_router",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_shell_corpus_stale_gate.cjs",
+   "name": "shell_corpus_stale_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signal_gate_engine.cjs",
+   "name": "signal_gate_engine",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signal_gate_trigger_cooldown.cjs",
+   "name": "signal_gate_trigger_cooldown",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signal_meta_queue.cjs",
+   "name": "signal_meta_queue",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signal_metadata_cache.cjs",
+   "name": "signal_metadata_cache",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signal_source_factors.cjs",
+   "name": "signal_source_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signals_leg_lookup.cjs",
+   "name": "signals_leg_lookup",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_signals_window_ticks.cjs",
+   "name": "signals_window_ticks",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-web",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_since_entry_bundle_wave.cjs",
+   "name": "since_entry_bundle_wave",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_since_entry_factors.cjs",
+   "name": "since_entry_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_slow_develop_factors.cjs",
+   "name": "slow_develop_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_smart_inflow_factors.cjs",
+   "name": "smart_inflow_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_smart_money_trend_climb.cjs",
+   "name": "smart_money_trend_climb",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_smart_unwound_release.cjs",
+   "name": "smart_unwound_release",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sniper_cache_probe.cjs",
+   "name": "sniper_cache_probe",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sniper_factor.cjs",
+   "name": "sniper_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_split_buy_arm.cjs",
+   "name": "split_buy_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_stage_final_clear.cjs",
+   "name": "stage_final_clear",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_stall_restart.cjs",
+   "name": "stall_restart",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_stall_sell_leg.cjs",
+   "name": "stall_sell_leg",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_stop_loss_rules.cjs",
+   "name": "stop_loss_rules",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_library_validate_legs.cjs",
+   "name": "strategy_library_validate_legs",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop.cjs",
+   "name": "strategy_loop",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_ab_cycle.cjs",
+   "name": "strategy_loop_ab_cycle",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_ab_plan.cjs",
+   "name": "strategy_loop_ab_plan",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_analysis_fast.cjs",
+   "name": "strategy_loop_analysis_fast",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_audit_windows.cjs",
+   "name": "strategy_loop_audit_windows",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_case.cjs",
+   "name": "strategy_loop_case",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_gate_injury.cjs",
+   "name": "strategy_loop_gate_injury",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_gate_review.cjs",
+   "name": "strategy_loop_gate_review",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_gate_simplicity.cjs",
+   "name": "strategy_loop_gate_simplicity",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_prepare_worktree.cjs",
+   "name": "strategy_loop_prepare_worktree",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_team.cjs",
+   "name": "strategy_loop_team",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_team_bus.cjs",
+   "name": "strategy_loop_team_bus",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_loop_tooling.cjs",
+   "name": "strategy_loop_tooling",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_strategy_pack.cjs",
+   "name": "strategy_pack",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_subject_carrier.cjs",
+   "name": "subject_carrier",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_superip_no_prestage_route.cjs",
+   "name": "superip_no_prestage_route",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_superip_slogan_class.cjs",
+   "name": "superip_slogan_class",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_superip_standard_path.cjs",
+   "name": "superip_standard_path",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sybil_build_clusters.cjs",
+   "name": "sybil_build_clusters",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_sybil_cluster_factor.cjs",
+   "name": "sybil_cluster_factor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t280g_bundle_pump_exit.cjs",
+   "name": "t280g_bundle_pump_exit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t412_sell_switch.cjs",
+   "name": "t412_sell_switch",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t429_momentum_types.cjs",
+   "name": "t429_momentum_types",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t432_pointtype_gates.cjs",
+   "name": "t432_pointtype_gates",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t438_strong_downtrend_leg_conditions.cjs",
+   "name": "t438_strong_downtrend_leg_conditions",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_t440_sell_split_legs.cjs",
+   "name": "t440_sell_split_legs",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tick_buffer_watermark.cjs",
+   "name": "tick_buffer_watermark",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tick_debouncer.cjs",
+   "name": "tick_debouncer",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_timeseries_removal.cjs",
+   "name": "timeseries_removal",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tiny_buy_crowd_arm.cjs",
+   "name": "tiny_buy_crowd_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_age_sec.cjs",
+   "name": "token_age_sec",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_classifier.cjs",
+   "name": "token_classifier",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_create_backfill.cjs",
+   "name": "token_create_backfill",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_info_narrative_fallback.cjs",
+   "name": "token_info_narrative_fallback",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_pool_buytime.cjs",
+   "name": "token_pool_buytime",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_pool_eviction.cjs",
+   "name": "token_pool_eviction",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_returns_fifo.cjs",
+   "name": "token_returns_fifo",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_returns_point_type.cjs",
+   "name": "token_returns_point_type",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-strategy",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_token_status_queue.cjs",
+   "name": "token_status_queue",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_top1_buy_share.cjs",
+   "name": "top1_buy_share",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_top2_holder_circ.cjs",
+   "name": "top2_holder_circ",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_top_holder_supply.cjs",
+   "name": "top_holder_supply",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tpa_conviction.cjs",
+   "name": "tpa_conviction",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tpa_gate.cjs",
+   "name": "tpa_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_traded_block_chg.cjs",
+   "name": "traded_block_chg",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_traded_block_prune_survival.cjs",
+   "name": "traded_block_prune_survival",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_trader_trades.cjs",
+   "name": "trader_trades",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_trades_filter_columns.cjs",
+   "name": "trades_filter_columns",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tweet_image_analysis.cjs",
+   "name": "tweet_image_analysis",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tweet_pull_optimization.cjs",
+   "name": "tweet_pull_optimization",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_twitter_blacklist.cjs",
+   "name": "twitter_blacklist",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_twitter_bucket_overlap.cjs",
+   "name": "twitter_bucket_overlap",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_twitter_community_pipeline.cjs",
+   "name": "twitter_community_pipeline",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_twitter_urls_expansion.cjs",
+   "name": "twitter_urls_expansion",
+   "status": "excluded-candidate",
+   "suggestedCrate": null,
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_tx_seen_receipt.cjs",
+   "name": "tx_seen_receipt",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-engine",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_unknown_factor_reject.cjs",
+   "name": "unknown_factor_reject",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_unrated_elimination.cjs",
+   "name": "unrated_elimination",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_uptrend_cognition_factors.cjs",
+   "name": "uptrend_cognition_factors",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-fa",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_vision_gate.cjs",
+   "name": "vision_gate",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_w_bsc_user_appeal.cjs",
+   "name": "w_bsc_user_appeal",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wait_token_idle_event.cjs",
+   "name": "wait_token_idle_event",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wallet_net_single_pass.cjs",
+   "name": "wallet_net_single_pass",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wallet_profile_builder.cjs",
+   "name": "wallet_profile_builder",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wallet_scorer.cjs",
+   "name": "wallet_scorer",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wash_wallet_arm.cjs",
+   "name": "wash_wallet_arm",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_watcher_quote_conversion.cjs",
+   "name": "watcher_quote_conversion",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_weak_zhuang_system.cjs",
+   "name": "weak_zhuang_system",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_web2_emotional_impact.cjs",
+   "name": "web2_emotional_impact",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_web3_fit.cjs",
+   "name": "web3_fit",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_web3_fit_anchor.cjs",
+   "name": "web3_fit_anchor",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_web_fetcher_jina_fallback.cjs",
+   "name": "web_fetcher_jina_fallback",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_website_fetch_removal.cjs",
+   "name": "website_fetch_removal",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wp_combo_k_arms.cjs",
+   "name": "wp_combo_k_arms",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wp_k5_thresholds.cjs",
+   "name": "wp_k5_thresholds",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_wss_event_writer_retry.cjs",
+   "name": "wss_event_writer_retry",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-collector",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  },
+  {
+   "file": "test/_test_youtube_fetcher.cjs",
+   "name": "youtube_fetcher",
+   "status": "pending-triage",
+   "suggestedCrate": "richer-analysis",
+   "rustEquivalent": null,
+   "parityFixture": null,
+   "owner": null
+  }
+ ]
+}

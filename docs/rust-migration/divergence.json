@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "093732b3",
+  "baselineTag": "rust-migration-base-20261224",
+  "rule": "迁移期间 JS 主线的业务语义变更必须登记（commit/文件/摘要/对应 crate/回填状态）；模块切 Rust 后 JS 侧冻结。任一 Gate 必须清零相关 divergence。",
+  "entries": []
+}

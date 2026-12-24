@@ -9,6 +9,11 @@
       "name": "strategy-loop",
       "source": "./strategy-loop",
       "description": "每日链上策略研究闭环：五窗回测 → 因子/卖侧分析 → 修改方案 → 交互确认或自动落定"
+    },
+    {
+      "name": "rust-migration",
+      "source": "./rust-migration",
+      "description": "richer-js 后端现役面全量迁移 Rust Agent 团队（Lead/PM/JS语义/Rust研发/集成/QA/运维）"
     }
   ]
 }

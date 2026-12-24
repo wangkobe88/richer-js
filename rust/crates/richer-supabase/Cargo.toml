@@ -1,0 +1,9 @@
+[package]
+name = "richer-supabase"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+richer-core = { path = "../richer-core" }
+serde.workspace = true

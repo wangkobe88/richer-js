@@ -1,0 +1,8 @@
+{
+  "name": "rust-migration",
+  "displayName": "Rust Migration Team",
+  "version": "0.1.0",
+  "description": "richer-js 后端现役面全量迁移 Rust 的 Agent 团队：Lead 编排/阶段门审批、PM 台账与覆盖矩阵、JS 语义考古与 spec、Rust 研发、JS 集成对拍胶水、QA 独立逐位对拍与性能基准、182 影子/灰度运维。严格逐位对拍、实盘 JS 继续运行只做影子、停用模块不迁（pointType/判据/臂全量迁移）。",
+  "author": { "name": "richer-js" },
+  "keywords": ["rust", "migration", "parity", "backtest", "trading"]
+}

@@ -47,3 +47,6 @@ ccccqcrl6z-report.md
 output/
 *.png
 migrations/
+
+# Rust workspace build artifacts
+rust/target/
