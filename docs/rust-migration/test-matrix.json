@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "generatedAt": "2026-12-24T06:23:31.343Z",
  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
- "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类）；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25 HEAD 23906a68b）。",
+ "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类）；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25 PM sync r2 @ HEAD 59f56c837）。",
  "counts": {
   "total": 491,
   "excludedCandidate": 78,
@@ -4430,7 +4430,7 @@
    "owner": null
   }
  ],
- "updatedAt": "2026-12-24T22:20:00+00:00",
+ "updatedAt": "2026-12-24T22:59:16+00:00",
  "migrationProgress": {
   "M0": {
    "status": "approved",
@@ -4446,7 +4446,7 @@
     "T3 core pure 8 modules PASS (QA 04c6d535; 331 cases 6 jsOnly 0 diff)",
     "core leaves (jsnum 6008 / launch-price 228 / shared 19 / monitors 37) PASS (QA 33221b3f)",
     "T4a–T4i FA ALL QA PASS (490 keys; 182 fixtures/34082 ops; T4i reverify 2 PASS 3356c2b4 / report 1f315a97; Q5 full 2.24×/fast 3.68×/cheap 2.88×)",
-    "T4d fixtures re-recorded 831 after 2026-12-25 daily sybil roster update (825→831, 422e87a2d); full workspace tests green 175 blocks"
+    "T4d fixtures re-recorded 831 after 2026-12-25 daily sybil roster update (825→831, 422e87a2d); full workspace tests green baseline 175 blocks"
    ],
    "pending": [
     "core/t3-extra.json 87 fixtures recorded but not wired to Rust parity",
@@ -4454,28 +4454,32 @@
    ]
   },
   "M2": {
-   "status": "in-progress",
+   "status": "in-progress-T2-T3-T4-pass-T5-T7-qa-inflight-T6-wip",
    "userApproved": false,
    "done": [
     "specs QA PASS: backtest-engine (sha 65195d61…), tick-cache-writebuffer-stats (sha c2d59be4…)",
     "batch1 PASS: TickCache/WriteBuffer/Stats/Hourly/Planner (b9c53255; report 195b815a; 34 fixtures/60 tests)",
-    "batch2 PASS reverify 3: config/Gate0/coverage/runner/CLI (570672b8; report b851982a; 131 targeted tests; B7 real PackRow/experiment_id)"
+    "batch2 PASS reverify 3: config/Gate0/coverage/runner/CLI (570672b8; report b851982a; 131 targeted tests; B7 real PackRow/experiment_id)",
+    "T2/T3/T4 PASS reverify 2 (01da182ca; report qa-m2-t2-t4-reverify2.md; B1–B5 closed, B2 cumulative maxTickRows guard + N1 build_load_config raw maxTickRows closed; 31/31 probes; 62 suites 553 passed/0 failed/2 ignored; m2_t8_cli 16 passed; T4 skeleton PASS)",
+    "T5 buy path / T7 execution ledger / WriteBuffer sink / stats committed 24613ad67 + 51c975fff, merged b0e5378b5 (QA in-flight; NOT PASS)",
+    "T8 runner existing (m2_t8_cli 16 passed)"
    ],
    "inProgress": [
-    "T2–T7/T9 on unmerged branch feat/m2-t2-t4 (/private/tmp/rm-m2-loop WIP: data_sources/init/replay) — NOT merged / NOT QA"
+    "T5/T7 QA verification in-flight (/private/tmp/qa-m2-t5-t7; qa-m2-t5-t7-verification.md pending)",
+    "T6 sell path full implementation WIP uncommitted on branch feat/m2-t2-t4 (/private/tmp/rm-m2-loop; NOT merged/PASS)"
    ],
    "pending": [
-    "M2-T2–T7/T9",
+    "M2-T6 sell path full implementation + QA",
+    "M2-T9 end-to-end / real Gate",
     "DB/TickQueryClient 生产 adapter",
     "runner 生产入口/ENGINE 分发接线",
-    "factorSellFilter T6 接线",
     "E1 token meta/case 平台并集",
-    "T1 bt-t1-*/bt-t1-gate0-* fixtures、T3 eng-gate0-*（M5-T9 仅 2 个 skeleton）、T9 recorder",
-    "index specSha 663febc2…(v2.1) vs current spec 65195d61…(r5) 待同步"
+    "T2/T3/T4 非阻塞残余（B2 调度模型、B3 raw Null、N3–N12、fixtures 缺口）与 backtest index specSha 663febc2…(v2.1) vs spec 65195d61…(r5) 同步",
+    "用户 Gate 2 审批"
    ]
   },
   "M3": {
-   "status": "in-progress-tools-pass-t13-pending",
+   "status": "tools-all-batches+T13-pass-awaiting-Gate-3",
    "userApproved": false,
    "done": [
     "7 specs QA PASS: point-type-routing 431b5064 / tpa-sell ce54a2c8 / buy-point ce7ca95f / cheat 3e9ff271 / factor-checks 91727f08 / wallet-profile-scoring 4565dcfa / analysis-tools 7e5dfa14",
@@ -4486,20 +4490,20 @@
     "factor-checks PASS reverify 2 (27ceeeec→0ae868f2; report 2c0c1f4e; B1–B3 closed; 11 files/47 fixtures/1947 ops/1 jsOnly)",
     "wallet-profile-scoring PASS reverify 2 (f06d7c9b→e644b953; report 1014fdf2; B1–B3 closed; 14 fixtures/21 cli/20 tickCache; 462 ops/454 runnable+8 jsOnly; DIV-M3-WALLET-004..011 24585387)",
     "analysis-tools delivered subset PASS reverify 4 (20189ac7→0f214162→56678e1a→f01cb335; report 8d11096b; B1–B4 closed; 7 files/234 ops/6 CLI cases)",
-    "analysis-tools batch2 PASS reverify 2 (2bf797e9; 6 files/79 ops/53 cases; buy_point_state/run/build_set, noconv, strategy_tools_pure/cli, clone-mode-empty)",
-    "analysis-tools batch3 PASS reverify 3 (8b4cbf746 / fix 90f263c07; B1 Unicode 16.0 canonicalize table closed / N2 closed; exp_cleanup_pure 130 ops, backtest_token_case 15 cases, roster_pure 35 ops, participant_profile 17 ops)",
-    "T9 case-sync PASS (7d91508d0; impl bef0f9180 / merge 0eeb609dd; report fe80f43d4; 18 cases; case_collection shared core + richer-cli case-sync; DIV-M3-CASE-001; W4 web shared-core cross-regression 150 cases)",
+    "analysis-tools batch2 PASS reverify 2 (2bf797e9; 6 files/79 ops/53 cases)",
+    "analysis-tools batch3 PASS reverify 3 (8b4cbf746 / fix 90f263c07; B1 Unicode 16.0 canonicalize table closed / N2 closed)",
+    "T9 case-sync PASS (7d91508d0; impl bef0f9180 / merge 0eeb609dd; report fe80f43d4; 18 cases; case_collection shared core + richer-cli case-sync; DIV-M3-CASE-001)",
     "T7 GMGN PASS (82987ec7e; impl 2f731f6af / merge 15a708527; report 23906a68b; 31+25 cases; gmgn_client; non-blocking N1–N4)",
-    "tools index 20 files/495 ops/148 CLI cases (delivered subset + batch2 + batch3 + T9 + T7) 全部入 index/fixture-index"
+    "T13 daily/scan-copy PASS (fix 87cef3022 / merge 0223777f0; verification 4135c0c92 FAIL B1 → reverify 59f56c837 PASS; report qa-m3-t13-daily-reverify.md; B1 daily_parse whitespace backtrack closed; scan-copy/sybil/machine roster/daily_parse; 4 new fixtures)",
+    "tools index 24 files/535 ops/535 expectIds/180 CLI cases（全部工具已迁）入 index/fixture-index"
    ],
    "failNeedsFix": [],
-   "inProgress": [
-    "T13 daily/scan-copy on unmerged branch feat/m3-t13-daily (/private/tmp/rm-m3-t13 WIP) — NOT merged / NOT QA"
-   ],
+   "inProgress": [],
    "pending": [
-    "T13 daily/名单维护（scan-copy-trade-clusters / build-sybil-clusters / build-machine-wallets-roster / run-daily 编排）",
-    "真实 PostgREST/DB 工具网关仍占位（Unavailable*）；W4 web 共享核心尚未切到 richer-analysis::case_collection",
-    "整体 M3 Gate 3 审批"
+    "真实 PostgREST/DB 传输仍占位 fail-loud（Unavailable*）：scan fresh CopyScanGateway / MachineRosterGateway / GMGN DB/HTTP transport 等",
+    "W4 web 共享核心尚未切到 richer-analysis::case_collection",
+    "非阻塞残余：T13 gzip 字节差/Node 栈错误文案/walletsStat 边角/OQ-7 run-daily 不迁；tools batch3 spec 措辞；T7 N1–N4",
+    "用户 Gate 3 审批"
    ]
   },
   "M4": {
@@ -4515,26 +4519,28 @@
     "真实 ANKR WSS/HTTP/ethers 生产 adapter 未实现（spec 允许后续 slice；M5/live 接入前必须完成）",
     "$jsDecimal 未合入 core fixture codec（N2）",
     "large replay 合成序列边界（N14）待 Gate 确认",
-    "M4 Gate 4 审批"
+    "用户 Gate 4 审批"
    ]
   },
   "M5": {
-   "status": "in-progress-awaiting-Gate-5-production-wiring",
+   "status": "in-progress-M5-T9-pass-awaiting-Gate-5-production-wiring",
    "userApproved": false,
    "done": [
     "specs QA PASS: abstract-engine-mechanisms r5 (fd138dc2…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — a3342139; K1–K8/R1 closed; O-15 CLOSED",
     "engine core slice PASS reverify 2 (63d6098d→86701f3b; report eb2577d6; B1–B7 closed; 131 tests)",
-    "traders-live slice PASS reverify 3 (b4187795→e263a6a8→73e8b984; report 7d9b194d; B1–B7 closed; engine 309 tests/workspace 1241; 4 traders/adapters/crypto/executors/telegram/event)",
-    "orchestration slice PASS reverify 2 (03703df2→7fd76a85; report a6073115; B1–B5 closed; engine 324 tests/workspace 1268; 编排127+traders66+既有131)",
-    "live/manual/recovery slice PASS reverify 2 (a0e2144d; report qa-m5-live-slice-verification §7; B1–B4 closed; engine 409 passed/0 failed/0 ignored; M5-T9 harness skeleton 2 eng-gate0 fixtures + coverage.json empty)"
+    "traders-live slice PASS reverify 3 (b4187795→e263a6a8→73e8b984; report 7d9b194d; B1–B7 closed; engine 309 tests/workspace 1241)",
+    "orchestration slice PASS reverify 2 (03703df2→7fd76a85; report a6073115; B1–B5 closed; engine 324 tests/workspace 1268)",
+    "live/manual/recovery slice PASS reverify 2 (a0e2144d; report qa-m5-live-slice-verification §7; B1–B4 closed; engine 409 passed/0 failed/0 ignored)",
+    "M5-T9 harness/coverage PASS (6a92c8b88→e063f2620; report ccfafaa8e qa-m5-t9-harness-verification.md; 184 engine fixtures=177 JS-oracle generated+7 gate0; coverage diff=0 29/7/119/490; richer-engine 416/416; 3 JS test debts fixed; N1–N7 non-blocking)"
    ],
    "inProgress": [],
    "pending": [
-    "production bridge/adapters/CLI 未接（DB/Collector/SenderResolver/EventWriter stats/GateServices/TraderFactory/Telegram）",
-    "M5-T9 全量 JS oracle 录制与 coverage（29/7/119/490 差集门；eng-live-*/eng-manual-*/eng-recover-*）",
-    "OQ-M5-16 OPEN（build_factor_values_for_time_series / build_pre_buy_check_factor_values_skipped 仍 engine 本地）",
-    "M5 QA 非阻塞遗留：traders R8/R10/R12/R13、orchestration N1–N3、live slice 剩余非阻塞（timer 时序/failed_inserts/latencyTrace 可选）",
-    "M5 Gate 5 审批"
+    "完整生产 adapter / CLI 未落地（DB repository/collector/ChainRpc/PriceOracle/Trader bridge/ExecutorRepo/EnginePorts 装配与 CLI 入口）",
+    "部分 eng-* 未录（eng-live-telegram-events/default-projection-zero-call/wallet-matrix/buy-execution/sell-execution/manual-executors-routes/manual-trades-routes/legacy-signing/flap-conversion/nonce-recovery/balance-settle/quirk-base-trader/tx-seen-receipt-race/div-safety/recover-live-restore 等）；gate0 仅 7/11",
+    "OQ-M5-16 OPEN（trendFactors / preBuy 逐键显式映射未冻结）",
+    "182 大 fixture 包未落（真实 RPC 响应回放、live trades 导出、端到端 live 模拟回放）",
+    "M5-T9 N1–N7 非阻塞 + 既有 QA 非阻塞（traders R8/R10/R12/R13、orchestration N1–N3、live slice 剩余）",
+    "用户 Gate 5 审批"
    ]
   },
   "M6": {
@@ -4542,24 +4548,23 @@
    "userApproved": false,
    "done": [
     "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; current spec sha 825636e7…; report 8361b4b5; B9–B11/N6/N11 closed)",
-    "ave-api-client rv1 QA covered (sha de8942c1…); DIV-M6-001..012 registered (007 extended W1+W2, 008 curl adapter, 009 OQ-16, 010/011/012 UTF-16 ordering/slice); route-matrix 204 (W 163/U 7/D 1/X 33)",
+    "ave-api-client rv1 QA covered (sha de8942c1…); DIV-M6-001..012 registered; route-matrix 204 (W 163/U 7/D 1/X 33)",
     "W1 core server PASS reverify 4 (64ebb057→d1be4c06→52a1b1f5→4407ac70; report f5e85280; R3 closed; 8 files/324 cases)",
     "W2 experiments/data/delete/position PASS reverify 4 (4f136c3b→0694c331→fea21ad5→4e65d1732; report 1d3fa9d45; checked ToPrimitive residual closed; 6 files/282 cases)",
-    "W3 strategy library PASS reverify 3 (a090de8f→790ce5b22→73d30e5bf; report a78cfda93; B5/B6 closed; 3 files/505 cases: registries 28 + strategy_library_endpoints 171 + validate_pack 306)",
+    "W3 strategy library PASS reverify 3 (a090de8f→790ce5b22→73d30e5bf; report a78cfda93; B5/B6 closed; 3 files/505 cases)",
     "W4 case collections PASS reverify 2 (35a5c2296→bbbcb234d→1b9450227; report 416f2ca93; B1/B4/B5 closed; 3 files/264 cases; DIV-M6-010/011)",
     "W5 wallets/holders/executors/manual/live-wallets/trader PASS reverify (3876a5062→73d30e5bf→7e07418c7; report 8b4cbf746; B1/B2/page-param decode closed; 7 files/223 cases)",
     "W6 charts/token global read PASS reverify (d1e2e1276→3dac398a2→b917bdcb7; report b0115ebed incl §9; W6-B1 closed; 9 files/78 cases; DIV-M6-012)",
     "W7 monitor/ops PASS (2ace187c2→1390610fd; report f6a38b66d; 6 files/171 cases; 12 routes)",
-    "W8 AVE tools/wallet-analysis PASS (23c097628→36c35f7ba; report 68098b4f4; 9 files/433 cases; 30 routes; W8-N1/N2 non-blocking follow-ups)"
+    "W8 AVE tools/wallet-analysis PASS reverify (23c097628→36c35f7ba→c69126b28→24c0753e6; report 96860206b qa-m6-w8-reverify.md; W8-N1/N2/N5-N7 closed; 9 files/447 cases; 30 routes; residual W8-N3/N4/R1/N6 non-blocking)",
+    "W1–W8 total 51 files/2294 cases"
    ],
    "failNeedsFix": [],
-   "inProgress": [
-    "W8-N1/N2 follow-up fix WIP on unmerged branch feat/m6-w8 (/private/tmp/rm-w8) — NOT merged / NOT QA"
-   ],
+   "inProgress": [],
    "pending": [
-    "W8-N1（generate-labels falsy 覆盖）/W8-N2（CurlAveHttp 临时配置安全硬化）非阻断待 Lead 裁定；合并 feat/m6-w8 后复验",
-    "W1/W2/W4/W5/W6/W7/W8 非阻塞遗留与 spec/README 文本同步（corrupt Huffman 文案、br DIV-M6-007、W6-N1..N10、W7-N1..N12、W8-N3..N7、W4-B1 注记等）",
-    "M6 Gate 6 用户审批"
+    "W8 残余非阻塞：W8-N3（1e400 4 例，建议并入 DIV-M6-005 注记）/W8-N4（/api/wallet/query 串行）/W8-R1（嵌套对象参数父键空白 trim 微边缘）/W8-N6 合成域残余",
+    "W1/W2/W4/W5/W6/W7 其余非阻塞遗留与 spec/README 文本同步",
+    "用户 Gate 6 审批"
    ]
   },
   "M7": {
@@ -4603,7 +4608,10 @@
    "docs/rust-migration/gates/qa-m2-m5-spec-reverify.md",
    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
    "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
-   "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md"
+   "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md",
+   "docs/rust-migration/gates/qa-m2-t2-t4-verification.md",
+   "docs/rust-migration/gates/qa-m2-t2-t4-reverify.md",
+   "docs/rust-migration/gates/qa-m2-t2-t4-reverify2.md"
   ],
   "M3": [
    "docs/rust-migration/gates/qa-m3-analysis-tools-verification.md",
@@ -4627,7 +4635,9 @@
    "docs/rust-migration/gates/qa-m3-tools-batch3-verification.md",
    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-verification.md",
-   "docs/rust-migration/gates/qa-m3-wallet-profile-scoring-verification.md"
+   "docs/rust-migration/gates/qa-m3-wallet-profile-scoring-verification.md",
+   "docs/rust-migration/gates/qa-m3-t13-daily-verification.md",
+   "docs/rust-migration/gates/qa-m3-t13-daily-reverify.md"
   ],
   "M4": [
    "docs/rust-migration/gates/qa-m4-collector-core-verification.md",
@@ -4642,7 +4652,8 @@
    "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md",
    "docs/rust-migration/gates/qa-m5-spec-review-traders-live.md",
    "docs/rust-migration/gates/qa-m5-traders-live-spec-review.md",
-   "docs/rust-migration/gates/qa-m5-traders-live-verification.md"
+   "docs/rust-migration/gates/qa-m5-traders-live-verification.md",
+   "docs/rust-migration/gates/qa-m5-t9-harness-verification.md"
   ],
   "M6": [
    "docs/rust-migration/gates/qa-m6-w1-verification.md",
@@ -4658,7 +4669,8 @@
    "docs/rust-migration/gates/qa-m6-w6-verification.md",
    "docs/rust-migration/gates/qa-m6-w7-verification.md",
    "docs/rust-migration/gates/qa-m6-w8-verification.md",
-   "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md"
+   "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md",
+   "docs/rust-migration/gates/qa-m6-w8-reverify.md"
   ]
  },
  "keyCommands": [
@@ -4677,18 +4689,19 @@
   "cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status"
  ],
  "blockers": [
-  "M1–M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 6 awaiting user approval",
-  "M6: W8-N1/N2 non-blocking follow-ups pending Lead ruling (fix WIP branch feat/m6-w8 unmerged/not QA); W1/W2/W4/W5/W6/W7/W8 non-blocking items & spec text sync before Gate 6",
-  "M3: T13 daily/scan-copy on unmerged branch feat/m3-t13-daily (WIP not QA); real PostgREST/DB tool gateways placeholder; W4 web not yet switched to shared richer-analysis::case_collection; overall Gate 3 pending",
-  "M5: production bridge/adapters/CLI, full M5-T9 oracle/coverage (29/7/119/490 diff gate), OQ-M5-16 OPEN; non-blocking residuals pending",
-  "M2 T2–T7/T9 on unmerged branch feat/m2-t2-t4 (WIP not QA); DB/TickQueryClient adapter/runner wiring/factorSellFilter T6/E1 pending; M4 real network adapter/$jsDecimal core codec N2/N14 pending",
-  "M1 awaiting Gate 1; core/t3-extra 87 fixtures not wired; point-type/backtest fixture-index specSha drift pending"
+  "M1–M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 3/5/6/2/1/4 awaiting user approval",
+  "M2: T5/T7 QA in-flight (b0e5378b5; qa-m2-t5-t7-verification.md pending, NOT PASS); T6 sell path WIP uncommitted on feat/m2-t2-t4 (unmerged/not PASS); T9 E2E/real Gate pending; DB/TickQueryClient adapter, runner production wiring, E1 platform union, factorSellFilter T6 pending",
+  "M3: Gate 3 awaiting user approval; real PostgREST/DB transport placeholder (fail-loud); W4 web not yet switched to shared richer-analysis::case_collection; T13 non-blocking residuals (gzip bytes/error text/OQ-7 run-daily not migrated)",
+  "M4: real ANKR WSS/HTTP/ethers adapter unimplemented; $jsDecimal not in core codec (N2); N14 synthetic large replay boundary pending",
+  "M5: full production adapter/CLI (DB/collector/ChainRpc/PriceOracle/Trader bridge/ExecutorRepo/EnginePorts) missing; some eng-* unrecorded (gate0 7/11); OQ-M5-16 OPEN; 182 large fixtures missing; M5-T9 N1–N7 + existing non-blocking residuals",
+  "M6: Gate 6 awaiting user approval; W8 residuals N3/N4/R1/N6 non-blocking; W1/W2/W4/W5/W6/W7 non-blocking items & spec text sync pending",
+  "M1: awaiting Gate 1; core/t3-extra 87 fixtures not wired; point-type/backtest fixture-index specSha drift pending"
  ],
  "nextSteps": [
-  "M6: await user Gate 6 approval; rule on W8-N1/N2 (merge feat/m6-w8 fix then reverify); clean non-blocking items & spec/README sync",
-  "M3: merge/accept T13 daily/scan-copy (feat/m3-t13-daily); implement real PostgREST gateway; switch W4 web to shared case_collection core; prepare Gate 3",
-  "M5: finish production bridge/adapters/CLI + full M5-T9 oracle/coverage (29/7/119/490 diff gate); close OQ-M5-16; clean residuals; prepare Gate 5",
-  "M2: advance feat/m2-t2-t4 (T2–T7/T9) & QA; wire DB/TickQueryClient adapter/runner/factorSellFilter T6/E1",
+  "M6: await user Gate 6 approval; handle/record W8-N3/N4/R1/N6; clean W1–W7 non-blocking items & spec/README sync",
+  "M3: await user Gate 3 approval; implement real PostgREST/DB transport; switch W4 web to shared case_collection core; close T13 non-blocking residuals",
+  "M5: await user Gate 5 approval; finish production adapter/CLI, remaining eng-* recording, 182 large fixtures; close OQ-M5-16; clean N1–N7",
+  "M2: finish T5/T7 QA (qa-m2-t5-t7-verification.md); finish/merge/reverify T6 sell path; add T9 E2E/real Gate, DB/TickQueryClient adapter, runner production entry, E1 platform union; prepare Gate 2",
   "M4: real ANKR WSS/HTTP/ethers adapter, $jsDecimal into core codec, confirm N14 boundary; prepare Gate 4",
   "M1: await user Gate 1; wire t3-extra & clean spec/index sha drift; sync ledgers before each Gate"
  ]
