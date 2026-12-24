@@ -1360,7 +1360,7 @@ function checkRostersLoader001(fx) {
         ...manRaw.wallets.filter((w) => typeof w === 'string' && w).map((w) => w.toLowerCase()),
     ]);
     checkLoaderSet(e.realSybil, sybExp, 'realSybil');
-    assertEq(e.realSybil.size, 825, 'realSybil size 825');
+    assertEq(e.realSybil.size, 831, 'realSybil size 831（含 daily 2026-12-25 roster 更新）');
     const ccRaw = rd('cheat-crew-wallets.json');
     const ccExp = uniqSorted(ccRaw.wallets.map((w) => (typeof w === 'string' ? w : w.address).toLowerCase()));
     checkLoaderSet(e.realCheatCrew, ccExp, 'realCheatCrew');
