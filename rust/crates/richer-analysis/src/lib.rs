@@ -1,4 +1,6 @@
-//! richer-analysis — M3: TPA gate / sell gate layer / sell-side analysis helpers.
+//! richer-analysis — M3: TPA gate / sell gate layer / sell-side analysis helpers /
+//! buy-point analysis (snapshot, mapper, service, participant profile, gate-layer BP,
+//! retained judges) + cheat-snapshot pure core.
 //!
 //! Semantic spec: `docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md`
 //! (baseline `093732b3`). Pure functions; clock/DB/builder/scorer are injected
@@ -6,6 +8,8 @@
 
 pub const CRATE_NAME: &str = "richer-analysis";
 
+pub mod buy_point;
+pub mod cheat_snapshot;
 pub mod engine_contract;
 pub mod factor_sell_filter;
 pub mod jstime;

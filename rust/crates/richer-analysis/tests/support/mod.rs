@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod buy_point_ops;
 pub mod fake_db;
 pub mod ops;
 pub mod sha256;

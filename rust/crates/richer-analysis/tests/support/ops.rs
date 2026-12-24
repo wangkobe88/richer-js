@@ -112,6 +112,9 @@ fn jsval_to_str(v: &JsVal) -> String {
 // ───────────────────────── main dispatch ─────────────────────────
 
 pub fn run_op(op: &str, input_raw: &Value) -> Result<Value, OpErr> {
+    if let Some(r) = super::buy_point_ops::run_bp_op(op, input_raw) {
+        return r;
+    }
     let i = js(input_raw.clone());
     match op {
         // ── conviction ──
