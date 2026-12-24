@@ -353,7 +353,7 @@ fn loopback_w7_pages_routes_and_negatives() {
     assert!(r.body.is_empty());
     assert!(r.header("content-length").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0) > 0);
 
-    // Method/path misses + W8/D routes remain 404.
+    // Method/path misses + D routes remain 404 (W8 mounted alongside W7).
     for (method, path) in [
         ("GET", "/api/events/purge"),
         ("DELETE", "/api/events"),
@@ -361,8 +361,8 @@ fn loopback_w7_pages_routes_and_negatives() {
         ("GET", "/api/model-metrics/a/b"),
         ("GET", "/api/experiment/exp-w7-1/metrics"),
         ("GET", "/api/experiment/exp-w7-1/narrative-rounds"),
-        ("GET", "/api/wallet-analysis/token-count"),
-        ("GET", "/api/platform/tokens"),
+        ("GET", "/api/not-mounted"),
+        ("GET", "/api/another-missing"),
     ] {
         let r = http_request(addr, method, path, &[], None);
         assert_eq!(r.status, 404, "{method} {path}");

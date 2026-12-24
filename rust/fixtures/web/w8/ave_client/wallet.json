@@ -1,0 +1,1805 @@
+{
+  "schema": "ave-client-cases/v1",
+  "id": "w8-ave-client-wallet",
+  "slice": "w8",
+  "description": "AveWalletAPI contract: pnl/info/tokens/smart-wallets validation, query order, mapping",
+  "cases": [
+    {
+      "id": "w8c-wallet-pnl-full",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        " 0xW ",
+        " bsc ",
+        " 0xT ",
+        0,
+        null,
+        50,
+        "lid"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"account_address\":\"0xAcc\",\"token_address\":\"0xTokAcc\",\"total_purchased_usd\":\"100.5\",\"total_purchase_amount\":\"50\",\"total_purchase\":\"3\",\"average_purchase_price_usd\":\"2.01\",\"max_single_purchase_usd\":\"60\",\"total_sold_usd\":\"80.25\",\"total_sold_amount\":\"40\",\"total_sold\":\"2\",\"average_sold_price_usd\":\"2.0\",\"max_single_sold_usd\":\"50\",\"first_purchase_time\":\"2026-12-01T00:00:00Z\",\"first_sold_time\":\"\",\"last_purchase_time\":\"2026-12-02T00:00:00Z\",\"last_sold_time\":null,\"profit_realized\":\"12.5\"}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=0xW&chain=bsc&token_address=0xT&page_size=50&from_time=0&last_id=lid",
+        "query_string": "wallet_address=0xW&chain=bsc&token_address=0xT&page_size=50&from_time=0&last_id=lid",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "0xW"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "0xT"
+          ],
+          [
+            "page_size",
+            "50"
+          ],
+          [
+            "from_time",
+            "0"
+          ],
+          [
+            "last_id",
+            "lid"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "0xAcc",
+        "token_address": "0xTokAcc",
+        "total_purchased_usd": 100.5,
+        "total_purchase_amount": 50,
+        "total_purchase": 3,
+        "average_purchase_price_usd": 2.01,
+        "max_single_purchase_usd": 60,
+        "total_sold_usd": 80.25,
+        "total_sold_amount": 40,
+        "total_sold": 2,
+        "average_sold_price_usd": 2,
+        "max_single_sold_usd": 50,
+        "first_purchase_time": "2026-12-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "2026-12-02T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": 12.5
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-defaults",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "w",
+        "token_address": "t",
+        "total_purchased_usd": null,
+        "total_purchase_amount": null,
+        "total_purchase": null,
+        "average_purchase_price_usd": null,
+        "max_single_purchase_usd": null,
+        "total_sold_usd": null,
+        "total_sold_amount": null,
+        "total_sold": null,
+        "average_sold_price_usd": null,
+        "max_single_sold_usd": null,
+        "first_purchase_time": "0001-01-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "0001-01-01T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": null
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-minus-one-null-lastid",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t",
+        -1,
+        null,
+        100,
+        null
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "w",
+        "token_address": "t",
+        "total_purchased_usd": null,
+        "total_purchase_amount": null,
+        "total_purchase": null,
+        "average_purchase_price_usd": null,
+        "max_single_purchase_usd": null,
+        "total_sold_usd": null,
+        "total_sold_amount": null,
+        "total_sold": null,
+        "average_sold_price_usd": null,
+        "max_single_sold_usd": null,
+        "first_purchase_time": "0001-01-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "0001-01-01T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": null
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-string-minus-one",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t",
+        "-1",
+        "0"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100&from_time=-1&to_time=0",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100&from_time=-1&to_time=0",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ],
+          [
+            "from_time",
+            "-1"
+          ],
+          [
+            "to_time",
+            "0"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "w",
+        "token_address": "t",
+        "total_purchased_usd": null,
+        "total_purchase_amount": null,
+        "total_purchase": null,
+        "average_purchase_price_usd": null,
+        "max_single_purchase_usd": null,
+        "total_sold_usd": null,
+        "total_sold_amount": null,
+        "total_sold": null,
+        "average_sold_price_usd": null,
+        "max_single_sold_usd": null,
+        "first_purchase_time": "0001-01-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "0001-01-01T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": null
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-empty-lastid",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t",
+        -1,
+        -1,
+        100,
+        ""
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "w",
+        "token_address": "t",
+        "total_purchased_usd": null,
+        "total_purchase_amount": null,
+        "total_purchase": null,
+        "average_purchase_price_usd": null,
+        "max_single_purchase_usd": null,
+        "total_sold_usd": null,
+        "total_sold_amount": null,
+        "total_sold": null,
+        "average_sold_price_usd": null,
+        "max_single_sold_usd": null,
+        "first_purchase_time": "0001-01-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "0001-01-01T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": null
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-weird-data",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"wallet_address\":\"0xFallback\",\"total_purchase\":\"abc\",\"total_sold\":\"--\",\"total_purchased_usd\":\"abc\",\"profit_realized\":\"12\",\"max_single_sold_usd\":0}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "account_address": "0xFallback",
+        "token_address": "t",
+        "total_purchased_usd": null,
+        "total_purchase_amount": null,
+        "total_purchase": null,
+        "average_purchase_price_usd": null,
+        "max_single_purchase_usd": null,
+        "total_sold_usd": null,
+        "total_sold_amount": null,
+        "total_sold": 0,
+        "average_sold_price_usd": null,
+        "max_single_sold_usd": 0,
+        "first_purchase_time": "0001-01-01T00:00:00Z",
+        "first_sold_time": "0001-01-01T00:00:00Z",
+        "last_purchase_time": "0001-01-01T00:00:00Z",
+        "last_sold_time": "0001-01-01T00:00:00Z",
+        "profit_realized": 12
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-validation-wallet-empty",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "",
+        "bsc",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-validation-wallet-whitespace",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "  ",
+        "bsc",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-validation-wallet-nonstring",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123,
+        "bsc",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-validation-chain",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-validation-token",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        null
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-pnl-result-null",
+      "class": "wallet",
+      "method": "getWalletPnL",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/pnl",
+        "url": "https://prod.ave-api.com/v2/address/pnl?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'data')",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-wallet-info-full",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        " 0xW ",
+        " bsc "
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"total_balance\":\"123.45\",\"total_win_ratio\":\"0.6\",\"total_profit\":\"50\",\"total_profit_ratio\":\"0.4\",\"main_token_price\":\"600\",\"main_token_symbol\":\"BNB\",\"total_purchase\":\"10\",\"total_sold\":\"4\",\"wallet_age\":\"30\",\"wallet_chain_info\":[{\"chain\":\"bsc\",\"balance\":\"1\"}]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo?wallet_address=0xW&chain=bsc",
+        "query_string": "wallet_address=0xW&chain=bsc",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "0xW"
+          ],
+          [
+            "chain",
+            "bsc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "total_balance": 123.45,
+        "total_win_ratio": 0.6,
+        "total_profit": 50,
+        "total_profit_ratio": 0.4,
+        "main_token_price": 600,
+        "main_token_symbol": "BNB",
+        "total_purchase": 10,
+        "total_sold": 4,
+        "wallet_age": 30,
+        "wallet_chain_info": [
+          {
+            "chain": "bsc",
+            "balance": "1"
+          }
+        ],
+        "wallet_address": " 0xW ",
+        "chain": " bsc "
+      }
+    },
+    {
+      "id": "w8c-wallet-info-defaults",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo?wallet_address=w&chain=bsc",
+        "query_string": "wallet_address=w&chain=bsc",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "total_balance": null,
+        "total_win_ratio": null,
+        "total_profit": null,
+        "total_profit_ratio": null,
+        "main_token_price": null,
+        "main_token_symbol": "",
+        "total_purchase": null,
+        "total_sold": null,
+        "wallet_age": null,
+        "wallet_chain_info": [],
+        "wallet_address": "w",
+        "chain": "bsc"
+      }
+    },
+    {
+      "id": "w8c-wallet-info-validation-wallet",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "",
+        "bsc"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-info-validation-wallet-nonstring",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123,
+        "bsc"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-info-validation-chain",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "  "
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-info-validation-chain-nonstring",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-info-result-null",
+      "class": "wallet",
+      "method": "getWalletInfo",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo?wallet_address=w&chain=bsc",
+        "query_string": "wallet_address=w&chain=bsc",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'data')",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-full",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[{\"token\":\"0xaa\",\"chain\":\"bsc\",\"logo_url\":\"https://logo\",\"symbol\":\"AAA\",\"risk_level\":\"2\",\"risk_score\":\"5\",\"last_txn_time\":\"1700000100\",\"total_profit\":\"12.5\",\"total_profit_ratio\":\"0.5\",\"unrealized_profit\":\"3\",\"realized_profit\":\"9.5\",\"balance_amount\":\"100\",\"balance_usd\":\"20\",\"total_purchase_usd\":\"10\",\"average_purchase_price_usd\":\"0.1\",\"total_sold_usd\":\"5\",\"average_sold_price_usd\":\"0.2\",\"total_transfer_in_amount\":\"1\",\"total_transfer_out_amount\":\"2\",\"total_purchase\":\"3\",\"total_sold\":\"1\",\"main_token_price\":\"600\",\"main_token_symbol\":\"BNB\",\"current_price_usd\":\"0.2\"},null,{}]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_string": "wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "profit_usd"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ],
+          [
+            "hide_sold",
+            "false"
+          ],
+          [
+            "hide_small",
+            "false"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "pageNO",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "token": "0xaa",
+          "chain": "bsc",
+          "logo_url": "https://logo",
+          "symbol": "AAA",
+          "risk_level": 2,
+          "risk_score": 5,
+          "last_txn_time": 1700000100,
+          "total_profit": 12.5,
+          "total_profit_ratio": 0.5,
+          "unrealized_profit": 3,
+          "realized_profit": 9.5,
+          "balance_amount": 100,
+          "balance_usd": 20,
+          "total_purchase_usd": 10,
+          "average_purchase_price_usd": 0.1,
+          "total_sold_usd": 5,
+          "average_sold_price_usd": 0.2,
+          "total_transfer_in_amount": 1,
+          "total_transfer_out_amount": 2,
+          "total_purchase": 3,
+          "total_sold": 1,
+          "main_token_price": 600,
+          "main_token_symbol": "BNB",
+          "current_price_usd": 0.2
+        },
+        {
+          "token": "",
+          "chain": "",
+          "logo_url": "",
+          "symbol": "",
+          "risk_level": null,
+          "risk_score": null,
+          "last_txn_time": null,
+          "total_profit": null,
+          "total_profit_ratio": null,
+          "unrealized_profit": null,
+          "realized_profit": null,
+          "balance_amount": null,
+          "balance_usd": null,
+          "total_purchase_usd": null,
+          "average_purchase_price_usd": null,
+          "total_sold_usd": null,
+          "average_sold_price_usd": null,
+          "total_transfer_in_amount": null,
+          "total_transfer_out_amount": null,
+          "total_purchase": null,
+          "total_sold": null,
+          "main_token_price": null,
+          "main_token_symbol": "",
+          "current_price_usd": null
+        }
+      ]
+    },
+    {
+      "id": "w8c-wallet-tokens-custom",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "balance_usd",
+        "asc",
+        true,
+        true,
+        50,
+        2
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc&sort=balance_usd&sort_dir=asc&hide_sold=true&hide_small=true&pageSize=50&pageNO=2",
+        "query_string": "wallet_address=w&chain=bsc&sort=balance_usd&sort_dir=asc&hide_sold=true&hide_small=true&pageSize=50&pageNO=2",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "balance_usd"
+          ],
+          [
+            "sort_dir",
+            "asc"
+          ],
+          [
+            "hide_sold",
+            "true"
+          ],
+          [
+            "hide_small",
+            "true"
+          ],
+          [
+            "pageSize",
+            "50"
+          ],
+          [
+            "pageNO",
+            "2"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-wallet-tokens-null-defaults",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc",
+        "query_string": "wallet_address=w&chain=bsc",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-wallet-tokens-validation-wallet",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "",
+        "bsc"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-validation-wallet-nonstring",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        false,
+        "bsc"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-validation-chain",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-validation-chain-nonstring",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        1
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-data-object",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_string": "wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "profit_usd"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ],
+          [
+            "hide_sold",
+            "false"
+          ],
+          [
+            "hide_small",
+            "false"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "pageNO",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "data is not iterable",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-wallet-tokens-data-string",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":\"ab\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_string": "wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "profit_usd"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ],
+          [
+            "hide_sold",
+            "false"
+          ],
+          [
+            "hide_small",
+            "false"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "pageNO",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "token": "",
+          "chain": "",
+          "logo_url": "",
+          "symbol": "",
+          "risk_level": null,
+          "risk_score": null,
+          "last_txn_time": null,
+          "total_profit": null,
+          "total_profit_ratio": null,
+          "unrealized_profit": null,
+          "realized_profit": null,
+          "balance_amount": null,
+          "balance_usd": null,
+          "total_purchase_usd": null,
+          "average_purchase_price_usd": null,
+          "total_sold_usd": null,
+          "average_sold_price_usd": null,
+          "total_transfer_in_amount": null,
+          "total_transfer_out_amount": null,
+          "total_purchase": null,
+          "total_sold": null,
+          "main_token_price": null,
+          "main_token_symbol": "",
+          "current_price_usd": null
+        },
+        {
+          "token": "",
+          "chain": "",
+          "logo_url": "",
+          "symbol": "",
+          "risk_level": null,
+          "risk_score": null,
+          "last_txn_time": null,
+          "total_profit": null,
+          "total_profit_ratio": null,
+          "unrealized_profit": null,
+          "realized_profit": null,
+          "balance_amount": null,
+          "balance_usd": null,
+          "total_purchase_usd": null,
+          "average_purchase_price_usd": null,
+          "total_sold_usd": null,
+          "average_sold_price_usd": null,
+          "total_transfer_in_amount": null,
+          "total_transfer_out_amount": null,
+          "total_purchase": null,
+          "total_sold": null,
+          "main_token_price": null,
+          "main_token_symbol": "",
+          "current_price_usd": null
+        }
+      ]
+    },
+    {
+      "id": "w8c-wallet-tokens-result-null",
+      "class": "wallet",
+      "method": "getWalletTokens",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/walletinfo/tokens",
+        "url": "https://prod.ave-api.com/v2/address/walletinfo/tokens?wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_string": "wallet_address=w&chain=bsc&sort=profit_usd&sort_dir=desc&hide_sold=false&hide_small=false&pageSize=100&pageNO=1",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "profit_usd"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ],
+          [
+            "hide_sold",
+            "false"
+          ],
+          [
+            "hide_small",
+            "false"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "pageNO",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'data')",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-wallet-smart-full",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        " bsc ",
+        "total_profit",
+        "desc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[{\"wallet_address\":\"0xSW\",\"tag\":\"smart\",\"extra_info\":{\"a\":1},\"tag_items\":[\"x\"],\"chain\":\"bsc\",\"total_trades\":\"20\",\"buy_trades\":10,\"sell_trades\":10,\"token_profit_rate\":\"0.5\",\"total_profit\":\"100.5\",\"total_profit_rate\":\"0.7\",\"total_volume\":\"1000\",\"total_purchase\":\"600\",\"total_sold\":\"400\",\"profit_above_900_percent_num\":\"2\",\"profit_300_500_percent_num\":1,\"profit_500_900_percent_num\":0,\"profit_300_900_percent_num\":0,\"profit_100_300_percent_num\":3,\"profit_10_100_percent_num\":4,\"profit_neg10_10_percent_num\":0,\"profit_neg50_neg10_percent_num\":0,\"profit_neg100_neg50_percent_num\":0,\"last_trade_time\":\"1700000200\",\"remark\":\"r\"},null,{}]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/smart_wallet/list",
+        "url": "https://prod.ave-api.com/v2/address/smart_wallet/list?chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_string": "chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_pairs": [
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "total_profit"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "wallet_address": "0xSW",
+          "tag": "smart",
+          "extra_info": {
+            "a": 1
+          },
+          "tag_items": [
+            "x"
+          ],
+          "chain": "bsc",
+          "total_trades": "20",
+          "buy_trades": 10,
+          "sell_trades": 10,
+          "token_profit_rate": "0.5",
+          "total_profit": "100.5",
+          "total_profit_rate": "0.7",
+          "total_volume": "1000",
+          "total_purchase": "600",
+          "total_sold": "400",
+          "profit_above_900_percent_num": "2",
+          "profit_300_500_percent_num": 1,
+          "profit_500_900_percent_num": 0,
+          "profit_300_900_percent_num": 0,
+          "profit_100_300_percent_num": 3,
+          "profit_10_100_percent_num": 4,
+          "profit_neg10_10_percent_num": 0,
+          "profit_neg50_neg10_percent_num": 0,
+          "profit_neg100_neg50_percent_num": 0,
+          "last_trade_time": "1700000200",
+          "remark": "r"
+        },
+        {
+          "wallet_address": "",
+          "tag": "",
+          "extra_info": "",
+          "tag_items": [],
+          "chain": "",
+          "total_trades": 0,
+          "buy_trades": 0,
+          "sell_trades": 0,
+          "token_profit_rate": "",
+          "total_profit": "",
+          "total_profit_rate": "",
+          "total_volume": "",
+          "total_purchase": "",
+          "total_sold": "",
+          "profit_above_900_percent_num": 0,
+          "profit_300_500_percent_num": 0,
+          "profit_500_900_percent_num": 0,
+          "profit_300_900_percent_num": 0,
+          "profit_100_300_percent_num": 0,
+          "profit_10_100_percent_num": 0,
+          "profit_neg10_10_percent_num": 0,
+          "profit_neg50_neg10_percent_num": 0,
+          "profit_neg100_neg50_percent_num": 0,
+          "last_trade_time": "",
+          "remark": ""
+        }
+      ]
+    },
+    {
+      "id": "w8c-wallet-smart-defaults",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/smart_wallet/list",
+        "url": "https://prod.ave-api.com/v2/address/smart_wallet/list?chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_string": "chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_pairs": [
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "total_profit"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-wallet-smart-custom",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "bsc",
+        "win_rate",
+        "asc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/smart_wallet/list",
+        "url": "https://prod.ave-api.com/v2/address/smart_wallet/list?chain=bsc&sort=win_rate&sort_dir=asc",
+        "query_string": "chain=bsc&sort=win_rate&sort_dir=asc",
+        "query_pairs": [
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "win_rate"
+          ],
+          [
+            "sort_dir",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-wallet-smart-validation-chain-empty",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-smart-validation-chain-whitespace",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "  "
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-smart-validation-chain-nonstring",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-wallet-smart-data-object",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/smart_wallet/list",
+        "url": "https://prod.ave-api.com/v2/address/smart_wallet/list?chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_string": "chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_pairs": [
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "total_profit"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "data is not iterable",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-wallet-smart-result-null",
+      "class": "wallet",
+      "method": "getSmartWallets",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/smart_wallet/list",
+        "url": "https://prod.ave-api.com/v2/address/smart_wallet/list?chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_string": "chain=bsc&sort=total_profit&sort_dir=desc",
+        "query_pairs": [
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "sort",
+            "total_profit"
+          ],
+          [
+            "sort_dir",
+            "desc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'data')",
+        "js_only": true
+      }
+    }
+  ]
+}

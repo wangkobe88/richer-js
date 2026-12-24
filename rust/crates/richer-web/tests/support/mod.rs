@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod w4;
+pub mod w8;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -134,6 +135,9 @@ pub struct CaseSpec {
     pub fake_fs: Option<FakeFsSpec>,
     #[serde(default)]
     pub fake_http: Option<FakeHttpSpec>,
+    /// W8: AVE client stub queue (separate from W7's `fake_http` responses).
+    #[serde(default)]
+    pub ave_http: Option<AveHttpSpec>,
     #[serde(default)]
     pub steps: Option<Vec<StepSpec>>,
 }
@@ -142,6 +146,12 @@ pub struct CaseSpec {
 pub struct FakeHttpSpec {
     #[serde(default)]
     pub responses: BTreeMap<String, FakeHttpReply>,
+}
+
+#[derive(Debug, Deserialize, Clone, Default)]
+pub struct AveHttpSpec {
+    #[serde(default)]
+    pub stubs: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize, Clone, Default)]
@@ -248,6 +258,8 @@ pub struct ExpectSpec {
     pub db_calls_prefix: Option<Vec<Value>>,
     #[serde(default)]
     pub http_calls: Option<Vec<Value>>,
+    #[serde(default)]
+    pub http_calls_prefix: Option<Vec<Value>>,
 }
 
 pub fn fixtures_dir() -> PathBuf {
@@ -276,7 +288,8 @@ pub fn load_spec(path: &Path) -> SpecFile {
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
         spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4"
-            || spec.slice == "w5" || spec.slice == "w6" || spec.slice == "w7",
+            || spec.slice == "w5" || spec.slice == "w6" || spec.slice == "w7"
+            || spec.slice == "w8",
         "fixture slice {}",
         path.display()
     );
@@ -526,6 +539,7 @@ fn build_case_app(
     case: &CaseSpec,
     clock: Arc<dyn WebClock>,
     http: Option<Arc<FixtureHttp>>,
+    ave: Option<Arc<richer_web::services::ave_client::FakeAveHttp>>,
 ) -> (
     richer_web::WebApp,
     Arc<richer_web::FakeDb>,
@@ -593,6 +607,9 @@ fn build_case_app(
     if let Some(http_client) = http {
         state = state.with_http_client(http_client);
     }
+    if let Some(ave_http) = ave {
+        state = state.with_ave_http(ave_http);
+    }
     if let Some(boot_ms) = case.boot_at_ms {
         let iso = richer_web::time_fmt::iso_from_ms(boot_ms as f64)
             .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
@@ -603,6 +620,17 @@ fn build_case_app(
     (app, db, wait_state)
 }
 
+/// Build the W8 AVE HTTP fake from `ave_http.stubs` (when present).
+fn build_ave_http(
+    case: &CaseSpec,
+) -> Option<Arc<richer_web::services::ave_client::FakeAveHttp>> {
+    let spec = case.ave_http.as_ref()?;
+    Some(Arc::new(
+        richer_web::services::ave_client::FakeAveHttp::new(spec.stubs.clone())
+            .expect("ave_http stubs"),
+    ))
+}
+
 /// Execute one fixture case through the pure `WebApp` pipeline (zero network).
 pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     let clock: Arc<dyn WebClock> = Arc::new(FixedClock::from_i64(case.clock.now_ms));
@@ -610,12 +638,16 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         .fake_http
         .clone()
         .map(|spec| Arc::new(FixtureHttp::new(spec)));
-    let (app, db, wait_state) = build_case_app(case, clock, http.clone());
+    let ave = build_ave_http(case);
+    let (app, db, wait_state) = build_case_app(case, clock, http.clone(), ave.clone());
     let req = build_request(&case.request);
     let response = app.handle(req);
     richer_web::w4::sync::wait_idle(&wait_state.case_collections);
     let db_calls = db.calls_json();
-    let http_calls = http.map(|h| h.calls_json()).unwrap_or_default();
+    let mut http_calls = http.map(|h| h.calls_json()).unwrap_or_default();
+    if let Some(a) = &ave {
+        http_calls.extend(a.calls_json());
+    }
     CaseOutcome {
         response,
         db_calls,
@@ -677,7 +709,9 @@ fn assert_steps_case(case: &CaseSpec, steps: &[StepSpec]) -> Result<(), String> 
         .fake_http
         .clone()
         .map(|spec| Arc::new(FixtureHttp::new(spec)));
-    let (app, db, _wait_state) = build_case_app(case, clock_dyn, http.clone());
+    let ave = build_ave_http(case);
+    let (app, db, _wait_state) =
+        build_case_app(case, clock_dyn, http.clone(), ave.clone());
     for (idx, step) in steps.iter().enumerate() {
         let ms = step
             .clock
@@ -686,7 +720,8 @@ fn assert_steps_case(case: &CaseSpec, steps: &[StepSpec]) -> Result<(), String> 
             .unwrap_or(case.clock.now_ms as f64);
         clock.set(ms);
         let before_db = db.calls_json().len();
-        let before_http = http.as_ref().map(|h| h.calls_json().len()).unwrap_or(0);
+        let before_http = http.as_ref().map(|h| h.calls_json().len()).unwrap_or(0)
+            + ave.as_ref().map(|h| h.calls_json().len()).unwrap_or(0);
         let req = build_request(&step.request);
         let response = app.handle(req);
         let all_db = db.calls_json();
@@ -695,7 +730,10 @@ fn assert_steps_case(case: &CaseSpec, steps: &[StepSpec]) -> Result<(), String> 
         } else {
             Vec::new()
         };
-        let all_http = http.as_ref().map(|h| h.calls_json()).unwrap_or_default();
+        let mut all_http = http.as_ref().map(|h| h.calls_json()).unwrap_or_default();
+        if let Some(a) = &ave {
+            all_http.extend(a.calls_json());
+        }
         let http_delta = if before_http <= all_http.len() {
             all_http[before_http..].to_vec()
         } else {
@@ -844,6 +882,23 @@ fn assert_single_expect(
             return Err(format!(
                 "[{case_id}] http_calls {got} != expected {want}"
             ));
+        }
+    }
+    if let Some(prefix) = &expect.http_calls_prefix {
+        if http_calls.len() < prefix.len() {
+            return Err(format!(
+                "[{case_id}] http_calls prefix expected {} calls, got {}",
+                prefix.len(),
+                http_calls.len()
+            ));
+        }
+        for (i, want) in prefix.iter().enumerate() {
+            if !json_equal_ignore_object_order(&http_calls[i], want) {
+                return Err(format!(
+                    "[{case_id}] http_calls[{i}] {} != expected {}",
+                    http_calls[i], want
+                ));
+            }
         }
     }
     Ok(())

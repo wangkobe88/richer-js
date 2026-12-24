@@ -226,8 +226,8 @@ fn loopback_w2_crud_and_data_routes() {
         .unwrap_or(0)
         > 0);
 
-    // Unknown / W8 routes remain 404 (W4–W7 mounted); D route metrics stays 404.
-    let r = http_request(addr, "GET", "/api/wallet-analysis/token-count", &[], None);
+    // Unknown routes remain 404 (W1–W8 mounted); D route metrics stays 404.
+    let r = http_request(addr, "GET", "/api/not-mounted", &[], None);
     assert_eq!(r.status, 404);
     assert_eq!(r.json(), json!({"success": false, "error": "Not found"}));
     let r = http_request(addr, "GET", &format!("/api/experiment/{EXP}/metrics"), &[], None);
