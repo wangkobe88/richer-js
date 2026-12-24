@@ -157,6 +157,13 @@
    "commit": "baseline 093732b3",
    "summary": "JS M5 默认 corpusEnrich.enabled=true 会异步调用 TokenCorpusEnricher 补采语料并 updateTokenCorpus/raw_api_data；Rust 不迁 TokenCorpusEnricher/IpfsCacheWriter（Gate 0 排除），不补采/不写语料字段，但保留 saveToken 的 narrative_material_id 提取落列；对应 M6/叙事离线语料完整性差异",
    "status": "accepted-lead (Gate0 narrative exclusion; M5 S11)"
+  },
+  {
+   "id": "DIV-M3-SGL-001",
+   "module": "richer-analysis/sell_gate_layer",
+   "commit": "e562c18d86ee6c95731890384254f2e845a41952 (JS branch loop/case-20261224-1610Z-e53c675f/P-20261224-1610-late-profitlock-loss-exempt; not yet on main)",
+   "summary": "JS 新增豁免分支（P-20261224-1610）：late_pit 高三档 profitLockExit ∧ profitPercent<=0（无利可锁）→ famous/smart 豁免码 profit_lock_loss（SG 保持 SG8，遵循 T318/T443 新豁免不 bump 先例；标签 SELL_GATE_EXEMPT_LABELS 新键）。Rust 镜像 rust/crates/richer-analysis/src/sell_gate_layer.rs 尚未同步该分支（仍 SG8 无 profit_lock_loss：同帧 famous/smart 照拦）；现有 fixtures（rust/fixtures/analysis/tpa-sell/sell-gate-layer.json 等）用例均为 profitPercent=105>0 不受影响、未重录；回填状态=pending（需在相关 Gate 清零前同步 Rust crate + sell_gate_layer_units/engine_contract_units/support/ops + 重录 fixtures + docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md §3.4/§3.5）",
+   "status": "open — JS ahead; Rust/spec/fixtures backfill pending (awaiting Lead/post-ab tracking)"
   }
  ]
 }
