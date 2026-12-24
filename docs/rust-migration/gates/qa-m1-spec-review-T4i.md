@@ -1,5 +1,7 @@
 # QA 预审报告：M1-T4i（richer-fa 横切：子集快路径 / 触发预筛 / 热路径 / 键集完整性）
 
+> **r2 复验最终结论（2026-12-24 追加）：PASS — B1–B4 与非阻断勘误已闭合，Lead Q2/Q5/Q6 裁定已写入 spec 并核对一致；剩余阻断 0 项。详见文末 §6。**
+
 - 审阅人：rm-qa（独立预审）
 - 日期：2026-12-24
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；`git diff 093732b3..HEAD -- src/services/FourMemeFactorAggregator.js` 为空
@@ -206,3 +208,74 @@
 | B4 | T4b spec L428 “neededKeys 返回 490” 与 JS 实测 base 445 不符（Lead Q1 已签以实测为准）；D1 行号 L403 → L428 | `M1-T4b-spec.md` L428；T4i L134 |
 
 > 其余非阻断勘误（§2）建议随本轮修订一并处理；Q9/Q3/Q1 已核对通过，Q2/Q5/Q6 需 Lead 落定后方可进入实现/fixture 录制。修订后建议做一次针对性复审（重点复核 B1–B4 修订文本、§2.4 占位表与 §10.3 fixture 期望的可复现性即可，无需重审已验证的键集/子集探针结论）。
+
+---
+
+## 6. r2 复验与最终结论（2026-12-24 追加）
+
+### 6.1 复验对象与快照
+
+| 项 | 核对结果 |
+|---|---|
+| `docs/rust-migration/specs/richer-fa/M1-T4i-spec.md` | commit `0dc4a975`（r2）；sha256 `8bd3a905f25dd077e1a4796cf63a69a29db1f04541d4dc57132d39cfcde981a5` 与 Lead 给定一致 |
+| `docs/rust-migration/specs/richer-fa/M1-T4b-spec.md` | r4（同 commit `0dc4a975`）；sha256 `809ea50866c2f021457fc0efb39327797ac21f202d4a019beba73360cac355ef` 与 Lead 给定一致 |
+| 变更范围 | `0dc4a975` 只改上述两份 spec（`--name-only` 无其它文件）；`git diff 093732b3..0dc4a975 -- src/services/FourMemeFactorAggregator.js` 为空 |
+| 当前 HEAD | `6b7a2d5b`（`0dc4a975` 之后已有 T4b 实现/fixtures 等提交；T4i/T4b spec 未再变动） |
+| 键清单复测 | r2 §12.1/§12.2/§12.3 三份清单与 JS 源清单逐键逐序再次比较：176/108/12 全部相等（`true`）；四份 64 位 sha 常量与实测一致 |
+| 既有独立探针 | §0 的 JS 探针与 19 个单测结果仍以未变的 JS 基线 `093732b3` 为准，继续有效 |
+
+### 6.2 B1–B4 闭合核对
+
+| 编号 | r2 修订位置与内容 | 独立核对 | 结论 |
+|---|---|---|---|
+| **B1** | L569（§6.2 “不变式限定 QA B1”：仅**已注册 token** 断言 `should_skip_tick_build == build_factor_map.is_none()`；未知 token 单独断言 skip=false / build=None / trigger=None / 数字不抛 / skipped 不增）；L844（§11.6 同步）；L90（§0.2 新增无 state 行）；L829（`fa-t4i-errors-001` 三断言）；§10.3 `fa-t4i-errors-001` 含 preFilter 开/关 | 复述 JS 实测：无 preFilter/preFilter 下 `shouldSkipTickBuild('0xunknown',1000)=false`、`buildFactorMap=null`、`buildTriggerFactorMap(...,5)=null`、skipped=0；与修正后文字一致；“已注册 token” 不变式与 T4a A9 9 个采样点范围吻合 | **闭合** |
+| **B2** | L89（删除固定 102/343 与 full 样例值，改为“随数据结构变化，同规格另一序列实测 113/332，空态 2/443；不得写死”）；L108（新增“B2 可复现口径”：fixture oracle 逐键落盘 `keySetSorted` + base 值 + full 值 + 差值清单，不手写）；L262（“不得写死固定比例”）；L825（`fa-t4i-neededkeys-001` 固定 10-tick 序列/时钟、JS oracle 录制）；L842（验收 4 “不写死差值个数”） | 搜全文已无 `102 处` / `343/445` 固定断言；数值与本次独立探针（113/332、2/443、486/445/467/490）一致；已明确 oracle 驱动而非手写 | **闭合**（实现时须在 fixture 定义中钉死完整序列，见 §6.5 残留注 2） |
+| **B3** | L250 holderTrend（`len>=2` 正常算 6 键；仅 `holderTrendRecent4RiseCount` 在 `len<5` 显式 null）；L274 netBuyWin 改为带键名三键默认值；L278 bundleCluster（base 始终含 12 键；仅 maxBlockBuyCircPct 请求时余 11 键 0）；L280 新增独立行：`firstBigBuy 12 / holderHistory 7` 不属 base，**base 445 缺席**，请求组才逐键发射，补默认会得 464；原 L275 行已把这两组移出 | 逐条对照 JS 源码/探针：base 445 实测 19 键全部 `!(k in base)`；空态 full 467 因全量 `_needAny` 才含这 19 键；netBuy 默认 `tradesNetBuyRatioShortWin:null, tradesNetBuyShortWinBnb:0, tradesNetBuyRatioLongWin:null`；bundleCluster 与 holderTrend 行为逐项一致 | **闭合** |
+| **B4** | `M1-T4b-spec.md` L428 改为“base 445 键（370 literal + 75 无条件追加）+ 条件组 45 键按请求组/门槛/逐键 `_need` 发射；未请求条件组缺席；无 opts 全量 467–490”；r4 修订注记同步；T4i D1 L138 行号改 `L428`（原误引 L403）并标注 T4b 已按 r4 勘误 | `M1-T4b-spec.md` L428 新文本与 B4 要求的正确期望一致；T4b 82 键 sha 未变；T4i Q1/L138 一致 | **闭合** |
+
+### 6.3 非阻断勘误闭合核对
+
+| 原报告项 | r2 位置/修订 | 结论 |
+|---|---|---|
+| SPTR 键数 2→4 | L644：改为 4 键 `marketCap, tokenAgeAtMcap40Sec, boughtByPointType, profitPercent` | 闭合 |
+| 主包 15s → 3s | L584：改“主包 3s = 0.05 分钟；repeat 腿 15s/45s，旧写主包 15s 陈旧” | 闭合 |
+| T4a 27 fixtures → 32；harness 复用 | L797：`32` fixtures、优先复用/合流 `fa-t4b-fixture-harness.cjs`/slice 参数化；L847 §11.9 改 32；`record-fa-t4a-fixtures` 说明同步 | 闭合（T4b harness 已在 `267e54e4` 提交，可复用） |
+| B3 测试描述纠正 | L114：改为遍历 `Object.keys(full)` 与 `Object.keys(sub)` 全键 Object.is，并非“只比共有键”，缺 `keySetSorted`/undefined 缺席语义 | 闭合 |
+| “源文件 102 赋值键”范围 | L36：改“字面量后尾部（L11652–12106）102 唯一/104 点；整个文件 247 唯一/256 点” | 闭合（独立扫描一致） |
+| D1 行号 / D5 交叉引用 / prefilter fixture 值 | L138 L428；L142 “见 §10.1；§10.2”；L793 `keysOut1=23/sk=1`、`keysOut2=23/sk=2`、`keysIn=61(投影)/sk=0` | 闭合 |
+| D3 不可达分支补全 | L140/L375/L994：补齐死发射 9 键（含 `HOLDER_HISTORY_FACTOR_KEYS` 7）与 `needAny` 无发射 6 键；§3.2 明确公共 API 不可达；§3.3 标注“内部直调可达、公共快路径不可达” | 闭合（与独立内部直调探针一致） |
+| organic 常量 re-export | L722/L731：`pub use crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS` / `pub use crate::organic::is_organic_shape_matched`，禁止复制；§9.2 同步 | 闭合（符合 Q9） |
+| holderTrend `len<5` 范围 | L250：仅 `holderTrendRecent4RiseCount` len<5 null；其余 6 键 len>=2 正常计算 | 闭合 |
+| bundleCluster / netBuy 键名 | L278 / L274 已按实测重写 | 闭合 |
+| fdv 重复键断言例外 | L691：显式例外 fdv 覆盖、按键位建模，不触发重复键断言；单测锁 fdv==marketCap | 闭合 |
+| `setPreFilter([null])` 边界 | L554：JS TypeError（jsOnly）/ Rust `parse_age_ranges` 得 `[-Inf,Inf]`；公共 fixture 不收录，纳入须标 jsOnly | 闭合 |
+| 性能数字背景化 | L680：明确本机背景观测、非验收阈值；benchmark 须记录环境/seed；阈值改 Q5 裁定 | 闭合 |
+| mayTrigger fixture 复用 | L809/L826：复用 `rust/fixtures/strategy/engine/eval-sort-cases.json`（54 处 mayTrigger），不新增 op | 闭合 |
+| “仅 age 真实值”措辞 | L75：改为“age 为真实值，其余按 §2.4 占位表” | 闭合 |
+
+### 6.4 Lead 裁定 Q2 / Q5 / Q6 核对
+
+| 裁定 | spec 落点 | 独立核对 | 结论 |
+|---|---|---|---|
+| **Q2**：T4i 持仓 fixture 直接引用 T4f 的 `PositionState` 强类型（部分键 patch 编码），按 T4f 规则种 positions，不再等独立类型 | L191（T4f 行）、L770（§9.2 状态字段）、L812（§10.2 持仓种子）、L992（Q2）、L1011（风险） | T4f spec 已落盘 `PositionState` 强类型、`setBuyState`/`clearBuyState` 与 `_positions` 编码/patch 规则（T4f spec L282/L925/L951/L955）；T4i 各节文字一致；当前 HEAD `encode.rs` 已出现 `_positions` 字段（T4b 落地后状态已前移，见 §6.5） | **一致，已落盘** |
+| **Q5**：同状态/同请求键集 Rust 子集/触发路径 vs JS `buildFactorMap` ≥2×；若无法直接对 JS 同函数则 Rust full vs JS full ≥2× 并报告 subset 相对 full 加速；附 benchmark 脚本与数据 | L687–691（§8.2 item 6 主目标/须附脚本数据/次要参考/结构锁）、L847（§11.9）、L995（Q5）、L1011 | 旧“仅建议比值”门槛已替换为 ≥2× 主目标 + benchmark 脚本与数据报告硬要求；次要比值降为参考；验收与 Q5 一致；当前尚无 benchmark 脚本/数据（T4i 实现交付物，见 §6.5） | **一致，已落盘** |
+| **Q6**：键常量（fast/cheap/organic）留 `richer-fa`；消费侧 `collectFactorKeys`/`evaluateTri`/`mayTrigger` 留 `richer-strategy`；禁止 `richer-fa` 依赖 `richer-strategy` 循环；引擎层以参数传 `richer_fa::TRIGGER_CHEAP_KEYS` | L7（目标 crate 约束）、L194（T1/T2 归属）、L774–775（§9.3 直接复用+裁定）、L996（Q6）、L1011；§10.2 `mayTrigger` 复用 strategy fixture | `rust/crates/richer-fa/Cargo.toml` 当前依赖仅 `richer-core/serde/serde_json/indexmap`，无 `richer-strategy`；`richer-strategy` 也无反向依赖；spec 全文无要求 richer-fa 依赖 richer-strategy 的生产路径；`TRIGGER_CHEAP_KEYS` 由 richer-fa 定义、引擎层参数传入 | **一致，已落盘**（§7.2 测试落点见 §6.5 残留注 3） |
+
+### 6.5 剩余非阻断观察项（不影响 PASS）
+
+1. **fixture/录制器尚待实现**：L108 提到 `node scripts/rust-parity/record-fa-t4i-fixtures.cjs --only fa-t4i-neededkeys-001`，该脚本与 `fa-t4i-*` fixtures 目前尚未创建（属 T4i 实现交付物）；实现时须按 L825 在 fixture 定义中钉死完整 10-tick 序列与时钟，确保 B2 的 oracle 可复现。
+2. **fixture 名称小不一致**：§7.2 L647 写 `fa-t4i-trigger-keys-001`，§10.3 清单中实际对应为 `fa-t4i-cheap-001`（含 `deriveTriggerKeys` 85/53 断言）；建议实现/录制时统一名称或补一条 fixture 指针。
+3. **Q6 测试落点提示**：§7.2 L640/L647 的闭包审计若在 Rust 侧调 `richer-strategy::ConditionEvaluator::collect_factor_keys`，应放在脚本、消费侧 crate（richer-strategy/richer-backtest）测试或 fixture 录制器，不要把 `richer-strategy` 加进 `richer-fa` 依赖（轻则 dev-dep，亦违背 Q6 “禁止 richer-fa 依赖 richer-strategy”字面）；当前 Cargo 无此依赖。
+4. **Rust 现状描述随时间前移**：§9.2 L770/L1011 等“当前 `DEFAULT_STATE_FIELDS`/`EXTRA_STATE_FIELDS` 未含 `_positions`”在 HEAD `6b7a2d5b` 已不准确（T4b 实现已把 `_positions` 纳入 encode）；开工时按红线 15 以实际树为准，非 spec 语义缺陷。
+5. **Q2 “部分键 patch 编码”与 T4f §9.1 形状对齐**：T4f §9.1 要求 patch `_positions` 用完整 PositionState 形状（最小字段仅限特定只读用例）；T4i L812 已指向 T4f §9.1 的 `$jsMap`/强类型形状，实现时按 T4f 规则即可。
+6. **Q8/Q10/Q11/Q12 保持默认建议**：均非本次修订范围，spec 中已有默认口径（Q8 公开常量可测性、Q10 jsOnly 边界、Q11 文档清理、Q12 deriveTriggerKeys harness 镜像 op）；不构成 T4i 实现阻断。
+
+### 6.6 最终结论
+
+| 对象 | 最终结论 |
+|---|---|
+| `M1-T4i-spec.md` r2（commit `0dc4a975`） | **PASS** |
+| `M1-T4b-spec.md` r4（commit `0dc4a975`） | **PASS**（B4/Q1 勘误已闭合） |
+| 剩余阻断 | **0 项** |
+
+> 复验结论：原报告的 4 项 blocking（B1–B4）与全部非阻断勘误均已按独立 JS 探针/源码证据修正；Lead Q2/Q5/Q6 裁定已逐条落入 spec 且无内部矛盾；490 键与 176/108/12 清单/sha 未变。**准予进入 M1-T4i 实现与 fixture 录制阶段**；§6.5 的 6 条为实施期非阻断提示，无需再次重审 spec。
