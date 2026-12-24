@@ -1,0 +1,3771 @@
+{
+  "schemaVersion": 1,
+  "file": "collector-wss-event-writer.json",
+  "module": "richer_collector::wss_event_writer",
+  "jsModule": [
+    "src/collectors/wss-event-writer.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "sourceSha256": {
+    "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
+    "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
+    "src/collectors/sender-resolver.js": "53c2c00ecfd10c3ed3f96e1d62355013db8faea45fd33a4835feacd41fb9c35a",
+    "src/collectors/router-events.js": "3fe1bce44efd98be4a6d70664bdbf05c5d8fd546cde8e765c5b1b2e8bf427f88",
+    "src/collectors/wss-event-writer.js": "00f22d9486a1c6fe983dee45a643eea47343e497819342623c8b64a16ae1cda7",
+    "src/collectors/token-create-backfill.js": "413d329209df81f5cf2dc5918a6de70792b8bdc3266a9255dce254c31db81c7e",
+    "scripts/backfill-token-creates.cjs": "9a7abbacc8103366274b8c871585f80816e1bf8e4bb534193abd2eaf13018c44",
+    "config/default.json": "f510b97085efd24421da5bd7e3317cc2cf44977ba7e267642b78217c3d240f96",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b"
+  },
+  "clock": {
+    "tz": "UTC",
+    "defaultStartMs": 1760000000000,
+    "note": "场景 clock.startMs 起，Date.now/setTimeout/setInterval/setImmediate 注入虚拟时钟；clock_advance_ms 逐步触发到期定时器"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "自检逐位比对 encoded JSON；Rust compare 按 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "encodingNote": "统一使用既有 codec：NaN/±Infinity/-0→$jsNumber；undefined→$jsUndefined；Set→$jsSet；Map→$jsMap；Error→$jsThrow；BigInt→$jsBigInt；不自造 $nonFinite/$bigint",
+  "largeFixtures": [],
+  "expectIds": [
+    "default",
+    "zeros",
+    "custom_null",
+    "stats",
+    "snap",
+    "timers_one_interval",
+    "snap_queued",
+    "snap_recovered",
+    "snap_after_flush1",
+    "snap_after_flush2",
+    "s1_below",
+    "s2_alerted_throttled",
+    "s3_recovered_once",
+    "s4_realert",
+    "snap_stop1",
+    "snap_stop2",
+    "s1_queued",
+    "s2_flushed_by_timer",
+    "s1_after_stop",
+    "s2_manual_flush",
+    "s1_not_yet",
+    "s2_flushed"
+  ],
+  "jsOnlyExpectIds": [],
+  "notes": "WR per-row 重试/水位/stop 残余/start 前后 enqueue（Q7）/自定义重试定时器。",
+  "fixtures": [
+    {
+      "id": "wr_defaults_config_probe",
+      "description": "WssEventWriter 默认参数与 || / ?? 边界",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry F",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {}
+        },
+        {
+          "op": "config_probe",
+          "kind": "writer",
+          "expectId": "default"
+        },
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 0,
+            "eventAlertThresholdRows": 0,
+            "eventAlertReAlertMs": 0
+          }
+        },
+        {
+          "op": "config_probe",
+          "kind": "writer",
+          "expectId": "zeros"
+        },
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 5000,
+            "eventAlertThresholdRows": null,
+            "eventAlertReAlertMs": null
+          }
+        },
+        {
+          "op": "config_probe",
+          "kind": "writer",
+          "expectId": "custom_null"
+        },
+        {
+          "op": "call",
+          "target": "writer.getStats",
+          "args": [],
+          "expectId": "stats"
+        }
+      ],
+      "expect": {
+        "default": {
+          "_retryMs": 30000,
+          "_alertThresholdRows": 1000,
+          "_alertReAlertMs": 600000,
+          "_stopped": false,
+          "_writing": false
+        },
+        "zeros": {
+          "_retryMs": 30000,
+          "_alertThresholdRows": 0,
+          "_alertReAlertMs": 0,
+          "_stopped": false,
+          "_writing": false
+        },
+        "custom_null": {
+          "_retryMs": 5000,
+          "_alertThresholdRows": 1000,
+          "_alertReAlertMs": 600000,
+          "_stopped": false,
+          "_writing": false
+        },
+        "stats": {
+          "eventsWritten": 0,
+          "eventsFailed": 0,
+          "queuePeak": 0,
+          "queueAlerts": 0,
+          "queueLength": 0
+        }
+      }
+    },
+    {
+      "id": "wr_row_shape_and_immediate_write",
+      "description": "enqueue 行形状 4 类 kind + token 缺失/blockTimeMs 0 边界；立即单行 insert；start 幂等",
+      "sourceTest": "spec §2.2 / §9",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 30000,
+            "eventAlertThresholdRows": 1000,
+            "eventAlertReAlertMs": 600000
+          }
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x000000000000000000000000000000000000aa01",
+            "blockTimeMs": 0,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+            "symbol": "S"
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "flap",
+          "info": {
+            "blockNumber": 5
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "graduation",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x000000000000000000000000000000000000aa02",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+            "fundsBnb": 15
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_quote_set",
+          "platform": "flap",
+          "info": {
+            "token": "0x000000000000000000000000000000000000aa03",
+            "quoteToken": "0x000000000000000000000000000000000000bb03",
+            "blockNumber": 7,
+            "logIndex": 2,
+            "blockTimeMs": 1760000000000,
+            "txHash": "0x7000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap"
+        },
+        {
+          "op": "call",
+          "target": "writer.getStats",
+          "args": [],
+          "expectId": "stats"
+        },
+        {
+          "op": "timers_snapshot",
+          "expectId": "timers_one_interval"
+        }
+      ],
+      "expect": {
+        "snap": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x000000000000000000000000000000000000aa01",
+              "payload": {
+                "token": "0x000000000000000000000000000000000000aa01",
+                "blockTimeMs": 0,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+                "symbol": "S"
+              },
+              "block_time": null,
+              "id": 1
+            },
+            {
+              "kind": "token_create",
+              "platform": "flap",
+              "token_address": null,
+              "payload": {
+                "blockNumber": 5
+              },
+              "block_time": null,
+              "id": 2
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0x000000000000000000000000000000000000aa02",
+              "payload": {
+                "token": "0x000000000000000000000000000000000000aa02",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+                "fundsBnb": 15
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 3
+            },
+            {
+              "kind": "token_quote_set",
+              "platform": "flap",
+              "token_address": "0x000000000000000000000000000000000000aa03",
+              "payload": {
+                "token": "0x000000000000000000000000000000000000aa03",
+                "quoteToken": "0x000000000000000000000000000000000000bb03",
+                "blockNumber": 7,
+                "logIndex": 2,
+                "blockTimeMs": 1760000000000,
+                "txHash": "0x7000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 4
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000000aa01",
+                  "payload": {
+                    "token": "0x000000000000000000000000000000000000aa01",
+                    "blockTimeMs": 0,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+                    "symbol": "S"
+                  },
+                  "block_time": null,
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "flap",
+                  "token_address": null,
+                  "payload": {
+                    "blockNumber": 5
+                  },
+                  "block_time": null,
+                  "id": 2
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000000aa02",
+                  "payload": {
+                    "token": "0x000000000000000000000000000000000000aa02",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000",
+                    "fundsBnb": 15
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 3
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_quote_set",
+                  "platform": "flap",
+                  "token_address": "0x000000000000000000000000000000000000aa03",
+                  "payload": {
+                    "token": "0x000000000000000000000000000000000000aa03",
+                    "quoteToken": "0x000000000000000000000000000000000000bb03",
+                    "blockNumber": 7,
+                    "logIndex": 2,
+                    "blockTimeMs": 1760000000000,
+                    "txHash": "0x7000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 4
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 4,
+              "eventsFailed": 0,
+              "queuePeak": 0,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "stats": {
+          "eventsWritten": 4,
+          "eventsFailed": 0,
+          "queuePeak": 0,
+          "queueAlerts": 0,
+          "queueLength": 0
+        },
+        "timers_one_interval": {
+          "now": 1760000000000,
+          "active": [
+            {
+              "id": 1,
+              "kind": "interval",
+              "dueMs": 1760000030000,
+              "delayMs": 30000
+            }
+          ],
+          "events": [
+            {
+              "event": "schedule",
+              "id": 1,
+              "kind": "interval",
+              "delayMs": 30000,
+              "dueMs": 1760000030000
+            }
+          ],
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "wr_fail_queue_then_recover",
+      "description": "写失败进队（eventsWritten 不计、queuePeak）+ warn；DB 恢复 _flush 清空",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry C",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {}
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "db down"
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000f1",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000f2",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_queued"
+        },
+        {
+          "op": "db_clear_errors",
+          "insert": true
+        },
+        {
+          "op": "writer_flush"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_recovered"
+        }
+      ],
+      "expect": {
+        "snap_queued": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "db down"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "db down"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 2,
+              "queueAlerts": 0,
+              "queueLength": 2
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0x00000000000000000000000000000000000000f1",
+                "payload": {
+                  "token": "0x00000000000000000000000000000000000000f1",
+                  "blockTimeMs": 1760000000000,
+                  "blockNumber": 100,
+                  "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              },
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0x00000000000000000000000000000000000000f2",
+                "payload": {
+                  "token": "0x00000000000000000000000000000000000000f2",
+                  "blockTimeMs": 1760000000000,
+                  "blockNumber": 100,
+                  "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000f1 queue=1"
+            },
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000f2 queue=2"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "snap_recovered": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 1
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000f2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000f2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 2
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "db down"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "db down"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000f2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000f2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 2
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 2,
+              "eventsFailed": 0,
+              "queuePeak": 2,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000f1 queue=1"
+            },
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000f2 queue=2"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_bad_head_not_blocking",
+      "description": "per-row 独立重试：队头坏行不堵好行、失败行保相对序、下轮全清",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry A",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {}
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xbad1",
+              "payload": {
+                "token": "0xbad1"
+              },
+              "block_time": null
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xgood1",
+              "payload": {
+                "token": "0xgood1"
+              },
+              "block_time": null
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xbad2",
+              "payload": {
+                "token": "0xbad2"
+              },
+              "block_time": null
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xgood2",
+              "payload": {
+                "token": "0xgood2"
+              },
+              "block_time": null
+            }
+          ]
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "row bad"
+          },
+          "matchRows": {
+            "field": "token_address",
+            "equals": "0xbad1"
+          }
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": null
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "row bad"
+          },
+          "matchRows": {
+            "field": "token_address",
+            "equals": "0xbad2"
+          }
+        },
+        {
+          "op": "writer_flush"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_after_flush1"
+        },
+        {
+          "op": "db_clear_errors",
+          "insert": true
+        },
+        {
+          "op": "writer_flush"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_after_flush2"
+        }
+      ],
+      "expect": {
+        "snap_after_flush1": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xbad1",
+              "payload": {
+                "token": "0xbad1"
+              },
+              "block_time": null
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xgood1",
+              "payload": {
+                "token": "0xgood1"
+              },
+              "block_time": null,
+              "id": 1
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xbad2",
+              "payload": {
+                "token": "0xbad2"
+              },
+              "block_time": null,
+              "id": 2
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xgood2",
+              "payload": {
+                "token": "0xgood2"
+              },
+              "block_time": null,
+              "id": 3
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xbad1",
+              "payload": {
+                "token": "0xbad1"
+              },
+              "block_time": null
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xbad1",
+                  "payload": {
+                    "token": "0xbad1"
+                  },
+                  "block_time": null
+                }
+              ],
+              "error": {
+                "message": "row bad"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xgood1",
+                  "payload": {
+                    "token": "0xgood1"
+                  },
+                  "block_time": null,
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "fourmeme",
+                  "token_address": "0xbad2",
+                  "payload": {
+                    "token": "0xbad2"
+                  },
+                  "block_time": null,
+                  "id": 2
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "fourmeme",
+                  "token_address": "0xgood2",
+                  "payload": {
+                    "token": "0xgood2"
+                  },
+                  "block_time": null,
+                  "id": 3
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 3,
+              "eventsFailed": 1,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 1
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0xbad1",
+                "payload": {
+                  "token": "0xbad1"
+                },
+                "block_time": null
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "events 重试 1 条失败保留（下轮再试） | queue=1 首错: row bad"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "snap_after_flush2": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xbad1",
+              "payload": {
+                "token": "0xbad1"
+              },
+              "block_time": null
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xgood1",
+              "payload": {
+                "token": "0xgood1"
+              },
+              "block_time": null,
+              "id": 1
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xbad2",
+              "payload": {
+                "token": "0xbad2"
+              },
+              "block_time": null,
+              "id": 2
+            },
+            {
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "token_address": "0xgood2",
+              "payload": {
+                "token": "0xgood2"
+              },
+              "block_time": null,
+              "id": 3
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xbad1",
+              "payload": {
+                "token": "0xbad1"
+              },
+              "block_time": null,
+              "id": 4
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xbad1",
+                  "payload": {
+                    "token": "0xbad1"
+                  },
+                  "block_time": null
+                }
+              ],
+              "error": {
+                "message": "row bad"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xgood1",
+                  "payload": {
+                    "token": "0xgood1"
+                  },
+                  "block_time": null,
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "fourmeme",
+                  "token_address": "0xbad2",
+                  "payload": {
+                    "token": "0xbad2"
+                  },
+                  "block_time": null,
+                  "id": 2
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "fourmeme",
+                  "token_address": "0xgood2",
+                  "payload": {
+                    "token": "0xgood2"
+                  },
+                  "block_time": null,
+                  "id": 3
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xbad1",
+                  "payload": {
+                    "token": "0xbad1"
+                  },
+                  "block_time": null,
+                  "id": 4
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 4,
+              "eventsFailed": 1,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "events 重试 1 条失败保留（下轮再试） | queue=1 首错: row bad"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_flush_in_progress_enqueue_late",
+      "description": "flush 进行中 enqueue 失败 push 进同一 _queue 被同轮 while 消费（不丢）",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry B",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {}
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "late bad"
+          },
+          "matchRows": {
+            "field": "token_address",
+            "equals": "0xlate"
+          }
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xgood",
+              "payload": {},
+              "block_time": null
+            }
+          ]
+        },
+        {
+          "op": "writer_flush_with_late_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0xlate",
+            "blockTimeMs": 1760000000000
+          }
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap"
+        }
+      ],
+      "expect": {
+        "snap": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xgood",
+              "payload": {},
+              "block_time": null,
+              "id": 1
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xlate",
+              "payload": {
+                "token": "0xlate",
+                "blockTimeMs": 1760000000000
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0xlate",
+              "payload": {
+                "token": "0xlate",
+                "blockTimeMs": 1760000000000
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xgood",
+                  "payload": {},
+                  "block_time": null,
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0xlate",
+                  "payload": {
+                    "token": "0xlate",
+                    "blockTimeMs": 1760000000000
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "late bad"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 1,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 1
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0xlate",
+                "payload": {
+                  "token": "0xlate",
+                  "blockTimeMs": 1760000000000
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0xlate queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_watermark_throttle_recover_realert",
+      "description": "队列水位：超阈告警节流/queuePeak/回落恰一次 info/跨窗再告",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry D",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 30000,
+            "eventAlertThresholdRows": 5,
+            "eventAlertReAlertMs": 120
+          }
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "k",
+              "token_address": "a1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a4",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s1_below"
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "k",
+              "token_address": "a1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a4",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a5",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a6",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s2_alerted_throttled"
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "k",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "b2",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s3_recovered_once"
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "k",
+              "token_address": "c1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c4",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c5",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c6",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c7",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "clock_advance_ms",
+          "ms": 130
+        },
+        {
+          "op": "writer_watermark"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s4_realert"
+        }
+      ],
+      "expect": {
+        "s1_below": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "k",
+              "token_address": "a1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a4",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 4,
+              "queueAlerts": 0,
+              "queueLength": 4
+            },
+            "queue": [
+              {
+                "kind": "k",
+                "token_address": "a1",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a2",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a3",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a4",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s2_alerted_throttled": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "k",
+              "token_address": "a1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a4",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a5",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "a6",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [
+            "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）"
+          ],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 6,
+              "queueAlerts": 1,
+              "queueLength": 6
+            },
+            "queue": [
+              {
+                "kind": "k",
+                "token_address": "a1",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a2",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a3",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a4",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a5",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "a6",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": false,
+            "queueAlerted": true,
+            "lastQueueAlertAt": 1760000000000
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s3_recovered_once": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "k",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "b2",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [
+            "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）"
+          ],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 6,
+              "queueAlerts": 1,
+              "queueLength": 2
+            },
+            "queue": [
+              {
+                "kind": "k",
+                "token_address": "b1",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "b2",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 1760000000000
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）"
+            },
+            {
+              "level": "info",
+              "tag": "WssEventWriter",
+              "msg": "重试队列回落 | queue=2"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s4_realert": {
+          "clock": 1760000000130,
+          "clockIso": "2025-10-09T08:53:20.130Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "k",
+              "token_address": "c1",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c2",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c3",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c4",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c5",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c6",
+              "payload": {}
+            },
+            {
+              "kind": "k",
+              "token_address": "c7",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [
+            "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）",
+            "重试队列高水位 | queue=7 > 5（per-row 重试继续，绝不丢事件）"
+          ],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 7,
+              "queueAlerts": 2,
+              "queueLength": 7
+            },
+            "queue": [
+              {
+                "kind": "k",
+                "token_address": "c1",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c2",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c3",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c4",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c5",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c6",
+                "payload": {}
+              },
+              {
+                "kind": "k",
+                "token_address": "c7",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": false,
+            "queueAlerted": true,
+            "lastQueueAlertAt": 1760000000130
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "重试队列高水位 | queue=6 > 5（per-row 重试继续，绝不丢事件）"
+            },
+            {
+              "level": "info",
+              "tag": "WssEventWriter",
+              "msg": "重试队列回落 | queue=2"
+            },
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "重试队列高水位 | queue=7 > 5（per-row 重试继续，绝不丢事件）"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_stop_residual_and_idempotent",
+      "description": "stop：flush 失败残余 kind 去重 error 日志；二次 stop 幂等；_retryTimer 清理",
+      "sourceTest": "spec §9 / _test_wss_event_writer_retry E",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {}
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "stop fail"
+          }
+        },
+        {
+          "op": "set_field",
+          "target": "writer",
+          "path": "_queue",
+          "value": [
+            {
+              "kind": "token_create",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b2",
+              "payload": {}
+            },
+            {
+              "kind": "graduation",
+              "token_address": "g1",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "writer_stop"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_stop1"
+        },
+        {
+          "op": "writer_stop"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_stop2"
+        }
+      ],
+      "expect": {
+        "snap_stop1": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b2",
+              "payload": {}
+            },
+            {
+              "kind": "graduation",
+              "token_address": "g1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b2",
+              "payload": {}
+            },
+            {
+              "kind": "graduation",
+              "token_address": "g1",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [
+            "停机残余 3 条 event 未落库（kind=token_create,graduation）——token_create 残余=对应 token 永久不可见"
+          ],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "token_address": "b1",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "token_address": "b2",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "token_address": "g1",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 3,
+              "queuePeak": 3,
+              "queueAlerts": 0,
+              "queueLength": 3
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "token_address": "b1",
+                "payload": {}
+              },
+              {
+                "kind": "token_create",
+                "token_address": "b2",
+                "payload": {}
+              },
+              {
+                "kind": "graduation",
+                "token_address": "g1",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": true,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "events 重试 3 条失败保留（下轮再试） | queue=3 首错: stop fail"
+            },
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "停机残余 3 条 event 未落库（kind=token_create,graduation）——token_create 残余=对应 token 永久不可见"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "snap_stop2": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b2",
+              "payload": {}
+            },
+            {
+              "kind": "graduation",
+              "token_address": "g1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b1",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "token_address": "b2",
+              "payload": {}
+            },
+            {
+              "kind": "graduation",
+              "token_address": "g1",
+              "payload": {}
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [
+            "停机残余 3 条 event 未落库（kind=token_create,graduation）——token_create 残余=对应 token 永久不可见"
+          ],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "token_address": "b1",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "token_address": "b2",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "token_address": "g1",
+                  "payload": {}
+                }
+              ],
+              "error": {
+                "message": "stop fail"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 3,
+              "queuePeak": 3,
+              "queueAlerts": 0,
+              "queueLength": 3
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "token_address": "b1",
+                "payload": {}
+              },
+              {
+                "kind": "token_create",
+                "token_address": "b2",
+                "payload": {}
+              },
+              {
+                "kind": "graduation",
+                "token_address": "g1",
+                "payload": {}
+              }
+            ],
+            "writing": false,
+            "stopped": true,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "events 重试 3 条失败保留（下轮再试） | queue=3 首错: stop fail"
+            },
+            {
+              "level": "error",
+              "tag": "WssEventWriter",
+              "msg": "停机残余 3 条 event 未落库（kind=token_create,graduation）——token_create 残余=对应 token 永久不可见"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_start_before_enqueue_Q7",
+      "description": "Q7 生命周期边界：start 前 enqueue（_supabase=null→TypeError→入队）；start 后定时 flush 写出",
+      "sourceTest": "spec §9 / §14 Q7",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 30000
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000e1",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s1_queued"
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "clock_advance_ms",
+          "ms": 30000
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s2_flushed_by_timer"
+        }
+      ],
+      "expect": {
+        "s1_queued": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000e1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000e1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 1
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0x00000000000000000000000000000000000000e1",
+                "payload": {
+                  "token": "0x00000000000000000000000000000000000000e1",
+                  "blockTimeMs": 1760000000000,
+                  "blockNumber": 100,
+                  "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000e1 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s2_flushed_by_timer": {
+          "clock": 1760000030000,
+          "clockIso": "2025-10-09T08:53:50.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000e1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000e1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 1
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000e1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000e1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 1
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 1,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000e1 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_stop_after_enqueue_Q7",
+      "description": "Q7 生命周期边界：stop 后 enqueue 仍尝试写，成功/失败入队但定时器已清（需手动 flush）",
+      "sourceTest": "spec §9 / §14 Q7",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 30000
+          }
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "writer_stop"
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000g1",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "after stop fail"
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "token_create",
+          "platform": "fourmeme",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000g2",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s1_after_stop"
+        },
+        {
+          "op": "db_clear_errors",
+          "insert": true
+        },
+        {
+          "op": "writer_flush"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s2_manual_flush"
+        }
+      ],
+      "expect": {
+        "s1_after_stop": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 1
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000g1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000g1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000g2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000g2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "after stop fail"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 1,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 1
+            },
+            "queue": [
+              {
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "token_address": "0x00000000000000000000000000000000000000g2",
+                "payload": {
+                  "token": "0x00000000000000000000000000000000000000g2",
+                  "blockTimeMs": 1760000000000,
+                  "blockNumber": 100,
+                  "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              }
+            ],
+            "writing": false,
+            "stopped": true,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000g2 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s2_manual_flush": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 1
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x00000000000000000000000000000000000000g2",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000g2",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 2
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000g1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000g1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 1
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000g2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000g2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "after stop fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x00000000000000000000000000000000000000g2",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000g2",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 2
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 2,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": true,
+            "retryTimer": false,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=token_create platform=fourmeme token=0x00000000000000000000000000000000000000g2 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "wr_custom_retry_timer",
+      "description": "eventRetryMs=5000 到点自动重试 flush 清空队列",
+      "sourceTest": "spec §9 / §3.8",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_writer",
+          "config": {
+            "eventRetryMs": 5000
+          }
+        },
+        {
+          "op": "writer_start"
+        },
+        {
+          "op": "db_insert_result",
+          "table": "wss_events",
+          "error": {
+            "message": "tmp fail"
+          }
+        },
+        {
+          "op": "writer_enqueue",
+          "kind": "graduation",
+          "platform": "flap",
+          "info": {
+            "token": "0x00000000000000000000000000000000000000h1",
+            "blockTimeMs": 1760000000000,
+            "blockNumber": 100,
+            "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "op": "db_clear_errors",
+          "insert": true
+        },
+        {
+          "op": "clock_advance_ms",
+          "ms": 4999
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s1_not_yet"
+        },
+        {
+          "op": "clock_advance_ms",
+          "ms": 1
+        },
+        {
+          "op": "snapshot",
+          "expectId": "s2_flushed"
+        }
+      ],
+      "expect": {
+        "s1_not_yet": {
+          "clock": 1760000004999,
+          "clockIso": "2025-10-09T08:53:24.999Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "graduation",
+              "platform": "flap",
+              "token_address": "0x00000000000000000000000000000000000000h1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000h1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "graduation",
+              "platform": "flap",
+              "token_address": "0x00000000000000000000000000000000000000h1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000h1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "flap",
+                  "token_address": "0x00000000000000000000000000000000000000h1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000h1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "tmp fail"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 0,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 1
+            },
+            "queue": [
+              {
+                "kind": "graduation",
+                "platform": "flap",
+                "token_address": "0x00000000000000000000000000000000000000h1",
+                "payload": {
+                  "token": "0x00000000000000000000000000000000000000h1",
+                  "blockTimeMs": 1760000000000,
+                  "blockNumber": 100,
+                  "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                },
+                "block_time": "2025-10-09T08:53:20.000Z"
+              }
+            ],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=graduation platform=flap token=0x00000000000000000000000000000000000000h1 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "s2_flushed": {
+          "clock": 1760000005000,
+          "clockIso": "2025-10-09T08:53:25.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [
+            {
+              "kind": "graduation",
+              "platform": "flap",
+              "token_address": "0x00000000000000000000000000000000000000h1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000h1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z"
+            },
+            {
+              "kind": "graduation",
+              "platform": "flap",
+              "token_address": "0x00000000000000000000000000000000000000h1",
+              "payload": {
+                "token": "0x00000000000000000000000000000000000000h1",
+                "blockTimeMs": 1760000000000,
+                "blockNumber": 100,
+                "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+              },
+              "block_time": "2025-10-09T08:53:20.000Z",
+              "id": 1
+            }
+          ],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "flap",
+                  "token_address": "0x00000000000000000000000000000000000000h1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000h1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z"
+                }
+              ],
+              "error": {
+                "message": "tmp fail"
+              },
+              "ok": false
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "graduation",
+                  "platform": "flap",
+                  "token_address": "0x00000000000000000000000000000000000000h1",
+                  "payload": {
+                    "token": "0x00000000000000000000000000000000000000h1",
+                    "blockTimeMs": 1760000000000,
+                    "blockNumber": 100,
+                    "txHash": "0x1000000000000000000000000000000000000000000000000000000000000000"
+                  },
+                  "block_time": "2025-10-09T08:53:20.000Z",
+                  "id": 1
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": {
+            "stats": {
+              "eventsWritten": 1,
+              "eventsFailed": 0,
+              "queuePeak": 1,
+              "queueAlerts": 0,
+              "queueLength": 0
+            },
+            "queue": [],
+            "writing": false,
+            "stopped": false,
+            "retryTimer": true,
+            "queueAlerted": false,
+            "lastQueueAlertAt": 0
+          },
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "warn",
+              "tag": "WssEventWriter",
+              "msg": "event 落库失败进重试队列 | kind=graduation platform=flap token=0x00000000000000000000000000000000000000h1 queue=1"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    }
+  ]
+}

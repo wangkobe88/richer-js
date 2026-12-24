@@ -1,0 +1,1516 @@
+{
+  "schemaVersion": 1,
+  "file": "collector-router-events.json",
+  "module": "richer_collector::router_events",
+  "jsModule": [
+    "src/collectors/router-events.js",
+    "src/collectors/fourmeme-ankr-ws-collector.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "sourceSha256": {
+    "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
+    "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
+    "src/collectors/sender-resolver.js": "53c2c00ecfd10c3ed3f96e1d62355013db8faea45fd33a4835feacd41fb9c35a",
+    "src/collectors/router-events.js": "3fe1bce44efd98be4a6d70664bdbf05c5d8fd546cde8e765c5b1b2e8bf427f88",
+    "src/collectors/wss-event-writer.js": "00f22d9486a1c6fe983dee45a643eea47343e497819342623c8b64a16ae1cda7",
+    "src/collectors/token-create-backfill.js": "413d329209df81f5cf2dc5918a6de70792b8bdc3266a9255dce254c31db81c7e",
+    "scripts/backfill-token-creates.cjs": "9a7abbacc8103366274b8c871585f80816e1bf8e4bb534193abd2eaf13018c44",
+    "config/default.json": "f510b97085efd24421da5bd7e3317cc2cf44977ba7e267642b78217c3d240f96",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b"
+  },
+  "clock": {
+    "tz": "UTC",
+    "defaultStartMs": 1760000000000,
+    "note": "场景 clock.startMs 起，Date.now/setTimeout/setInterval/setImmediate 注入虚拟时钟；clock_advance_ms 逐步触发到期定时器"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "自检逐位比对 encoded JSON；Rust compare 按 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "encodingNote": "统一使用既有 codec：NaN/±Infinity/-0→$jsNumber；undefined→$jsUndefined；Set→$jsSet；Map→$jsMap；Error→$jsThrow；BigInt→$jsBigInt；不自造 $nonFinite/$bigint",
+  "largeFixtures": [],
+  "expectIds": [
+    "re_constants",
+    "gmgn_swap_double",
+    "gmgn_swap_upper_addr",
+    "gmgn_fee",
+    "r3508_swap",
+    "r3508_fee",
+    "r01a2_1",
+    "r01a2_2",
+    "r01a2_3",
+    "d36b_word0",
+    "r296b_word0_sentinel_to_word3",
+    "d36b_word3_invalid_word0",
+    "d36b_words_are_tokens_no_user",
+    "f5994_sentinel_word2",
+    "f5994_word0_normal_address_skipped",
+    "log_null",
+    "log_empty_obj",
+    "topics_empty",
+    "topics_not_array",
+    "txhash_empty",
+    "address_empty",
+    "address_nonstring",
+    "swap_second_slot_null",
+    "unknown_address",
+    "unknown_topic0",
+    "data_not_0x",
+    "data_short",
+    "data_high_bytes_nonzero",
+    "data_all_zero_candidates",
+    "throw_null",
+    "throw_undefined",
+    "throw_number",
+    "valid_topic_second_null_for_swap",
+    "valid_topic_second_null_for_01a2",
+    "unknown_address_topics_null",
+    "new_fm",
+    "open",
+    "malformed_frame",
+    "good_frame",
+    "snap"
+  ],
+  "jsOnlyExpectIds": [],
+  "notes": "RE 纯函数 + 订阅参数 + collector _handleRouterEvent 畸形 topics catch 行为（spec §8 / B11）。",
+  "fixtures": [
+    {
+      "id": "re_constants",
+      "description": "RE 常量/6 源×7 topic0 表/subscription 逐字",
+      "sourceTest": "spec §8.1 / _test_sender_resolver C1-C6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "constants",
+          "name": "RE",
+          "expectId": "re_constants"
+        }
+      ],
+      "expect": {
+        "re_constants": {
+          "GMGN_ROUTER_ADDRESS": "0x1de460f363af910f51726def188f9004276bf4bc",
+          "ROUTER_SWAP_TOPIC0": "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+          "ROUTER_FEE_TOPIC0": "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+          "ROUTER_EVENT_SOURCE_ADDRS": [
+            "0x1de460f363af910f51726def188f9004276bf4bc",
+            "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+            "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+            "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+            "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+            "0x5994814f2c4040b863a0125a45de152a8c2a4dec"
+          ],
+          "ROUTER_EVENT_TOPIC0_WHITELIST": [
+            "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+            "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+            "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+            "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64",
+            "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587",
+            "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75",
+            "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+          ],
+          "ROUTER_EVENT_SPECS": {
+            "0x1de460f363af910f51726def188f9004276bf4bc": {
+              "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a": {
+                "kind": "topics",
+                "slots": [
+                  1,
+                  2
+                ]
+              },
+              "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92": {
+                "kind": "topics",
+                "slots": [
+                  2
+                ]
+              }
+            },
+            "0x3508dca95a64c9378cb07ef6f40553a50905372a": {
+              "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a": {
+                "kind": "topics",
+                "slots": [
+                  1,
+                  2
+                ]
+              },
+              "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92": {
+                "kind": "topics",
+                "slots": [
+                  2
+                ]
+              }
+            },
+            "0x01a21c857a3219991fba2b1a2824b1b758966b54": {
+              "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc": {
+                "kind": "topics",
+                "slots": [
+                  1
+                ]
+              },
+              "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64": {
+                "kind": "topics",
+                "slots": [
+                  1
+                ]
+              },
+              "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587": {
+                "kind": "topics",
+                "slots": [
+                  1
+                ]
+              }
+            },
+            "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb": {
+              "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75": {
+                "kind": "data",
+                "words": [
+                  0,
+                  3
+                ]
+              }
+            },
+            "0x296b00198dc7ec3410e12da814d9267bb8df506a": {
+              "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75": {
+                "kind": "data",
+                "words": [
+                  0,
+                  3
+                ]
+              }
+            },
+            "0x5994814f2c4040b863a0125a45de152a8c2a4dec": {
+              "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c": {
+                "kind": "data",
+                "words": [
+                  2
+                ]
+              }
+            }
+          },
+          "ROUTER_EVENT_SUBSCRIPTION": {
+            "address": [
+              "0x1de460f363af910f51726def188f9004276bf4bc",
+              "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+              "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+              "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+              "0x5994814f2c4040b863a0125a45de152a8c2a4dec"
+            ],
+            "topics": [
+              [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+                "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+                "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64",
+                "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587",
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75",
+                "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "re_extract_gmgn_swap_double",
+      "description": "GMGN Swap 双槽 topics[1]/[2] + txHash lower",
+      "sourceTest": "spec §8.2 / §11.1 B11.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x"
+            }
+          ],
+          "expectId": "gmgn_swap_double"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1DE460F363AF910F51726DEF188F9004276BF4BC",
+              "topics": [
+                "0x8619026A40D38BEDB4002FE511CEA4BC4A9B336710EFE8F21A61869A7EE0F02A",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "gmgn_swap_upper_addr"
+        }
+      ],
+      "expect": {
+        "gmgn_swap_double": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "gmgn_swap_upper_addr": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        }
+      }
+    },
+    {
+      "id": "re_extract_fee_single_slot",
+      "description": "GMGN FeeCollected 单槽 topics[2]（topics[1] 收费方不取）",
+      "sourceTest": "spec §8.1 / B11.2",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+                "0x0000000000000000000000000000000000000000000000000000000000009999",
+                "0x000000000000000000000000cccccccccccccccccccccccccccccccccccccccc"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "gmgn_fee"
+        }
+      ],
+      "expect": {
+        "gmgn_fee": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      }
+    },
+    {
+      "id": "re_extract_3508_same",
+      "description": "3508 与 GMGN 同款双事件同槽位",
+      "sourceTest": "spec §8.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "r3508_swap"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+              "topics": [
+                "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+                "0x0000000000000000000000000000000000000000000000000000000000009999",
+                "0x000000000000000000000000cccccccccccccccccccccccccccccccccccccccc"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "r3508_fee"
+        }
+      ],
+      "expect": {
+        "r3508_swap": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "r3508_fee": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      }
+    },
+    {
+      "id": "re_extract_01a2_three",
+      "description": "01a2 三事件均 topics[1]",
+      "sourceTest": "spec §8.1 / B11.3",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+              "topics": [
+                "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "r01a2_1"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+              "topics": [
+                "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64",
+                "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "r01a2_2"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+              "topics": [
+                "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587",
+                "0x000000000000000000000000cccccccccccccccccccccccccccccccccccccccc"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "r01a2_3"
+        }
+      ],
+      "expect": {
+        "r01a2_1": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        "r01a2_2": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        },
+        "r01a2_3": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      }
+    },
+    {
+      "id": "re_extract_data_d36b_296b",
+      "description": "d36b/296b data 候选序 word0→word3；word1/2 token 槽跳过",
+      "sourceTest": "spec §8.2 / B11.4-B11.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa00000000000000000000000000000000000000000000000000000000000011110000000000000000000000000000000000000000000000000000000000002222000000000000000000000000cccccccccccccccccccccccccccccccccccccccc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "d36b_word0"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000eeeeeeeeeeeef000000000000000000000000000000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000000000000000cccccccccccccccccccccccccccccccccccccccc000000000000000000000000dddddddddddddddddddddddddddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "r296b_word0_sentinel_to_word3"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "d36b_word3_invalid_word0"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x0000000000000000000000000000000000000000000000000000000000001111000000000000000000000000000000000000000000000000000000000000222200000000000000000000000000000000000000000000000000000000000033330000000000000000000000000000000000000000000000000000000000004444"
+            }
+          ],
+          "expectId": "d36b_words_are_tokens_no_user"
+        }
+      ],
+      "expect": {
+        "d36b_word0": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        "r296b_word0_sentinel_to_word3": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xeeeeeeeeeeeef000000000000000000000000000"
+          ]
+        },
+        "d36b_word3_invalid_word0": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        "d36b_words_are_tokens_no_user": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0x0000000000000000000000000000000000001111"
+          ]
+        }
+      }
+    },
+    {
+      "id": "re_extract_5994_sentinel",
+      "description": "5994 前置合约 word0=0xEeee 哨兵排除 → 取 word2",
+      "sourceTest": "spec §8.2 / B11.7-B11.8",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x5994814f2c4040b863a0125a45de152a8c2a4dec",
+              "topics": [
+                "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000000000000000000000001111000000000000000000000000dddddddddddddddddddddddddddddddddddddddd000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "f5994_sentinel_word2"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x5994814f2c4040b863a0125a45de152a8c2a4dec",
+              "topics": [
+                "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000000000000000000000000000000000000000123400000000000000000000000000000000000000000000000000000000000011110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "f5994_word0_normal_address_skipped"
+        }
+      ],
+      "expect": {
+        "f5994_sentinel_word2": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xdddddddddddddddddddddddddddddddddddddddd"
+          ]
+        },
+        "f5994_word0_normal_address_skipped": null
+      }
+    },
+    {
+      "id": "re_extract_null_shape",
+      "description": "畸形/缺失字段：安全 null 路径",
+      "sourceTest": "spec §8.2 / B11 B11.9",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            null
+          ],
+          "expectId": "log_null"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {}
+          ],
+          "expectId": "log_empty_obj"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "topics_empty"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": "not-array",
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "topics_not_array"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a"
+              ],
+              "transactionHash": ""
+            }
+          ],
+          "expectId": "txhash_empty"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "address_empty"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": 123,
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "address_nonstring"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                null
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "swap_second_slot_null"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xffffffffffffffffffffffffffffffffffffffff",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "unknown_address"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x0000000000000000000000000000000000000000000000000000000000000000",
+                "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "unknown_topic0"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "not-0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "expectId": "data_not_0x"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "expectId": "data_short"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x010101010101010101010101aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb000000000000000000000000cccccccccccccccccccccccccccccccccccccccc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expectId": "data_high_bytes_nonzero"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+              "topics": [
+                "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75"
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+              "data": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "expectId": "data_all_zero_candidates"
+        }
+      ],
+      "expect": {
+        "log_null": null,
+        "log_empty_obj": null,
+        "topics_empty": null,
+        "topics_not_array": null,
+        "txhash_empty": null,
+        "address_empty": null,
+        "address_nonstring": null,
+        "swap_second_slot_null": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        "unknown_address": null,
+        "unknown_topic0": null,
+        "data_not_0x": null,
+        "data_short": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        "data_high_bytes_nonzero": {
+          "txHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "users": [
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "data_all_zero_candidates": null
+      }
+    },
+    {
+      "id": "re_extract_throw_topics_null",
+      "description": "已知地址 + topics=[null] → TypeError（真实 JS throw）",
+      "sourceTest": "spec §8.2 B11",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                null
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "throw_null"
+        }
+      ],
+      "expect": {
+        "throw_null": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'toLowerCase')"
+          }
+        }
+      }
+    },
+    {
+      "id": "re_extract_throw_topics_undefined",
+      "description": "已知地址 + topics=[undefined] → TypeError",
+      "sourceTest": "spec §8.2 B11",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                {
+                  "$jsUndefined": true
+                }
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "throw_undefined"
+        }
+      ],
+      "expect": {
+        "throw_undefined": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'toLowerCase')"
+          }
+        }
+      }
+    },
+    {
+      "id": "re_extract_throw_topics_number",
+      "description": "已知地址 + topics=[123] → TypeError",
+      "sourceTest": "spec §8.2 B11",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                123
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "throw_number"
+        }
+      ],
+      "expect": {
+        "throw_number": {
+          "$jsThrow": {
+            "name": "TypeError",
+            "message": "topics[0].toLowerCase is not a function"
+          }
+        }
+      }
+    },
+    {
+      "id": "re_extract_malformed_null_safe",
+      "description": "已知地址 validTopic + 次槽 null → null；未知地址 [null] → null（短路）",
+      "sourceTest": "spec §8.2 B11",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+              "topics": [
+                "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                null
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "valid_topic_second_null_for_swap"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+              "topics": [
+                "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+                null
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "valid_topic_second_null_for_01a2"
+        },
+        {
+          "op": "call",
+          "target": "RE.extractRouterEventUsers",
+          "args": [
+            {
+              "address": "0xffffffffffffffffffffffffffffffffffffffff",
+              "topics": [
+                null
+              ],
+              "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212"
+            }
+          ],
+          "expectId": "unknown_address_topics_null"
+        }
+      ],
+      "expect": {
+        "valid_topic_second_null_for_swap": null,
+        "valid_topic_second_null_for_01a2": null,
+        "unknown_address_topics_null": null
+      }
+    },
+    {
+      "id": "re_collector_router_malformed_catch",
+      "description": "collector _handleRouterEvent 畸形 topics 落入 message try/catch（routerEvents++/decodeFailed++，不中断后续帧）",
+      "sourceTest": "spec §3.2 / §8.2 / B11",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "new_collector",
+          "platform": "fourmeme",
+          "config": {
+            "fourmemeWs": {
+              "endpoint": "wss://fake/ws",
+              "contracts": {
+                "tokenManagerV2": "0x5c952063c7fc8610FFDB798152D69F0B9550762b",
+                "tokenManagerV1": "0xEC4549caDcE5DA21Df6E6422d448034B5233bFbC"
+              },
+              "tickBuffer": {
+                "flushIntervalMs": 500
+              },
+              "tokenCreateBackfill": false
+            }
+          },
+          "use_resolver": "new",
+          "resolver_config": {
+            "concurrency": 1
+          },
+          "expectId": "new_fm"
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "ws_open",
+          "expectId": "open"
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": "0xhead"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": "0xlogs"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": "0xrouter"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xrouter",
+              "result": {
+                "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+                "topics": [
+                  null
+                ],
+                "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+                "blockNumber": "0x1f4",
+                "logIndex": "0x0",
+                "data": "0x"
+              }
+            }
+          },
+          "expectId": "malformed_frame"
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xrouter",
+              "result": {
+                "address": "0x1de460f363af910f51726def188f9004276bf4bc",
+                "topics": [
+                  "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                  "0x000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "0x000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                ],
+                "transactionHash": "0x1212121212121212121212121212121212121212121212121212121212121212",
+                "blockNumber": "0x1f5",
+                "logIndex": "0x1",
+                "data": "0x"
+              }
+            }
+          },
+          "expectId": "good_frame"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap"
+        }
+      ],
+      "expect": {
+        "new_fm": {
+          "index": 0,
+          "platform": "fourmeme"
+        },
+        "open": null,
+        "malformed_frame": null,
+        "good_frame": null,
+        "snap": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": {
+            "startTime": 1760000000000,
+            "lastMessageAt": 1760000000000,
+            "headsReceived": 0,
+            "logsReceived": 0,
+            "wssRpcRequests": 0,
+            "wssRpcErrors": 0,
+            "createDecoded": 0,
+            "purchaseDecoded": 0,
+            "saleDecoded": 0,
+            "liquidityAdded": 0,
+            "tradeStop": 0,
+            "unknownEvents": 0,
+            "decodeFailed": 1,
+            "duplicateTicks": 0,
+            "tokensAddedToPool": 0,
+            "poolUpdates": 0,
+            "pendingLogsResolved": 0,
+            "pendingLogsFallbackRpc": 0,
+            "pendingWaitCount": 0,
+            "pendingWaitMsSum": 0,
+            "pendingWaitMsMax": 0,
+            "tokenQuoteAwaitCount": 0,
+            "tokenQuoteAwaitMsSum": 0,
+            "tokenQuoteAwaitMsMax": 0,
+            "ticksBuffered": 0,
+            "ticksWritten": 0,
+            "ticksFlushFailed": 0,
+            "tickBufferHighWatermarkPeak": 0,
+            "tickBufferHighWatermarkAlerts": 0,
+            "bnbUsdUpdates": 0,
+            "quoteTokenQueried": 0,
+            "quoteTokenQueryFailed": 0,
+            "quoteTokenQueryRetried": 0,
+            "quoteTokenNotVisible": 0,
+            "quoteConverted": 0,
+            "quoteRateUnavailable": 0,
+            "nonBnbQuoteSkipped": 0,
+            "reconnects": 0,
+            "routerEvents": 2,
+            "routerEventUsers": 2,
+            "ringTokens": 0,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "tickRows": [],
+          "eventRows": [],
+          "callbacks": [],
+          "sentFrames": [
+            {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "eth_subscribe",
+              "params": [
+                "newHeads"
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 2,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                  ],
+                  "topics": [
+                    [
+                      "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                      "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                      "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                      "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                      "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 3,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0x1de460f363af910f51726def188f9004276bf4bc",
+                    "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+                    "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+                    "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+                    "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+                    "0x5994814f2c4040b863a0125a45de152a8c2a4dec"
+                  ],
+                  "topics": [
+                    [
+                      "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                      "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+                      "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+                      "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64",
+                      "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587",
+                      "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75",
+                      "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "pullTokenTicks": null,
+          "ring": {
+            "tokens": 0,
+            "entries": [],
+            "ringTokens": 0,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "quoteCache": {
+            "quoteRates": [],
+            "tokenQuote": [],
+            "tokenCreateBlock": [],
+            "quoteDecimals": []
+          },
+          "pendingLogs": {
+            "length": 0,
+            "items": []
+          },
+          "errors": [
+            "消息处理异常: Cannot read properties of null (reading 'toLowerCase')"
+          ],
+          "error": null,
+          "collectors": [
+            {
+              "platform": "fourmeme",
+              "stats": {
+                "startTime": 1760000000000,
+                "lastMessageAt": 1760000000000,
+                "headsReceived": 0,
+                "logsReceived": 0,
+                "wssRpcRequests": 0,
+                "wssRpcErrors": 0,
+                "createDecoded": 0,
+                "purchaseDecoded": 0,
+                "saleDecoded": 0,
+                "liquidityAdded": 0,
+                "tradeStop": 0,
+                "unknownEvents": 0,
+                "decodeFailed": 1,
+                "duplicateTicks": 0,
+                "tokensAddedToPool": 0,
+                "poolUpdates": 0,
+                "pendingLogsResolved": 0,
+                "pendingLogsFallbackRpc": 0,
+                "pendingWaitCount": 0,
+                "pendingWaitMsSum": 0,
+                "pendingWaitMsMax": 0,
+                "tokenQuoteAwaitCount": 0,
+                "tokenQuoteAwaitMsSum": 0,
+                "tokenQuoteAwaitMsMax": 0,
+                "ticksBuffered": 0,
+                "ticksWritten": 0,
+                "ticksFlushFailed": 0,
+                "tickBufferHighWatermarkPeak": 0,
+                "tickBufferHighWatermarkAlerts": 0,
+                "bnbUsdUpdates": 0,
+                "quoteTokenQueried": 0,
+                "quoteTokenQueryFailed": 0,
+                "quoteTokenQueryRetried": 0,
+                "quoteTokenNotVisible": 0,
+                "quoteConverted": 0,
+                "quoteRateUnavailable": 0,
+                "nonBnbQuoteSkipped": 0,
+                "reconnects": 0,
+                "routerEvents": 2,
+                "routerEventUsers": 2,
+                "ringTokens": 0,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "tickBuffer": [],
+              "tickBufferLength": 0,
+              "sentFrames": [
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "newHeads"
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 2,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                      ],
+                      "topics": [
+                        [
+                          "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                          "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                          "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                          "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                          "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 3,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0x1de460f363af910f51726def188f9004276bf4bc",
+                        "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+                        "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+                        "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+                        "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+                        "0x5994814f2c4040b863a0125a45de152a8c2a4dec"
+                      ],
+                      "topics": [
+                        [
+                          "0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+                          "0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+                          "0xb4ebd56706d27fa01a1b393765021ba216f704b12bb50a87bf257d3ba6cd7bdc",
+                          "0xb948f731b5e342e038ab722853f67007c439a74137633184c1d0513b21bf5a64",
+                          "0x21b6fec1f2802e62136bec4c68f458c7ca5573dbc108f9e80233f840f0ff1587",
+                          "0x20efd6d5195b7b50273f01cd79a27989255356f9f13293edc53ee142accfdb75",
+                          "0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "ring": {
+                "tokens": 0,
+                "entries": [],
+                "ringTokens": 0,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "quoteCache": {
+                "quoteRates": [],
+                "tokenQuote": [],
+                "tokenCreateBlock": [],
+                "quoteDecimals": []
+              },
+              "pendingLogs": {
+                "length": 0,
+                "items": []
+              },
+              "fa": {
+                "registerToken": [],
+                "processTick": [],
+                "applyWalletTick": [],
+                "setLaunchPriceBnb": [],
+                "noteGraduation": []
+              },
+              "tokenPool": {
+                "getToken": [],
+                "addToken": [],
+                "updatePrice": []
+              },
+              "ws": {
+                "url": "wss://fake/ws",
+                "readyState": 1,
+                "sentCount": 3,
+                "pings": 0,
+                "closedBy": null
+              },
+              "getLastMessageAt": 1760000000000,
+              "bnbUsd": 0
+            }
+          ],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [
+            {
+              "kind": "contract",
+              "channel": "getAmountsOut",
+              "method": "getAmountsOut",
+              "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+              "args": [
+                {
+                  "$jsBigInt": "1000000000000000000"
+                },
+                [
+                  "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+                  "0x55d398326f99059fF775485246999027B3197955"
+                ]
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ],
+          "providers": [
+            {
+              "idx": 0,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            }
+          ],
+          "resolver": {
+            "submitted": 0,
+            "eoaFast": 0,
+            "routerMapHits": 0,
+            "routerMapLateHits": 0,
+            "routerMapRetryHits": 0,
+            "routerMapMisses": 0,
+            "blockPulls": 0,
+            "blockJoinRows": 0,
+            "blockNotFound": 0,
+            "blockShapeDegrades": 0,
+            "blockFallbackRows": 0,
+            "wssTxResolved": 0,
+            "wssTxLookups": 0,
+            "wssTxFallbacks": 0,
+            "wssOverflows": 0,
+            "wssCooldowns": 0,
+            "txFromResolved": 0,
+            "senderNull": 0,
+            "retried": 0,
+            "backlogOverflow": 0,
+            "backlogHighWater": 0,
+            "blockLookups": 0,
+            "txLookups": 0,
+            "txFromCacheHits": 0,
+            "callTimeouts": 0,
+            "rpcErrors": 0,
+            "pushFailures": 0,
+            "backlog": 0,
+            "kindCacheSize": 0,
+            "txFromCacheSize": 0,
+            "blockCacheSize": 0,
+            "routerEventMapSize": 1
+          },
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "连接 ankr WSS: wss://fake/ws"
+            },
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "已启动：TokenManager2=0x5c952063c7fc8610ffdb798152d69f0b9550762b 订阅V1=false"
+            },
+            {
+              "level": "warn",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "BNB/USD 获取失败(沿用缓存 0): [fake-chain] 未匹配 RPC 规则: contract.getAmountsOut to=0x10ed43c718714eb63d5aa57b78b54704e256024e"
+            },
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "WSS 已连接，发送订阅请求"
+            },
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "订阅确认 id=1 subId=0xhead"
+            },
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "订阅确认 id=2 subId=0xlogs"
+            },
+            {
+              "level": "info",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "订阅确认 id=3 subId=0xrouter"
+            },
+            {
+              "level": "error",
+              "tag": "FourMemeAnkrWsCollector",
+              "msg": "消息处理异常: Cannot read properties of null (reading 'toLowerCase')"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": [
+            {
+              "url": "wss://fake/ws",
+              "readyState": 1,
+              "closedBy": null,
+              "pings": 0,
+              "sentCount": 3
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

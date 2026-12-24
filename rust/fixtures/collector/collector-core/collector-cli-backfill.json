@@ -1,0 +1,4072 @@
+{
+  "schemaVersion": 1,
+  "file": "collector-cli-backfill.json",
+  "module": "richer_collector::cli",
+  "jsModule": [
+    "scripts/backfill-token-creates.cjs"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "sourceSha256": {
+    "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
+    "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
+    "src/collectors/sender-resolver.js": "53c2c00ecfd10c3ed3f96e1d62355013db8faea45fd33a4835feacd41fb9c35a",
+    "src/collectors/router-events.js": "3fe1bce44efd98be4a6d70664bdbf05c5d8fd546cde8e765c5b1b2e8bf427f88",
+    "src/collectors/wss-event-writer.js": "00f22d9486a1c6fe983dee45a643eea47343e497819342623c8b64a16ae1cda7",
+    "src/collectors/token-create-backfill.js": "413d329209df81f5cf2dc5918a6de70792b8bdc3266a9255dce254c31db81c7e",
+    "scripts/backfill-token-creates.cjs": "9a7abbacc8103366274b8c871585f80816e1bf8e4bb534193abd2eaf13018c44",
+    "config/default.json": "f510b97085efd24421da5bd7e3317cc2cf44977ba7e267642b78217c3d240f96",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b"
+  },
+  "clock": {
+    "tz": "UTC",
+    "defaultStartMs": 1760000000000,
+    "note": "场景 clock.startMs 起，Date.now/setTimeout/setInterval/setImmediate 注入虚拟时钟；clock_advance_ms 逐步触发到期定时器"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "自检逐位比对 encoded JSON；Rust compare 按 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "encodingNote": "统一使用既有 codec：NaN/±Infinity/-0→$jsNumber；undefined→$jsUndefined；Set→$jsSet；Map→$jsMap；Error→$jsThrow；BigInt→$jsBigInt；不自造 $nonFinite/$bigint",
+  "largeFixtures": [],
+  "expectIds": [
+    "missing",
+    "bad_from",
+    "neg",
+    "inverted",
+    "unknown_platform",
+    "dry_fm",
+    "dry_fl",
+    "write_fm",
+    "write_fail",
+    "readback_fail"
+  ],
+  "jsOnlyExpectIds": [],
+  "notes": "CLI 契约：参数校验/dry/写库 100 批 insert/50 批回读（假 DB + 假 ethers，干净子进程真实执行 CLI；Q23 直接 insert 不走 WR）。",
+  "fixtures": [
+    {
+      "id": "cli_missing_args",
+      "description": "CLI 缺 --from/--to → usage exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [],
+          "expectId": "missing"
+        }
+      ],
+      "expect": {
+        "missing": {
+          "exitCode": 1,
+          "stdoutLines": [],
+          "stderrLines": [
+            "用法: node scripts/backfill-token-creates.cjs --from-block <n> --to-block <n> [--platforms fourmeme,flap] [--dry]"
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "chainCalls": []
+        }
+      }
+    },
+    {
+      "id": "cli_bad_from",
+      "description": "CLI --from-block 非整数 → FATAL exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "abc",
+            "--to-block",
+            "10"
+          ],
+          "expectId": "bad_from"
+        }
+      ],
+      "expect": {
+        "bad_from": {
+          "exitCode": 1,
+          "stdoutLines": [],
+          "stderrLines": [
+            "FATAL --from-block/--to-block 非法: abc ~ 10"
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "chainCalls": []
+        }
+      }
+    },
+    {
+      "id": "cli_neg_and_inverted",
+      "description": "CLI 负块/from>to → FATAL exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "-1",
+            "--to-block",
+            "10"
+          ],
+          "expectId": "neg"
+        },
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "11",
+            "--to-block",
+            "10"
+          ],
+          "expectId": "inverted"
+        }
+      ],
+      "expect": {
+        "neg": {
+          "exitCode": 1,
+          "stdoutLines": [],
+          "stderrLines": [
+            "FATAL --from-block/--to-block 非法: -1 ~ 10"
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "chainCalls": []
+        },
+        "inverted": {
+          "exitCode": 1,
+          "stdoutLines": [],
+          "stderrLines": [
+            "FATAL --from-block/--to-block 非法: 11 ~ 10"
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "chainCalls": []
+        }
+      }
+    },
+    {
+      "id": "cli_unknown_platform",
+      "description": "CLI 未知平台 → FATAL exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "1",
+            "--to-block",
+            "2",
+            "--platforms",
+            "solana"
+          ],
+          "expectId": "unknown_platform"
+        }
+      ],
+      "expect": {
+        "unknown_platform": {
+          "exitCode": 1,
+          "stdoutLines": [],
+          "stderrLines": [
+            "FATAL 未知平台: solana（仅支持 fourmeme/flap）"
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "chainCalls": []
+        }
+      }
+    },
+    {
+      "id": "cli_dry_fm",
+      "description": "CLI --dry fourmeme：真实构造 collector 解析 + getLogs/getBlock，打印将补录数，不写库",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "100",
+            "--to-block",
+            "101",
+            "--platforms",
+            "fourmeme",
+            "--dry"
+          ],
+          "generate": {
+            "platform": "fourmeme",
+            "count": 2,
+            "blockBase": 100,
+            "rangeFrom": 100,
+            "rangeTo": 101,
+            "blockTsBase": 1700000000,
+            "tokenBase": 3145728,
+            "head": 112
+          },
+          "expectId": "dry_fm"
+        }
+      ],
+      "expect": {
+        "dry_fm": {
+          "exitCode": 0,
+          "stdoutLines": [
+            "块区间 100→101（当前 head=112，dry=true，platforms=fourmeme）",
+            "[INFO] backfill-token-creates TokenCreate 启动回填完成: blocks 100→101 区间覆写 链上事件=2 已存在=0 回填补写=2 解码失败=0",
+            "fourmeme: {\"fromBlock\":100,\"toBlock\":101,\"truncated\":false,\"watermark\":null,\"logs\":2,\"decoded\":2,\"existing\":0,\"inserted\":2,\"decodeFailed\":0}",
+            "  + fourmeme 2023-11-14T22:13:20.000Z 0x0000000000000000000000000000000000300000 T0",
+            "  + fourmeme 2023-11-14T22:13:21.000Z 0x0000000000000000000000000000000000300001 T1",
+            "[dry] 将补录 2 条，未写库"
+          ],
+          "stderrLines": [],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300000",
+                    "0x0000000000000000000000000000000000300001"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "chainCalls": [
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "params": [],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "params": [
+                {
+                  "address": [
+                    "0x5c952063c7fc8610FFDB798152D69F0B9550762b"
+                  ],
+                  "fromBlock": 100,
+                  "toBlock": 101,
+                  "topics": [
+                    "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                  ]
+                }
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                100
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                101
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli_dry_fl",
+      "description": "CLI --dry flap：真实 TokenCreated 解析 + rows 打印",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "200",
+            "--to-block",
+            "200",
+            "--platforms",
+            "flap",
+            "--dry"
+          ],
+          "generate": {
+            "platform": "flap",
+            "count": 1,
+            "blockBase": 200,
+            "rangeFrom": 200,
+            "rangeTo": 200,
+            "blockTsBase": 1700000000,
+            "tokenBase": 4194304,
+            "head": 211
+          },
+          "expectId": "dry_fl"
+        }
+      ],
+      "expect": {
+        "dry_fl": {
+          "exitCode": 0,
+          "stdoutLines": [
+            "块区间 200→200（当前 head=211，dry=true，platforms=flap）",
+            "[INFO] backfill-token-creates TokenCreate 启动回填完成: blocks 200→200 区间覆写 链上事件=1 已存在=0 回填补写=1 解码失败=0",
+            "flap: {\"fromBlock\":200,\"toBlock\":200,\"truncated\":false,\"watermark\":null,\"logs\":1,\"decoded\":1,\"existing\":0,\"inserted\":1,\"decodeFailed\":0}",
+            "  + flap 2023-11-14T22:13:20.000Z 0x0000000000000000000000000000000000400000 F0",
+            "[dry] 将补录 1 条，未写库"
+          ],
+          "stderrLines": [],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000400000"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "chainCalls": [
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "params": [],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "params": [
+                {
+                  "address": [
+                    "0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0"
+                  ],
+                  "fromBlock": 200,
+                  "toBlock": 200,
+                  "topics": [
+                    "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603"
+                  ]
+                }
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                200
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli_write_fm_batches",
+      "description": "CLI 写库：101 行 → 100 批 insert（100+1）+ 50 批回读（3 次 select）",
+      "sourceTest": "spec §10.6 / §14 Q23",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "500",
+            "--to-block",
+            "600",
+            "--platforms",
+            "fourmeme"
+          ],
+          "generate": {
+            "platform": "fourmeme",
+            "count": 101,
+            "blockBase": 500,
+            "rangeFrom": 500,
+            "rangeTo": 600,
+            "blockTsBase": 1700000000,
+            "tokenBase": 3145728,
+            "head": 611
+          },
+          "expectId": "write_fm"
+        }
+      ],
+      "expect": {
+        "write_fm": {
+          "exitCode": 0,
+          "stdoutLines": [
+            "块区间 500→600（当前 head=611，dry=false，platforms=fourmeme）",
+            "[INFO] backfill-token-creates TokenCreate 启动回填完成: blocks 500→600 区间覆写 链上事件=101 已存在=0 回填补写=101 解码失败=0",
+            "fourmeme: {\"fromBlock\":500,\"toBlock\":600,\"truncated\":false,\"watermark\":null,\"logs\":101,\"decoded\":101,\"existing\":0,\"inserted\":101,\"decodeFailed\":0}",
+            "  + fourmeme 2023-11-14T22:13:20.000Z 0x0000000000000000000000000000000000300000 T0",
+            "  + fourmeme 2023-11-14T22:13:21.000Z 0x0000000000000000000000000000000000300001 T1",
+            "  + fourmeme 2023-11-14T22:13:22.000Z 0x0000000000000000000000000000000000300002 T2",
+            "  + fourmeme 2023-11-14T22:13:23.000Z 0x0000000000000000000000000000000000300003 T3",
+            "  + fourmeme 2023-11-14T22:13:24.000Z 0x0000000000000000000000000000000000300004 T4",
+            "  + fourmeme 2023-11-14T22:13:25.000Z 0x0000000000000000000000000000000000300005 T5",
+            "  + fourmeme 2023-11-14T22:13:26.000Z 0x0000000000000000000000000000000000300006 T6",
+            "  + fourmeme 2023-11-14T22:13:27.000Z 0x0000000000000000000000000000000000300007 T7",
+            "  + fourmeme 2023-11-14T22:13:28.000Z 0x0000000000000000000000000000000000300008 T8",
+            "  + fourmeme 2023-11-14T22:13:29.000Z 0x0000000000000000000000000000000000300009 T9",
+            "  + fourmeme 2023-11-14T22:13:30.000Z 0x000000000000000000000000000000000030000a T10",
+            "  + fourmeme 2023-11-14T22:13:31.000Z 0x000000000000000000000000000000000030000b T11",
+            "  + fourmeme 2023-11-14T22:13:32.000Z 0x000000000000000000000000000000000030000c T12",
+            "  + fourmeme 2023-11-14T22:13:33.000Z 0x000000000000000000000000000000000030000d T13",
+            "  + fourmeme 2023-11-14T22:13:34.000Z 0x000000000000000000000000000000000030000e T14",
+            "  + fourmeme 2023-11-14T22:13:35.000Z 0x000000000000000000000000000000000030000f T15",
+            "  + fourmeme 2023-11-14T22:13:36.000Z 0x0000000000000000000000000000000000300010 T16",
+            "  + fourmeme 2023-11-14T22:13:37.000Z 0x0000000000000000000000000000000000300011 T17",
+            "  + fourmeme 2023-11-14T22:13:38.000Z 0x0000000000000000000000000000000000300012 T18",
+            "  + fourmeme 2023-11-14T22:13:39.000Z 0x0000000000000000000000000000000000300013 T19",
+            "  + fourmeme 2023-11-14T22:13:40.000Z 0x0000000000000000000000000000000000300014 T20",
+            "  + fourmeme 2023-11-14T22:13:41.000Z 0x0000000000000000000000000000000000300015 T21",
+            "  + fourmeme 2023-11-14T22:13:42.000Z 0x0000000000000000000000000000000000300016 T22",
+            "  + fourmeme 2023-11-14T22:13:43.000Z 0x0000000000000000000000000000000000300017 T23",
+            "  + fourmeme 2023-11-14T22:13:44.000Z 0x0000000000000000000000000000000000300018 T24",
+            "  + fourmeme 2023-11-14T22:13:45.000Z 0x0000000000000000000000000000000000300019 T25",
+            "  + fourmeme 2023-11-14T22:13:46.000Z 0x000000000000000000000000000000000030001a T26",
+            "  + fourmeme 2023-11-14T22:13:47.000Z 0x000000000000000000000000000000000030001b T27",
+            "  + fourmeme 2023-11-14T22:13:48.000Z 0x000000000000000000000000000000000030001c T28",
+            "  + fourmeme 2023-11-14T22:13:49.000Z 0x000000000000000000000000000000000030001d T29",
+            "  + fourmeme 2023-11-14T22:13:50.000Z 0x000000000000000000000000000000000030001e T30",
+            "  + fourmeme 2023-11-14T22:13:51.000Z 0x000000000000000000000000000000000030001f T31",
+            "  + fourmeme 2023-11-14T22:13:52.000Z 0x0000000000000000000000000000000000300020 T32",
+            "  + fourmeme 2023-11-14T22:13:53.000Z 0x0000000000000000000000000000000000300021 T33",
+            "  + fourmeme 2023-11-14T22:13:54.000Z 0x0000000000000000000000000000000000300022 T34",
+            "  + fourmeme 2023-11-14T22:13:55.000Z 0x0000000000000000000000000000000000300023 T35",
+            "  + fourmeme 2023-11-14T22:13:56.000Z 0x0000000000000000000000000000000000300024 T36",
+            "  + fourmeme 2023-11-14T22:13:57.000Z 0x0000000000000000000000000000000000300025 T37",
+            "  + fourmeme 2023-11-14T22:13:58.000Z 0x0000000000000000000000000000000000300026 T38",
+            "  + fourmeme 2023-11-14T22:13:59.000Z 0x0000000000000000000000000000000000300027 T39",
+            "  + fourmeme 2023-11-14T22:14:00.000Z 0x0000000000000000000000000000000000300028 T40",
+            "  + fourmeme 2023-11-14T22:14:01.000Z 0x0000000000000000000000000000000000300029 T41",
+            "  + fourmeme 2023-11-14T22:14:02.000Z 0x000000000000000000000000000000000030002a T42",
+            "  + fourmeme 2023-11-14T22:14:03.000Z 0x000000000000000000000000000000000030002b T43",
+            "  + fourmeme 2023-11-14T22:14:04.000Z 0x000000000000000000000000000000000030002c T44",
+            "  + fourmeme 2023-11-14T22:14:05.000Z 0x000000000000000000000000000000000030002d T45",
+            "  + fourmeme 2023-11-14T22:14:06.000Z 0x000000000000000000000000000000000030002e T46",
+            "  + fourmeme 2023-11-14T22:14:07.000Z 0x000000000000000000000000000000000030002f T47",
+            "  + fourmeme 2023-11-14T22:14:08.000Z 0x0000000000000000000000000000000000300030 T48",
+            "  + fourmeme 2023-11-14T22:14:09.000Z 0x0000000000000000000000000000000000300031 T49",
+            "  + fourmeme 2023-11-14T22:14:10.000Z 0x0000000000000000000000000000000000300032 T50",
+            "  + fourmeme 2023-11-14T22:14:11.000Z 0x0000000000000000000000000000000000300033 T51",
+            "  + fourmeme 2023-11-14T22:14:12.000Z 0x0000000000000000000000000000000000300034 T52",
+            "  + fourmeme 2023-11-14T22:14:13.000Z 0x0000000000000000000000000000000000300035 T53",
+            "  + fourmeme 2023-11-14T22:14:14.000Z 0x0000000000000000000000000000000000300036 T54",
+            "  + fourmeme 2023-11-14T22:14:15.000Z 0x0000000000000000000000000000000000300037 T55",
+            "  + fourmeme 2023-11-14T22:14:16.000Z 0x0000000000000000000000000000000000300038 T56",
+            "  + fourmeme 2023-11-14T22:14:17.000Z 0x0000000000000000000000000000000000300039 T57",
+            "  + fourmeme 2023-11-14T22:14:18.000Z 0x000000000000000000000000000000000030003a T58",
+            "  + fourmeme 2023-11-14T22:14:19.000Z 0x000000000000000000000000000000000030003b T59",
+            "  + fourmeme 2023-11-14T22:14:20.000Z 0x000000000000000000000000000000000030003c T60",
+            "  + fourmeme 2023-11-14T22:14:21.000Z 0x000000000000000000000000000000000030003d T61",
+            "  + fourmeme 2023-11-14T22:14:22.000Z 0x000000000000000000000000000000000030003e T62",
+            "  + fourmeme 2023-11-14T22:14:23.000Z 0x000000000000000000000000000000000030003f T63",
+            "  + fourmeme 2023-11-14T22:14:24.000Z 0x0000000000000000000000000000000000300040 T64",
+            "  + fourmeme 2023-11-14T22:14:25.000Z 0x0000000000000000000000000000000000300041 T65",
+            "  + fourmeme 2023-11-14T22:14:26.000Z 0x0000000000000000000000000000000000300042 T66",
+            "  + fourmeme 2023-11-14T22:14:27.000Z 0x0000000000000000000000000000000000300043 T67",
+            "  + fourmeme 2023-11-14T22:14:28.000Z 0x0000000000000000000000000000000000300044 T68",
+            "  + fourmeme 2023-11-14T22:14:29.000Z 0x0000000000000000000000000000000000300045 T69",
+            "  + fourmeme 2023-11-14T22:14:30.000Z 0x0000000000000000000000000000000000300046 T70",
+            "  + fourmeme 2023-11-14T22:14:31.000Z 0x0000000000000000000000000000000000300047 T71",
+            "  + fourmeme 2023-11-14T22:14:32.000Z 0x0000000000000000000000000000000000300048 T72",
+            "  + fourmeme 2023-11-14T22:14:33.000Z 0x0000000000000000000000000000000000300049 T73",
+            "  + fourmeme 2023-11-14T22:14:34.000Z 0x000000000000000000000000000000000030004a T74",
+            "  + fourmeme 2023-11-14T22:14:35.000Z 0x000000000000000000000000000000000030004b T75",
+            "  + fourmeme 2023-11-14T22:14:36.000Z 0x000000000000000000000000000000000030004c T76",
+            "  + fourmeme 2023-11-14T22:14:37.000Z 0x000000000000000000000000000000000030004d T77",
+            "  + fourmeme 2023-11-14T22:14:38.000Z 0x000000000000000000000000000000000030004e T78",
+            "  + fourmeme 2023-11-14T22:14:39.000Z 0x000000000000000000000000000000000030004f T79",
+            "  + fourmeme 2023-11-14T22:14:40.000Z 0x0000000000000000000000000000000000300050 T80",
+            "  + fourmeme 2023-11-14T22:14:41.000Z 0x0000000000000000000000000000000000300051 T81",
+            "  + fourmeme 2023-11-14T22:14:42.000Z 0x0000000000000000000000000000000000300052 T82",
+            "  + fourmeme 2023-11-14T22:14:43.000Z 0x0000000000000000000000000000000000300053 T83",
+            "  + fourmeme 2023-11-14T22:14:44.000Z 0x0000000000000000000000000000000000300054 T84",
+            "  + fourmeme 2023-11-14T22:14:45.000Z 0x0000000000000000000000000000000000300055 T85",
+            "  + fourmeme 2023-11-14T22:14:46.000Z 0x0000000000000000000000000000000000300056 T86",
+            "  + fourmeme 2023-11-14T22:14:47.000Z 0x0000000000000000000000000000000000300057 T87",
+            "  + fourmeme 2023-11-14T22:14:48.000Z 0x0000000000000000000000000000000000300058 T88",
+            "  + fourmeme 2023-11-14T22:14:49.000Z 0x0000000000000000000000000000000000300059 T89",
+            "  + fourmeme 2023-11-14T22:14:50.000Z 0x000000000000000000000000000000000030005a T90",
+            "  + fourmeme 2023-11-14T22:14:51.000Z 0x000000000000000000000000000000000030005b T91",
+            "  + fourmeme 2023-11-14T22:14:52.000Z 0x000000000000000000000000000000000030005c T92",
+            "  + fourmeme 2023-11-14T22:14:53.000Z 0x000000000000000000000000000000000030005d T93",
+            "  + fourmeme 2023-11-14T22:14:54.000Z 0x000000000000000000000000000000000030005e T94",
+            "  + fourmeme 2023-11-14T22:14:55.000Z 0x000000000000000000000000000000000030005f T95",
+            "  + fourmeme 2023-11-14T22:14:56.000Z 0x0000000000000000000000000000000000300060 T96",
+            "  + fourmeme 2023-11-14T22:14:57.000Z 0x0000000000000000000000000000000000300061 T97",
+            "  + fourmeme 2023-11-14T22:14:58.000Z 0x0000000000000000000000000000000000300062 T98",
+            "  + fourmeme 2023-11-14T22:14:59.000Z 0x0000000000000000000000000000000000300063 T99",
+            "  + fourmeme 2023-11-14T22:15:00.000Z 0x0000000000000000000000000000000000300064 T100",
+            "WROTE 101 条；回读 token_address 命中 101 行"
+          ],
+          "stderrLines": [],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300000",
+                  "block_time": "2023-11-14T22:13:20.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa000",
+                    "token": "0x0000000000000000000000000000000000300000",
+                    "requestId": "1",
+                    "name": "Tok0",
+                    "symbol": "T0",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 500,
+                    "blockTimeMs": 1700000000000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001000"
+                  },
+                  "id": 1
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300001",
+                  "block_time": "2023-11-14T22:13:21.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa001",
+                    "token": "0x0000000000000000000000000000000000300001",
+                    "requestId": "2",
+                    "name": "Tok1",
+                    "symbol": "T1",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 501,
+                    "blockTimeMs": 1700000001000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001001"
+                  },
+                  "id": 2
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300002",
+                  "block_time": "2023-11-14T22:13:22.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa002",
+                    "token": "0x0000000000000000000000000000000000300002",
+                    "requestId": "3",
+                    "name": "Tok2",
+                    "symbol": "T2",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 502,
+                    "blockTimeMs": 1700000002000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001002"
+                  },
+                  "id": 3
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300003",
+                  "block_time": "2023-11-14T22:13:23.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa003",
+                    "token": "0x0000000000000000000000000000000000300003",
+                    "requestId": "4",
+                    "name": "Tok3",
+                    "symbol": "T3",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 503,
+                    "blockTimeMs": 1700000003000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001003"
+                  },
+                  "id": 4
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300004",
+                  "block_time": "2023-11-14T22:13:24.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa004",
+                    "token": "0x0000000000000000000000000000000000300004",
+                    "requestId": "5",
+                    "name": "Tok4",
+                    "symbol": "T4",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 504,
+                    "blockTimeMs": 1700000004000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001004"
+                  },
+                  "id": 5
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300005",
+                  "block_time": "2023-11-14T22:13:25.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa005",
+                    "token": "0x0000000000000000000000000000000000300005",
+                    "requestId": "6",
+                    "name": "Tok5",
+                    "symbol": "T5",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 505,
+                    "blockTimeMs": 1700000005000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001005"
+                  },
+                  "id": 6
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300006",
+                  "block_time": "2023-11-14T22:13:26.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa006",
+                    "token": "0x0000000000000000000000000000000000300006",
+                    "requestId": "7",
+                    "name": "Tok6",
+                    "symbol": "T6",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 506,
+                    "blockTimeMs": 1700000006000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001006"
+                  },
+                  "id": 7
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300007",
+                  "block_time": "2023-11-14T22:13:27.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa007",
+                    "token": "0x0000000000000000000000000000000000300007",
+                    "requestId": "8",
+                    "name": "Tok7",
+                    "symbol": "T7",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 507,
+                    "blockTimeMs": 1700000007000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001007"
+                  },
+                  "id": 8
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300008",
+                  "block_time": "2023-11-14T22:13:28.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa008",
+                    "token": "0x0000000000000000000000000000000000300008",
+                    "requestId": "9",
+                    "name": "Tok8",
+                    "symbol": "T8",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 508,
+                    "blockTimeMs": 1700000008000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001008"
+                  },
+                  "id": 9
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300009",
+                  "block_time": "2023-11-14T22:13:29.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa009",
+                    "token": "0x0000000000000000000000000000000000300009",
+                    "requestId": "10",
+                    "name": "Tok9",
+                    "symbol": "T9",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 509,
+                    "blockTimeMs": 1700000009000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001009"
+                  },
+                  "id": 10
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000a",
+                  "block_time": "2023-11-14T22:13:30.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00a",
+                    "token": "0x000000000000000000000000000000000030000a",
+                    "requestId": "11",
+                    "name": "Tok10",
+                    "symbol": "T10",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 510,
+                    "blockTimeMs": 1700000010000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100a"
+                  },
+                  "id": 11
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000b",
+                  "block_time": "2023-11-14T22:13:31.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00b",
+                    "token": "0x000000000000000000000000000000000030000b",
+                    "requestId": "12",
+                    "name": "Tok11",
+                    "symbol": "T11",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 511,
+                    "blockTimeMs": 1700000011000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100b"
+                  },
+                  "id": 12
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000c",
+                  "block_time": "2023-11-14T22:13:32.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00c",
+                    "token": "0x000000000000000000000000000000000030000c",
+                    "requestId": "13",
+                    "name": "Tok12",
+                    "symbol": "T12",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 512,
+                    "blockTimeMs": 1700000012000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100c"
+                  },
+                  "id": 13
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000d",
+                  "block_time": "2023-11-14T22:13:33.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00d",
+                    "token": "0x000000000000000000000000000000000030000d",
+                    "requestId": "14",
+                    "name": "Tok13",
+                    "symbol": "T13",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 513,
+                    "blockTimeMs": 1700000013000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100d"
+                  },
+                  "id": 14
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000e",
+                  "block_time": "2023-11-14T22:13:34.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00e",
+                    "token": "0x000000000000000000000000000000000030000e",
+                    "requestId": "15",
+                    "name": "Tok14",
+                    "symbol": "T14",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 514,
+                    "blockTimeMs": 1700000014000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100e"
+                  },
+                  "id": 15
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030000f",
+                  "block_time": "2023-11-14T22:13:35.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa00f",
+                    "token": "0x000000000000000000000000000000000030000f",
+                    "requestId": "16",
+                    "name": "Tok15",
+                    "symbol": "T15",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 515,
+                    "blockTimeMs": 1700000015000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000100f"
+                  },
+                  "id": 16
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300010",
+                  "block_time": "2023-11-14T22:13:36.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa010",
+                    "token": "0x0000000000000000000000000000000000300010",
+                    "requestId": "17",
+                    "name": "Tok16",
+                    "symbol": "T16",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 516,
+                    "blockTimeMs": 1700000016000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001010"
+                  },
+                  "id": 17
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300011",
+                  "block_time": "2023-11-14T22:13:37.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa011",
+                    "token": "0x0000000000000000000000000000000000300011",
+                    "requestId": "18",
+                    "name": "Tok17",
+                    "symbol": "T17",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 517,
+                    "blockTimeMs": 1700000017000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001011"
+                  },
+                  "id": 18
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300012",
+                  "block_time": "2023-11-14T22:13:38.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa012",
+                    "token": "0x0000000000000000000000000000000000300012",
+                    "requestId": "19",
+                    "name": "Tok18",
+                    "symbol": "T18",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 518,
+                    "blockTimeMs": 1700000018000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001012"
+                  },
+                  "id": 19
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300013",
+                  "block_time": "2023-11-14T22:13:39.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa013",
+                    "token": "0x0000000000000000000000000000000000300013",
+                    "requestId": "20",
+                    "name": "Tok19",
+                    "symbol": "T19",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 519,
+                    "blockTimeMs": 1700000019000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001013"
+                  },
+                  "id": 20
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300014",
+                  "block_time": "2023-11-14T22:13:40.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa014",
+                    "token": "0x0000000000000000000000000000000000300014",
+                    "requestId": "21",
+                    "name": "Tok20",
+                    "symbol": "T20",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 520,
+                    "blockTimeMs": 1700000020000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001014"
+                  },
+                  "id": 21
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300015",
+                  "block_time": "2023-11-14T22:13:41.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa015",
+                    "token": "0x0000000000000000000000000000000000300015",
+                    "requestId": "22",
+                    "name": "Tok21",
+                    "symbol": "T21",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 521,
+                    "blockTimeMs": 1700000021000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001015"
+                  },
+                  "id": 22
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300016",
+                  "block_time": "2023-11-14T22:13:42.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa016",
+                    "token": "0x0000000000000000000000000000000000300016",
+                    "requestId": "23",
+                    "name": "Tok22",
+                    "symbol": "T22",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 522,
+                    "blockTimeMs": 1700000022000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001016"
+                  },
+                  "id": 23
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300017",
+                  "block_time": "2023-11-14T22:13:43.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa017",
+                    "token": "0x0000000000000000000000000000000000300017",
+                    "requestId": "24",
+                    "name": "Tok23",
+                    "symbol": "T23",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 523,
+                    "blockTimeMs": 1700000023000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001017"
+                  },
+                  "id": 24
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300018",
+                  "block_time": "2023-11-14T22:13:44.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa018",
+                    "token": "0x0000000000000000000000000000000000300018",
+                    "requestId": "25",
+                    "name": "Tok24",
+                    "symbol": "T24",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 524,
+                    "blockTimeMs": 1700000024000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001018"
+                  },
+                  "id": 25
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300019",
+                  "block_time": "2023-11-14T22:13:45.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa019",
+                    "token": "0x0000000000000000000000000000000000300019",
+                    "requestId": "26",
+                    "name": "Tok25",
+                    "symbol": "T25",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 525,
+                    "blockTimeMs": 1700000025000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001019"
+                  },
+                  "id": 26
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001a",
+                  "block_time": "2023-11-14T22:13:46.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01a",
+                    "token": "0x000000000000000000000000000000000030001a",
+                    "requestId": "27",
+                    "name": "Tok26",
+                    "symbol": "T26",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 526,
+                    "blockTimeMs": 1700000026000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101a"
+                  },
+                  "id": 27
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001b",
+                  "block_time": "2023-11-14T22:13:47.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01b",
+                    "token": "0x000000000000000000000000000000000030001b",
+                    "requestId": "28",
+                    "name": "Tok27",
+                    "symbol": "T27",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 527,
+                    "blockTimeMs": 1700000027000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101b"
+                  },
+                  "id": 28
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001c",
+                  "block_time": "2023-11-14T22:13:48.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01c",
+                    "token": "0x000000000000000000000000000000000030001c",
+                    "requestId": "29",
+                    "name": "Tok28",
+                    "symbol": "T28",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 528,
+                    "blockTimeMs": 1700000028000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101c"
+                  },
+                  "id": 29
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001d",
+                  "block_time": "2023-11-14T22:13:49.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01d",
+                    "token": "0x000000000000000000000000000000000030001d",
+                    "requestId": "30",
+                    "name": "Tok29",
+                    "symbol": "T29",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 529,
+                    "blockTimeMs": 1700000029000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101d"
+                  },
+                  "id": 30
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001e",
+                  "block_time": "2023-11-14T22:13:50.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01e",
+                    "token": "0x000000000000000000000000000000000030001e",
+                    "requestId": "31",
+                    "name": "Tok30",
+                    "symbol": "T30",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 530,
+                    "blockTimeMs": 1700000030000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101e"
+                  },
+                  "id": 31
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030001f",
+                  "block_time": "2023-11-14T22:13:51.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa01f",
+                    "token": "0x000000000000000000000000000000000030001f",
+                    "requestId": "32",
+                    "name": "Tok31",
+                    "symbol": "T31",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 531,
+                    "blockTimeMs": 1700000031000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000101f"
+                  },
+                  "id": 32
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300020",
+                  "block_time": "2023-11-14T22:13:52.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa020",
+                    "token": "0x0000000000000000000000000000000000300020",
+                    "requestId": "33",
+                    "name": "Tok32",
+                    "symbol": "T32",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 532,
+                    "blockTimeMs": 1700000032000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001020"
+                  },
+                  "id": 33
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300021",
+                  "block_time": "2023-11-14T22:13:53.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa021",
+                    "token": "0x0000000000000000000000000000000000300021",
+                    "requestId": "34",
+                    "name": "Tok33",
+                    "symbol": "T33",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 533,
+                    "blockTimeMs": 1700000033000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001021"
+                  },
+                  "id": 34
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300022",
+                  "block_time": "2023-11-14T22:13:54.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa022",
+                    "token": "0x0000000000000000000000000000000000300022",
+                    "requestId": "35",
+                    "name": "Tok34",
+                    "symbol": "T34",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 534,
+                    "blockTimeMs": 1700000034000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001022"
+                  },
+                  "id": 35
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300023",
+                  "block_time": "2023-11-14T22:13:55.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa023",
+                    "token": "0x0000000000000000000000000000000000300023",
+                    "requestId": "36",
+                    "name": "Tok35",
+                    "symbol": "T35",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 535,
+                    "blockTimeMs": 1700000035000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001023"
+                  },
+                  "id": 36
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300024",
+                  "block_time": "2023-11-14T22:13:56.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa024",
+                    "token": "0x0000000000000000000000000000000000300024",
+                    "requestId": "37",
+                    "name": "Tok36",
+                    "symbol": "T36",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 536,
+                    "blockTimeMs": 1700000036000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001024"
+                  },
+                  "id": 37
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300025",
+                  "block_time": "2023-11-14T22:13:57.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa025",
+                    "token": "0x0000000000000000000000000000000000300025",
+                    "requestId": "38",
+                    "name": "Tok37",
+                    "symbol": "T37",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 537,
+                    "blockTimeMs": 1700000037000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001025"
+                  },
+                  "id": 38
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300026",
+                  "block_time": "2023-11-14T22:13:58.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa026",
+                    "token": "0x0000000000000000000000000000000000300026",
+                    "requestId": "39",
+                    "name": "Tok38",
+                    "symbol": "T38",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 538,
+                    "blockTimeMs": 1700000038000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001026"
+                  },
+                  "id": 39
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300027",
+                  "block_time": "2023-11-14T22:13:59.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa027",
+                    "token": "0x0000000000000000000000000000000000300027",
+                    "requestId": "40",
+                    "name": "Tok39",
+                    "symbol": "T39",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 539,
+                    "blockTimeMs": 1700000039000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001027"
+                  },
+                  "id": 40
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300028",
+                  "block_time": "2023-11-14T22:14:00.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa028",
+                    "token": "0x0000000000000000000000000000000000300028",
+                    "requestId": "41",
+                    "name": "Tok40",
+                    "symbol": "T40",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 540,
+                    "blockTimeMs": 1700000040000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001028"
+                  },
+                  "id": 41
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300029",
+                  "block_time": "2023-11-14T22:14:01.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa029",
+                    "token": "0x0000000000000000000000000000000000300029",
+                    "requestId": "42",
+                    "name": "Tok41",
+                    "symbol": "T41",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 541,
+                    "blockTimeMs": 1700000041000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001029"
+                  },
+                  "id": 42
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002a",
+                  "block_time": "2023-11-14T22:14:02.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02a",
+                    "token": "0x000000000000000000000000000000000030002a",
+                    "requestId": "43",
+                    "name": "Tok42",
+                    "symbol": "T42",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 542,
+                    "blockTimeMs": 1700000042000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102a"
+                  },
+                  "id": 43
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002b",
+                  "block_time": "2023-11-14T22:14:03.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02b",
+                    "token": "0x000000000000000000000000000000000030002b",
+                    "requestId": "44",
+                    "name": "Tok43",
+                    "symbol": "T43",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 543,
+                    "blockTimeMs": 1700000043000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102b"
+                  },
+                  "id": 44
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002c",
+                  "block_time": "2023-11-14T22:14:04.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02c",
+                    "token": "0x000000000000000000000000000000000030002c",
+                    "requestId": "45",
+                    "name": "Tok44",
+                    "symbol": "T44",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 544,
+                    "blockTimeMs": 1700000044000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102c"
+                  },
+                  "id": 45
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002d",
+                  "block_time": "2023-11-14T22:14:05.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02d",
+                    "token": "0x000000000000000000000000000000000030002d",
+                    "requestId": "46",
+                    "name": "Tok45",
+                    "symbol": "T45",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 545,
+                    "blockTimeMs": 1700000045000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102d"
+                  },
+                  "id": 46
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002e",
+                  "block_time": "2023-11-14T22:14:06.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02e",
+                    "token": "0x000000000000000000000000000000000030002e",
+                    "requestId": "47",
+                    "name": "Tok46",
+                    "symbol": "T46",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 546,
+                    "blockTimeMs": 1700000046000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102e"
+                  },
+                  "id": 47
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030002f",
+                  "block_time": "2023-11-14T22:14:07.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa02f",
+                    "token": "0x000000000000000000000000000000000030002f",
+                    "requestId": "48",
+                    "name": "Tok47",
+                    "symbol": "T47",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 547,
+                    "blockTimeMs": 1700000047000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000102f"
+                  },
+                  "id": 48
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300030",
+                  "block_time": "2023-11-14T22:14:08.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa030",
+                    "token": "0x0000000000000000000000000000000000300030",
+                    "requestId": "49",
+                    "name": "Tok48",
+                    "symbol": "T48",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 548,
+                    "blockTimeMs": 1700000048000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001030"
+                  },
+                  "id": 49
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300031",
+                  "block_time": "2023-11-14T22:14:09.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa031",
+                    "token": "0x0000000000000000000000000000000000300031",
+                    "requestId": "50",
+                    "name": "Tok49",
+                    "symbol": "T49",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 549,
+                    "blockTimeMs": 1700000049000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001031"
+                  },
+                  "id": 50
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300032",
+                  "block_time": "2023-11-14T22:14:10.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa032",
+                    "token": "0x0000000000000000000000000000000000300032",
+                    "requestId": "51",
+                    "name": "Tok50",
+                    "symbol": "T50",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 550,
+                    "blockTimeMs": 1700000050000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001032"
+                  },
+                  "id": 51
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300033",
+                  "block_time": "2023-11-14T22:14:11.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa033",
+                    "token": "0x0000000000000000000000000000000000300033",
+                    "requestId": "52",
+                    "name": "Tok51",
+                    "symbol": "T51",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 551,
+                    "blockTimeMs": 1700000051000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001033"
+                  },
+                  "id": 52
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300034",
+                  "block_time": "2023-11-14T22:14:12.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa034",
+                    "token": "0x0000000000000000000000000000000000300034",
+                    "requestId": "53",
+                    "name": "Tok52",
+                    "symbol": "T52",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 552,
+                    "blockTimeMs": 1700000052000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001034"
+                  },
+                  "id": 53
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300035",
+                  "block_time": "2023-11-14T22:14:13.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa035",
+                    "token": "0x0000000000000000000000000000000000300035",
+                    "requestId": "54",
+                    "name": "Tok53",
+                    "symbol": "T53",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 553,
+                    "blockTimeMs": 1700000053000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001035"
+                  },
+                  "id": 54
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300036",
+                  "block_time": "2023-11-14T22:14:14.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa036",
+                    "token": "0x0000000000000000000000000000000000300036",
+                    "requestId": "55",
+                    "name": "Tok54",
+                    "symbol": "T54",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 554,
+                    "blockTimeMs": 1700000054000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001036"
+                  },
+                  "id": 55
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300037",
+                  "block_time": "2023-11-14T22:14:15.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa037",
+                    "token": "0x0000000000000000000000000000000000300037",
+                    "requestId": "56",
+                    "name": "Tok55",
+                    "symbol": "T55",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 555,
+                    "blockTimeMs": 1700000055000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001037"
+                  },
+                  "id": 56
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300038",
+                  "block_time": "2023-11-14T22:14:16.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa038",
+                    "token": "0x0000000000000000000000000000000000300038",
+                    "requestId": "57",
+                    "name": "Tok56",
+                    "symbol": "T56",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 556,
+                    "blockTimeMs": 1700000056000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001038"
+                  },
+                  "id": 57
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300039",
+                  "block_time": "2023-11-14T22:14:17.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa039",
+                    "token": "0x0000000000000000000000000000000000300039",
+                    "requestId": "58",
+                    "name": "Tok57",
+                    "symbol": "T57",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 557,
+                    "blockTimeMs": 1700000057000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001039"
+                  },
+                  "id": 58
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003a",
+                  "block_time": "2023-11-14T22:14:18.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03a",
+                    "token": "0x000000000000000000000000000000000030003a",
+                    "requestId": "59",
+                    "name": "Tok58",
+                    "symbol": "T58",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 558,
+                    "blockTimeMs": 1700000058000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103a"
+                  },
+                  "id": 59
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003b",
+                  "block_time": "2023-11-14T22:14:19.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03b",
+                    "token": "0x000000000000000000000000000000000030003b",
+                    "requestId": "60",
+                    "name": "Tok59",
+                    "symbol": "T59",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 559,
+                    "blockTimeMs": 1700000059000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103b"
+                  },
+                  "id": 60
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003c",
+                  "block_time": "2023-11-14T22:14:20.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03c",
+                    "token": "0x000000000000000000000000000000000030003c",
+                    "requestId": "61",
+                    "name": "Tok60",
+                    "symbol": "T60",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 560,
+                    "blockTimeMs": 1700000060000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103c"
+                  },
+                  "id": 61
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003d",
+                  "block_time": "2023-11-14T22:14:21.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03d",
+                    "token": "0x000000000000000000000000000000000030003d",
+                    "requestId": "62",
+                    "name": "Tok61",
+                    "symbol": "T61",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 561,
+                    "blockTimeMs": 1700000061000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103d"
+                  },
+                  "id": 62
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003e",
+                  "block_time": "2023-11-14T22:14:22.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03e",
+                    "token": "0x000000000000000000000000000000000030003e",
+                    "requestId": "63",
+                    "name": "Tok62",
+                    "symbol": "T62",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 562,
+                    "blockTimeMs": 1700000062000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103e"
+                  },
+                  "id": 63
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030003f",
+                  "block_time": "2023-11-14T22:14:23.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa03f",
+                    "token": "0x000000000000000000000000000000000030003f",
+                    "requestId": "64",
+                    "name": "Tok63",
+                    "symbol": "T63",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 563,
+                    "blockTimeMs": 1700000063000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000103f"
+                  },
+                  "id": 64
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300040",
+                  "block_time": "2023-11-14T22:14:24.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa040",
+                    "token": "0x0000000000000000000000000000000000300040",
+                    "requestId": "65",
+                    "name": "Tok64",
+                    "symbol": "T64",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 564,
+                    "blockTimeMs": 1700000064000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001040"
+                  },
+                  "id": 65
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300041",
+                  "block_time": "2023-11-14T22:14:25.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa041",
+                    "token": "0x0000000000000000000000000000000000300041",
+                    "requestId": "66",
+                    "name": "Tok65",
+                    "symbol": "T65",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 565,
+                    "blockTimeMs": 1700000065000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001041"
+                  },
+                  "id": 66
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300042",
+                  "block_time": "2023-11-14T22:14:26.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa042",
+                    "token": "0x0000000000000000000000000000000000300042",
+                    "requestId": "67",
+                    "name": "Tok66",
+                    "symbol": "T66",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 566,
+                    "blockTimeMs": 1700000066000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001042"
+                  },
+                  "id": 67
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300043",
+                  "block_time": "2023-11-14T22:14:27.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa043",
+                    "token": "0x0000000000000000000000000000000000300043",
+                    "requestId": "68",
+                    "name": "Tok67",
+                    "symbol": "T67",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 567,
+                    "blockTimeMs": 1700000067000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001043"
+                  },
+                  "id": 68
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300044",
+                  "block_time": "2023-11-14T22:14:28.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa044",
+                    "token": "0x0000000000000000000000000000000000300044",
+                    "requestId": "69",
+                    "name": "Tok68",
+                    "symbol": "T68",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 568,
+                    "blockTimeMs": 1700000068000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001044"
+                  },
+                  "id": 69
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300045",
+                  "block_time": "2023-11-14T22:14:29.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa045",
+                    "token": "0x0000000000000000000000000000000000300045",
+                    "requestId": "70",
+                    "name": "Tok69",
+                    "symbol": "T69",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 569,
+                    "blockTimeMs": 1700000069000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001045"
+                  },
+                  "id": 70
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300046",
+                  "block_time": "2023-11-14T22:14:30.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa046",
+                    "token": "0x0000000000000000000000000000000000300046",
+                    "requestId": "71",
+                    "name": "Tok70",
+                    "symbol": "T70",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 570,
+                    "blockTimeMs": 1700000070000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001046"
+                  },
+                  "id": 71
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300047",
+                  "block_time": "2023-11-14T22:14:31.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa047",
+                    "token": "0x0000000000000000000000000000000000300047",
+                    "requestId": "72",
+                    "name": "Tok71",
+                    "symbol": "T71",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 571,
+                    "blockTimeMs": 1700000071000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001047"
+                  },
+                  "id": 72
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300048",
+                  "block_time": "2023-11-14T22:14:32.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa048",
+                    "token": "0x0000000000000000000000000000000000300048",
+                    "requestId": "73",
+                    "name": "Tok72",
+                    "symbol": "T72",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 572,
+                    "blockTimeMs": 1700000072000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001048"
+                  },
+                  "id": 73
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300049",
+                  "block_time": "2023-11-14T22:14:33.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa049",
+                    "token": "0x0000000000000000000000000000000000300049",
+                    "requestId": "74",
+                    "name": "Tok73",
+                    "symbol": "T73",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 573,
+                    "blockTimeMs": 1700000073000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001049"
+                  },
+                  "id": 74
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004a",
+                  "block_time": "2023-11-14T22:14:34.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04a",
+                    "token": "0x000000000000000000000000000000000030004a",
+                    "requestId": "75",
+                    "name": "Tok74",
+                    "symbol": "T74",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 574,
+                    "blockTimeMs": 1700000074000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104a"
+                  },
+                  "id": 75
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004b",
+                  "block_time": "2023-11-14T22:14:35.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04b",
+                    "token": "0x000000000000000000000000000000000030004b",
+                    "requestId": "76",
+                    "name": "Tok75",
+                    "symbol": "T75",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 575,
+                    "blockTimeMs": 1700000075000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104b"
+                  },
+                  "id": 76
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004c",
+                  "block_time": "2023-11-14T22:14:36.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04c",
+                    "token": "0x000000000000000000000000000000000030004c",
+                    "requestId": "77",
+                    "name": "Tok76",
+                    "symbol": "T76",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 576,
+                    "blockTimeMs": 1700000076000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104c"
+                  },
+                  "id": 77
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004d",
+                  "block_time": "2023-11-14T22:14:37.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04d",
+                    "token": "0x000000000000000000000000000000000030004d",
+                    "requestId": "78",
+                    "name": "Tok77",
+                    "symbol": "T77",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 577,
+                    "blockTimeMs": 1700000077000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104d"
+                  },
+                  "id": 78
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004e",
+                  "block_time": "2023-11-14T22:14:38.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04e",
+                    "token": "0x000000000000000000000000000000000030004e",
+                    "requestId": "79",
+                    "name": "Tok78",
+                    "symbol": "T78",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 578,
+                    "blockTimeMs": 1700000078000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104e"
+                  },
+                  "id": 79
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030004f",
+                  "block_time": "2023-11-14T22:14:39.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa04f",
+                    "token": "0x000000000000000000000000000000000030004f",
+                    "requestId": "80",
+                    "name": "Tok79",
+                    "symbol": "T79",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 579,
+                    "blockTimeMs": 1700000079000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000104f"
+                  },
+                  "id": 80
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300050",
+                  "block_time": "2023-11-14T22:14:40.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa050",
+                    "token": "0x0000000000000000000000000000000000300050",
+                    "requestId": "81",
+                    "name": "Tok80",
+                    "symbol": "T80",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 580,
+                    "blockTimeMs": 1700000080000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001050"
+                  },
+                  "id": 81
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300051",
+                  "block_time": "2023-11-14T22:14:41.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa051",
+                    "token": "0x0000000000000000000000000000000000300051",
+                    "requestId": "82",
+                    "name": "Tok81",
+                    "symbol": "T81",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 581,
+                    "blockTimeMs": 1700000081000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001051"
+                  },
+                  "id": 82
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300052",
+                  "block_time": "2023-11-14T22:14:42.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa052",
+                    "token": "0x0000000000000000000000000000000000300052",
+                    "requestId": "83",
+                    "name": "Tok82",
+                    "symbol": "T82",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 582,
+                    "blockTimeMs": 1700000082000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001052"
+                  },
+                  "id": 83
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300053",
+                  "block_time": "2023-11-14T22:14:43.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa053",
+                    "token": "0x0000000000000000000000000000000000300053",
+                    "requestId": "84",
+                    "name": "Tok83",
+                    "symbol": "T83",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 583,
+                    "blockTimeMs": 1700000083000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001053"
+                  },
+                  "id": 84
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300054",
+                  "block_time": "2023-11-14T22:14:44.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa054",
+                    "token": "0x0000000000000000000000000000000000300054",
+                    "requestId": "85",
+                    "name": "Tok84",
+                    "symbol": "T84",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 584,
+                    "blockTimeMs": 1700000084000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001054"
+                  },
+                  "id": 85
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300055",
+                  "block_time": "2023-11-14T22:14:45.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa055",
+                    "token": "0x0000000000000000000000000000000000300055",
+                    "requestId": "86",
+                    "name": "Tok85",
+                    "symbol": "T85",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 585,
+                    "blockTimeMs": 1700000085000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001055"
+                  },
+                  "id": 86
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300056",
+                  "block_time": "2023-11-14T22:14:46.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa056",
+                    "token": "0x0000000000000000000000000000000000300056",
+                    "requestId": "87",
+                    "name": "Tok86",
+                    "symbol": "T86",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 586,
+                    "blockTimeMs": 1700000086000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001056"
+                  },
+                  "id": 87
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300057",
+                  "block_time": "2023-11-14T22:14:47.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa057",
+                    "token": "0x0000000000000000000000000000000000300057",
+                    "requestId": "88",
+                    "name": "Tok87",
+                    "symbol": "T87",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 587,
+                    "blockTimeMs": 1700000087000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001057"
+                  },
+                  "id": 88
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300058",
+                  "block_time": "2023-11-14T22:14:48.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa058",
+                    "token": "0x0000000000000000000000000000000000300058",
+                    "requestId": "89",
+                    "name": "Tok88",
+                    "symbol": "T88",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 588,
+                    "blockTimeMs": 1700000088000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001058"
+                  },
+                  "id": 89
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300059",
+                  "block_time": "2023-11-14T22:14:49.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa059",
+                    "token": "0x0000000000000000000000000000000000300059",
+                    "requestId": "90",
+                    "name": "Tok89",
+                    "symbol": "T89",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 589,
+                    "blockTimeMs": 1700000089000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001059"
+                  },
+                  "id": 90
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005a",
+                  "block_time": "2023-11-14T22:14:50.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05a",
+                    "token": "0x000000000000000000000000000000000030005a",
+                    "requestId": "91",
+                    "name": "Tok90",
+                    "symbol": "T90",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 590,
+                    "blockTimeMs": 1700000090000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105a"
+                  },
+                  "id": 91
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005b",
+                  "block_time": "2023-11-14T22:14:51.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05b",
+                    "token": "0x000000000000000000000000000000000030005b",
+                    "requestId": "92",
+                    "name": "Tok91",
+                    "symbol": "T91",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 591,
+                    "blockTimeMs": 1700000091000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105b"
+                  },
+                  "id": 92
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005c",
+                  "block_time": "2023-11-14T22:14:52.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05c",
+                    "token": "0x000000000000000000000000000000000030005c",
+                    "requestId": "93",
+                    "name": "Tok92",
+                    "symbol": "T92",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 592,
+                    "blockTimeMs": 1700000092000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105c"
+                  },
+                  "id": 93
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005d",
+                  "block_time": "2023-11-14T22:14:53.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05d",
+                    "token": "0x000000000000000000000000000000000030005d",
+                    "requestId": "94",
+                    "name": "Tok93",
+                    "symbol": "T93",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 593,
+                    "blockTimeMs": 1700000093000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105d"
+                  },
+                  "id": 94
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005e",
+                  "block_time": "2023-11-14T22:14:54.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05e",
+                    "token": "0x000000000000000000000000000000000030005e",
+                    "requestId": "95",
+                    "name": "Tok94",
+                    "symbol": "T94",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 594,
+                    "blockTimeMs": 1700000094000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105e"
+                  },
+                  "id": 95
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x000000000000000000000000000000000030005f",
+                  "block_time": "2023-11-14T22:14:55.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa05f",
+                    "token": "0x000000000000000000000000000000000030005f",
+                    "requestId": "96",
+                    "name": "Tok95",
+                    "symbol": "T95",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 595,
+                    "blockTimeMs": 1700000095000,
+                    "txHash": "0x000000000000000000000000000000000000000000000000000000000000105f"
+                  },
+                  "id": 96
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300060",
+                  "block_time": "2023-11-14T22:14:56.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa060",
+                    "token": "0x0000000000000000000000000000000000300060",
+                    "requestId": "97",
+                    "name": "Tok96",
+                    "symbol": "T96",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 596,
+                    "blockTimeMs": 1700000096000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001060"
+                  },
+                  "id": 97
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300061",
+                  "block_time": "2023-11-14T22:14:57.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa061",
+                    "token": "0x0000000000000000000000000000000000300061",
+                    "requestId": "98",
+                    "name": "Tok97",
+                    "symbol": "T97",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 597,
+                    "blockTimeMs": 1700000097000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001061"
+                  },
+                  "id": 98
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300062",
+                  "block_time": "2023-11-14T22:14:58.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa062",
+                    "token": "0x0000000000000000000000000000000000300062",
+                    "requestId": "99",
+                    "name": "Tok98",
+                    "symbol": "T98",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 598,
+                    "blockTimeMs": 1700000098000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001062"
+                  },
+                  "id": 99
+                },
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300063",
+                  "block_time": "2023-11-14T22:14:59.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa063",
+                    "token": "0x0000000000000000000000000000000000300063",
+                    "requestId": "100",
+                    "name": "Tok99",
+                    "symbol": "T99",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 599,
+                    "blockTimeMs": 1700000099000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001063"
+                  },
+                  "id": 100
+                }
+              ],
+              "ok": true
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300064",
+                  "block_time": "2023-11-14T22:15:00.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa064",
+                    "token": "0x0000000000000000000000000000000000300064",
+                    "requestId": "101",
+                    "name": "Tok100",
+                    "symbol": "T100",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 600,
+                    "blockTimeMs": 1700000100000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001064"
+                  },
+                  "id": 101
+                }
+              ],
+              "ok": true
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300000",
+                    "0x0000000000000000000000000000000000300001",
+                    "0x0000000000000000000000000000000000300002",
+                    "0x0000000000000000000000000000000000300003",
+                    "0x0000000000000000000000000000000000300004",
+                    "0x0000000000000000000000000000000000300005",
+                    "0x0000000000000000000000000000000000300006",
+                    "0x0000000000000000000000000000000000300007",
+                    "0x0000000000000000000000000000000000300008",
+                    "0x0000000000000000000000000000000000300009",
+                    "0x000000000000000000000000000000000030000a",
+                    "0x000000000000000000000000000000000030000b",
+                    "0x000000000000000000000000000000000030000c",
+                    "0x000000000000000000000000000000000030000d",
+                    "0x000000000000000000000000000000000030000e",
+                    "0x000000000000000000000000000000000030000f",
+                    "0x0000000000000000000000000000000000300010",
+                    "0x0000000000000000000000000000000000300011",
+                    "0x0000000000000000000000000000000000300012",
+                    "0x0000000000000000000000000000000000300013",
+                    "0x0000000000000000000000000000000000300014",
+                    "0x0000000000000000000000000000000000300015",
+                    "0x0000000000000000000000000000000000300016",
+                    "0x0000000000000000000000000000000000300017",
+                    "0x0000000000000000000000000000000000300018",
+                    "0x0000000000000000000000000000000000300019",
+                    "0x000000000000000000000000000000000030001a",
+                    "0x000000000000000000000000000000000030001b",
+                    "0x000000000000000000000000000000000030001c",
+                    "0x000000000000000000000000000000000030001d",
+                    "0x000000000000000000000000000000000030001e",
+                    "0x000000000000000000000000000000000030001f",
+                    "0x0000000000000000000000000000000000300020",
+                    "0x0000000000000000000000000000000000300021",
+                    "0x0000000000000000000000000000000000300022",
+                    "0x0000000000000000000000000000000000300023",
+                    "0x0000000000000000000000000000000000300024",
+                    "0x0000000000000000000000000000000000300025",
+                    "0x0000000000000000000000000000000000300026",
+                    "0x0000000000000000000000000000000000300027",
+                    "0x0000000000000000000000000000000000300028",
+                    "0x0000000000000000000000000000000000300029",
+                    "0x000000000000000000000000000000000030002a",
+                    "0x000000000000000000000000000000000030002b",
+                    "0x000000000000000000000000000000000030002c",
+                    "0x000000000000000000000000000000000030002d",
+                    "0x000000000000000000000000000000000030002e",
+                    "0x000000000000000000000000000000000030002f",
+                    "0x0000000000000000000000000000000000300030",
+                    "0x0000000000000000000000000000000000300031"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300032",
+                    "0x0000000000000000000000000000000000300033",
+                    "0x0000000000000000000000000000000000300034",
+                    "0x0000000000000000000000000000000000300035",
+                    "0x0000000000000000000000000000000000300036",
+                    "0x0000000000000000000000000000000000300037",
+                    "0x0000000000000000000000000000000000300038",
+                    "0x0000000000000000000000000000000000300039",
+                    "0x000000000000000000000000000000000030003a",
+                    "0x000000000000000000000000000000000030003b",
+                    "0x000000000000000000000000000000000030003c",
+                    "0x000000000000000000000000000000000030003d",
+                    "0x000000000000000000000000000000000030003e",
+                    "0x000000000000000000000000000000000030003f",
+                    "0x0000000000000000000000000000000000300040",
+                    "0x0000000000000000000000000000000000300041",
+                    "0x0000000000000000000000000000000000300042",
+                    "0x0000000000000000000000000000000000300043",
+                    "0x0000000000000000000000000000000000300044",
+                    "0x0000000000000000000000000000000000300045",
+                    "0x0000000000000000000000000000000000300046",
+                    "0x0000000000000000000000000000000000300047",
+                    "0x0000000000000000000000000000000000300048",
+                    "0x0000000000000000000000000000000000300049",
+                    "0x000000000000000000000000000000000030004a",
+                    "0x000000000000000000000000000000000030004b",
+                    "0x000000000000000000000000000000000030004c",
+                    "0x000000000000000000000000000000000030004d",
+                    "0x000000000000000000000000000000000030004e",
+                    "0x000000000000000000000000000000000030004f",
+                    "0x0000000000000000000000000000000000300050",
+                    "0x0000000000000000000000000000000000300051",
+                    "0x0000000000000000000000000000000000300052",
+                    "0x0000000000000000000000000000000000300053",
+                    "0x0000000000000000000000000000000000300054",
+                    "0x0000000000000000000000000000000000300055",
+                    "0x0000000000000000000000000000000000300056",
+                    "0x0000000000000000000000000000000000300057",
+                    "0x0000000000000000000000000000000000300058",
+                    "0x0000000000000000000000000000000000300059",
+                    "0x000000000000000000000000000000000030005a",
+                    "0x000000000000000000000000000000000030005b",
+                    "0x000000000000000000000000000000000030005c",
+                    "0x000000000000000000000000000000000030005d",
+                    "0x000000000000000000000000000000000030005e",
+                    "0x000000000000000000000000000000000030005f",
+                    "0x0000000000000000000000000000000000300060",
+                    "0x0000000000000000000000000000000000300061",
+                    "0x0000000000000000000000000000000000300062",
+                    "0x0000000000000000000000000000000000300063"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300064"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300000",
+                    "0x0000000000000000000000000000000000300001",
+                    "0x0000000000000000000000000000000000300002",
+                    "0x0000000000000000000000000000000000300003",
+                    "0x0000000000000000000000000000000000300004",
+                    "0x0000000000000000000000000000000000300005",
+                    "0x0000000000000000000000000000000000300006",
+                    "0x0000000000000000000000000000000000300007",
+                    "0x0000000000000000000000000000000000300008",
+                    "0x0000000000000000000000000000000000300009",
+                    "0x000000000000000000000000000000000030000a",
+                    "0x000000000000000000000000000000000030000b",
+                    "0x000000000000000000000000000000000030000c",
+                    "0x000000000000000000000000000000000030000d",
+                    "0x000000000000000000000000000000000030000e",
+                    "0x000000000000000000000000000000000030000f",
+                    "0x0000000000000000000000000000000000300010",
+                    "0x0000000000000000000000000000000000300011",
+                    "0x0000000000000000000000000000000000300012",
+                    "0x0000000000000000000000000000000000300013",
+                    "0x0000000000000000000000000000000000300014",
+                    "0x0000000000000000000000000000000000300015",
+                    "0x0000000000000000000000000000000000300016",
+                    "0x0000000000000000000000000000000000300017",
+                    "0x0000000000000000000000000000000000300018",
+                    "0x0000000000000000000000000000000000300019",
+                    "0x000000000000000000000000000000000030001a",
+                    "0x000000000000000000000000000000000030001b",
+                    "0x000000000000000000000000000000000030001c",
+                    "0x000000000000000000000000000000000030001d",
+                    "0x000000000000000000000000000000000030001e",
+                    "0x000000000000000000000000000000000030001f",
+                    "0x0000000000000000000000000000000000300020",
+                    "0x0000000000000000000000000000000000300021",
+                    "0x0000000000000000000000000000000000300022",
+                    "0x0000000000000000000000000000000000300023",
+                    "0x0000000000000000000000000000000000300024",
+                    "0x0000000000000000000000000000000000300025",
+                    "0x0000000000000000000000000000000000300026",
+                    "0x0000000000000000000000000000000000300027",
+                    "0x0000000000000000000000000000000000300028",
+                    "0x0000000000000000000000000000000000300029",
+                    "0x000000000000000000000000000000000030002a",
+                    "0x000000000000000000000000000000000030002b",
+                    "0x000000000000000000000000000000000030002c",
+                    "0x000000000000000000000000000000000030002d",
+                    "0x000000000000000000000000000000000030002e",
+                    "0x000000000000000000000000000000000030002f",
+                    "0x0000000000000000000000000000000000300030",
+                    "0x0000000000000000000000000000000000300031"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300032",
+                    "0x0000000000000000000000000000000000300033",
+                    "0x0000000000000000000000000000000000300034",
+                    "0x0000000000000000000000000000000000300035",
+                    "0x0000000000000000000000000000000000300036",
+                    "0x0000000000000000000000000000000000300037",
+                    "0x0000000000000000000000000000000000300038",
+                    "0x0000000000000000000000000000000000300039",
+                    "0x000000000000000000000000000000000030003a",
+                    "0x000000000000000000000000000000000030003b",
+                    "0x000000000000000000000000000000000030003c",
+                    "0x000000000000000000000000000000000030003d",
+                    "0x000000000000000000000000000000000030003e",
+                    "0x000000000000000000000000000000000030003f",
+                    "0x0000000000000000000000000000000000300040",
+                    "0x0000000000000000000000000000000000300041",
+                    "0x0000000000000000000000000000000000300042",
+                    "0x0000000000000000000000000000000000300043",
+                    "0x0000000000000000000000000000000000300044",
+                    "0x0000000000000000000000000000000000300045",
+                    "0x0000000000000000000000000000000000300046",
+                    "0x0000000000000000000000000000000000300047",
+                    "0x0000000000000000000000000000000000300048",
+                    "0x0000000000000000000000000000000000300049",
+                    "0x000000000000000000000000000000000030004a",
+                    "0x000000000000000000000000000000000030004b",
+                    "0x000000000000000000000000000000000030004c",
+                    "0x000000000000000000000000000000000030004d",
+                    "0x000000000000000000000000000000000030004e",
+                    "0x000000000000000000000000000000000030004f",
+                    "0x0000000000000000000000000000000000300050",
+                    "0x0000000000000000000000000000000000300051",
+                    "0x0000000000000000000000000000000000300052",
+                    "0x0000000000000000000000000000000000300053",
+                    "0x0000000000000000000000000000000000300054",
+                    "0x0000000000000000000000000000000000300055",
+                    "0x0000000000000000000000000000000000300056",
+                    "0x0000000000000000000000000000000000300057",
+                    "0x0000000000000000000000000000000000300058",
+                    "0x0000000000000000000000000000000000300059",
+                    "0x000000000000000000000000000000000030005a",
+                    "0x000000000000000000000000000000000030005b",
+                    "0x000000000000000000000000000000000030005c",
+                    "0x000000000000000000000000000000000030005d",
+                    "0x000000000000000000000000000000000030005e",
+                    "0x000000000000000000000000000000000030005f",
+                    "0x0000000000000000000000000000000000300060",
+                    "0x0000000000000000000000000000000000300061",
+                    "0x0000000000000000000000000000000000300062",
+                    "0x0000000000000000000000000000000000300063"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300064"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "chainCalls": [
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "params": [],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "params": [
+                {
+                  "address": [
+                    "0x5c952063c7fc8610FFDB798152D69F0B9550762b"
+                  ],
+                  "fromBlock": 500,
+                  "toBlock": 600,
+                  "topics": [
+                    "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                  ]
+                }
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                500
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                501
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                502
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                503
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                504
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                505
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                506
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                507
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                508
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                509
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                510
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                511
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                512
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                513
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                514
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                515
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                516
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                517
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                518
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                519
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                520
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                521
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                522
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                523
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                524
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                525
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                526
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                527
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                528
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                529
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                530
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                531
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                532
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                533
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                534
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                535
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                536
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                537
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                538
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                539
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                540
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                541
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                542
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                543
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                544
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                545
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                546
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                547
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                548
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                549
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                550
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                551
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                552
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                553
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                554
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                555
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                556
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                557
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                558
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                559
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                560
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                561
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                562
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                563
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                564
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                565
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                566
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                567
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                568
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                569
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                570
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                571
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                572
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                573
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                574
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                575
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                576
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                577
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                578
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                579
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                580
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                581
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                582
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                583
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                584
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                585
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                586
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                587
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                588
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                589
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                590
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                591
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                592
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                593
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                594
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                595
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                596
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                597
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                598
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                599
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                600
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli_write_fail_insert",
+      "description": "CLI insert 失败 → FATAL exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "500",
+            "--to-block",
+            "500",
+            "--platforms",
+            "fourmeme"
+          ],
+          "generate": {
+            "platform": "fourmeme",
+            "count": 1,
+            "blockBase": 500,
+            "rangeFrom": 500,
+            "rangeTo": 500,
+            "blockTsBase": 1700000000,
+            "tokenBase": 3145728,
+            "head": 511
+          },
+          "db_errors": [
+            {
+              "kind": "insert",
+              "table": "wss_events",
+              "error": {
+                "message": "insert down"
+              }
+            }
+          ],
+          "expectId": "write_fail"
+        }
+      ],
+      "expect": {
+        "write_fail": {
+          "exitCode": 1,
+          "stdoutLines": [
+            "块区间 500→500（当前 head=511，dry=false，platforms=fourmeme）",
+            "[INFO] backfill-token-creates TokenCreate 启动回填完成: blocks 500→500 区间覆写 链上事件=1 已存在=0 回填补写=1 解码失败=0",
+            "fourmeme: {\"fromBlock\":500,\"toBlock\":500,\"truncated\":false,\"watermark\":null,\"logs\":1,\"decoded\":1,\"existing\":0,\"inserted\":1,\"decodeFailed\":0}",
+            "  + fourmeme 2023-11-14T22:13:20.000Z 0x0000000000000000000000000000000000300000 T0"
+          ],
+          "stderrLines": [
+            "FATAL Error: wss_events 写入失败: insert down\n    at main (<ROOT>/scripts/backfill-token-creates.cjs:122:26)"
+          ],
+          "dbWrites": [
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "opts": null,
+              "rows": [
+                {
+                  "kind": "token_create",
+                  "platform": "fourmeme",
+                  "token_address": "0x0000000000000000000000000000000000300000",
+                  "block_time": "2023-11-14T22:13:20.000Z",
+                  "payload": {
+                    "creator": "0x00000000000000000000000000000000000aa000",
+                    "token": "0x0000000000000000000000000000000000300000",
+                    "requestId": "1",
+                    "name": "Tok0",
+                    "symbol": "T0",
+                    "totalSupply": 1000000000,
+                    "blockNumber": 500,
+                    "blockTimeMs": 1700000000000,
+                    "txHash": "0x0000000000000000000000000000000000000000000000000000000000001000"
+                  }
+                }
+              ],
+              "error": {
+                "message": "insert down"
+              },
+              "ok": false
+            }
+          ],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300000"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "insert",
+              "columns": null,
+              "filters": [],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "chainCalls": [
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "params": [],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "params": [
+                {
+                  "address": [
+                    "0x5c952063c7fc8610FFDB798152D69F0B9550762b"
+                  ],
+                  "fromBlock": 500,
+                  "toBlock": 500,
+                  "topics": [
+                    "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                  ]
+                }
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                500
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli_readback_fail",
+      "description": "CLI 回读 select 失败 → FATAL exit 1",
+      "sourceTest": "spec §10.6",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "cli_run",
+          "args": [
+            "--from-block",
+            "500",
+            "--to-block",
+            "500",
+            "--platforms",
+            "fourmeme"
+          ],
+          "generate": {
+            "platform": "fourmeme",
+            "count": 1,
+            "blockBase": 500,
+            "rangeFrom": 500,
+            "rangeTo": 500,
+            "blockTsBase": 1700000000,
+            "tokenBase": 3145728,
+            "head": 511
+          },
+          "db_errors": [
+            {
+              "kind": "fail_table",
+              "table": "wss_events",
+              "error": {
+                "message": "select down"
+              }
+            }
+          ],
+          "expectId": "readback_fail"
+        }
+      ],
+      "expect": {
+        "readback_fail": {
+          "exitCode": 1,
+          "stdoutLines": [
+            "块区间 500→500（当前 head=511，dry=false，platforms=fourmeme）"
+          ],
+          "stderrLines": [
+            "FATAL Error: 查询已有 token_create 失败: select down\n    at backfillMissedTokenCreates (<ROOT>/src/collectors/token-create-backfill.js:258:26)\n    at async main (<ROOT>/scripts/backfill-token-creates.cjs:71:21)"
+          ],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create"
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x0000000000000000000000000000000000300000"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "chainCalls": [
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "params": [],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "params": [
+                {
+                  "address": [
+                    "0x5c952063c7fc8610FFDB798152D69F0B9550762b"
+                  ],
+                  "fromBlock": 500,
+                  "toBlock": 500,
+                  "topics": [
+                    "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                  ]
+                }
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlock",
+              "method": "getBlock",
+              "params": [
+                500
+              ],
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

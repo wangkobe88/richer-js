@@ -1,0 +1,2505 @@
+{
+  "schemaVersion": 1,
+  "file": "collector-quote-slow-then-next-log.json",
+  "module": "richer_collector::quote_slow",
+  "jsModule": [
+    "src/collectors/fourmeme-ankr-ws-collector.js",
+    "src/collectors/flap-ankr-ws-collector.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "sourceSha256": {
+    "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
+    "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
+    "src/collectors/sender-resolver.js": "53c2c00ecfd10c3ed3f96e1d62355013db8faea45fd33a4835feacd41fb9c35a",
+    "src/collectors/router-events.js": "3fe1bce44efd98be4a6d70664bdbf05c5d8fd546cde8e765c5b1b2e8bf427f88",
+    "src/collectors/wss-event-writer.js": "00f22d9486a1c6fe983dee45a643eea47343e497819342623c8b64a16ae1cda7",
+    "src/collectors/token-create-backfill.js": "413d329209df81f5cf2dc5918a6de70792b8bdc3266a9255dce254c31db81c7e",
+    "scripts/backfill-token-creates.cjs": "9a7abbacc8103366274b8c871585f80816e1bf8e4bb534193abd2eaf13018c44",
+    "config/default.json": "f510b97085efd24421da5bd7e3317cc2cf44977ba7e267642b78217c3d240f96",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b"
+  },
+  "clock": {
+    "tz": "UTC",
+    "defaultStartMs": 1760000000000,
+    "note": "场景 clock.startMs 起，Date.now/setTimeout/setInterval/setImmediate 注入虚拟时钟；clock_advance_ms 逐步触发到期定时器"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "自检逐位比对 encoded JSON；Rust compare 按 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "encodingNote": "统一使用既有 codec：NaN/±Infinity/-0→$jsNumber；undefined→$jsUndefined；Set→$jsSet；Map→$jsMap；Error→$jsThrow；BigInt→$jsBigInt；不自造 $nonFinite/$bigint",
+  "largeFixtures": [],
+  "expectIds": [
+    "before_release",
+    "after_release"
+  ],
+  "jsOnlyExpectIds": [],
+  "notes": "Q18：首笔 quote RPC 挂起期间后续同 token log 到达（FM helper getTokenInfo defer / FL QuoteSet 预热 getPair defer）；输出序与 stats 以 JS 实录为 oracle。",
+  "fixtures": [
+    {
+      "id": "quote_slow_fm",
+      "description": "Q18 FM：首笔 quote helper RPC 挂起期间后续同 token log join 同一 inflight、独立 tokenB 先 emit；释放后输出序/stats 以 JS 实录为准",
+      "sourceTest": "spec §13.1 Q18 / §4.3",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+            "method": "getAmountsOut"
+          },
+          "response": [
+            {
+              "$jsBigInt": "1000000000000000000"
+            },
+            {
+              "$jsBigInt": "600000000000000000000"
+            }
+          ]
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+            "method": "getTokenInfo",
+            "arg0": "0x000000000000000000000000000000000000a701"
+          },
+          "defer": "qa"
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+            "method": "getTokenInfo",
+            "arg0": "0x000000000000000000000000000000000000a702"
+          },
+          "response": {
+            "tokenManager": "0x5c952063c7fc8610FFDB798152D69F0B9550762b",
+            "quote": "0x0000000000000000000000000000000000000000",
+            "version": {
+              "$jsBigInt": "1"
+            }
+          }
+        },
+        {
+          "op": "new_collector",
+          "platform": "fourmeme",
+          "config": {
+            "fourmemeWs": {
+              "endpoint": "wss://fake/ws",
+              "contracts": {
+                "tokenManagerV2": "0x5c952063c7fc8610FFDB798152D69F0B9550762b",
+                "tokenManagerV1": "0xEC4549caDcE5DA21Df6E6422d448034B5233bFbC"
+              },
+              "tokenCreateBackfill": false
+            }
+          }
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "ws_open"
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": "0xhead"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": "0xlogs"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xhead",
+              "result": {
+                "number": "0x64",
+                "timestamp": "0x6553f164"
+              }
+            }
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000000000a7010000000000000000000000000000000000000000000000000000000000000d71000000000000000000000000000000000000000000000000000000003b9aca000000000000000000000000000000000000000000000000056bc75e2d6310000000000000000000000000000000000000000000000000000000071afd498d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "blockNumber": "0x64",
+                "logIndex": "0x1",
+                "transactionHash": "0xql10000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 6
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000000000a7020000000000000000000000000000000000000000000000000000000000000d72000000000000000000000000000000000000000000000000000000007735940000000000000000000000000000000000000000000000000ad78ebc5ac6200000000000000000000000000000000000000000000000000000000aa87bee538000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "blockNumber": "0x64",
+                "logIndex": "0x2",
+                "transactionHash": "0xql20000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 6
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000000000a7010000000000000000000000000000000000000000000000000000000000000d7300000000000000000000000000000000000000000000000000000000b2d05e0000000000000000000000000000000000000000000000001043561a882930000000000000000000000000000000000000000000000000000000071afd498d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                "blockNumber": "0x64",
+                "logIndex": "0x3",
+                "transactionHash": "0xql30000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 6
+        },
+        {
+          "op": "snapshot",
+          "expectId": "before_release",
+          "slim_collectors": true,
+          "omit": [
+            "rowsPushed",
+            "logs"
+          ]
+        },
+        {
+          "op": "rpc_resolve",
+          "key": "qa",
+          "value": {
+            "tokenManager": "0x5c952063c7fc8610FFDB798152D69F0B9550762b",
+            "quote": "0x0000000000000000000000000000000000000000",
+            "version": {
+              "$jsBigInt": "1"
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 12
+        },
+        {
+          "op": "snapshot",
+          "expectId": "after_release",
+          "slim_collectors": true,
+          "omit": [
+            "rowsPushed",
+            "logs"
+          ]
+        }
+      ],
+      "expect": {
+        "before_release": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": {
+            "startTime": 1760000000000,
+            "lastMessageAt": 1760000000000,
+            "headsReceived": 1,
+            "logsReceived": 3,
+            "wssRpcRequests": 0,
+            "wssRpcErrors": 0,
+            "createDecoded": 0,
+            "purchaseDecoded": 3,
+            "saleDecoded": 0,
+            "liquidityAdded": 0,
+            "tradeStop": 0,
+            "unknownEvents": 0,
+            "decodeFailed": 0,
+            "duplicateTicks": 0,
+            "tokensAddedToPool": 0,
+            "poolUpdates": 0,
+            "pendingLogsResolved": 0,
+            "pendingLogsFallbackRpc": 0,
+            "pendingWaitCount": 0,
+            "pendingWaitMsSum": 0,
+            "pendingWaitMsMax": 0,
+            "tokenQuoteAwaitCount": 1,
+            "tokenQuoteAwaitMsSum": 0,
+            "tokenQuoteAwaitMsMax": 0,
+            "ticksBuffered": 1,
+            "ticksWritten": 0,
+            "ticksFlushFailed": 0,
+            "tickBufferHighWatermarkPeak": 0,
+            "tickBufferHighWatermarkAlerts": 0,
+            "bnbUsdUpdates": 1,
+            "quoteTokenQueried": 1,
+            "quoteTokenQueryFailed": 0,
+            "quoteTokenQueryRetried": 0,
+            "quoteTokenNotVisible": 0,
+            "quoteConverted": 0,
+            "quoteRateUnavailable": 0,
+            "nonBnbQuoteSkipped": 0,
+            "reconnects": 0,
+            "routerEvents": 0,
+            "routerEventUsers": 0,
+            "ringTokens": 1,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "tickRows": [
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a702",
+              "tx_hash": "0xql20000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 2,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d72",
+              "sender_address": null,
+              "price_bnb": 2e-9,
+              "price_usd": 0.0000012000000000000002,
+              "bnb_amount": 0.003,
+              "token_amount": 200,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "eventRows": [],
+          "callbacks": [
+            {
+              "name": "onTick",
+              "label": "fourmeme",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a702",
+                  "trade_type": "buy",
+                  "price_bnb": 2e-9,
+                  "price_usd": 0.0000012000000000000002,
+                  "timestamp": 1700000100000
+                }
+              ]
+            }
+          ],
+          "sentFrames": [
+            {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "eth_subscribe",
+              "params": [
+                "newHeads"
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 2,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                  ],
+                  "topics": [
+                    [
+                      "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                      "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                      "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                      "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                      "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "pullTokenTicks": null,
+          "ring": {
+            "tokens": 1,
+            "entries": [
+              {
+                "token": "0x000000000000000000000000000000000000a702",
+                "total": 1,
+                "headLen": 1,
+                "tailLen": 1,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              }
+            ],
+            "ringTokens": 1,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "quoteCache": {
+            "quoteRates": [],
+            "tokenQuote": [
+              [
+                "0x000000000000000000000000000000000000a702",
+                "0x0000000000000000000000000000000000000000"
+              ]
+            ],
+            "tokenCreateBlock": [],
+            "quoteDecimals": []
+          },
+          "pendingLogs": {
+            "length": 0,
+            "items": []
+          },
+          "errors": [],
+          "error": null,
+          "collectors": [
+            {
+              "platform": "fourmeme",
+              "stats": {
+                "startTime": 1760000000000,
+                "lastMessageAt": 1760000000000,
+                "headsReceived": 1,
+                "logsReceived": 3,
+                "wssRpcRequests": 0,
+                "wssRpcErrors": 0,
+                "createDecoded": 0,
+                "purchaseDecoded": 3,
+                "saleDecoded": 0,
+                "liquidityAdded": 0,
+                "tradeStop": 0,
+                "unknownEvents": 0,
+                "decodeFailed": 0,
+                "duplicateTicks": 0,
+                "tokensAddedToPool": 0,
+                "poolUpdates": 0,
+                "pendingLogsResolved": 0,
+                "pendingLogsFallbackRpc": 0,
+                "pendingWaitCount": 0,
+                "pendingWaitMsSum": 0,
+                "pendingWaitMsMax": 0,
+                "tokenQuoteAwaitCount": 1,
+                "tokenQuoteAwaitMsSum": 0,
+                "tokenQuoteAwaitMsMax": 0,
+                "ticksBuffered": 1,
+                "ticksWritten": 0,
+                "ticksFlushFailed": 0,
+                "tickBufferHighWatermarkPeak": 0,
+                "tickBufferHighWatermarkAlerts": 0,
+                "bnbUsdUpdates": 1,
+                "quoteTokenQueried": 1,
+                "quoteTokenQueryFailed": 0,
+                "quoteTokenQueryRetried": 0,
+                "quoteTokenNotVisible": 0,
+                "quoteConverted": 0,
+                "quoteRateUnavailable": 0,
+                "nonBnbQuoteSkipped": 0,
+                "reconnects": 0,
+                "routerEvents": 0,
+                "routerEventUsers": 0,
+                "ringTokens": 1,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "tickBufferLength": 1,
+              "sentFrames": [
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "newHeads"
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 2,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                      ],
+                      "topics": [
+                        [
+                          "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                          "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                          "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                          "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                          "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "ring": {
+                "tokens": 1,
+                "entries": [
+                  {
+                    "token": "0x000000000000000000000000000000000000a702",
+                    "total": 1,
+                    "headLen": 1,
+                    "tailLen": 1,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  }
+                ],
+                "ringTokens": 1,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "quoteCache": {
+                "quoteRates": [],
+                "tokenQuote": [
+                  [
+                    "0x000000000000000000000000000000000000a702",
+                    "0x0000000000000000000000000000000000000000"
+                  ]
+                ],
+                "tokenCreateBlock": [],
+                "quoteDecimals": []
+              },
+              "pendingLogs": {
+                "length": 0,
+                "items": []
+              },
+              "fa": {
+                "count": {
+                  "registerToken": 0,
+                  "processTick": 1,
+                  "applyWalletTick": 0,
+                  "setLaunchPriceBnb": 0,
+                  "noteGraduation": 0
+                }
+              },
+              "tokenPool": {
+                "count": {
+                  "getToken": 1,
+                  "addToken": 0,
+                  "updatePrice": 0
+                }
+              },
+              "ws": {
+                "url": "wss://fake/ws",
+                "readyState": 1,
+                "sentCount": 2,
+                "pings": 0,
+                "closedBy": null
+              },
+              "getLastMessageAt": 1760000000000,
+              "bnbUsd": 600
+            }
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [
+            {
+              "kind": "contract",
+              "channel": "getAmountsOut",
+              "method": "getAmountsOut",
+              "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+              "args": [
+                {
+                  "$jsBigInt": "1000000000000000000"
+                },
+                [
+                  "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+                  "0x55d398326f99059fF775485246999027B3197955"
+                ]
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getTokenInfo",
+              "method": "getTokenInfo",
+              "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+              "args": [
+                "0x000000000000000000000000000000000000a701"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getTokenInfo",
+              "method": "getTokenInfo",
+              "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+              "args": [
+                "0x000000000000000000000000000000000000a702"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ],
+          "providers": [
+            {
+              "idx": 0,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            },
+            {
+              "idx": 1,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            },
+            {
+              "idx": 2,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            }
+          ],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "unhandled": [],
+          "wsInstances": [
+            {
+              "url": "wss://fake/ws",
+              "readyState": 1,
+              "closedBy": null,
+              "pings": 0,
+              "sentCount": 2
+            }
+          ]
+        },
+        "after_release": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": {
+            "startTime": 1760000000000,
+            "lastMessageAt": 1760000000000,
+            "headsReceived": 1,
+            "logsReceived": 3,
+            "wssRpcRequests": 0,
+            "wssRpcErrors": 0,
+            "createDecoded": 0,
+            "purchaseDecoded": 3,
+            "saleDecoded": 0,
+            "liquidityAdded": 0,
+            "tradeStop": 0,
+            "unknownEvents": 0,
+            "decodeFailed": 0,
+            "duplicateTicks": 0,
+            "tokensAddedToPool": 0,
+            "poolUpdates": 0,
+            "pendingLogsResolved": 0,
+            "pendingLogsFallbackRpc": 0,
+            "pendingWaitCount": 0,
+            "pendingWaitMsSum": 0,
+            "pendingWaitMsMax": 0,
+            "tokenQuoteAwaitCount": 3,
+            "tokenQuoteAwaitMsSum": 0,
+            "tokenQuoteAwaitMsMax": 0,
+            "ticksBuffered": 3,
+            "ticksWritten": 0,
+            "ticksFlushFailed": 0,
+            "tickBufferHighWatermarkPeak": 0,
+            "tickBufferHighWatermarkAlerts": 0,
+            "bnbUsdUpdates": 1,
+            "quoteTokenQueried": 2,
+            "quoteTokenQueryFailed": 0,
+            "quoteTokenQueryRetried": 0,
+            "quoteTokenNotVisible": 0,
+            "quoteConverted": 0,
+            "quoteRateUnavailable": 0,
+            "nonBnbQuoteSkipped": 0,
+            "reconnects": 0,
+            "routerEvents": 0,
+            "routerEventUsers": 0,
+            "ringTokens": 2,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "tickRows": [
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a702",
+              "tx_hash": "0xql20000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 2,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d72",
+              "sender_address": null,
+              "price_bnb": 2e-9,
+              "price_usd": 0.0000012000000000000002,
+              "bnb_amount": 0.003,
+              "token_amount": 200,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a701",
+              "tx_hash": "0xql10000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 1,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d71",
+              "sender_address": null,
+              "price_bnb": 1e-9,
+              "price_usd": 6.000000000000001e-7,
+              "bnb_amount": 0.002,
+              "token_amount": 100,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a701",
+              "tx_hash": "0xql30000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 3,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d73",
+              "sender_address": null,
+              "price_bnb": 3e-9,
+              "price_usd": 0.0000018,
+              "bnb_amount": 0.002,
+              "token_amount": 300,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "eventRows": [],
+          "callbacks": [
+            {
+              "name": "onTick",
+              "label": "fourmeme",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a702",
+                  "trade_type": "buy",
+                  "price_bnb": 2e-9,
+                  "price_usd": 0.0000012000000000000002,
+                  "timestamp": 1700000100000
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "fourmeme",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a701",
+                  "trade_type": "buy",
+                  "price_bnb": 1e-9,
+                  "price_usd": 6.000000000000001e-7,
+                  "timestamp": 1700000100000
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "fourmeme",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a701",
+                  "trade_type": "buy",
+                  "price_bnb": 3e-9,
+                  "price_usd": 0.0000018,
+                  "timestamp": 1700000100000
+                }
+              ]
+            }
+          ],
+          "sentFrames": [
+            {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "eth_subscribe",
+              "params": [
+                "newHeads"
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 2,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                  ],
+                  "topics": [
+                    [
+                      "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                      "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                      "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                      "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                      "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "pullTokenTicks": null,
+          "ring": {
+            "tokens": 2,
+            "entries": [
+              {
+                "token": "0x000000000000000000000000000000000000a702",
+                "total": 1,
+                "headLen": 1,
+                "tailLen": 1,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              },
+              {
+                "token": "0x000000000000000000000000000000000000a701",
+                "total": 2,
+                "headLen": 2,
+                "tailLen": 2,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              }
+            ],
+            "ringTokens": 2,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "quoteCache": {
+            "quoteRates": [],
+            "tokenQuote": [
+              [
+                "0x000000000000000000000000000000000000a702",
+                "0x0000000000000000000000000000000000000000"
+              ],
+              [
+                "0x000000000000000000000000000000000000a701",
+                "0x0000000000000000000000000000000000000000"
+              ]
+            ],
+            "tokenCreateBlock": [],
+            "quoteDecimals": []
+          },
+          "pendingLogs": {
+            "length": 0,
+            "items": []
+          },
+          "errors": [],
+          "error": null,
+          "collectors": [
+            {
+              "platform": "fourmeme",
+              "stats": {
+                "startTime": 1760000000000,
+                "lastMessageAt": 1760000000000,
+                "headsReceived": 1,
+                "logsReceived": 3,
+                "wssRpcRequests": 0,
+                "wssRpcErrors": 0,
+                "createDecoded": 0,
+                "purchaseDecoded": 3,
+                "saleDecoded": 0,
+                "liquidityAdded": 0,
+                "tradeStop": 0,
+                "unknownEvents": 0,
+                "decodeFailed": 0,
+                "duplicateTicks": 0,
+                "tokensAddedToPool": 0,
+                "poolUpdates": 0,
+                "pendingLogsResolved": 0,
+                "pendingLogsFallbackRpc": 0,
+                "pendingWaitCount": 0,
+                "pendingWaitMsSum": 0,
+                "pendingWaitMsMax": 0,
+                "tokenQuoteAwaitCount": 3,
+                "tokenQuoteAwaitMsSum": 0,
+                "tokenQuoteAwaitMsMax": 0,
+                "ticksBuffered": 3,
+                "ticksWritten": 0,
+                "ticksFlushFailed": 0,
+                "tickBufferHighWatermarkPeak": 0,
+                "tickBufferHighWatermarkAlerts": 0,
+                "bnbUsdUpdates": 1,
+                "quoteTokenQueried": 2,
+                "quoteTokenQueryFailed": 0,
+                "quoteTokenQueryRetried": 0,
+                "quoteTokenNotVisible": 0,
+                "quoteConverted": 0,
+                "quoteRateUnavailable": 0,
+                "nonBnbQuoteSkipped": 0,
+                "reconnects": 0,
+                "routerEvents": 0,
+                "routerEventUsers": 0,
+                "ringTokens": 2,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "tickBufferLength": 3,
+              "sentFrames": [
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "newHeads"
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 2,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+                      ],
+                      "topics": [
+                        [
+                          "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+                          "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942",
+                          "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19",
+                          "0xc18aa71171b358b706fe3dd345299685ba21a5316c66ffa9e319268b033c44b0",
+                          "0x8f9ab4bd7eff0d085f91575d50cd83f97aa5258e24ded7630d4fd6739e857132"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "ring": {
+                "tokens": 2,
+                "entries": [
+                  {
+                    "token": "0x000000000000000000000000000000000000a702",
+                    "total": 1,
+                    "headLen": 1,
+                    "tailLen": 1,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  },
+                  {
+                    "token": "0x000000000000000000000000000000000000a701",
+                    "total": 2,
+                    "headLen": 2,
+                    "tailLen": 2,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  }
+                ],
+                "ringTokens": 2,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "quoteCache": {
+                "quoteRates": [],
+                "tokenQuote": [
+                  [
+                    "0x000000000000000000000000000000000000a702",
+                    "0x0000000000000000000000000000000000000000"
+                  ],
+                  [
+                    "0x000000000000000000000000000000000000a701",
+                    "0x0000000000000000000000000000000000000000"
+                  ]
+                ],
+                "tokenCreateBlock": [],
+                "quoteDecimals": []
+              },
+              "pendingLogs": {
+                "length": 0,
+                "items": []
+              },
+              "fa": {
+                "count": {
+                  "registerToken": 0,
+                  "processTick": 3,
+                  "applyWalletTick": 0,
+                  "setLaunchPriceBnb": 0,
+                  "noteGraduation": 0
+                }
+              },
+              "tokenPool": {
+                "count": {
+                  "getToken": 3,
+                  "addToken": 0,
+                  "updatePrice": 0
+                }
+              },
+              "ws": {
+                "url": "wss://fake/ws",
+                "readyState": 1,
+                "sentCount": 2,
+                "pings": 0,
+                "closedBy": null
+              },
+              "getLastMessageAt": 1760000000000,
+              "bnbUsd": 600
+            }
+          ],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [
+            {
+              "kind": "contract",
+              "channel": "getAmountsOut",
+              "method": "getAmountsOut",
+              "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+              "args": [
+                {
+                  "$jsBigInt": "1000000000000000000"
+                },
+                [
+                  "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+                  "0x55d398326f99059fF775485246999027B3197955"
+                ]
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getTokenInfo",
+              "method": "getTokenInfo",
+              "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+              "args": [
+                "0x000000000000000000000000000000000000a701"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getTokenInfo",
+              "method": "getTokenInfo",
+              "to": "0xf251f83e40a78868fcfa3fa4599dad6494e46034",
+              "args": [
+                "0x000000000000000000000000000000000000a702"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ],
+          "providers": [
+            {
+              "idx": 0,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            },
+            {
+              "idx": 1,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            },
+            {
+              "idx": 2,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            }
+          ],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "unhandled": [],
+          "wsInstances": [
+            {
+              "url": "wss://fake/ws",
+              "readyState": 1,
+              "closedBy": null,
+              "pings": 0,
+              "sentCount": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quote_slow_fl",
+      "description": "Q18 FL：QuoteSet LAT-3 预热挂起 quote 汇率 getPair；同 token 两笔 trade 共享 inflight、独立 tokenB 先 emit；释放后换算与输出序 JS 实录",
+      "sourceTest": "spec §13.1 Q18 / §5.7 LAT-3",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+            "method": "getAmountsOut"
+          },
+          "response": [
+            {
+              "$jsBigInt": "1000000000000000000"
+            },
+            {
+              "$jsBigInt": "600000000000000000000"
+            }
+          ]
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "method": "getBlockNumber"
+          },
+          "response": 1000
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "method": "getLogs"
+          },
+          "response": []
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0xca143ce32fe78f1f7019d7d551a6402fc5350c73",
+            "method": "getPair",
+            "args": [
+              "0x55d398326f99059ff775485246999027b3197955",
+              "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+            ]
+          },
+          "defer": "flq"
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0x000000000000000000000000000000000000e711",
+            "method": "getReserves",
+            "args": []
+          },
+          "response": [
+            {
+              "$jsBigInt": "1000000000000000000000"
+            },
+            {
+              "$jsBigInt": "500000000000000000000"
+            },
+            {
+              "$jsBigInt": "0"
+            }
+          ]
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0x000000000000000000000000000000000000e711",
+            "method": "token0",
+            "args": []
+          },
+          "response": "0x55d398326f99059ff775485246999027b3197955"
+        },
+        {
+          "op": "rpc_canned",
+          "match": {
+            "to": "0x55d398326f99059ff775485246999027b3197955",
+            "method": "decimals",
+            "args": []
+          },
+          "response": {
+            "$jsBigInt": "18"
+          }
+        },
+        {
+          "op": "new_collector",
+          "platform": "flap",
+          "config": {
+            "flapWs": {
+              "endpoint": "wss://fake/ws",
+              "contracts": {
+                "portal": "0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0"
+              },
+              "tokenCreateBackfill": false,
+              "quoteRate": {
+                "fullBackfillMinutes": 0
+              }
+            }
+          }
+        },
+        {
+          "op": "start"
+        },
+        {
+          "op": "ws_open"
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": "0xhead"
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": "0xlogs"
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 8
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xhead",
+              "result": {
+                "number": "0x64",
+                "timestamp": "0x6553f164"
+              }
+            }
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000000000a71100000000000000000000000055d398326f99059ff775485246999027b3197955",
+                "blockNumber": "0x64",
+                "logIndex": "0x1",
+                "transactionHash": "0xfls1000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 4
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000006ab13b80000000000000000000000000000000000000000000000000000000000000a7110000000000000000000000000000000000000000000000000000000000000d740000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000000000000000000000000000001bc16d674ec80000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000038d7ea4c68000",
+                "blockNumber": "0x64",
+                "logIndex": "0x2",
+                "transactionHash": "0xfls2000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000006ab13b80000000000000000000000000000000000000000000000000000000000000a7120000000000000000000000000000000000000000000000000000000000000d750000000000000000000000000000000000000000000000056bc75e2d63100000000000000000000000000000000000000000000000000000016345785d8a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002386f26fc10000",
+                "blockNumber": "0x64",
+                "logIndex": "0x3",
+                "transactionHash": "0xfls3000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "ws_frame",
+          "raw": {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+              "subscription": "0xlogs",
+              "result": {
+                "topics": [
+                  "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000006ab13b80000000000000000000000000000000000000000000000000000000000000a7110000000000000000000000000000000000000000000000000000000000000d76000000000000000000000000000000000000000000000002b5e3af16b18800000000000000000000000000000000000000000000000000000de0b6b3a7640000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071afd498d0000",
+                "blockNumber": "0x64",
+                "logIndex": "0x4",
+                "transactionHash": "0xfls4000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 6
+        },
+        {
+          "op": "snapshot",
+          "expectId": "before_release",
+          "slim_collectors": true,
+          "omit": [
+            "rowsPushed",
+            "logs"
+          ]
+        },
+        {
+          "op": "rpc_resolve",
+          "key": "flq",
+          "value": "0x000000000000000000000000000000000000e711"
+        },
+        {
+          "op": "flush_microtasks",
+          "rounds": 12
+        },
+        {
+          "op": "snapshot",
+          "expectId": "after_release",
+          "slim_collectors": true,
+          "omit": [
+            "rowsPushed",
+            "logs"
+          ]
+        }
+      ],
+      "expect": {
+        "before_release": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": {
+            "startTime": 1760000000000,
+            "lastMessageAt": 1760000000000,
+            "headsReceived": 1,
+            "logsReceived": 4,
+            "wssRpcRequests": 0,
+            "wssRpcErrors": 0,
+            "tokenCreated": 0,
+            "tokenBought": 1,
+            "tokenSold": 0,
+            "launchedToDex": 0,
+            "quoteSetEvents": 1,
+            "nonBnbQuoteSkipped": 0,
+            "quoteConverted": 0,
+            "quoteRateUnavailable": 0,
+            "v2DustPairDowngraded": 0,
+            "quoteSetBackfilled": 0,
+            "quoteSetPersistLoaded": 0,
+            "pendingDuringBackfill": 0,
+            "pendingBackfillFlushed": 0,
+            "pendingBackfillDropped": 0,
+            "sessionBypassDuringBackfill": 0,
+            "unknownEvents": 0,
+            "decodeFailed": 0,
+            "duplicateTicks": 0,
+            "tokensAddedToPool": 0,
+            "poolUpdates": 0,
+            "pendingLogsResolved": 0,
+            "pendingLogsFallbackRpc": 0,
+            "pendingWaitCount": 0,
+            "pendingWaitMsSum": 0,
+            "pendingWaitMsMax": 0,
+            "quoteConversionAwaitCount": 0,
+            "quoteConversionAwaitMsSum": 0,
+            "quoteConversionAwaitMsMax": 0,
+            "ticksBuffered": 1,
+            "ticksWritten": 0,
+            "ticksFlushFailed": 0,
+            "tickBufferHighWatermarkPeak": 0,
+            "tickBufferHighWatermarkAlerts": 0,
+            "bnbUsdUpdates": 1,
+            "reconnects": 0,
+            "routerEvents": 0,
+            "routerEventUsers": 0,
+            "ringTokens": 1,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "tickRows": [
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a712",
+              "tx_hash": "0xfls3000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 3,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d75",
+              "sender_address": null,
+              "price_bnb": 0.01,
+              "price_usd": 6,
+              "bnb_amount": 0.1,
+              "token_amount": 100,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "flap",
+              "quote_token": null
+            }
+          ],
+          "eventRows": [],
+          "callbacks": [
+            {
+              "name": "onQuoteSet",
+              "label": "flap",
+              "args": [
+                {
+                  "token": "0x000000000000000000000000000000000000a711",
+                  "quoteToken": "0x55d398326f99059ff775485246999027b3197955",
+                  "blockNumber": 100,
+                  "logIndex": 1,
+                  "blockTimeMs": 1700000100000,
+                  "txHash": "0xfls1000000000000000000000000000000000000000000000000000000000000"
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "flap",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a712",
+                  "trade_type": "buy",
+                  "price_bnb": 0.01,
+                  "price_usd": 6,
+                  "timestamp": 1700000100000
+                }
+              ]
+            }
+          ],
+          "sentFrames": [
+            {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "eth_subscribe",
+              "params": [
+                "newHeads"
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 2,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+                  ],
+                  "topics": [
+                    [
+                      "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603",
+                      "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7",
+                      "0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a",
+                      "0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d",
+                      "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "pullTokenTicks": null,
+          "ring": {
+            "tokens": 1,
+            "entries": [
+              {
+                "token": "0x000000000000000000000000000000000000a712",
+                "total": 1,
+                "headLen": 1,
+                "tailLen": 1,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              }
+            ],
+            "ringTokens": 1,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "quoteCache": {
+            "quoteRates": [],
+            "quoteDecimals": [],
+            "nonBnbQuoteTokens": [
+              [
+                "0x000000000000000000000000000000000000a711",
+                "0x55d398326f99059ff775485246999027b3197955"
+              ]
+            ],
+            "quoteSetBlocks": [
+              [
+                "0x000000000000000000000000000000000000a711",
+                [
+                  100,
+                  1
+                ]
+              ]
+            ],
+            "unknownTopic0": []
+          },
+          "pendingLogs": {
+            "length": 0,
+            "items": []
+          },
+          "errors": [],
+          "error": null,
+          "collectors": [
+            {
+              "platform": "flap",
+              "stats": {
+                "startTime": 1760000000000,
+                "lastMessageAt": 1760000000000,
+                "headsReceived": 1,
+                "logsReceived": 4,
+                "wssRpcRequests": 0,
+                "wssRpcErrors": 0,
+                "tokenCreated": 0,
+                "tokenBought": 1,
+                "tokenSold": 0,
+                "launchedToDex": 0,
+                "quoteSetEvents": 1,
+                "nonBnbQuoteSkipped": 0,
+                "quoteConverted": 0,
+                "quoteRateUnavailable": 0,
+                "v2DustPairDowngraded": 0,
+                "quoteSetBackfilled": 0,
+                "quoteSetPersistLoaded": 0,
+                "pendingDuringBackfill": 0,
+                "pendingBackfillFlushed": 0,
+                "pendingBackfillDropped": 0,
+                "sessionBypassDuringBackfill": 0,
+                "unknownEvents": 0,
+                "decodeFailed": 0,
+                "duplicateTicks": 0,
+                "tokensAddedToPool": 0,
+                "poolUpdates": 0,
+                "pendingLogsResolved": 0,
+                "pendingLogsFallbackRpc": 0,
+                "pendingWaitCount": 0,
+                "pendingWaitMsSum": 0,
+                "pendingWaitMsMax": 0,
+                "quoteConversionAwaitCount": 0,
+                "quoteConversionAwaitMsSum": 0,
+                "quoteConversionAwaitMsMax": 0,
+                "ticksBuffered": 1,
+                "ticksWritten": 0,
+                "ticksFlushFailed": 0,
+                "tickBufferHighWatermarkPeak": 0,
+                "tickBufferHighWatermarkAlerts": 0,
+                "bnbUsdUpdates": 1,
+                "reconnects": 0,
+                "routerEvents": 0,
+                "routerEventUsers": 0,
+                "ringTokens": 1,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "tickBufferLength": 1,
+              "sentFrames": [
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "newHeads"
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 2,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+                      ],
+                      "topics": [
+                        [
+                          "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603",
+                          "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7",
+                          "0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a",
+                          "0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d",
+                          "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "ring": {
+                "tokens": 1,
+                "entries": [
+                  {
+                    "token": "0x000000000000000000000000000000000000a712",
+                    "total": 1,
+                    "headLen": 1,
+                    "tailLen": 1,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  }
+                ],
+                "ringTokens": 1,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "quoteCache": {
+                "quoteRates": [],
+                "quoteDecimals": [],
+                "nonBnbQuoteTokens": [
+                  [
+                    "0x000000000000000000000000000000000000a711",
+                    "0x55d398326f99059ff775485246999027b3197955"
+                  ]
+                ],
+                "quoteSetBlocks": [
+                  [
+                    "0x000000000000000000000000000000000000a711",
+                    [
+                      100,
+                      1
+                    ]
+                  ]
+                ],
+                "unknownTopic0": []
+              },
+              "pendingLogs": {
+                "length": 0,
+                "items": []
+              },
+              "fa": {
+                "count": {
+                  "registerToken": 0,
+                  "processTick": 1,
+                  "applyWalletTick": 0,
+                  "setLaunchPriceBnb": 0,
+                  "noteGraduation": 0
+                }
+              },
+              "tokenPool": {
+                "count": {
+                  "getToken": 1,
+                  "addToken": 0,
+                  "updatePrice": 0
+                }
+              },
+              "ws": {
+                "url": "wss://fake/ws",
+                "readyState": 1,
+                "sentCount": 2,
+                "pings": 0,
+                "closedBy": null
+              },
+              "getLastMessageAt": 1760000000000,
+              "bnbUsd": 600
+            }
+          ],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "id, payload",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_quote_set",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "flap",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "gt",
+                  "col": "id",
+                  "val": 0,
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "id",
+                "ascending": true
+              },
+              "limit": 1000,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [
+            {
+              "kind": "contract",
+              "channel": "getAmountsOut",
+              "method": "getAmountsOut",
+              "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+              "args": [
+                {
+                  "$jsBigInt": "1000000000000000000"
+                },
+                [
+                  "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+                  "0x55d398326f99059fF775485246999027B3197955"
+                ]
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "to": {
+                "$jsUndefined": true
+              },
+              "args": {
+                "$jsUndefined": true
+              },
+              "params": [],
+              "urlIndex": 1,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "to": {
+                "$jsUndefined": true
+              },
+              "args": {
+                "$jsUndefined": true
+              },
+              "params": [
+                {
+                  "address": "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0",
+                  "topics": [
+                    "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                  ],
+                  "fromBlock": 1000,
+                  "toBlock": 1000
+                }
+              ],
+              "urlIndex": 1,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getPair",
+              "method": "getPair",
+              "to": "0xca143ce32fe78f1f7019d7d551a6402fc5350c73",
+              "args": [
+                "0x55d398326f99059ff775485246999027b3197955",
+                "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ],
+          "providers": [
+            {
+              "idx": 0,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            },
+            {
+              "idx": 1,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            },
+            {
+              "idx": 2,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            }
+          ],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "unhandled": [],
+          "wsInstances": [
+            {
+              "url": "wss://fake/ws",
+              "readyState": 1,
+              "closedBy": null,
+              "pings": 0,
+              "sentCount": 2
+            }
+          ]
+        },
+        "after_release": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": {
+            "startTime": 1760000000000,
+            "lastMessageAt": 1760000000000,
+            "headsReceived": 1,
+            "logsReceived": 4,
+            "wssRpcRequests": 0,
+            "wssRpcErrors": 0,
+            "tokenCreated": 0,
+            "tokenBought": 3,
+            "tokenSold": 0,
+            "launchedToDex": 0,
+            "quoteSetEvents": 1,
+            "nonBnbQuoteSkipped": 0,
+            "quoteConverted": 2,
+            "quoteRateUnavailable": 0,
+            "v2DustPairDowngraded": 0,
+            "quoteSetBackfilled": 0,
+            "quoteSetPersistLoaded": 0,
+            "pendingDuringBackfill": 0,
+            "pendingBackfillFlushed": 0,
+            "pendingBackfillDropped": 0,
+            "sessionBypassDuringBackfill": 0,
+            "unknownEvents": 0,
+            "decodeFailed": 0,
+            "duplicateTicks": 0,
+            "tokensAddedToPool": 0,
+            "poolUpdates": 0,
+            "pendingLogsResolved": 0,
+            "pendingLogsFallbackRpc": 0,
+            "pendingWaitCount": 0,
+            "pendingWaitMsSum": 0,
+            "pendingWaitMsMax": 0,
+            "quoteConversionAwaitCount": 2,
+            "quoteConversionAwaitMsSum": 0,
+            "quoteConversionAwaitMsMax": 0,
+            "ticksBuffered": 3,
+            "ticksWritten": 0,
+            "ticksFlushFailed": 0,
+            "tickBufferHighWatermarkPeak": 0,
+            "tickBufferHighWatermarkAlerts": 0,
+            "bnbUsdUpdates": 1,
+            "reconnects": 0,
+            "routerEvents": 0,
+            "routerEventUsers": 0,
+            "ringTokens": 2,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "tickRows": [
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a712",
+              "tx_hash": "0xfls3000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 3,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d75",
+              "sender_address": null,
+              "price_bnb": 0.01,
+              "price_usd": 6,
+              "bnb_amount": 0.1,
+              "token_amount": 100,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "flap",
+              "quote_token": null
+            },
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a711",
+              "tx_hash": "0xfls2000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 2,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d74",
+              "sender_address": null,
+              "price_bnb": 0.0005,
+              "price_usd": 0.3,
+              "bnb_amount": 1,
+              "token_amount": 100,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "flap",
+              "quote_token": "0x55d398326f99059ff775485246999027b3197955"
+            },
+            {
+              "experiment_id": null,
+              "token_address": "0x000000000000000000000000000000000000a711",
+              "tx_hash": "0xfls4000000000000000000000000000000000000000000000000000000000000",
+              "log_index": 4,
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000d76",
+              "sender_address": null,
+              "price_bnb": 0.001,
+              "price_usd": 0.6,
+              "bnb_amount": 0.5,
+              "token_amount": 50,
+              "price_outlier": false,
+              "block_number": 100,
+              "block_time": "2023-11-14T22:15:00.000Z",
+              "received_at": "2025-10-09T08:53:20.000Z",
+              "platform": "flap",
+              "quote_token": "0x55d398326f99059ff775485246999027b3197955"
+            }
+          ],
+          "eventRows": [],
+          "callbacks": [
+            {
+              "name": "onQuoteSet",
+              "label": "flap",
+              "args": [
+                {
+                  "token": "0x000000000000000000000000000000000000a711",
+                  "quoteToken": "0x55d398326f99059ff775485246999027b3197955",
+                  "blockNumber": 100,
+                  "logIndex": 1,
+                  "blockTimeMs": 1700000100000,
+                  "txHash": "0xfls1000000000000000000000000000000000000000000000000000000000000"
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "flap",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a712",
+                  "trade_type": "buy",
+                  "price_bnb": 0.01,
+                  "price_usd": 6,
+                  "timestamp": 1700000100000
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "flap",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a711",
+                  "trade_type": "buy",
+                  "price_bnb": 0.0005,
+                  "price_usd": 0.3,
+                  "timestamp": 1700000100000
+                }
+              ]
+            },
+            {
+              "name": "onTick",
+              "label": "flap",
+              "args": [
+                {
+                  "token_address": "0x000000000000000000000000000000000000a711",
+                  "trade_type": "buy",
+                  "price_bnb": 0.001,
+                  "price_usd": 0.6,
+                  "timestamp": 1700000100000
+                }
+              ]
+            }
+          ],
+          "sentFrames": [
+            {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "eth_subscribe",
+              "params": [
+                "newHeads"
+              ]
+            },
+            {
+              "jsonrpc": "2.0",
+              "id": 2,
+              "method": "eth_subscribe",
+              "params": [
+                "logs",
+                {
+                  "address": [
+                    "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+                  ],
+                  "topics": [
+                    [
+                      "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603",
+                      "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7",
+                      "0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a",
+                      "0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d",
+                      "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "pullTokenTicks": null,
+          "ring": {
+            "tokens": 2,
+            "entries": [
+              {
+                "token": "0x000000000000000000000000000000000000a712",
+                "total": 1,
+                "headLen": 1,
+                "tailLen": 1,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              },
+              {
+                "token": "0x000000000000000000000000000000000000a711",
+                "total": 2,
+                "headLen": 2,
+                "tailLen": 2,
+                "partial": true,
+                "lastPushAt": 1760000000000
+              }
+            ],
+            "ringTokens": 2,
+            "ringSwept": 0,
+            "ringPartialPulls": 0
+          },
+          "quoteCache": {
+            "quoteRates": [
+              [
+                "0x55d398326f99059ff775485246999027b3197955",
+                {
+                  "rate": 0.5,
+                  "fetchedAtMs": 1760000000000,
+                  "negative": false
+                }
+              ]
+            ],
+            "quoteDecimals": [
+              [
+                "0x55d398326f99059ff775485246999027b3197955",
+                18
+              ]
+            ],
+            "nonBnbQuoteTokens": [
+              [
+                "0x000000000000000000000000000000000000a711",
+                "0x55d398326f99059ff775485246999027b3197955"
+              ]
+            ],
+            "quoteSetBlocks": [
+              [
+                "0x000000000000000000000000000000000000a711",
+                [
+                  100,
+                  1
+                ]
+              ]
+            ],
+            "unknownTopic0": []
+          },
+          "pendingLogs": {
+            "length": 0,
+            "items": []
+          },
+          "errors": [],
+          "error": null,
+          "collectors": [
+            {
+              "platform": "flap",
+              "stats": {
+                "startTime": 1760000000000,
+                "lastMessageAt": 1760000000000,
+                "headsReceived": 1,
+                "logsReceived": 4,
+                "wssRpcRequests": 0,
+                "wssRpcErrors": 0,
+                "tokenCreated": 0,
+                "tokenBought": 3,
+                "tokenSold": 0,
+                "launchedToDex": 0,
+                "quoteSetEvents": 1,
+                "nonBnbQuoteSkipped": 0,
+                "quoteConverted": 2,
+                "quoteRateUnavailable": 0,
+                "v2DustPairDowngraded": 0,
+                "quoteSetBackfilled": 0,
+                "quoteSetPersistLoaded": 0,
+                "pendingDuringBackfill": 0,
+                "pendingBackfillFlushed": 0,
+                "pendingBackfillDropped": 0,
+                "sessionBypassDuringBackfill": 0,
+                "unknownEvents": 0,
+                "decodeFailed": 0,
+                "duplicateTicks": 0,
+                "tokensAddedToPool": 0,
+                "poolUpdates": 0,
+                "pendingLogsResolved": 0,
+                "pendingLogsFallbackRpc": 0,
+                "pendingWaitCount": 0,
+                "pendingWaitMsSum": 0,
+                "pendingWaitMsMax": 0,
+                "quoteConversionAwaitCount": 2,
+                "quoteConversionAwaitMsSum": 0,
+                "quoteConversionAwaitMsMax": 0,
+                "ticksBuffered": 3,
+                "ticksWritten": 0,
+                "ticksFlushFailed": 0,
+                "tickBufferHighWatermarkPeak": 0,
+                "tickBufferHighWatermarkAlerts": 0,
+                "bnbUsdUpdates": 1,
+                "reconnects": 0,
+                "routerEvents": 0,
+                "routerEventUsers": 0,
+                "ringTokens": 2,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "tickBufferLength": 3,
+              "sentFrames": [
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "newHeads"
+                  ]
+                },
+                {
+                  "jsonrpc": "2.0",
+                  "id": 2,
+                  "method": "eth_subscribe",
+                  "params": [
+                    "logs",
+                    {
+                      "address": [
+                        "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+                      ],
+                      "topics": [
+                        [
+                          "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603",
+                          "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7",
+                          "0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a",
+                          "0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d",
+                          "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "ring": {
+                "tokens": 2,
+                "entries": [
+                  {
+                    "token": "0x000000000000000000000000000000000000a712",
+                    "total": 1,
+                    "headLen": 1,
+                    "tailLen": 1,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  },
+                  {
+                    "token": "0x000000000000000000000000000000000000a711",
+                    "total": 2,
+                    "headLen": 2,
+                    "tailLen": 2,
+                    "partial": true,
+                    "lastPushAt": 1760000000000
+                  }
+                ],
+                "ringTokens": 2,
+                "ringSwept": 0,
+                "ringPartialPulls": 0
+              },
+              "quoteCache": {
+                "quoteRates": [
+                  [
+                    "0x55d398326f99059ff775485246999027b3197955",
+                    {
+                      "rate": 0.5,
+                      "fetchedAtMs": 1760000000000,
+                      "negative": false
+                    }
+                  ]
+                ],
+                "quoteDecimals": [
+                  [
+                    "0x55d398326f99059ff775485246999027b3197955",
+                    18
+                  ]
+                ],
+                "nonBnbQuoteTokens": [
+                  [
+                    "0x000000000000000000000000000000000000a711",
+                    "0x55d398326f99059ff775485246999027b3197955"
+                  ]
+                ],
+                "quoteSetBlocks": [
+                  [
+                    "0x000000000000000000000000000000000000a711",
+                    [
+                      100,
+                      1
+                    ]
+                  ]
+                ],
+                "unknownTopic0": []
+              },
+              "pendingLogs": {
+                "length": 0,
+                "items": []
+              },
+              "fa": {
+                "count": {
+                  "registerToken": 0,
+                  "processTick": 3,
+                  "applyWalletTick": 0,
+                  "setLaunchPriceBnb": 0,
+                  "noteGraduation": 0
+                }
+              },
+              "tokenPool": {
+                "count": {
+                  "getToken": 3,
+                  "addToken": 0,
+                  "updatePrice": 0
+                }
+              },
+              "ws": {
+                "url": "wss://fake/ws",
+                "readyState": 1,
+                "sentCount": 2,
+                "pings": 0,
+                "closedBy": null
+              },
+              "getLastMessageAt": 1760000000000,
+              "bnbUsd": 600
+            }
+          ],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "id, payload",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_quote_set",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "flap",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "gt",
+                  "col": "id",
+                  "val": 0,
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "id",
+                "ascending": true
+              },
+              "limit": 1000,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [
+            {
+              "kind": "contract",
+              "channel": "getAmountsOut",
+              "method": "getAmountsOut",
+              "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+              "args": [
+                {
+                  "$jsBigInt": "1000000000000000000"
+                },
+                [
+                  "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+                  "0x55d398326f99059fF775485246999027B3197955"
+                ]
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 0,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getBlockNumber",
+              "method": "getBlockNumber",
+              "to": {
+                "$jsUndefined": true
+              },
+              "args": {
+                "$jsUndefined": true
+              },
+              "params": [],
+              "urlIndex": 1,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "provider",
+              "channel": "getLogs",
+              "method": "getLogs",
+              "to": {
+                "$jsUndefined": true
+              },
+              "args": {
+                "$jsUndefined": true
+              },
+              "params": [
+                {
+                  "address": "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0",
+                  "topics": [
+                    "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c"
+                  ],
+                  "fromBlock": 1000,
+                  "toBlock": 1000
+                }
+              ],
+              "urlIndex": 1,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getPair",
+              "method": "getPair",
+              "to": "0xca143ce32fe78f1f7019d7d551a6402fc5350c73",
+              "args": [
+                "0x55d398326f99059ff775485246999027b3197955",
+                "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+              ],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "getReserves",
+              "method": "getReserves",
+              "to": "0x000000000000000000000000000000000000e711",
+              "args": [],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "token0",
+              "method": "token0",
+              "to": "0x000000000000000000000000000000000000e711",
+              "args": [],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            },
+            {
+              "kind": "contract",
+              "channel": "decimals",
+              "method": "decimals",
+              "to": "0x55d398326f99059ff775485246999027b3197955",
+              "args": [],
+              "params": {
+                "$jsUndefined": true
+              },
+              "urlIndex": 2,
+              "urlHost": "bsc-dataseed1.binance.org"
+            }
+          ],
+          "providers": [
+            {
+              "idx": 0,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            },
+            {
+              "idx": 1,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": 56,
+              "options": {
+                "batchMaxCount": 1
+              }
+            },
+            {
+              "idx": 2,
+              "url": "https://bsc-dataseed1.binance.org/",
+              "network": {
+                "$jsUndefined": true
+              },
+              "options": {
+                "$jsUndefined": true
+              }
+            }
+          ],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "unhandled": [],
+          "wsInstances": [
+            {
+              "url": "wss://fake/ws",
+              "readyState": 1,
+              "closedBy": null,
+              "pings": 0,
+              "sentCount": 2
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

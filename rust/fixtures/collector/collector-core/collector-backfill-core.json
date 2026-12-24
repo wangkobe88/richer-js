@@ -1,0 +1,3134 @@
+{
+  "schemaVersion": 1,
+  "file": "collector-backfill-core.json",
+  "module": "richer_collector::token_create_backfill",
+  "jsModule": [
+    "src/collectors/token-create-backfill.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
+  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "sourceSha256": {
+    "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
+    "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
+    "src/collectors/sender-resolver.js": "53c2c00ecfd10c3ed3f96e1d62355013db8faea45fd33a4835feacd41fb9c35a",
+    "src/collectors/router-events.js": "3fe1bce44efd98be4a6d70664bdbf05c5d8fd546cde8e765c5b1b2e8bf427f88",
+    "src/collectors/wss-event-writer.js": "00f22d9486a1c6fe983dee45a643eea47343e497819342623c8b64a16ae1cda7",
+    "src/collectors/token-create-backfill.js": "413d329209df81f5cf2dc5918a6de70792b8bdc3266a9255dce254c31db81c7e",
+    "scripts/backfill-token-creates.cjs": "9a7abbacc8103366274b8c871585f80816e1bf8e4bb534193abd2eaf13018c44",
+    "config/default.json": "f510b97085efd24421da5bd7e3317cc2cf44977ba7e267642b78217c3d240f96",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b"
+  },
+  "clock": {
+    "tz": "UTC",
+    "defaultStartMs": 1760000000000,
+    "note": "场景 clock.startMs 起，Date.now/setTimeout/setInterval/setImmediate 注入虚拟时钟；clock_advance_ms 逐步触发到期定时器"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "自检逐位比对 encoded JSON；Rust compare 按 abs/rel ≤1e-9；缺失 ≠ null ≠ undefined"
+  },
+  "encoding": "scripts/rust-parity/core-fixture-codec.cjs",
+  "encodingNote": "统一使用既有 codec：NaN/±Infinity/-0→$jsNumber；undefined→$jsUndefined；Set→$jsSet；Map→$jsMap；Error→$jsThrow；BigInt→$jsBigInt；不自造 $nonFinite/$bigint",
+  "largeFixtures": [],
+  "expectIds": [
+    "defaults",
+    "undef",
+    "null",
+    "true",
+    "false",
+    "obj_disabled",
+    "obj_full",
+    "rpc_undef_to_null",
+    "extra_key_preserved",
+    "float_integer_ok",
+    "throw_string",
+    "throw_number",
+    "throw_array",
+    "throw_enabled_str",
+    "throw_enabled_num",
+    "throw_enabled_null",
+    "throw_enabled_undef",
+    "throw_max_0",
+    "throw_max_neg",
+    "throw_max_float",
+    "throw_max_str",
+    "throw_max_nan",
+    "throw_chunk_0",
+    "throw_chunk_neg",
+    "throw_chunk_float",
+    "throw_overlap_neg",
+    "throw_overlap_float",
+    "throw_overlap_str",
+    "throw_rpc_num",
+    "throw_rpc_obj",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "nan_wm",
+    "inf_head",
+    "neg_wm",
+    "floors",
+    "exact_max_not_trunc",
+    "one_over_trunc",
+    "zero_range",
+    "ws_key_ok",
+    "ws_tail_short_api_short",
+    "ws_tail_not_key_api_ok",
+    "generic_ws_tail_ok",
+    "both_missing",
+    "wm_1000",
+    "wm_no_rows",
+    "wm_zero_bn",
+    "wm_null_payload",
+    "wm_error",
+    "snap_queries",
+    "skip_dry",
+    "skip_disabled",
+    "skip_no_address",
+    "skip_no_callback",
+    "throw_provider",
+    "throw_supabase",
+    "ro_nan",
+    "ro_neg",
+    "ro_inverted",
+    "ro_missing_to",
+    "run_main",
+    "snap_db",
+    "no_watermark",
+    "empty_range",
+    "empty_logs",
+    "truncated",
+    "getlogs_3_fail",
+    "snap_no_callbacks_after_fail",
+    "getblock_3_fail",
+    "getlogs_retry_ok",
+    "same_block_dedup_block_fetch",
+    "decode_dedupe",
+    "decode_throw_all_failed",
+    "decode_null",
+    "decode_no_token",
+    "real_fm",
+    "real_fl"
+  ],
+  "jsOnlyExpectIds": [],
+  "notes": "BF 纯逻辑/主流程/真实 FM·FL 解码器集成（CLI 单独见 collector-cli-backfill.json）。",
+  "fixtures": [
+    {
+      "id": "bf_constants",
+      "description": "BF DEFAULTS 精确值",
+      "sourceTest": "spec §10.1 / _test_token_create_backfill A1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "constants",
+          "name": "BF_DEFAULTS",
+          "expectId": "defaults"
+        }
+      ],
+      "expect": {
+        "defaults": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        }
+      }
+    },
+    {
+      "id": "bf_normalize_ok",
+      "description": "normalize 全合法分支（undefined/null/true/false/对象/缺键/rpcUrl）",
+      "sourceTest": "spec §10.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "$jsUndefined": true
+            }
+          ],
+          "expectId": "undef"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            null
+          ],
+          "expectId": "null"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            true
+          ],
+          "expectId": "true"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            false
+          ],
+          "expectId": "false"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "enabled": false
+            }
+          ],
+          "expectId": "obj_disabled"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": 100,
+              "overlapBlocks": 0,
+              "chunkBlocks": 10,
+              "rpcUrl": ""
+            }
+          ],
+          "expectId": "obj_full"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "rpcUrl": {
+                "$jsUndefined": true
+              }
+            }
+          ],
+          "expectId": "rpc_undef_to_null"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "extraKey": 7
+            }
+          ],
+          "expectId": "extra_key_preserved"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": 1,
+              "overlapBlocks": 0
+            }
+          ],
+          "expectId": "float_integer_ok"
+        }
+      ],
+      "expect": {
+        "undef": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "null": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "true": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "false": {
+          "enabled": false,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "obj_disabled": {
+          "enabled": false,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "obj_full": {
+          "enabled": true,
+          "maxBlocks": 100,
+          "overlapBlocks": 0,
+          "chunkBlocks": 10,
+          "rpcUrl": ""
+        },
+        "rpc_undef_to_null": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        },
+        "extra_key_preserved": {
+          "enabled": true,
+          "maxBlocks": 20000,
+          "overlapBlocks": 50,
+          "chunkBlocks": 5000,
+          "rpcUrl": null,
+          "extraKey": 7
+        },
+        "float_integer_ok": {
+          "enabled": true,
+          "maxBlocks": 1,
+          "overlapBlocks": 0,
+          "chunkBlocks": 5000,
+          "rpcUrl": null
+        }
+      }
+    },
+    {
+      "id": "bf_normalize_throws",
+      "description": "normalize 全 throw 分支（类型/负数/0/小数/非bool/rpcUrl）",
+      "sourceTest": "spec §10.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            "yes"
+          ],
+          "expectId": "throw_string"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            1
+          ],
+          "expectId": "throw_number"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            []
+          ],
+          "expectId": "throw_array"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "enabled": "yes"
+            }
+          ],
+          "expectId": "throw_enabled_str"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "enabled": 1
+            }
+          ],
+          "expectId": "throw_enabled_num"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "enabled": null
+            }
+          ],
+          "expectId": "throw_enabled_null"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "enabled": {
+                "$jsUndefined": true
+              }
+            }
+          ],
+          "expectId": "throw_enabled_undef"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": 0
+            }
+          ],
+          "expectId": "throw_max_0"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": -1
+            }
+          ],
+          "expectId": "throw_max_neg"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": 1.5
+            }
+          ],
+          "expectId": "throw_max_float"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": "5"
+            }
+          ],
+          "expectId": "throw_max_str"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "maxBlocks": {
+                "$jsNumber": "NaN"
+              }
+            }
+          ],
+          "expectId": "throw_max_nan"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "chunkBlocks": 0
+            }
+          ],
+          "expectId": "throw_chunk_0"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "chunkBlocks": -2
+            }
+          ],
+          "expectId": "throw_chunk_neg"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "chunkBlocks": 2.5
+            }
+          ],
+          "expectId": "throw_chunk_float"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "overlapBlocks": -1
+            }
+          ],
+          "expectId": "throw_overlap_neg"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "overlapBlocks": 1.5
+            }
+          ],
+          "expectId": "throw_overlap_float"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "overlapBlocks": "0"
+            }
+          ],
+          "expectId": "throw_overlap_str"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "rpcUrl": 123
+            }
+          ],
+          "expectId": "throw_rpc_num"
+        },
+        {
+          "op": "call",
+          "target": "BF.normalizeTokenCreateBackfillConfig",
+          "args": [
+            {
+              "rpcUrl": {}
+            }
+          ],
+          "expectId": "throw_rpc_obj"
+        }
+      ],
+      "expect": {
+        "throw_string": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill 配置须为对象、boolean 或 false"
+          }
+        },
+        "throw_number": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill 配置须为对象、boolean 或 false"
+          }
+        },
+        "throw_array": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill 配置须为对象、boolean 或 false"
+          }
+        },
+        "throw_enabled_str": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.enabled 须为 boolean，实际 \"yes\""
+          }
+        },
+        "throw_enabled_num": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.enabled 须为 boolean，实际 1"
+          }
+        },
+        "throw_enabled_null": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.enabled 须为 boolean，实际 null"
+          }
+        },
+        "throw_enabled_undef": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.enabled 须为 boolean，实际 undefined"
+          }
+        },
+        "throw_max_0": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.maxBlocks 须为正整数，实际 0"
+          }
+        },
+        "throw_max_neg": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.maxBlocks 须为正整数，实际 -1"
+          }
+        },
+        "throw_max_float": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.maxBlocks 须为正整数，实际 1.5"
+          }
+        },
+        "throw_max_str": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.maxBlocks 须为正整数，实际 \"5\""
+          }
+        },
+        "throw_max_nan": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.maxBlocks 须为正整数，实际 null"
+          }
+        },
+        "throw_chunk_0": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.chunkBlocks 须为正整数，实际 0"
+          }
+        },
+        "throw_chunk_neg": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.chunkBlocks 须为正整数，实际 -2"
+          }
+        },
+        "throw_chunk_float": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.chunkBlocks 须为正整数，实际 2.5"
+          }
+        },
+        "throw_overlap_neg": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.overlapBlocks 须为非负整数，实际 -1"
+          }
+        },
+        "throw_overlap_float": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.overlapBlocks 须为非负整数，实际 1.5"
+          }
+        },
+        "throw_overlap_str": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.overlapBlocks 须为非负整数，实际 \"0\""
+          }
+        },
+        "throw_rpc_num": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.rpcUrl 须为字符串或 null"
+          }
+        },
+        "throw_rpc_obj": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "tokenCreateBackfill.rpcUrl 须为字符串或 null"
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_plan",
+      "description": "planTokenCreateBackfillRange 4 例 + 边界（NaN/负/floor/截断恰等/倒挂）",
+      "sourceTest": "spec §10.2 / §11.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000,
+              "headBlock": 1100,
+              "overlapBlocks": 50,
+              "maxBlocks": 20000
+            }
+          ],
+          "expectId": "p1"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000,
+              "headBlock": 1100,
+              "overlapBlocks": 50,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "p2"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 5,
+              "headBlock": 1100,
+              "overlapBlocks": 50,
+              "maxBlocks": 20000
+            }
+          ],
+          "expectId": "p3"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1200,
+              "headBlock": 1100,
+              "overlapBlocks": 10,
+              "maxBlocks": 20000
+            }
+          ],
+          "expectId": "p4"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": {
+                "$jsNumber": "NaN"
+              },
+              "headBlock": 1100,
+              "overlapBlocks": 0,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "nan_wm"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000,
+              "headBlock": {
+                "$jsNumber": "Infinity"
+              },
+              "overlapBlocks": 0,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "inf_head"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": -1,
+              "headBlock": 1100,
+              "overlapBlocks": 0,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "neg_wm"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000.9,
+              "headBlock": 1100.7,
+              "overlapBlocks": 0,
+              "maxBlocks": 1000
+            }
+          ],
+          "expectId": "floors"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000,
+              "headBlock": 1099,
+              "overlapBlocks": 0,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "exact_max_not_trunc"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 1000,
+              "headBlock": 1100,
+              "overlapBlocks": 0,
+              "maxBlocks": 100
+            }
+          ],
+          "expectId": "one_over_trunc"
+        },
+        {
+          "op": "call",
+          "target": "BF.planTokenCreateBackfillRange",
+          "args": [
+            {
+              "watermarkBlock": 0,
+              "headBlock": 0,
+              "overlapBlocks": 50,
+              "maxBlocks": 1
+            }
+          ],
+          "expectId": "zero_range"
+        }
+      ],
+      "expect": {
+        "p1": {
+          "fromBlock": 950,
+          "toBlock": 1100,
+          "truncated": false
+        },
+        "p2": {
+          "fromBlock": 1001,
+          "toBlock": 1100,
+          "truncated": true
+        },
+        "p3": {
+          "fromBlock": 0,
+          "toBlock": 1100,
+          "truncated": false
+        },
+        "p4": null,
+        "nan_wm": null,
+        "inf_head": null,
+        "neg_wm": null,
+        "floors": {
+          "fromBlock": 1000,
+          "toBlock": 1100,
+          "truncated": false
+        },
+        "exact_max_not_trunc": {
+          "fromBlock": 1000,
+          "toBlock": 1099,
+          "truncated": false
+        },
+        "one_over_trunc": {
+          "fromBlock": 1001,
+          "toBlock": 1100,
+          "truncated": true
+        },
+        "zero_range": {
+          "fromBlock": 0,
+          "toBlock": 0,
+          "truncated": false
+        }
+      }
+    },
+    {
+      "id": "bf_resolve_ankr_env",
+      "description": "resolveAnkrHttpFromEnv 各 env 组合（尾段长度≥20 / API key 回退）",
+      "sourceTest": "spec §1.2 / §10.1",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "set_env",
+          "env": {
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/kkkkkkkkkkkkkkkkkkkk",
+            "ANKR_API_KEY": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "call",
+          "target": "BF.resolveAnkrHttpFromEnv",
+          "args": [],
+          "expectId": "ws_key_ok"
+        },
+        {
+          "op": "set_env",
+          "env": {
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws",
+            "ANKR_API_KEY": "aaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        {
+          "op": "call",
+          "target": "BF.resolveAnkrHttpFromEnv",
+          "args": [],
+          "expectId": "ws_tail_short_api_short"
+        },
+        {
+          "op": "set_env",
+          "env": {
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws",
+            "ANKR_API_KEY": "bbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        {
+          "op": "call",
+          "target": "BF.resolveAnkrHttpFromEnv",
+          "args": [],
+          "expectId": "ws_tail_not_key_api_ok"
+        },
+        {
+          "op": "set_env",
+          "env": {
+            "ANKR_WS_URL": "wss://host/cccccccccccccccccccc",
+            "ANKR_API_KEY": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "call",
+          "target": "BF.resolveAnkrHttpFromEnv",
+          "args": [],
+          "expectId": "generic_ws_tail_ok"
+        },
+        {
+          "op": "set_env",
+          "env": {
+            "ANKR_WS_URL": {
+              "$jsUndefined": true
+            },
+            "ANKR_API_KEY": {
+              "$jsUndefined": true
+            }
+          }
+        },
+        {
+          "op": "call",
+          "target": "BF.resolveAnkrHttpFromEnv",
+          "args": [],
+          "expectId": "both_missing"
+        }
+      ],
+      "expect": {
+        "ws_key_ok": "https://rpc.ankr.com/bsc/kkkkkkkkkkkkkkkkkkkk",
+        "ws_tail_short_api_short": null,
+        "ws_tail_not_key_api_ok": "https://rpc.ankr.com/bsc/bbbbbbbbbbbbbbbbbbbb",
+        "generic_ws_tail_ok": "https://rpc.ankr.com/bsc/cccccccccccccccccccc",
+        "both_missing": null
+      }
+    },
+    {
+      "id": "bf_load_watermark",
+      "description": "loadTokenCreateWatermark 查询形状 + 行解析（正常/无行/null payload/异常 blockNumber/error）",
+      "sourceTest": "spec §10.3 / §14 Q10",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": [
+            {
+              "payload": {
+                "blockNumber": 1000.9
+              },
+              "block_time": "2026-12-20T01:00:00+00:00"
+            }
+          ]
+        },
+        {
+          "op": "backfill_load_watermark",
+          "platform": "fourmeme",
+          "expectId": "wm_1000"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "flap"
+          },
+          "rows": []
+        },
+        {
+          "op": "backfill_load_watermark",
+          "platform": "flap",
+          "expectId": "wm_no_rows"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "flap"
+          },
+          "rows": [
+            {
+              "payload": {
+                "blockNumber": 0
+              },
+              "block_time": null
+            }
+          ]
+        },
+        {
+          "op": "backfill_load_watermark",
+          "platform": "flap",
+          "expectId": "wm_zero_bn"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": [
+            {
+              "payload": null,
+              "block_time": null
+            }
+          ]
+        },
+        {
+          "op": "backfill_load_watermark",
+          "platform": "fourmeme",
+          "expectId": "wm_null_payload"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "flap"
+          },
+          "error": {
+            "message": "db down"
+          }
+        },
+        {
+          "op": "backfill_load_watermark",
+          "platform": "flap",
+          "expectId": "wm_error"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_queries"
+        }
+      ],
+      "expect": {
+        "wm_1000": 1000,
+        "wm_no_rows": null,
+        "wm_zero_bn": null,
+        "wm_null_payload": 1000,
+        "wm_error": null,
+        "snap_queries": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "fourmeme",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "flap",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "flap",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "fourmeme",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "flap",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "bf_skip_order",
+      "description": "skip 次序（dry_run/disabled/no_address/no_callback/provider/supabase throw）",
+      "sourceTest": "spec §10.4",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "bf_needs",
+          "dryRun": true,
+          "config": {
+            "enabled": false
+          },
+          "addresses": [],
+          "no_callback": true,
+          "missing_provider": true,
+          "missing_supabase": true,
+          "expectId": "skip_dry"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": false
+          },
+          "addresses": [],
+          "no_callback": true,
+          "missing_provider": true,
+          "missing_supabase": true,
+          "expectId": "skip_disabled"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [],
+          "no_callback": true,
+          "missing_provider": true,
+          "missing_supabase": true,
+          "expectId": "skip_no_address"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "no_callback": true,
+          "missing_provider": true,
+          "missing_supabase": true,
+          "expectId": "skip_no_callback"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "no_callback": false,
+          "missing_provider": true,
+          "expectId": "throw_provider"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "no_callback": false,
+          "missing_supabase": true,
+          "expectId": "throw_supabase"
+        }
+      ],
+      "expect": {
+        "skip_dry": {
+          "skipped": "dry_run"
+        },
+        "skip_disabled": {
+          "skipped": "disabled"
+        },
+        "skip_no_address": {
+          "skipped": "no_address"
+        },
+        "skip_no_callback": {
+          "skipped": "no_callback"
+        },
+        "throw_provider": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填缺少 provider"
+          }
+        },
+        "throw_supabase": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填缺少 supabase client"
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_range_override_throws",
+      "description": "rangeOverride 非法 throw（NaN/负/from>to/缺字段）",
+      "sourceTest": "spec §10.4",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rangeOverride": {
+            "fromBlock": "abc",
+            "toBlock": 10
+          },
+          "expectId": "ro_nan"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rangeOverride": {
+            "fromBlock": -1,
+            "toBlock": 10
+          },
+          "expectId": "ro_neg"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rangeOverride": {
+            "fromBlock": 11,
+            "toBlock": 10
+          },
+          "expectId": "ro_inverted"
+        },
+        {
+          "op": "bf_needs",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "addresses": [
+            "0xcontract"
+          ],
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rangeOverride": {
+            "fromBlock": 1
+          },
+          "expectId": "ro_missing_to"
+        }
+      ],
+      "expect": {
+        "ro_nan": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填 rangeOverride 非法: {\"fromBlock\":\"abc\",\"toBlock\":10}"
+          }
+        },
+        "ro_neg": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填 rangeOverride 非法: {\"fromBlock\":-1,\"toBlock\":10}"
+          }
+        },
+        "ro_inverted": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填 rangeOverride 非法: {\"fromBlock\":11,\"toBlock\":10}"
+          }
+        },
+        "ro_missing_to": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "TokenCreate 回填 rangeOverride 非法: {\"fromBlock\":1}"
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_flow_main",
+      "description": "主流程：水位→head→分块 getLogs→getBlock→解码→批内去重→DB 去重（不按 platform）→串行回调→汇总",
+      "sourceTest": "spec §10.4 / _test_token_create_backfill B",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "db_seed",
+          "table": "wss_events",
+          "rows": [
+            {
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "token_address": "0x000000000000000000000000000000000000aa11",
+              "payload": {}
+            },
+            {
+              "kind": "token_create",
+              "platform": "flap",
+              "token_address": "0x000000000000000000000000000000000000bb22",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": [
+            {
+              "payload": {
+                "blockNumber": 1000
+              },
+              "block_time": "2026-12-20T01:00:00+00:00"
+            }
+          ]
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {
+              "1": "0x000000000000000000000000000000000000aa11",
+              "2": "0x000000000000000000000000000000000000bb22",
+              "3": "0x000000000000000000000000000000000000cc33"
+            }
+          },
+          "rpc": {
+            "head": 1010,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 995,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_995"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1000,
+                "logIndex": 2,
+                "transactionHash": "0xtx2_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1001,
+                "logIndex": 3,
+                "transactionHash": "0xtx2_1001"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000003",
+                "blockNumber": 1005,
+                "logIndex": 4,
+                "transactionHash": "0xtx3_1005"
+              }
+            ],
+            "blockTimestamps": {
+              "995": 1700000995,
+              "1000": 1700001000,
+              "1001": 1700001001,
+              "1005": 1700001005
+            }
+          },
+          "expectId": "run_main"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_db"
+        }
+      ],
+      "expect": {
+        "run_main": {
+          "result": {
+            "fromBlock": 990,
+            "toBlock": 1010,
+            "truncated": false,
+            "watermark": 1000,
+            "logs": 4,
+            "decoded": 3,
+            "existing": 2,
+            "inserted": 1,
+            "decodeFailed": 0
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000cc33",
+              "tag": 3,
+              "blockNumber": 1005,
+              "blockTimeMs": 1700001005000,
+              "txHash": "0xtx3_1005",
+              "logIndexHex": "0x4"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 1,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 990,
+                "toBlock": 994
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 995,
+                "toBlock": 999
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1000,
+                "toBlock": 1004
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1005,
+                "toBlock": 1009
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1010,
+                "toBlock": 1010
+              }
+            ],
+            "getBlock": [
+              995,
+              1000,
+              1001,
+              1005
+            ]
+          }
+        },
+        "snap_db": {
+          "clock": 1760000000000,
+          "clockIso": "2025-10-09T08:53:20.000Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "payload, block_time",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "eq",
+                  "col": "platform",
+                  "val": "fourmeme",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                }
+              ],
+              "order": {
+                "col": "block_time",
+                "ascending": false
+              },
+              "limit": 1,
+              "opts": null
+            },
+            {
+              "table": "wss_events",
+              "op": "select",
+              "columns": "token_address",
+              "filters": [
+                {
+                  "type": "eq",
+                  "col": "kind",
+                  "val": "token_create",
+                  "vals": {
+                    "$jsUndefined": true
+                  }
+                },
+                {
+                  "type": "in",
+                  "col": "token_address",
+                  "vals": [
+                    "0x000000000000000000000000000000000000aa11",
+                    "0x000000000000000000000000000000000000bb22",
+                    "0x000000000000000000000000000000000000cc33"
+                  ]
+                }
+              ],
+              "order": null,
+              "limit": null,
+              "opts": null
+            }
+          ],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [
+            {
+              "kind": "providerCreated",
+              "spec": {
+                "head": 1010,
+                "logsCount": 4
+              }
+            },
+            {
+              "kind": "backfill_run",
+              "providerCalls": {
+                "getBlockNumber": 1,
+                "getLogs": [
+                  {
+                    "address": [
+                      "0xcontract"
+                    ],
+                    "topics": [
+                      "0xtopic"
+                    ],
+                    "fromBlock": 990,
+                    "toBlock": 994
+                  },
+                  {
+                    "address": [
+                      "0xcontract"
+                    ],
+                    "topics": [
+                      "0xtopic"
+                    ],
+                    "fromBlock": 995,
+                    "toBlock": 999
+                  },
+                  {
+                    "address": [
+                      "0xcontract"
+                    ],
+                    "topics": [
+                      "0xtopic"
+                    ],
+                    "fromBlock": 1000,
+                    "toBlock": 1004
+                  },
+                  {
+                    "address": [
+                      "0xcontract"
+                    ],
+                    "topics": [
+                      "0xtopic"
+                    ],
+                    "fromBlock": 1005,
+                    "toBlock": 1009
+                  },
+                  {
+                    "address": [
+                      "0xcontract"
+                    ],
+                    "topics": [
+                      "0xtopic"
+                    ],
+                    "fromBlock": 1010,
+                    "toBlock": 1010
+                  }
+                ],
+                "getBlock": [
+                  995,
+                  1000,
+                  1001,
+                  1005
+                ]
+              }
+            }
+          ],
+          "backfillCallbacks": [
+            {
+              "token": "0x000000000000000000000000000000000000cc33",
+              "tag": 3,
+              "blockNumber": 1005,
+              "blockTimeMs": 1700001005000,
+              "txHash": "0xtx3_1005",
+              "logIndexHex": "0x4"
+            }
+          ],
+          "timerErrors": [],
+          "logs": [
+            {
+              "level": "info",
+              "tag": "TestModule",
+              "msg": "TokenCreate 启动回填完成: blocks 990→1010 水位=1000 链上事件=4 已存在=2 回填补写=1 解码失败=0"
+            }
+          ],
+          "unhandled": [],
+          "wsInstances": []
+        }
+      }
+    },
+    {
+      "id": "bf_no_watermark_and_empty_range",
+      "description": "无水位 / 区间空 / 无日志早返回 / truncated warn",
+      "sourceTest": "spec §10.4",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": []
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rpc": {
+            "head": 1000
+          },
+          "expectId": "no_watermark"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": [
+            {
+              "payload": {
+                "blockNumber": 1200
+              },
+              "block_time": "x"
+            }
+          ]
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 1,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rpc": {
+            "head": 1100
+          },
+          "expectId": "empty_range"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 1,
+            "chunkBlocks": 1000,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rpc": {
+            "head": 1210,
+            "logs": []
+          },
+          "expectId": "empty_logs"
+        },
+        {
+          "op": "db_select_canned",
+          "table": "wss_events",
+          "filters": {
+            "kind": "token_create",
+            "platform": "fourmeme"
+          },
+          "rows": [
+            {
+              "payload": {
+                "blockNumber": 1000
+              },
+              "block_time": "x"
+            }
+          ]
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 50,
+            "overlapBlocks": 0,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rpc": {
+            "head": 1100,
+            "logs": []
+          },
+          "expectId": "truncated"
+        }
+      ],
+      "expect": {
+        "no_watermark": {
+          "result": {
+            "skipped": "no_watermark"
+          },
+          "callbackInfos": [],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [],
+            "getBlock": []
+          }
+        },
+        "empty_range": {
+          "result": {
+            "skipped": "no_watermark"
+          },
+          "callbackInfos": [],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [],
+            "getBlock": []
+          }
+        },
+        "empty_logs": {
+          "result": {
+            "skipped": "no_watermark"
+          },
+          "callbackInfos": [],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [],
+            "getBlock": []
+          }
+        },
+        "truncated": {
+          "result": {
+            "skipped": "no_watermark"
+          },
+          "callbackInfos": [],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [],
+            "getBlock": []
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_retry_and_fail",
+      "description": "getLogs 3 次重试失败 throw 全不写 / getBlock 失败 throw / 分块重试成功 / 块去重",
+      "sourceTest": "spec §10.4",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 10,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {}
+          },
+          "rangeOverride": {
+            "fromBlock": 100,
+            "toBlock": 109
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 995,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_995"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1000,
+                "logIndex": 2,
+                "transactionHash": "0xtx2_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1001,
+                "logIndex": 3,
+                "transactionHash": "0xtx2_1001"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000003",
+                "blockNumber": 1005,
+                "logIndex": 4,
+                "transactionHash": "0xtx3_1005"
+              }
+            ],
+            "blockTimestamps": {
+              "995": 1700000995,
+              "1000": 1700001000,
+              "1001": 1700001001,
+              "1005": 1700001005
+            },
+            "chunkFailures": {
+              "100-109": {
+                "failTimes": 3,
+                "message": "rpc limited"
+              }
+            }
+          },
+          "expectId": "getlogs_3_fail"
+        },
+        {
+          "op": "snapshot",
+          "expectId": "snap_no_callbacks_after_fail"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {
+              "1": "0x000000000000000000000000000000000000aa11"
+            }
+          },
+          "rangeOverride": {
+            "fromBlock": 995,
+            "toBlock": 995
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 995,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_995"
+              }
+            ],
+            "blockTimestamps": {
+              "995": 1700000995,
+              "1000": 1700001000,
+              "1001": 1700001001,
+              "1005": 1700001005
+            },
+            "blockFailures": {
+              "995": {
+                "failTimes": 3,
+                "message": "block down"
+              }
+            }
+          },
+          "expectId": "getblock_3_fail"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 5,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {
+              "1": "0x000000000000000000000000000000000000aa11"
+            }
+          },
+          "rangeOverride": {
+            "fromBlock": 100,
+            "toBlock": 109
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 102,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_102"
+              }
+            ],
+            "blockTimestamps": {
+              "102": 1700000102
+            },
+            "chunkFailures": {
+              "100-104": {
+                "failTimes": 2,
+                "message": "transient"
+              }
+            }
+          },
+          "expectId": "getlogs_retry_ok"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {
+              "1": "0x000000000000000000000000000000000000aa11",
+              "2": "0x000000000000000000000000000000000000bb22"
+            }
+          },
+          "rangeOverride": {
+            "fromBlock": 995,
+            "toBlock": 1010
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1000,
+                "logIndex": 2,
+                "transactionHash": "0xtx2_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 3,
+                "transactionHash": "0xtx1_1000"
+              }
+            ],
+            "blockTimestamps": {
+              "1000": 1700001000
+            }
+          },
+          "expectId": "same_block_dedup_block_fetch"
+        }
+      ],
+      "expect": {
+        "getlogs_3_fail": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "getLogs 100-109 失败: rpc limited"
+          }
+        },
+        "snap_no_callbacks_after_fail": {
+          "clock": 1760000000750,
+          "clockIso": "2025-10-09T08:53:20.750Z",
+          "stats": null,
+          "tickRows": null,
+          "eventRows": [],
+          "callbacks": [],
+          "sentFrames": null,
+          "pullTokenTicks": null,
+          "ring": null,
+          "quoteCache": null,
+          "pendingLogs": null,
+          "errors": [],
+          "error": null,
+          "collectors": [],
+          "rowsPushed": [],
+          "dbWrites": [],
+          "dbQueries": [],
+          "rpcCalls": [],
+          "providers": [],
+          "resolver": null,
+          "resolverPushed": [],
+          "writer": null,
+          "hooks": [],
+          "hookOrder": [],
+          "stopLog": [],
+          "backfillCalls": [
+            {
+              "kind": "providerCreated",
+              "spec": {
+                "head": 200,
+                "logsCount": 4
+              }
+            }
+          ],
+          "backfillCallbacks": [],
+          "timerErrors": [],
+          "logs": [],
+          "unhandled": [],
+          "wsInstances": []
+        },
+        "getblock_3_fail": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "getBlock 995 失败: block down"
+          }
+        },
+        "getlogs_retry_ok": {
+          "result": {
+            "fromBlock": 100,
+            "toBlock": 109,
+            "truncated": false,
+            "watermark": null,
+            "logs": 1,
+            "decoded": 1,
+            "existing": 0,
+            "inserted": 1,
+            "decodeFailed": 0
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 102,
+              "blockTimeMs": 1700000102000,
+              "txHash": "0xtx1_102",
+              "logIndexHex": "0x1"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 100,
+                "toBlock": 104
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 100,
+                "toBlock": 104
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 100,
+                "toBlock": 104
+              },
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 105,
+                "toBlock": 109
+              }
+            ],
+            "getBlock": [
+              102
+            ]
+          }
+        },
+        "same_block_dedup_block_fetch": {
+          "result": {
+            "fromBlock": 995,
+            "toBlock": 1010,
+            "truncated": false,
+            "watermark": null,
+            "logs": 3,
+            "decoded": 2,
+            "existing": 0,
+            "inserted": 2,
+            "decodeFailed": 0
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 102,
+              "blockTimeMs": 1700000102000,
+              "txHash": "0xtx1_102",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx1_1000",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000bb22",
+              "tag": 2,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx2_1000",
+              "logIndexHex": "0x2"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 995,
+                "toBlock": 1010
+              }
+            ],
+            "getBlock": [
+              1000
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_decode_and_db_dedupe",
+      "description": "解码失败计数/批内重复/DB 去重（不按 platform）/多批 50/回调串行序",
+      "sourceTest": "spec §10.4 / §11.3 T426",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "db_seed",
+          "table": "wss_events",
+          "rows": [
+            {
+              "kind": "token_create",
+              "platform": "flap",
+              "token_address": "0x000000000000000000000000000000000000cc33",
+              "payload": {}
+            }
+          ]
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "tag",
+            "map": {
+              "1": "0x000000000000000000000000000000000000aa11",
+              "2": "0x000000000000000000000000000000000000bb22",
+              "3": "0x000000000000000000000000000000000000cc33"
+            }
+          },
+          "rangeOverride": {
+            "fromBlock": 1000,
+            "toBlock": 1010
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1001,
+                "logIndex": 2,
+                "transactionHash": "0xtx2_1001"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000002",
+                "blockNumber": 1002,
+                "logIndex": 3,
+                "transactionHash": "0xtx2_1002"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000003",
+                "blockNumber": 1003,
+                "logIndex": 4,
+                "transactionHash": "0xtx3_1003"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0xdeadbeef",
+                "blockNumber": 1004,
+                "logIndex": 5,
+                "transactionHash": "0xbad"
+              }
+            ],
+            "blockTimestamps": {
+              "1000": 1700001000,
+              "1001": 1700001001,
+              "1002": 1700001002,
+              "1003": 1700001003,
+              "1004": 1700001004
+            }
+          },
+          "expectId": "decode_dedupe"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "throw",
+            "message": "decode boom"
+          },
+          "rangeOverride": {
+            "fromBlock": 1000,
+            "toBlock": 1001
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_1000"
+              },
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x",
+                "blockNumber": 1001,
+                "logIndex": 2,
+                "transactionHash": "0xt2"
+              }
+            ],
+            "blockTimestamps": {
+              "1000": 1700001000,
+              "1001": 1700001001
+            }
+          },
+          "expectId": "decode_throw_all_failed"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "null"
+          },
+          "rangeOverride": {
+            "fromBlock": 1000,
+            "toBlock": 1001
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_1000"
+              }
+            ],
+            "blockTimestamps": {
+              "1000": 1700001000
+            }
+          },
+          "expectId": "decode_null"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0xtopic",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "no_token"
+          },
+          "rangeOverride": {
+            "fromBlock": 1000,
+            "toBlock": 1000
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "address": "0xcontract",
+                "topics": [
+                  "0xtopic"
+                ],
+                "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+                "blockNumber": 1000,
+                "logIndex": 1,
+                "transactionHash": "0xtx1_1000"
+              }
+            ],
+            "blockTimestamps": {
+              "1000": 1700001000
+            }
+          },
+          "expectId": "decode_no_token"
+        }
+      ],
+      "expect": {
+        "decode_dedupe": {
+          "result": {
+            "fromBlock": 1000,
+            "toBlock": 1010,
+            "truncated": false,
+            "watermark": null,
+            "logs": 5,
+            "decoded": 3,
+            "existing": 1,
+            "inserted": 2,
+            "decodeFailed": 1
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx1_1000",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000bb22",
+              "tag": 2,
+              "blockNumber": 1001,
+              "blockTimeMs": 1700001001000,
+              "txHash": "0xtx2_1001",
+              "logIndexHex": "0x2"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1000,
+                "toBlock": 1010
+              }
+            ],
+            "getBlock": [
+              1000,
+              1001,
+              1002,
+              1003,
+              1004
+            ]
+          }
+        },
+        "decode_throw_all_failed": {
+          "result": {
+            "fromBlock": 1000,
+            "toBlock": 1001,
+            "truncated": false,
+            "watermark": null,
+            "logs": 2,
+            "decoded": 0,
+            "existing": 0,
+            "inserted": 0,
+            "decodeFailed": 2
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx1_1000",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000bb22",
+              "tag": 2,
+              "blockNumber": 1001,
+              "blockTimeMs": 1700001001000,
+              "txHash": "0xtx2_1001",
+              "logIndexHex": "0x2"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1000,
+                "toBlock": 1001
+              }
+            ],
+            "getBlock": [
+              1000,
+              1001
+            ]
+          }
+        },
+        "decode_null": {
+          "result": {
+            "fromBlock": 1000,
+            "toBlock": 1001,
+            "truncated": false,
+            "watermark": null,
+            "logs": 1,
+            "decoded": 0,
+            "existing": 0,
+            "inserted": 0,
+            "decodeFailed": 1
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx1_1000",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000bb22",
+              "tag": 2,
+              "blockNumber": 1001,
+              "blockTimeMs": 1700001001000,
+              "txHash": "0xtx2_1001",
+              "logIndexHex": "0x2"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1000,
+                "toBlock": 1001
+              }
+            ],
+            "getBlock": [
+              1000
+            ]
+          }
+        },
+        "decode_no_token": {
+          "result": {
+            "fromBlock": 1000,
+            "toBlock": 1000,
+            "truncated": false,
+            "watermark": null,
+            "logs": 1,
+            "decoded": 0,
+            "existing": 0,
+            "inserted": 0,
+            "decodeFailed": 1
+          },
+          "callbackInfos": [
+            {
+              "token": "0x000000000000000000000000000000000000aa11",
+              "tag": 1,
+              "blockNumber": 1000,
+              "blockTimeMs": 1700001000000,
+              "txHash": "0xtx1_1000",
+              "logIndexHex": "0x1"
+            },
+            {
+              "token": "0x000000000000000000000000000000000000bb22",
+              "tag": 2,
+              "blockNumber": 1001,
+              "blockTimeMs": 1700001001000,
+              "txHash": "0xtx2_1001",
+              "logIndexHex": "0x2"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0xtopic"
+                ],
+                "fromBlock": 1000,
+                "toBlock": 1000
+              }
+            ],
+            "getBlock": [
+              1000
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "bf_decode_real_fm_fl",
+      "description": "真实 FM TokenCreate / FL TokenCreated 解码器集成（info 形状与实时一致）",
+      "sourceTest": "spec §10.5 / _test_token_create_backfill G",
+      "clock": {
+        "startMs": 1760000000000
+      },
+      "ops": [
+        {
+          "op": "backfill_run",
+          "platform": "fourmeme",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "fm"
+          },
+          "rangeOverride": {
+            "fromBlock": 100,
+            "toBlock": 100
+          },
+          "rpc": {
+            "head": 200,
+            "logs": [
+              {
+                "topics": [
+                  "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                ],
+                "data": "0x00000000000000000000000000000000000000000000000000000000000000c9000000000000000000000000000000000000000000000000000000000000aa55000000000000000000000000000000000000000000000000000000000000004d0000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000014000000000000000000000000000000000000000000000d3c21bcecceda10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064d794e616d65000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000024d4e000000000000000000000000000000000000000000000000000000000000",
+                "blockNumber": "0x64",
+                "logIndex": "0x2",
+                "transactionHash": "0x9000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "blockTimestamps": {
+              "100": 1700000100
+            }
+          },
+          "expectId": "real_fm"
+        },
+        {
+          "op": "backfill_run",
+          "platform": "flap",
+          "addresses": [
+            "0xcontract"
+          ],
+          "topic0": "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603",
+          "config": {
+            "enabled": true,
+            "maxBlocks": 20000,
+            "overlapBlocks": 10,
+            "chunkBlocks": 100,
+            "rpcUrl": null
+          },
+          "decode": {
+            "mode": "flap"
+          },
+          "rangeOverride": {
+            "fromBlock": 200,
+            "toBlock": 200
+          },
+          "rpc": {
+            "head": 300,
+            "logs": [
+              {
+                "topics": [
+                  "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603"
+                ],
+                "data": "0x000000000000000000000000000000000000000000000000000000006ab13b8000000000000000000000000000000000000000000000000000000000000000c80000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000000000bb6600000000000000000000000000000000000000000000000000000000000000e0000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000000000000000000000000000000000000000000008466c61704e616d650000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002464e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009697066733a2f2f516d0000000000000000000000000000000000000000000000",
+                "blockNumber": "0xc8",
+                "logIndex": "0x3",
+                "transactionHash": "0x8000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "blockTimestamps": {
+              "200": 1700000200
+            }
+          },
+          "expectId": "real_fl"
+        }
+      ],
+      "expect": {
+        "real_fm": {
+          "result": {
+            "fromBlock": 100,
+            "toBlock": 100,
+            "truncated": false,
+            "watermark": null,
+            "logs": 1,
+            "decoded": 1,
+            "existing": 0,
+            "inserted": 1,
+            "decodeFailed": 0
+          },
+          "callbackInfos": [
+            {
+              "creator": "0x00000000000000000000000000000000000000c9",
+              "token": "0x000000000000000000000000000000000000aa55",
+              "requestId": "77",
+              "name": "MyName",
+              "symbol": "MN",
+              "totalSupply": 1000000,
+              "blockNumber": 100,
+              "blockTimeMs": 1700000100000,
+              "txHash": "0x9000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20"
+                ],
+                "fromBlock": 100,
+                "toBlock": 100
+              }
+            ],
+            "getBlock": [
+              100
+            ]
+          }
+        },
+        "real_fl": {
+          "result": {
+            "fromBlock": 200,
+            "toBlock": 200,
+            "truncated": false,
+            "watermark": null,
+            "logs": 1,
+            "decoded": 1,
+            "existing": 0,
+            "inserted": 1,
+            "decodeFailed": 0
+          },
+          "callbackInfos": [
+            {
+              "creator": "0x00000000000000000000000000000000000000c9",
+              "token": "0x000000000000000000000000000000000000aa55",
+              "requestId": "77",
+              "name": "MyName",
+              "symbol": "MN",
+              "totalSupply": 1000000,
+              "blockNumber": 100,
+              "blockTimeMs": 1700000100000,
+              "txHash": "0x9000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "eventTsSec": 1790000000,
+              "creator": "0x00000000000000000000000000000000000000c8",
+              "nonce": "5",
+              "token": "0x000000000000000000000000000000000000bb66",
+              "name": "FlapName",
+              "symbol": "FN",
+              "meta": "ipfs://Qm",
+              "taxToken": false,
+              "blockNumber": 200,
+              "blockTimeMs": 1700000200000,
+              "txHash": "0x8000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "providerCalls": {
+            "getBlockNumber": 0,
+            "getLogs": [
+              {
+                "address": [
+                  "0xcontract"
+                ],
+                "topics": [
+                  "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603"
+                ],
+                "fromBlock": 200,
+                "toBlock": 200
+              }
+            ],
+            "getBlock": [
+              200
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
