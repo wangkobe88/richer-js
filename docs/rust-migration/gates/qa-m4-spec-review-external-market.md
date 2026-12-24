@@ -382,3 +382,50 @@ spec 的 6 个目标模块主链（常量/topic0/解码/精度双轨/池发现/W
 - **B1–B7 的技术主体闭合**：Decimal 硬约束/语义/方案 A-B 依赖闸门、DIV-M4-001 fail-closed 契约、DIV-M4-002 restore DB 补全与回退、B4 quoteAddress、EOQ 15 条状态、`$jsDecimal`/schema/deferred/时钟/零网络边界、§4.6 与错误码事实修正均已到位，无需重审公式主体或重新设计。
 - 但 r2 仍有 **R1（DIV-M4-003 登记状态矛盾）、R2（fake WS 注入配方无效）、R3（JS provider 适配层缺失）、R4（pow192 实例/小数次幂/Option A 中间宽度）、R5（DIV-M4-002 FA true 保持歧义）、R6（trader 漂移 WBNB 列表不等）** 六项需修正（均属文档/契约/录制配方层面，不改 JS、不改主体算法）。
 - 因此 r2 复验结论：**FAIL（轻量残留；修正 R1–R6 后可判 PASS，E1–E8 建议同批处理）**。
+
+---
+
+## 8. r3 复验（2026-12-24，commit `d0c06a2a`）
+
+- 复验对象：`docs/rust-migration/specs/richer-collector/external-market.md`，commit `d0c06a2a`（只改该文件，`git show --stat` 161 行变更），1330 行；实测 sha256 = `04214cd5a3ec4723825b8655a1b77e675b8d056d05c984fb1eaca042cbd3b94b`（与协调消息一致）。
+- 基线/环境：当前 HEAD `d0c06a2a`；`git diff 093732b3..HEAD --` 目标 JS 6 文件、引擎接线、`config/default.json`、两份 `_test_external_*` 仍 **0 字节差异**；`node test/_test_external_market_watcher.cjs` rc=0、`node test/_test_external_trailing_exit.cjs` rc=0（8/8）。
+- 方法：逐项对照 r2 的 **R1–R6 / E1–E8** 与 r3 文本、§13 闭合表；复用前轮 Node 探针（decimal.js pow/tie/toString、`require.resolve('ws')`、ethers `provider.call` tx 形状、trader 常量、`divergence.json`）复核所引事实未变。只改本报告，不改 spec/代码，不 commit。
+
+### 8.1 R1–R6 复验
+
+| 项 | 复验结果 | 证据（r3 位置与实测） |
+|---|---|---|
+| **R1 DIV-M4-003 登记状态** | **闭合** | 头部 L8 改为「DIV-M4-003 已登记 accepted-lead（commit `c560e62e`，2026-12-24 EOQ-10）」；§9 总规则/EOQ-10 行 L1188/§9.1 L1199–1204/尾注/§10.2 checklist L1238/§12 B5 行/§7.2 L1086 全部改为已登记口径，并删除待登记措辞；全文 grep「待登记/未在 divergence/待 Lead/尚未登记」仅剩否定句（「无待登记」）。与 `divergence.json` L127–132 实际条目一致 |
+| **R2 fake WS 注入配方** | **闭合** | §7.2 L1049–1059 明确裸 `require.cache['ws']` 无效（实测 `require.cache['ws']` 为 false/undefined，`require.resolve('ws')` 为 `.../node_modules/ws/index.js`），给出 resolved-path 替换 + `delete require.cache[require.resolve('.../ankr-ws-client.js')]` 重载 + case 结束恢复/再清，另给 `Module._load` 方案；FakeWebSocket 接口清单完整；pool-discovery 重载同样用 resolved 路径键 |
+| **R3 JS oracle provider 适配层** | **闭合** | §6 第 1/3 条、§7.2 L1061–1069 新增适配器契约：JS 侧 `{getBlockNumber(), call(tx)}`，tx 形状 `{to,data}`/`{blockTag:0|123,to,data}`；按 `lc(tx.to)` 选 ABI → `ethers.Interface.parseTransaction` 解码 → block 归一化（undefined→latest、保留 0/123）→ 查方法级响应表 → `encodeFunctionResult` 返回 hex / `$jsThrow` reject / 缺项 reject 描述性错误 / 记录 calls[]；与实测 `provider.call` 形状一致；§7.4 pool-discovery/watcher 行同步 |
+| **R4 Decimal 三处修正** | **闭合** | §2.2.5 L179：`new D20(2).pow(192)`=20 位 `6.2771017353866807638e+57`（非精确）vs `new D60(2).pow(192)` 58 位精确；`new D60(sqrt48).pow(2)` 60 位舍入；pow 仅整数（含负整数、无小数/分数次幂）；§2.2.3 L211 改「负整数指数」；§8.4 方案 A 明确 ≥2×precision（~120 位/~400 bit，数字数组/U512/动态大整数/长除法）+ `toNumber` 复用 `richer-core::jsnum`；§8.4/§10.1/§7.4 测试补 D20/D60 pow 区分；实测数值均与探针一致 |
+| **R5 DIV-M4-002 FA true 保持** | **闭合** | §2.7.3 L675–680 显式：FA `st.graduated===true` 为 write-once 可信事实，任何 DB 结果不得降 false；`st.graduated && quoteToken==null` 分支恒 `graduated=true`，DB 无 gradRow/空行仍 true，DB 查错返回 `{graduated:true,quoteToken:null,dexPool:null}`，并明示严禁 `graduated = !!gradRow`；补测试 `em_wiring_general_live_graduated_info_fa_true_db_empty`（§2.7.3/§7.4/§10.1） |
+| **R6 QUOTE_CANDIDATES 漂移锁** | **闭合** | §7.4 L1102、§9 EOQ-13 L1191、§10.1 L1212 明确 trader `QUOTE_CANDIDATES` 10 项首项 WBNB、`SOURCES.V2_QUOTE_CANDIDATES` 9 项不含 WBNB；断言 `QUOTE_CANDIDATES[0].toLowerCase()===WBNB_LC` 且 `QUOTE_CANDIDATES.slice(1)` 与 SOURCES 逐项/集合相等，不得直接对 10 项全表逐项比较；V3/UniversalRouter 常量注明仅锁 chain-configs 常量并标出处 |
+
+### 8.2 E1–E8 复验
+
+| 项 | 复验结果 | 证据 |
+|---|---|---|
+| **E1 env 边界** | **闭合** | §2.5.1 L433–441 给出 5 组合并与代码 `explicitWs && opts.provider ? ... : resolveAnkrUrls(...)` 逐项相符（both 跳过；provider+wsUrl 跳过；provider 无 wsUrl 需 env；仅 wsClient 即使 wsUrl+httpUrl 仍需 env；均无需 env）；§6 L969 同步 |
+| **E2 位数/样例** | **闭合** | §2.2.5 L171 拆分字符串 29 位样例与跨实例 `D20(D60(...))`；L182/TOC 明写 `'1'+'0'*59+'1'` 为 **61 位**（`e+60`）；§7.4/§10.1 同步 52/61 位 |
+| **E3 createProvider 断言** | **闭合** | §7.4 L1104 断言 `p._timeoutMs===8000`、`p._getConnection().timeout===8000`（与实测一致；实例自有键仅 `_timeoutMs`），构造不触发网络/chainId、`batchMaxCount:1` 用源码锁/构造参数 spy；§10.2 checklist 同步 |
+| **E4 getPair 错误码措辞** | **闭合** | §2.5.3 L473 改为「ethers 错误码原样保留（如 NETWORK_ERROR）；仅无 code 才引擎告警归 WATCH_FAILED」，与 L500/§4.20 统一 |
+| **E5 DIV-M4-001 时机** | **闭合** | §2.7.1.1 表 A 与 §2.7.3 L655/652 明确 init 早于 holdings 加载，降级态下恢复/毕业钩子不得被 `if (watcher)` 跳过、在恢复/毕业钩子加 managed、重建成功置 watcher/enabled=true 解除 degraded；§7.4/§10.1/§10.2 同步 |
+| **E6 头部计数** | **闭合** | 头部 L7 改「非阻断 17 条」，与 §12 一致 |
+| **E7 竞态顺序** | **闭合** | §2.5.3 L534、§4.14、§7.2 L1075–1077、§7.4 L1106、§9 EOQ-5 均改为两个 case：默认解析序 #1 先→`[v2-sync, v2-swap]`；反向解析序 #2 先→`[v2-swap, v2-sync]`；明示不得假设恒 sync 先 |
+| **E8 模块重载** | **闭合** | §7.2 L1081 明示用 `require.resolve('.../pool-discovery.js')` 路径键删除重载，并指出 watcher 已捕获旧引用，需独立子进程/全新 require 或重载后重 require watcher，禁止同进程混跑 |
+
+### 8.3 非阻断小注（不阻塞 PASS）
+
+- §2.5.1 L433 标题写「env 边界四组合」但实际列 1–5 五条（§6 L969 亦写「四组合」）；§12 写「四/五组合」。内容准确，仅计数文案建议统一为「五组合」。
+- §7.4 L1101 把 `new D60(2).pow(192)`/`new D60(sqrt48).pow(2)`/负整数指数等 Decimal 原语用例列入 `external-trailing-exit.json`；这些并非 `evaluateExternalTrailingExit` 的输出路径，recorder 需在 harness 增加 Decimal 原语 op（如 `decimal.eval`）或将其由 §10.1 `richer-core::decimal` Rust 单测承担；不影响核心 fixture 设计，建议在 §7.1/§7.2 补一句说明。
+- §7.2 L1067 适配器响应含 `{$jsThrow:{name,message,code?}}`，但 §7.1 codec 现有 `$jsThrow` 仅 `{name,message}`；若 fixture 需 `NETWORK_ERROR` 等 code，需扩展 `$jsThrow`（可选 `code` 字段）或由 harness 侧在响应表外面携带 code 并重建 Error；建议在 §7.1 `$jsThrow` 处注明可选 `code` 或 harness 恢复方式。
+- §7.2 R2 代码片段 `clientPath = require.resolve('../../src/collectors/external-market/ankr-ws-client.js')` 假设 harness 放在 `scripts/rust-parity/`；实际文件路径按落地位置调整即可，非错误。
+
+### 8.4 r3 最终结论
+
+**PASS**。
+
+- r2 的 **R1–R6** 六项全部闭合：DIV-M4-003 登记状态与 `divergence.json`/协调消息一致；fake WS 注入改为 resolved-path/`Module._load` + 模块缓存重载；JS oracle provider 适配层（ethers `call(tx)` ↔ 方法级响应表）明确可执行；Decimal 硬约束修正 pow(192) 实例/负整数指数/方案 A 中间量宽度与 toNumber 复用；DIV-M4-002 通用路由分支明确 FA `graduated=true` 恒保留并补测试；EOQ-13 trader 漂移锁按 WBNB 切片口径。
+- **E1–E8** 八项全部闭合，仅余 4 条纯文案/fixture 注记级小建议（§8.3），不影响实现契约与验收口径。
+- 结合前轮已闭合的 B1–B7 与非阻断 17 条，M4 external-market spec（r3，sha256 `04214cd5…b94b`）可放行进入 M4 实现计划与 fixture 录制（前置流程门不变：`§8.4` 依赖先评审 + Lead 签字；`core-pure-modules.md` 措辞同步；ledger/test-matrix 归属由 PM 同步）。
