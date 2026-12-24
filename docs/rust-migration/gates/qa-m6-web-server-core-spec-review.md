@@ -4,7 +4,9 @@
 - **同时核对**：`docs/rust-migration/active-surface.md` 未提交 Web 切片更新、`route-matrix.json`（204 条）、`README.md` M0/Gate 0 范围、`test-matrix.json`、`scripts/rust-parity/extract-matrix.cjs` 产物、`src/web-server.js`、`src/web/routes/*`、`src/web/services/*`、`src/trading-engine/{factories,entities}/*`、相关 `test/_test_*.cjs`、`scripts/tmp-signals-*.cjs`、`docs/live-acceptance-runbook.md`
 - **基线**：commit `093732b3`（`HEAD` 为 `51c1c5e4`；JS 源码均以 `git show 093732b3:<path>` 核对，未读取工作区未跟踪/未物化文件）
 - **核对方式**：只读静态核对；**未编译、未运行测试、未连接 Supabase、未做重查询**
-- **结论**：**NEEDS-FIX**（存在事实性契约错误、红线相关默认值问题和两处切片不可执行缺口，需先修订规格并完成 Lead/用户裁定）
+- **结论（首轮 rv1）**：**NEEDS-FIX**（存在事实性契约错误、红线相关默认值问题和两处切片不可执行缺口，需先修订规格并完成 Lead/用户裁定）
+- **复验 2 结论（commit `2ff15d4f`，web-server-core rv2 + ave-api-client rv1）**：**FAIL / NEEDS-FIX**——B1–B8 已闭合，但新发现 **B9（N6 残留旧段与修正段自相矛盾）**、**B10（W1 fixture 样例时间戳错误）**、**B11（DOM 冒烟脚本分类/验收要求与源码事实不符，N11 未闭合）**，详见文末「复验 2」。
+- **复验 3 结论（commit `a66ffb89`，web-server-core sha `50aab9aa…`）**：**PASS**——B9–B11 全部闭合（N6/N11 闭合），DIV-M6-002..006 已登记且 `divergence.json` JSON 合法；无新阻断项，遗留非阻塞收尾 N28–N32 见文末「复验 3」。
 
 ---
 
@@ -249,7 +251,174 @@
 
 ## 8. 最终结论
 
-**PASS：否。结论：NEEDS-FIX。**
+**PASS：否。结论：NEEDS-FIX（首轮 rv1 结论；复验 2 亦为 NEEDS-FIX；最新复验 3（a66ffb89）为 PASS，见文末「复验 3」）。**
 
 - 先修 **B1–B4**（W2 契约事实错误）与 **B5–B6**（红线/停用边界默认值），再由 Lead/用户关闭 **B7–B8**（W7 provider 清单、W8 AVE 子 spec/范围裁定）。
 - 修完后建议 rv2 重新提交 QA 预审；W1 可在不影响上述裁定的前提下先行实现，但 W1 的静态/路由计数（N1–N3）与 fixture 样例（N11）需同步补齐。
+
+---
+
+## 复验 2（commit `2ff15d4f`：web-server-core rv2 + ave-api-client rv1）
+
+### R2.0 核对范围与结论
+
+- **对象**：`2ff15d4f` 的 `web-server-core.md` rv2（1596 行，sha256 `3cd8e917…`）、新增 `ave-api-client.md` rv1（386 行，sha256 `de8942c1…`）、`active-surface.md` 更新、`divergence.json`（DIV-M6-001）。
+- **方式**：只读静态核对；JS 证据仍以 `git show 093732b3:<path>` 读取；`git show 2ff15d4f:...` 核对规格/台账；**未编译、未运行测试、未连 DB/网络**。
+- **总结论**：**FAIL（NEEDS-FIX）**。
+  - **B1–B8：全部闭合**（逐项见 R2.1；B5 的 14 表探针、错误码、零删与用户红线符合 Lead 裁定，DIV-M6-001 已登记且 `divergence.json` JSON 合法）。
+  - **N1–N18：16 项闭合；N6、N11 未完全闭合**——N6 被 rv2 新增了旧段残留并自相矛盾（新 B9）；N11 的样例时间戳错误（新 B10）且 DOM 冒烟分类/验收要求与脚本源码不符（新 B11）。
+  - **OQ-1..20**：rv2 §14 表已全部给出单一默认或 Lead 裁定，文本上闭合；仅剩 DIV-M6-002~006 候选登记与两处措辞待收尾（N19–N21）。
+  - **无新 owner/O-15 硬冲突**：M3 TPA/wallet-scorer、M2 ExperimentStats、M5 executors/manual/Telegram/Observation、M4 external 口径总体对齐；W7 §9.5 有一句 `richer-backtest（HR1）` 残留歧义（N19），O-15 的 `http`/M6 外网 adapter 措辞需 Lead 确认（N24）。
+
+### R2.1 B1–B8 闭合核对
+
+| 项 | 状态 | rv2 证据（含 JS 对照） | 复核结论 |
+|---|---|---|---|
+| **B1** | **已闭合** | rv2 §4.1 L672-673、§4.2.3 L736-743、§4.3 L900；JS `ExperimentFactory.js:27-53,84-123`、`Experiment.js:98-109,205-236` | 先 `fromConfig`→`validate`→忽略返回值 `save`；save 吞错仍 200；trading_mode/experiment_name 的 `.charAt` TypeError、缺 trading_mode 双错误文案、save 成功后 `started_at:null`→epoch 均与 JS 逐条一致。闭合。 |
+| **B2** | **已闭合** | rv2 §4.2.20 L832、§4.3 L901；JS `web-server.js:2386-2398`、`ExperimentDataService.js:949-988` | DB 错被 service 吞→`[]`，路由 200 `{success:true,data:[]}`；空/非数组同响应且零 DB；路由 catch 500 仅路由层异常。闭合。 |
+| **B3** | **已闭合** | rv2 §1.1 L77、§4.1 L682、§4.2.12 L802、§4.2.16/§4.2.21、§4.3 L902；JS `Trade.js:108-132,349-378` | `fromDatabaseFormat` 19 键映射、丢弃 `error_message/tx_hash/gas_used/gas_price`；DB 读取路径 `toJSON` 四键省略（非 null），`status/direction` 别名在场；fixture `json_absent_keys` 反证已列。闭合。 |
+| **B4** | **已闭合** | rv2 §4.2.25 L855-861、§4.3 L903；JS `web-server.js:2047-2066` | `uniqueParticipants` 仅首次命中信号值、后续不更新；blacklisted/whitelisted 取最大；无 `preBuyCheckFactors` 跳过；`hasBlacklist` 过滤与列表形状精确。闭合。 |
+| **B5** | **已闭合（附 N21 运行前置）** | rv2 §0-11、§4.2.7 L756-781、§4.2.11 L792-799、§14 OQ-9、§14.3 L1527；`divergence.json` DIV-M6-001 | 14 表固定顺序 count-head 探针、任一 DB 错 500 零 DELETE、命中/running→409 零 DELETE、仅空且非 running 才 delete 200；clear-all 任一有数据/running 整体 409、空才逐个删、删除失败中止 500 不虚增 cleared；`DIV-M6-001` 内容与 §4.2.7/§4.2.11 一致、`status=accepted-lead (safety…)`、JSON 解析通过、无重复 ID。与用户红线①及 Lead 裁定一致。注意 N21 的探针表存在性/列名需在现库确认。 |
+| **B6** | **已闭合** | rv2 §0-12、§1.2.1 L105-113、§4.2.3 L694-743、§11.3 L1406、OQ-10；JS `web-server.js:692-696,814-849` | `resolvedPlatform==='gang'`→400 fail-fast（先于 DB/策略/CryptoUtils/validate/save）；删 BAW 第四源、`gangWs` 输入忽略/不校验不写；liveSectionName 仅 flap/fourmeme；W4 `CASE_PLATFORMS`/W7 `PLATFORMS`/live-wallets `'baw'` 仅历史只读；单一默认已明确。附 N22 措辞。 |
+| **B7** | **已闭合（附 N26 方法计数/ N24 依赖措辞）** | rv2 §10.2 L1333、§10.3 L1364；新增 `ave-api-client.md` rv1 全文（§2 BaseAveAPI 错误分类、§3 Token、§4 Tx、§5 Kline、§6 Wallet、§7 路由/getEarlyTraders、§8 Rust/fixture、§9 确定性/偏离） | 逐一抽查 `src/core/ave-api/*` 与 `WalletAnalysisDataService.js:230-374`：headers/超时/错误三段映射、`result.error`→400、platform tokens 44 键+额外键复制、detail token/pairs 映射、prices POST、top holders 双响应形状、contract risk 62 键、search 42 键、tx swap 23/liq 16/address 13 键、kline/latest、wallet pnl/info/tokens/smart、wallet/query 并行、getEarlyTraders 平台判定与 10 页链均与 JS 相符；畸形响应 TypeError 不逐字已登记候选 DIV-M6-005；fixture schema/清单完整。闭合。 |
+| **B8** | **已闭合（附 N23 测试后续更新）** | rv2 §9.4 L1271-1295、§9.5、OQ-17 L1518；JS `api-status-service.js:26-296` | 唯一 4 provider 顺序 `[apidance, ave, gmgn, ankr]`（动态 2 + 静态 2）；排除 siliconflow/typesafe/glm-news/news-watch/justoneapi；不读叙事配置；静态 `checkedAt:null`；ANKR URL 非法 fail-loud 500；locale en-US、缓存 fresh/cachedAt、apidance 阈值与 92651→`92,651 次` 等与 JS 一致；fixture 清单明确。闭合；`_test_api_status_service` 用例裁剪在 spec 中声明为后续小任务（不阻塞规格）。 |
+
+**B5/B6 相关新增事实核查**：
+- `DIV-M6-001` 探针表 1–4/6–11/13–14 可在基线 SQL 中找到对应表/列（`docs/database.sql:70-75,87-106,173-188,201-215,319-339`；`migrations/create_narrative_analysis_rounds.sql:16-18`；`migrations/create_cheat_detection.sql:19-33`；`scripts/sql/create-token-position-analyses.sql:18-20`；`migrate-experiment-cascade-delete.sql:49-108`）；`token_monitoring_pool`/`manual_trade_requests` 无仓库 DDL（见 N21）。
+- `divergence.json` 的 `DIV-M6-001` 与 §4.2.7/§4.2.11 一致；JSON 合法（23 entries，无重复 id），但整文件由 1 空格缩进改为 2 空格并新增根键 `"updatedAt": null`（N20）。
+
+### R2.2 N1–N18 闭合核对
+
+| 项 | 状态 | 核对依据 |
+|---|---|---|
+| N1 | ✅ 已闭合 | rv2 §1.1 L79 与 §3.3 L483-487：静态 43 文件 = 11 PNG + 3 CSS + 26 JS + 2 news JS + 1 news CSS；叙事 JS 明确 3 个。 |
+| N2 | ✅ 已闭合（计数口径见 N25） | rv2 §1.1 L50 改为 104 非 USE API（146=9 USE+33 页面+104 API）；`route-matrix` 实测一致；注意 `/api-status` 页面被计入 104 `/api` 前缀。 |
+| N3 | ✅ 已闭合 | rv2 §0-7 L35、§2.1 L397、§3.8、§7.2 L1090、§1.1 L75 等已改 `:160`/`:65`/`:70`/129 行/`:10`；抽查与基线一致。 |
+| N4 | ✅ 已闭合（fixture 措辞见 N25） | rv2 §3.7 L563、§8.2 L1150 明确「push→offset→break→>MAX_ROWS 400」；与 JS `web-server.js:3064-3065,3118-3119` 一致；§3.9 边界样例 ② 文字需修（N25）。 |
+| N5 | ✅ 已闭合 | rv2 §3.7 L564（`Promise.all` 全批并发、无上限）与 §8.6 L1211（同）；与 JS `web-server.js:3241-3251` 一致。 |
+| N6 | ❌ **未完全闭合（B9）** | rv2 §7.4 L1115-1117 已写「scoreProfile 先于 DB 合并」，但 **L1118-1121 仍保留旧的重复步骤**（「补 DB … → scoreProfile…」且 `now=Date.now()`），与新步骤直接矛盾；JS `PositionAnalysisService.js:625-640` 确认新顺序。 |
+| N7 | ✅ 已闭合 | rv2 §4.2.3 L706/728-735、§4.3 L906；truthy/`!== undefined`/`Number.isFinite` 分支与 JS `web-server.js:750-753,1065-1101` 一致。 |
+| N8 | ✅ 已闭合 | rv2 §4.2.25 L852/857/860 明确三处分页与 wallets count error 未检查、`hasMore` 判定；与 JS `web-server.js:1865-1966,2028-2097` 一致。 |
+| N9 | ✅ 已闭合 | rv2 §9.4 L1283/1286-1289 写死 en-US locale、静态 `checkedAt:null`、ANKR URL fail-loud；与 JS `api-status-service.js:228-253,292` 一致。 |
+| N10 | ✅ 已闭合 | rv2 §10.1 L1315-1325 补 progress 2、`blockchain=tokens[0].chain`、sync 不检错/0 行也计数、`_generateStats` 空 byDominantCategory；与 `WalletAnalysisDataService.js:376-505,514-558,680-770,949-965` 一致。 |
+| N11 | ❌ **未完全闭合（B10/B11）** | fixture schema/样例/录制器入口已补（L592-637），但样例 clock 与 expect timestamp 差 1h20m（B10），且 DOM 冒烟脚本分类与零 DB/HTTP 描述与脚本源码不符（B11）；边界用例 ② 文字有误（N25）。 |
+| N12 | ✅ 已闭合（小措辞 N23） | rv2 §4.2.26 L866-879 补齐 summary/categories/coreMetrics/verdictCondition/asOfMs != null/三分支字段集/新源失败回落；与 `PositionAnalysisService.js:47-93,119-242,470-595` 一致。 |
+| N13 | ✅ 已闭合 | rv2 §1.1 L59、§11.3 L1407-1410 明确顶层 3 叙事 import 不得出现在 `richer-web`，列排除方法（updateTokenCorpus/backfillNarrativeMaterialId/getExperimentNarratives/getExperimentNarrativeRounds）与保留方法。 |
+| N14 | ✅ 已闭合（措辞 N22） | rv2 §1.2.1 L105-113、§6.2 L1018、§7.3 L1106、§9.3 L1264 统一 gang 历史只读口径。 |
+| N15 | ✅ 已闭合 | rv2 §4.2.22 L839：PUT tokens/:address 0 行仍 200 `{success:true}`、fixture 必录；与 `ExperimentDataService.js:705-720` 一致。 |
+| N16 | ✅ 已闭合 | rv2 §3.1 L451（CORS 不命中 OPTIONS 仍 204/仅命中 ACAO/ACAC、Vary）、§3.2 L471-473（`queryToken &&`、401 text/html）、§3.9 L585-586 fixture；与 JS `web-server.js:70-73,111-145` 一致。 |
+| N17 | ✅ 已闭合 | rv2 §4.2.18 L822 写清 null→epoch 0 排最后、undefined→Invalid Date 视作相等、稳定排序；与 JS `ExperimentDataService.js:1278` 行为一致。 |
+| N18 | ✅ 已闭合 | rv2 §6.2 L1018（`token_create 行 platform 异常: ${platform}（${addr}）`）、§4.2.3 L720（actFrontGate 含空串/0/false 拒）、§4.2.22 L839（PUT 0 行）；与 JS 逐字一致。 |
+
+### R2.3 新 Blocking 问题
+
+#### B9. `§7.4 analyzeWallet` 新旧两套步骤同时保留，直接自相矛盾（N6 未闭合）
+
+- **规范位置**：`web-server-core.md` rv2 L1115-1121（§7.4）
+- **矛盾**：
+  - 新段 L1116：「先 `scoreProfile(merged)` → 之后才查 DB `wallets` 合并 tags/category → 最后 `classifyHolderDetail(mergedProfile)`」；
+  - 紧随其后的旧段 L1118-1121：「lazy require… `now=Date.now()`… 补 DB `wallets`… 写回… `scoreProfile(merged)`；`classifyHolderDetail(merged)`」，把 DB 合并放回 `scoreProfile` 之前且用 `Date.now()`。
+- **JS 证据**：`PositionAnalysisService.js:625-640` 先 `scoreProfile(merged)`（:626），再查 `wallets` 并仅在 null 时合并（:629-635），最后 `classifyHolderDetail(mergedProfile)`（:639）。
+- **影响**：实现者按 L1118-1121 会调错顺序、且违反 Clock 注入；N6 闭合映射所称「§7.4 已修」不实。
+- **修复**：删除 L1118-1121（旧重复段），确保 §7.4 只保留 L1114-1117 的单一顺序，并在 §15.1 将 N6 标为「需清理旧段后闭合」。
+
+#### B10. W1 fixture 样例 `clock.now_ms` 与期望 `/health` timestamp 不一致
+
+- **规范位置**：`web-server-core.md` rv2 L594-630（§3.9 完整样例）
+- **事实**：`1798161600000` 对应 `2026-12-25T01:20:00.000Z`，而同一 case 期望 `"timestamp": "2026-12-25T00:00:00.000Z"`（正确 epoch 为 `1798156800000`）。JSON 本身可解析（2 cases），但样例若直接作 W1 fixture 必报 `/health` timestamp diff。
+- **修复**：两处 `clock.now_ms` 改为 `1798156800000`（或保留 `1798161600000` 并把 expect 改为 `2026-12-25T01:20:00.000Z`）；边界 fixture `series_guard_order.json` 案例②「`total=500001`、第二页 1 行→先 break」也需改为「第 101 页/尾页 1 行（累计 500001 行）」或改成自洽数值（N25）。
+
+#### B11. N11 DOM 冒烟脚本分类/验收要求与脚本源码事实不符
+
+- **规范位置**：`web-server-core.md` rv2 §3.9 L635-637、§12.1 L1438、§12.3 L1455
+- **规范原文**：
+  - L636 把 `tmp-signals-trade-focus-smoke.cjs`、`tmp-signals-window-ticks-smoke.cjs` 与 five-layer/sell-gate 一起列为「纯 eval 类（读静态 JS 直接运行、零 HTTP）」；
+  - L637 写「上述 6 个 DOM 冒烟（其中 5 个 eval 类必过；famous realdom…）」；
+  - L1438 把 6 个脚本全部写成「零 DB、Node 内 stub DOM」。
+- **脚本源码事实**（`git show 093732b3:scripts/...`）：
+  - `tmp-signals-five-layer-smoke.cjs:1-3,9`、`tmp-signals-sell-gate-smoke.cjs:2-3,14`：stub DOM 直接 eval，零 DB 零网络（确为 eval 类）；
+  - `tmp-signals-trade-focus-smoke.cjs:2,6-8,29,43`：Chrome headless + CDP，**前置=本地 web 实例已在跑**，通过 `BASE=http://localhost:3010` 真实 `fetch` API（默认实验 a890427c）；
+  - `tmp-signals-window-ticks-smoke.cjs:2,7-8,22,36`：同上，Chrome headless + 本地 web 实例 + 真 API GET；
+  - `tmp-signals-leg-lookup-realdom.cjs:2,5-6,14`：同上，前置本地 web 实例与 `<expId> <tokenAddress>`；
+  - `tmp-famous-group-tooltip-realdom.cjs:4,28,94,142`：Chrome headless 但自带仅模板//static 的本地 http server、`/api/*` 页面内 fetch 桩，零 DB。
+- **影响**：把依赖本地 web/DB 的 3 个浏览器脚本列为 W1 零 HTTP/零 DB 验收项，与脚本实际前置条件冲突；「5 个 eval 类」无依据（实际 2 个 eval、1 个自包含 stubbed Chrome、3 个需本地 web/DB 的 Chrome 脚本）；W1 验收无法按文执行，且可能误导在 Rust W1 未起本地服务/无 DB fixture 时要求这些脚本通过。
+- **修复**：按脚本真实前置重分类并写明命令：
+  - eval/stub（零 DB 零网络，W1 必过）：`five-layer-smoke`、`sell-gate-smoke`；
+  - 自包含 Chrome+stub API（零 DB，需 Chrome）：`famous-group-tooltip-realdom`（指向 Rust 静态/模板的转发步骤仅适用于此类）；
+  - 依赖本地 web+真实数据（不是零 DB；只在具备本地 web/数据的独立验收环境跑，不作为 W1 零 DB 必过项）：`trade-focus-smoke`、`window-ticks-smoke`、`leg-lookup-realdom`；W1 必过子集改为 2 个 eval + 1 个 famous realdom（有 Chrome 时）+ 4 个静态资产单测，并注明其余 3 个的本地 web 前置。
+
+### R2.4 其他新非阻塞问题
+
+| 编号 | 位置 | 问题 | 建议 |
+|---|---|---|---|
+| **N19** | rv2 §9.5 L1300 vs §13 L1474 / §14.2 L1547 / `active-surface` W7 | §9.5 仍写「依赖 `richer-backtest`（HR1）或直接放 `richer-web`」，与 §13/§14.2「HR1/HR2 实现归 `richer-web`、无 backtest 反向依赖」及 active-surface 不一致 | 删除「依赖 richer-backtest（HR1）或」的残句，统一 `richer-web::services::hourly_stats`（backtest spec 只作契约） |
+| **N20** | §14.3 L1525-1532；`divergence.json` | Lead 已裁的 OQ-10（gang 400）与 OQ-17（api-status 9→4）仍标为 DIV-M6-003/006「候选待 Lead 登记」，`divergence.json` 仅登记 DIV-M6-001；另 whole-file 重排（168+/160-）并加 `updatedAt:null` | 至少把 Lead 已裁的 DIV-M6-003/006 补登记（其余 002/004/005 由 Lead 定）；避免全文件重排噪音（JSON 本身合法） |
+| **N21** | §4.2.7 L760-780；§0.2 | 14 表探针中 `token_monitoring_pool`、`manual_trade_requests` 在基线仓库无 DDL（需现库确认存在且有 `experiment_id`；若缺失将按规则 42P01→500 使删除恒失败）；`token_narrative.experiment_id`/`narrative_analysis_tasks.triggered_by_experiment_id` 不在探针表（须确认属 global asset 非实验归属）；§0.2 错误信封未列 `blockingTables/blockingExperimentIds/cleared` | W2 开工前用现库 `information_schema` 核实探针表/列；在 §0.2 补新错误字段或注明例外；明确 14 表边界依据 |
+| **N22** | §0-12 L40 vs §1.2.1 L110 | §0-12 写「Rust 不创建、不执行、不写入 gang 平台」，但 §1.2.1 允许 W4 `addToken`/同步为历史 gang `token_create` 写入 `case_collection_tokens`/`case_ticks` 副本 | 改为「不创建 gang 实验/交易/引擎配置；历史 gang 数据在 W4/W7 只读与 Case 副本复制除外」 |
+| **N23** | §4.2.26 L867 | `_fetchSignalAnalyses` 的 catch 实际 `return []`（丢弃已收集行），规范写「返回已收集行/[]」 | 改为「catch 返回 `[]`（丢弃部分页），getAnalyses 回落旧源」 |
+| **N24** | §13 L1482；ave-api-client §8.1 | M6 允许 `http` crate 及 M6 外网 `reqwest`/`hyper`/`tokio`；M5 r3 O-15 原文仅显式把 `axum`/`tower-http` 给 M6，`reqwest/hyper/tokio` 列在生产 adapter/support 层，`http` 未在批准清单中 | 与 M5/abstract r5/external r4 对齐：`http` 用 axum/tower-http re-export 或补 Lead O-15 批准说明 |
+| **N25** | §3.9 L590；§12.3 L1455 | 边界 fixture ②「`total=500001`、第二页 1 行→先 break」不自洽（第二页 1 行只能到 5001 行；应为尾页第 101 页 1 行）；§1.1 L50 把 `/api-status` 页面计入 104 `/api` API 且称 33 页面 GET（总模板页 32 + `/` `/health` =34 页面 GET） | 修正样例为第 101 页 1 行或 total=5001；页面/API 计数口径加注 `/api-status` |
+| **N26** | ave-api-client L7 / §7.1 | 头部称「17 个方法」，§7.1 的 17 行实际是 17 个路由调用、对 15 个不同客户端方法（platform/tokens 与 token/platform 共用 getPlatformTokens；wallet/query 共用 getWalletInfo/getWalletTokens） | 改为「17 条路由调用 / 15 个不同客户端方法」 |
+| **N27** | `active-surface.md` W3/W7 | W3 仍写「legacy PreBuy/GMGN 键集 OQ-15」未标 CLOSED；W7 依赖列写 `richer-web`（HR1/HR2）作为自身依赖项 | 更新 OQ-15 状态；W7 依赖列改为 `richer-web（内部 HR1/HR2 模块）` 或移除自依赖写法 |
+
+### R2.5 OQ 全闭合与 O-15/owner 边界复核
+
+- **OQ 表**：`web-server-core.md` rv2 §14 L1502-1521 共 20 条，全部有单一最终口径或 Lead 已裁；重点项核对：
+  - OQ-9（Lead 已裁）：409 fail-closed/14 表/零删/DIV-M6-001 与 spec §0-11、§4.2.7、§4.2.11 一致；
+  - OQ-10（Lead 已裁）：gang 创建 400 fail-fast、无 BAW/gangWs、W4/W7 历史只读；一致（措辞 N22）；
+  - OQ-17（Lead 已裁）：4 provider `[apidance,ave,gmgn,ankr]`、不读叙事配置；一致；
+  - OQ-18（Lead 已裁）：新增 ave-api-client rv1；已覆盖 W8 客户端调用面（方法计数 N26）；
+  - OQ-19 默认无微信登录/可选 API_TOKEN：与全局指令一致；OQ-20 默认 3000 + 根 `config/.env`（当前 3010）+ 日志打印端口：与部署边界一致；
+  - 其余 OQ-1..8/11..16 均有单一默认（X/U/D 404、token-detail 页面降级、gmgn 只读、metrics 404、内联 trader-trades、holder name quirk、单实例/CLI case-sync、header 范围、PUT config=null 复刻、无 control-plane、恒 0、legacy early-trader 只读、PreBuy 82/GMGN 28 冻结键集、ENCRYPTION_KEY fail-fast）。
+- **O-15 / owner**：M6 §13 L1484-1492 对 `TpaGateService`/`wallet-scorer`（M3）、`ExperimentStatsService`（M2）、`ExperimentHourlyStatsService`（ST-OQ-6，richer-web）、CaseSync、executors/manual/Telegram/Observation（M5）、external（M4）归属与依赖方向逐项对齐；唯一文字残留是 N19（W7 §9.5 的 backtest 依赖句）与 N24（`http`/M6 HTTP adapter 表述）；M5 r3/abstract r5/external r4 O-15 本体的 Decimal/U256/禁库口径未被 M6 改动或冲突。
+- **JSON/台账**：`divergence.json` 可解析且无重复 ID，DIV-M6-001 内容/状态符合 Lead 批准；全文件重排与 `updatedAt:null` 为 N20 噪音；`web-server-core.md` 内嵌 W1 fixture JSON 可解析（2 cases）但语义时间戳错误（B10）。
+
+### R2.6 复验 2 最终判定
+
+**FAIL（NEEDS-FIX）**：B1–B8 全部闭合、OQ 文本闭合、DIV-M6-001 登记有效；但 **B9（N6 自相矛盾旧段）**、**B10（fixture 样例时间戳错误）**、**B11（DOM 冒烟脚本分类/验收要求与源码不符）** 必须修复后可过；N6/N11 在闭合映射中应改为「未完全闭合」。修正后建议以 rv3/补丁提交复验（B1–B8 无需重开，除 B5 的 14 表现库核实 N21 外）。
+
+---
+
+## 复验 3（commit `a66ffb89`：B9–B11 修复 + DIV-M6-002..006 登记）
+
+### R3.0 核对范围与结论
+
+- **对象**：`a66ffb89` 的 `web-server-core.md`（sha256 `50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f`，1594 行）与 `divergence.json`（28 entries）；JS 证据仍按基线 `093732b3` 只读核对；未编译/未测试/未连 DB。
+- **结论**：**PASS**（B9–B11 闭合，N6、N11 闭合；DIV-M6-002..006 已登记且 JSON 合法，无新阻断矛盾；N28–N32 为非阻塞收尾）。
+
+### R3.1 B9–B11 闭合核对
+
+| 项 | 状态 | 证据与核对 |
+|---|---|---|
+| **B9（N6）** | **已闭合** | rv3 `web-server-core.md:1115-1119` 仅保留单一 `analyzeWallet` 步骤：L1117 `now = Clock().now_ms()` + `_fetchAndBuildProfile`；L1118 先 `scoreProfile(merged)` → DB `wallets.select('category,tags')` 仅 null 补写 → 最后 `classifyHolderDetail(mergedProfile)`。原 L1118-1121 旧重复段（含 `now=Date.now()`、DB 合并先于 score）已从 diff 删除；与 `PositionAnalysisService.js:625-640` 一致。 |
+| **B10** | **已闭合** | rv3 §3.9 样例两处 `clock.now_ms` 均为 `1798156800000`，`new Date(1798156800000).toISOString()` = `2026-12-25T00:00:00.000Z`，与 `/health` 期望 `timestamp` 一致；内嵌 JSON 解析有效（2 cases）。 |
+| **B11（N11）** | **已闭合（附 N30 验收分层建议）** | rv3 §3.4 L530、§3.9 L635-639、§12.1 L1436 已按脚本源码重分类：five-layer/sell-gate = 零 DB 纯 eval/stub fetch；trade-focus/window-ticks/leg-lookup = 需本地 web 实例+真实 API+Chrome/测试数据；famous realdom = 自包含 Chrome+stub API（零 DB、自有静态 server）。与 `scripts/tmp-signals-*.cjs` 头部/`fetch` 实现一致；W1 必跑子集改为 2 个纯 eval 必过 + famous（有 Chrome 时）+ 3 个本地 web 脚本（有测试实验+Chrome 时，无条件显式跳过记录原因）。 |
+
+- **B1–B8**：本轮未改动且上轮已全部闭合（B5 14 表探针/DIV-M6-001、B6 gang 单一默认、B7 ave-api-client、B8 4 provider 保持）。
+- **N6/N11**：N6 旧段已删、仅留正确序，闭合；N11 样例时间戳与冒烟分类已修，闭合（残余验收分层措辞见 N30）。
+
+### R3.2 `divergence.json` 登记核对
+
+- 文件可解析（`node JSON.parse` 通过），共 **28 entries**，无重复 id，**无 `updatedAt` 键**（上一轮 N20 的 `updatedAt:null` 已移除）。
+- `DIV-M6-001`~`DIV-M6-006` 全部存在且 `status` 均为 `accepted-lead`：
+  - 001：14 表探针/409 零删除/仅空非 running 可删；与 §4.2.7/§4.2.11 一致。
+  - 002：X 33 + 不迁 U 5 条→404、`/api/events` 去叙事 enrich、`/token-detail` 页面降级；与 OQ-1/OQ-2/§11.1 一致。
+  - 003：`platform='gang'` 400 fail-fast、删除 BAW/`gangWs`、W4/W7/live-wallets 历史只读；与 OQ-10/§4.2.3/§1.2.1 一致。
+  - 004：`/api/experiment/:id/metrics` 500→404；与 OQ-4/§11.2 一致。
+  - 005：AVE 畸形响应 TypeError/JSON.parse 文案不逐字（仅保证 500 `{success:false,error}` 与正常形状）；与 `ave-api-client.md` §9/§14.3 一致。
+  - 006：api-status providers 9→4（`[apidance, ave, gmgn, ankr]`）、不读叙事配置、checkedAt/locale；与 OQ-17/§9.4 一致；摘要明确「OQ-5 保持默认旧口径不复用此号」。
+- 残留非阻塞：spec 正文多处仍写「候选/待 Lead 登记」（N28）、§14.3 DIV-M6-006 内容列仍保留 OQ-5 复用旧句（N29）；`divergence.json` 仍保留 2ff15d4f 引入的整文件 2 空格缩进（相对基线为装饰性 diff，N20 残余）。
+
+### R3.3 新非阻塞项（复验 3）
+
+| 编号 | 位置 | 问题 | 建议 |
+|---|---|---|---|
+| **N28** | rv3 `web-server-core.md` L8、L99-100、L108、L370、L701、L1216、L1245、L1382、L1386、L1404、L1472、L1475、L1500/L1503/L1504/L1509/L1516 及 §14.3 标题 L1521 | `DIV-M6-002..006` 已在 `divergence.json` 标 accepted-lead、§14.3 表行也改为 accepted-lead，但上述位置仍写「DIV-M6-00x 候选（待 Lead 登记）/其余候选待 Lead 登记」，状态口径矛盾 | 全局替换为「已登记 / accepted-lead」并更新 §14.3 标题为「DIV-M6-001..006 已批准登记」；同步 §8.6/§15.1 引用 |
+| **N29** | rv3 §14.3 L1530；§8.6 L1216；OQ-5 L1504 | DIV-M6-006 状态列写「OQ-5 保持默认旧口径**不复用此号**」，但同行内容列仍写「OQ-5 若改裁新口径亦用此号（二选一使用）」，§8.6/OQ-5 仍说「若改裁登记 DIV-M6-006」；`divergence.json` 摘要采用「不复用」口径 | 统一为「DIV-M6-006 专用于 api-status；OQ-5 若改裁另立 DIV 号」并删旧句（或反向统一），保持三处+JSON 一致 |
+| **N30** | rv3 §3.9 L639；§12.3 L1453 | 「W1 必跑子集」仍列 trade-focus/window-ticks/leg-lookup（需 W2/W6 的 `/api/experiment/*`、signals/ticks 等数据）；W1 单独实现时没有这些端点/测试实验，只能走「无数据显式跳过」分支，措辞上「必跑」与「可跳过」易混淆 | 明确这三脚本归「W2/W6 完成后（或对 JS 基线本地 web）必跑」；W1 验收必过项明确为 2 eval + famous（有 Chrome）+ 静态资产单测；若保留条件必过，写清「需已具备 W2/W6 端点的本地 Rust 实例」 |
+| **N31** | rv3 文件头 L1-3；§15 L1560/L1564-1592 | 文件仍标 `rv2`，`§15` 只有 rv1→rv2 修订记录与 B1–B8/N1–N18 闭合映射；本轮 B9–B11 修复、N6/N11 闭合、DIV-M6-002..006 登记未入修订记录/闭合映射（N6、N11 行仍只写 rv2 位置） | 增加 rv3/a66ffb89 修订记录，并把 B9–B11、N6/N11、DIV-002..006 登记写入闭合映射 |
+| **N32** | 全报告遗留项 | 之前非阻塞项仍存：N19（§9.5 L1300 残留「依赖 richer-backtest（HR1）或直接放 richer-web」）、N21（`token_monitoring_pool`/`manual_trade_requests` 探针表需现库 schema 确认）、N22（§0-12「不写入 gang」与 W4 历史副本写入措辞）、N23（`_fetchSignalAnalyses` catch 返回 `[]` 而非「已收集行」）、N24（M6 `http`/reqwest/tokio O-15 措辞）、N25（§3.9 边界用例②「第二页 1 行」仍不自洽；§1.1 L50 页面/API 计数含 `/api-status` 口径）、N26（ave-api-client「17 个方法」实为 17 路由调用/15 方法）、N27（active-surface W3 OQ-15 未标 CLOSED、W7 依赖列自引用 `richer-web`） | 在 Gate 前统一清理；均不阻断 M6 规格语义实现 |
+
+### R3.4 复验 3 最终判定
+
+**PASS（B9–B11 闭合，N6/N11 闭合，DIV-M6-001..006 已登记且 JSON 合法）**；无新阻断矛盾。N28–N32 为文档/验收口径收尾项，建议在 Gate 审批前顺手清理，不要求重开 B1–B11。
