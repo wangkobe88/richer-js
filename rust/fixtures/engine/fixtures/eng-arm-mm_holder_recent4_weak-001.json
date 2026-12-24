@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-mm_holder_recent4_weak-001",
+  "description": "gate arm mm_holder_recent4_weak evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_mm_holder_recent4_weak__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_holder_recent4_weak__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "mm_holder_recent4_weak"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "holderTrendRecent4RiseCount": 1.99
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "mm_holder_recent4_weak"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "holderTrendRecent4RiseCount": 1.99
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "mm_holder_recent4_weak",
+        "arms": [
+          "mm_holder_recent4_weak"
+        ],
+        "rawHits": [
+          "mm_holder_recent4_weak"
+        ],
+        "gateIds": [
+          "mm_holder_recent4_weak"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "mm_holder_recent4_weak"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

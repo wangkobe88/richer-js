@@ -1,0 +1,149 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-pt-stall_recovery_reentry-001",
+  "description": "pointType stall_recovery_reentry classification (real JS PT333 classifyPointType; active table isolate:stall_recovery_reentry)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router",
+  "kind": "point_type_classify",
+  "areas": [
+    "point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "active_by_id": {
+      "downtrend_recovery_reentry": false,
+      "stall_recovery_reentry": true,
+      "famous_holder_cold_pit": false,
+      "strongbacker_solo_dance": false,
+      "suspected_weak_zhuang": false,
+      "smart_money_trend_climb": false,
+      "steady_trend_climb": false,
+      "market_maker_rhythm_pit": false,
+      "market_maker_low_pit": false,
+      "mm_early_organic_momentum": false,
+      "high_momentum_cool_turnover": false,
+      "mm_early_organic_absorption": false,
+      "market_maker_regular_pit": false,
+      "mm_early_sellpoint_block": false,
+      "mm_early_sellpoint_famous": false,
+      "mm_early_sellpoint_peakcap": false,
+      "mm_early_sellpoint_effective_buy": false,
+      "mm_early_absorption_rebound": false,
+      "mm_early_sellpoint": false,
+      "mm_early_confirm": false,
+      "late_pit_shakeout_reclaim": false,
+      "market_maker_late_pit": false,
+      "unfired_low_activity": false,
+      "quiet_hold_low_turnover": false,
+      "high_hold_retail": false,
+      "epr_absorption": false,
+      "early_pullback_hold_refined": false,
+      "early_sell_absorption_rebound": false,
+      "normal": true
+    },
+    "factors": {
+      "boughtByPointType": "market_maker_rhythm_pit",
+      "lastExitKind": "stall",
+      "lastExitWeakZhuang": 0,
+      "anchorTickIsBuy": 1,
+      "anchor15sMaxBuyBnb": 0.05,
+      "riseLegSec": 15,
+      "riseLegAmplPct": 5,
+      "riseConcentrationPct": 84.999,
+      "tradedBlkConcPct": 59.999,
+      "tradedBlkChg5Pct": 0,
+      "secSinceLastExit": 300
+    }
+  },
+  "script": [
+    {
+      "op": "classify_point_type",
+      "id": "pt",
+      "factors": {
+        "boughtByPointType": "market_maker_rhythm_pit",
+        "lastExitKind": "stall",
+        "lastExitWeakZhuang": 0,
+        "anchorTickIsBuy": 1,
+        "anchor15sMaxBuyBnb": 0.05,
+        "riseLegSec": 15,
+        "riseLegAmplPct": 5,
+        "riseConcentrationPct": 84.999,
+        "tradedBlkConcPct": 59.999,
+        "tradedBlkChg5Pct": 0,
+        "secSinceLastExit": 300
+      },
+      "active_by_id": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": true,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "pt": {
+        "type": "stall_recovery_reentry",
+        "label": "做市币断流后·交易流恢复回补：做市币被断流止损清仓后交易流恢复且恢复是上涨",
+        "policy": {
+          "factorCheckArms": "skip",
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "stuffingOnly"
+        },
+        "version": "PT333",
+        "snapshot": {
+          "boughtByPointType": "market_maker_rhythm_pit",
+          "lastExitKind": "stall",
+          "lastExitWeakZhuang": 0,
+          "anchorTickIsBuy": 1,
+          "anchor15sMaxBuyBnb": 0.05,
+          "riseLegSec": 15,
+          "riseLegAmplPct": 5,
+          "riseConcentrationPct": 84.999,
+          "tradedBlkConcPct": 59.999,
+          "tradedBlkChg5Pct": 0,
+          "secSinceLastExit": 300
+        }
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [
+      "stall_recovery_reentry"
+    ],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "point-type",
+    "pt333",
+    "coverage"
+  ]
+}

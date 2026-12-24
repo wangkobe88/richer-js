@@ -1,0 +1,129 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-dust-close-002",
+  "description": "normal live sell above dust line (100 @ 0.03, bnbUsd 300 -> expected 0.01 > 0.0001) -> 1 sell tx, no dustClose, position cleared — real JS _executeSell/_executeSellLive + real PortfolioManager",
+  "sourceTest": "test/_test_live_dust_close.cjs",
+  "kind": "engine_scenario",
+  "areas": [
+    "live",
+    "hard_exit"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "live",
+      "engine_config": {
+        "initialBalance": 1000
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "live dust close fixture",
+        "status": "initializing",
+        "trading_mode": "live",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1,
+          "fourmemeWs": {
+            "live": {
+              "dustCloseValueBnb": 0.0001,
+              "slippageTolerance": 20,
+              "maxGasPriceGwei": 10,
+              "minOutRatio": 0.5
+            }
+          }
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "seed_holding",
+      "token": "0xf5f3f01bacbfc2a8f08451eee501712693377777",
+      "symbol": "ELON2028",
+      "qty": "100",
+      "price": 0.1
+    },
+    {
+      "op": "live_push_sell_ok",
+      "kind": "fourmeme",
+      "actual_received": "0.0029",
+      "tx": "0xabc"
+    },
+    {
+      "op": "execute_live_sell",
+      "id": "sell",
+      "token": "0xf5f3f01bacbfc2a8f08451eee501712693377777",
+      "symbol": "ELON2028",
+      "price": 0.03,
+      "sellPercentage": 1,
+      "sigId": "sig-1"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "sell": {
+        "success": true,
+        "dustClose": false,
+        "qtySold": 100,
+        "bnbReceived": 0.0029,
+        "positionAmount": null,
+        "sellCalls": 1,
+        "alertCount": 0,
+        "tradeRow": {
+          "trade_direction": "sell",
+          "input_amount": "100",
+          "output_amount": "0.0029",
+          "unit_price": "0.0087",
+          "success": true,
+          "is_virtual_trade": false,
+          "metadataDustClose": false,
+          "metadataExpectedNativeOut": null
+        }
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "live",
+    "dust-close"
+  ]
+}

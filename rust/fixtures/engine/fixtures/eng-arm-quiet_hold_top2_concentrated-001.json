@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-quiet_hold_top2_concentrated-001",
+  "description": "gate arm quiet_hold_top2_concentrated evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_quiet_hold_top2_concentrated__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_quiet_hold_top2_concentrated__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "quiet_hold_top2_concentrated"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "top2HolderCircPct": 20
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "quiet_hold_top2_concentrated"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "top2HolderCircPct": 20
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "quiet_hold_top2_concentrated",
+        "arms": [
+          "quiet_hold_top2_concentrated"
+        ],
+        "rawHits": [
+          "quiet_hold_top2_concentrated"
+        ],
+        "gateIds": [
+          "quiet_hold_top2_concentrated"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "quiet_hold_top2_concentrated"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

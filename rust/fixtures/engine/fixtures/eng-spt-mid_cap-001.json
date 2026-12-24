@@ -1,0 +1,56 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-mid_cap-001",
+  "description": "sellPointType mid_cap classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {
+      "marketCap": 8.1
+    }
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {
+        "marketCap": 8.1
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "mid_cap",
+        "label": "中等市值（小涨幅）",
+        "policy": {
+          "smartHold": "skip",
+          "machineHold": "skip"
+        },
+        "version": "SPT8",
+        "snapshot": {
+          "marketCap": 8.1
+        },
+        "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "mid_cap"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

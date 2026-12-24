@@ -1,0 +1,57 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-low_cap-001",
+  "description": "sellPointType low_cap classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {
+      "marketCap": 6
+    }
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {
+        "marketCap": 6
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "low_cap",
+        "label": "低市值（尚未脱离地面）",
+        "policy": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip"
+        },
+        "version": "SPT8",
+        "snapshot": {
+          "marketCap": 6
+        },
+        "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "low_cap"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

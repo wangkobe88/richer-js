@@ -1,0 +1,461 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-flap-tax-quote-001",
+  "description": "Flap buy-tax guard (null→0 quirk, 300/301 boundary, missing fields fail-closed) + _keepBps (real JS FlapPortalTrader)",
+  "sourceTest": "test/_test_flap_tax_guard.cjs / test/_test_flap_minout_signal_anchor.cjs",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "buyTaxRate": 0,
+            "sellTaxRate": 100
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c2",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "buyTaxRate": 300,
+            "sellTaxRate": 300
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c3",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "buyTaxRate": 301,
+            "sellTaxRate": 0
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c4",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "buyTaxRate": 1000,
+            "sellTaxRate": 1000
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c5",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": null,
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c6",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "buyTaxRate": null,
+            "sellTaxRate": 0
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c7",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {
+            "12": null,
+            "13": 0
+          },
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c8",
+        "target": "traders.evaluate_buy_tax",
+        "args": {
+          "tokenAddress": "0x1111111111111111111111111111111111111111",
+          "tokenState": {},
+          "maxTaxBps": 300
+        }
+      },
+      {
+        "id": "c9",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": false,
+          "slippageTolerance": null
+        }
+      },
+      {
+        "id": "c10",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": null
+        }
+      },
+      {
+        "id": "c11",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 1
+        }
+      },
+      {
+        "id": "c12",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 20
+        }
+      },
+      {
+        "id": "c13",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 0.5
+        }
+      },
+      {
+        "id": "c14",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 0.333
+        }
+      },
+      {
+        "id": "c15",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 0
+        }
+      },
+      {
+        "id": "c16",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": -5
+        }
+      },
+      {
+        "id": "c17",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 100
+        }
+      },
+      {
+        "id": "c18",
+        "target": "traders.keep_bps",
+        "args": {
+          "hasSlippage": true,
+          "slippageTolerance": 101
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "buyTaxRate": 0,
+          "sellTaxRate": 100
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "buyTaxRate": 300,
+          "sellTaxRate": 300
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "buyTaxRate": 301,
+          "sellTaxRate": 0
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "buyTaxRate": 1000,
+          "sellTaxRate": 1000
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": null,
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "buyTaxRate": null,
+          "sellTaxRate": 0
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {
+          "12": null,
+          "13": 0
+        },
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "traders.evaluate_buy_tax",
+      "args": {
+        "tokenAddress": "0x1111111111111111111111111111111111111111",
+        "tokenState": {},
+        "maxTaxBps": 300
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": false,
+        "slippageTolerance": null
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": null
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c11",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 1
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c12",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 20
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c13",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 0.5
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c14",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 0.333
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c15",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c16",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": -5
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c17",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 100
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c18",
+      "target": "traders.keep_bps",
+      "args": {
+        "hasSlippage": true,
+        "slippageTolerance": 101
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "allowed": true,
+        "buyTaxRate": 0,
+        "sellTaxRate": 100
+      },
+      "c2": {
+        "allowed": true,
+        "buyTaxRate": 300,
+        "sellTaxRate": 300
+      },
+      "c3": {
+        "allowed": false,
+        "buyTaxRate": 301,
+        "sellTaxRate": 0,
+        "error": "高税代币拒绝买入（buyTax=301bps sellTax=0bps > 上限 300bps）: 0x1111111111111111111111111111111111111111"
+      },
+      "c4": {
+        "allowed": false,
+        "buyTaxRate": 1000,
+        "sellTaxRate": 1000,
+        "error": "高税代币拒绝买入（buyTax=1000bps sellTax=1000bps > 上限 300bps）: 0x1111111111111111111111111111111111111111"
+      },
+      "c5": {
+        "allowed": true,
+        "buyTaxRate": 0,
+        "sellTaxRate": 0
+      },
+      "c6": {
+        "allowed": false,
+        "error": "税率字段缺失/非法（buyTax=undefined sellTax=0），拒绝买入: 0x1111111111111111111111111111111111111111"
+      },
+      "c7": {
+        "allowed": true,
+        "buyTaxRate": 0,
+        "sellTaxRate": 0
+      },
+      "c8": {
+        "allowed": false,
+        "error": "税率字段缺失/非法（buyTax=undefined sellTax=undefined），拒绝买入: 0x1111111111111111111111111111111111111111"
+      },
+      "c9": {
+        "bps": "9900"
+      },
+      "c10": {
+        "bps": "9900"
+      },
+      "c11": {
+        "bps": "9900"
+      },
+      "c12": {
+        "bps": "8000"
+      },
+      "c13": {
+        "bps": "9950"
+      },
+      "c14": {
+        "bps": "9967"
+      },
+      "c15": {
+        "error": "slippageTolerance 非法: 0（须 ∈ (0,100)）"
+      },
+      "c16": {
+        "error": "slippageTolerance 非法: -5（须 ∈ (0,100)）"
+      },
+      "c17": {
+        "error": "slippageTolerance 非法: 100（须 ∈ (0,100)）"
+      },
+      "c18": {
+        "error": "slippageTolerance 非法: 101（须 ∈ (0,100)）"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "flap"
+  ]
+}

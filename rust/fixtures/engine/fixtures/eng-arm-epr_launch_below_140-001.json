@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-epr_launch_below_140-001",
+  "description": "gate arm epr_launch_below_140 evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_epr_launch_below_140__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_epr_launch_below_140__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "epr_launch_below_140"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "currentVsLaunchPct": 139.99
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "epr_launch_below_140"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "currentVsLaunchPct": 139.99
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "epr_launch_below_140",
+        "arms": [
+          "epr_launch_below_140"
+        ],
+        "rawHits": [
+          "epr_launch_below_140"
+        ],
+        "gateIds": [
+          "epr_launch_below_140"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "epr_launch_below_140"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

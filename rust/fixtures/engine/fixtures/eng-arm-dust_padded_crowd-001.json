@@ -1,0 +1,186 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-dust_padded_crowd-001",
+  "description": "gate arm dust_padded_crowd evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_dust_padded_crowd__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_dust_padded_crowd__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        },
+        {
+          "dt": 341,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd0"
+        },
+        {
+          "dt": 351,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd1"
+        },
+        {
+          "dt": 361,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd2"
+        },
+        {
+          "dt": 371,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd3"
+        },
+        {
+          "dt": 381,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd4"
+        },
+        {
+          "dt": 391,
+          "side": "BUY",
+          "bnb": 0.001,
+          "tok": 10,
+          "wallet": "0xd5"
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "dust_padded_crowd"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {}
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          },
+          {
+            "dt": 341,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd0"
+          },
+          {
+            "dt": 351,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd1"
+          },
+          {
+            "dt": 361,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd2"
+          },
+          {
+            "dt": 371,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd3"
+          },
+          {
+            "dt": 381,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd4"
+          },
+          {
+            "dt": 391,
+            "side": "BUY",
+            "bnb": 0.001,
+            "tok": 10,
+            "wallet": "0xd5"
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "dust_padded_crowd"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {}
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "dust_padded_crowd",
+        "arms": [
+          "dust_padded_crowd"
+        ],
+        "rawHits": [
+          "dust_padded_crowd"
+        ],
+        "gateIds": [
+          "dust_padded_crowd"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "dust_padded_crowd"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

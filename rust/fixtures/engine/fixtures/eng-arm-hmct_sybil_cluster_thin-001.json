@@ -1,0 +1,110 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-hmct_sybil_cluster_thin-001",
+  "description": "gate arm hmct_sybil_cluster_thin evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_hmct_sybil_cluster_thin__hit_hes)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hmct_sybil_cluster_thin__hit_hes",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "hmct_sybil_cluster_thin"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "sybilClusterHolderCircPct": 0,
+        "holdersExSybil": 1,
+        "holders": 2
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "hmct_sybil_cluster_thin"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "sybilClusterHolderCircPct": 0,
+          "holdersExSybil": 1,
+          "holders": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "hmct_sybil_cluster_thin",
+        "arms": [
+          "hmct_sybil_cluster_thin"
+        ],
+        "rawHits": [
+          "hmct_sybil_cluster_thin"
+        ],
+        "gateIds": [
+          "hmct_sybil_cluster_thin"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "hmct_sybil_cluster_thin"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

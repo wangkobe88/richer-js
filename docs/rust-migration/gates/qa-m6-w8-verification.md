@@ -23,7 +23,7 @@
 | 真实 `richer-web` 二进制 loopback | PASS | 4 页面模板字节、钱包分析 stats/profiles/token-count、AVE 代理（contract-risk/ platform tokens / prices / wallet query）、generate-profiles 后台完成（ThreadSpawner+SystemSleeper+PostgrestCurlDb+CurlAveHttp）全通；15/15 DB 请求 `apikey`/`Authorization` 恒 `svc-key`；7/7 AVE curl 请求：配置 0600、argv 无 key/URL、临时文件零残留 |
 | `cargo test -p richer-web --offline` | PASS | 干净快照 **164 tests / 0 failed**（28 个 test 结果行含 doc-test；W8 = parity 3 + server 2 + unit 9 = 14；W1–W7 回归全绿） |
 | `RUSTFLAGS="-D warnings" cargo check --all-targets --offline` | PASS | EXIT=0，0 warning |
-| 静态纪律 / 依赖 / W7 共存 | PASS | W8 源码无 `unwrap/expect/panic/todo/unreachable`、无 `SystemTime/Instant`、无真实网络库/env 直读；无 Cargo.toml/lock 改动；W8 未改 W1–W7 任何 fixture；support 新增独立 `ave_http` 字段，W7 `fake_http`/`steps`/`order_nulls` 与全部 W7 测试 0 回退 |
+| 静态纪律 / 依赖 / W7 共存 | PASS | W8 源码无 `unwrap/expect/panic/todo/unreachable`、无 `SystemTime/Instant`、无真实网络库/env 直读；无 Cargo.toml/lock 改动；W8 未改 W1–W7 任何 fixture；support 新增独立 `ave_http` 字段，W7 `fake_http`/`steps`/`desc.nullslast` 与全部 W7 测试 0 回退 |
 
 ---
 

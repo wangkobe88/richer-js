@@ -1,0 +1,643 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-gas-bid-001",
+  "description": "gas bid / resolveGasPrice / resolveGasLimit (real JS BaseTrader pure logic; 4x/0.2gwei defaults, pinned, error fallbacks)",
+  "sourceTest": "test/_test_gas_dynamic.cjs",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "traders.apply_gas_bid",
+        "args": {
+          "chainPriceWei": "50000000",
+          "maxWei": "10000000000",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c2",
+        "target": "traders.apply_gas_bid",
+        "args": {
+          "chainPriceWei": "100000000",
+          "maxWei": "10000000000",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c3",
+        "target": "traders.apply_gas_bid",
+        "args": {
+          "chainPriceWei": "3000000000",
+          "maxWei": "10000000000",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c4",
+        "target": "traders.apply_gas_bid",
+        "args": {
+          "chainPriceWei": "50000000",
+          "maxWei": "10000000000",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c5",
+        "target": "traders.apply_gas_bid",
+        "args": {
+          "chainPriceWei": "5000000000",
+          "maxWei": "3000000000",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c6",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "3000000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c7",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "50000000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c8",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": null,
+          "feeDataThrows": true,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c9",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "500000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c10",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "5000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c11",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": null,
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c12",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "50000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c13",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "100000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c14",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "3000000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c15",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "50000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c16",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "50000000",
+          "feeDataThrows": false,
+          "maxArgGwei": 10,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "pinned",
+          "multiplier": 4,
+          "minGwei": 0.2
+        }
+      },
+      {
+        "id": "c17",
+        "target": "traders.resolve_gas_price",
+        "args": {
+          "feeDataGasPriceWei": "50000000000",
+          "feeDataThrows": false,
+          "maxArgGwei": null,
+          "tradingMaxGwei": 10,
+          "gasStrategy": "dynamic",
+          "multiplier": 0,
+          "minGwei": 0
+        }
+      },
+      {
+        "id": "c18",
+        "target": "traders.resolve_gas_limit",
+        "args": {
+          "strategy": "dynamic",
+          "estimate": "100000",
+          "estimateThrows": false,
+          "fallback": 500000,
+          "hardCap": 1000000
+        }
+      },
+      {
+        "id": "c19",
+        "target": "traders.resolve_gas_limit",
+        "args": {
+          "strategy": "dynamic",
+          "estimate": "2000000",
+          "estimateThrows": false,
+          "fallback": 500000,
+          "hardCap": 1000000
+        }
+      },
+      {
+        "id": "c20",
+        "target": "traders.resolve_gas_limit",
+        "args": {
+          "strategy": "dynamic",
+          "estimate": null,
+          "estimateThrows": true,
+          "fallback": 500000,
+          "hardCap": 1000000
+        }
+      },
+      {
+        "id": "c21",
+        "target": "traders.resolve_gas_limit",
+        "args": {
+          "strategy": "fixed",
+          "estimate": "100000",
+          "estimateThrows": false,
+          "fallback": 500000,
+          "hardCap": 1000000
+        }
+      },
+      {
+        "id": "c22",
+        "target": "traders.resolve_gas_limit",
+        "args": {
+          "strategy": "fixed",
+          "estimate": null,
+          "estimateThrows": false,
+          "fallback": 600000,
+          "hardCap": 500000
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "traders.apply_gas_bid",
+      "args": {
+        "chainPriceWei": "50000000",
+        "maxWei": "10000000000",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "traders.apply_gas_bid",
+      "args": {
+        "chainPriceWei": "100000000",
+        "maxWei": "10000000000",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "traders.apply_gas_bid",
+      "args": {
+        "chainPriceWei": "3000000000",
+        "maxWei": "10000000000",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "traders.apply_gas_bid",
+      "args": {
+        "chainPriceWei": "50000000",
+        "maxWei": "10000000000",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "traders.apply_gas_bid",
+      "args": {
+        "chainPriceWei": "5000000000",
+        "maxWei": "3000000000",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "3000000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "50000000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": null,
+        "feeDataThrows": true,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "500000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "5000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c11",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": null,
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c12",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "50000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c13",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "100000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c14",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "3000000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c15",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "50000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c16",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "50000000",
+        "feeDataThrows": false,
+        "maxArgGwei": 10,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "pinned",
+        "multiplier": 4,
+        "minGwei": 0.2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c17",
+      "target": "traders.resolve_gas_price",
+      "args": {
+        "feeDataGasPriceWei": "50000000000",
+        "feeDataThrows": false,
+        "maxArgGwei": null,
+        "tradingMaxGwei": 10,
+        "gasStrategy": "dynamic",
+        "multiplier": 0,
+        "minGwei": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c18",
+      "target": "traders.resolve_gas_limit",
+      "args": {
+        "strategy": "dynamic",
+        "estimate": "100000",
+        "estimateThrows": false,
+        "fallback": 500000,
+        "hardCap": 1000000
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c19",
+      "target": "traders.resolve_gas_limit",
+      "args": {
+        "strategy": "dynamic",
+        "estimate": "2000000",
+        "estimateThrows": false,
+        "fallback": 500000,
+        "hardCap": 1000000
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c20",
+      "target": "traders.resolve_gas_limit",
+      "args": {
+        "strategy": "dynamic",
+        "estimate": null,
+        "estimateThrows": true,
+        "fallback": 500000,
+        "hardCap": 1000000
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c21",
+      "target": "traders.resolve_gas_limit",
+      "args": {
+        "strategy": "fixed",
+        "estimate": "100000",
+        "estimateThrows": false,
+        "fallback": 500000,
+        "hardCap": 1000000
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c22",
+      "target": "traders.resolve_gas_limit",
+      "args": {
+        "strategy": "fixed",
+        "estimate": null,
+        "estimateThrows": false,
+        "fallback": 600000,
+        "hardCap": 500000
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "wei": "200000000"
+      },
+      "c2": {
+        "wei": "400000000"
+      },
+      "c3": {
+        "wei": "10000000000"
+      },
+      "c4": {
+        "wei": "50000000"
+      },
+      "c5": {
+        "wei": "5000000000"
+      },
+      "c6": {
+        "wei": "3000000000"
+      },
+      "c7": {
+        "wei": "10000000000"
+      },
+      "c8": {
+        "wei": "10000000000"
+      },
+      "c9": {
+        "wei": "500000000"
+      },
+      "c10": {
+        "wei": "10000000000"
+      },
+      "c11": {
+        "wei": "10000000000"
+      },
+      "c12": {
+        "wei": "200000000"
+      },
+      "c13": {
+        "wei": "400000000"
+      },
+      "c14": {
+        "wei": "10000000000"
+      },
+      "c15": {
+        "wei": "50000000"
+      },
+      "c16": {
+        "wei": "10000000000"
+      },
+      "c17": {
+        "wei": "10000000000"
+      },
+      "c18": {
+        "limit": "130000"
+      },
+      "c19": {
+        "limit": "1000000"
+      },
+      "c20": {
+        "limit": "500000"
+      },
+      "c21": {
+        "limit": "500000"
+      },
+      "c22": {
+        "limit": "500000"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "gas"
+  ]
+}

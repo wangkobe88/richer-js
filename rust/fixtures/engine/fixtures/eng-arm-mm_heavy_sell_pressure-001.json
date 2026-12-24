@@ -1,0 +1,108 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-mm_heavy_sell_pressure-001",
+  "description": "gate arm mm_heavy_sell_pressure evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_mm_heavy_sell_pressure__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_heavy_sell_pressure__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "mm_heavy_sell_pressure"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "blkNetBuyRatioPct": -0.01,
+        "currentVsLaunchPct": 110.01
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "mm_heavy_sell_pressure"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "blkNetBuyRatioPct": -0.01,
+          "currentVsLaunchPct": 110.01
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "mm_heavy_sell_pressure",
+        "arms": [
+          "mm_heavy_sell_pressure"
+        ],
+        "rawHits": [
+          "mm_heavy_sell_pressure"
+        ],
+        "gateIds": [
+          "mm_heavy_sell_pressure"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "mm_heavy_sell_pressure"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

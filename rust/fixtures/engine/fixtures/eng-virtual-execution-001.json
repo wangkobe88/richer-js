@@ -1,0 +1,138 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-virtual-execution-001",
+  "description": "virtual buy 2 cards (perCard 0.05) then full sell (cards cleared, roundLedger removed, fee 0.005) — real JS engine + real PortfolioManager",
+  "sourceTest": "abstract §7.2; test/_test_holdings_replay_precision.cjs",
+  "kind": "engine_scenario",
+  "areas": [
+    "virtual",
+    "execution"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "virtual execution fixture",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1,
+          "positionManagement": {
+            "perCardBNB": 0.05
+          }
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "seed_token",
+      "token": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "symbol": "AAA",
+      "price": 2
+    },
+    {
+      "op": "virtual_buy",
+      "id": "buy",
+      "token": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "symbol": "AAA",
+      "price": 2,
+      "cards": 2
+    },
+    {
+      "op": "virtual_sell",
+      "id": "sell",
+      "token": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "symbol": "AAA",
+      "price": 4
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "buy": {
+        "success": true,
+        "trade": {
+          "trade_direction": "buy",
+          "input_amount": "0.1",
+          "output_amount": "0.05",
+          "unit_price": "2",
+          "success": true,
+          "is_virtual_trade": true
+        },
+        "cash": "99.8995",
+        "positionAmount": "0.05",
+        "cards": 2,
+        "roundLedger": {
+          "buyUsd": 0.1,
+          "sellUsdGross": 0,
+          "legCount": 0
+        }
+      },
+      "sell": {
+        "success": true,
+        "trade": {
+          "trade_direction": "sell",
+          "input_amount": "0.05",
+          "output_amount": "0.2",
+          "unit_price": "4",
+          "success": true,
+          "is_virtual_trade": true
+        },
+        "cash": "100.0985",
+        "positionAmount": null,
+        "cards": null,
+        "roundLedger": null
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "virtual",
+    "execution"
+  ]
+}

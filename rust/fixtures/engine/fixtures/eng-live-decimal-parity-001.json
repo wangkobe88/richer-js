@@ -1,0 +1,301 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-decimal-parity-001",
+  "description": "decimal.js M5 expressions (qtySold / expectedNativeOut / toFixed / ELON2028 / expectedOutRaw) — real decimal.js oracle",
+  "sourceTest": "test/_test_live_dust_close.cjs / test/_test_live_record_trade_clamp.cjs / traders-live §8.4",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "core.decimal_mul_to_number",
+        "args": {
+          "a": "394712.54130685417",
+          "b": 1
+        }
+      },
+      {
+        "id": "c2",
+        "target": "core.decimal_mul_to_number",
+        "args": {
+          "a": "296034.40598014063",
+          "b": 0.25
+        }
+      },
+      {
+        "id": "c3",
+        "target": "core.decimal_mul_to_number",
+        "args": {
+          "a": "162508.04552909006",
+          "b": 1
+        }
+      },
+      {
+        "id": "c4",
+        "target": "core.decimal_to_string",
+        "args": {
+          "a": "3.33871591731095e-19"
+        }
+      },
+      {
+        "id": "c5",
+        "target": "core.decimal_to_string",
+        "args": {
+          "a": "609760.8506852507"
+        }
+      },
+      {
+        "id": "c6",
+        "target": "core.decimal_to_fixed",
+        "args": {
+          "a": "1.005",
+          "dp": 2
+        }
+      },
+      {
+        "id": "c7",
+        "target": "core.decimal_to_fixed",
+        "args": {
+          "a": "24.999999999999999999",
+          "dp": 0
+        }
+      },
+      {
+        "id": "c8",
+        "target": "core.decimal_to_fixed",
+        "args": {
+          "a": "0.4",
+          "dp": 18
+        }
+      },
+      {
+        "id": "c9",
+        "target": "core.decimal_div_to_number",
+        "args": {
+          "a": "0.1",
+          "b": 600
+        }
+      },
+      {
+        "id": "c10",
+        "target": "core.decimal_mul_to_number",
+        "args": {
+          "a": "0.04",
+          "b": 600
+        }
+      },
+      {
+        "id": "c11",
+        "target": "core.decimal_expected_out_raw",
+        "args": {
+          "expectedOut": "3.33871591731095e-19"
+        }
+      },
+      {
+        "id": "c12",
+        "target": "core.decimal_expected_out_raw",
+        "args": {
+          "expectedOut": "609760.8506852507"
+        }
+      },
+      {
+        "id": "c13",
+        "target": "core.decimal_expected_out_raw",
+        "args": {
+          "expectedOut": "609757.6680599683"
+        }
+      },
+      {
+        "id": "c14",
+        "target": "core.decimal_expected_out_raw",
+        "args": {
+          "expectedOut": "0.00012345"
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "core.decimal_mul_to_number",
+      "args": {
+        "a": "394712.54130685417",
+        "b": 1
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "core.decimal_mul_to_number",
+      "args": {
+        "a": "296034.40598014063",
+        "b": 0.25
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "core.decimal_mul_to_number",
+      "args": {
+        "a": "162508.04552909006",
+        "b": 1
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "core.decimal_to_string",
+      "args": {
+        "a": "3.33871591731095e-19"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "core.decimal_to_string",
+      "args": {
+        "a": "609760.8506852507"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "core.decimal_to_fixed",
+      "args": {
+        "a": "1.005",
+        "dp": 2
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "core.decimal_to_fixed",
+      "args": {
+        "a": "24.999999999999999999",
+        "dp": 0
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "core.decimal_to_fixed",
+      "args": {
+        "a": "0.4",
+        "dp": 18
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "core.decimal_div_to_number",
+      "args": {
+        "a": "0.1",
+        "b": 600
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "core.decimal_mul_to_number",
+      "args": {
+        "a": "0.04",
+        "b": 600
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c11",
+      "target": "core.decimal_expected_out_raw",
+      "args": {
+        "expectedOut": "3.33871591731095e-19"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c12",
+      "target": "core.decimal_expected_out_raw",
+      "args": {
+        "expectedOut": "609760.8506852507"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c13",
+      "target": "core.decimal_expected_out_raw",
+      "args": {
+        "expectedOut": "609757.6680599683"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c14",
+      "target": "core.decimal_expected_out_raw",
+      "args": {
+        "expectedOut": "0.00012345"
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "value": 394712.54130685417
+      },
+      "c2": {
+        "value": 74008.60149503515
+      },
+      "c3": {
+        "value": 162508.04552909007
+      },
+      "c4": {
+        "value": "3.33871591731095e-19"
+      },
+      "c5": {
+        "value": "609760.8506852507"
+      },
+      "c6": {
+        "value": "1.01"
+      },
+      "c7": {
+        "value": "25"
+      },
+      "c8": {
+        "value": "0.400000000000000000"
+      },
+      "c9": {
+        "value": 0.00016666666666666666
+      },
+      "c10": {
+        "value": 24
+      },
+      "c11": {
+        "raw": "0"
+      },
+      "c12": {
+        "raw": "609760850685250700000000"
+      },
+      "c13": {
+        "raw": "609757668059968300000000"
+      },
+      "c14": {
+        "raw": "123450000000000"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "decimal"
+  ]
+}

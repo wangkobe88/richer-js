@@ -1,0 +1,124 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-recover-virtual-001",
+  "description": "Adventures precision clamp: two buys + full sell with ~1e-12 relative tail -> clamped retry, position deleted, no error — real JS _loadHoldings + real PortfolioManager/TokenPool",
+  "sourceTest": "test/_test_holdings_replay_precision.cjs",
+  "kind": "engine_scenario",
+  "areas": [
+    "recover",
+    "virtual"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 1000
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "virtual recovery fixture",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ],
+      "trades": [
+        {
+          "success": true,
+          "createdAt": "2026-09-29T00:00:00Z",
+          "tradeDirection": "buy",
+          "tokenAddress": "0xeee0",
+          "outputAmount": 62897.7087967201,
+          "inputAmount": 0.300022,
+          "unitPrice": 0.00000477,
+          "metadata": {}
+        },
+        {
+          "success": true,
+          "createdAt": "2026-09-29T00:00:00Z",
+          "tradeDirection": "buy",
+          "tokenAddress": "0xeee0",
+          "outputAmount": 5.7e-11,
+          "inputAmount": 3e-10,
+          "unitPrice": 0.00000477,
+          "metadata": {}
+        },
+        {
+          "success": true,
+          "createdAt": "2026-09-29T00:00:00Z",
+          "tradeDirection": "sell",
+          "tokenAddress": "0xeee0",
+          "outputAmount": 0,
+          "inputAmount": 62897.70879672016,
+          "unitPrice": 0.00000605,
+          "metadata": {}
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "inspect_recovery",
+      "id": "rec"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "rec": {
+        "positions": {},
+        "cash": "1000.0798285140506213",
+        "tokenCards": {},
+        "tokenPoolStatus": {},
+        "errorLogCount": 0,
+        "registeredTokens": []
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "recover",
+    "virtual"
+  ]
+}

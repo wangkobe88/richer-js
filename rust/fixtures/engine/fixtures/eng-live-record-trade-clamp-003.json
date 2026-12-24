@@ -1,0 +1,101 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-record-trade-clamp-003",
+  "description": "_liveRecordTrade sell clamp (部分卖正常路径（一次成功，余仓 60）) — real JS engine + real PortfolioManager",
+  "sourceTest": "test/_test_live_record_trade_clamp.cjs",
+  "kind": "engine_scenario",
+  "areas": [
+    "live",
+    "recover"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "live",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "live record trade fixture",
+        "status": "initializing",
+        "trading_mode": "live",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "seed_holding",
+      "token": "0x5279a679b7a703cbb9974e4abb4fdaab33ac7777",
+      "symbol": "PART",
+      "qty": "100",
+      "price": 0.1
+    },
+    {
+      "op": "live_record_trade",
+      "id": "lr",
+      "direction": "sell",
+      "token": "0x5279a679b7a703cbb9974e4abb4fdaab33ac7777",
+      "amount": "40",
+      "priceUsd": 0.1
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "lr": {
+        "booked": true,
+        "positionAmount": "60",
+        "warnHasClamp": false,
+        "errorHasInsufficient": false
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "live",
+    "clamp"
+  ]
+}

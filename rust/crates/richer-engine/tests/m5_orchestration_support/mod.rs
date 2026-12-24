@@ -1688,6 +1688,9 @@ impl FakeManualStore {
             .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id))
             .cloned()
     }
+    pub fn all_requests(&self) -> Vec<Value> {
+        self.0.lock().unwrap().requests.clone()
+    }
 }
 
 impl ManualTradeStore for FakeManualStore {

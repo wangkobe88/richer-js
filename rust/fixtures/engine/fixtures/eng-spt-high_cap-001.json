@@ -1,0 +1,53 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-high_cap-001",
+  "description": "sellPointType high_cap classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {
+      "marketCap": 13.4
+    }
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {
+        "marketCap": 13.4
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "high_cap",
+        "label": "高市值（已经大涨）",
+        "policy": {},
+        "version": "SPT8",
+        "snapshot": {
+          "marketCap": 13.4
+        },
+        "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "high_cap"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

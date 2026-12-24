@@ -181,7 +181,7 @@ function mkEngine({ live = true, faPrice = 0, faGraduated = false, poolHasToken 
     engine._isStopped = false;
     engine._getBnbUsd = () => bnbUsd;
 
-    const calls = { markAsBought: [], updateTokenStatus: [], setBuyState: [], buyLive: [], buyVirtual: [], sell: [] };
+    const calls = { markAsBought: [], updateTokenStatus: [], setBuyState: [], buyLive: [], buyVirtual: [], sell: [], markBoughtByPointType: [] };
     if (live) {
         engine._trader = { wallet: { address: '0xmain', privateKey: '0xPKMAIN' }, network: { rpcUrl: 'https://rpc.test' } };
     }
@@ -191,6 +191,8 @@ function mkEngine({ live = true, faPrice = 0, faGraduated = false, poolHasToken 
             symbol: 'MTT', graduated: faGraduated, currentPriceBnb: 0.001,
         }),
         setBuyState: (addr, s) => calls.setBuyState.push({ addr, ...s }),
+        // T240 买点类型锁存：手工买无 pointType → 引擎以 no-op 语义调用（null）
+        markBoughtByPointType: (addr, pointType) => calls.markBoughtByPointType.push({ addr, pointType }),
     };
     engine._tokenPool = {
         getToken: (addr) => (poolHasToken ? { token: addr, symbol: 'MTT', status: 'monitoring', chain: 'bsc' } : null),

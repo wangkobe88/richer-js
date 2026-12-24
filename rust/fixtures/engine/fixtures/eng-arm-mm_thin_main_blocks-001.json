@@ -1,0 +1,110 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-mm_thin_main_blocks-001",
+  "description": "gate arm mm_thin_main_blocks evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_mm_thin_main_blocks__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_thin_main_blocks__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "mm_thin_main_blocks"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "launchBuyBundleWaves": 2,
+        "launchBundleWaveMinWallets": 8,
+        "launchBundleWaveMaxWalletBnb": 0.17
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "mm_thin_main_blocks"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "launchBuyBundleWaves": 2,
+          "launchBundleWaveMinWallets": 8,
+          "launchBundleWaveMaxWalletBnb": 0.17
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "mm_thin_main_blocks",
+        "arms": [
+          "mm_thin_main_blocks"
+        ],
+        "rawHits": [
+          "mm_thin_main_blocks"
+        ],
+        "gateIds": [
+          "mm_thin_main_blocks"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "mm_thin_main_blocks"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

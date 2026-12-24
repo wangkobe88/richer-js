@@ -1,0 +1,108 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-tiny_buy_crowd-001",
+  "description": "gate arm tiny_buy_crowd evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_tiny_buy_crowd__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_tiny_buy_crowd__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "tiny_buy_crowd"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "buyCount60s": 5,
+        "tinyBuySharePct60s": 75
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "tiny_buy_crowd"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "buyCount60s": 5,
+          "tinyBuySharePct60s": 75
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "tiny_buy_crowd",
+        "arms": [
+          "tiny_buy_crowd"
+        ],
+        "rawHits": [
+          "tiny_buy_crowd"
+        ],
+        "gateIds": [
+          "tiny_buy_crowd"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "tiny_buy_crowd"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

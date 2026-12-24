@@ -1,0 +1,273 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-crypto-vectors-001",
+  "description": "CryptoUtils encrypt-with-salt-iv / decrypt (new+old+bad formats) / missing key / isEvmPlainPrivateKey sniff (real JS)",
+  "sourceTest": "traders-live.md §8.4 eng-live-crypto-vectors-*",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "support.crypto.encrypt_salt_iv",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "saltHex": "000102030405060708090a0b0c0d0e0f",
+          "ivHex": "101112131415161718191a1b1c1d1e1f"
+        }
+      },
+      {
+        "id": "c2",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6ZWEzNDVlNjA2MzdlY2YxZTAzN2FhY2NlZDNkY2EzMjA3ODEyNTM3ZjNkZTc3ZGNlMTZhNzhhYjhlNjkwYjRkMDU3NTJmZmEzMWIzZjEyMTJmOTY4NTI2ODhhNzMwYjE1MDMxMjhmZmE0MTBlZDgzYjUzNjU2NWIxNDBkN2QxNmM3OTNkZTY1ZjM1YjQ1NjhiNmI3NjUxY2JlYjVjNTI5OA=="
+        }
+      },
+      {
+        "id": "c3",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": "MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6MTcxNTAyMzMzYTA3ODg4MzkyZmFiYmZmNWVkYzg4YTI="
+        }
+      },
+      {
+        "id": "c4",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": ""
+        }
+      },
+      {
+        "id": "c5",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": "YTpiOmM6ZA=="
+        }
+      },
+      {
+        "id": "c6",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": "test-encryption-key-1234567890abcdef",
+          "text": "eno6eno6eno="
+        }
+      },
+      {
+        "id": "c7",
+        "target": "support.crypto.decrypt",
+        "args": {
+          "key": null,
+          "text": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6ZWEzNDVlNjA2MzdlY2YxZTAzN2FhY2NlZDNkY2EzMjA3ODEyNTM3ZjNkZTc3ZGNlMTZhNzhhYjhlNjkwYjRkMDU3NTJmZmEzMWIzZjEyMTJmOTY4NTI2ODhhNzMwYjE1MDMxMjhmZmE0MTBlZDgzYjUzNjU2NWIxNDBkN2QxNmM3OTNkZTY1ZjM1YjQ1NjhiNmI3NjUxY2JlYjVjNTI5OA=="
+        }
+      },
+      {
+        "id": "c8",
+        "target": "support.crypto.is_evm_private_key",
+        "args": {
+          "value": "0x1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "c9",
+        "target": "support.crypto.is_evm_private_key",
+        "args": {
+          "value": "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        }
+      },
+      {
+        "id": "c10",
+        "target": "support.crypto.is_evm_private_key",
+        "args": {
+          "value": "11111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "c11",
+        "target": "support.crypto.is_evm_private_key",
+        "args": {
+          "value": "0x1234"
+        }
+      },
+      {
+        "id": "c12",
+        "target": "support.crypto.is_evm_private_key",
+        "args": {
+          "value": null
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "support.crypto.encrypt_salt_iv",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": "0x1111111111111111111111111111111111111111111111111111111111111111",
+        "saltHex": "000102030405060708090a0b0c0d0e0f",
+        "ivHex": "101112131415161718191a1b1c1d1e1f"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6ZWEzNDVlNjA2MzdlY2YxZTAzN2FhY2NlZDNkY2EzMjA3ODEyNTM3ZjNkZTc3ZGNlMTZhNzhhYjhlNjkwYjRkMDU3NTJmZmEzMWIzZjEyMTJmOTY4NTI2ODhhNzMwYjE1MDMxMjhmZmE0MTBlZDgzYjUzNjU2NWIxNDBkN2QxNmM3OTNkZTY1ZjM1YjQ1NjhiNmI3NjUxY2JlYjVjNTI5OA=="
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": "MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6MTcxNTAyMzMzYTA3ODg4MzkyZmFiYmZmNWVkYzg4YTI="
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": ""
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": "YTpiOmM6ZA=="
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": "test-encryption-key-1234567890abcdef",
+        "text": "eno6eno6eno="
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "support.crypto.decrypt",
+      "args": {
+        "key": null,
+        "text": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6ZWEzNDVlNjA2MzdlY2YxZTAzN2FhY2NlZDNkY2EzMjA3ODEyNTM3ZjNkZTc3ZGNlMTZhNzhhYjhlNjkwYjRkMDU3NTJmZmEzMWIzZjEyMTJmOTY4NTI2ODhhNzMwYjE1MDMxMjhmZmE0MTBlZDgzYjUzNjU2NWIxNDBkN2QxNmM3OTNkZTY1ZjM1YjQ1NjhiNmI3NjUxY2JlYjVjNTI5OA=="
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "support.crypto.is_evm_private_key",
+      "args": {
+        "value": "0x1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "support.crypto.is_evm_private_key",
+      "args": {
+        "value": "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "support.crypto.is_evm_private_key",
+      "args": {
+        "value": "11111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c11",
+      "target": "support.crypto.is_evm_private_key",
+      "args": {
+        "value": "0x1234"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c12",
+      "target": "support.crypto.is_evm_private_key",
+      "args": {
+        "value": null
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "value": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6ZWEzNDVlNjA2MzdlY2YxZTAzN2FhY2NlZDNkY2EzMjA3ODEyNTM3ZjNkZTc3ZGNlMTZhNzhhYjhlNjkwYjRkMDU3NTJmZmEzMWIzZjEyMTJmOTY4NTI2ODhhNzMwYjE1MDMxMjhmZmE0MTBlZDgzYjUzNjU2NWIxNDBkN2QxNmM3OTNkZTY1ZjM1YjQ1NjhiNmI3NjUxY2JlYjVjNTI5OA=="
+      },
+      "c2": {
+        "ok": true,
+        "value": "0x1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "c3": {
+        "ok": true,
+        "value": "hello-old"
+      },
+      "c4": {
+        "ok": true,
+        "value": ""
+      },
+      "c5": {
+        "ok": false,
+        "error": "数据解密失败"
+      },
+      "c6": {
+        "ok": false,
+        "error": "数据解密失败"
+      },
+      "c7": {
+        "ok": false,
+        "error": "数据解密失败"
+      },
+      "c8": {
+        "result": true
+      },
+      "c9": {
+        "result": true
+      },
+      "c10": {
+        "result": false
+      },
+      "c11": {
+        "result": false
+      },
+      "c12": {
+        "result": false
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "crypto"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-market_maker_loss-001",
+  "description": "sellPointType market_maker_loss classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {
+      "profitPercent": -25,
+      "boughtByPointType": "mm_early_confirm"
+    }
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {
+        "profitPercent": -25,
+        "boughtByPointType": "mm_early_confirm"
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "market_maker_loss",
+        "label": "做市币止损",
+        "policy": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip"
+        },
+        "version": "SPT8",
+        "snapshot": {
+          "boughtByPointType": "mm_early_confirm",
+          "profitPercent": -25
+        },
+        "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "market_maker_loss"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

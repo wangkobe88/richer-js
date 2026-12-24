@@ -1,0 +1,519 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-observation-001",
+  "description": "ObservationSignalService.evaluateCore truth table (bought/cap/conditions/interval/triggers/strict >; real JS)",
+  "sourceTest": "test/_test_observation_signals.cjs",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 20
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c2",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 3,
+            "marketCap": 5
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c3",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "marketCap": 30
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c4",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 30
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c5",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": null,
+            "marketCap": 16
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c6",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 30
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": true
+        }
+      },
+      {
+        "id": "c7",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 30
+          },
+          "state": {
+            "count": 3,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c8",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 30
+          },
+          "state": {
+            "count": 1,
+            "lastAt": 1000
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 60000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c9",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": 2,
+            "marketCap": 30
+          },
+          "state": {
+            "count": 1,
+            "lastAt": 1000
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 61000,
+          "alreadyBought": false
+        }
+      },
+      {
+        "id": "c10",
+        "target": "support.observation.evaluate_core",
+        "args": {
+          "factors": {
+            "narrativeRating": "2",
+            "marketCap": 30
+          },
+          "state": {
+            "count": 0,
+            "lastAt": 0
+          },
+          "cfg": {
+            "maxPerToken": 3,
+            "intervalMs": 60000,
+            "marketCapThreshold": 16
+          },
+          "nowMs": 1000,
+          "alreadyBought": false
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 20
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 3,
+          "marketCap": 5
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "marketCap": 30
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 30
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": null,
+          "marketCap": 16
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 30
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": true
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 30
+        },
+        "state": {
+          "count": 3,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 30
+        },
+        "state": {
+          "count": 1,
+          "lastAt": 1000
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 60000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": 2,
+          "marketCap": 30
+        },
+        "state": {
+          "count": 1,
+          "lastAt": 1000
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 61000,
+        "alreadyBought": false
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "support.observation.evaluate_core",
+      "args": {
+        "factors": {
+          "narrativeRating": "2",
+          "marketCap": 30
+        },
+        "state": {
+          "count": 0,
+          "lastAt": 0
+        },
+        "cfg": {
+          "maxPerToken": 3,
+          "intervalMs": 60000,
+          "marketCapThreshold": 16
+        },
+        "nowMs": 1000,
+        "alreadyBought": false
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "shouldRecord": true,
+        "trigger": "both",
+        "rating": 2,
+        "marketCap": 20,
+        "index": 1
+      },
+      "c2": {
+        "shouldRecord": true,
+        "trigger": "narrative",
+        "rating": 3,
+        "marketCap": 5,
+        "index": 1
+      },
+      "c3": {
+        "shouldRecord": true,
+        "trigger": "marketcap",
+        "rating": null,
+        "marketCap": 30,
+        "index": 1
+      },
+      "c4": {
+        "shouldRecord": true,
+        "trigger": "both",
+        "rating": 2,
+        "marketCap": 30,
+        "index": 1
+      },
+      "c5": {
+        "shouldRecord": false,
+        "reason": "conditions"
+      },
+      "c6": {
+        "shouldRecord": false,
+        "reason": "bought"
+      },
+      "c7": {
+        "shouldRecord": false,
+        "reason": "cap"
+      },
+      "c8": {
+        "shouldRecord": false,
+        "reason": "interval"
+      },
+      "c9": {
+        "shouldRecord": true,
+        "trigger": "both",
+        "rating": 2,
+        "marketCap": 30,
+        "index": 2
+      },
+      "c10": {
+        "shouldRecord": true,
+        "trigger": "marketcap",
+        "rating": null,
+        "marketCap": 30,
+        "index": 1
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "observation"
+  ]
+}

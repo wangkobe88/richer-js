@@ -25,9 +25,11 @@
 //! - `abstract::manual` — manual_trade_requests 2s consumer (traders-live §4.8.9)
 //! - `abstract::recover::*` — live holdings restore (`_loadHoldingsLive`)
 //!
+//! M5-T9 harness/oracle assets: `rust/fixtures/engine/**` (184 fixtures, JS-oracle
+//! recorded via `scripts/rust-parity/record-m5-engine-fixtures.cjs`; coverage gate
+//! `scripts/rust-parity/check-m5-coverage.cjs` 29/7/119/490 diff=0).
 //! Not yet landed (later M5 slices): real DB/collector/external-factory adapters (all
-//! trait injected), TrendFactors/preBuy whitelist pending OQ-M5-16, M5-T9 JS-oracle
-//! recording (harness + Rust-spec fixtures landed; JS recording pending).
+//! trait injected, O-15), TrendFactors/preBuy whitelist pending OQ-M5-16.
 //! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
 //! pure logic (O-15).
 

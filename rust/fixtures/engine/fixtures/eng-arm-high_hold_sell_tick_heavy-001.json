@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-high_hold_sell_tick_heavy-001",
+  "description": "gate arm high_hold_sell_tick_heavy evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_high_hold_sell_tick_heavy__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_sell_tick_heavy__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "high_hold_sell_tick_heavy"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "buyCountRatioPct": 56.71
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "high_hold_sell_tick_heavy"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "buyCountRatioPct": 56.71
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "high_hold_sell_tick_heavy",
+        "arms": [
+          "high_hold_sell_tick_heavy"
+        ],
+        "rawHits": [
+          "high_hold_sell_tick_heavy"
+        ],
+        "gateIds": [
+          "high_hold_sell_tick_heavy"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "high_hold_sell_tick_heavy"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}
