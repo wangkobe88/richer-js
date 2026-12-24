@@ -27,6 +27,7 @@ use crate::static_files::{self, StaticOutcome};
 use crate::time_fmt::{http_date_from_ms, iso_now, TimeError, WebClock};
 use crate::w1::{self, CoreRoute};
 use crate::w4::sync::CaseCollectionRuntime;
+use crate::w6::rosters::SharedRosterCache;
 
 /// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
 #[derive(Clone)]
@@ -44,6 +45,9 @@ pub struct WebAppState {
     /// Shared CaseCollectionService runtime: one-shot restart sweep state +
     /// in-process serial sync queue (`_bootAt` captured at construction).
     pub case_collections: Arc<CaseCollectionRuntime>,
+    /// Process-wide W6 roster caches (famous mtime / smartmoney mtime /
+    /// arb-bot 10min TTL).
+    pub roster_cache: SharedRosterCache,
 }
 
 impl WebAppState {
@@ -72,6 +76,7 @@ impl WebAppState {
             crypto: Arc::new(WebCrypto::new(None, None)),
             ids: Arc::new(CounterIds::new()),
             case_collections,
+            roster_cache: Arc::new(crate::w6::rosters::RosterCache::new()),
         }
     }
 
@@ -238,6 +243,9 @@ impl WebApp {
             return resp;
         }
         if let Some(resp) = crate::w5::dispatch(&self.state, req) {
+            return resp;
+        }
+        if let Some(resp) = crate::w6::dispatch(&self.state, req) {
             return resp;
         }
         if let Some(page) = pages::match_page(req) {

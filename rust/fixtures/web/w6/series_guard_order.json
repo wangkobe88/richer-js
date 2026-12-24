@@ -1,0 +1,893 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-series-guard-order",
+  "slice": "w6",
+  "description": "W6 N4 series pagination guard order (500000 boundary, total-exact break, count=null, empty page, multipage)",
+  "cases": [
+    {
+      "id": "w6-guard-over-500k",
+      "request": {
+        "method": "GET",
+        "path": "/api/tokens/holder-series",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wss_price_ticks.select": {
+            "synthetic": {
+              "page_sizes": [
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000
+              ],
+              "row": {
+                "block_time": "2026-12-24T23:00:00.000Z",
+                "block_number": 1,
+                "log_index": 1,
+                "trade_type": "buy",
+                "token_amount": "0",
+                "bnb_amount": "0",
+                "sender_address": null,
+                "trader_address": null
+              },
+              "count": 900000
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "token ticks 行数超护栏 500000（已拉 505000），拒绝重建"
+        },
+        "body_sha256": "50a2b73ed88af40cc31a13a5822cdf86ca03e995f6365ad0e6857b753326b06c",
+        "body_length": 96,
+        "db_calls_prefix": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, block_number, log_index, trade_type, token_amount, bnb_amount, sender_address, trader_address",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, block_number, log_index, trade_type, token_amount, bnb_amount, sender_address, trader_address",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              5000,
+              9999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-guard-reach-total-exact",
+      "request": {
+        "method": "GET",
+        "path": "/api/tokens/holder-series",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wss_price_ticks.select": {
+            "synthetic": {
+              "page_sizes": [
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                1
+              ],
+              "row": {
+                "block_time": "2026-12-24T23:00:00.000Z",
+                "block_number": 1,
+                "log_index": 1,
+                "trade_type": "buy",
+                "token_amount": "0",
+                "bnb_amount": "0",
+                "sender_address": null,
+                "trader_address": null
+              },
+              "count": 500001
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "66"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "meta": {
+            "totalRows": 500001,
+            "holders": 0
+          }
+        },
+        "body_sha256": "3aea430f4116eb1027e2243170374a00675b6eaa860999cf9911d572ebca17a5",
+        "body_length": 66,
+        "db_calls_prefix": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, block_number, log_index, trade_type, token_amount, bnb_amount, sender_address, trader_address",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, block_number, log_index, trade_type, token_amount, bnb_amount, sender_address, trader_address",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              5000,
+              9999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-guard-count-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/tokens/price-series",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wss_price_ticks.select": {
+            "synthetic": {
+              "page_sizes": [
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000,
+                5000
+              ],
+              "row": {
+                "block_time": "2026-12-24T23:00:00.000Z",
+                "price_usd": null
+              },
+              "count": null
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "token ticks 行数超护栏 500000（已拉 505000），拒绝重建"
+        },
+        "body_sha256": "50a2b73ed88af40cc31a13a5822cdf86ca03e995f6365ad0e6857b753326b06c",
+        "body_length": 96,
+        "db_calls_prefix": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, price_usd",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, price_usd",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              5000,
+              9999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-guard-empty-page",
+      "request": {
+        "method": "GET",
+        "path": "/api/tokens/holder-series",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wss_price_ticks.select": {
+            "synthetic": {
+              "page_sizes": [
+                0
+              ],
+              "row": {
+                "block_time": "2026-12-24T23:00:00.000Z",
+                "block_number": 1,
+                "log_index": 1,
+                "trade_type": "buy",
+                "token_amount": "0",
+                "bnb_amount": "0",
+                "sender_address": null,
+                "trader_address": null
+              },
+              "count": 0
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "meta": {
+            "totalRows": 0,
+            "holders": 0
+          }
+        },
+        "body_sha256": "1f36f8439aeb17c77bc6c1ab16740f916fab0bfc9b0439e6f7b31725ce14a7ec",
+        "body_length": 61,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, block_number, log_index, trade_type, token_amount, bnb_amount, sender_address, trader_address",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-guard-price-multipage",
+      "request": {
+        "method": "GET",
+        "path": "/api/tokens/price-series",
+        "headers": {},
+        "query": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wss_price_ticks.select": {
+            "synthetic": {
+              "page_sizes": [
+                2,
+                1
+              ],
+              "row": {
+                "block_time": "2026-12-24T23:00:00.000Z",
+                "price_usd": 1
+              },
+              "count": 3
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "126"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "t": 1798153200000,
+              "p": 1
+            },
+            {
+              "t": 1798153200000,
+              "p": 1
+            },
+            {
+              "t": 1798153200000,
+              "p": 1
+            }
+          ],
+          "meta": {
+            "totalRows": 3
+          }
+        },
+        "body_sha256": "7d5ecf19df58d4cb680d16bae7cc5949f510f3d24b7cec4ff48fc6dc963e031e",
+        "body_length": 126,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, price_usd",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              4999
+            ],
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, price_usd",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "not_is",
+                "price_usd",
+                null
+              ],
+              [
+                "order",
+                "block_time",
+                "asc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              2,
+              5001
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

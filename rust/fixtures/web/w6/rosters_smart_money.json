@@ -1,0 +1,336 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-rosters-smart-money",
+  "slice": "w6",
+  "description": "W6 /api/rosters/smart-money-wallets file order / missing / parse fixtures (fake fs)",
+  "cases": [
+    {
+      "id": "w6-smart-missing",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/smart-money-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [],
+        "files": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "85"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "wallets": [],
+            "profiles": {},
+            "meta": {
+              "reason": "file_missing"
+            }
+          }
+        },
+        "body_sha256": "ff59d264a3d78d64faa2f59299d360a6afdefc1c573f600b4c1057090671b23d",
+        "body_length": 85,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-smart-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/smart-money-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/smartmoney-accum.json": {
+            "content": "{\n  \"snapshots\": \"12\",\n  \"startedAt\": \"2026-12-01T00:00:00.000Z\",\n  \"sources\": {\n    \"smartmoney\": {\n      \"0xBB\": null,\n      \"0xAA\": {\n        \"twitter\": \"tw\",\n        \"name\": \"N\",\n        \"tags\": [\n          \"a\",\n          \"b\"\n        ],\n        \"hits\": \"5\",\n        \"usd\": 12.5,\n        \"lastSeen\": \"2026-12-02\"\n      },\n      \"0xCC\": {\n        \"twitter\": \"\",\n        \"tags\": \"bad\",\n        \"hits\": 0,\n        \"usd\": \"abc\"\n      }\n    },\n    \"kol\": {\n      \"0xK1\": {},\n      \"0xK2\": {}\n    },\n    \"other\": 1\n  },\n  \"extra\": true\n}",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "435"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "wallets": [
+              "0xbb",
+              "0xaa",
+              "0xcc"
+            ],
+            "profiles": {
+              "0xbb": {
+                "twitterUsername": null,
+                "name": null,
+                "tags": [],
+                "hits": 0,
+                "usd": 0,
+                "lastSeen": null
+              },
+              "0xaa": {
+                "twitterUsername": "tw",
+                "name": "N",
+                "tags": [
+                  "a",
+                  "b"
+                ],
+                "hits": 5,
+                "usd": 12.5,
+                "lastSeen": "2026-12-02"
+              },
+              "0xcc": {
+                "twitterUsername": null,
+                "name": null,
+                "tags": [],
+                "hits": 0,
+                "usd": 0,
+                "lastSeen": null
+              }
+            },
+            "meta": {
+              "snapshots": 12,
+              "startedAt": "2026-12-01T00:00:00.000Z",
+              "smartmoney": 3,
+              "kol": 2
+            }
+          }
+        },
+        "body_sha256": "d4338d701b207671ac987f0637981360e502f655f0f42f944445bc7753e46cb5",
+        "body_length": 435,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-smart-minimal",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/smart-money-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/smartmoney-accum.json": {
+            "content": "{}",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "115"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "wallets": [],
+            "profiles": {},
+            "meta": {
+              "snapshots": 0,
+              "startedAt": null,
+              "smartmoney": 0,
+              "kol": 0
+            }
+          }
+        },
+        "body_sha256": "9935e3eed622e3360b4524602af2025ecf7ba109dd5519dd2a32c3bdacd696f4",
+        "body_length": 115,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-smart-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/smart-money-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/smartmoney-accum.json": {
+            "content": "null",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "115"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "wallets": [],
+            "profiles": {},
+            "meta": {
+              "snapshots": 0,
+              "startedAt": null,
+              "smartmoney": 0,
+              "kol": 0
+            }
+          }
+        },
+        "body_sha256": "9935e3eed622e3360b4524602af2025ecf7ba109dd5519dd2a32c3bdacd696f4",
+        "body_length": 115,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-smart-corrupt",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/smart-money-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/smartmoney-accum.json": {
+            "content": "not-json",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'o', \"not-json\" is not valid JSON"
+        },
+        "body_sha256": "d23896d1d1a8471091d7c6aac0daf6ee6e3155f3769c2a94427790bd8ed47004",
+        "body_length": 80,
+        "db_calls": []
+      }
+    }
+  ]
+}

@@ -1,8 +1,6 @@
 //! `PositionAnalysisService` W2 endpoints (new TPA signal source + legacy
 //! `token_position_analyses` fallback).
 
-use std::collections::HashMap;
-
 use serde_json::{Map, Value};
 
 use crate::app::WebAppState;
@@ -168,11 +166,11 @@ fn signal_profile_addresses(rows: &[Value]) -> Vec<Value> {
     out
 }
 
-fn get_token_profiles_by_addresses(
+pub(crate) fn get_token_profiles_by_addresses(
     state: &WebAppState,
     addresses: &[Value],
-) -> HashMap<String, Value> {
-    let mut map: HashMap<String, Value> = HashMap::new();
+) -> Map<String, Value> {
+    let mut map: Map<String, Value> = Map::new();
     if addresses.is_empty() {
         return map;
     }
@@ -184,16 +182,16 @@ fn get_token_profiles_by_addresses(
         .in_list("token_address", chunk.to_vec());
         let rows = match repo::rows(state.db.as_ref(), q) {
             Ok(r) => r,
-            Err(_) => return HashMap::new(),
+            Err(_) => return Map::new(),
         };
         for r in rows {
             let category = match r.get("category") {
                 Some(v) if js::truthy(v) => v.clone(),
                 _ => continue,
             };
-            let addr = match r.get("token_address").and_then(Value::as_str) {
-                Some(a) => a.to_string(),
-                None => continue,
+            let addr = match r.get("token_address") {
+                Some(v) => js::to_string_js(v),
+                None => "undefined".to_string(),
             };
             let source = match r.get("source") {
                 Some(v) if js::truthy(v) => v.clone(),
@@ -229,7 +227,7 @@ fn get_token_profiles_by_addresses(
     map
 }
 
-fn merge_token_profiles(analyses: &mut [Value], map: &HashMap<String, Value>) {
+fn merge_token_profiles(analyses: &mut [Value], map: &Map<String, Value>) {
     if analyses.is_empty() {
         return;
     }
