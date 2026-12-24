@@ -6,7 +6,7 @@
 //! retry/downgrade ERROR semantics. Synchronous core (no tokio offline).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use richer_core::jsnum;
 use richer_core::Clock;
@@ -506,11 +506,69 @@ pub fn db_call_with_retry<F: Fn() -> Result<(), DbError>>(
 
 // ── Buffer ──
 
+enum SinkRef<'a, S: WriteSink> {
+    Borrowed(&'a S),
+    Owned(Arc<S>),
+}
+
+impl<'a, S: WriteSink> SinkRef<'a, S> {
+    fn get(&self) -> &S {
+        match self {
+            SinkRef::Borrowed(s) => s,
+            SinkRef::Owned(s) => s,
+        }
+    }
+}
+
+enum LoggerRef<'a> {
+    None,
+    Borrowed(&'a dyn Logger),
+    Owned(Arc<dyn Logger + Send + Sync>),
+}
+
+impl<'a> LoggerRef<'a> {
+    fn get(&self) -> Option<&dyn Logger> {
+        match self {
+            LoggerRef::None => None,
+            LoggerRef::Borrowed(l) => Some(*l),
+            LoggerRef::Owned(l) => Some(&**l),
+        }
+    }
+}
+
+enum ClockRef<'a> {
+    Borrowed(&'a (dyn Clock + Sync)),
+    Owned(Arc<dyn Clock + Send + Sync>),
+}
+
+impl<'a> ClockRef<'a> {
+    fn get(&self) -> &(dyn Clock + Sync) {
+        match self {
+            ClockRef::Borrowed(c) => *c,
+            ClockRef::Owned(c) => &**c,
+        }
+    }
+}
+
+enum SleeperRef<'a> {
+    Borrowed(&'a dyn Sleeper),
+    Owned(Arc<dyn Sleeper + Send + Sync>),
+}
+
+impl<'a> SleeperRef<'a> {
+    fn get(&self) -> &(dyn Sleeper + Sync) {
+        match self {
+            SleeperRef::Borrowed(s) => *s,
+            SleeperRef::Owned(s) => &**s,
+        }
+    }
+}
+
 pub struct BacktestWriteBuffer<'a, S: WriteSink> {
-    sink: &'a S,
-    logger: Option<&'a dyn Logger>,
-    clock: &'a (dyn Clock + Sync),
-    sleeper: &'a dyn Sleeper,
+    sink: SinkRef<'a, S>,
+    logger: LoggerRef<'a>,
+    clock: ClockRef<'a>,
+    sleeper: SleeperRef<'a>,
     opts: WriteBufferOptions,
     inner: Mutex<Inner>,
     /// Serializes concurrent flush calls (JS `_flushChain` queue semantics).
@@ -527,15 +585,58 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
         opts: WriteBufferOptions,
     ) -> Self {
         Self {
-            sink,
-            logger,
-            clock,
-            sleeper,
+            sink: SinkRef::Borrowed(sink),
+            logger: match logger {
+                Some(l) => LoggerRef::Borrowed(l),
+                None => LoggerRef::None,
+            },
+            clock: ClockRef::Borrowed(clock),
+            sleeper: SleeperRef::Borrowed(sleeper),
             opts,
             inner: Mutex::new(Inner::default()),
             flush_gate: Mutex::new(false),
             flush_cv: Condvar::new(),
         }
+    }
+
+    /// Owned-dependency constructor (no self-referential borrows; used by
+    /// ReplaySink adapters that own the sink/clock/logger/sleeper).
+    pub fn new_owned(
+        sink: Arc<S>,
+        logger: Option<Arc<dyn Logger + Send + Sync>>,
+        clock: Arc<dyn Clock + Send + Sync>,
+        sleeper: Arc<dyn Sleeper + Send + Sync>,
+        opts: WriteBufferOptions,
+    ) -> BacktestWriteBuffer<'static, S> {
+        BacktestWriteBuffer {
+            sink: SinkRef::Owned(sink),
+            logger: match logger {
+                Some(l) => LoggerRef::Owned(l),
+                None => LoggerRef::None,
+            },
+            clock: ClockRef::Owned(clock),
+            sleeper: SleeperRef::Owned(sleeper),
+            opts,
+            inner: Mutex::new(Inner::default()),
+            flush_gate: Mutex::new(false),
+            flush_cv: Condvar::new(),
+        }
+    }
+
+    fn sink(&self) -> &S {
+        self.sink.get()
+    }
+
+    fn logger(&self) -> Option<&dyn Logger> {
+        self.logger.get()
+    }
+
+    fn clock(&self) -> &(dyn Clock + Sync) {
+        self.clock.get()
+    }
+
+    fn sleeper(&self) -> &(dyn Sleeper + Sync) {
+        self.sleeper.get()
     }
 
     pub fn opts(&self) -> &WriteBufferOptions {
@@ -754,13 +855,13 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     }
 
     fn log(&self, level: LogLevel, exp: &str, msg: &str) {
-        if let Some(l) = self.logger {
+        if let Some(l) = self.logger() {
             l.log(level, Some(exp), "BacktestWriteBuffer", msg);
         }
     }
 
     fn do_flush(&self, batch: &PendingBatch, experiment_id: &str) -> WriteBufferStats {
-        let t0 = self.clock.now_ms();
+        let t0 = self.clock().now_ms();
         let mut stats = WriteBufferStats {
             signals_inserted: 0,
             trades_inserted: 0,
@@ -827,8 +928,8 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             stats.token_status_updated =
                 self.batch_token_status_updates(&batch.token_status_updates, experiment_id);
         }
-        stats.duration_ms = self.clock.now_ms() - t0;
-        if let Some(l) = self.logger {
+        stats.duration_ms = self.clock().now_ms() - t0;
+        if let Some(l) = self.logger() {
             let any = stats.signals_inserted > 0
                 || stats.trades_inserted > 0
                 || stats.snapshots_inserted > 0
@@ -876,13 +977,13 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
         let mut inserted = 0usize;
         {
             let r = db_call_with_retry(
-                self.logger,
-                self.sleeper,
+                self.logger(),
+                self.sleeper(),
                 &self.opts,
                 experiment_id,
                 "批量插入",
                 table,
-                || self.sink.insert(table, batch),
+                || self.sink().insert(table, batch),
             );
             if r.ok {
                 return batch.len();
@@ -907,13 +1008,13 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             // Deterministic error: downgrade to single-row inserts
             for record in batch {
                 let sr = db_call_with_retry(
-                    self.logger,
-                    self.sleeper,
+                    self.logger(),
+                    self.sleeper(),
                     &self.opts,
                     experiment_id,
                     "单条插入",
                     table,
-                    || self.sink.insert(table, std::slice::from_ref(record)),
+                    || self.sink().insert(table, std::slice::from_ref(record)),
                 );
                 if sr.ok {
                     inserted += 1;
@@ -965,9 +1066,9 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             .max(1);
         let next = AtomicUsize::new(0);
         let updated = AtomicUsize::new(0);
-        let sink = self.sink;
-        let logger = self.logger;
-        let sleeper = self.sleeper;
+        let sink = self.sink();
+        let logger = self.logger();
+        let sleeper = self.sleeper();
         let opts = &self.opts;
         std::thread::scope(|scope| {
             for _ in 0..concurrency {
@@ -1021,17 +1122,17 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     ) -> usize {
         let mut updated = 0usize;
         for u in updates {
-            let updated_at = time_iso::format_now_iso(self.clock.now_ms())
+            let updated_at = time_iso::format_now_iso(self.clock().now_ms())
                 .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
             let r = db_call_with_retry(
-                self.logger,
-                self.sleeper,
+                self.logger(),
+                self.sleeper(),
                 &self.opts,
                 experiment_id,
                 "token status UPDATE",
                 "experiment_tokens",
                 || {
-                    self.sink.update_token_status(
+                    self.sink().update_token_status(
                         &u.experiment_id,
                         &u.token_address,
                         &u.status,
@@ -1080,7 +1181,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             let mut last_error: Option<DbError> = None;
             let mut ok = false;
             for attempt in 1..=max_retries {
-                match self.sink.upsert(table, batch, on_conflict) {
+                match self.sink().upsert(table, batch, on_conflict) {
                     Ok(()) => {
                         ok = true;
                         break;
@@ -1095,7 +1196,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                             ),
                         );
                         last_error = Some(e);
-                        self.sleeper.sleep_ms((500 * attempt) as u64);
+                        self.sleeper().sleep_ms((500 * attempt) as u64);
                     }
                 }
             }
@@ -1118,7 +1219,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 ),
             );
             for record in batch {
-                match self.sink.upsert(table, std::slice::from_ref(record), on_conflict) {
+                match self.sink().upsert(table, std::slice::from_ref(record), on_conflict) {
                     Ok(()) => upserted += 1,
                     Err(e) => {
                         self.log(

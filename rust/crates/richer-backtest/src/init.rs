@@ -75,6 +75,19 @@ pub struct BacktestStrategyBundle {
     pub premise_enabled: bool,
     pub premise_fail_exit_active: bool,
     pub legacy_pre_buy_used: bool,
+    // T5/T6 point/sell-point routing + unified v2 modules (effective maps from pack).
+    pub point_type_active_by_id: Option<richer_strategy::strategy::OrderedMap>,
+    pub point_type_card_quota: Option<richer_strategy::strategy::OrderedMap>,
+    pub sell_point_type_active_by_id: richer_strategy::strategy::OrderedMap,
+    pub sell_point_type_policy_by_id: Option<richer_strategy::strategy::OrderedMap>,
+    pub unified_gate_layer: bool,
+    pub pack_cheat_check: bool,
+    pub pack_act_front: bool,
+    pub pack_buy_point: bool,
+    pub pack_factor_check: bool,
+    pub pack_point_type: bool,
+    pub premise_by_type: Vec<(String, richer_strategy::strategy::NormalizedPremise)>,
+    pub premise_leg_ids: richer_strategy::strategy::PremiseLegIds,
 }
 
 fn strategy_to_jval(s: &Strategy) -> JsVal {
@@ -292,6 +305,12 @@ pub fn build_backtest_strategy_bundle(
         .map(|d| d.prop("modules"))
         .unwrap_or(JsVal::Undefined);
     let point_type_module_on = modules.js_truthy() && modules.prop("pointType").js_truthy();
+    let pack_cheat_check = matches!(modules.prop("cheatCheck"), JsVal::String(ref s) if s == "v2");
+    let pack_act_front = matches!(modules.prop("actFrontGate"), JsVal::String(ref s) if s == "v2");
+    let pack_buy_point = matches!(modules.prop("buyPointCheck"), JsVal::String(ref s) if s == "v2");
+    let pack_factor_check = modules.js_truthy() && !modules.prop("factorCheck").is_nullish();
+    let has_any_gate = pack_cheat_check || pack_act_front || pack_buy_point;
+    let unified_gate_layer = has_any_gate && pack_factor_check;
     let active_by_id: Option<Vec<(String, bool)>> = pack.point_type_active_by_id.as_ref().map(|m| {
         m.entries()
             .iter()
@@ -330,6 +349,18 @@ pub fn build_backtest_strategy_bundle(
         premise_enabled: pack.premise_enabled,
         premise_fail_exit_active: pack.premise_fail_exit_active,
         legacy_pre_buy_used,
+        point_type_active_by_id: pack.point_type_active_by_id.clone(),
+        point_type_card_quota: pack.point_type_card_quota.clone(),
+        sell_point_type_active_by_id: pack.sell_point_type_active_by_id.clone(),
+        sell_point_type_policy_by_id: pack.sell_point_type_policy_by_id.clone(),
+        unified_gate_layer,
+        pack_cheat_check,
+        pack_act_front,
+        pack_buy_point,
+        pack_factor_check,
+        pack_point_type: point_type_module_on,
+        premise_by_type: pack.premise_by_type.clone(),
+        premise_leg_ids: pack.premise_leg_ids.clone(),
     })
 }
 

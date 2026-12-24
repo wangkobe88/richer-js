@@ -112,6 +112,15 @@ pub trait LoopFa {
     fn register_token(&mut self, token: &str, info: &FaRegisterInfo, now_ms: f64);
     fn process_tick(&mut self, tick: &ReplayTick) -> Result<(), String>;
     fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap>;
+    fn build_trigger_factor_map(
+        &mut self,
+        token: &str,
+        now_ms: f64,
+        needed_keys: Option<&[String]>,
+    ) -> Option<FactorMap> {
+        let _ = needed_keys;
+        self.build_factor_map(token, now_ms)
+    }
     fn should_skip_tick_build(&mut self, token: &str, now_ms: f64) -> bool;
     fn get_state(&self, token: &str) -> Option<FaStateView>;
     fn note_graduation(&mut self, token: &str, funds_bnb: Option<f64>, quote_token: Option<&str>);
@@ -126,6 +135,73 @@ pub trait LoopFa {
     fn set_pre_filter(&mut self, ranges: Option<Vec<FaAgeRange>>);
     fn set_burst_crew_ring_enabled(&mut self, on: bool);
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
+    // ── T5/T6 FA mutation seams (defaults neutral for scripted T4 fakes) ──
+    fn mark_buy_fire(&mut self, _token: &str, _fire_price_bnb: f64) {}
+    fn clear_buy_fire(&mut self, _token: &str) {}
+    fn set_buy_state_default(
+        &mut self,
+        _token: &str,
+        _buy_price_bnb: f64,
+        _buy_price_usd: f64,
+        _buy_time_ms: f64,
+        _buy_signal_at_ms: f64,
+        _now_ms: f64,
+    ) {
+    }
+    fn clear_buy_state(&mut self, _token: &str, _position_key: &str) {}
+    fn mark_bought_by_point_type(&mut self, _token: &str, _point_type: Option<&str>) {}
+    fn mark_entry_activity(&mut self, _token: &str, _as_of_ms: f64) {}
+    fn mark_entry_weak_zhuang(&mut self, _token: &str, _is_weak: bool) {}
+    fn mark_rebought(&mut self, _token: &str) {}
+    fn mark_last_exit_kind(&mut self, _token: &str, _kind: &str, _at_ms: Option<f64>) {}
+    fn mark_last_exit_weak_zhuang(&mut self, _token: &str, _hit: bool) {}
+    fn arm_burst_cooldown(&mut self, _token: &str, _t0_ms: f64, _own_wallets: &[String]) -> bool {
+        false
+    }
+    fn clear_burst_cooldown(&mut self, _token: &str) {}
+    fn burst_cooldown_view(
+        &self,
+        _token: &str,
+        _cfg: Option<&BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        None
+    }
+    fn set_factor_pre_buy_factors(&mut self, _token: &str, _projection: &Value) -> bool {
+        false
+    }
+    fn get_first_block_buyer_exit(&self, _token: &str) -> Option<richer_fa::types::FirstBlockExit> {
+        None
+    }
+    fn get_slam_no_cover_exit(&self, _token: &str, _now_ms: f64) -> Option<richer_fa::types::SlamHit> {
+        None
+    }
+    fn get_post_fill_buy_stats(
+        &self,
+        _token: &str,
+        _position_key: &str,
+        _now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillBuyStats> {
+        None
+    }
+    fn get_post_fill_wash_stats(
+        &self,
+        _token: &str,
+        _position_key: &str,
+        _now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillWashStats> {
+        None
+    }
+    fn get_post_fill_rt_wave_stats(
+        &self,
+        _token: &str,
+        _position_key: &str,
+        _now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillRtWaveStats> {
+        None
+    }
+    fn fa_state_jsval(&self, _token: &str) -> Option<richer_strategy::strategy::value::JsVal> {
+        None
+    }
 }
 
 /// Real FA adapter over `richer_fa::FactorAggregator`.
@@ -237,6 +313,18 @@ impl LoopFa for RichFa {
         self.inner.build_factor_map(token, now_ms)
     }
 
+    fn build_trigger_factor_map(
+        &mut self,
+        token: &str,
+        now_ms: f64,
+        needed_keys: Option<&[String]>,
+    ) -> Option<FactorMap> {
+        self.inner
+            .build_trigger_factor_map(token, now_ms, needed_keys)
+            .ok()
+            .flatten()
+    }
+
     fn should_skip_tick_build(&mut self, token: &str, now_ms: f64) -> bool {
         self.inner.should_skip_tick_build(token, now_ms)
     }
@@ -284,6 +372,141 @@ impl LoopFa for RichFa {
 
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
         self.inner.get_factor_keys(now_ms).into_iter().collect()
+    }
+
+    fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64) {
+        self.inner.mark_buy_fire(token, fire_price_bnb);
+    }
+    fn clear_buy_fire(&mut self, token: &str) {
+        self.inner.clear_buy_fire(token);
+    }
+    fn set_buy_state_default(
+        &mut self,
+        token: &str,
+        buy_price_bnb: f64,
+        buy_price_usd: f64,
+        buy_time_ms: f64,
+        buy_signal_at_ms: f64,
+        now_ms: f64,
+    ) {
+        let bs = richer_fa::types::BuyState {
+            buy_price_bnb: Some(buy_price_bnb),
+            buy_price_usd: Some(buy_price_usd),
+            buy_time: Some(buy_time_ms),
+            buy_signal_at: Some(buy_signal_at_ms),
+            buy_executed_price_bnb: None,
+        };
+        self.inner.set_buy_state(token, &bs, "default", now_ms);
+    }
+    fn clear_buy_state(&mut self, token: &str, position_key: &str) {
+        self.inner.clear_buy_state(token, position_key);
+    }
+    fn mark_bought_by_point_type(&mut self, token: &str, point_type: Option<&str>) {
+        self.inner.mark_bought_by_point_type(token, point_type);
+    }
+    fn mark_entry_activity(&mut self, token: &str, as_of_ms: f64) {
+        self.inner.mark_entry_activity(token, as_of_ms);
+    }
+    fn mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool) {
+        self.inner.mark_entry_weak_zhuang(token, is_weak);
+    }
+    fn mark_rebought(&mut self, token: &str) {
+        self.inner.mark_rebought(token);
+    }
+    fn mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<f64>) {
+        self.inner.mark_last_exit_kind(token, kind, at_ms);
+    }
+    fn mark_last_exit_weak_zhuang(&mut self, token: &str, hit: bool) {
+        self.inner.mark_last_exit_weak_zhuang(token, hit);
+    }
+    fn arm_burst_cooldown(&mut self, token: &str, t0_ms: f64, own_wallets: &[String]) -> bool {
+        self.inner.arm_burst_cooldown(token, t0_ms, own_wallets)
+    }
+    fn clear_burst_cooldown(&mut self, token: &str) {
+        self.inner.clear_burst_cooldown(token);
+    }
+    fn burst_cooldown_view(
+        &self,
+        token: &str,
+        cfg: Option<&BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        self.inner.get_burst_cooldown_view(token, cfg)
+    }
+    fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool {
+        self.inner
+            .set_factor_pre_buy_factors(Some(token), projection.clone())
+    }
+    fn get_first_block_buyer_exit(&self, token: &str) -> Option<richer_fa::types::FirstBlockExit> {
+        self.inner.get_first_block_buyer_exit(token, None)
+    }
+    fn get_slam_no_cover_exit(&self, token: &str, now_ms: f64) -> Option<richer_fa::types::SlamHit> {
+        self.inner.get_slam_no_cover_exit(token, now_ms).ok().flatten()
+    }
+    fn get_post_fill_buy_stats(
+        &self,
+        token: &str,
+        position_key: &str,
+        now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillBuyStats> {
+        let _ = (position_key, now_ms);
+        self.inner.get_post_fill_buy_stats(token, None)
+    }
+    fn get_post_fill_wash_stats(
+        &self,
+        token: &str,
+        position_key: &str,
+        now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillWashStats> {
+        let _ = (position_key, now_ms);
+        self.inner.get_post_fill_wash_stats(token, None)
+    }
+    fn get_post_fill_rt_wave_stats(
+        &self,
+        token: &str,
+        position_key: &str,
+        now_ms: f64,
+    ) -> Option<richer_fa::types::PostFillRtWaveStats> {
+        let _ = position_key;
+        self.inner
+            .get_post_fill_rt_wave_stats(token, None, richer_fa::types::JsOptF64::Number(now_ms))
+    }
+    fn fa_state_jsval(&self, token: &str) -> Option<richer_strategy::strategy::value::JsVal> {
+        let st = self.inner.get_token_state(token)?;
+        use richer_strategy::strategy::value::JsVal;
+        let pairs = vec![
+            ("token".to_string(), JsVal::String(st.token_address.clone())),
+            ("createdAtMs".to_string(), JsVal::Number(st.created_at_ms)),
+            ("totalSupply".to_string(), JsVal::Number(st.total_supply)),
+            (
+                "platform".to_string(),
+                st.platform.clone().map(JsVal::String).unwrap_or(JsVal::Null),
+            ),
+            (
+                "creatorAddress".to_string(),
+                st.creator_address
+                    .clone()
+                    .map(JsVal::String)
+                    .unwrap_or(JsVal::Null),
+            ),
+            (
+                "symbol".to_string(),
+                st.symbol.clone().map(JsVal::String).unwrap_or(JsVal::Null),
+            ),
+            (
+                "name".to_string(),
+                st.name.clone().map(JsVal::String).unwrap_or(JsVal::Null),
+            ),
+            (
+                "currentPriceBnb".to_string(),
+                JsVal::Number(st.current_price_bnb),
+            ),
+            (
+                "lastFundsBnb".to_string(),
+                JsVal::Number(st.last_funds_bnb),
+            ),
+            ("graduated".to_string(), JsVal::Bool(st.graduated)),
+        ];
+        Some(JsVal::object_pairs(pairs))
     }
 }
 
@@ -657,6 +880,119 @@ pub trait LoopHooks {
     fn drain_inflight(&mut self, _state: &mut ReplayState) {}
 }
 
+/// Runtime context passed to the production T5/T6/T7 runtime (disjoint borrows
+/// of the engine's FA / sink / clock / config / tick index / shared debouncers).
+pub struct ReplayCtx<'a> {
+    pub fa: &'a mut dyn LoopFa,
+    pub sink: &'a mut dyn ReplaySink,
+    pub clock: &'a dyn Clock,
+    pub config: &'a ReplayConfig,
+    pub token_meta: &'a TokenMetaMap,
+    pub logger: &'a dyn Logger,
+    pub buy_signal_throttle: &'a mut BuySignalThrottle,
+    pub sell_confirm_debouncer: &'a mut SellConfirmDebouncer,
+    pub ticks: &'a [ReplayTick],
+    pub loop_count: u64,
+}
+
+/// Production runtime seam for the real buy/sell/execution paths. T4 scripted
+/// tests keep using `LoopHooks` when no runtime is attached.
+pub trait LoopRuntime {
+    fn run_buy_evaluation(
+        &mut self,
+        token_address: &str,
+        tick: Option<&Value>,
+        fire_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    );
+    fn fp_retry_due(&mut self, token_address: &str, tick_now: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) -> bool;
+    fn try_fp_retry(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
+        tick: &ReplayTick,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool;
+    fn premise_observe(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> PremiseVerdict;
+    fn premise_confirm_gate(
+        &mut self,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> PremiseConfirmGate;
+    fn hard_exit_hit(
+        &mut self,
+        kind: HardExitKind,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool;
+    fn emit_hard_exit_sell(
+        &mut self,
+        kind: HardExitKind,
+        token: &PoolToken,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome;
+    fn evaluate_sell_path(
+        &mut self,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick: &ReplayTick,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome;
+    fn on_sell_debounce_fire(
+        &mut self,
+        token_address: &str,
+        tick: Option<&Value>,
+        fire_ts: f64,
+        info: Option<&FireInfo>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    );
+    fn scan_stalled_sell_legs(&mut self, tick_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState);
+    fn scan_burst_cooldown(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState);
+    fn scan_premise_exit(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState);
+    fn scan_holdings_stop_loss(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState);
+    fn emit_sell_signal(
+        &mut self,
+        token: &PoolToken,
+        strategy: &Value,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome;
+    fn force_sell_one(
+        &mut self,
+        request: &ForceSellRequest,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> ForceSellOutcome;
+    fn drain_inflight(&mut self, state: &mut ReplayState);
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StatsWriteSummary {
     pub token_count: u64,
@@ -692,6 +1028,14 @@ pub trait ReplaySink {
     fn write_stats(&mut self, experiment_id: &str, stats: Value) -> Result<(), String>;
 
     fn destroy_tpa(&mut self) {}
+
+    // ── T5/T6/T7 row write seams (defaults no-op for T4 scripted sinks) ──
+    fn add_signal_insert(&mut self, _row: Value) {}
+    fn add_signal_update(&mut self, _signal_id: Value, _update_data: Value) {}
+    fn add_trade_insert(&mut self, _row: Value) {}
+    fn add_token_status_update_direct(&mut self, token_address: &str, status: &str) {
+        self.add_token_status_update(token_address, status, "");
+    }
 }
 
 // ───────────────────────────── config ─────────────────────────────
@@ -797,6 +1141,7 @@ pub struct ReplayEngine {
     pub fa: Box<dyn LoopFa>,
     pub hooks: Box<dyn LoopHooks>,
     pub sink: Box<dyn ReplaySink>,
+    pub runtime: Option<Box<dyn LoopRuntime>>,
     buy_debouncer: TickDebouncer,
     sell_confirm_debouncer: SellConfirmDebouncer,
     replay_yield: ReplayYielder,
@@ -868,6 +1213,7 @@ impl ReplayEngine {
             fa,
             hooks,
             sink,
+            runtime: None,
             buy_debouncer,
             sell_confirm_debouncer,
             replay_yield,
@@ -952,29 +1298,450 @@ impl ReplayEngine {
         v
     }
 
-    fn dispatch_buy_fires(&mut self, fires: Vec<richer_core::tick_debouncer::TickFireEvent>) {
+    fn dispatch_buy_fires(
+        &mut self,
+        fires: Vec<richer_core::tick_debouncer::TickFireEvent>,
+        ticks: &[ReplayTick],
+    ) {
         for ev in fires {
             let fire_ts = ev.fire_ts.to_number();
             self.state.metrics.debounce_fired += 1;
-            self.hooks
-                .run_buy_evaluation(&ev.token, ev.tick.as_ref(), fire_ts, &mut self.state);
+            if self.runtime.is_some() {
+                {
+                    let ctx = ReplayCtx {
+                        fa: &mut *self.fa,
+                        sink: &mut *self.sink,
+                        clock: &*self.clock,
+                        config: &self.config,
+                        token_meta: &self.token_meta,
+                        logger: &*self.logger,
+                        buy_signal_throttle: &mut self.buy_signal_throttle,
+                        sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                        ticks,
+                        loop_count: self.loop_count as u64,
+                    };
+                    let state = &mut self.state;
+                    if let Some(rt) = self.runtime.as_mut() {
+                        let mut ctx = ctx;
+                        rt.run_buy_evaluation(&ev.token, ev.tick.as_ref(), fire_ts, &mut ctx, state);
+                    }
+                }
+            } else {
+                self.hooks
+                    .run_buy_evaluation(&ev.token, ev.tick.as_ref(), fire_ts, &mut self.state);
+            }
         }
     }
 
     fn dispatch_sell_fires(
         &mut self,
         fires: Vec<richer_core::sell_confirm_debouncer::SellConfirmFireEvent>,
+        ticks: &[ReplayTick],
     ) {
         for ev in fires {
             let fire_ts = ev.fire_ts.to_number();
-            self.hooks.on_sell_debounce_fire(
-                &ev.token,
-                ev.tick.as_ref(),
-                fire_ts,
-                ev.info.as_ref(),
-                &mut self.state,
-            );
+            if self.runtime.is_some() {
+                let mut ctx = ReplayCtx {
+                    fa: &mut *self.fa,
+                    sink: &mut *self.sink,
+                    clock: &*self.clock,
+                    config: &self.config,
+                    token_meta: &self.token_meta,
+                    logger: &*self.logger,
+                    buy_signal_throttle: &mut self.buy_signal_throttle,
+                    sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                    ticks,
+                    loop_count: self.loop_count as u64,
+                };
+                let state = &mut self.state;
+                if let Some(rt) = self.runtime.as_mut() {
+                    rt.on_sell_debounce_fire(&ev.token, ev.tick.as_ref(), fire_ts, ev.info.as_ref(), &mut ctx, state);
+                }
+            } else {
+                self.hooks.on_sell_debounce_fire(
+                    &ev.token,
+                    ev.tick.as_ref(),
+                    fire_ts,
+                    ev.info.as_ref(),
+                    &mut self.state,
+                );
+            }
         }
+    }
+
+    fn premise_observe_call(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ticks: &[ReplayTick],
+    ) -> PremiseVerdict {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.premise_observe(token_address, factors, tick_ts, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .premise_observe(token_address, factors, tick_ts, &mut self.state)
+    }
+
+    fn premise_confirm_gate_call(
+        &mut self,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ticks: &[ReplayTick],
+    ) -> PremiseConfirmGate {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.premise_confirm_gate(token, factors, tick_ts, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .premise_confirm_gate(token, factors, tick_ts, &mut self.state)
+    }
+
+    fn hard_exit_hit_call(
+        &mut self,
+        kind: HardExitKind,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        tick_now: f64,
+        ticks: &[ReplayTick],
+    ) -> bool {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, &mut self.state)
+    }
+
+    fn emit_hard_exit_sell_call(
+        &mut self,
+        kind: HardExitKind,
+        token: &PoolToken,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ticks: &[ReplayTick],
+    ) -> TradeOutcome {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.emit_hard_exit_sell(kind, token, factors, now_ts, tick, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .emit_hard_exit_sell(kind, token, factors, now_ts, tick, &mut self.state)
+    }
+
+    fn evaluate_sell_path_call(
+        &mut self,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick: &ReplayTick,
+        ticks: &[ReplayTick],
+    ) -> TradeOutcome {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.evaluate_sell_path(token, factors, tick, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .evaluate_sell_path(token, factors, tick, &mut self.state)
+    }
+
+    fn scan_stalled_call(&mut self, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                rt.scan_stalled_sell_legs(ts, &mut ctx, state);
+            }
+        } else {
+            self.hooks.scan_stalled_sell_legs(ts, &mut self.state);
+        }
+    }
+
+    fn scan_burst_call(&mut self, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                rt.scan_burst_cooldown(ts, &mut ctx, state);
+            }
+        } else {
+            self.hooks.scan_burst_cooldown(ts, &mut self.state);
+        }
+    }
+
+    fn scan_premise_call(&mut self, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                rt.scan_premise_exit(ts, &mut ctx, state);
+            }
+        } else {
+            self.hooks.scan_premise_exit(ts, &mut self.state);
+        }
+    }
+
+    fn scan_stop_loss_call(&mut self, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                rt.scan_holdings_stop_loss(ts, &mut ctx, state);
+            }
+        } else {
+            self.hooks.scan_holdings_stop_loss(ts, &mut self.state);
+        }
+    }
+
+    fn drain_inflight_call(&mut self, ticks: &[ReplayTick]) {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                rt.drain_inflight(state);
+                let _ = &mut ctx;
+            }
+        } else {
+            self.hooks.drain_inflight(&mut self.state);
+        }
+    }
+
+    fn fp_retry_due_call(&mut self, token_address: &str, tick_now: f64, ticks: &[ReplayTick]) -> bool {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.fp_retry_due(token_address, tick_now, &mut ctx, state);
+            }
+        }
+        self.hooks.fp_retry_due(token_address, tick_now, &mut self.state)
+    }
+
+    fn try_fp_retry_call(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
+        tick: &ReplayTick,
+        tick_now: f64,
+        ticks: &[ReplayTick],
+    ) -> bool {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.try_fp_retry(token_address, token, factors, tick, tick_now, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .try_fp_retry(token_address, token, factors, tick, tick_now, &mut self.state)
+    }
+
+    fn force_sell_one_call(
+        &mut self,
+        request: &ForceSellRequest,
+        ticks: &[ReplayTick],
+    ) -> ForceSellOutcome {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.force_sell_one(request, &mut ctx, state);
+            }
+        }
+        self.hooks.force_sell_one(request, &mut self.state)
+    }
+
+    fn emit_sell_signal_call(
+        &mut self,
+        token: &PoolToken,
+        strategy: &Value,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ticks: &[ReplayTick],
+    ) -> TradeOutcome {
+        if self.runtime.is_some() {
+            let mut ctx = ReplayCtx {
+                fa: &mut *self.fa,
+                sink: &mut *self.sink,
+                clock: &*self.clock,
+                config: &self.config,
+                token_meta: &self.token_meta,
+                logger: &*self.logger,
+                buy_signal_throttle: &mut self.buy_signal_throttle,
+                sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+                ticks,
+                loop_count: self.loop_count as u64,
+            };
+            let state = &mut self.state;
+            if let Some(rt) = self.runtime.as_mut() {
+                return rt.emit_sell_signal(token, strategy, factors, now_ts, tick, &mut ctx, state);
+            }
+        }
+        self.hooks
+            .emit_sell_signal(token, strategy, factors, now_ts, tick, &mut self.state)
     }
 
     fn update_experiment_status(&mut self, status: &str) {
@@ -1269,7 +2036,7 @@ impl ReplayEngine {
         self.fa.register_token(addr, &info, tick.timestamp);
     }
 
-    fn emit_graduation_sell(&mut self, token: &PoolToken, evt: &GradEvent) -> TradeOutcome {
+    fn emit_graduation_sell(&mut self, token: &PoolToken, evt: &GradEvent, ticks: &[ReplayTick]) -> TradeOutcome {
         let addr = token.token.clone();
         if self.state.graduation_sold_tokens.contains(&addr) {
             return TradeOutcome::ok();
@@ -1313,13 +2080,13 @@ impl ReplayEngine {
                 short, funds_display, progress
             ),
         );
-        let result = self.hooks.emit_sell_signal(
+        let result = self.emit_sell_signal_call(
             token,
             &strategy,
             &factors,
             evt.ts_ms,
             None,
-            &mut self.state,
+            ticks,
         );
         if result.success {
             self.state.graduation_sold_tokens.insert(addr);
@@ -1327,7 +2094,7 @@ impl ReplayEngine {
         result
     }
 
-    fn consume_graduation_events(&mut self, up_to_ts: f64) {
+    fn consume_graduation_events(&mut self, up_to_ts: f64, ticks: &[ReplayTick]) {
         while self.state.grad_evt_idx < self.graduation_events.len() {
             let evt = self.graduation_events[self.state.grad_evt_idx].clone();
             if evt.ts_ms > up_to_ts {
@@ -1351,7 +2118,7 @@ impl ReplayEngine {
                 if token.status == "bought"
                     && !self.state.graduation_sold_tokens.contains(&evt.token)
                 {
-                    let result = self.emit_graduation_sell(&token, &evt);
+                    let result = self.emit_graduation_sell(&token, &evt, ticks);
                     if !result.success {
                         break; // failure: don't advance pointer; retry next tick
                     }
@@ -1361,7 +2128,7 @@ impl ReplayEngine {
         }
     }
 
-    fn force_sell_all_remaining(&mut self, last_ts: f64) {
+    fn force_sell_all_remaining(&mut self, last_ts: f64, ticks: &[ReplayTick]) {
         let holdings = self.state.get_all_holdings();
         if holdings.is_empty() {
             return;
@@ -1434,7 +2201,7 @@ impl ReplayEngine {
                 last_ts,
                 factors: factors.clone(),
             };
-            let outcome = self.hooks.force_sell_one(&req, &mut self.state);
+            let outcome = self.force_sell_one_call(&req, ticks);
             if !outcome.signal_saved {
                 continue;
             }
@@ -1590,7 +2357,7 @@ impl ReplayEngine {
                         Some(mut ts) => {
                             while ts + 1000.0 <= tick_ts {
                                 ts += 1000.0;
-                                self.hooks.scan_stalled_sell_legs(ts, &mut self.state);
+                                self.scan_stalled_call(ts, &ticks_snapshot);
                             }
                             scan_ts = Some(ts);
                         }
@@ -1601,9 +2368,9 @@ impl ReplayEngine {
                 // ③ virtual clock advance (buy uses tickNow; sell confirm uses tickTs)
                 let buy_fires = self.buy_debouncer.advance(tick_now);
                 let sell_fires = self.sell_confirm_debouncer.advance(tick_ts);
-                self.dispatch_buy_fires(buy_fires);
-                self.dispatch_sell_fires(sell_fires);
-                self.hooks.drain_inflight(&mut self.state);
+                self.dispatch_buy_fires(buy_fires, &ticks_snapshot);
+                self.dispatch_sell_fires(sell_fires, &ticks_snapshot);
+                self.drain_inflight_call(&ticks_snapshot);
 
                 // ④ 30s snapshot bucket + FA prune
                 if self.last_snapshot_ts.is_none()
@@ -1651,7 +2418,7 @@ impl ReplayEngine {
                         || tick_ts - self.last_burst_cd_scan_ts.unwrap_or(0.0) >= 1000.0)
                 {
                     self.last_burst_cd_scan_ts = Some(tick_ts);
-                    self.hooks.scan_burst_cooldown(tick_ts, &mut self.state);
+                    self.scan_burst_call(tick_ts, &ticks_snapshot);
                 }
 
                 // ⑦ premise deadline scan (1s virtual throttle)
@@ -1660,7 +2427,7 @@ impl ReplayEngine {
                         || tick_ts - self.last_premise_scan_ts.unwrap_or(0.0) >= 1000.0)
                 {
                     self.last_premise_scan_ts = Some(tick_ts);
-                    self.hooks.scan_premise_exit(tick_ts, &mut self.state);
+                    self.scan_premise_call(tick_ts, &ticks_snapshot);
                 }
 
                 // ⑧ FA factor increment (dust gate only wraps this line)
@@ -1701,19 +2468,19 @@ impl ReplayEngine {
                     let mut premise_skip_sell = false;
                     if self.config.premise_enabled {
                         if let Some(f) = factors.as_ref() {
-                            let verdict = self.hooks.premise_observe(
+                            let verdict = self.premise_observe_call(
                                 &tick.token_address,
                                 f,
                                 tick_ts,
-                                &mut self.state,
+                                &ticks_snapshot,
                             );
                             match verdict {
                                 PremiseVerdict::Holds => {
-                                    let cg = self.hooks.premise_confirm_gate(
+                                    let cg = self.premise_confirm_gate_call(
                                         &token,
                                         f,
                                         tick_ts,
-                                        &mut self.state,
+                                        &ticks_snapshot,
                                     );
                                     match cg {
                                         PremiseConfirmGate::Due => {
@@ -1751,32 +2518,32 @@ impl ReplayEngine {
                             ];
                             let mut handled = false;
                             for (kind, now_ts) in chain {
-                                if self.hooks.hard_exit_hit(
+                                if self.hard_exit_hit_call(
                                     kind,
                                     &tick.token_address,
                                     factors,
                                     tick_ts,
                                     tick_now,
-                                    &mut self.state,
+                                    &ticks_snapshot,
                                 ) {
-                                    let _ = self.hooks.emit_hard_exit_sell(
+                                    let _ = self.emit_hard_exit_sell_call(
                                         kind,
                                         &token,
                                         factors,
                                         now_ts,
                                         Some(&tick),
-                                        &mut self.state,
+                                        &ticks_snapshot,
                                     );
                                     handled = true;
                                     break;
                                 }
                             }
                             if !handled {
-                                let _ = self.hooks.evaluate_sell_path(
+                                let _ = self.evaluate_sell_path_call(
                                     &token,
                                     factors,
                                     &tick,
-                                    &mut self.state,
+                                    &ticks_snapshot,
                                 );
                             }
                         }
@@ -1786,20 +2553,20 @@ impl ReplayEngine {
                 {
                     // FP retry pending tickCheck (takes over this tick, no debounce touch).
                     // JS only builds factors when pendingOf && tickCheck hit.
-                    if self.hooks.fp_retry_due(&tick.token_address, tick_now, &mut self.state) {
+                    if self.fp_retry_due_call(&tick.token_address, tick_now, &ticks_snapshot) {
                         let extra = if factors_opt.is_none() {
                             self.fa.build_factor_map(&tick.token_address, tick_now)
                         } else {
                             None
                         };
                         let factors_for_retry = factors_opt.as_ref().or(extra.as_ref());
-                        let retried = self.hooks.try_fp_retry(
+                        let retried = self.try_fp_retry_call(
                             &tick.token_address,
                             &token,
                             factors_for_retry,
                             &tick,
                             tick_now,
-                            &mut self.state,
+                            &ticks_snapshot,
                         );
                         if retried {
                             continue;
@@ -1823,8 +2590,8 @@ impl ReplayEngine {
                             Some(&JsNum::number(tick_now)),
                         )
                         .map_err(|e| e.to_string())?;
-                    self.dispatch_buy_fires(fires);
-                    self.hooks.drain_inflight(&mut self.state);
+                    self.dispatch_buy_fires(fires, &ticks_snapshot);
+                    self.drain_inflight_call(&ticks_snapshot);
                 }
 
                 // ⑪ stop-loss holdings scan (virtual clock throttle)
@@ -1835,11 +2602,11 @@ impl ReplayEngine {
                             >= self.config.stop_loss_scan_ms.unwrap_or(0.0))
                 {
                     self.last_stop_loss_scan_ts = Some(tick_ts);
-                    self.hooks.scan_holdings_stop_loss(tick_ts, &mut self.state);
+                    self.scan_stop_loss_call(tick_ts, &ticks_snapshot);
                 }
 
                 // ⑫ graduation event consumption (tail of tick)
-                self.consume_graduation_events(tick_ts);
+                self.consume_graduation_events(tick_ts, &ticks_snapshot);
 
                 // ⑬ processed++ / periodic progress + fire-and-forget flush
                 processed += 1;
@@ -1882,7 +2649,7 @@ impl ReplayEngine {
                     let end_ts = last_tick_ts + horizon;
                     while scan_ts + 1000.0 <= end_ts {
                         scan_ts += 1000.0;
-                        self.hooks.scan_stalled_sell_legs(scan_ts, &mut self.state);
+                        self.scan_stalled_call(scan_ts, &ticks_snapshot);
                     }
                     self.last_stalled_scan_ts = Some(scan_ts);
                 }
@@ -1891,18 +2658,18 @@ impl ReplayEngine {
             let buy_fires = self
                 .buy_debouncer
                 .advance(last_tick_ts + 10.0 * 60.0 * 1000.0);
-            self.dispatch_buy_fires(buy_fires);
+            self.dispatch_buy_fires(buy_fires, &ticks_snapshot);
             // sell confirm window max freeze + 1
             let sell_fires = self
                 .sell_confirm_debouncer
                 .advance(last_tick_ts + self.config.max_sell_debounce_ms + 1.0);
-            self.dispatch_sell_fires(sell_fires);
-            self.hooks.drain_inflight(&mut self.state);
+            self.dispatch_sell_fires(sell_fires, &ticks_snapshot);
+            self.drain_inflight_call(&ticks_snapshot);
 
             // graduation tail drain before force sell
-            self.consume_graduation_events(f64::INFINITY);
+            self.consume_graduation_events(f64::INFINITY, &ticks_snapshot);
             // force sell all remaining
-            self.force_sell_all_remaining(last_tick_ts);
+            self.force_sell_all_remaining(last_tick_ts, &ticks_snapshot);
 
             if self.config.write_buffer_enabled && self.sink.pending_flush_count() > 0 {
                 self.sink.flush(&self.config.experiment_id)?;
