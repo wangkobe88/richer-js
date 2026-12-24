@@ -268,3 +268,117 @@ spec 的 6 个目标模块主链（常量/topic0/解码/精度双轨/池发现/W
 ## 6. 放行条件
 
 修正 B1–B7 并由 Lead 签字/登记相关 DIV 后，可重新提交轻量复审（重点复核：§8.4/EOQ-1 契约与实现计划门、EOQ-2/3 建议与 divergence、§2.7.8 L690、§9 15 条状态表、§6/§7 fixture schema 与注入/harness 清单、§4.6/L466 修正）；主体公式与引擎接线无需重审全部，但 B1/B6 的任何改动需同步核对 fixture 期望与 Rust 接口定义。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `c560e62e`）
+
+- 复验对象：`docs/rust-migration/specs/richer-collector/external-market.md`，commit `c560e62e`，1275 行；实测 sha256 = `91bf8c55e88aec572539f4f11859c869a9de834aa78f04e1e1648362e107d4df`（与协调消息一致）。
+- 同步对象：`docs/rust-migration/divergence.json`（当前含 `DIV-M4-001`/`DIV-M4-002`/`DIV-M4-003`）；核验时工作区 HEAD `18178b10`（r2 记录修订时 `17996819`）。
+- 基线核验：`git diff 093732b3..HEAD --` 6 个目标 JS、引擎 3 文件、`config/default.json`、两份 `_test_external_*` **仍为 0 字节差异**；`node test/_test_external_market_watcher.cjs` rc=0、`node test/_test_external_trailing_exit.cjs` rc=0（8/8）。
+- 方法：逐节读 r2 全文与 §12 闭合表；独立 Node 探针复测 Decimal 新语义声明、method 集合、ethers `provider.call` 形状、`ws` require 缓存机制、`PancakeSwapV2Trader` 常量、`createProvider` 可观测性；对照 `divergence.json` 实际条目。只改本报告，不改 spec/代码，不 commit。
+
+### 7.1 总体结论
+
+**最终结论：FAIL（轻量残留；B1–B7 的主体设计/事实均已闭合，无设计返工项；修正 R1–R6 后可直接判 PASS，无需重审全部公式）。**
+
+| 项 | 复验结果 | 说明 |
+|---|---|---|
+| B1 Decimal 硬约束/精确语义/方案 A/B 闸门 | **基本闭合，残留 R4** | §2.2.5 新增的 8 条语义、运算集合、tie/科学计数/toNumber/toFixed/非法构造等与 Node 实测匹配；§8.4 已改 blocking design constraint、无 DIV 妥协、方案 A/B + 依赖先评审门；但 §2.2.5 L176 `new D(2).pow(192)` 精确性表述在默认 precision 20 下实测为假（须标明 D60），且 Option A「U256 尾数运算」对 60 位乘法/除法中间量不足 |
+| B2 EOQ-2 / DIV-M4-001 fail-closed | **主体闭合** | §2.7.1.1 两态+第三态（配置非法硬 throw）+ Rust 契约（managed 抑制/告警/降级态/15s 重试/恢复解除）完整；DIV-M4-001 已登记 accepted-lead；残留小点：init 时持仓尚未加载（须由恢复/毕业钩子补挂，§2.7.3 L652 仍以 JS `if watcher` 描述） |
+| B3 EOQ-3 / DIV-M4-002 DB 恢复 | **基本闭合，残留 R5** | 已核实并写入 `wss_events payload=info`、flap graduation `dexPool+quoteToken`、`token_quote_set.quoteToken`、four.meme `quote`、FA tick write-once/`noteGraduation` 不写 quoteToken；restore 与 `_liveGraduatedInfo` 补全+回退规则已写；**但通用 `_liveGraduatedInfo` 分支（FA `st.graduated=true, quoteToken=null` 且 DB 成功无 gradRow）未明确 `graduated` 保持 true** |
+| B4 quoteAddress 来源 | **闭合** | §2.7.8 L756/L761–764 明确 PCS `quoteAddress/quoteToken` 唯一来源 `gradInfo.quoteToken`，trailing/`metadata.externalMarket.quoteToken` 不参与路由；`_executeSellLive` 可执行段行号改为 L5045–5074（PCS options L5063–5066），与实测一致；含反例与测试项 |
+| B5 EOQ 15 状态表 / EOQ-5 默认复刻 | **基本闭合，残留 R1** | §9 15 条状态全部填写（EOQ-5/6/4/7/8/9/11/12/13/14/15 `accepted-replicate`；EOQ-1 `accepted-lead`；EOQ-2/3 `accepted-lead-with-DIV-001/002`）；§6.6/§8.1 已写默认复刻、串行需新 DIV；**但 EOQ-10 / DIV-M4-003 状态把已登记条目写成「待登记/未在 divergence.json」** |
+| B6 Fixture 可实施性 | **基本闭合，残留 R2/R3/R6** | `$jsDecimal` 协议/schema、`$jsBigInt` 更正、fake clock/timer、deferred 竞态、私有函数 `Module._compile`、`readDecimals` ABI 不可达、`BlockTag` 方法级 trait、零网络与静态形状锚/大 fixture manifest 均已补；**但 JS fake WS 注入配方 `require.cache['ws']` 实测无效；JS oracle provider 用 ethers.Contract 需 `call(tx)` 适配层未写；trader 漂移对比 QUOTE_CANDIDATES 含 WBNB 与 SOURCES 9 项不相等** |
+| B7 §4.6/错误码事实 | **闭合** | §4.6 L908 与 §2.6 L557 已按实测改：`'0'` 峰→分支 A 新高不 div(0)；`'NaN'/'Infinity'`→分支 B `drawdownPct=NaN`、shouldSell=false；`'abc'`→`[DecimalError] Invalid argument: abc`。§2.5.3 L491/§4.20 L922 已写 anchor/RPC 错误码原样保留（`NETWORK_ERROR` 实测）→ 仅无 code 才 `SUBSCRIBE_FAILED`；首锚失败回滚与 `NO_PAIR` 守卫已补 |
+| 非阻断 17 条 | **基本闭合，残留 R7/R8** | §12 表逐条对应；仅 §2.5.1 env 边界新注表述不准确、少量数字/计数笔误（见 §7.3） |
+
+### 7.2 r2 实测证据（Node v23.4.0，零 DB/零网络）
+
+| 探针 | 实测 | 对照 r2 |
+|---|---|---|
+| `new D(2).pow(192)`（默认 precision 20） | `6.2771017353866807638e+57`（20 位有效数字，非 58 位） | **反例：§2.2.5 L176 未写实例；`new D60(2).pow(192)` 才是 58 位精确 `6277101735386680763835789423207666416102355444464034512896`** |
+| `new D60('123456789012345678901234567890123456789012345678').pow(2)` | `1.52415787532388367504953515625666819450083828731534827034278e+94`；D20 同表达式 `1.524157875323883675e+94` | 支持「按 60 位舍入」须明确 D60 |
+| `new D(10).pow(-12/-36)` | `'1e-12'`/`'1e-36'`（D20 亦精确） | 与 L176 一致 |
+| `new D('24.999999999999999999').gte(25)` / `'25.000000000000000000'` | false / true | 与 L178 一致 |
+| `new D(0.001)` / `new D(1e-7)` / `new D(1e21)` / `new D('1e-400')` | `'0.001'`/`'1e-7'`/`'1e+21'`/`'1e-400'` | 与 L172/L179 一致 |
+| `new D('0.123456789012345678901234567890')`；`new D(D60(同串))` | 均 `'0.12345678901234567890123456789'`（29 位有效，尾零去） | 与 L171「保留 29 位」一致（措辞「原样」略松） |
+| `'1'+'0'*50+'1'` → `toString` | `'1.000000000000000000000000000000000000000000000000001e+51'` | 与 L179 一致（52 位） |
+| `'1'+'0'*59+'1'` → `toString` | `'1.000000000000000000000000000000000000000000000000000000000001e+60'`（**61 位数字**） | L179 标注「60 位」笔误（实为 61 位） |
+| `1.005.toFixed(2)`；`25.1` 比较 | `'1.01'`；`new D('25.1').eq(25.1)===true` | 一致 |
+| `new D(1)` 实例检测 | `'isDecimal' in inst === false`；`inst.constructor.precision===20` | 与 L173 一致 |
+| 6 文件 Decimal 方法 grep | 实际使用 `plus/minus/times/div/pow/gte/gt/lt/lte/isFinite/isZero/toFixed/toNumber/toString`；`.floor(` 命中 `Math.floor`；无 `sd/dp/toPrecision/toExponential/round/ceil/abs/neg`；**pow 实参仅整数**（192、2、整数 decimals/diff −36..36） | 运算集合声明成立；**§2.2.3 L211「pow(负数) 支持小数次幂」措辞错误**（是负整数指数，无小数指数需求） |
+| `require.resolve('ws')` | `/Users/nobody1/Desktop/Codes/richer-js/node_modules/ws/index.js`；`require.cache['ws']` 为 `false`（无此键）；`require('ws')` 返回类（`typeof=function`，静态 `OPEN=1/CONNECTING=0`） | **反例：§7.2 L1040「require.cache['ws']」注入方式无效** |
+| ethers `provider.call(tx)` 形状（`getPair()` / `{blockTag:0}` / `{blockTag:123}`） | tx 为 `{to,data}`；带 blockTag 时为 `{blockTag:0|123,to,data}` | JS oracle provider 必须实现 `call(tx)`；方法级表需适配层 |
+| `PancakeSwapV2Trader.js` 常量 | `QUOTE_CANDIDATES` 长度 **10**（首项 `WBNB_LC`）+ 9 候选；`SOURCES.V2_QUOTE_CANDIDATES` 长度 **9**（不含 WBNB） | **§7.4 L1070「逐项断言相等」naive 会红**（须排除/切片 WBNB） |
+| `createProvider` 可观测性 | `p._timeoutMs===8000`，`p._getConnection().timeout===8000`；实例自有键仅 `_timeoutMs`（`_options` 不存在） | `batchMaxCount/staticNetwork` 不可直接读写（见 E3） |
+| `divergence.json` | 条目 001/002/003 均在；003 `status:"accepted-lead (2026-12-24 EOQ-10)"`，由 `c560e62e` 新增 | **反例：spec 头部/§9/§9.1/§12 仍称 003 未登记/待 Lead** |
+
+### 7.3 r2 残留必须修正项（修正后 PASS）
+
+#### R1. DIV-M4-003 登记状态与仓库/裁定矛盾（必改）
+
+**位置**：spec 头部 L5、§9 总规则 L1143、EOQ-10 行 L1156、§9.1 L1169/L1171、§12 L1256、验收 L1206。
+
+**事实**：`docs/rust-migration/divergence.json` L127–132 已登记 `DIV-M4-003`（module `richer-collector/external-market API`，summary：Rust 增加 Clock 注入参数/API 形状，行为与 JS 相同，仅测试/确定性用途；`status: "accepted-lead (2026-12-24 EOQ-10)"`，随 commit `c560e62e` 入库）。spec 仍写「`DIV-M4-001`/`DIV-M4-002` 见 divergence.json（commit `6bf3ab66`）」「DIV-M4-003（建议，未在 divergence.json）」「待 Lead 决定/登记」「divergence.json 尚未登记，建议 Lead 补 DIV-M4-003」。
+
+**正确期望**：全篇同步为「DIV-M4-001/002/003 均已登记 accepted-lead（003 随 `c560e62e`/EOQ-10 登记）」；EOQ-10 口径改为「业务行为默认逐位复刻 + Rust 按已登记 DIV-M4-003 提供显式 `PoolDiscoveryConfig`/缓存上下文/`now_sec`（Clock）参数；默认值保持 0.01/18/3600/5000/100，不改变默认输出」；§9.1/§12/§10.2 删「待登记」措辞。
+
+#### R2. Fixture 配方错误：`require.cache['ws']` 无法注入 fake WebSocket（必改）
+
+**位置**：§7.2 L1040。
+
+**反例（实测）**：`require.resolve('ws') === '.../node_modules/ws/index.js'`，`require.cache['ws']` 为 `false`（Node `require.cache` 以解析后的绝对路径为键）。按 r2 原文在 `require('ankr-ws-client.js')` 前写 `require.cache['ws'] = ...` 不会替换 `ws`；且 `ankr-ws-client.js` 模块加载时就把 `WebSocket` 捕获到模块作用域（L17），若此前已被 watcher/其它用例加载，后续替换也不生效。
+
+**正确期望**：harness 改为以下之一并写明：① 在首次 require `ankr-ws-client.js` 前执行 `const p=require.resolve('ws'); require.cache[p]={id:p,filename:p,loaded:true,exports:FakeWebSocket};` 并删除 `ankr-ws-client.js` 的 `require.cache` 条目（或每用例重载）；② 拦截 `Module._load`，对 request `'ws'` 返回 fake。fake 需提供静态 `OPEN/CONNECTING/CLOSING/CLOSED`、`on/removeAllListeners/send/ping/close/terminate/readyState`（这些 spec 已列，正确）。同理 pool-discovery 的「每 case 清 require.cache」也须写 `require.resolve(...)` 路径键（或 `Module._load`），避免误写裸模块名。
+
+#### R3. JS oracle provider「方法级 stub」与 `ethers.Contract` 实际接口不匹配（必改/须写明适配层）
+
+**位置**：§6.1 L960、§6.3 L962、§7.2 L1042/L1053、§7.4 L1072/L1074。
+
+**事实**：`pool-discovery` 与 `watcher._factoryV2/_factoryV3/V3 pool` 全部通过 `new ethers.Contract(addr, ABI, provider)` 发起读；ethers 只会调用 provider 的 `call(tx)`（实测 tx 为 `{to, data}`，带 block 时为 `{blockTag:0|123, to, data}`），不会调用方法级 `getPair/getPool/getReserves/...`。现有 watcher 测试（含 V3-only）也是提供 `{getBlockNumber, call(tx)}` 并用 `ethers.Interface` 编解码。r2 写「provider 用方法级 stub（§6.6 EvmRpc 方法响应表）」；若 recorder 直接把方法级对象作为 `provider` 传给 JS，会立即失败（`provider.call is not a function`）。
+
+**正确期望**：明确区分两侧——
+- **Rust**：按 §6.6 方法级 `EvmRpc` trait（已定义 `BlockTag`，与实测 tx.blockTag 对应；`Latest` vs `Number(0)` 保持）。
+- **JS oracle 录制**：harness 必须构造 ethers 兼容 provider：`{ getBlockNumber(), call(tx) }`；`call(tx)` 用各 ABI 的 `ethers.Interface` 解码 `tx.data` 的 selector+args、从方法级响应表（含 `tx.blockTag` 归一化为 `latest`/number）查响应，并用 `Interface.encodeFunctionResult` 返回十六进制；表项缺失/`$jsThrow` 时 reject 对应 Error（保留 error message/code）。fixture 仍存方法级表（便于 Rust 对拍），但需注明其为「经 ethers adapter 解码后」的中间表示；或将 harness adapter 明确列为 `m4-external-market-harness.cjs` 的必做组件。
+
+#### R4. Decimal 硬约束中的两处事实/可行性错误（必改）
+
+**位置**：§2.2.5 L176、§2.2.3 L211、§8.4 L1125/L1133。
+
+1. **`pow(192)` 实例**：L176 写「`new D(2).pow(192)` 58 位精确」。实测默认 precision 20 时 `new D(2).pow(192)` = `6.2771017353866807638e+57`（20 位，**非** 58 位精确）；仅 `new D60(2).pow(192)`（swap-decoder 的 precision-60 实例）才是 58 位精确 `6277101735386680763835789423207666416102355444464034512896`。请把 L176 与 §8.4 L1133 的 `pow(192)` 明确标为 D60/swap-decoder 实例；同时把 `new D(sqrt48).pow(2)` 同样标 D60（D20 实测 `1.524157875323883675e+94`，D60 为 60 位）。
+2. **小数次幂措辞**：§2.2.3 L211 仍写「decimals0−decimals1 为负时 decimal.js `pow(负数)` 支持小数次幂（如 6-18=-12 → 10^-12 精确）」。实际是**负整数指数**（精确），本模块 6 文件所有 `pow` 实参均为整数（192、2、整数 decimals/diff）；无需实现小数/分数指数 `pow`。请把「小数次幂」改为「负整数指数」并据此收窄方案 A/B 的 `pow` 范围（也避免实现者误做 sqrt/exp/ln）。
+3. **方案 A 中间精度**：§8.4 L1125 写「必须实现 uint256 大整数辅助或复用自研 U256 作为尾数运算」。60 位有效数字尾数可存 U256（2^256≈1.16e77，78 位十进制），但 `times/pow(2)/div` 的中间乘积/被除数可达 ~120 位（~400 bit），U256 会溢出；方案 A 须明确支持 ≥2×precision 的中间量（如 decimal.js 风格十进制数字数组，或 U512/动态大整数/长除法实现），并说明 `toNumber` 可直接复用 `richer-core::jsnum` 的 decimal→f64 正确舍入（避免另写一套易错舍入）。方案 B 依赖闸门描述已合格。
+
+#### R5. DIV-M4-002 通用 `_liveGraduatedInfo` 分支：FA `graduated=true` 在 DB 无 gradRow 时必须保持 true（安全契约歧义，必改）
+
+**位置**：§2.7.3 L666–670（尤其 L668）。
+
+**问题**：restore 路径 L662–664 明确写了「DB 成功但无 gradRow：若 `st && st.graduated` → JS 短路 `{graduated:true, quoteToken: st.quoteToken ?? null, dexPool:null}`」；但通用 `_liveGraduatedInfo`（卖单路由）L668 只写「FA `st.graduated` 但 `st.quoteToken==null` → 查 DB 补全（同上 merge；DB 失败时返回 `{graduated:true, quoteToken:null, dexPool:null}` 保持 JS 的 graduated=true/null 语义，PCS 仍单跳）」，**未写 DB 成功但无 gradRow（或 DB 返回空行）时 `graduated` 仍为 true**。JS 语义中 FA `st.graduated=true` 是 write-once 可信事实（`_liveGraduatedInfo` L5629 短路 true）；若 Rust 按「DB 补全」写成 `graduated=!!gradRow`，在 DB 尚无/漏 graduation 行但内存已 noteGraduation 的票上会返回 `graduated=false` → `_executeSellLive` 不走 PCS 而走平台内盘 trader（毕业票 TM2 必 revert），直接破坏卖单路由安全。
+
+**正确期望**：L668 显式写公式：`graduated = true`（FA `st.graduated` 恒保留）；`dexPool = gradRow?.payload?.dexPool`（lower 或 null）；`quoteToken = normNonNative(gradRow.payload.quoteToken) || normNonNative(gradRow.payload.quote) || normNonNative(quoteRow?.payload?.quoteToken) || normNonNative(st.quoteToken)`；DB 查错仍返回 `{graduated:true, quoteToken:null, dexPool:null}`（JS 短路结果）；补测试 `em_wiring_general_live_graduated_info_fa_true_db_empty`（FA true/quote null + DB 空 → graduated=true，PCS 路由仍单跳）。
+
+#### R6. EOQ-13 链地址漂移锁：trader `QUOTE_CANDIDATES` 含 WBNB（10）与 `SOURCES.V2_QUOTE_CANDIDATES`（9）不可直接逐项相等（必改）
+
+**位置**：§7.4 L1070；§9 EOQ-13 L1159；§10.1 `chain_configs_trader_drift_lock` L1180。
+
+**事实**：`PancakeSwapV2Trader.js` 的 `QUOTE_CANDIDATES` 首项为 `WBNB_LC`，共 10 项；`chain-configs.js` 的 `V2_QUOTE_CANDIDATES`（SOURCES 导出）共 9 项、不含 WBNB（WBNB 在 `CHAINS.bsc.v2Quotes` 置顶）。按 r2「抽取 router/factory/WBNB/QUOTE_CANDIDATES 与 SOURCES 逐项断言相等」会因长度/首项不符直接红。
+
+**正确期望**：写明断言口径：`QUOTE_CANDIDATES[0].toLowerCase() === WBNB_LC` 且 `QUOTE_CANDIDATES.slice(1)` 与 `SOURCES.V2_QUOTE_CANDIDATES` 逐项相等（或两边小写集合相等且 SOURCES 不含 WBNB）；并说明 `PANCAKE_V3_*`/`UNIVERSAL_ROUTER` 常量（链配置注释出处为 PancakeSwapV3Trader/UniversalRouterTrader）是否纳入同一 drift 锁或另列（当前仅 V2 trader 源）。
+
+### 7.4 r2 非阻断勘误（建议顺手改）
+
+- E1 **§2.5.1 L430 env 边界新注不准确**：实测代码 `urls = explicitWs && opts.provider ? {wsUrl: explicitWs, httpUrl:null} : resolveAnkrUrls(this.chain)`。因此 `opts.provider` 单独提供**且未设 `config.wsUrl/endpoint`** 才需要 env；`opts.provider + config.wsUrl` 可跳过 `resolveAnkrUrls`。仅 `opts.wsClient` 无 provider 时（即使给了 `config.wsUrl+httpUrl`）仍会走 `resolveAnkrUrls`（`explicitWs && opts.provider` 为 false）。建议按四组合逐条写清。
+- E2 **§2.2.5 L179 位数笔误**：`"1"+"0"*59+"1"` 共 61 位（toString 指数 `e+60` 正确），非「60 位」；建议改「61 位」或改样例 `0*58`。L171「new D20(D60_instance)（实测 `0.123…` 原样保留 29 位…）」把 D60 实例与字符串样例混写，建议分开标注。
+- E3 **§7.4 L1072 `createProvider` 配置断言**：实测实例自有属性仅 `_timeoutMs`（`8000` 可断言）、`_getConnection().timeout`（8000）可断言；`batchMaxCount/staticNetwork` 无公开/自有可读字段。建议 fixture 断言 timeout + 构造不触发网络/chainId 调用（staticNetwork 行为），`batchMaxCount:1` 用源码锁或构造参数 spy，不要把 options 当可读对象。
+- E4 **§2.5.3 L466 错误码措辞**：`getPair 异常不 catch（原样传播，无 .code → WATCH_FAILED）` 建议改为「ethers 错误码原样保留（如 `NETWORK_ERROR`）；仅无 code 才 `WATCH_FAILED`」与 L491/L922 统一。
+- E5 **DIV-M4-001 时机措辞**：§2.7.1.1 L614 表 A「立即把当前所有持仓已毕业 token 加入 managed」——init 先于 `_initializeLiveTrader`/`_loadHoldingsLive`（§2.7.1 L595），此时持仓尚未恢复；应在表 A/§2.7.3 L652 明确「降级态下恢复持仓钩子仍必须执行（不被 `if (watcher)` 跳过），在恢复/毕业钩子处加入 managed」，L621 已有该要求，前置表述对齐即可。并说明失败重建成功后置 `enabled=true/watcher` 并解除 degraded。
+- E6 **头部计数**：L5「16 非阻断」与 §12「17 条」不一致（r1 实际列 17 条）。
+- E7 **§4/§7.2 竞态顺序措辞**：L525「onPrice 两次：先 `v2-sync` 后 `v2-swap`（具体先后取决于哪次 await 先恢复）」建议写成「默认解析序（#1 先）→ sync 后 swap；反向解析序 → swap 先 sync 后（fixture 两个 case）」，避免读者误以为恒为 sync 先。实测按 resolver 顺序解析与反向解析确会改变事件序。
+- E8 **§7.2 pool-discovery 模块重载与 watcher 引用**：若重载 pool-discovery，watcher 持有的旧引用不会更新；harness 宜按 fixture 类别在独立子进程/全新 require 环境中运行或在重载后重新 require watcher；建议在 §7.2 明示。
+
+### 7.5 放行判断
+
+- **B1–B7 的技术主体闭合**：Decimal 硬约束/语义/方案 A-B 依赖闸门、DIV-M4-001 fail-closed 契约、DIV-M4-002 restore DB 补全与回退、B4 quoteAddress、EOQ 15 条状态、`$jsDecimal`/schema/deferred/时钟/零网络边界、§4.6 与错误码事实修正均已到位，无需重审公式主体或重新设计。
+- 但 r2 仍有 **R1（DIV-M4-003 登记状态矛盾）、R2（fake WS 注入配方无效）、R3（JS provider 适配层缺失）、R4（pow192 实例/小数次幂/Option A 中间宽度）、R5（DIV-M4-002 FA true 保持歧义）、R6（trader 漂移 WBNB 列表不等）** 六项需修正（均属文档/契约/录制配方层面，不改 JS、不改主体算法）。
+- 因此 r2 复验结论：**FAIL（轻量残留；修正 R1–R6 后可判 PASS，E1–E8 建议同批处理）**。
