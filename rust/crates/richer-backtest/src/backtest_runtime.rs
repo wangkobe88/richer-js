@@ -349,6 +349,23 @@ impl BacktestRuntime {
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdGenerator>,
     ) -> Result<Self, String> {
+        if init.premise_enabled {
+            return Err("M2-T5 premise 运行时尚未接线（显式 fail-loud，不静默跳过）".to_string());
+        }
+        if init.signal_gate_real {
+            if let Some(fp) = init
+                .strategy_engine
+                .strategies()
+                .iter()
+                .filter_map(|s| s.signal_gate.as_ref().map(|g| g.fp_retry))
+                .find(|n| n.is_finite() && *n > 0.0)
+            {
+                return Err(format!(
+                    "M2-T5 FP retry 尚未接线（leg fpRetry={}，显式 fail-loud）",
+                    fp
+                ));
+            }
+        }
         let cards_enabled = init.per_card_bnb.is_some();
         let per_card_bnb = init.per_card_bnb.unwrap_or(0.0);
         let exec = BacktestExecution::new(

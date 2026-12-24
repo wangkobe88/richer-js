@@ -505,6 +505,25 @@ fn t6_sell_confirm_window_fires_after_debounce_and_traces() {
 }
 
 #[test]
+fn t5_unwired_premise_and_fp_retry_fail_loud() {
+    let mut init = base_init(buy_pure());
+    init.premise_enabled = true;
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let err = BacktestRuntime::new(init, clock.clone(), ids.clone()).err().unwrap();
+    assert!(err.contains("premise"), "{}", err);
+
+    let buy = json!({
+        "id": "buy_fp", "name": "GateBuy", "action": "buy", "priority": 1,
+        "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1, "fpRetry": 2}
+    });
+    let mut init2 = base_init(buy);
+    init2.signal_gate_real = true;
+    let err2 = BacktestRuntime::new(init2, clock, ids).err().unwrap();
+    assert!(err2.contains("FP retry"), "{}", err2);
+}
+
+#[test]
 fn t6_stop_loss_hard_exit_blocks_strategy_sell() {
     let sell = json!({
         "id": "sell_1", "name": "SellA", "action": "sell", "priority": 1,
