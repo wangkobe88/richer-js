@@ -315,7 +315,8 @@ impl SleepSink for NoopSleep {
 
 pub trait PullTicksSource {
     /// Returns the mem-pull result JS value (rows/anchorTickCount/capped) or Null/falsy on miss.
-    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> JsVal;
+    /// `Err(message)` models a rejected `pullTicks` promise (caught by the chain).
+    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String>;
 }
 
 pub trait WaitIdleSource {

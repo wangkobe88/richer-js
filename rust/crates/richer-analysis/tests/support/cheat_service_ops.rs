@@ -144,16 +144,16 @@ struct MockPull {
     args: PullArgs,
 }
 impl PullTicksSource for MockPull {
-    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> JsVal {
+    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
         self.args.0.borrow_mut().push((token.to_string(), anchor_ms));
-        match &self.mode {
+        Ok(match &self.mode {
             PullMode::Hit(mem) => clone_plain_json(mem),
             PullMode::Miss => JsVal::object_pairs([
                 ("rows", JsVal::array(Vec::new())),
                 ("anchorTickCount", JsVal::Number(0.0)),
                 ("capped", JsVal::Bool(false)),
             ]),
-        }
+        })
     }
 }
 

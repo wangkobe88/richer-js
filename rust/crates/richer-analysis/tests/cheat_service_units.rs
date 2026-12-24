@@ -586,7 +586,7 @@ fn service_act_front_prebuilt_and_chain_paths() {
     // Chain path (four-key judge, no arm/trace) + cooldown + pull throws
     struct RowsPull(Rc<RefCell<Vec<(String, Option<f64>)>>>);
     impl PullTicksSource for RowsPull {
-        fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> JsVal {
+        fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
             self.0.borrow_mut().push((token.to_string(), anchor_ms));
             let rows: Vec<Value> = (0..9).map(|i| json!({
                 "block_time": format!("2026-10-30T00:00:{:02}.000Z", i),
@@ -596,11 +596,11 @@ fn service_act_front_prebuilt_and_chain_paths() {
                 "trader_address": format!("0xflow{}", i), "sender_address": format!("0xflow{}", i),
                 "token_amount": 1000, "quote_token": null,
             })).collect();
-            obj(vec![
+            Ok(obj(vec![
                 ("rows", d(Value::Array(rows))),
                 ("anchorTickCount", JsVal::Number(9.0)),
                 ("capped", JsVal::Bool(false)),
-            ])
+            ]))
         }
     }
     let args: Rc<RefCell<Vec<(String, Option<f64>)>>> = Rc::new(RefCell::new(Vec::new()));
@@ -1021,9 +1021,9 @@ impl SleepSink for SharedMarker {
     fn sleep_ms(&mut self, ms: f64) { self.0.borrow_mut().push(format!("sleep:{}", ms)); }
 }
 impl PullTicksSource for SharedMarker {
-    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> JsVal {
+    fn pull_ticks(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
         self.0.borrow_mut().push(format!("pull:{}:{:?}", token, anchor_ms));
-        JsVal::object_pairs([("rows", JsVal::array(vec![]))])
+        Ok(JsVal::object_pairs([("rows", JsVal::array(vec![]))]))
     }
 }
 

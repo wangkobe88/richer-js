@@ -16,10 +16,7 @@ pub mod types;
 use richer_strategy::JsVal;
 
 use crate::buy_point::gate_layer::cheat_gate_info;
-use crate::cheat_grade::{grade_observation, levels_from_observation};
-use crate::cheat_result_mapper::{
-    build_observation, EXT_PHENOMENON_IDS, PHENOMENON_IDS,
-};
+use crate::cheat_result_mapper::build_observation;
 use crate::engine_contract::JsThrowError;
 use crate::jsutil::{is_num, js_lt, prop};
 use crate::sell_side::stall_restart::evaluate_stall_restart_val;
@@ -65,102 +62,15 @@ pub fn stall_restart_jsval(derived: &JsVal) -> (bool, JsVal) {
 }
 
 /// Default CF1 factor cheat judge (`judgeCheatFactor()` with no snapshot/opts).
+/// Single owner: `factor_checks::responders` (§1.2 `factor-responders.js`).
 pub fn judge_cheat_factor_default() -> Result<JsVal, String> {
-    let ph = JsVal::object_from(
-        PHENOMENON_IDS
-            .iter()
-            .map(|id| ((*id).to_string(), JsVal::Null))
-            .collect(),
-    );
-    let ext = JsVal::object_from(
-        EXT_PHENOMENON_IDS
-            .iter()
-            .map(|id| ((*id).to_string(), JsVal::Null))
-            .collect(),
-    );
-    let obs = JsVal::object_pairs([
-        ("phenomena", ph),
-        ("extLevels", ext),
-        ("activityLevel", JsVal::Null),
-        ("bundledDominance", JsVal::Null),
-        ("anchors", JsVal::object()),
-    ]);
-    let empty_extras = JsVal::object();
-    let graded = grade_observation(&obs, &empty_extras).map_err(|e| e.message)?;
-    let lv = levels_from_observation(&obs, &empty_extras);
-    Ok(JsVal::object_pairs([
-        ("status", JsVal::str("analyzed")),
-        ("grade", prop(&graded, "grade")),
-        ("reasons", prop(&graded, "reasons")),
-        ("levels", prop(&lv, "levels")),
-        ("buckets", prop(&lv, "buckets")),
-        ("anchors", prop(&lv, "anchors")),
-        ("model", JsVal::str(factor_model(CHEAT_FACTOR_VERSION))),
-    ]))
+    crate::factor_checks::responders::judge_cheat_factor_default().map_err(|e| e.message)
 }
 
 /// `judgeCheatFactor(snapshot = null, opts = {})` (CF1; ruleset diff only).
-pub fn judge_cheat_factor(_snapshot: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
-    let ph = JsVal::object_from(
-        PHENOMENON_IDS
-            .iter()
-            .map(|id| ((*id).to_string(), JsVal::Null))
-            .collect(),
-    );
-    let ext = JsVal::object_from(
-        EXT_PHENOMENON_IDS
-            .iter()
-            .map(|id| ((*id).to_string(), JsVal::Null))
-            .collect(),
-    );
-    let obs = JsVal::object_pairs([
-        ("phenomena", ph),
-        ("extLevels", ext),
-        ("activityLevel", JsVal::Null),
-        ("bundledDominance", JsVal::Null),
-        ("anchors", JsVal::object()),
-    ]);
-    let graded = grade_observation(&obs, &JsVal::object()).map_err(|e| e.message)?;
-    let ruleset_raw = prop(opts, "ruleset");
-    let ruleset_known = match &ruleset_raw {
-        JsVal::String(s) => crate::cheat_grade::CHEAT_RULESET_IDS.contains(&s.as_str()),
-        _ => false,
-    };
-    let ruleset = if ruleset_known {
-        match &ruleset_raw {
-            JsVal::String(s) => s.clone(),
-            _ => "g23".to_string(),
-        }
-    } else {
-        "g23".to_string()
-    };
-    let gate_graded = if ruleset == "g23" {
-        graded.clone()
-    } else {
-        let mut ex = JsVal::object_pairs([("ruleset", JsVal::String(ruleset.clone()))]);
-        let _ = &mut ex;
-        grade_observation(&obs, &ex).map_err(|e| e.message)?
-    };
-    let lv = levels_from_observation(&obs, &JsVal::object());
-    let mut entries: Vec<(String, JsVal)> = vec![
-        ("status".to_string(), JsVal::str("analyzed")),
-        ("grade".to_string(), prop(&gate_graded, "grade")),
-        ("reasons".to_string(), prop(&gate_graded, "reasons")),
-    ];
-    let differs = !prop(&gate_graded, "grade").js_strict_eq(&prop(&graded, "grade"))
-        || !prop(&gate_graded, "version").js_strict_eq(&prop(&graded, "version"));
-    if differs {
-        entries.push(("rawGrade".to_string(), prop(&graded, "grade")));
-        entries.push(("ruleset".to_string(), JsVal::String(ruleset)));
-    }
-    entries.push(("levels".to_string(), prop(&lv, "levels")));
-    entries.push(("buckets".to_string(), prop(&lv, "buckets")));
-    entries.push(("anchors".to_string(), prop(&lv, "anchors")));
-    entries.push((
-        "model".to_string(),
-        JsVal::str(factor_model(CHEAT_FACTOR_VERSION)),
-    ));
-    Ok(JsVal::object_from(entries))
+/// Delegates to the factor-responders owner.
+pub fn judge_cheat_factor(snapshot: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
+    crate::factor_checks::responders::judge_cheat_factor(snapshot, opts).map_err(|e| e.message)
 }
 
 pub struct PulledActFront {
@@ -275,6 +185,17 @@ impl CheatCheckService {
     /// `_actFrontFactorFromPrebuilt(prebuilt)`.
     pub fn act_front_factor_from_prebuilt(&mut self, prebuilt: &JsVal) -> JsVal {
         let outcome = (|| -> Result<JsVal, String> {
+            if matches!(prebuilt, JsVal::Null | JsVal::Undefined) {
+                let word = if matches!(prebuilt, JsVal::Null) {
+                    "null"
+                } else {
+                    "undefined"
+                };
+                return Err(format!(
+                    "Cannot read properties of {} (reading 'pull')",
+                    word
+                ));
+            }
             let pull_v = prop(prebuilt, "pull");
             let anchor_count = prop(&pull_v, "anchorTickCount");
             if js_lt(&anchor_count, &JsVal::Number(self.cfg.min_ticks)) {

@@ -26,7 +26,9 @@ impl CheatCheckService {
         let has_pull = self.deps.pull_ticks.is_some();
         if has_pull {
             let mem = match self.deps.pull_ticks.as_mut() {
-                Some(src) => src.pull_ticks(token, anchor_ms),
+                Some(src) => src
+                    .pull_ticks(token, anchor_ms)
+                    .map_err(JsThrowError::error)?,
                 None => JsVal::Undefined,
             };
             let rows = prop(&mem, "rows");

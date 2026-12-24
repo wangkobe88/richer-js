@@ -16,6 +16,7 @@ pub mod cheat_shadow_judge;
 pub mod cheat_snapshot;
 pub mod cheat_state_builder;
 pub mod engine_contract;
+pub mod factor_checks;
 pub mod factor_sell_filter;
 pub mod jstime;
 pub mod jsutil;
