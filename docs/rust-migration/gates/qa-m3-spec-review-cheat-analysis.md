@@ -1,6 +1,6 @@
 # QA 预审报告：M3 作弊盘检测分析（cheat-analysis）
 
-> r2 复验更新（2026-12-24）：已复验 commit `4e6e1228` 的 r2 修订，详见 §7；最终结论仍为 **FAIL / NEEDS-FIX**（剩余阻断 R1/R2；B2/B4 已闭合）。
+> r3 复验更新（2026-12-24）：已复验 commit `4dc690ed` 的 r3 修订（sha256 `172b9b7d…`，1190 行），R1/R2 及非阻断均已闭合；**最终结论：PASS**（详见 §8）。r2 复验记录保留于 §7。
 
 - 审阅人：rm-qa（独立预审）
 - 日期：2026-12-24
@@ -325,3 +325,30 @@
   - **R2（数值例错误）**：`priceArc.athDt` 在 `baseMs=NaN` 下实测为 `NaN` 而非 `null`（§3.2 L121、§10 L987、§16 Q22 L1230），与自身 NaN 逐位复刻裁定及 `$jsNumber` fixture 编码矛盾。
 - 放行条件：修 R1 归属并同步跨 spec（含 `ledger.json`/`test-matrix.json` 单一 owner），修 R2 三处 `NaN` 表述并复核 fixture 编码；随后做一次定向复验（只需检查 §1/§8.2/§13/§14/§15/§16 归属与 §3.2/§10/§16 `athDt`，无需重跑全量探针）即可给 PASS。
 - 本次仅更新本报告（顶部提示 + §7），未修改任何 spec/源码，未 commit。
+
+---
+
+## 8. r3 复验（定向复验，2026-12-24）
+
+- 审阅对象：`docs/rust-migration/specs/richer-analysis/cheat-analysis.md` **r3**，commit `4dc690ed`（HEAD），1190 行，sha256 `172b9b7daf5633e0926b8277f9dfedb3706d68d4db844efdd503f717ba643603`（与协调者所给一致）；JS 语义基线仍 `093732b3`（未变）。
+- 复验范围：仅定向复验 r2 剩余阻断 R1/R2 与 3 项非阻断勘误；r3 其余主体沿用 r2 已核内容（不再重跑全部探针）。
+- 跨 spec 状态：`factor-checks.md` r2（`f52fd093`）§3.5 仍为 AF3/act-judge 唯一权威；cheat-analysis r3 已按之引用。
+
+### 8.1 R1 / R2 / 非阻断 闭合核对
+
+| 项 | 结论 | 复核证据 |
+|---|---|---|
+| **R1** act-judge/AF3 归属互指 | **已闭合** | §1 L22 已改 `act-judge.js` 为非本 spec 范围（owner factor-checks §3.5，目标 `act_judge.rs`/`act_front.rs` factor-checks owner，`act_judge.json` 归 factor-checks）；§8 标题与 §8.2 L667-673 已删完整常量/判序/trace/臂序，只保留 `CheatCheckService` 调用点/错误日志/路由消费契约，明文「本 spec 不重复定义任何常量/臂序/组合/规则表」；全篇 grep 已无 `NEAR_ALIVE_BPM_MIN`/`THROUGHPUT_DEAD_BPM`/`TPM_HIGH`/`TAIL_DROP_RATIO`/`ACT_ORDER`/`near_decay` 等 AF3 规则规则体（仅 L956/L1169 两处指向 factor-checks 的说明）。§11.1（本模块纯函数清单剔除 act-judge/actFrontRoute 归 factor-checks）、§13 #7（`act_judge.json` 归 factor-checks owner 不重复录制）、§14.1（树内无 `act_judge.rs`/`act_front.rs` 副本，仅注释说明归 factor-checks §12.1；版本常量归 factor-checks §3.5）、§14.2 C5/§15.1/§15.3、§16 #25/#26 均已同步。与 factor-checks r2 §1.0/§3.5/§12.1 逐项一致（§8.4 路由引用亦保留）。 |
+| **R2** `priceArc.athDt` | **已闭合** | 全篇 grep 已无 `athDt=null`/`priceArc.athDt=null`；§3.2 L121 改为 `priceArc={first:1e-9, ath:3e-9, athDt:NaN, last:3e-9}` 并注「`priceArc.athDt=NaN`，`Number.isNaN=true`；`JSON.stringify` 展示为 null 仅序列化层，JS 对象/fixture 必须记 NaN」；§10 L944 与 §16 Q22 L1186 同步改为 `athDt:NaN` 且强调 `$jsNumber` 编码、Rust 不得改写为 null。与本地 Node 探针实测（§7.2 R2）逐字一致。 |
+| **N1** §9.2 引擎 v2 消费描述 | **已闭合** | L732 补齐 `catch→{pass:true,info:{status:'error',reason}}`、无 grade→`{pass:true,info:res||{status:'unknown'}}`、`if (signalId)` 才写 metadata/status、failed message `作弊门拒买: ${res.grade} [${reasonCodes}]`、healthy 返回 `cheatGateInfo(res)`，与 `AbstractTradingEngine.js` L2281-2306 一致。 |
+| **N2** CD410 端到端探针可复现性 | **已闭合** | §9.7 L879 补「derived.activityLevel='low'；`exempt activity_high` 依赖 Jev 答案侧 `activity_level='high'` stub，其余现象/extLevel 使 grade 仅 N 通道 unhealthy」，§13 #9 L1043 同注「同 `_test_cheat_gate_engine` H 桩法」；与探针及测试用法一致。 |
+| **N3** `cheatGateInfo` 键数 | **已闭合** | L734 改为「11 固定键 + 条件 `model` 键（factor 代带 model 时实测 12 键）」，与源码 `... (res.model ? {model:res.model} : {})` 一致。 |
+
+### 8.2 r3 最终结论
+
+**PASS。**
+
+- r1 的 B1–B5 阻断项与 r2 残留 R1/R2、3 项非阻断勘误均已在 r3 闭合；无新增阻断发现。
+- 跨 spec 归属文本一致：`act-judge`/AF3/actFrontRoute → `factor-checks.md` §3.5；`stall-restart` → `tpa-sell-gate.md` §3.6.5；`act-stage` → `richer-core/fa-shared-constants.md` §5；`prepareGateLayer`/BP → `buy-point-analysis.md`；`factor-responders`/`gate-layer` → factor-checks；本 spec 仅保留 `CheatCheckService` 消费契约与自身快照/state/mapper/grade/shadow/service 纯核/I/O 契约。
+- 备注（不阻塞本 spec 放行）：factor-checks r2 另有一份独立 QA 报告（commit `731bbcd1`，其自身 Gate 0 口径冲突）由该 owner 跟进，与本 spec 无关；本 PASS 仅针对 `cheat-analysis.md` r3。
+- 本次定向复验仅更新本报告（顶部提示 + §8），未修改任何 spec/源码，未 commit。
