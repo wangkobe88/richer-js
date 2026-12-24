@@ -1,8 +1,8 @@
-# QA 独立验证报告：M5 `richer-engine` 编排切片（commit `03703df2`）
+# QA 独立验证报告：M5 `richer-engine` 编排切片（复验 2：commit `7fd76a85`）
 
 - 审阅人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验证对象：`03703df203af46ef2b8f1e55a0028383eb084e78` `feat(rust-engine): M5 orchestration slice (lifecycle/buy/sell/fp_retry/scans/intervals/virtual/recover/external + FourMeme/Flap, 112 tests)`
+- 验证对象（当前结论依据）：`7fd76a858b561c24cc3eb7555ed134ba8b361959` `fix(rust-engine): M5 orchestration QA B1-B5 (wss startTime, degraded graduation, factory, alerts, hooks payload)` —— 首轮验证对象为 `03703df203af46ef2b8f1e55a0028383eb084e78` `feat(rust-engine): M5 orchestration slice (... 112 tests)`（首轮结论 FAIL，B1–B5；修复后复验 2 见 §7，**本片验收 PASS**）
 - 方法：`git archive 03703df2` 导出到隔离快照 `/tmp/qa-m5-orch`（未触碰工作树；快照另补同提交的 `config/ src/ scripts/ docs/ test/` 供 `include_str!`/JS fixture 读取）；`/tmp` 快照内离线编译/测试/静态扫描；独立 Node 探针直调 JS 源（/tmp/qa-m5-orch/src）；临时 Rust 探针 `tests/zz_qa_probe.rs`（5 个用例）只加在 /tmp 快照并已删除。除本报告外未改动/创建仓库任何文件，未 commit。
 - 规格基线（以仓库当前为准）：`abstract-engine-mechanisms.md` sha256 `fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff`；`traders-live.md` sha256 `c3caf31b46be2fe19f08dd806876c0fc34804f1cbe88850dad8ad4b5928705d1`；另核对了 `richer-collector/external-market.md` r4 与 `collector-core.md`。
 - 结论口径：**「本片」**=commit 自述的 M5 编排切片（abstract 9 模块 + engine 两子类 + 112 新测试）；**「完整 M5」**=spec §15.2 M5-T1..T9 + §16 验收。
@@ -11,11 +11,23 @@
 
 ## 0. 结论摘要
 
-| 范围 | 结论 | 说明 |
+> **复验 2（`7fd76a85`，见 §7）：B1–B5 全部闭合；本片验收 PASS；完整 M5 仍未完成；非阻塞残留见 §7.4/§7.5。**
+
+| 范围 | 结论（复验 2） | 说明 |
 |---|---|---|
-| 可编译/单测/静态纪律 | **PASS** | `cargo test -p richer-engine --offline` **305 passed / 0 failed / 0 ignored**（112 个新编排测试 + 既有 193），0 warning；`cargo check --workspace --offline` rc=0（仅既有 `richer-config` manifest 警告）；`cargo test --workspace --offline` 补 docs/test 后 **1237 passed / 0 failed / 3 ignored**；生产 `src` 独立静态扫描 0 禁用项（unwrap/expect/panic/unreachable/SystemTime/Date.now/.round()/unsafe/println 等）；依赖仅新增 `richer-collector` workspace path（方向合规、无环、无新外部包）；零 DB/网络/墙钟（trait 注入）；新测试目标 0 warning |
-| **本片验收** | **FAIL** | 存在 5 个阻断项（见 §3）：B1 WSS 断流守护缺 `collector.stats.startTime` 锚点（测试反锁错误行为）；B2 DIV-M4-001 毕业钩子在降级态被 `if(watcher)` 跳过 + 平台回落缺失；B3 DIV-M4-001 降级重建缺 `ExternalMarketFactory`（构造失败永不可恢复）；B4 外盘 arm 失败告警去重/文案/err.code 与成功态 platform 回落偏差；B5 collector 钩子/`wss_events` 载荷字段残缺且缺 `onBackfillTokenCreate`/M4 Callbacks 桥。其余大量主路径与不变量独立确认正确（见 §2） |
-| **完整 M5** | **未完成（预期边界外，但不构成本轮阻断）** | live 完整执行（`execute_buy_live`/`execute_sell_live` 为显式失败 stub）、live 初始化/恢复/对账/PCS、手工队列（`abstract/manual.rs` 不存在）、真实 adapter（DB/Collector/GateServices+`_gateLayerPullTicks`/ExternalMarketFactory/TraderFactory 等）、M5-T9 fixtures（`rust/fixtures/engine/**` 0 文件）均未落盘；`lib.rs`/`abstract/mod.rs` 文档注释仍写「未落盘」已陈旧 |
+| 可编译/单测/静态纪律 | **PASS** | `cargo test -p richer-engine --offline` **324 passed / 0 failed / 0 ignored**（编排 127 + traders 66 + 既有 131），**0 warning**；`cargo check --workspace --offline` rc=0（仅既有 2 条 `richer-config` manifest 警告）；`cargo test --workspace --offline --no-fail-fast` 见 §7.1；生产 `src` 独立静态扫描 0 禁用项；7fd 无 Cargo.toml/Cargo.lock 变更（无新依赖）；零 DB/网络/墙钟（trait 注入） |
+| **本片验收** | **PASS**（复验 2） | 首轮 5 个阻断项全部闭合（§7.2 逐项独立探针 + 测试 + JS/spec 对读）：B1 WSS 守护 `last\|\|startTime` truthy 回落；B2 降级态毕业钩子去 watcher 门控 + platform 回落；B3 `ExternalMarketFactory` 注入与 degraded 重建；B4 告警 `IndexMap<token,kind>`/err.code/精确文案/platform 回落/显式 disabled 不接管；B5 钩子 `&Value` 原样 enqueue + backfill 钩子 + M4 `Callbacks` 桥。新发现 3 项均非阻断（§7.3：N1 EnginePullTicks 多 collector 平台未知回落 first；N2 Callbacks 在 both 平台需 per-collector adapter；N3 早退 stale 无消费面）。首轮主路径结论（§2）仍成立 |
+| **完整 M5** | **未完成（预期边界外，不构成本轮阻断）** | live 完整执行（`execute_buy_live`/`execute_sell_live` 为显式失败 stub）、live 初始化/恢复/对账/PCS、手工队列（`abstract/manual.rs` 不存在）、真实 adapter（DB/Collector/SenderResolver/EventWriter stats/GateServices 真实取数/TraderFactory/Telegram 等）、M5-T9 fixtures（`rust/fixtures/engine/**` 0 文件）未落盘；OQ-M5-16（`trendFactors`/`preBuy` 所有权）仍 OPEN |
+
+<details><summary>首轮摘要（`03703df2`，已被 §7 复验更新；保留备查）</summary>
+
+| 范围 | 首轮结论 | 说明 |
+|---|---|---|
+| 可编译/单测/静态纪律 | PASS | 305 passed / 0 failed / 0 ignored，0 warning；workspace 1237/0/3；静态扫描 0 |
+| 本片验收 | **FAIL** | B1–B5（见 §3） |
+| 完整 M5 | 未完成 | 同上行 |
+
+</details>
 
 ---
 
@@ -186,3 +198,81 @@
   - Node `FactorBuilder`：`buildFactorValuesForTimeSeries({age:2,currentPrice:1.5,firstPrice:0.1,earlyReturn:5})` → 410 keys / JSON 369 keys / null 356 / aliases `collectionPrice=launchPrice=firstPrice=0.1`；`buildPreBuyCheckFactorValues({canBuy:true,...})` → 91 keys 与 Rust 表全等。
   - Rust 临时探针：`trend keys len=4`；`fullclose success=true status=sold ledger_has=false cleared_buy=1 status_writes=[0xaaa sold]`；`grad_degraded degraded=true managed=false watch_info=false alerts=2`；`arm_fail alerts=1 first_msg="1 外盘订阅失败（watch boom）；..."`；`watch_success_state` 无 `platform`；`hook_tc_payload` 无 `requestId`；`hook_grad_payload` 仅 5 键。
 - 规格/代码锚点：abstract §1.2/§1.4/§2.2-2.4/§4-§8/§11/§15/§16/§17；external r4 §2.7.1.1/§2.7.3/§2.7.4/§2.7.7；collector-core §2.2；JS `FourMemeWssTradingEngine.js:1328-1346,4208-4488,4570-4600,5697-5741,6120-6151,6242-6279,6318-6358,6669-6700`；JS `FactorBuilder.js:18-517,720-880`。
+
+---
+
+## 7. 复验 2（基于 `7fd76a85`）
+
+- 复验对象：`7fd76a858b561c24cc3eb7555ed134ba8b361959` `fix(rust-engine): M5 orchestration QA B1-B5 (wss startTime, degraded graduation, factory, alerts, hooks payload)`；`git show --stat` 18 文件（12 生产 src + 6 tests），+2016/−348；**无 `Cargo.toml`/`Cargo.lock` 变更**（无新依赖）。
+- 方法：`git archive 7fd76a85 rust config src scripts docs test` → 隔离快照 `/tmp/qa-m5-orch2`（未触碰工作树）；离线 `cargo test -p richer-engine`、`cargo check --workspace`、`cargo test --workspace --no-fail-fast`；临时 Rust 探针 `tests/zz_qa_reverify_probe.rs`（7 个用例，只加在 /tmp 快照，已删除）；自写 Python 静态扫描；逐项对读 7fd 生产代码与 JS 源行。
+- **复验结论：B1–B5 全部闭合，本片验收 PASS（无新 blocking）；完整 M5 仍未完成（§7.5）；非阻塞残留与新发现 N1–N3 见 §7.3/§7.4。**
+
+### 7.1 命令与回归结果（`/tmp/qa-m5-orch2`）
+
+| 检查 | 结果 |
+|---|---|
+| `CARGO_BUILD_JOBS=2 cargo test -p richer-engine --offline` | rc=0；**324 passed / 0 failed / 0 ignored**；`warning:` 0 条；日志 `/tmp/qa-m5-orch2-test.log`。编排测试 **127**（buy 18 / engines 8 / external 15 / intervals 7 / lifecycle 15 / premise 11 / recover 7 / scans 9 / sell 21 / virtual 16；首轮 112 → **+15**）；traders 66；既有其它 131 |
+| `cargo check --workspace --offline` | rc=0；2 条既有 manifest 警告（`richer-config` unused `richer-core`）；`richer-engine` 0 warning；日志 `/tmp/qa-m5-orch2-check.log` |
+| `CARGO_BUILD_JOBS=2 cargo test --workspace --offline --no-fail-fast` | rc=0；**1268 passed / 0 failed / 3 ignored**；日志 `/tmp/qa-m5-orch2-workspace-test.log`（仅 2 条既有 manifest warning） |
+| 生产 `richer-engine/src` 禁用项扫描 | 0 命中（同首轮口径：unwrap/expect/panic/unreachable/SystemTime/Date::now/.round()/unsafe/unimplemented/todo/dbg/println/eprintln/std::fs/std::process/std::env/std::time/reqwest/tokio/rand/chrono/thread::sleep） |
+| 依赖/O-15 | `git show --stat 7fd76a85` 无 Cargo 文件；无新外部依赖/异步/网络/墙钟 |
+| 首轮反锁测试修复 | 均已改/删：`m5_orchestration_scans.rs` 改为 startTime 回落用例（删「no last message → no anchor」）；`m5_orchestration_engines.rs` 删除「requestId is not in payload」断言，改为全 payload 逐键 + key 顺序断言；`m5_orchestration_external.rs` 改为跨 token 告警用例 |
+
+### 7.2 B1–B5 闭合逐项核对（独立探针 + 测试 + 代码/JS/spec）
+
+| 项 | 7fd 修复位置（代码） | 独立探针输出（`/tmp` 快照，探针已删） | 新增/加强测试 | JS/spec 依据 | 结论 |
+|---|---|---|---|---|---|
+| **B1** WSS 断流守护 startTime 回落 | `traits.rs:325+` `Collector::get_start_time()->Option<f64>`、`get_stats()->Option<Value>`；`scans.rs::check_wss_down_guard` 改 `last_truthy` → `start_time`（过滤 0/NaN，`any_last` 按 truthy） | `PROBE_B1 300s reconnect=1 flagged=false`；`900s reconnect=2 flagged=true status=Some("wss_down")`；`zero-then-start reconnect=0 flagged=false`（last=0 回落 startTime、未到期不误报） | `m5_orchestration_scans.rs` `wss_down_guard_truthy_zero_and_nan_fall_back_to_start_time` | JS `FourMemeWssTradingEngine.js:6327` `last \|\| c.stats?.startTime \|\| null`；abstract §8.5 行 1312 | **闭合** |
+| **B2** degraded graduation 去 watcher 门控 + platform 回落 | `scans.rs::handle_graduation` 去 `external_watcher.is_some()`；门控改 `qty>0 && !external_market_disabled && supports_external`；`arm_platform = token.platform \|\| (info.quote_is_defined() ? "fourmeme" : null)`；quote/dexPool 空串过滤；`GraduationInfo::from_collector_value` | `PROBE_B2 degraded=true managed=true pending=true platform=Some("fourmeme") quote=Some("0x000…000")`；`disabled=true degraded=false managed=false` | `m5_orchestration_external.rs` `graduation_degraded_marks_managed_suppresses_inner_sell_legs_and_platform_fallback`；`m5_orchestration_support` 增 `FakeExternalWatcher`/factory 钩子 | external r4 §2.7.1.1 表 A / §2.7.3 E5；JS `:6265-6278`（`token.platform \|\| (info.quote !== undefined ? 'fourmeme' : null)`） | **闭合** |
+| **B3** ExternalMarketFactory 降级重建 | `traits.rs` 新增 `ExternalMarketFactory::create(&mut self, experiment_id, cfg)->Result<Box<dyn ExternalMarketWatcher>, String>`；`EnginePorts.external_market_factory`；`external.rs` init watcher None 时走 factory；`retry_external_market_watcher` degraded 分支 `factory.create → start` → 清 degraded/enabled、重置 attempts/failures/last_error、arm 全部 managed | `PROBE_B3 after_init factory_calls=1 degraded=true enabled=false watcher=false alerts=1`；`degraded_grad managed=true pending=true`；`retry1 calls=2 degraded=true failures=2`；`retry2 calls=3 degraded=false enabled=true start_calls=1 watching=true pending=false attempts=0 failures=0 last_err=None alerts=2` | `factory_rebuilds_watcher_after_construction_failure_and_arms_managed`；`factory_constructs_watcher_directly_at_init` | abstract §11.1 行 1488；external r4 §2.7.1.1/§2.7.4（每轮重建 + 成功解除 degraded + arm managed） | **闭合** |
+| **B4** 告警去重/文案/err.code/platform/disabled | `external.rs`：`external_alerted: IndexMap<String,String>`（token→kind）；`kind = err.code 非空 \|\| "WATCH_FAILED"`；`watch_with_error`；文案 `${symbol\|\|t} 已毕业出外盘，但外盘行情订阅失败: ${message}。已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: ${t}`；成功 `st.platform = info.platform \|\| arg`（无则 Null）；显式 disabled 不 add managed/pending；disarm 按 token 清 alerted、不删 pending | `alerts=2`，两 token 文案逐字：`"AAA 已毕业出外盘，但外盘行情订阅失败: watch boom。已停止该票原内盘卖腿（不再按陈旧内盘价盲卖），请人工核查/处置: 0xaaa"` / `"BBB ...: 0xbbb"`；`alerted={"0xaaa":"V3_UNSUPPORTED","0xbbb":"V3_UNSUPPORTED"}`；`after_disarm alerted_has_aaa=false`；`watch_state ... "pair":"0xp","quoteToken":"0xq","platform":"fourmeme"`；`disabled arm_ret=false managed=false pending=false` | `arm_failure_alert_is_per_token_with_error_code_and_exact_template`；`arm_success_sets_platform_fallback_and_clears_pending_and_alerted`；`explicit_disabled_does_not_add_managed_even_on_arm_or_graduation` | external r4 §2.7.4（行 686-696）；JS `:5697-5741`（`Map<token, kind>`、`err.code \|\| 'WATCH_FAILED'`、`st.platform = w.platform \|\| platform`） | **闭合** |
+| **B5** 钩子完整 payload / backfill / M4 Callbacks | `engine/fourmeme.rs`、`flap.rs`：钩子签名改 `&Value` 原样 `enqueue`（token_create/graduation/quote_set 均 verbatim）；新增 `on_backfill_token_create`（只 enqueue `wss_events`，不授 token）；`impl richer_collector::sinks::Callbacks`（fourmeme：`has_on_quote_set=false`、`has_on_backfill=true`；flap：`has_on_quote_set=true`、`has_on_backfill=true`）；`NewTokenInfo`/`GraduationInfo::from_collector_value` 从完整 Value 解析 runtime 字段 | `PROBE_B5 events=3 kinds=["token_create","token_create","graduation"] plats=["fourmeme","fourmeme","fourmeme"] tc_eq=true grad_eq=true backfill_saved=false saved_tokens=[String("0xaaa")] has_quote=false`；`flap events=2 plats=["flap","flap"] eq=true saved=[String("0xflp")] backfill_saved=false has_quote=true`（`tc_eq/grad_eq/eq`=enqueue payload 与输入 info 全等） | `m5_orchestration_engines.rs`（full payload 逐键 + key 顺序、record raw_api_data 全字段、backfill 不落 token、flap quote_set、Callbacks） | abstract §2.3 step 20 行 274/653；collector-core §2.2（行 211-215 精确 info 形状）；JS `:1328-1346`（`enqueue(platform, info)` 原样；`onQuoteSet: platform === 'flap' ? ... : undefined`） | **闭合** |
+
+### 7.3 首轮非阻塞清单核对（§4）
+
+**7fd 已修复/闭合：**
+
+1. `initialBalance` 默认：`engine/fourmeme.rs`/`flap.rs` `DEFAULT_INITIAL_BALANCE=100`，0/NaN→100，构造默认 `Some(100)`（探针 `initial_balance=Some(100.0)`）。
+2. `SellConfirmDebouncer` 占位对齐：`(0.0, 0.0, 120000.0)`（构造与 init）；测试 `sell_confirm_debouncer_uses_neutral_placeholder_params`。
+3. `get_stats` 形状：collectors 带 `stats`；senderResolver/eventWriter/factorAggregator/tokenPool 调各自 `stats()`；metrics 11 键（`totalTrades/successfulTrades/failedTrades/totalSignals/executedSignals/factorsUpdatedCount/lastFactorsUpdatedAt/lastBuyEvalAt/debounceFired/debounceSuppressed/buySignalThrottled`）；`engine.id` 构造期固定 `_id`（探针 `metrics_keys len=11`、`id_stable=true`）；`getMetrics.summary` 在 round_summary 存在时 `{}`（探针 `summary=Object {}`）；`build_portfolio_summary` 无 portfolio→`{}`、position 去 `symbol/averagePurchasePrice/pnlPercentage` 保留 `pnl`（与 JS PM Position `pnl:null` 对齐）；测试 `metrics_and_stats_payload_shapes`、`portfolio_summary_shape_matches_js_undefined_omission`。
+4. `evict_stale_monitoring_tokens` 日志修为 `监控超时票淘汰 | {symbol} {addr} age={:.1}h` + 测试断言。
+5. `scan_stalled_sell_legs` 首行 enabled 守卫补齐 + 测试 `scan_stalled_sell_legs_returns_early_when_disabled`（原有 watermark 测试显式置 `stalled_sell_leg_scan_enabled=true`）。
+6. `fresh_wallet_loader` 缺失改 fail-fast Err（「新钱包画像集注入失败（freshWalletHoldPct 依赖）: FreshWalletProfilesLoader 未注入」）；World 默认注入 `FakeFreshWalletLoader`；测试 `fresh_wallet_loader_required_and_failure_throws`（探针 `fresh_loader_injected=true`）。
+7. observation 落库失败 warn「观察信号落库失败: {e}」+ 集成测试 `on_factors_updated_observation_signal_insert_and_failure_warn`。
+8. `_gateLayerPullTicks` 接缝落盘：`EnginePullTicks`（实现 `richer_analysis::buy_point::service::PullTicks` + `cheat_service::types::PullTicksSource`）经 `initialize` 末尾 `install_gate_pull_ticks()` 注入 GateServices；`evaluate_gate_layer` 每信号设置 `gate_pull_platform=platform_for_token(token)` 并在调用后清空；测试 `gate_layer_pull_ticks_wiring_selects_platform_collector_and_converts_shape`。
+9. `discovered_at` 改 `(block_time_ms/1000).floor()*1000`；`creator_address` 空串保留；`disarm` 不再删 pending；`lib.rs`/`abstract/mod.rs` 注释更新为已落盘/未落盘清单（live execution wiring、manual、live recovery、real adapters、OQ-M5-16、M5-T9 fixtures）。
+
+**仍残留（非阻断，承接首轮编号）：**
+
+- **OQ-M5-16 仍 OPEN**（abstract §17.2）：`richer-fa` 未提供 `buildFactorValuesForTimeSeries`/`buildPreBuyCheckFactorValues`；M5 仍本地 `lifecycle.rs::build_factor_values_for_time_series`（全量透传）+ `buy_path.rs::build_pre_buy_check_factor_values_skipped`（91/91 仍精确；M2 第二份实现仍在）。**M5-T9 冻结 `metadata.trendFactors` fixture 前必须由 M1 FA owner 收口。**
+- `get_stats.factorAggregator` 生产路径仍会是 null：`EngineFa` trait 无 stats 口径（`get_stats_json` 未接）；真实 FA 需 adapter 提供。
+- 真实 M4 `Collector`/`SenderResolver`/`EventWriter` 的 `get_start_time/stats` 默认 `None`：adapter 需实现才能与 JS `collector.stats` 逐键对拍（测试替身已实现）。
+- `sell_path.rs` 未改：`_emitSellSignal` 日志缺 tick=null 后缀（`let tick_suffix=""`；JS 4356）；`virtual.rs` 未改：execution metadata 三键缺省 null 在场、`qtySold`、`buyPrice` 回落、PM 失败日志文案。
+- `external.rs` 细节仍留：`lastEvent.kind="price"`、`eventTsMs=0` 视为 0、trigger meta `pair` 仅 `evt.pair`、`peakPriceBnb` 缺省 `"null"`。
+- `stop()`/`prune_interval_step` 未清 FA market feed / cheat drain / `_cheatProjectedTokens` / TPA trim；`update_signal_metadata` `direct_fields` 未落库（前瞻接口）；`handle_new_token` platform 未归一 fourmeme/flap（discovered_at 已修）；`evict` 的 `symbol` 混合大小写查找边界未改。
+- `EnginePorts.base_root` 默认空对象（生产 adapter 必须注入）；`FakeFa`/`FakeGateServices` 自证面（M5-T9 需真 FA/真 services fixture）。
+
+### 7.4 复验新发现（均非 blocking）
+
+- **N1（接口契约偏差，低中）** `EnginePullTicks::pull_inner`（`rust/crates/richer-engine/src/abstract/buy_path.rs:93-105`）在平台未知/不匹配时 `.or_else(|| collectors.first())` 回落第一个 collector；JS `_cheatRingPull`（`FourMemeWssTradingEngine.js:1838-1849`）在 `byPlat.size>1` 且 `_platformForToken` 为 null（或平台不在 map）时返回 **null**；spec abstract 行 770 明文「无 collector/平台未知 → null（门层绝不回落 DB）」。
+  - 最小反例（探针 `PROBE_PULL`）：双 FakeCollector（label fourmeme/flap），平台未知 token → Rust `pull=Ok("Array([Object([(\"tx_hash\", String(\"0xfourmeme\"))])])")`；JS 期望 `null`。
+  - 影响：单 collector 与 JS 一致；both 平台且平台解析失败时可能从错误 collector 取环（真 collector 按 token 查通常仍 None→null，与 JS 等价；若同地址两边有行会误取）。建议 `if collectors.len()==1 { first } else { pref.and_then(find) }` 并补多 collector 未知平台 null 测试。
+  - 附带极小点：`evaluate_gate_layer` 在 `gate_services=None` 时 `?` 早退前已写 `gate_pull_platform=Some`，未清回 None；因 `install_gate_pull_ticks` 在 services None 时也未装 pull，当前无消费面，不构成实际偏差。
+- **N2（接线约束，T7/T8 adapter 注意）** `impl Callbacks for FourMemeWssTradingEngine`（`engine/fourmeme.rs:194-212`）固定 `platform="fourmeme"`、`has_on_quote_set=false`；`FlapWssTradingEngine` 固定 `"flap"`。单平台实验正确；但 JS `'both'` 实验由同一 `FourMemeWssTradingEngine` 挂 fourmeme+flap 双 collector，回调按 collector 平台绑定（JS `:1329-1345` `onQuoteSet: platform === 'flap' ? ...`）。**both 平台真实接线必须用 per-collector adapter 转发**（按 collector 平台传参、flap 侧启用 quote_set），否则 flap 事件误标 fourmeme 且丢 `token_quote_set`。当前 M5 无 collector 构造/接线（边界内），记 adapter 约束。
+- **N3（测试面）** `m5_orchestration_scans.rs` 现有 WSS 守护测试已覆盖 0/NaN 回落与两级阈值；仍无「多 collector 一在线一僵死」组合用例（JS 取 `any`），建议后续补。
+
+### 7.5 完整 M5 剩余边界（复验 2 后不变）
+
+1. **live 完整执行**：`virtual.rs:586-609` `execute_buy_live`/`execute_sell_live` 仍为显式失败 stub；无 `_initializeLiveTrader`/live 买卖会计（DIV-M5-LIVE-003）/PCS 路由/_ensurePcsTrader/_liveRecordTrade 集成/_syncHoldings/_reconcileLiveCash/live 熔断冷却。
+2. **live 恢复**：`lifecycle.rs` 仅 `!is_live` 调 `load_holdings_virtual()`；无 `_loadHoldingsLive`；初始化尾部未调 `register_graduated_holdings_for_external_market()`。
+3. **手工队列**：`abstract/manual.rs` 不存在；`intervals.rs` 注释「manual trade queue (M5-T7; not wired)」。
+4. **真实 adapters/CLI**：Supabase DB repos、Collector 构造与 `_createCollectors`、真实 `WssEventWriter`/`SenderResolver`、真实 GateServices 适配（已装 pull 接口，需真服务注入）、TraderFactory/WalletDecryptor/Telegram/Event 实现、CLI/锁/latencyTrace、`onTickBuffered`/`onTickEmitted`/`onTickBufferHighWatermark` 钩子；`Callbacks` per-platform 桥（N2）。
+5. **M5-T9 fixtures**：`rust/fixtures/engine/**` 0 文件；无 harness/coverage 门/§14.2 基线红/与 M2 对拍；`external-market-wiring.json` 未被消费。
+6. **OQ-M5-16**：`trendFactors`/`preBuyCheckFactors` 所有权未冻结（richer-fa 唯一实现）。
+
+### 7.6 复验证据入口
+
+- 快照：`/tmp/qa-m5-orch2`（`git archive 7fd76a85 rust config src scripts docs test`；临时探针 `tests/zz_qa_reverify_probe.rs` 已删除）。
+- 日志：`/tmp/qa-m5-orch2-test.log`（engine 324/0/0，0 warning）、`/tmp/qa-m5-orch2-check.log`（workspace check rc0）、`/tmp/qa-m5-orch2-workspace-test.log`（workspace 1268/0/3，rc0）。
+- 关键 7fd 代码锚点：`scans.rs`（check_wss_down_guard / handle_graduation / evict 日志 / scan_stalled 守卫）、`traits.rs`（Collector get_start_time/get_stats、WatchError、watch_with_error、ExternalMarketFactory）、`external.rs`（init factory / degraded retry / arm / alert）、`buy_path.rs`（EnginePullTicks / install_gate_pull_ticks / evaluate_gate_layer）、`lifecycle.rs`（ports factory、collectors_rc、engine_id、get_stats/getMetrics/portfolio、fresh loader、debouncer 占位）、`engine/fourmeme.rs`/`flap.rs`（&Value 钩子、backfill、Callbacks）、`gate_orchestrator.rs`（set_pull_ticks/set_cheat_pull_ticks）、`intervals.rs`（collectors_rc start）。
+- 规格/JS 锚点：abstract §8.5 行 1312、§5.3 行 769-770、§11.1 行 1488、§17.2 OQ-M5-16；external r4 §2.7.1.1/§2.7.3/§2.7.4/§2.7.7；collector-core §2.2 行 211-215；JS `FourMemeWssTradingEngine.js:1328-1346,1838-1849,5697-5741,6265-6278,6327`。
