@@ -151,6 +151,10 @@ impl StdEnvConfig {
         Self { vars }
     }
 
+    /// Load dotenv variables **without overriding already-present keys**
+    /// (Node `dotenv.config()` default semantics). Process env / injected
+    /// pairs therefore always win over `.env` (security lock: `RICHER_ENGINE_TEST_MODE`
+    /// and `SUPABASE_*`/`ANKR_*` cannot be flipped by an env file).
     pub fn with_dotenv_file(mut self, path: &str) -> Self {
         if let Ok(text) = std::fs::read_to_string(path) {
             for line in text.lines() {
@@ -162,7 +166,7 @@ impl StdEnvConfig {
                     let key = k.trim();
                     let val = v.trim().trim_matches('"').trim_matches('\'');
                     if !key.is_empty() {
-                        self.vars.insert(key.to_string(), val.to_string());
+                        self.vars.entry(key.to_string()).or_insert_with(|| val.to_string());
                     }
                 }
             }

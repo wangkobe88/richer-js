@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 
 use richer_engine::r#abstract::live::adapters::prod::{
     build_curl_args, build_curl_config, build_count_head_request, build_mutation_request,
-    build_production_gate_services, build_select_request, check_curl_available, clean_select_columns,
+    build_production_gate_services, build_production_gate_services_with_db, build_select_request,
+    check_curl_available, clean_select_columns, AnalysisDbAdapter,
     curl_config_quote, encode_q, filters_from_json, parse_content_range_count, parse_curl_stdout,
     write_curl_config_file, CurlTelegramHttp, GateModuleFlags, HttpChainRpc, PgFilter,
     PostgrestStore, ProdTraderFactory, RawHttpResponse, RawHttpTransport, RpcPriceOracle,
@@ -1239,4 +1240,209 @@ fn prod_trader_adapter_maps_engine_options_and_results() {
         assert_eq!(opts.quote_token.as_deref(), Some("0xq2"));
         assert_eq!(opts.slippage_tolerance, None);
     }
+}
+
+
+// ───────────────────────────── QA fixes: B2 / N2 / N3 ─────────────────────────────
+
+#[test]
+fn dotenv_file_never_overrides_process_env_b2() {
+    let path = std::env::temp_dir().join(format!(
+        "rm-m5-prod-dotenv-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(
+        &path,
+        "RICHER_ENGINE_TEST_MODE=0\nSUPABASE_URL=http://file\nSUPABASE_SERVICE_KEY=file-key\nANKR_HTTP_RPC_URL=http://file-rpc\nONLY_IN_FILE=from_file\n",
+    )
+    .unwrap();
+    let env = StdEnvConfig::from_pairs(&[
+        ("RICHER_ENGINE_TEST_MODE", "1"),
+        ("SUPABASE_URL", "http://proc"),
+        ("SUPABASE_SERVICE_KEY", "proc-key"),
+        ("ANKR_HTTP_RPC_URL", "http://proc-rpc"),
+    ])
+    .with_dotenv_file(&path.to_string_lossy());
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get_env("RICHER_ENGINE_TEST_MODE").as_deref(), Some("1"));
+    assert_eq!(env.get_env("SUPABASE_URL").as_deref(), Some("http://proc"));
+    assert_eq!(env.get_env("SUPABASE_SERVICE_KEY").as_deref(), Some("proc-key"));
+    assert_eq!(env.get_env("ANKR_HTTP_RPC_URL").as_deref(), Some("http://proc-rpc"));
+    // Missing keys are still filled from the dotenv file.
+    assert_eq!(env.get_env("ONLY_IN_FILE").as_deref(), Some("from_file"));
+}
+
+#[test]
+fn list_executors_filters_extra_columns_n3() {
+    let t = SharedTransport::new(vec![Ok(resp_json(
+        200,
+        r#"[{"id":"e1","name":"ex","address":"0xabc","auth_token":"enc","blockchain":"bsc"}]"#,
+    ))]);
+    let store = store_with(&t);
+    let rows = store.list_executors().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], "e1");
+    assert!(rows[0].get("auth_token").is_none());
+    assert!(t.requests()[0]
+        .url
+        .contains("select=id%2Cname%2Caddress%2Cblockchain%2Creserve_native%2Ccreated_at%2Cupdated_at"));
+}
+
+#[test]
+fn analysis_db_adapter_queries_and_writes_postgrest_shapes() {
+    use richer_analysis::buy_point::service::DbClient;
+    use richer_analysis::cheat_service::CheatDb;
+    use richer_strategy::JsVal;
+    let t = SharedTransport::new(vec![
+        // arb bot page 1 / page 2
+        Ok(resp_json(200, r#"[{"address":"0xAAA","tags":["arbitrager"]}]"#)),
+        Ok(resp_json(200, "[]")),
+        // participant profiles
+        Ok(resp_json(
+            200,
+            r#"[{"address":"0xAAA","tags":["arbitrager"],"token_num":3}]"#,
+        )),
+        // ticks tail
+        Ok(resp_json(
+            200,
+            r#"[{"block_number":2,"log_index":1,"token_address":"0xt"}]"#,
+        )),
+        // ticks head
+        Ok(resp_json(
+            200,
+            r#"[{"block_number":1,"log_index":0,"token_address":"0xt"}]"#,
+        )),
+        // query_token_create_event
+        Ok(resp_json(
+            200,
+            r#"[{"payload":{"creator":"0xc","txHash":"0xh"}}]"#,
+        )),
+        // query_token_create_event missing -> []
+        Ok(resp_json(200, "[]")),
+        // load_create_event_rows
+        Ok(resp_json(200, r#"[{"payload":{"creator":"0xc"}}]"#)),
+        // insert_buy_point_analysis
+        Ok(RawHttpResponse { status: 201, headers: vec![], body: vec![] }),
+        // insert_cheat_detection
+        Ok(RawHttpResponse { status: 201, headers: vec![], body: vec![] }),
+    ]);
+    let store = store_with(&t);
+    let mut adapter = AnalysisDbAdapter::new(store);
+
+    let page1 = DbClient::query_arb_bot_page(&mut adapter, None, 1000).unwrap();
+    assert_eq!(page1.len(), 1);
+    assert!(page1[0].js_json_stringify().contains("0xAAA"));
+    let page2 = DbClient::query_arb_bot_page(&mut adapter, Some("0xAAA"), 1000).unwrap();
+    assert!(page2.is_empty());
+
+    let batch = vec!["0xAAA".to_string()];
+    let profiles = DbClient::query_participant_profiles(&mut adapter, &batch).unwrap();
+    assert_eq!(profiles.len(), 1);
+
+    let tail = DbClient::query_ticks_tail(
+        &mut adapter,
+        "0xt",
+        Some("2026-01-01T00:00:00.000Z"),
+        3000.0,
+    )
+    .unwrap();
+    assert_eq!(tail.len(), 1);
+    let head = DbClient::query_ticks_head(&mut adapter, "0xt", None, 300.0).unwrap();
+    assert_eq!(head.len(), 1);
+
+    let ev = DbClient::query_token_create_event(&mut adapter, "0xt")
+        .unwrap()
+        .unwrap();
+    assert!(ev.js_json_stringify().contains("0xc"));
+    assert!(DbClient::query_token_create_event(&mut adapter, "0xnone")
+        .unwrap()
+        .is_none());
+    let rows = CheatDb::load_create_event_rows(&mut adapter, "0xt").unwrap();
+    assert_eq!(rows.len(), 1);
+
+    DbClient::insert_buy_point_analysis(
+        &mut adapter,
+        &JsVal::object_pairs([("token", JsVal::str("0xt")), ("verdict", JsVal::str("neutral"))]),
+    )
+    .unwrap();
+    CheatDb::insert_cheat_detection(
+        &mut adapter,
+        JsVal::object_pairs([("token_address", JsVal::str("0xt")), ("verdict", JsVal::str("healthy"))]),
+    )
+    .unwrap();
+
+    let reqs = t.requests();
+    assert!(reqs[0]
+        .url
+        .contains("gmgn_wallet_profiles?select=address%2Ctags&order=address.asc&limit=1000"));
+    assert!(reqs[1].url.contains("address=gt.0xAAA"));
+    assert!(reqs[2].url.contains(
+        "select=address%2Ctags%2Ccreated_at_sec%2Ctoken_num%2Crealized_profit%2Cwinrate"
+    ));
+    assert!(reqs[2].url.contains("address=in.%280xAAA%29"));
+    assert!(reqs[3].url.contains("wss_price_ticks?select=block_time%2Cblock_number%2Clog_index"));
+    assert!(reqs[3].url.contains("token_address=eq.0xt"));
+    assert!(reqs[3].url.contains("block_time=lte.2026-01-01T00%3A00%3A00.000Z"));
+    assert!(reqs[3].url.contains("order=block_number.desc%2Clog_index.desc"));
+    assert!(reqs[3].url.contains("limit=3000"));
+    assert!(reqs[4].url.contains("order=block_number.asc%2Clog_index.asc"));
+    assert!(reqs[4].url.contains("limit=300"));
+    assert!(reqs[5].url.contains("wss_events?select=payload&token_address=eq.0xt&kind=eq.token_create&limit=1"));
+    assert!(reqs[6].url.contains("wss_events?select=payload&token_address=eq.0xnone&kind=eq.token_create&limit=1"));
+    assert!(reqs[7].url.contains("wss_events?select=payload&token_address=eq.0xt&kind=eq.token_create&limit=1"));
+    assert_eq!(reqs[8].method, "POST");
+    assert!(reqs[8].url.ends_with("/rest/v1/buy_point_analyses"));
+    assert!(reqs[8].body.as_deref().unwrap().contains("0xt"));
+    assert_eq!(reqs[9].method, "POST");
+    assert!(reqs[9].url.ends_with("/rest/v1/cheat_detection"));
+}
+
+#[test]
+fn production_gate_services_wire_db_seam_n2() {
+    let t = SharedTransport::new(vec![
+        // buy_point.load_arb_bot_wallets page
+        Ok(resp_json(
+            200,
+            r#"[{"address":"0xABCC","tags":["sandwich_bot"]}]"#,
+        )),
+        // cheat.load_create_meta -> wss_events token_create row
+        Ok(resp_json(200, r#"[{"payload":{"creator":"0xcreator","txHash":"0xtx"}}]"#)),
+    ]);
+    let store = store_with(&t);
+    let ws = json!({
+        "cheatCheck": {"enabled": false},
+        "buyPointCheck": {"enabled": false, "factorCheck": {}}
+    });
+    let flags = GateModuleFlags {
+        cheat_check: true,
+        act_front_gate: true,
+        buy_point_check: true,
+        factor_check: true,
+        cheat_factor_mode: true,
+        buy_point_factor_mode: true,
+    };
+    let mut services = build_production_gate_services_with_db(
+        &ws,
+        &flags,
+        &json!({}),
+        Some(AnalysisDbAdapter::new(store)),
+    )
+    .unwrap();
+    let wallets = services.buy_point.load_arb_bot_wallets().unwrap();
+    assert_eq!(wallets, vec!["0xabcc".to_string()]);
+    let create_meta = services.cheat.load_create_meta("0xtoken");
+    let meta_s = create_meta.js_json_stringify();
+    assert!(meta_s.contains("0xcreator"), "{meta_s}");
+    assert!(meta_s.contains("0xtx"), "{meta_s}");
+    let reqs = t.requests();
+    assert_eq!(reqs.len(), 2);
+    assert!(reqs[0].url.contains("gmgn_wallet_profiles?select=address%2Ctags"));
+    assert!(reqs[1].url.contains("wss_events?select=payload&token_address=eq.0xtoken&kind=eq.token_create"));
+    // Default (no DB) construction still leaves arb_bot_wallets unset (no forced
+    // empty injection) and remains constructible.
+    assert!(build_production_gate_services(&ws, &flags, &json!({})).is_ok());
 }
