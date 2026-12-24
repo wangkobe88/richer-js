@@ -2,12 +2,12 @@
 
 > 完整方案：用户已批计划存档于对话计划文件；本目录是迁移过程资产与台账单一入口。
 
-## 现状（M0 进行中 → Gate 0 待用户审批）
+## 现状（M0 完成 → M1 进行中）
 
 | 里程碑 | 状态 |
 |---|---|
 | M0 基座/现役面盘点/团队/对拍框架/工具链 | **已完成 · Gate 0 已审批（2026-12-24）** |
-| M1 纯计算内核（strategy/core/fa） | **进行中（用户已批准进入）** |
+| M1 纯计算内核（strategy/core/fa） | **进行中（用户已批准进入）**：T3 核心纯模块 QA PASS；T1 ConditionEvaluator / T2 StrategyEngine QA PASS；core 叶子 jsnum/launch-price/shared/monitors 实现完成（QA 复验中）；T4a FA 首批实现（QA 回修中）；T4b–T4i spec 编写/预审中 |
 | M2 回测引擎闭环 + 跑批切换 | 未开始 |
 | M3 市场分析 + 策略迭代工具链 | 未开始 |
 | M4 采集与实时数据链路 | 未开始 |
