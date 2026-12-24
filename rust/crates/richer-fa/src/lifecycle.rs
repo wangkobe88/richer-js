@@ -358,6 +358,8 @@ impl FactorAggregator {
             lifetime_volumes,
             grad_funds_thresholds,
             ignore_launch_price_bnb,
+            trend_detector,
+            holder_trend_detector,
             ..
         } = self;
         let state = states.get_mut(token)?;
@@ -372,6 +374,8 @@ impl FactorAggregator {
             lifetime_volumes,
             grad_funds_thresholds,
             *ignore_launch_price_bnb,
+            trend_detector,
+            holder_trend_detector,
             None,
         )
     }
@@ -402,6 +406,8 @@ impl FactorAggregator {
             lifetime_volumes,
             grad_funds_thresholds,
             ignore_launch_price_bnb,
+            trend_detector,
+            holder_trend_detector,
             ..
         } = self;
         let mut probe = TokenState::new("__FACTOR_KEY_PROBE__".to_string(), now_ms);
@@ -416,6 +422,8 @@ impl FactorAggregator {
             lifetime_volumes,
             grad_funds_thresholds,
             *ignore_launch_price_bnb,
+            trend_detector,
+            holder_trend_detector,
             None,
         );
         merge_gradual_keys(factors.as_ref())
@@ -611,6 +619,83 @@ impl FactorAggregator {
         if let Some(state) = self.states.get_mut(token) {
             state.prune_bundle_events_at(now_ms, &fp);
         }
+    }
+
+    // ── T4c harness-facing helpers (direct JS method equivalents) ──
+
+    fn factor_map_to_json(map: &indexmap::IndexMap<String, crate::types::FactorValue>) -> Value {
+        let mut out = Map::new();
+        for (k, v) in map {
+            out.insert(k.clone(), crate::trend_cognition::factor_value_to_json(v));
+        }
+        Value::Object(out)
+    }
+
+    /// `getDetectors` op: both detector instances' raw JS config values.
+    pub fn get_detectors_encoded(&self) -> Value {
+        let mut out = Map::new();
+        out.insert(
+            "_trendDetector".to_string(),
+            jsnum::encode_value(&self.trend_detector.to_js_value()),
+        );
+        out.insert(
+            "_holderTrendDetector".to_string(),
+            jsnum::encode_value(&self.holder_trend_detector.to_js_value()),
+        );
+        Value::Object(out)
+    }
+
+    /// `_flexFallLegFactors(state, now)` direct op.
+    pub fn call_flex_fall_leg_factors_encoded(
+        &self,
+        token: &str,
+        now_ms: i64,
+    ) -> Option<Value> {
+        let state = self.states.get(token)?;
+        let res = crate::trend_cognition::flex_fall_leg_factors(state, now_ms, &self.fp);
+        Some(res.to_json())
+    }
+
+    /// `_trendCognitionFactors(state, now, neededKeys)` direct op.
+    pub fn call_trend_cognition_factors_encoded(
+        &self,
+        token: &str,
+        now_ms: i64,
+        needed: Option<&IndexSet<String>>,
+    ) -> Option<Value> {
+        let state = self.states.get(token)?;
+        let res = crate::trend_cognition::trend_cognition_factors(state, now_ms, needed);
+        Some(res.to_json())
+    }
+
+    /// `_holderHistoryFactors(state)` direct op (may rebuild deferred snapshots).
+    pub fn call_holder_history_factors_encoded(
+        &mut self,
+        token: &str,
+        needed: Option<&IndexSet<String>>,
+    ) -> Option<Value> {
+        let state = self.states.get_mut(token)?;
+        let res = crate::holder_history::holder_history_factors(state, needed);
+        Some(Self::factor_map_to_json(&res))
+    }
+
+    /// `_blockRiseLegFactors(state)` direct op.
+    pub fn call_block_rise_leg_factors_encoded(&self, token: &str) -> Option<Value> {
+        let state = self.states.get(token)?;
+        Some(crate::trend_cognition::block_rise_leg_factors(state).to_json())
+    }
+
+    /// `_tradedBlockChgFactors(state)` direct op.
+    pub fn call_traded_block_chg_factors_encoded(&self, token: &str) -> Option<Value> {
+        let state = self.states.get(token)?;
+        Some(crate::trend_cognition::traded_block_chg_factors(state).to_json())
+    }
+
+    /// `_holderTrendDetector`/`_trendDetector` direct method invocation JSON
+    /// helper is done by tests through the public detector objects; expose
+    /// `_rsi` as a static pure function through this crate.
+    pub fn call_rsi(closes: &[f64], period: f64) -> Option<f64> {
+        crate::rsi::rsi(closes, period)
     }
 }
 

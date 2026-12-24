@@ -188,8 +188,11 @@ fn key_lists_sha_projection_and_empty_defaults() {
 
     let mut fa = make_fa(FaConfig::default());
     let keys = fa.get_factor_keys(1_700_000_000_000);
-    assert_eq!(keys.len(), T4A_KEYS.len() + T4B_KEYS.len() + GRADUAL_KEYS.len());
-    assert_eq!(keys.len(), 143);
+    assert_eq!(
+        keys.len(),
+        T4A_KEYS.len() + T4B_KEYS.len() + 57 + GRADUAL_KEYS.len()
+    );
+    assert_eq!(keys.len(), 200);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "missing probe key {}", k);
     }
@@ -198,7 +201,7 @@ fn key_lists_sha_projection_and_empty_defaults() {
     let f = fa
         .build_factor_map("0xempty", 1_700_000_060_000)
         .expect("factors");
-    assert_eq!(f.len(), 120);
+    assert_eq!(f.len(), 38 + 82 + 57);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()) {
         assert!(f.get(k).is_some(), "missing T4b key {}", k);
     }

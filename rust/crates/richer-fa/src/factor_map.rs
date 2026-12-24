@@ -5,10 +5,14 @@ use richer_core::jsnum::{parse_float, to_fixed, JsValue};
 use indexmap::IndexSet;
 
 use crate::config::FactorParams;
+use crate::holder_trend_detector::HolderTrendDetector;
 use crate::prefilter::{in_any_range, AgeRange};
 use crate::shared::SharedFaState;
 use crate::state::TokenState;
-use crate::types::{FactorMap, FactorValue, LifetimeVolume, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS};
+use crate::trend_detector::TrendDetector;
+use crate::types::{
+    FactorMap, FactorValue, LifetimeVolume, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS,
+};
 use crate::util::{js_or, js_or_zero};
 
 fn round_fixed(x: f64, digits: usize) -> f64 {
@@ -43,6 +47,8 @@ pub fn build_factor_map_inner(
     lifetime_volumes: &IndexMap<String, LifetimeVolume>,
     grad_funds_thresholds: &IndexMap<Option<String>, f64>,
     ignore_launch_price_bnb: bool,
+    trend_detector: &TrendDetector,
+    holder_trend_detector: &HolderTrendDetector,
     needed_keys: Option<&IndexSet<String>>,
 ) -> Option<FactorMap> {
     let bnb_usd = js_or_zero(state.last_implied_bnb_usd);
@@ -294,7 +300,22 @@ pub fn build_factor_map_inner(
         factors.fields.insert(k, v);
     }
 
-    debug_assert_eq!(factors.len(), T4A_KEYS.len() + T4B_KEYS.len());
+    // T4c 80-key family (57 literal keys always emitted + 23 progressive keys).
+    let t4c = crate::t4c_factors::build_t4c_factors(
+        state,
+        now_ms,
+        fp,
+        ignore_launch_price_bnb,
+        trend_detector,
+        holder_trend_detector,
+        needed_keys,
+    );
+    for (k, v) in t4c {
+        factors.fields.insert(k, v);
+    }
+
+    let base_len = T4A_KEYS.len() + T4B_KEYS.len() + T4C_KEYS.len() - GRADUAL_KEYS.len();
+    debug_assert!(factors.len() >= base_len && factors.len() <= base_len + GRADUAL_KEYS.len());
     Some(factors)
 }
 

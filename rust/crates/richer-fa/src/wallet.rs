@@ -157,6 +157,38 @@ pub(crate) fn apply_wallet_aggregation(
         }
     }
 
+    // T4c holderTrend / holderHistory write points (JS L4066–4074): after
+    // holderCount/net maintenance, before activity events; blockNumber null is
+    // skipped (no fallback bucket); price arm independent.
+    if let Some(bn) = vars.block_number {
+        let ts_opt = tick.timestamp.map(|v| v as f64);
+        if vars.deferred {
+            let ev_wallet = if vars.token_amount > 0.0 {
+                wallet_addr.clone()
+            } else {
+                None
+            };
+            crate::holder_trend::record_holder_event(
+                state,
+                bn,
+                ev_wallet,
+                vars.is_buy,
+                vars.token_amount,
+            );
+            crate::holder_history::record_holder_history_deferred(
+                state,
+                bn,
+                ts_opt,
+                wallet_addr.as_deref(),
+                vars.is_buy,
+                vars.token_amount,
+            );
+        } else {
+            crate::holder_trend::push_holder_series_point(state, bn);
+            crate::holder_history::record_holder_history_direct(state, bn, ts_opt);
+        }
+    }
+
     // T4b activity ring write points (JS L4081–4128; spec §5.10): _activityEvents,
     // _blkFlow, _actBlockTs, _walletFirstSeenTs, _pruneActivityEvents.
     let ts = tick.timestamp.unwrap_or(0);
@@ -213,6 +245,8 @@ impl crate::FactorAggregator {
             logger: _,
             events,
             ignore_launch_price_bnb,
+            trend_detector,
+            holder_trend_detector,
             ..
         } = self;
         let mut shared_guard = crate::lock_shared(shared);
@@ -261,6 +295,8 @@ impl crate::FactorAggregator {
                 lifetime_volumes,
                 grad_funds_thresholds,
                 *ignore_launch_price_bnb,
+                trend_detector,
+                holder_trend_detector,
                 None,
             );
             if let Some(fmap) = built {

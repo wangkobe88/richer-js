@@ -273,7 +273,7 @@ fn t4a_key_lists_hashes_and_probe() {
     let shared = Arc::new(Mutex::new(SharedFaState::default()));
     let mut fa = FactorAggregator::new_simple(richer_fa::FaConfig::default(), shared);
     let keys = fa.get_factor_keys(1_700_000_000_000);
-    assert_eq!(keys.len(), 38 + 82 + 23);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23);
     for k in T4A_KEYS.iter().chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "probe key missing {}", k);
     }
@@ -295,7 +295,7 @@ fn t4a_key_lists_hashes_and_probe() {
         max_age_minutes: 10.0,
     }]));
     let keys_in = fa2.get_factor_keys(1_700_000_000_000);
-    assert_eq!(keys_in.len(), 38 + 82 + 23);
+    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23);
     assert_eq!(fa2.get_pre_filter_skipped(), 0);
 }
 
@@ -1201,7 +1201,7 @@ fn event_shape_and_first_price_fallback() {
     assert_eq!(ev.timestamp, 3_000);
     assert_eq!(ev.tx_hash.as_deref(), Some("0xabc"));
     assert_eq!(ev.log_index, Some(7));
-    assert_eq!(events[0].factors.len(), 38 + 82);
+    assert_eq!(events[0].factors.len(), 38 + 82 + 57);
 }
 
 #[test]

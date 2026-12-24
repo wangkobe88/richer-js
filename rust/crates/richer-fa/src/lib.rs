@@ -14,31 +14,42 @@ pub mod factor_map;
 pub mod flap_p0;
 pub mod flow;
 pub mod gaps;
+pub mod holder_history;
+pub mod holder_trend;
+pub mod holder_trend_detector;
 pub mod lifecycle;
 pub mod momentum;
 pub mod price_back;
 pub mod quiet_burst;
 pub mod prefilter;
 pub mod process_tick;
+pub mod rsi;
 pub mod shared;
 pub mod state;
+pub mod swings;
 pub mod t4b_factors;
+pub mod t4c_factors;
+pub mod trend_cognition;
+pub mod trend_detector;
 pub mod types;
 pub mod util;
 pub mod wallet;
+pub mod window_floor;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use indexmap::IndexMap;
 
 pub use config::{FaConfig, FactorParams};
+pub use holder_trend_detector::HolderTrendDetector;
 pub use prefilter::AgeRange;
 pub use shared::SharedFaState;
 pub use state::TokenState;
+pub use trend_detector::TrendDetector;
 pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TokenInfo, TradedBlockPrice, WashDir,
-    GRADUAL_KEYS, T4A_KEYS, T4B_KEYS,
+    GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS,
 };
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
@@ -68,6 +79,10 @@ pub struct FactorAggregator {
     pub(crate) shared: Arc<Mutex<SharedFaState>>,
     pub(crate) logger: Option<Box<dyn FaLogger>>,
     pub(crate) events: Vec<FactorsUpdatedEvent>,
+    /// JS `this._trendDetector` (constructed with FA defaults §3.1).
+    pub trend_detector: TrendDetector,
+    /// JS `this._holderTrendDetector` (constructed with FA defaults §3.1).
+    pub holder_trend_detector: HolderTrendDetector,
 }
 
 pub(crate) fn lock_shared(shared: &Arc<Mutex<SharedFaState>>) -> MutexGuard<'_, SharedFaState> {
@@ -110,6 +125,10 @@ impl FactorAggregator {
             shared,
             logger,
             events: Vec::new(),
+            // FA constructor (JS L1557–1572) passes explicit defaults equal to
+            // each detector's own default constructor config.
+            trend_detector: TrendDetector::new(),
+            holder_trend_detector: HolderTrendDetector::new(),
         };
         // Constructor's only setter call: setSubstantialTickBnb(_fp.substantialTickBnb).
         let v = fa.fp.substantial_tick_bnb;

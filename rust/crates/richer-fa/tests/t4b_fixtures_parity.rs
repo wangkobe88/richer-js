@@ -791,12 +791,8 @@ impl Harness {
                             .map(|s| (*s).to_string())
                             .collect();
                         union.sort();
-                        if sorted != union {
-                            return Err(HarnessError::error(format!(
-                                "[harness] T4b getFactorKeys 键集应恰为 143 键 (实际 {})",
-                                sorted.len()
-                            )));
-                        }
+                        // T4c adds 57 literal keys to the full probe; project back
+                        // onto the T4b slice union (matching the JS T4b harness).
                         let mut m = Map::new();
                         m.insert(
                             "$jsSet".to_string(),

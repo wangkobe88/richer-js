@@ -139,6 +139,182 @@ pub const T4B_KEYS: [&str; 82] = [
     "priceBackToAlmostLaunch",
 ];
 
+/// M1-T4c 80 factor keys (spec §1.1, fixed order).
+pub const T4C_KEYS: [&str; 80] = [
+    "athVsFloorPct",
+    "athVsLaunchPct",
+    "currentVsFloorPct",
+    "currentVsLaunchPct",
+    "launchConstVsPct",
+    "launchMinVsFloorPct",
+    "minVsFirstPricePct",
+    "mcapFromPeakPct",
+    "launchMaxPullbackPct",
+    "launchPullbackN",
+    "minMcap180s",
+    "minMcap300s",
+    "minCurVs180sPct",
+    "minCurVs300sPct",
+    "relTrades180s",
+    "relTrades60s",
+    "priceVsMean180Pct",
+    "trendCV",
+    "trendConsecutiveDowns",
+    "trendDataPoints",
+    "trendDrawdownFromWindowHigh",
+    "trendMedianUp",
+    "trendPriceUp",
+    "trendRecentDownCount",
+    "trendRecentDownRatio",
+    "trendRiseRatio",
+    "trendSlope",
+    "trendStrengthScore",
+    "trendTotalReturn",
+    "holderTrendCV",
+    "holderTrendConsecutiveDecreases",
+    "holderTrendDataPoints",
+    "holderTrendDataPointsExSniper",
+    "holderTrendGrowthRatio",
+    "holderTrendHolderCountUp",
+    "holderTrendMedianUp",
+    "holderTrendRecent4RiseCount",
+    "holderTrendRecentDecreaseCount",
+    "holderTrendRecentDecreaseRatio",
+    "holderTrendRiseRatio",
+    "holderTrendSlope",
+    "holderTrendSlopeExSniper",
+    "holderTrendStrengthScore",
+    "holderFastDrawdownAbs",
+    "holderFastDrawdownDropBlocks",
+    "holderFastDrawdownHit",
+    "holderFastDrawdownReboundJump",
+    "holderFastDrawdownRecoveryBlocks",
+    "holderFastDrawdownRecoveryMs",
+    "holderRecent4BlockNetChange",
+    "rsi14Sec",
+    "rsi9Bar5mRt",
+    "riseConcentrationEndPct",
+    "riseConcentrationPct",
+    "riseLegAmplPct",
+    "riseLegSec",
+    "riseLegStartVsFirstPct",
+    "riseLegTailJumpSharePct",
+    "surgeStartSec",
+    "swingDirSwitchN",
+    "tradedBlkConcPct",
+    "fallLegDepthPct",
+    "fallLegDepthPctAfterEntry",
+    "fallLegDepthPctFlex",
+    "fallLegDepthPctFlexAfterEntry",
+    "fallLegMaxDrop3sPct",
+    "fallLegSec",
+    "fallLegSecAfterEntry",
+    "fallLegSecFlex",
+    "fallLegSecFlexAfterEntry",
+    "legGapRatioPct",
+    "legMaxGapSec",
+    "legPostGapBuyBnb",
+    "legPreGapBuyBnb",
+    "legPrePostBuyRatioPct",
+    "tradedBlkChg10Pct",
+    "tradedBlkChg20Pct",
+    "tradedBlkChg5Pct",
+    "tradedBlkCount",
+    "minMaxBlockSpan",
+];
+
+/// JS `_TREND_FACTOR_KEYS` (12 keys; T4c trend group).
+pub const T4C_TREND_FACTOR_KEYS: [&str; 12] = [
+    "trendDataPoints",
+    "trendTotalReturn",
+    "trendRiseRatio",
+    "trendCV",
+    "trendRecentDownCount",
+    "trendRecentDownRatio",
+    "trendConsecutiveDowns",
+    "trendDrawdownFromWindowHigh",
+    "trendPriceUp",
+    "trendMedianUp",
+    "trendSlope",
+    "trendStrengthScore",
+];
+
+/// JS `_HOLDER_TREND_FACTOR_KEYS` (14 keys).
+pub const T4C_HOLDER_TREND_FACTOR_KEYS: [&str; 14] = [
+    "holderTrendDataPoints",
+    "holderTrendGrowthRatio",
+    "holderTrendRiseRatio",
+    "holderTrendCV",
+    "holderTrendRecentDecreaseCount",
+    "holderTrendRecentDecreaseRatio",
+    "holderTrendConsecutiveDecreases",
+    "holderTrendHolderCountUp",
+    "holderTrendMedianUp",
+    "holderTrendSlope",
+    "holderTrendStrengthScore",
+    "holderTrendDataPointsExSniper",
+    "holderTrendSlopeExSniper",
+    "holderTrendRecent4RiseCount",
+];
+
+/// JS `HOLDER_HISTORY_FACTOR_KEYS` (7 keys).
+pub const T4C_HOLDER_HISTORY_FACTOR_KEYS: [&str; 7] = [
+    "holderRecent4BlockNetChange",
+    "holderFastDrawdownHit",
+    "holderFastDrawdownAbs",
+    "holderFastDrawdownDropBlocks",
+    "holderFastDrawdownRecoveryBlocks",
+    "holderFastDrawdownRecoveryMs",
+    "holderFastDrawdownReboundJump",
+];
+
+/// JS `_FLEX_FALL_FACTOR_KEYS` (4 keys).
+pub const T4C_FLEX_FALL_FACTOR_KEYS: [&str; 4] = [
+    "fallLegSecFlex",
+    "fallLegDepthPctFlex",
+    "fallLegSecFlexAfterEntry",
+    "fallLegDepthPctFlexAfterEntry",
+];
+
+/// JS `_TREND_COG_FACTOR_KEYS` (21 keys).
+pub const T4C_TREND_COG_FACTOR_KEYS: [&str; 21] = [
+    "riseLegSec",
+    "surgeStartSec",
+    "riseLegAmplPct",
+    "riseConcentrationPct",
+    "riseConcentrationEndPct",
+    "launchPullbackN",
+    "launchMaxPullbackPct",
+    "riseLegStartVsFirstPct",
+    "riseLegTailJumpSharePct",
+    "swingDirSwitchN",
+    "tradedBlkConcPct",
+    "fallLegSec",
+    "fallLegDepthPct",
+    "fallLegSecAfterEntry",
+    "fallLegDepthPctAfterEntry",
+    "fallLegMaxDrop3sPct",
+    "legMaxGapSec",
+    "legGapRatioPct",
+    "legPreGapBuyBnb",
+    "legPostGapBuyBnb",
+    "legPrePostBuyRatioPct",
+];
+
+/// JS `_WINDOW_FLOOR_FACTOR_KEYS` (7 keys).
+pub const T4C_WINDOW_FLOOR_FACTOR_KEYS: [&str; 7] = [
+    "minMcap180s",
+    "minCurVs180sPct",
+    "minMcap300s",
+    "minCurVs300sPct",
+    "relTrades180s",
+    "relTrades60s",
+    "priceVsMean180Pct",
+];
+
+/// JS `_RSI_FACTOR_KEYS` (2 keys).
+pub const T4C_RSI_FACTOR_KEYS: [&str; 2] = ["rsi14Sec", "rsi9Bar5mRt"];
+
 /// JS `_ACTIVITY_FACTOR_KEYS` (31 keys).
 pub const ACTIVITY_FACTOR_KEYS: [&str; 31] = [
     "actBuyBnb",
@@ -843,6 +1019,88 @@ impl PositionSeed {
         }
         Value::Object(out)
     }
+}
+
+impl PositionSeed {
+    /// Raw encoded field value (JS camelCase key).
+    pub fn raw_field(&self, key: &str) -> Option<&Value> {
+        self.fields.get(key)
+    }
+
+    /// JS `pos.buySignalAt ?? pos.buyTime ?? null` (nullish coalescing; 0 is valid).
+    pub fn buy_at_nullish(&self) -> Option<f64> {
+        for key in ["buySignalAt", "buyTime"] {
+            if let Some(raw) = self.fields.get(key) {
+                let jv = jsnum::decode_value(raw);
+                if !jv.is_nullish() {
+                    return Some(jsnum::to_number_value(&jv));
+                }
+            }
+        }
+        None
+    }
+
+    /// JS `typeof pos.buyPriceBnb === 'number' && Number.isFinite(pos.buyPriceBnb) && pos.buyPriceBnb > 0`.
+    pub fn buy_price_bnb_strict(&self) -> Option<f64> {
+        let raw = self.fields.get("buyPriceBnb")?;
+        match jsnum::decode_value(raw) {
+            JsValue::Number(x) if x.is_finite() && x > 0.0 => Some(x),
+            _ => None,
+        }
+    }
+}
+
+/// T4c `_priceSeries` point (JS `{bucket, price}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PriceSeriesPoint {
+    pub bucket: i64,
+    pub price: f64,
+}
+
+/// T4c `_holderSeries` point (JS `{block, count}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HolderSeriesPoint {
+    pub block: i64,
+    pub count: i64,
+}
+
+/// T4c `_holderEvents` entry (JS `{block, wallet, buy, amt}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HolderEvent {
+    pub block: i64,
+    pub wallet: Option<String>,
+    pub buy: bool,
+    pub amt: f64,
+}
+
+/// T4c `_holderHistorySnapshots` entry (JS `{block, count, ts}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HolderHistorySnap {
+    pub block: i64,
+    pub count: i64,
+    pub ts: Option<f64>,
+}
+
+/// T4c `_holderHistoryBlocksMap` value (JS `{block, ts, deltas: Map}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HolderHistoryBlockRec {
+    pub block: i64,
+    pub ts: Option<f64>,
+    pub deltas: IndexMap<String, f64>,
+}
+
+/// T4c `_secCurrent` (JS `{sec, close}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SecCurrent {
+    pub sec: f64,
+    pub close: f64,
+}
+
+/// T4c `_bar5mCurrent` (JS `{bar, close}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Bar5mCurrent {
+    pub bar: f64,
+    pub close: f64,
 }
 
 /// T4b `_quietExitSnap` value (JS camelCase keys).

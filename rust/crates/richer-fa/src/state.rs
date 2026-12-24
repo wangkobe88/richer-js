@@ -9,8 +9,9 @@ use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::types::{
-    BlockFlow, FirstBigBuyer, FlapFitTick, PositionSeed, QuietExitSnap, TradedBlockPrice,
-    WalletEvent, WashDir,
+    Bar5mCurrent, BlockFlow, FirstBigBuyer, FlapFitTick, HolderEvent, HolderHistoryBlockRec,
+    HolderHistorySnap, HolderSeriesPoint, PositionSeed, PriceSeriesPoint, QuietExitSnap,
+    SecCurrent, TradedBlockPrice, WalletEvent, WashDir,
 };
 use crate::util::{value_to_number, value_to_opt_f64};
 
@@ -97,7 +98,7 @@ define_token_state! {
     last_funds_bnb: f64 = 0.0,
     last_offers: f64 = 0.0,
     _recent_prices: Vec<f64> = Vec::new(),
-    _price_series: Vec<Value> = Vec::new(),
+    _price_series: Vec<PriceSeriesPoint> = Vec::new(),
     _rel_price_trend: Vec<Value> = Vec::new(),
     _rel_price_trend_last_pruned: Option<Value> = None,
     _dip_high_deque: Vec<Value> = Vec::new(),
@@ -116,11 +117,11 @@ define_token_state! {
     _max10s_drop_pct: f64 = 0.0,
     _early_buy_bnb: f64 = 0.0,
     _early_famous_buy_bnb: f64 = 0.0,
-    _holder_series: Vec<Value> = Vec::new(),
+    _holder_series: Vec<HolderSeriesPoint> = Vec::new(),
     _holder_ex_sniper_start_block: Option<i64> = None,
     _holder_distinct_blocks: i64 = 0,
-    _holder_history_snapshots: Vec<Value> = Vec::new(),
-    _holder_history_blocks_map: Option<Value> = None,
+    _holder_history_snapshots: Vec<HolderHistorySnap> = Vec::new(),
+    _holder_history_blocks_map: Option<IndexMap<i64, HolderHistoryBlockRec>> = None,
     _holder_history_dirty: bool = false,
     _holder_history_deferred: bool = false,
 
@@ -273,9 +274,9 @@ define_token_state! {
     _wallet_dump: IndexMap<String, Value> = IndexMap::new(),
     _dump_arrival_seq: i64 = 0,
     _dump_best: Option<Value> = None,
-    _sec_current: Option<Value> = None,
+    _sec_current: Option<SecCurrent> = None,
     _sec_closes: Vec<f64> = Vec::new(),
-    _bar5m_current: Option<Value> = None,
+    _bar5m_current: Option<Bar5mCurrent> = None,
     _bar5m_closes: Vec<f64> = Vec::new(),
     _rel_price_bnb: f64 = 0.0,
     _rel_first_price_bnb: f64 = 0.0,
@@ -338,7 +339,7 @@ define_token_state! {
     _quiet_exit_snap: Option<QuietExitSnap> = None,
     _last_chain_block: Option<i64> = None,
     _last_chain_log_idx: Option<i64> = None,
-    _holder_events: Vec<Value> = Vec::new(),
+    _holder_events: Vec<HolderEvent> = Vec::new(),
     _holder_series_dirty: bool = false,
     _cls_ticks: Vec<Value> = Vec::new(),
     _rel_highest_price_usd: f64 = 0.0,

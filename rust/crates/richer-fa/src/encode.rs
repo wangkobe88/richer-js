@@ -7,8 +7,9 @@ use serde_json::{Map, Value};
 
 use crate::state::TokenState;
 use crate::types::{
-    BlockFlow, FirstBigBuyer, FlapFitTick, PositionSeed, QuietExitSnap,
-    TradedBlockPrice, WalletEvent, WashDir,
+    Bar5mCurrent, BlockFlow, FirstBigBuyer, FlapFitTick, HolderEvent, HolderHistoryBlockRec,
+    HolderHistorySnap, HolderSeriesPoint, PositionSeed, PriceSeriesPoint, QuietExitSnap,
+    SecCurrent, TradedBlockPrice, WalletEvent, WashDir,
 };
 use crate::util::{
     decode_map_entries, decode_string_set, value_is_js_undefined, value_is_nullish, value_truthy,
@@ -137,6 +138,28 @@ pub const EXTRA_STATE_FIELDS: &[&str] = &[
     "_firstBigBuyer",
     "_positions",
     "_lastPositionKey",
+    // T4c fields (spec §9.1 whitelist extension)
+    "_priceSeries",
+    "_trendRunMaxPrice",
+    "_trendPullbackN",
+    "_trendMaxPullbackPct",
+    "_postPeakBuyBnb",
+    "_postPeakBuyCnt",
+    "_postPeakSmallBuyBnb08",
+    "_postPeakSmallBuyCnt10",
+    "_secCurrent",
+    "_secCloses",
+    "_bar5mCurrent",
+    "_bar5mCloses",
+    "_holderSeries",
+    "_holderExSniperStartBlock",
+    "_holderDistinctBlocks",
+    "_holderEvents",
+    "_holderSeriesDirty",
+    "_holderHistorySnapshots",
+    "_holderHistoryBlocksMap",
+    "_holderHistoryDirty",
+    "_holderHistoryDeferred",
 ];
 
 pub fn is_allowed_state_field(field: &str) -> bool {
@@ -315,6 +338,133 @@ fn positions_json(map: &IndexMap<String, PositionSeed>) -> Value {
         ),
     );
     Value::Object(m)
+}
+
+fn price_series_json(arr: &[PriceSeriesPoint]) -> Value {
+    Value::Array(
+        arr.iter()
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert("bucket".to_string(), Value::Number(p.bucket.into()));
+                m.insert("price".to_string(), encode_number(p.price));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+fn holder_series_json(arr: &[HolderSeriesPoint]) -> Value {
+    Value::Array(
+        arr.iter()
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert("block".to_string(), Value::Number(p.block.into()));
+                m.insert("count".to_string(), Value::Number(p.count.into()));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+fn holder_events_json(evs: &[HolderEvent]) -> Value {
+    Value::Array(
+        evs.iter()
+            .map(|e| {
+                let mut m = Map::new();
+                m.insert("block".to_string(), Value::Number(e.block.into()));
+                m.insert(
+                    "wallet".to_string(),
+                    match &e.wallet {
+                        Some(s) => Value::String(s.clone()),
+                        None => Value::Null,
+                    },
+                );
+                m.insert("buy".to_string(), Value::Bool(e.buy));
+                m.insert("amt".to_string(), encode_number(e.amt));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+fn holder_history_snaps_json(arr: &[HolderHistorySnap]) -> Value {
+    Value::Array(
+        arr.iter()
+            .map(|s| {
+                let mut m = Map::new();
+                m.insert("block".to_string(), Value::Number(s.block.into()));
+                m.insert("count".to_string(), Value::Number(s.count.into()));
+                m.insert("ts".to_string(), opt_f64_json(s.ts));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+fn holder_history_map_json(map: &Option<IndexMap<i64, HolderHistoryBlockRec>>) -> Value {
+    match map {
+        None => Value::Null,
+        Some(m) => {
+            let mut out = Map::new();
+            out.insert(
+                "$jsMap".to_string(),
+                Value::Array(
+                    m.values()
+                        .map(|rec| {
+                            let mut rec_obj = Map::new();
+                            rec_obj.insert("block".to_string(), Value::Number(rec.block.into()));
+                            rec_obj.insert("ts".to_string(), opt_f64_json(rec.ts));
+                            let mut deltas = Map::new();
+                            deltas.insert(
+                                "$jsMap".to_string(),
+                                Value::Array(
+                                    rec.deltas
+                                        .iter()
+                                        .map(|(k, v)| {
+                                            Value::Array(vec![
+                                                Value::String(k.clone()),
+                                                encode_number(*v),
+                                            ])
+                                        })
+                                        .collect(),
+                                ),
+                            );
+                            rec_obj.insert("deltas".to_string(), Value::Object(deltas));
+                            Value::Array(vec![
+                                Value::Number(rec.block.into()),
+                                Value::Object(rec_obj),
+                            ])
+                        })
+                        .collect(),
+                ),
+            );
+            Value::Object(out)
+        }
+    }
+}
+
+fn sec_current_json(v: &Option<SecCurrent>) -> Value {
+    match v {
+        None => Value::Null,
+        Some(c) => {
+            let mut m = Map::new();
+            m.insert("sec".to_string(), encode_number(c.sec));
+            m.insert("close".to_string(), encode_number(c.close));
+            Value::Object(m)
+        }
+    }
+}
+
+fn bar5m_current_json(v: &Option<Bar5mCurrent>) -> Value {
+    match v {
+        None => Value::Null,
+        Some(c) => {
+            let mut m = Map::new();
+            m.insert("bar".to_string(), encode_number(c.bar));
+            m.insert("close".to_string(), encode_number(c.close));
+            Value::Object(m)
+        }
+    }
 }
 
 fn wallet_events_json(evs: &[WalletEvent]) -> Value {
@@ -565,6 +715,28 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_firstBigBuyer" => first_big_buyer_json(&state._first_big_buyer),
         "_positions" => positions_json(&state._positions),
         "_lastPositionKey" => opt_str_json(&state._last_position_key),
+        // ── T4c fields ──
+        "_priceSeries" => price_series_json(&state._price_series),
+        "_trendRunMaxPrice" => encode_number(state._trend_run_max_price),
+        "_trendPullbackN" => Value::Number(state._trend_pullback_n.into()),
+        "_trendMaxPullbackPct" => encode_number(state._trend_max_pullback_pct),
+        "_postPeakBuyBnb" => encode_number(state._post_peak_buy_bnb),
+        "_postPeakBuyCnt" => encode_number(state._post_peak_buy_cnt),
+        "_postPeakSmallBuyBnb08" => encode_number(state._post_peak_small_buy_bnb08),
+        "_postPeakSmallBuyCnt10" => encode_number(state._post_peak_small_buy_cnt10),
+        "_secCurrent" => sec_current_json(&state._sec_current),
+        "_secCloses" => f64_list_json(&state._sec_closes),
+        "_bar5mCurrent" => bar5m_current_json(&state._bar5m_current),
+        "_bar5mCloses" => f64_list_json(&state._bar5m_closes),
+        "_holderSeries" => holder_series_json(&state._holder_series),
+        "_holderExSniperStartBlock" => opt_i64_json(state._holder_ex_sniper_start_block),
+        "_holderDistinctBlocks" => Value::Number(state._holder_distinct_blocks.into()),
+        "_holderEvents" => holder_events_json(&state._holder_events),
+        "_holderSeriesDirty" => Value::Bool(state._holder_series_dirty),
+        "_holderHistorySnapshots" => holder_history_snaps_json(&state._holder_history_snapshots),
+        "_holderHistoryBlocksMap" => holder_history_map_json(&state._holder_history_blocks_map),
+        "_holderHistoryDirty" => Value::Bool(state._holder_history_dirty),
+        "_holderHistoryDeferred" => Value::Bool(state._holder_history_deferred),
         _ => return None,
     };
     Some(v)
@@ -695,6 +867,151 @@ fn decode_traded_blocks(v: &Value) -> Option<Vec<TradedBlockPrice>> {
         });
     }
     Some(out)
+}
+
+fn decode_price_series(v: &Value) -> Option<Vec<PriceSeriesPoint>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let bucket = match item.get("bucket") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        let price = match item.get("price") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        out.push(PriceSeriesPoint { bucket, price });
+    }
+    Some(out)
+}
+
+fn decode_holder_series(v: &Value) -> Option<Vec<HolderSeriesPoint>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let block = match item.get("block") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        let count = match item.get("count") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        out.push(HolderSeriesPoint { block, count });
+    }
+    Some(out)
+}
+
+fn decode_holder_events(v: &Value) -> Option<Vec<HolderEvent>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let block = match item.get("block") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        let wallet = match item.get("wallet") {
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(x) if value_is_nullish(x) => None,
+            _ => None,
+        };
+        let buy = item.get("buy").map(decode_bool).unwrap_or(false);
+        let amt = match item.get("amt") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        out.push(HolderEvent {
+            block,
+            wallet,
+            buy,
+            amt,
+        });
+    }
+    Some(out)
+}
+
+fn decode_holder_history_snaps(v: &Value) -> Option<Vec<HolderHistorySnap>> {
+    let arr = v.as_array()?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let block = match item.get("block") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        let count = match item.get("count") {
+            Some(x) => decode_i64(x),
+            None => 0,
+        };
+        let ts = match item.get("ts") {
+            Some(x) => decode_opt_f64(x),
+            None => None,
+        };
+        out.push(HolderHistorySnap { block, count, ts });
+    }
+    Some(out)
+}
+
+fn decode_holder_history_map(v: &Value) -> Option<IndexMap<i64, HolderHistoryBlockRec>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        let key = decode_i64(&k);
+        let block = match val.get("block") {
+            Some(x) => decode_i64(x),
+            None => key,
+        };
+        let ts = match val.get("ts") {
+            Some(x) => decode_opt_f64(x),
+            None => None,
+        };
+        let mut deltas = IndexMap::new();
+        if let Some(dv) = val.get("deltas") {
+            if !value_is_nullish(dv) {
+                let delta_entries = decode_map_entries(dv)?;
+                for (dk, delta_val) in delta_entries {
+                    let dk_str = match dk {
+                        Value::String(s) => s,
+                        other => jsnum::to_string_value(&decode_value(&other)),
+                    };
+                    deltas.insert(dk_str, decode_f64(&delta_val));
+                }
+            }
+        }
+        out.insert(
+            key,
+            HolderHistoryBlockRec {
+                block,
+                ts,
+                deltas,
+            },
+        );
+    }
+    Some(out)
+}
+
+fn decode_sec_current(v: &Value) -> Option<SecCurrent> {
+    let sec = match v.get("sec") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let close = match v.get("close") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    Some(SecCurrent { sec, close })
+}
+
+fn decode_bar5m_current(v: &Value) -> Option<Bar5mCurrent> {
+    let bar = match v.get("bar") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    let close = match v.get("close") {
+        Some(x) => decode_f64(x),
+        None => f64::NAN,
+    };
+    Some(Bar5mCurrent { bar, close })
 }
 
 fn decode_fit_ticks(v: &Value) -> Option<Vec<FlapFitTick>> {
@@ -950,6 +1267,61 @@ pub fn patch_state_field(
                 decode_opt_string(value)
             };
         }
+        // ── T4c fields ──
+        "_priceSeries" => {
+            state._price_series = decode_price_series(value).ok_or("bad _priceSeries")?;
+        }
+        "_trendRunMaxPrice" => state._trend_run_max_price = decode_f64(value),
+        "_trendPullbackN" => state._trend_pullback_n = decode_i64(value),
+        "_trendMaxPullbackPct" => state._trend_max_pullback_pct = decode_f64(value),
+        "_postPeakBuyBnb" => state._post_peak_buy_bnb = decode_f64(value),
+        "_postPeakBuyCnt" => state._post_peak_buy_cnt = decode_f64(value),
+        "_postPeakSmallBuyBnb08" => state._post_peak_small_buy_bnb08 = decode_f64(value),
+        "_postPeakSmallBuyCnt10" => state._post_peak_small_buy_cnt10 = decode_f64(value),
+        "_secCurrent" => {
+            state._sec_current = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_sec_current(value).ok_or("bad _secCurrent")?)
+            };
+        }
+        "_secCloses" => {
+            state._sec_closes = decode_f64_vec(value).ok_or("bad _secCloses")?;
+        }
+        "_bar5mCurrent" => {
+            state._bar5m_current = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_bar5m_current(value).ok_or("bad _bar5mCurrent")?)
+            };
+        }
+        "_bar5mCloses" => {
+            state._bar5m_closes = decode_f64_vec(value).ok_or("bad _bar5mCloses")?;
+        }
+        "_holderSeries" => {
+            state._holder_series = decode_holder_series(value).ok_or("bad _holderSeries")?;
+        }
+        "_holderExSniperStartBlock" => {
+            state._holder_ex_sniper_start_block = decode_opt_i64(value)
+        }
+        "_holderDistinctBlocks" => state._holder_distinct_blocks = decode_i64(value),
+        "_holderEvents" => {
+            state._holder_events = decode_holder_events(value).ok_or("bad _holderEvents")?;
+        }
+        "_holderSeriesDirty" => state._holder_series_dirty = decode_bool(value),
+        "_holderHistorySnapshots" => {
+            state._holder_history_snapshots =
+                decode_holder_history_snaps(value).ok_or("bad _holderHistorySnapshots")?;
+        }
+        "_holderHistoryBlocksMap" => {
+            state._holder_history_blocks_map = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_holder_history_map(value).ok_or("bad _holderHistoryBlocksMap")?)
+            };
+        }
+        "_holderHistoryDirty" => state._holder_history_dirty = decode_bool(value),
+        "_holderHistoryDeferred" => state._holder_history_deferred = decode_bool(value),
         _ => return Err(format!("[harness] patchTokenState 非白名单字段: {}", field)),
     }
     Ok(())

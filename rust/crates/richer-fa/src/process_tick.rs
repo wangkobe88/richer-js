@@ -101,6 +101,8 @@ impl FactorAggregator {
             events,
             ignore_launch_price_bnb,
             substantial_tick_bnb,
+            trend_detector,
+            holder_trend_detector,
             ..
         } = self;
         let mut shared_guard = crate::lock_shared(shared);
@@ -324,6 +326,8 @@ impl FactorAggregator {
                 state.highest_price_bnb = price_bnb;
                 state.highest_price_at = Some(ts);
             }
+            // T4c priceAccepted write point: 10s price series bucket (JS L2772).
+            crate::t4c_factors::push_price_series_point(state, ts);
         } else if price_outlier {
             stats.prices_rejected_outlier += 1;
         }
@@ -427,10 +431,31 @@ impl FactorAggregator {
             state._max10s_drop_pct =
                 crate::momentum::max10s_drop_of(&state._rel_price_trend, state._max10s_drop_pct);
             crate::momentum::prune_rel_price_trend_at(state, ts);
-            // Step 34.2e: T4c trend callback hook slot (no-op in T4b; must stay after prune).
+            // Step 34.2e: T4c pullback callback family (JS L2894–2902; after prune).
+            crate::trend_cognition::update_trend_pullback_callbacks(state, price_bnb);
+
+            // (JS L2905–2983: T4d roster / maintainCls `_relHighestPriceUsd` write
+            //  points live in this slot before the RSI write points.)
+
+            // Step 34.2f/34.2g: T4c RSI second / 5m bar close buckets (JS L2988–3010).
+            crate::rsi::update_rsi_buckets(state, ts, price_bnb, fp);
+
+            // Step 34.2h: T4c reliable-price peak chain + _postPeak* reset (JS L3014–3023).
+            let post_peak_reset =
+                crate::t4c_factors::update_rel_highest_peak(state, ts, price_bnb);
 
             // Step 34.8: block closing-price / rise-drop chain (T4b, JS L3029–3087).
             crate::block_window::update_block_chain(state, ts, price_bnb, block_number);
+
+            // Step 34.9: T4g post-peak buy liquidity accumulator slot (no-op; JS L3092–3098).
+            crate::t4c_factors::post_peak_accum_hook(
+                state,
+                ts,
+                price_bnb,
+                is_buy,
+                bnb_amount,
+                post_peak_reset,
+            );
         }
 
         // Step 36: recent-ticks sliding window push + prune (JS L3100–3102).
@@ -497,6 +522,8 @@ impl FactorAggregator {
                 lifetime_volumes,
                 grad_funds_thresholds,
                 *ignore_launch_price_bnb,
+                trend_detector,
+                holder_trend_detector,
                 None,
             );
             if let Some(fmap) = built {
