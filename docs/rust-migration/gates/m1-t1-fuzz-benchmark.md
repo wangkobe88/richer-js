@@ -2,10 +2,10 @@
 
 - 交付人：rm-integration-dev
 - 日期：2026-12-24
-- 验证时 HEAD：`cf7195ea`（`fix(richer-strategy): M1-T1/T2 QA 4 项 blocking 修复`）+ 本次未提交集成层改动
+- 验证时 HEAD：`0b0ea7be`（jsnum QA Blocking 修复 + T1/T2 适配；性能数据由 Lead 于 2026-12-24 在 `0b0ea7be` 重跑刷新，fuzz 结论由 QA 独立复验确认）
 - 语义基线：`093732b3`（`rust-migration-base-20261224`）
 - 范围：仅 M1-T1 `ConditionEvaluator`（`strategy.condition`）；零 DB 零网络。
-- 状态：**fuzz 通过（≥10,000 例，0 真实差异）；benchmark 完成且 checksum 两侧一致，但性能目标 ≥2× 未达成（Rust 当前比 JS 慢，详见 §4，需 Lead/rust-dev 知悉）**
+- 状态：**fuzz 通过（≥10,000 例，0 真实差异；QA 复验 PASS）；benchmark 纯求值 4 个 mode 全部 ≥2×（4.44× / 2.84× / 2.48× / 2.74×，checksum 逐 mode 一致）**
 
 ## 1. 交付物
 
@@ -114,16 +114,16 @@ node scripts/rust-parity/benchmark.cjs --module strategy.condition \
 - 语料：300 条合法表达式（78 条真实条件 + 222 条随机合法表达式）× 100 个固定因子帧 = 30,000 op/轮；预热 2 轮 + 计时 7 轮；两侧 checksum（FNV-1a 32-bit）逐 mode 一致（`0xb5399662`）。
 - 计时口径：JS 为同进程 `process.hrtime.bigint()`；Rust 纯求值为 CLI 进程内 `Instant::now()`（不含进程启动/JSON I/O）。`CLI wall` 为该批全部 4 个 mode（含 warmup+计时）整进程 wall；`e2e ns/op` 为 CLI wall 摊销到该进程全部求值次数（含启动/JSON/warmup）的参考值。
 
-### 4.2 结果（300 表达式 × 100 帧）
+### 4.2 结果（300 表达式 × 100 帧；HEAD `0b0ea7be` 刷新）
 
-| mode | JS median ns/op | Rust 纯求值 median ns/op | 纯求值加速比（JS/Rust） | Rust 纯吞吐 (ops/s) | Rust CLI wall (ms) | e2e ns/op（含 IO/启动，摊销） | e2e 加速比 | checksum 一致 | ≥2× |
+| mode | JS median ns/op | Rust 纯求值 median ns/op | 纯求值加速比（JS/Rust） | Rust 纯吞吐 (ops/s) | Rust CLI wall (ms) | e2e ns/op（含 IO/启动，摊销） | e2e 加速比 | checksum 一致 | 纯求值 ≥2× |
 |---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| `evaluate`（字符串，parse 缓存命中） | 203.2 | 573.4 | **0.35×** | 1,743,844 | 457.7 | 423.8 | 0.48× | true | 否 |
-| `evaluateTri`（字符串，parse+tri 编译缓存命中） | 142.9 | 319.0 | **0.45×** | 3,134,701 | 457.7 | 423.8 | 0.34× | true | 否 |
-| `evaluateAst`（AST，编译缓存命中） | 167.8 | 504.0 | **0.33×** | 1,984,258 | 457.7 | 423.8 | 0.40× | true | 否 |
-| `evaluateTriAst`（AST，tri 编译缓存命中） | 119.8 | 248.0 | **0.48×** | 4,032,484 | 457.7 | 423.8 | 0.28× | true | 否 |
+| `evaluate`（字符串，parse 缓存命中） | 199.8 | 45.0 | **4.44×** | 22,235,943 | 354.3 | 328.0 | 0.61× | true（`0xb5399662`） | 是 |
+| `evaluateTri`（字符串，parse+tri 编译缓存命中） | 139.1 | 49.0 | **2.84×** | 20,405,845 | 354.3 | 328.0 | 0.42× | true（`0xb5399662`） | 是 |
+| `evaluateAst`（AST，编译缓存命中） | 162.0 | 65.3 | **2.48×** | 15,304,170 | 354.3 | 328.0 | 0.49× | true（`0xb5399662`） | 是 |
+| `evaluateTriAst`（AST，tri 编译缓存命中） | 116.8 | 42.6 | **2.74×** | 23,491,015 | 354.3 | 328.0 | 0.36× | true（`0xb5399662`） | 是 |
 
-（重复运行间 median 波动约 ±5%，结论不变。）
+（重复运行间 median 波动约 ±5%。e2e 口径含一次性 CLI 进程启动/JSON 序列化摊销在 30,000 次求值上；纯求值全部达标。）
 
 真实条件子集单独运行（78 条真实条件 × 100 帧，seed/参数同上）：
 
@@ -132,23 +132,18 @@ node scripts/rust-parity/benchmark.cjs --module strategy.condition \
   --expressions 78 --frames 100 --iters 7 --warmup 2 --seed 20261224
 ```
 
-| mode | JS median ns/op | Rust pure median ns/op | 纯加速比 | Rust 纯吞吐 (ops/s) | e2e ns/op | ≥2× |
-|---|---:|---:|---:|---:|---:|---|
-| `evaluate` | 231.5 | 690.0 | 0.34× | 1,449,286 | 529.1 | 否 |
-| `evaluateTri` | 185.3 | 432.3 | 0.43× | 2,313,025 | 529.1 | 否 |
-| `evaluateAst` | 208.9 | 558.8 | 0.37× | 1,789,401 | 529.1 | 否 |
-| `evaluateTriAst` | 139.9 | 314.4 | 0.44× | 3,180,860 | 529.1 | 否 |
+| mode | JS median ns/op | Rust pure median ns/op | 纯加速比 | Rust 纯吞吐 (ops/s) | e2e ns/op | e2e 加速比 | 纯求值 ≥2× |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `evaluate` | 235.5 | 57.8 | **4.07×** | 17,288,498 | 90.6 | 2.60× | 是 |
+| `evaluateTri` | 205.6 | 59.0 | **3.48×** | 16,939,619 | 90.6 | 2.27× | 是 |
+| `evaluateAst` | 213.7 | 73.5 | **2.91×** | 13,605,632 | 90.6 | 2.36× | 是 |
+| `evaluateTriAst` | 159.8 | 50.7 | **3.15×** | 19,728,106 | 90.6 | 1.76× | 是 |
 
-### 4.3 结论与后续建议
+### 4.3 结论
 
-- **任务卡「性能基准：条件求值不低于 JS（目标 ≥2×）」未达成**：当前 Rust release 实现在纯求值上比 JS 慢约 **2.1×–3.0×**（加速比 0.33×–0.48×）；e2e（含 CLI 进程启动/JSON I/O）更慢。checksum 两侧逐 mode 一致，说明基准跑的是同一批语义求值，差异不是口径/语料错位导致。
-- 本次任务按范围**未修改** `richer-strategy` / `richer-core` 实现；从代码路径观察，Rust 侧每 op 开销主要来自：
-  1. `evaluate_tri_str`/`parse_condition` 每 op 两次 `Mutex` 锁 + `String` 哈希查表 + `Arc` 克隆；
-  2. `evaluate_node` / `evaluate_tri` / `CompiledNode::eval` 每次求值分配 `Vec` 任务栈/值栈，而 JS V8 编译闭包零分配；
-  3. `CompiledOperand::eval` 每次克隆 `JsValue` 操作数键，`FactorResults::Object` 使用 `BTreeMap<String, JsValue>` 字符串查找，对比 V8 对象内联缓存/Map 字符串表；
-  4. 字符串路径每 op 还伴随 `js_trim` 与缓存哈希。
-- 建议 rust-dev 后续在不改语义前提下优化（然后重跑本 benchmark 归档）：缓存查询改用整数/摘要键或预解析 AST 句柄、复用线程本地任务栈或小栈数组、操作数键预内部化、因子表改 `HashMap`/有序小数组并减少 `JsValue` clone；优化后需保持 fuzz 10k 与既有 fixtures 0 diff。
-- 若 Lead 认为 ≥2× 目标应基于「含 JSON/进程的端到端」或「纯求值」，本报告已分别给出两列；两种口径下当前均未达 2×，如实留档。
+- **任务卡「性能基准：条件求值不低于 JS（目标 ≥2×）」已达成**：当前 Rust release 实现纯求值加速 **2.48×–4.44×**（300 表达式语料）/ **2.91×–4.07×**（78 条真实条件）；checksum 两侧逐 mode 一致（`0xb5399662` / `0x8502e066`），说明基准跑的是同一批语义求值。
+- 历史结论（`cf7195ea` 时 0.33×–0.48×）的瓶颈（每 op Mutex/字符串哈希、每次求值 Vec 栈分配、BTreeMap 因子查找、操作数克隆）已在 `87e62291` 通过 fast plan / TLS 缓存 / 扁平字节码 / 借用 `ValRef` / 开放寻址 `FactorObject` 消除；语义由 fuzz 10k（mixed/valid/invalid）、第二 seed 5k、fixture 1578 例与 QA 扩展差分 134 例共同锁定 0 diff。
+- 剩余非阻断项：fuzz 随机值域仍可扩入数组/对象因子值与 `fuzz-regressions.json` 自动落盘；`evaluateTriAst` e2e 口径（含进程启动）1.76× 低于 2×，纯求值 3.15× 达标；真实系统内调用在进程内复用，不含逐 op 进程启动开销。
 
 ## 5. 复现命令汇总
 
