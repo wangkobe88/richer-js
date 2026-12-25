@@ -24,7 +24,8 @@
   "M2 TPA active oracle 登记（QA N-1）：rust/fixtures/analysis/tpa-sell/tpa-active-oracle.json（49 cases / 101378 bytes / sha256 a47b00c2…；头补 baselineCommit=093732b3、nodeVersion=v23.4.0、spec、specSha256、sourceSha256）；tpa-sell 目录 5 文件 / 83 fixtures / 860 ops / 2699684 bytes；record-m3-tpa-sell-fixtures.cjs index 生成在文件存在时自动登记该项（临时 --out 无该文件则跳过）；N-2/N-3 测试补强见 gates/m2-tpa-active-e2e-n1n3-addendum.md。",
   "r8（HEAD 2bc75d544）全量重扫 rust/fixtures/**：磁盘 783 文件 = 17 meta + 766 small fixtures（无新增/无删除）；766 条 sha256/bytes 逐条重算 0 错配；missing 0 / extra 0；stats 116,897,123 bytes / 12,801 fixtureCount / 42,261 ops（byDirectory/byCrate 重算 0 差异）；parent backtest/fixture-index.json 187 条与磁盘 0 mismatch；tpa-sell/index.json 5 文件/83 fixtures/860 ops 与磁盘一致；tools 24 条 specSha = 当前 9cbed7d5…（d5ee16c9d 同步后；sync-m3-tools-specsha --check OK）；wallet 1 条 = 04a3c463…；external-market fixtures 记录 spec r4 c8e653cd… vs 当前 spec r10 5abddf55…（文档附录漂移，非 fixture 字节变化）；m2-coverage-report.json 未改（172/165 vs parent 187 stale，fullGateStatus=INCOMPLETE）。",
   "M4 external watcher N1 resubscribe dedupe QA：qa-m4-watcher-resubscribe-dedupe-verification.md（ff4253796/merge 36b07f3be；PASS scope-limited；B=0 N=8；72 result lines 667 passed/0 failed/0 ignored；external_resubscribe_dedupe 7 / external_watcher_smoke 7；probes P1-P5 + slow-RPC loopback；T1/T2/T4 committed 捕获，T3 committed 盲区由 probe 捕获 → N1；N1/N4/N3/N12 闭合；N6 摘要文档 r8 已修；QA 报告 130→131；fixtures 统计不变 766/783/12,801/42,261/116,897,123）。",
-  "specSha256 漂移元数据同步（2026-12-25，M7 冻结验证残余收口；仅元数据，非语义重录）：point-type 16 文件 spec sha=daa2b6f4…（原 ba4dd47b…）；collector-core 15 文件 spec sha=33e6d442…（原 3a16e2b3…，并按 recorder 重生成 index 移除已废弃 opCatalog.stub_sleep_noop 陈旧文档行）；external-market 8 文件 spec sha=5abddf55…（原 c8e653cd…；specNote 同步 r10 附录说明，bytes 942070→942854）；cases/ops/expect/sourceSha256 均未变；39 条 smallFixtures 条目 sha256/bytes/fixtureSha256/indexRecordedSha256 已重算，全量 766 条目 sha256/bytes 复核 0 错配，stats.smallFixtureBytes=116897907（原 116897123，+784 来自 external-market specNote 字数增长）；parent backtest/fixture-index.json 187 条未受影响。"
+  "specSha256 漂移元数据同步（2026-12-25，M7 冻结验证残余收口；仅元数据，非语义重录）：point-type 16 文件 spec sha=daa2b6f4…（原 ba4dd47b…）；collector-core 15 文件 spec sha=33e6d442…（原 3a16e2b3…，并按 recorder 重生成 index 移除已废弃 opCatalog.stub_sleep_noop 陈旧文档行）；external-market 8 文件 spec sha=5abddf55…（原 c8e653cd…；specNote 同步 r10 附录说明，bytes 942070→942854）；cases/ops/expect/sourceSha256 均未变；39 条 smallFixtures 条目 sha256/bytes/fixtureSha256/indexRecordedSha256 已重算，全量 766 条目 sha256/bytes 复核 0 错配，stats.smallFixtureBytes=116897907（原 116897123，+784 来自 external-market specNote 字数增长）；parent backtest/fixture-index.json 187 条未受影响。",
+  "r10（HEAD f9f05d102；PM 同步 2026-12-25）resync：rust/fixtures/analysis/wallet-profile-scoring.json 的 sourceSha256 于 5285e9e61 随 scripts/build-wallet-profiles.cjs Rust-dispatch wrapper 更新（a978c80f…→3006ad06…）重录，文件 sha256 e9fbb621…→c6c03612…（bytes 3,286,951 不变；fixture 语义/cases/ops 未变）；本索引该条 sha256 已同步，全量 766 条复核 0 错配；stats 12,801 cases / 42,261 ops / 116,897,907 bytes 不变。"
  ],
  "stats": {
   "smallFixtureFiles": 766,
@@ -1905,7 +1906,7 @@
    "crate": "richer-analysis",
    "slice": "M3-wallet-profile-scoring",
    "scope": "wallet",
-   "sha256": "e9fbb6217b09b32a7811f9a6886e655a2aa4dfeaa74b6c503168678c8f0f2a4e",
+   "sha256": "c6c03612fdfa63e70398664fdd1b759ca8304f9c3c771d5eccaabc6441c1441c",
    "bytes": 3286951,
    "module": "richer-analysis::wallet",
    "spec": "docs/rust-migration/specs/richer-analysis/wallet-profile-scoring.md",
