@@ -488,7 +488,7 @@
 - **测试**：`rust/crates/richer-cli/tests/tools_cli13_gmgn.rs`（fixture 全字段对拍 exitCode/stdout/stderr/sleeps/queries/upserts/upsertCalls/apiCalls + `gmgn_client` URL/Normal Auth/错误映射/rate-limit 重试单测 + `api_row`/`fetch_miss_row`/`matches_missing_table`/`wallet_of` 单测）。
 - **OQ-5 quirk 复刻**：`gmgn-token-forensics --anchor` 无 `--window` 不过滤、查询 error 被吞（含 page2 失败保留前页）；`build-gmgn-wallet-profiles num(null)=0`、末尾 `flush(true)` 失败 exit 1 非 3、`--fetch-miss true` string 不生效、`--since-id`/`--max-ban` 未校验；均逐位复刻并有 fixture 锁定。
 - **Divergence 候补（本次不写 `divergence.json`）**：
-  1. 生产 DB 网关已接（§9/§9A）；GMGN HTTP 传输已接 `CurlGmgnTransport`（§9B：重定向不跟随、传输错误固定诊断、API key 从服务端错误文案脱敏，均为安全收紧）；`SystemUuid` 为非密码学 UUID（仅满足 `client_id` 唯一形状），`.env` 读取为轻量 KEY=VALUE 解析（不支持变量展开）。
+  1. 生产 DB 网关已接（§9/§9A）；GMGN HTTP 传输已接 `CurlGmgnTransport`（§9B：重定向不跟随、传输错误固定诊断、API key 从服务端错误文案脱敏，均为安全收紧）；`SystemUuid` 为非密码学 UUID（仅满足 `client_id` 唯一形状）；`.env` 读取统一走共享 `richer_core::dotenv` 解析器，实现 Node `dotenv@16.6.1` 语义（引号/转义/行内注释/`export` 前缀/冒号分隔/重复键后写覆盖/UTF-8 BOM，含 M5 follow-up QA B1/B2 修复；仍不做变量展开，与 dotenv 默认一致）。
   2. 未捕获/外层 fatal 的 Node 堆栈行不逐行复刻（只保留首行错误文案；fixture 以 `stderrTruncated:true` 标记），与既有 CLI oracle 约定一致。
   3. 查询 error 吞、`num(null)=0` 等 JS quirk 按 §5 OQ-5 默认严格复刻，不视为修复。
 
@@ -1082,7 +1082,7 @@
   - **N6**：新增 committed 测试覆盖盲区——`n6_btp_tick_and_upsert_batches_stay_at_or_below_100`（150 tokens → ticks/upsert batch `[100,50]`，tamper `TICK_BATCH 100→101` 即挂）；另新增写网关 loopback E2E 三个测试文件（见下）。
   - **N7**：GMGN HTTP 未接维持原状（`--fetch-miss` 逐钱包 fail 后 exit0 / `--commit` 循环后按失败比例 exit1）；未在本切片强改退出语义，留档。**v9 §9B 已接真实传输**：真实传输下 `--fetch-miss` 失败的逐钱包 `[fail]` + exit 0 与 `--commit` 429 max-ban exit 2 / 失败率 >20% exit 1 语义保持不变；缺 `GMGN_API_KEY` 时 `--fetch-miss` 逐钱包 `[fail] GMGN_API_KEY 缺失` 零 HTTP exit 0（build-gmgn 顶层缺 key 仍 exit 1 零 HTTP）。
   - **N8**：已修（见上 `RJ_ROOT` dotenv 路径）；新增测试：纯函数 `dotenv_path_for_rj_root` + 二进制 `RJ_ROOT` dotenv（cwd 另置）成功 + 进程 env 覆盖文件 key 优先，输出无 key 泄漏。
-  - **N9**：README M3 行/待办与本节已同步；`lib.rs status_json.migrationStage` 改为 `M3-real-transport-write`（同步更新 `m2_t8_cli` 元数据断言）；`fixture-index.json`/`ledger.json` tools specSha 仍锁 v6 基线，**本切片未重录 fixtures**（无测试强校验 tools specSha），待 Gate 3 前统一重录并注明。
+  - **N9**：README M3 行/待办与本节已同步；`lib.rs status_json.migrationStage` 改为 `M3-real-transport-write`（同步更新 `m2_t8_cli` 元数据断言）；`fixture-index.json`/`ledger.json` tools specSha 当时仍锁 v6 基线，**本切片未重录 fixtures**（无测试强校验 tools specSha），待 Gate 3 前统一重录并注明（2026-12-25 元数据同步任务已将 tools fixtures/index + fixture-index + ledger 的 `specSha256` 更新至当前 spec；PM r6 统一全量同步）。
   - **N10**：`scan-copy-trade-clusters` 探针同步 72s 超时留档不改（JS 30s `Promise.race`）。
   - **N11**：既有 `PgFilter::In` 未改；新写网关 `case_collection` `.in` 按 JS Set 去重留痕。
 - **测试（零真实 DB/网络，loopback fake PostgREST）**：
@@ -1093,9 +1093,9 @@
   - 安全/反证：所有请求断言 service-key 头（`apikey`/`Authorization: Bearer`）、无 key 入 URL/body/输出；写路径 dry-run 零写；handler 对篡改 query/body/Prefer/on_conflict/columns 直接 400，使篡改生产代码立即挂测试；共享 `curl -K` 0600/Drop/argv 安全测试沿用（`safe_curl_config_0600_create_new_drop_and_no_argv_secret`）。
 - **风险 / 残余（诚实）**：
   - `backtest-token-case create --commit` 的 JS `save()` 吞错已复刻（DB 失败仍打印 `NEW_EXP_ID` 且 stderr 报错）；如需改为 fail-loud 属 JS 行为变更须另行裁定。
-  - `exp-cleanup` 执行仍为顺序确定性（JS 并发池）——既有已登记偏离；删除安全断言/批大小/退出码保持。
+  - `exp-cleanup` 执行仍为顺序确定性（JS 并发池）——已登记 `DIV-M3-TOOLS-005`（Lead 2026-12-25：删除集/顺序/退出码对拍等价，仅性能差异）；删除安全断言/批大小/退出码保持。
   - `strategy_library` / `clone` / `case_sync` 的 `.single()` 改发 Accept object（真实 PostgREST 所需）；未在真实 182 PostgREST 实测；loopback fake 同时覆盖对象/数组响应。
-  - 真实 182 冒烟、~~GMGN HTTP~~（v9 §9B 已接，分支待 QA）、Jev 入口、specSha 重录、W4 web 切共享 `case_collection` 仍未完成；**Gate 3 未完成、未宣称完成**。
+  - 真实 182 冒烟、Jev 入口、W4 web 切共享 `case_collection` 仍未完成；~~GMGN HTTP~~（§9B 已 QA PASS scope-limited，2026-12-25）、~~specSha 重录~~（2026-12-25 已同步当前 spec）已闭合；**Gate 3 未完成、未宣称完成**。
 - **验证结果（2026-12-25，隔离工作树 `/private/tmp/rm-m3-write`，零真实外网/DB）**：
   - `cargo test --manifest-path rust/Cargo.toml -p richer-cli -p richer-analysis -p richer-engine --offline` → **106 test binaries，899 passed / 0 failed / 0 ignored，exit 0**（首次全量并行跑出现既有 `m5_traders_base::preapprove_is_nonblocking_and_sell_join_waits_same_job` 时序抖动，单测重跑与后续全量均 0 failed）。
   - `RUSTFLAGS="-D warnings" cargo test ... --no-run` → **exit 0、0 warning**；`git diff --check` 干净；新增/修改生产代码无 `.unwrap(`/`.expect(`/`panic!`/`unsafe`/`SystemTime`/`.round(`；无 Cargo.toml/Cargo.lock 变更、无新增 crate。
@@ -1122,7 +1122,7 @@
   - **零外部 HTTP 守卫**：build-gmgn 无 `--commit`（dry-run）零 GMGN 请求；forensics 无 `--fetch-miss` 零 GMGN 请求；仅 `--commit` / `--fetch-miss` 显式触发。
 - **已接 / 未接清单（v9）**：
   - 已接：`build-gmgn-wallet-profiles` stage-3 API（`wallet_stats` + 重试/429 max-ban/脱敏）+ 既有 PostgREST DB 半边；`gmgn-token-forensics --fetch-miss` top20 补拉 API + 单行 upsert + 失败继续 + 缺 key fail-loud；两工具 CLI 二进制真实路径。
-  - 未接/未做（诚实）：真实 182 冒烟未跑（无真实 GMGN/DB/key，不声称真实外网兼容性）；`GMGN_SOCKS_PROXY` 代理与 JS `preResolveGMGNHost` DNS 预解析未实现（系统 curl DNS，`--noproxy *`，且 JS 两脚本本身未调用 `init()` 预解析；代理为残余差异）；其它 GMGN endpoint/Critical Auth 按 OQ-2 不在 M3；`cheat-regression`/`buy-point run` Jev 入口 exit 3；`divergence.json` 未改；`fixture-index.json`/`ledger.json` tools specSha 仍锁 v6（待 Gate 3 前统一重录）；W4 web 切共享 `case_collection` 未做；**Gate 3 未完成、未宣称完成**。
+  - 未接/未做（诚实）：真实 182 冒烟未跑（无真实 GMGN/DB/key，不声称真实外网兼容性）；`GMGN_SOCKS_PROXY` 代理与 JS `preResolveGMGNHost` DNS 预解析未实现（系统 curl DNS，`--noproxy *`，且 JS 两脚本本身未调用 `init()` 预解析；代理为残余差异）；其它 GMGN endpoint/Critical Auth 按 OQ-2 不在 M3；`cheat-regression`/`buy-point run` Jev 入口 exit 3；`divergence.json` 未改（后由 `DIV-M3-TOOLS-005` 补登记 exp-cleanup 顺序执行）；`fixture-index.json`/`ledger.json` tools specSha 已同步当前 spec（2026-12-25 元数据同步；PM r6 统一全量同步）；W4 web 切共享 `case_collection` 未做；**Gate 3 未完成、未宣称完成**。
   - 残余差异（文档留档，不写 divergence.json）：JS axios 跟随重定向 vs Rust 不跟随（安全收紧）；JS axios 启动子进程环境/UA 差异（Rust 仅发 `X-APIKEY`，无 axios 默认 `Content-Type`）；传输错误文案为固定中文诊断而非 axios 原生错误文本；`GMGN_API_BASE_URL` 为 Rust-only seam。
 - **测试（零真实外网/DB/真实 key；loopback fake HTTP）**：
   - 新增 `rust/crates/richer-cli/tests/m3_gmgn_http.rs`（**14 tests**）：请求形状/响应映射；错误映射（401/403/429/503/non-JSON/empty/bad JSON/null/array）+ secret 脱敏 + 缺 key/非 GET/控制字符/畸形 URL 固定诊断；429 重试语义（`x-ratelimit-reset` 4000/5000ms 边界、>5s 不重试、`Retry-After` 忽略、二次失败上限 1 次、500+RATE_LIMIT 重试、500 普通不重试、同 URL/auth）；curl 超时固定诊断；重定向不跟随且不泄漏 key；fake-curl 安全测试（0600/create_new/Drop、argv 无 URL/key/`-L`、原始 stderr 不回显、缺 key 不 spawn/不写 config）；`build-gmgn wallet-profiles` 干跑零 GMGN 请求；stage-3 精确 fixture（`gp_commit_basic_inc`）loopback 对拍（stdout/stderr/sleeps/apiCalls/upserts 全等，55 次 loopback HTTP）；429 暂停/`--max-ban 2` exit 2（注入 sleeper 不真等 30s）；forensics `--fetch-miss` fixture tables 全成功 loopback + 行口径/请求序/失败 401 脱敏 + 缺 key 零 HTTP；两工具 CLI 二进制 loopback E2E（DB+GMGN loopback，输出/退出码/upsert body/无 secret）+ 缺 key 行为；生产接线 source lock。

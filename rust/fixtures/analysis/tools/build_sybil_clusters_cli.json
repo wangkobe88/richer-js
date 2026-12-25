@@ -4,7 +4,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "6e7931f62a65ac4e9aa66c244b58c4d440cc9e2e9d6345946c00561344b73f95",
+  "specSha256": "d38aaa86f67ce1f05809400c91721049d62faf63a30da78bbb920a574a770663",
   "nodeVersion": "v23.4.0",
   "clock": 1767225600000,
   "encoding": "plain-json",

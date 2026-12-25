@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "6e7931f62a65ac4e9aa66c244b58c4d440cc9e2e9d6345946c00561344b73f95",
+  "specSha256": "d38aaa86f67ce1f05809400c91721049d62faf63a30da78bbb920a574a770663",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
@@ -148,7 +148,7 @@
         "vis_ts_null_skipped"
       ],
       "bytes": 122557,
-      "sha256": "39a5ffe8e518753e9220f3b64f74aec99286d722afe8fa490ed25e4a0c9f7ef9"
+      "sha256": "06abd0fa8ce6a24613c74049a09a0791cf1dcbd8aebac2362bd59c867450dfde"
     },
     {
       "id": "cheat_regression_lib",
@@ -194,7 +194,7 @@
         "obs_nulls"
       ],
       "bytes": 40227,
-      "sha256": "14aa987242d95720c645d0c6102f9c8c4ca0a92bf731fbf6923b115efd0997ab"
+      "sha256": "507dcb6b7539b10f580ed10a3c3e2e73466252043530cf44b082657855a77e3e"
     },
     {
       "id": "buy_point_lib",
@@ -234,7 +234,7 @@
         "filter_empty_token_grade"
       ],
       "bytes": 33295,
-      "sha256": "a5eeca5e8c4ac6b25364b119106abafd944d159dde37ffd81e95736419fefac5"
+      "sha256": "7e9ab46cb626ae1eedfd7c5af06a2f2b28a722770ec1a112bf25d8f4fff0b599"
     },
     {
       "id": "golden_dog_lib",
@@ -297,7 +297,7 @@
         "gate_none"
       ],
       "bytes": 40573,
-      "sha256": "25163fabee4458fd989886c2f90591e9a529227262810299567cfeefd41daa82"
+      "sha256": "f03df06cab30150d8015b04ca3495685795dbca8e27aa3b425b6bd628bafedaa"
     },
     {
       "id": "mine_ladder",
@@ -314,7 +314,7 @@
         "ml_sorted_by_priority"
       ],
       "bytes": 22250,
-      "sha256": "00fc15241def984453a3d235bca54653eb96e23dc8fc4596fca008869687660d"
+      "sha256": "89efd5ccd2512d3a166f3373cb3496325d3d66e83b2bd7935e577ba66ab98baa"
     },
     {
       "id": "daily_parse",
@@ -360,7 +360,7 @@
         "dp_token_ws_bom_ls_protocol"
       ],
       "bytes": 21749,
-      "sha256": "848b84a2a99f10fad5b5795a50762d6922ce12e18bd9d22bef10c31275d3f3af"
+      "sha256": "6273c0cf8c4976841ac74bfce7f6a6519b8120dc5de8998838b16b5b995eaf2d"
     },
     {
       "id": "golden_dog_cli",
@@ -379,7 +379,7 @@
         "gd_empty_exp_usage"
       ],
       "bytes": 100186,
-      "sha256": "54c425e6e161ccf0b750dca21b03da33e5dc106472ac63448be15fefdb693e32",
+      "sha256": "a8e44ecc168800a5735952e66d3982759db3c71ecfde80a1315b7effd81df9bc",
       "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     },
     {
@@ -410,7 +410,7 @@
         "state_phase_counts_nullish"
       ],
       "bytes": 1109582,
-      "sha256": "77176f67bd7ff4173ab2c3559cde75f48819a632e8448fa7428c3e9bde9748f9"
+      "sha256": "1c98ce54e5b286d8be1f51909a270588090878e3e8a926d892085a03c48195ef"
     },
     {
       "id": "buy_point_run",
@@ -429,7 +429,7 @@
         "run_dry_missing_ticks"
       ],
       "bytes": 105734,
-      "sha256": "b15a880a64c497e68a6ab30fe16a8922bf158f05fdc61580567d6ec1b48abc04",
+      "sha256": "fddd60eefd1ac6c80ede022ac10cbf38f6624e5f472181f31529253252a638cf",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -453,7 +453,7 @@
         "bs_missing_exps"
       ],
       "bytes": 274248,
-      "sha256": "80d0b1f07173c3e49e3377d474ab29ddac218e405e7e8c4495bbc55f3e7a526c",
+      "sha256": "bc5b53a90a728e2eab63723b839c532a348688114f95a5832ebcae5b114e0720",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -525,7 +525,7 @@
         "derive_bad_module_key"
       ],
       "bytes": 61206,
-      "sha256": "860687319dc600db4e174cbd48d0ffe1e031f4c1c751a48a7453c6d0680077ed"
+      "sha256": "03af53447289a29a18131498bcc2a9eccebbeda49667fb770f01e1dcba5748b3"
     },
     {
       "id": "strategy_tools_cli",
@@ -571,7 +571,7 @@
         "clone_no_gates"
       ],
       "bytes": 311063,
-      "sha256": "791efdb0fbaab5405fcbc261cb0a77b6ccbf2d05047d78ada7ebbb1bd03fc666",
+      "sha256": "3ed007d902743ad6b2d008317c2e0a9afe1368313d32bedae7a0596fc070b01b",
       "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs"
     },
     {
@@ -589,7 +589,7 @@
         "noconv_two_unmatched_first"
       ],
       "bytes": 39962,
-      "sha256": "9388ea05136b958d314cf044a2714c74af03f810e126222e9092be3d9807a586",
+      "sha256": "916cdc6b5f85b6d2d357b94eae29b77016e84412fadc3aaaf4f39a49cf2860d7",
       "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs"
     },
     {
@@ -731,7 +731,7 @@
         "md5_64"
       ],
       "bytes": 101201,
-      "sha256": "6a96802160bb4c92d3997780d9260a8fcf24bafdb544b958817068f4ee9447bf"
+      "sha256": "661d910ea856a4672b9770e88da59a953e332449c670eee1ad38a1d99d6731d4"
     },
     {
       "id": "backtest_token_case",
@@ -759,7 +759,7 @@
         "btc_report_empty"
       ],
       "bytes": 65810,
-      "sha256": "a831dec69a0738a4d754fbcce43e279af367731cd0187a85f8e79a1e257501e4",
+      "sha256": "5a996938a89eb6dcb15faff56c6a823baaa93252dc801a58025e43ea2be0ec90",
       "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs"
     },
     {
@@ -811,7 +811,7 @@
         "cr_boundary_co200_hops0"
       ],
       "bytes": 134231,
-      "sha256": "3700ccad897769cd3e3a000d0805fe2450ec9b76547384b32bd2351f6dd3efcc"
+      "sha256": "ed0a41e8d07107d31a811ff24386f67581984bf9fb6559f2a2ad28efcce69e62"
     },
     {
       "id": "participant_profile",
@@ -839,7 +839,7 @@
         "agg_all_miss"
       ],
       "bytes": 35465,
-      "sha256": "f35ae09cec9a4b14c5c74747290b87ee567bee82c113c9568901fa64b090585f"
+      "sha256": "3e1585dcd954b8ecfce09d6a326d67f05cc9a405cd8853a57687f4c1b012af3d"
     },
     {
       "id": "case_collection_sync_cli",
@@ -870,7 +870,7 @@
         "cs_multiple_targets_serial"
       ],
       "bytes": 392647,
-      "sha256": "c82624bacd55870f286d3af7f75ba15f02861c03aae094e732942936c1435e1c",
+      "sha256": "bbb7f087503c459dd7fd31e821c05f952f629e222f6fa172e1c18ddd7d687e2d",
       "generatedBy": "scripts/rust-parity/record-m3-tools-case-sync-fixtures.cjs"
     },
     {
@@ -915,7 +915,7 @@
         "gp_err_rank_by_flag_true"
       ],
       "bytes": 523810,
-      "sha256": "80e1e62c0fdfc6a07e2b89d4a4bcc62a056b3e7fe5784e33dbc6defb46516376",
+      "sha256": "0c8a203fcd2997863cd64578f75a7805f7b7a2fe0ef72b18dd07e91b536a202b",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     },
     {
@@ -954,7 +954,7 @@
         "gf_px_two_with_string_zero"
       ],
       "bytes": 505052,
-      "sha256": "a21706320a00cf4dc934e0ba60fcef4a605f1f09fc1ee1861d5fdeb75c2be318",
+      "sha256": "5d3e92a77c49579f31338d445214acd4dcefa40efb110be7830f9b16dda5e6be",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     },
     {
@@ -982,7 +982,7 @@
         "rep_empty"
       ],
       "bytes": 20653,
-      "sha256": "48052004fb854f9e81ec3a1dfca8689a3207f80bb8e8d78dfc16828589528fe1"
+      "sha256": "076851ee17c15ec34ccc327848e00841373736ff11db6e80945f59d2c8a9d005"
     },
     {
       "id": "scan_copy_trade_clusters_cli",
@@ -1010,7 +1010,7 @@
         "sc_from_cache_missing"
       ],
       "bytes": 266506,
-      "sha256": "9b22cb8b29f076ad76d1211a32dddd94c9e9540c5e6524a78cf901dfb295f67d",
+      "sha256": "7124c7b4d27d2ec7ab47cf513f0196dd7f8577f1c3907d8c4fc515134408bba8",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     },
     {
@@ -1034,7 +1034,7 @@
         "sy_flag_missing_value"
       ],
       "bytes": 25332,
-      "sha256": "9cb4b9c90a071404fce98275e2232e56fc20d594d2d169791344ea240a22021f",
+      "sha256": "9bd4efb5cec31222c5905612abbb3976755de5d0b2d91b2380bef8f480d5bf23",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     },
     {
@@ -1055,7 +1055,7 @@
         "mr_pagination_1001"
       ],
       "bytes": 170853,
-      "sha256": "a679c7c348a459dcf670c67f4f5ef7645e5333b48439ea775fdedb86ea8fd8a1",
+      "sha256": "223e8e2893149e57e069c5cbef0a641fc5175c27e89d72448134adb43299406b",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     }
   ],
