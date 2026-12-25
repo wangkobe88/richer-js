@@ -279,11 +279,16 @@ impl FakeServer {
             }
             match listener.accept() {
                 Ok((stream, _peer)) => {
+                    // macOS: accepted sockets inherit O_NONBLOCK from a nonblocking
+                    // listener. Clear it before any read (mirrors production
+                    // richer-web/src/server.rs).
+                    let _ = stream.set_nonblocking(false);
                     let st = state_for_thread.clone();
                     let _ = thread::spawn(move || {
                         let _ = handle_fake_connection(stream, st);
                     });
                 }
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                     thread::sleep(Duration::from_millis(2));
                 }
