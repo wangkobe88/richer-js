@@ -2,8 +2,19 @@
   "schemaVersion": 1,
   "file": "tpa-active-oracle.json",
   "module": "richer-analysis::tpa_active_oracle",
-  "jsModule": "src/market-analysis/tpa-conviction.js + src/market-analysis/tpa-gate.js",
+  "jsModule": [
+    "src/market-analysis/tpa-conviction.js",
+    "src/market-analysis/tpa-gate.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
   "generatedBy": "scripts/rust-parity/record-m2-tpa-active-oracle.cjs",
+  "spec": "docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md",
+  "specSha256": "d3a211e031f1f00addd6ea3545414adfcc24bd3a80556f78293b6688f0c5dbd5",
+  "sourceSha256": {
+    "src/market-analysis/tpa-conviction.js": "c32353dd1f7d4b13ba775bb68bc0b8cb2a2b7756088769ffb5efba01e1196afd",
+    "src/market-analysis/tpa-gate.js": "81f7c47df21ae3d4abdcb7d6225ed59ae287a6eeeade2057e47c6d6728f728a7"
+  },
   "clock": {
     "tz": "UTC",
     "t0": 1700000000000,

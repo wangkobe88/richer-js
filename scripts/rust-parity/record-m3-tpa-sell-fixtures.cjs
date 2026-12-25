@@ -3110,7 +3110,41 @@ async function materializeDomain(def) {
   return { def, doc };
 }
 
-async function buildIndex(metas) {
+const ORACLE_FIXTURE_FILE = 'tpa-active-oracle.json';
+
+/**
+ * M2 TPA-active JS oracle fixture (recorded by record-m2-tpa-active-oracle.cjs)
+ * shares this directory but uses a `cases` schema. When present in `outDir`,
+ * register it in index.json (5th file) so re-running this recorder keeps the
+ * directory index complete. Missing in temp `--out` regen dirs without a copy
+ * is tolerated.
+ */
+function readOracleIndexEntry(outDir) {
+  const abs = path.join(outDir, ORACLE_FIXTURE_FILE);
+  if (!fs.existsSync(abs)) return null;
+  const buf = fs.readFileSync(abs);
+  const doc = JSON.parse(buf.toString('utf8'));
+  if (!Array.isArray(doc.cases)) throw new Error(`${ORACLE_FIXTURE_FILE}: 缺 cases 数组`);
+  const ids = doc.cases.map((c) => {
+    if (!c || typeof c.id !== 'string' || !c.id) throw new Error(`${ORACLE_FIXTURE_FILE}: case 缺 id`);
+    return c.id;
+  });
+  if (new Set(ids).size !== ids.length) throw new Error(`${ORACLE_FIXTURE_FILE}: case id 重复`);
+  return {
+    domain: 'tpa_active_oracle',
+    file: ORACLE_FIXTURE_FILE,
+    bytes: buf.length,
+    sha256: sha256Hex(buf),
+    fixtureCount: doc.cases.length,
+    fixtureIds: ids,
+    opCount: doc.cases.length,
+    expectCount: doc.cases.length,
+    expectIds: ids,
+    jsOnlyExpectIds: [],
+  };
+}
+
+async function buildIndex(metas, extraEntries = []) {
   const files = [];
   const allModules = new Set();
   let totalFixtures = 0; let totalOps = 0; let totalBytes = 0; const totalJsOnly = [];
@@ -3137,6 +3171,13 @@ async function buildIndex(metas) {
       expectIds: m.doc.expectIds,
       jsOnlyExpectIds: m.doc.jsOnlyExpectIds,
     });
+  }
+  for (const entry of extraEntries) {
+    if (!entry) continue;
+    totalFixtures += entry.fixtureCount;
+    totalOps += entry.opCount;
+    totalBytes += entry.bytes;
+    files.push(entry);
   }
   return {
     schemaVersion: 1,
@@ -3249,7 +3290,8 @@ async function main() {
     for (const f of meta.doc.fixtures) console.log(`      - ${f.id} (${f.ops.length} ops)`);
   }
   if (!opts.only) {
-    const index = await buildIndex(metas);
+    const oracleEntry = readOracleIndexEntry(opts.out);
+    const index = await buildIndex(metas, oracleEntry ? [oracleEntry] : []);
     const indexText = JSON.stringify(index, null, 2) + '\n';
     const leaks = leakCheck(indexText);
     if (leaks.length) throw new Error(`index.json: 检测到路径泄漏 ${leaks.join(',')}`);

@@ -3441,6 +3441,156 @@ fn prod_engine_tpa_preload_chunk_failure_warn_e2e() {
     assert!(!logs.contains("[ERROR]"), "logs={}", logs);
 }
 
+#[test]
+fn prod_engine_tpa_preload_multi_chunk_cumulative_cache_e2e() {
+    // QA N-2: 250 tokens => 3 token_profiles chunks (100+100+50). With the
+    // middle chunk failing, cumulative cache = 150 (old `cache +=` would log
+    // 250); with all chunks succeeding, cache = 250 (old `cache +=` => 550).
+    let seed_250 = |db: &FakeDb| {
+        let mut meta_rows = Vec::new();
+        for i in 0..249 {
+            let addr = if i == 120 {
+                "0xchunkfailmid000000000000000000000000000".to_string()
+            } else {
+                format!("0x{:040x}", i + 1)
+            };
+            meta_rows.push(tpa_token_meta_row(&addr, "Z", TPA_BASE_MS - 2000 + i as i64));
+        }
+        // Main token last (third chunk) with created_at = base for the age gate.
+        meta_rows.push(tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS));
+        assert_eq!(meta_rows.len(), 250);
+        seed_tpa_custom(
+            db,
+            tpa_exp_config(None),
+            meta_rows,
+            vec![tpa_tick_row(
+                1,
+                "0xtok",
+                W_A,
+                "buy",
+                0.8,
+                1000.0,
+                TPA_BASE_MS + 25_000,
+                300,
+                1.0,
+                0.0005,
+            )],
+            vec![tpa_profile_row("0xtok", "normal", TPA_BASE_MS - 1000)],
+        );
+    };
+
+    // (a) Middle chunk fails: first (100) + third (50) succeed => cache 150.
+    let db = FakeDb::new();
+    seed_250(&db);
+    db.fail_request_matching_url(
+        "GET",
+        "token_profiles",
+        "0xchunkfailmid",
+        500,
+        "chunk boom mid",
+    );
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry.clone(), "e2e-tpa-preload-mid-fail");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    assert!(
+        logs.contains("token_profiles 批量查询失败（100 token）: chunk boom mid"),
+        "{}",
+        logs
+    );
+    assert!(
+        logs.contains("TPA 门 token 分类预载: 250 token → cache 150"),
+        "{}",
+        logs
+    );
+    assert!(
+        !logs.contains("TPA 门 token 分类预载: 250 token → cache 250"),
+        "failed middle chunk must not be counted: {}",
+        logs
+    );
+    let reqs: Vec<_> = db
+        .requests()
+        .into_iter()
+        .filter(|r| r.url.contains("/rest/v1/token_profiles?"))
+        .collect();
+    assert_eq!(
+        reqs.len(),
+        3,
+        "{:?}",
+        reqs.iter().map(|r| r.url.clone()).collect::<Vec<_>>()
+    );
+    assert!(!reqs[0].url.contains("0xchunkfailmid"));
+    assert!(
+        reqs[1].url.contains("0xchunkfailmid"),
+        "middle chunk must carry marker: {}",
+        reqs[1].url
+    );
+    assert!(!reqs[2].url.contains("0xchunkfailmid"));
+    for r in &reqs {
+        assert!(
+            r.url.contains("token_address%2Ccategory%2Cprofile%2Cclassified_at%2Ccategory_visible_at")
+                || r.url.contains("token_address,category,profile,classified_at,category_visible_at"),
+            "{}",
+            r.url
+        );
+        assert!(!r.url.contains("limit="), "{}", r.url);
+    }
+    let tables = db.snapshot_tables();
+    let exp = tables
+        .get("experiments")
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "exp1")
+        .unwrap();
+    assert_eq!(exp["status"], "completed");
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+
+    // (b) All three chunks succeed: cumulative cache 250 (not 100+200+250).
+    let db2 = FakeDb::new();
+    seed_250(&db2);
+    let (rc2, logs2, _) = run_tpa_e2e_engine(&db2, registry, "e2e-tpa-preload-all-ok");
+    assert_eq!(rc2, 0, "logs:\n{}", logs2);
+    assert!(
+        logs2.contains("TPA 门 token 分类预载: 250 token → cache 250"),
+        "{}",
+        logs2
+    );
+    assert!(
+        !logs2.contains("cache 550"),
+        "per-chunk sizes must not be summed: {}",
+        logs2
+    );
+    assert!(
+        !logs2.contains("token_profiles 批量查询失败"),
+        "{}",
+        logs2
+    );
+    let reqs2: Vec<_> = db2
+        .requests()
+        .into_iter()
+        .filter(|r| r.url.contains("/rest/v1/token_profiles?"))
+        .collect();
+    assert_eq!(
+        reqs2.len(),
+        3,
+        "{:?}",
+        reqs2.iter().map(|r| r.url.clone()).collect::<Vec<_>>()
+    );
+    assert!(
+        reqs2[1].url.contains("0xchunkfailmid"),
+        "middle chunk must carry marker: {}",
+        reqs2[1].url
+    );
+    let tables2 = db2.snapshot_tables();
+    let exp2 = tables2
+        .get("experiments")
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "exp1")
+        .unwrap();
+    assert_eq!(exp2["status"], "completed");
+    assert!(!logs2.contains("[ERROR]"), "logs={}", logs2);
+}
+
 
 #[test]
 fn prod_engine_tpa_active_loopback_http_e2e() {

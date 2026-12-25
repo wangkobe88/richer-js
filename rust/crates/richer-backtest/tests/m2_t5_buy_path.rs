@@ -1089,3 +1089,204 @@ fn n1_tpa_preload_chunk_error_warns_and_continues_and_n3_log_uses_patched_count(
         out_idx.log
     );
 }
+
+// ───────────────────────────── QA N-2: multi-chunk cumulative cache ─────────────────────────────
+
+struct PlannedTpaSource {
+    fail_calls: Vec<usize>,
+    calls: usize,
+    chunk_sizes: Vec<usize>,
+    tokens_seen: Vec<Vec<String>>,
+}
+
+impl PlannedTpaSource {
+    fn new(fail_calls: &[usize]) -> Self {
+        Self {
+            fail_calls: fail_calls.to_vec(),
+            calls: 0,
+            chunk_sizes: Vec::new(),
+            tokens_seen: Vec::new(),
+        }
+    }
+}
+
+impl richer_backtest::init::TpaProfileSource for PlannedTpaSource {
+    fn load_token_profiles(
+        &mut self,
+        tokens: &[String],
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.calls += 1;
+        self.chunk_sizes.push(tokens.len());
+        self.tokens_seen.push(tokens.to_vec());
+        if self.fail_calls.contains(&self.calls) {
+            return Err(format!("chunk boom {}", self.calls));
+        }
+        Ok(tokens
+            .iter()
+            .map(|t| json!({"token_address": t, "category": "normal"}))
+            .collect())
+    }
+}
+
+fn tpa_runtime_for_preload() -> (BacktestRuntime, RecordingLogger) {
+    let buy = json!({
+        "id": "buy_gate", "name": "GateBuy", "action": "buy", "priority": 1,
+        "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1}
+    });
+    let mut init = base_init(buy);
+    init.signal_gate_real = true;
+    init.unified_gate_layer = true;
+    init.pack_cheat_check = true;
+    init.pack_act_front = true;
+    init.pack_buy_point = true;
+    init.pack_factor_check = true;
+    init.pack_point_type = false;
+    init.ws_cfg_raw = json!({
+        "cheatCheck": {"enabled": true},
+        "buyPointCheck": {"enabled": true, "minTicks": 1}
+    });
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let rt = BacktestRuntime::new(init, clock, ids).unwrap();
+    assert!(rt.has_tpa_service(), "TPA service required for port preload test");
+    (rt, RecordingLogger::new())
+}
+
+fn log_messages(logger: &RecordingLogger) -> Vec<String> {
+    logger.messages().into_iter().map(|(_, m)| m).collect()
+}
+
+#[test]
+fn n2_tpa_preload_multi_success_chunks_cumulative_cache_and_logs() {
+    let tokens250: Vec<String> = (0..250).map(|i| format!("0xt{:03}", i)).collect();
+
+    // (a) 250 tokens / 3 chunks, all succeed: cache must be the cumulative
+    // cache size (250), never the sum of per-chunk sizes (100+200+250=550).
+    let (mut rt, logger) = tpa_runtime_for_preload();
+    let mut port = richer_backtest::prod::RuntimeTpaPort {
+        runtime: &mut rt,
+        logger: &logger,
+        experiment_id: Some("exp-n2-all-ok"),
+    };
+    let mut src = PlannedTpaSource::new(&[]);
+    let out = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens250,
+        &mut src,
+    )
+    .expect("all-success preload");
+    assert_eq!(src.calls, 3, "250 tokens => 100 + 100 + 50 chunks");
+    assert_eq!(src.chunk_sizes, vec![100, 100, 50]);
+    assert_eq!(out.token_count, 250);
+    assert_eq!(
+        out.cache_count, 250,
+        "3 successful chunks must report cumulative cache 250 (not 100+200+250)"
+    );
+    let msgs = log_messages(&logger);
+    assert_eq!(
+        msgs.iter().filter(|m| m.contains("token_profiles 批量查询失败")).count(),
+        0,
+        "{:?}",
+        msgs
+    );
+    assert_eq!(
+        msgs.iter().filter(|m| m.as_str() == "TPA 门 token 分类预载: 250 token → cache 250").count(),
+        1,
+        "{:?}",
+        msgs
+    );
+    assert_eq!(src.tokens_seen[0].first().map(String::as_str), Some("0xt000"));
+    assert_eq!(src.tokens_seen[2].last().map(String::as_str), Some("0xt249"));
+
+    // Re-running the same preload: already-cached tokens are skipped, cache
+    // stays 250 (must not double count to 500).
+    let mut repeat = PlannedTpaSource::new(&[]);
+    let out_repeat = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens250,
+        &mut repeat,
+    )
+    .expect("repeat preload");
+    assert_eq!(repeat.calls, 3);
+    assert_eq!(out_repeat.cache_count, 250, "already-cached tokens must not be counted twice");
+    let msgs = log_messages(&logger);
+    assert_eq!(
+        msgs.iter().filter(|m| m.as_str() == "TPA 门 token 分类预载: 250 token → cache 250").count(),
+        2,
+        "{:?}",
+        msgs
+    );
+
+    // (b) 250 tokens / 3 chunks, middle chunk fails: first+third succeed => cache
+    // 150 (not 100+150=250). Failed chunk is skipped with a warning.
+    let (mut rt, logger) = tpa_runtime_for_preload();
+    let mut port = richer_backtest::prod::RuntimeTpaPort {
+        runtime: &mut rt,
+        logger: &logger,
+        experiment_id: Some("exp-n2-mid-fail"),
+    };
+    let mut src = PlannedTpaSource::new(&[2]);
+    let out = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens250,
+        &mut src,
+    )
+    .expect("middle chunk failure must warn + skip, not Err");
+    assert_eq!(src.calls, 3);
+    assert_eq!(src.chunk_sizes, vec![100, 100, 50]);
+    assert_eq!(out.token_count, 250);
+    assert_eq!(
+        out.cache_count, 150,
+        "failed middle chunk skipped; 100 + 50 cached => cumulative 150 (not 250)"
+    );
+    let msgs = log_messages(&logger);
+    assert_eq!(
+        msgs.iter().filter(|m| m.as_str() == "token_profiles 批量查询失败（100 token）: chunk boom 2").count(),
+        1,
+        "{:?}",
+        msgs
+    );
+    assert_eq!(
+        msgs.iter().filter(|m| m.as_str() == "TPA 门 token 分类预载: 250 token → cache 150").count(),
+        1,
+        "{:?}",
+        msgs
+    );
+    // Retry: previously cached first/third chunks are skipped; failed middle
+    // chunk fails again => cache remains 150.
+    let mut retry = PlannedTpaSource::new(&[2]);
+    let out_retry = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens250,
+        &mut retry,
+    )
+    .expect("retry preload");
+    assert_eq!(retry.calls, 3);
+    assert_eq!(out_retry.cache_count, 150, "partial cache must not double count on retry");
+
+    // (c) 150 tokens / 2 chunks all succeed: cumulative cache 150 (not 250).
+    let tokens150: Vec<String> = (0..150).map(|i| format!("0xt{:03}", i)).collect();
+    let (mut rt, logger) = tpa_runtime_for_preload();
+    let mut port = richer_backtest::prod::RuntimeTpaPort {
+        runtime: &mut rt,
+        logger: &logger,
+        experiment_id: Some("exp-n2-150"),
+    };
+    let mut src = PlannedTpaSource::new(&[]);
+    let out = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens150,
+        &mut src,
+    )
+    .expect("150-token preload");
+    assert_eq!(src.calls, 2);
+    assert_eq!(src.chunk_sizes, vec![100, 50]);
+    assert_eq!(out.cache_count, 150, "two successful chunks must report 150, not 100+150");
+    let msgs = log_messages(&logger);
+    assert_eq!(
+        msgs.iter().filter(|m| m.as_str() == "TPA 门 token 分类预载: 150 token → cache 150").count(),
+        1,
+        "{:?}",
+        msgs
+    );
+}
