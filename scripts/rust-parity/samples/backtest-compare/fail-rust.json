@@ -1,0 +1,268 @@
+{
+  "counters": {
+    "preFilterSkipped": 1,
+    "faPruned": 0,
+    "dustTicksSkipped": 0
+  },
+  "metrics": {
+    "debounceSuppressed": 0,
+    "debounceFired": 2,
+    "processedDataPoints": 12,
+    "executedSignals": 2,
+    "totalSignals": 2,
+    "failedTrades": 0,
+    "successfulTrades": 2,
+    "totalTrades": 2
+  },
+  "experimentStats": {
+    "calculatedAt": "2026-12-24T08:37:40.316Z",
+    "totalReceived": 0.125,
+    "totalSpent": 0.1,
+    "bnbChange": 0.025,
+    "totalReturn": 25,
+    "winRate": 100.5,
+    "lossCount": 0,
+    "profitCount": 1,
+    "tokenCount": 1
+  },
+  "perToken": [
+    {
+      "remainingCost": 0,
+      "totalReceived": 0.125,
+      "totalSpent": 0.1,
+      "returnRate": 25.0001,
+      "tokenAddress": "0xaaa"
+    }
+  ],
+  "trades": [
+    {
+      "metadata": {
+        "timestamp": "2023-11-14T22:13:20.500Z",
+        "loopCount": 1,
+        "signalId": "00000000-0000-4000-8000-000000000001"
+      },
+      "executed_at": "2023-11-14T22:13:20.500Z",
+      "created_at": "2023-11-14T22:13:20.500Z",
+      "is_virtual_trade": true,
+      "success": true,
+      "unit_price": "0.0001",
+      "output_amount": "1000",
+      "input_amount": "0.1000000000",
+      "output_currency": "A",
+      "input_currency": "BNB",
+      "trade_status": "success",
+      "trade_direction": "buy",
+      "chain": "bsc",
+      "token_id": null,
+      "token_symbol": "A",
+      "token_address": "0xaaa",
+      "signal_id": "00000000-0000-4000-8000-000000000001",
+      "experiment_id": "exp-bt-demo",
+      "id": "00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "metadata": {
+        "sellPercentage": 1,
+        "holdDuration": 60,
+        "profitPercent": 25,
+        "buyPrice": 0.0001,
+        "timestamp": "2023-11-14T22:14:20.500Z",
+        "loopCount": 2,
+        "signalId": "00000000-0000-4000-8000-000000000002"
+      },
+      "executed_at": "2023-11-14T22:14:20.510Z",
+      "created_at": "2023-11-14T22:14:20.500Z",
+      "is_virtual_trade": true,
+      "success": true,
+      "unit_price": "0.000125",
+      "output_amount": "0.125",
+      "input_amount": "1000",
+      "output_currency": "BNB",
+      "input_currency": "A",
+      "trade_status": "success",
+      "trade_direction": "sell",
+      "chain": "bsc",
+      "token_id": null,
+      "token_symbol": "A",
+      "token_address": "0xaaa",
+      "signal_id": "00000000-0000-4000-8000-000000000002",
+      "experiment_id": "exp-bt-demo",
+      "id": "00000000-0000-4000-8000-000000000004"
+    }
+  ],
+  "signals": [
+    {
+      "created_at": "2023-11-14T22:13:20.500Z",
+      "executed": true,
+      "gmgn_token_info_raw_data": null,
+      "gmgn_security_raw_data": null,
+      "metadata": {
+        "execution_status": "executed",
+        "gateLayer": {
+          "gates": [
+            {
+              "reason": null,
+              "blocked": false,
+              "activated": true,
+              "hit": true,
+              "gate": "factorCheck"
+            },
+            {
+              "reason": "factor_gate_confirm_age_stale",
+              "blocked": true,
+              "activated": true,
+              "hit": true,
+              "gate": "actFrontGate"
+            },
+            {
+              "reason": null,
+              "blocked": false,
+              "activated": true,
+              "hit": true,
+              "gate": "cheatCheck"
+            },
+            {
+              "reason": null,
+              "blocked": false,
+              "activated": true,
+              "hit": true,
+              "gate": "buyPoint"
+            }
+          ],
+          "pointType": "market_maker_regular_pit",
+          "pass": true
+        },
+        "buyPoint": {
+          "level": "neutral",
+          "bucket": "neutral",
+          "pass": true
+        },
+        "cheatCheck": {
+          "code": null,
+          "grade": "healthy",
+          "pass": false
+        },
+        "actFrontGate": {
+          "stage": "mid_full",
+          "pass": true
+        },
+        "factorCheck": {
+          "computed": {},
+          "activated": [
+            "confirm_age_stale"
+          ],
+          "reason": null,
+          "pass": true
+        },
+        "pointType": {
+          "snapshot": {
+            "tradedBlkCount": 8,
+            "actTotalBnb": 2.5
+          },
+          "version": "PT333",
+          "type": "market_maker_regular_pit"
+        },
+        "signalGate": {
+          "bpPassLevels": [
+            "good",
+            "neutral"
+          ],
+          "recheckCondition": null,
+          "cheatRecheck": false,
+          "maxTriggers": 1,
+          "triggerNo": 1,
+          "legId": "buy_1"
+        },
+        "trendFactors": {
+          "actTotalBnb": 2.5,
+          "currentVsLaunchPct": 105.001,
+          "tokenAgeSec": 12.5
+        },
+        "strategyName": "P1",
+        "strategyId": "buy_1",
+        "price": 0.0001000000000001
+      },
+      "reason": "P1",
+      "confidence": 80,
+      "action": "buy",
+      "signal_type": "BUY",
+      "chain": "bsc",
+      "token_symbol": "A",
+      "token_address": "0xaaa",
+      "experiment_id": "exp-bt-demo",
+      "id": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "created_at": "2023-11-14T22:14:20.500Z",
+      "executed": true,
+      "gmgn_token_info_raw_data": null,
+      "gmgn_security_raw_data": null,
+      "metadata": {
+        "execution_status": "executed",
+        "sellDebounce": {
+          "ticks": 3,
+          "waitMs": 1500,
+          "maxWaitMs": 60000,
+          "minTicks": 3,
+          "debounceMs": 1500,
+          "mode": "window"
+        },
+        "sellGateLayer": {
+          "gates": [
+            {
+              "blocked": false,
+              "activated": true,
+              "hit": false,
+              "gate": "famous_hold"
+            },
+            {
+              "blocked": false,
+              "activated": true,
+              "hit": false,
+              "gate": "smart_hold"
+            },
+            {
+              "blocked": false,
+              "activated": true,
+              "hit": false,
+              "gate": "machine_hold"
+            },
+            {
+              "blocked": false,
+              "activated": true,
+              "hit": false,
+              "gate": "recovery_hold"
+            }
+          ],
+          "pointType": "normal",
+          "pass": true
+        },
+        "sellPointType": {
+          "snapshot": {
+            "marketCap": 1500000
+          },
+          "version": "SPT8",
+          "type": "normal"
+        },
+        "trendFactors": {
+          "profitPercent": 25
+        },
+        "holdDuration": 60,
+        "profitPercent": 25,
+        "buyPrice": 0.0001,
+        "strategyName": "Sell 1",
+        "strategyId": "sell_1",
+        "price": 0.000125
+      },
+      "reason": "Sell 1",
+      "confidence": 80,
+      "action": "sell",
+      "signal_type": "SELL",
+      "chain": "bsc",
+      "token_symbol": "A",
+      "token_address": "0xaaa",
+      "experiment_id": "exp-bt-demo",
+      "id": "00000000-0000-4000-8000-000000000002"
+    }
+  ]
+}

@@ -93,6 +93,12 @@ node scripts/rust-parity/check-m2-coverage.cjs --report <tmp>
 node scripts/rust-parity/compare.cjs --js js.json --rust rust.json [--abs-tol 1e-9] [--rel-tol 1e-9] [--json]
 node test/_test_rust_parity_compare.cjs
 
+# M2 backtest 输出对拍扩展（signals/trades/perToken/stats/门层五段；行匹配键+引用对账）
+node scripts/rust-parity/compare.cjs --module backtest \
+  --js js-output.json --rust rust-output.json [--ignore-volatile] [--ignore-row-order] [--json]
+node test/_test_rust_parity_compare_backtest.cjs
+# 样例：scripts/rust-parity/samples/backtest-compare/；详见 scripts/rust-parity/README.md
+
 # 重新提取 pointType/判据/臂/因子键/路由/测试映射
 node scripts/rust-parity/extract-matrix.cjs
 
@@ -110,6 +116,22 @@ cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status
 - 停用服务字段：按 JS 停用态默认值/空值迁移并纳入对拍。
 - **pointType / 判据 / 臂全量迁移**：`active:false` 不是删代码的理由；M1/M3 必须逐类型/逐臂临时开启对拍（`pointtype-arm-matrix.json` 100% 覆盖：29 pointType / 7 sellPointType / 119 门臂 / 490 键）。
 - 安全偏离：`divergence.json` 中 accepted-lead 条目（DIV-M1-CORE-001、DIV-M2-001..003、DIV-M3-002/WALLET-004..011/TOOLS-001..004/CASE-001、DIV-M4-001..003、DIV-M5-LIVE-001..003/CORPUS、DIV-M6-001..012 等）为唯一例外，须随台账留痕。
+
+### Backtest 输出对拍扩展（compare.cjs `--module backtest`）
+
+`scripts/rust-parity/compare-backtest.cjs` 在通用严格契约上增加 backtest 输出对拍：`signals`
+（含 metadata 五段 `factorCheck`/`actFrontGate`/`cheatCheck`/`buyPoint`/`gateLayer`、`pointType`、
+`sellPointType`/`sellGateLayer`/`sellDebounce`）、`trades`、`perToken` 逐票对账、`experimentStats`/stats、
+`metrics`/`counters`。行级按稳定键匹配（signals=`token_address+created_at+signal_type+action+metadata.strategyId`，
+trades=`token_address+trade_direction+created_at`，perToken 自动探测 token 键），默认仍校验行序；
+`trades.signal_id`/`metadata.signalId` 经匹配信号对做引用对账。`--ignore-volatile` 为 opt-in 预设
+（随机 id、`executed_at`、`calculatedAt`、`observation`、fixture 指令键等，**不含**虚拟 `created_at`），
+exact 模式不得使用。用法/忽略清单/已知覆盖边界见 `scripts/rust-parity/README.md`。
+
+**已知未覆盖/边界**：未在 182 真实大窗（w1~w4/金狗/大窗口）跑过全量输出对拍；不自动运行/录制回测，
+仅比较已导出 JSON；自定义 section 需 `--config match`（未配数组严格按序）；`compare.rs` 通用契约未同步
+backtest 扩展（本扩展为 JS 侧工具，未改 Rust 生产代码）。`m2-coverage-report.json` 的 fullGate 缺口状态
+仍以 QA/PM 更新为准（本工具落地本身不宣称 182 大窗/整引擎 Gate 完成）。
 
 ## Agent 团队与审批
 
