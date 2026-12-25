@@ -55,7 +55,9 @@ impl FlapWssTradingEngine {
         self.inner.on_factors_updated(token_address, factors, tick);
     }
 
-    /// Host pump cycle (collectors -> bridge ops -> external watcher -> FA events).
+    /// Host pump cycle (collectors -> ordered host-event stream (ops + FA
+    /// `factorsUpdated` interleaved in arrival order) -> external watcher ->
+    /// residual FA events).
     pub fn pump_host(&mut self) {
         self.inner.pump_host_cycle();
     }

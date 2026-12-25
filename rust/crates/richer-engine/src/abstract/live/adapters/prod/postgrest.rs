@@ -402,7 +402,8 @@ impl PostgrestStore {
                 map.insert(key.to_string(), v);
             }
         }
-        let cfg = SupabaseConfig::from_map(&map).map_err(|e| format!("{}", e.message()))?;
+        let cfg = SupabaseConfig::from_map_require_service_key(&map)
+            .map_err(|e| format!("{}", e.message()))?;
         Ok(Self::new(
             cfg,
             Box::new(crate::r#abstract::live::adapters::prod::curl_http::SafeCurlTransport::new()),

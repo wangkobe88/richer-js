@@ -217,17 +217,34 @@ impl ExternalMarketWatcher for EngineProdExternalMarketWatcher {
     fn pump(&mut self) {
         let now = self.clock.now_ms();
         let notifications = self.handle.pump(now);
-        for (name, log) in notifications {
-            let _ = self.inner.on_client_notification(&name, &log);
-        }
+        // JS order: a subscription ack (`subscribed` event) is dispatched
+        // before notifications in the same pump, so a re-anchor completes
+        // before price logs are processed (QA M5 N6).
         let subscribed = self.handle.drain_subscribed();
         for name in subscribed {
             self.inner.handle_subscribed(&name);
         }
+        for (name, log) in notifications {
+            if let Some(index) = self.inner.on_client_notification(&name, &log) {
+                // Production wiring never enables `deferred_quote_rate`
+                // (default false); surface a loud warning instead of silently
+                // dropping a suspended notification if a future host enables it.
+                self.logger.warn(
+                    "ExternalMarket",
+                    &format!(
+                        "watcher deferred quote-rate 回调未接线（index={index}），通知挂起"
+                    ),
+                );
+            }
+        }
         let errors = self.handle.drain_errors();
         for e in errors {
-            self.logger
-                .warn("ExternalMarket", &format!("watcher client error: {e}"));
+            // Wire the structured client close/error hooks (JS `wsClient.on('close'|'error')`).
+            if e.starts_with("socket ") && e.contains(": close code=") {
+                self.inner.on_client_close(Some(&e));
+            } else {
+                self.inner.on_client_error(&e);
+            }
         }
     }
 

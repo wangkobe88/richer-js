@@ -14,12 +14,12 @@
 //!
 //! Engine logic is built from injected `EnginePorts`; production wiring uses
 //! `richer_engine::r#abstract::live::adapters::prod` (safe curl PostgREST, RPC,
-//! trader factory, gate services, Telegram/sinks). The M4 production
-//! transports (ThreadedWsTransport / safe-curl JSON-RPC / CollectorRuntime)
-//! are implemented in `richer-collector`; non-dry-run still fails loud with
-//! `ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` until the engine-side collector host
-//! pump / FA+TokenPool+callbacks bridge is wired, instead of pretending
-//! collectors are running.
+//! trader factory, gate services, Telegram/sinks). Non-dry-run wires the real
+//! M4 production collector host (`ThreadedWsTransport` / safe-curl JSON-RPC /
+//! `CollectorRuntime` + shared FA/TokenPool/callbacks/event writer/resolver)
+//! through `richer_engine::abstract::collector_bridge`, plus the production
+//! external-market watcher factory; `RealRunLoop` drives
+//! `AbstractEngine::pump_host_cycle` each iteration.
 
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -789,8 +789,9 @@ impl TimerScheduler for SharedRealTimer {
     }
 }
 
-/// Production run loop: fires due engine timers, drains FA events, sleeps.
-/// Runs until `max_runtime_ms` elapses (None = run until external termination;
+/// Production run loop: fires due engine timers, pumps the collector host +
+/// external watcher + ordered FA events via `pump_host`, sleeps. Runs until
+/// `max_runtime_ms` elapses (None = run until external termination;
 /// signal-driven graceful shutdown is a documented gap).
 pub struct RealRunLoop {
     pub timer: SharedRealTimer,

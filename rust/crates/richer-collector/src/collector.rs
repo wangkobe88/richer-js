@@ -97,17 +97,31 @@ pub fn resolve_collector_platforms(platform: &str) -> Result<Vec<Platform>, Coll
             }
             // Comma-separated platform lists (M5 `_wsPlatforms` equivalent):
             // only fourmeme/flap are valid; 'both' expands to fourmeme+flap.
+            // JS `resolvePlatforms` treats any other (unknown) platform value
+            // as the legacy default `['fourmeme']`; keep the same explicit
+            // fallback when the whole string is not a known/comma-known list
+            // (QA M5 N8, documented + tested).
             let parts: Vec<&str> = other
                 .split(',')
                 .map(|p| p.trim())
                 .filter(|p| !p.is_empty())
                 .collect();
+            let all_known = !parts.is_empty()
+                && parts
+                    .iter()
+                    .all(|p| matches!(*p, "fourmeme" | "flap" | "both"));
+            if !all_known {
+                return Ok(vec![Platform::Fourmeme]);
+            }
             let mut out: Vec<Platform> = Vec::new();
             for p in parts {
                 match p {
-                    "fourmeme" => {
+                    "fourmeme" | "both" => {
                         if !out.contains(&Platform::Fourmeme) {
                             out.push(Platform::Fourmeme);
+                        }
+                        if p == "both" && !out.contains(&Platform::Flap) {
+                            out.push(Platform::Flap);
                         }
                     }
                     "flap" => {
@@ -115,22 +129,10 @@ pub fn resolve_collector_platforms(platform: &str) -> Result<Vec<Platform>, Coll
                             out.push(Platform::Flap);
                         }
                     }
-                    "both" => {
-                        if !out.contains(&Platform::Fourmeme) {
-                            out.push(Platform::Fourmeme);
-                        }
-                        if !out.contains(&Platform::Flap) {
-                            out.push(Platform::Flap);
-                        }
-                    }
                     _ => {}
                 }
             }
-            if out.is_empty() {
-                Ok(vec![Platform::Fourmeme])
-            } else {
-                Ok(out)
-            }
+            Ok(out)
         }
     }
 }

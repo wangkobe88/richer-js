@@ -549,3 +549,198 @@ fn external_factory_prod_create_reports_sanitized_url_error() {
     };
     assert!(!err.contains("SECRETKEY"), "error must not leak ws secret: {err}");
 }
+
+// ───────────────────────────── N6: ack order / structured close hooks ─────────────────────────────
+
+fn setup_live_external_world(ws_url: &str, rpc_url: &str, token: &str, pair: &str) -> World {
+    let mut w = World::new(WorldOpts {
+        mode: EngineMode::Live,
+        with_external: false,
+        ..WorldOpts::default()
+    });
+    let factory = ProdExternalMarketFactory::from_engine_clock(
+        CollectorEnvConfig::new(),
+        Rc::new(w.clock.clone()),
+        Rc::new(w.logger.clone()),
+    );
+    w.engine.ports.external_market_factory = Some(Box::new(factory));
+    let pack = pure_pack(
+        json!([{"condition": "tokenAgeSec >= 3"}]),
+        json!([{"condition": "profitPercent >= 20", "cards": 1, "bypassDebounce": true}]),
+    );
+    w.init(
+        pack,
+        json!({
+            "tradeAmount": 0.1,
+            "fourmemeWs": {
+                "externalMarket": {
+                    "enabled": true,
+                    "drawdownSellPct": 25,
+                    "retryIntervalMs": 15000,
+                    "wsUrl": ws_url,
+                    "httpUrl": rpc_url,
+                    "pingIntervalMs": 100000
+                }
+            }
+        }),
+    )
+    .unwrap();
+    w.engine.start().unwrap();
+    w.seed_holding(token, "EXT", 1.0, 1.0);
+    if let Some(t) = w.engine.token_pool.get_token_mut(token, Some("bsc")) {
+        t.platform = "fourmeme".into();
+    }
+    w.fa.factors(
+        token,
+        &[
+            ("profitPercent", FactorValueLike::Num(30.0)),
+            ("currentPrice", FactorValueLike::Num(2.6)),
+        ],
+    );
+    w.engine.handle_graduation(&GraduationInfo {
+        token: token.to_string(),
+        funds_bnb: Some(15.0),
+        quote_token: Some(BSC.wbnb.to_string()),
+        dex_pool: Some(pair.to_string()),
+        quote: None,
+        platform: Some("fourmeme".to_string()),
+        offers: None,
+        token_amount: None,
+        funds_quote: None,
+        block_number: Some(100),
+        block_time_ms: Some(w.clock.now()),
+        tx_hash: Some("0xgradtx".to_string()),
+        quote_defined: false,
+    });
+    assert!(
+        w.engine.external_managed_tokens.contains(token),
+        "graduation in live mode must arm external managed takeover: log={}",
+        w.logger.messages().join("\n")
+    );
+    w
+}
+
+#[test]
+fn external_watcher_pump_feeds_subscribed_ack_before_same_pump_notification() {
+    let token = "0x0000000000000000000000000000000000000aa2";
+    let pair = "0x0000000000000000000000000000000000000bb2";
+    let stop_rpc = Arc::new(AtomicBool::new(false));
+    let (rpc_url, rpc_handle) = spawn_rpc_server(token, pair, stop_rpc.clone());
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let pair_for_server = pair.to_string();
+    let (sub_tx, sub_rx) = mpsc::channel::<()>();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let ws_server = thread::spawn(move || {
+        let (mut stream, _path, mut reader) = ws_accept(&listener).expect("ws accept");
+        let ev = read_ws_client_frame(&mut stream, &mut reader).expect("subscribe frame");
+        let req: Value = match ev {
+            IncomingEvent::Text(s) => serde_json::from_str(&s).unwrap(),
+            other => panic!("expected text subscribe frame, got {other:?}"),
+        };
+        let id = req.get("id").cloned().unwrap_or(json!(1));
+        let _ = sub_tx.send(());
+        let _ = go_rx.recv_timeout(Duration::from_secs(5));
+        // Ack and a bad sync notification in the same batch (same socket).
+        send_ws_json(&mut stream, &json!({"jsonrpc":"2.0","id":id,"result":"0xsub1"}));
+        let bad_log = json!({
+            "address": pair_for_server,
+            "topics": [richer_collector::external_market::chain_configs::topic0_v2_sync()],
+            "data": "0x", // too short -> decode error log
+            "blockNumber": "0x65",
+            "logIndex": "0x0",
+            "transactionHash": "0xbad"
+        });
+        send_ws_json(
+            &mut stream,
+            &json!({
+                "jsonrpc":"2.0",
+                "method":"eth_subscription",
+                "params":{"subscription":"0xsub1","result":bad_log}
+            }),
+        );
+        thread::sleep(Duration::from_millis(400));
+        let _ = stream.flush();
+    });
+
+    let ws_url = format!("ws://127.0.0.1:{}/ws/TESTKEY_EXT_ORDER", addr.port());
+    let mut w = setup_live_external_world(&ws_url, &rpc_url, token, pair);
+    let subscribed = wait_until(5000, || {
+        w.engine.pump_host_cycle();
+        sub_rx.try_recv().is_ok()
+    });
+    assert!(
+        subscribed,
+        "no ws subscription received; log={}",
+        w.logger.messages().join("\n")
+    );
+    let log_before = w.logger.messages().len();
+    go_tx.send(()).unwrap();
+    // Let the loopback transport read both frames before a single pump.
+    thread::sleep(Duration::from_millis(250));
+    w.engine.pump_host_cycle();
+    let new_logs: Vec<String> = w.logger.messages()[log_before..].to_vec();
+    let reanchor_pos = new_logs.iter().position(|m| m.starts_with("重锚 "));
+    let error_pos = new_logs
+        .iter()
+        .position(|m| m.contains("外盘日志处理异常"));
+    assert!(
+        reanchor_pos.is_some(),
+        "ack re-anchor log missing: {new_logs:?}"
+    );
+    assert!(
+        error_pos.is_some(),
+        "bad notification was not processed: {new_logs:?}"
+    );
+    assert!(
+        reanchor_pos < error_pos,
+        "subscribed ack must be fed before notifications in the same pump: {new_logs:?}"
+    );
+    w.engine.stop();
+    stop_rpc.store(true, Ordering::SeqCst);
+    let _ = ws_server.join();
+    let _ = rpc_handle.join();
+}
+
+#[test]
+fn external_watcher_pump_wires_structured_close_hook() {
+    let token = "0x0000000000000000000000000000000000000aa3";
+    let pair = "0x0000000000000000000000000000000000000bb3";
+    let stop_rpc = Arc::new(AtomicBool::new(false));
+    let (rpc_url, rpc_handle) = spawn_rpc_server(token, pair, stop_rpc.clone());
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let ws_server = thread::spawn(move || {
+        let (mut stream, _path, mut reader) = ws_accept(&listener).expect("ws accept");
+        let ev = read_ws_client_frame(&mut stream, &mut reader).expect("subscribe frame");
+        let req: Value = match ev {
+            IncomingEvent::Text(s) => serde_json::from_str(&s).unwrap(),
+            other => panic!("expected text subscribe frame, got {other:?}"),
+        };
+        let id = req.get("id").cloned().unwrap_or(json!(1));
+        send_ws_json(&mut stream, &json!({"jsonrpc":"2.0","id":id,"result":"0xsub1"}));
+        let _ = stream.flush();
+        thread::sleep(Duration::from_millis(40));
+        // Drop the socket -> transport Close event -> adapter on_client_close.
+    });
+
+    let ws_url = format!("ws://127.0.0.1:{}/ws/TESTKEY_EXT_CLOSE", addr.port());
+    let mut w = setup_live_external_world(&ws_url, &rpc_url, token, pair);
+    let closed = wait_until(5000, || {
+        w.engine.pump_host_cycle();
+        w.logger.contains("外盘 WSS 关闭")
+    });
+    assert!(
+        closed,
+        "structured on_client_close hook not wired; logs={}",
+        w.logger.messages().join("\n")
+    );
+    w.engine.stop();
+    stop_rpc.store(true, Ordering::SeqCst);
+    let _ = ws_server.join();
+    let _ = rpc_handle.join();
+}

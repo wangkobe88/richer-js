@@ -34,11 +34,13 @@
 //! trader factory bridging `traders::*`, M3 gate services, OS clock/ids/env/fs/
 //! lock/Telegram/sinks, plus a pure-Rust secp256k1 legacy-tx signer
 //! (`traders::signer` + `prod::signer`; RFC6979/low-S/RLP/EIP-155, no external
-//! crypto crate). Explicit fail-loud gaps (documented, never faked):
-//! engine-side collector host / external watcher event-pump wiring; the M4
-//! production transports (ThreadedWsTransport / CurlRpc / CollectorRuntime)
-//! live in `richer-collector` (`ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` /
-//! `WSS_TRANSPORT_UNAVAILABLE` remain explicit fail-loud gaps).
+//! crypto crate). The M4 production transports (ThreadedWsTransport /
+//! CurlRpc / CollectorRuntime) live in `richer-collector` and are wired into
+//! the engine via `abstract::collector_bridge` (shared FA, ordered host-event
+//! stream) + `prod::external_market` (watcher pump); `ENGINE_COLLECTOR_BRIDGE_
+//! UNAVAILABLE` / `WSS_TRANSPORT_UNAVAILABLE` remain only as historical/dry-run
+//! placeholders. Known remaining gaps: TickHooks Noop, wait_token_idle
+//! immediate, preflight CLI, 50ms polling timing unmeasured on 182.
 //! TrendFactors/preBuy whitelist pending OQ-M5-16.
 
 pub const CRATE_NAME: &str = "richer-engine";

@@ -186,6 +186,12 @@ pub trait EngineFa: PremiseState + HardExitView {
     fn clear_cheat_factors(&mut self, token: &str) -> bool;
     fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool;
     fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent>;
+    /// Drain the collector bridge's ordered host-event stream (host ops
+    /// interleaved with FA `factorsUpdated` events). Default empty for
+    /// injected fakes / non-bridge FA ports.
+    fn drain_host_events(&mut self) -> Vec<crate::traits::HostCycleEvent> {
+        Vec::new()
+    }
     /// `factorAggregator.getStats()` monitoring payload (optional).
     fn stats(&self) -> Option<Value> {
         None
@@ -464,6 +470,10 @@ pub struct AbstractEngine {
     pub ws_section: &'static str,
     pub status: EngineStatus,
     pub is_stopped: bool,
+    /// Set by `stop()` (cleared by `start()`): once stopped, explicit host
+    /// pump calls (`pump_host_cycle` / `pump_collector_host` /
+    /// `pump_external_watcher`) deliver/apply nothing (QA M5 N4).
+    pub bridge_pump_halted: bool,
     pub initialized: bool,
     pub experiment_id: String,
     pub portfolio_id: String,
@@ -603,6 +613,7 @@ impl AbstractEngine {
             ws_section,
             status: EngineStatus::Stopped,
             is_stopped: true,
+            bridge_pump_halted: false,
             initialized: false,
             experiment_id: String::new(),
             portfolio_id: String::new(),
@@ -1493,10 +1504,21 @@ impl AbstractEngine {
         }
         self.status = EngineStatus::Running;
         self.is_stopped = false;
+        self.bridge_pump_halted = false;
         self.update_experiment_status("running");
         let tag = self.exp_tag();
         self.log_info(&tag, "引擎启动");
-        self.run_main_loop();
+        // Seed bridge TokenPool mirror with tokens recovered before start
+        // (restart holdings) so their ticks still emit updatePrice ops.
+        self.seed_collector_token_pool_mirror();
+        if let Err(e) = self.run_main_loop() {
+            // Fail-loud startup: collector start failure must not leave the
+            // engine silently "running" without collectors (QA M5 N2).
+            self.is_stopped = true;
+            self.bridge_pump_halted = true;
+            self.status = EngineStatus::Stopped;
+            return Err(e);
+        }
         Ok(())
     }
 
@@ -1504,6 +1526,7 @@ impl AbstractEngine {
         if self.is_stopped {
             return;
         }
+        self.bridge_pump_halted = true;
         let tag = self.exp_tag();
         let handles: Vec<TimerHandle> = self.intervals.values().copied().collect();
         for h in handles {

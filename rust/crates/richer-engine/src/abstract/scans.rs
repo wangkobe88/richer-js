@@ -525,6 +525,8 @@ impl AbstractEngine {
                 .is_some()
             {
                 evicted += 1;
+                // Keep the collector bridge TokenPool mirror in sync (QA M5 N5).
+                self.forget_collector_token_pool_token(&token_addr, &chain);
                 let msg = format!(
                     "监控超时票淘汰 | {} {} age={}h",
                     symbol,
