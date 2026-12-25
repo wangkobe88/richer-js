@@ -381,6 +381,20 @@
       "commit": "772055e78 / merge ed46705a2 (candidate from collector-core §15.7 N10)",
       "summary": "M5 bridge fix adds SupabaseConfig::from_map_require_service_key; SupabaseDbClient::from_env and PostgrestStore::from_env reject anon-only configs fail-loud while web from_map anon fallback is preserved. Stricter than JS dbManager anon fallback for production collector/engine paths. QA qa-m5-engine-collector-bridge-reverify.md verified N7 closed. Candidate registered for Lead ruling; NOT accepted.",
       "status": "accepted-lead (Lead ruling 2026-12-25: production collector/engine DB paths fail-loud without service key per RLS redline; stricter than JS anon fallback; web from_map anon fallback preserved; N7 verified closed)"
+    },
+    {
+      "id": "DIV-M5-SIGNAL-001",
+      "module": "richer-cli/signal graceful shutdown",
+      "commit": "a2aa0152a / b36cf27ed",
+      "summary": "Rust signal handler force-exits with 128+sig (SIGINT 130, SIGTERM 143) on a second signal; JS run-engine.js has no second-signal force exit. Single-signal exit code 0, stop order and status/lock semantics match JS. QA qa-m5-sigint-graceful-verification.md verified PASS (scope-limited).",
+      "status": "accepted-lead (Lead ruling 2026-12-25: standard Unix second-signal force exit extension; single-signal behavior matches JS; residual second-signal skips cleanup documented in spec)"
+    },
+    {
+      "id": "DIV-M5-SIGNAL-002",
+      "module": "richer-cli/startup signal window",
+      "commit": "a2aa0152a / b36cf27ed",
+      "summary": "Rust CLI installs SIGINT/SIGTERM handlers for engine/run-engine/start-experiment before engine start (after args/env/DB config); a signal during startup window runs engine stop no-op, releases lock and exits 0 (aligned with JS run-engine.js). JS main.js has no handler at that point; --force may have already written initializing status before signal. QA qa-m5-sigint-graceful-verification.md verified behavior; --force residual documented.",
+      "status": "accepted-lead (Lead ruling 2026-12-25: startup-window graceful stop aligns with run-engine.js; main.js difference accepted; --force initializing write residual documented)"
     }
   ]
 }
