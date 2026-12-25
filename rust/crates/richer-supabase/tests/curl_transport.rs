@@ -390,8 +390,13 @@ fn curl_loopback_redirect_loop_fails_loud_at_curl_cap() {
         while !stop_server.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _)) => {
-                    count += 1;
+                    // macOS: accepted sockets inherit O_NONBLOCK from a nonblocking
+                    // listener. Clear it before any read (mirrors production
+                    // richer-web/src/server.rs).
+                    let _ = stream.set_nonblocking(false);
                     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+                    count += 1;
                     let mut buf = Vec::new();
                     let mut tmp = [0u8; 1024];
                     loop {
@@ -403,8 +408,12 @@ fn curl_loopback_redirect_loop_fails_loud_at_curl_cap() {
                                     break;
                                 }
                             }
+                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                             Err(_) => break,
                         }
+                    }
+                    if !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                        continue;
                     }
                     let _ = stream.write_all(
                         b"HTTP/1.1 300 Multiple Choices\r\nLocation: /loop\r\nContent-Length: 0\r\n\r\n",
@@ -414,6 +423,7 @@ fn curl_loopback_redirect_loop_fails_loud_at_curl_cap() {
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     thread::sleep(Duration::from_millis(2));
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             }
         }

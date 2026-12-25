@@ -49,12 +49,18 @@ impl LoopbackServer {
             }
             match listener.accept() {
                 Ok((stream, _)) => {
+                    // macOS: accepted sockets inherit O_NONBLOCK from a nonblocking
+                    // listener. Clear it before any read (mirrors production
+                    // richer-web/src/server.rs); otherwise reads fail with WouldBlock
+                    // and the empty request gets misrecorded as `GET /`.
+                    let _ = stream.set_nonblocking(false);
                     let st = state_thread.clone();
                     std::thread::spawn(move || handle_conn(stream, st));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(2));
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             }
         });
@@ -86,6 +92,7 @@ impl Drop for LoopbackServer {
 
 fn handle_conn(mut stream: std::net::TcpStream, state: Arc<LoopbackState>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let mut buf: Vec<u8> = Vec::new();
     let mut tmp = [0u8; 4096];
     let mut content_len = 0usize;
@@ -118,12 +125,20 @@ fn handle_conn(mut stream: std::net::TcpStream, state: Arc<LoopbackState>) {
                     }
                 }
             }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => break,
         }
     }
-    let he = header_end.unwrap_or(buf.len());
-    let head = String::from_utf8_lossy(&buf[..he.min(buf.len())]).to_string();
+    // Empty or truncated read (client closed / timed out before a complete
+    // header): do not fabricate a `GET /` request or a 200 response.
+    let Some(he) = header_end else {
+        return;
+    };
+    let head = String::from_utf8_lossy(&buf[..he]).to_string();
     let request_line = head.lines().next().unwrap_or("");
+    if request_line.trim().is_empty() {
+        return;
+    }
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("GET").to_string();
     let path = parts.next().unwrap_or("/").to_string();
