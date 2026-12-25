@@ -254,7 +254,10 @@ fn m2_t9_coverage_report_is_consistent_and_honest() {
     assert_eq!(report["expectedCounts"]["gateArms"], 119);
     assert_eq!(report["expectedCounts"]["factorKeys"], 490);
     let mc = &report["m2Fixtures"];
-    assert_eq!(mc["count"], 172);
+    // Parent backtest fixture-index grew from 172 to 187 rows (T5/T6/T7 row
+    // fixtures + TPA active oracle); the regenerated report records 187 total
+    // with the same 165 M2-T9 independent fixtures.
+    assert_eq!(mc["count"], 187);
     assert_eq!(mc["m2T9Count"], 165);
     let bc = &report["backtestCoverage"];
     for key in ["m2T9Independent", "m2BacktestAll", "indirectM1M3M5", "union"] {
