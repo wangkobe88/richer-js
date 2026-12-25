@@ -10,8 +10,8 @@ use serde_json::Value;
 use crate::traits::EnvConfig;
 
 pub use richer_core::crypto::{
-    base64_decode, base64_encode, hex_decode_lenient, hex_encode, is_evm_plain_private_key,
-    scrypt_n_r_p, scrypt_sync_32, zeroize, RandomSource,
+    base64_decode, base64_encode, hex_decode_lenient, hex_encode, hmac_sha256,
+    is_evm_plain_private_key, scrypt_n_r_p, scrypt_sync_32, sha256, zeroize, RandomSource,
 };
 
 pub struct CryptoUtils {

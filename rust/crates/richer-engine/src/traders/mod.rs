@@ -14,6 +14,7 @@ pub mod nonce;
 pub mod pancake_v2;
 pub mod pre_trade_check;
 pub mod receipt;
+pub mod signer;
 pub mod uint;
 pub mod util;
 

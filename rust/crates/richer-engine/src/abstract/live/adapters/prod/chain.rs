@@ -1,10 +1,8 @@
 //! Production chain RPC + BNB/USD price oracle over an injected HTTP
 //! transport (JSON-RPC 2.0 -> `curl -K` in production, fake/loopback in tests).
 //!
-//! No signing/ECDSA is implemented in this workspace (no alloy/secp256k1
-//! dependency available offline): `HttpChainRpc` implements the full read +
-//! broadcast transport surface, while `UnavailableSignerWalletFactory` fails
-//! loud instead of faking signatures.
+//! Signing lives in `prod::signer` (pure-Rust secp256k1; no external crypto
+//! dependency); this module owns the read + broadcast transport surface.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,8 +11,7 @@ use serde_json::{json, Map, Value};
 
 use crate::r#abstract::live::adapters::prod::curl_http::RawHttpTransport;
 use crate::r#abstract::live::adapters::{
-    ChainRpc, FeeData, LiveClock, RpcError, TxLog, TxReceipt, TxRequest, TxResponse, Wallet,
-    WalletFactory,
+    ChainRpc, FeeData, LiveClock, RpcError, TxLog, TxReceipt, TxRequest, TxResponse,
 };
 use crate::traders::abi;
 use crate::traders::uint::{format_ether, format_units, U256};
@@ -468,23 +465,5 @@ impl PriceOracle for RpcPriceOracle {
             Err(p) => *p.into_inner() = Some(rate),
         }
         Some(rate)
-    }
-}
-
-/// Explicit production placeholder: no secp256k1/ECDSA signing backend exists
-/// in this offline workspace (no alloy/crypto dependency), so wallet creation
-/// fails loud instead of fabricating signatures or transactions.
-pub struct UnavailableSignerWalletFactory;
-
-impl WalletFactory for UnavailableSignerWalletFactory {
-    fn create(
-        &self,
-        _private_key: &str,
-        _provider: Arc<dyn ChainRpc>,
-    ) -> Result<Arc<dyn Wallet>, String> {
-        Err(
-            "SECP256K1_SIGNER_UNAVAILABLE: 生产签名器未实现（workspace 无 alloy/secp256k1 依赖，离线不可新增 crate）；拒绝伪造签名或发送真实交易"
-                .to_string(),
-        )
     }
 }
