@@ -45,6 +45,16 @@
  */
 
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'build-sybil-clusters',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['build-sybil-clusters', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 
 const fs = require('fs');
 const path = require('path');

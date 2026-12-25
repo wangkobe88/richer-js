@@ -11,6 +11,9 @@
  *        [--write-known-failures <file>] [--json <out>] [--list] [--strict]
  *
  * 特性：
+ *  - 默认扫描 `test/`（cleanup phase 2 起仅保留 Rust parity/切换 + Agent Team 核心测试）；
+ *    `--legacy` 扫描 `legacy/js/test/`（冻结旧 JS oracle；相对路径已不指向仓库根，见
+ *    `legacy/js/test/README.md`，推荐在 `legacy-js-final-20261225` tag worktree 中运行）。
  *  - `--changed`：按 git diff（baseRef..worktree，含未提交）选中受影响测试；映射
  *    来源=变更测试文件本身 + 变更源码文件名/差异标识符/导出符号匹配测试文本；
  *    代码变更若没选中任何测试则安全回退全量并标 fallbackAll。
@@ -26,13 +29,18 @@ const { spawn, execFileSync } = require('child_process');
 
 const SERIAL_TEST_PATTERNS = [/replay_yield/i, /_test_backtest_parallel_runner/i];
 
-function discoverTests(repoRoot) {
-  const dir = path.join(repoRoot, 'test');
+function testDirFor(repoRoot, legacy = false) {
+  return legacy ? path.join(repoRoot, 'legacy', 'js', 'test') : path.join(repoRoot, 'test');
+}
+
+function discoverTests(repoRoot, { legacy = false } = {}) {
+  const dir = testDirFor(repoRoot, legacy);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((f) => /^_test_.*\.cjs$/.test(f)).sort().map((f) => path.join(dir, f));
 }
 
-function normalizeTestSpec(repoRoot, spec) {
+function normalizeTestSpec(repoRoot, spec, { legacy = false } = {}) {
+  const dir = testDirFor(repoRoot, legacy);
   const s = String(spec).trim();
   if (!s) return null;
   let base = path.basename(s);
@@ -40,11 +48,11 @@ function normalizeTestSpec(repoRoot, spec) {
   if (!base.startsWith('_test_')) {
     // 允许传去掉 _test_ 前缀的名字
     const alt = `_test_${base}`;
-    if (fs.existsSync(path.join(repoRoot, 'test', base))) return path.join(repoRoot, 'test', base);
-    if (fs.existsSync(path.join(repoRoot, 'test', alt))) return path.join(repoRoot, 'test', alt);
-    return path.join(repoRoot, 'test', base);
+    if (fs.existsSync(path.join(dir, base))) return path.join(dir, base);
+    if (fs.existsSync(path.join(dir, alt))) return path.join(dir, alt);
+    return path.join(dir, base);
   }
-  return path.join(repoRoot, 'test', base);
+  return path.join(dir, base);
 }
 
 function gitLines(repoRoot, args) {
@@ -151,7 +159,7 @@ function selectTestsByTokens(changedFiles, testTexts, fileTokens = {}) {
   const tokens = new Set();
   const directTests = new Set();
   for (const f of changedFiles) {
-    if (/^test\/_test_.*\.cjs$/.test(f)) directTests.add(path.basename(f));
+    if (/^(?:legacy\/js\/)?test\/_test_.*\.cjs$/.test(f)) directTests.add(path.basename(f));
     const metaOnly = /\.md$/i.test(f) || /^docs\//.test(f) || /^test\//.test(f) || /package(?:-lock)?\.json$/i.test(f);
     if (!metaOnly) {
       const base = path.basename(f).replace(/\.[^.]+$/, '');
@@ -173,11 +181,11 @@ function selectTestsByTokens(changedFiles, testTexts, fileTokens = {}) {
   return { files: selected, reasons, tokens: tokenList, changedFiles };
 }
 
-function selectImpactedTests(repoRoot, { baseRef = 'HEAD', only = null } = {}) {
-  const allTests = discoverTests(repoRoot);
+function selectImpactedTests(repoRoot, { baseRef = 'HEAD', only = null, legacy = false } = {}) {
+  const allTests = discoverTests(repoRoot, { legacy });
   const changedFiles = changedFilesFromGit(repoRoot, baseRef);
   if (Array.isArray(only) && only.length) {
-    const selected = [...new Set(only.map((s) => normalizeTestSpec(repoRoot, s)))].filter((f) => fs.existsSync(f));
+    const selected = [...new Set(only.map((s) => normalizeTestSpec(repoRoot, s, { legacy })))].filter((f) => fs.existsSync(f));
     return { files: selected, reasons: Object.fromEntries(selected.map((f) => [path.basename(f), ['--only']])), tokens: [], changedFiles, allTests, fallbackAll: false };
   }
   const testTexts = allTests.map((f) => ({ file: f, text: fs.readFileSync(f, 'utf8') }));
@@ -372,11 +380,13 @@ function parseArgs(argv) {
   const out = {
     changed: false, baseRef: null, only: null, jobs: 4, timeoutSec: 180,
     knownFailures: null, writeKnownFailures: null, jsonOut: null, list: false, quiet: false, strict: false,
+    legacy: false,
     root: path.resolve(__dirname, '..', '..', '..'),
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--changed') out.changed = true;
+    else if (a === '--legacy') out.legacy = true;
     else if (a === '--base') out.baseRef = argv[++i];
     else if (a === '--only') out.only = String(argv[++i]).split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--jobs') out.jobs = Number(argv[++i]);
@@ -398,7 +408,8 @@ function usage() {
   return [
     '用法: node plugins/strategy-loop/scripts/test-runner.cjs [--changed [--base <ref>]] [--only a,b]',
     '  [--jobs 4] [--timeout-sec 180] [--known-failures <file>] [--write-known-failures <file>]',
-    '  [--json <file>] [--list] [--quiet] [--strict] [--root <repo>]',
+    '  [--json <file>] [--list] [--quiet] [--strict] [--root <repo>] [--legacy]',
+    '  --legacy: 扫描 legacy/js/test/（冻结旧 JS oracle；相对路径需 tag/路径恢复，见 legacy/js/test/README.md）',
   ].join('\n');
 }
 
@@ -412,9 +423,12 @@ async function main(argv) {
   if (args.help) { console.log(usage()); return; }
   const repoRoot = args.root;
   let sel;
-  if (args.only && args.only.length) sel = selectImpactedTests(repoRoot, { only: args.only });
-  else if (args.changed) sel = selectImpactedTests(repoRoot, { baseRef: args.baseRef || defaultBaseRef(repoRoot) });
-  else sel = { files: discoverTests(repoRoot), reasons: {}, tokens: [], changedFiles: [], allTests: discoverTests(repoRoot), fallbackAll: false };
+  if (args.legacy && !args.quiet) {
+    process.stderr.write('[test-runner] --legacy：扫描 legacy/js/test/（冻结旧 JS oracle；相对路径 __dirname/.. 已不指向仓库根，推荐切 legacy-js-final-20261225 tag 运行）\n');
+  }
+  if (args.only && args.only.length) sel = selectImpactedTests(repoRoot, { only: args.only, legacy: args.legacy });
+  else if (args.changed) sel = selectImpactedTests(repoRoot, { baseRef: args.baseRef || defaultBaseRef(repoRoot), legacy: args.legacy });
+  else sel = { files: discoverTests(repoRoot, { legacy: args.legacy }), reasons: {}, tokens: [], changedFiles: [], allTests: discoverTests(repoRoot, { legacy: args.legacy }), fallbackAll: false };
   if (!sel.files.length) {
     const out = { ok: true, selected: 0, passed: 0, failed: 0, newFailures: 0, durationMs: 0, note: '无选中测试（变更仅文档/非代码，或路径不匹配）' };
     console.log(JSON.stringify(out, null, 2));

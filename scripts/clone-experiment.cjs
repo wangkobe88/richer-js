@@ -49,6 +49,17 @@
 //   node scripts/clone-experiment.cjs --src <bt> --name live-v75 --pack trading-standard-v1 --mode live --executor <id> --dry
 // （dbManager 懒 require 在 main 内——单测 require 本模块纯函数零 DB 零副作用）
 
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'clone-experiment',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['clone-experiment', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 // ══ Tier2 live ops 标准段（docs/当前最优买卖策略.md「四、机制与实验配置」基准的
 // 实验层部分；门链 enabled 已归策略包不在列）——唯一基准是 docs 文档，改这里必须
 // 同步 docs。注入语义=段级一层深 merge（绝不单布尔顶段——浅合并陷阱：引擎

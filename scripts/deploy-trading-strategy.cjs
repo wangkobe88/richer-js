@@ -49,6 +49,22 @@
 // 用法：node scripts/deploy-trading-strategy.cjs [--commit]（缺省 dry-run 本地可跑；
 //       --commit 须在 182 跑写库——本地 VPN 写库不可靠）
 'use strict';
+if (require.main === module) {
+  const path_ = require('path');
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'deploy-trading-strategy',
+    wt: path_.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => {
+      if (!args.includes('--pack-file')
+        && !require('fs').existsSync(path_.join(__dirname, '..', 'config', 'strategy-packs', 'trading-standard-v1.json'))) return null;
+      return ['strategy', 'deploy', ...args];
+    },
+    unsupportedReason: 'Rust strategy deploy 需策略包快照 config/strategy-packs/trading-standard-v1.json（或用 --pack-file 指定）；快照缺失回落 JS',
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const { buildStallLegConditionSparseHold } = require('../src/trading-engine/core/stall-sell-leg');
 const { PROFIT_LOCK_SELL_LEGS } = require('../src/market-analysis/profit-lock-exit');
 const { PREMISE_FAIL_EXIT_SELL_LEG } = require('../src/market-analysis/premise-fail-exit');

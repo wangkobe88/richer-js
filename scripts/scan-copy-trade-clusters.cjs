@@ -34,6 +34,16 @@
  * 调参重跑，绝不 --commit 硬写。
  */
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'scan-copy-trade-clusters',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['scan-copy-trade-clusters', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', 'config', '.env') });
 const fs = require('fs');

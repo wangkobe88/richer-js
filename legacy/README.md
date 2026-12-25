@@ -10,6 +10,19 @@
 - **旧 JS = legacy / oracle / 回退**：JS 运行时 `main.js`、`src/run-engine.js`、`src/web-server.js`、`src/narrative/**`、`src/news-monitor/**` 原地冻结保留。它们仍是 Rust parity/fixtures/recorder 的 oracle，也是 live 尚未切 Rust 前的生产回退路径。
 - **物理收拢（移动文件到 `legacy/js/`）= 第二阶段**：必须等 live 真正切到 Rust 并通过真实 canary（Gate 5/7 + 实盘验证）后再做；本阶段只做入口、文档、清单与只读审计。
 
+### 0.1 cleanup phase 2（2026-12-25，用户追加指令：日志/js 测试该删删该换换 + 近期脚本切 Rust）
+
+按用户 2026-12-25 追加指令（「脚本之类的……也可以切换为 Rust，只搞近期使用过的脚本即可。代码库中的日志/js测试文件，该删删，该换换。」）已执行的物理整理（**不触碰 live JS 运行时 `main.js`/`src/**` 与 182 生产**）：
+
+| 项 | 结果 |
+|---|---|
+| 旧 JS 单测收拢 | 495 个旧 `test/_test_*.cjs` 中 **473 个 + 2 个夹具** `git mv` → `legacy/js/test/`（冻结 oracle；清单 `legacy/js/test-manifest.txt`；说明 `legacy/js/test/README.md`）；`test/` 仅保留 **23 个**仍被当前工具/runbook/Agent Team 直接使用的测试（Rust parity/切换 + strategy-loop 核心 + FA 白名单/热路径 + daily 解析）+ `_test_known_failures.json` + `test/README.md` |
+| 零引用 tmp 归档 | 588 个零引用 `scripts/tmp-*` 候选中 **584 个** `git mv` → `legacy/js/scripts-tmp/`（清单 `legacy/js/scripts-tmp-manifest.txt`；说明 `legacy/js/scripts-tmp/README.md`）；重 grep 后仍有引用的 4 个保留在 `scripts/`（含 `tmp-sell-arrival-timeline.cjs` 近期复盘脚本）；`scripts/tmp-*` 剩 88 个 |
+| 近期脚本默认 Rust | `clone-experiment` / `backtest-token-case` / `sync-case-collection` / `deploy-trading-strategy` / `deploy-factor-generation-pack` / `migrate-sell-debounce-legs` / `exp-cleanup{,-list,-archive,-delete,-readback}` / `tmp-mm-set-window` / `build-sybil-clusters` / `build-machine-wallets-roster` / `scan-copy-trade-clusters` 接入 `scripts/lib/richer-tool-dispatch.cjs`（默认 Rust，`--engine=js` / `RICHER_TOOL_ENGINE=js` 回退 JS）；`config/strategy-packs/trading-standard-v1.json` 入库（`strategy deploy` Rust 输入，与 JS `PACK_DEFINITION` 字节一致） |
+| 测试入口 | `package.json`：`test` = `cargo test --manifest-path rust/Cargo.toml --workspace --offline`（Rust 默认）；新增 `test:js-legacy`（`test-runner.cjs --legacy`）；移除 `test:changed` / `sync:test-locks`（脚本保留为 legacy，支持 `--legacy`） |
+| 日志清理 | 本地 `logs/` 旧 `experiment-web-server-2026-12-25.log` 已删；保留当前服务日志 `logs/web-server-rust-20261225.log`；tracked `*.log`=0；`.gitignore` 已覆盖 `logs/`/`*.log`；未触碰 182 生产日志 |
+| 报告 | `docs/rust-migration/gates/rust-cleanup-phase2-report.md` |
+
 ## 1. 当前状态与边界（2026-12-25 第一阶段）
 
 | 项 | 状态 |
@@ -20,7 +33,7 @@
 | `richer-cli status` | `migrationStage = "M7-rust-default"`、`defaultLanguage = "rust"`、`defaultEntries = {cli: bin/richer-cli, web: bin/richer-web}` |
 | `richer-cli web` | 已分派：`--help` 本地打印用法 exit 0；否则 spawn 同目录 `richer-web`（或 `RICHER_WEB_BIN`）并透传退出码；缺失二进制 fail-loud exit 2（不回落 JS） |
 | `richer-cli collector` | **不再列为子命令**：实时采集器内嵌于 `richer-cli engine` 进程；`collector` 入口打印说明并 exit 2；TokenCreate 历史回填 = `richer-collector` 的 `backfill-token-creates` 二进制 |
-| JS 运行时文件 | **未移动 / 未修改**（`main.js`、`src/**`、`scripts/**`、`test/**`、`plugins/**` 与 main `3b996f18f` 一致（初始基线 `5518c2975`，已 rebase 到最新 `origin/main`））；182 生产 live（JS `a000d92c`）与叙事 worker 不受影响 |
+| JS 运行时文件 | **未移动 / 未修改**（`main.js`、`src/**`、`scripts/**`（非零引用 tmp）、`plugins/**` 与 main `3b996f18f` 一致（初始基线 `5518c2975`，已 rebase 到最新 `origin/main`））；阶段一未移动 `test/**`；阶段二（0.1）仅移动旧 JS 测试/零引用 tmp/近期脚本切 Rust，182 生产 live（JS `a000d92c`）与叙事 worker 不受影响 |
 | 182 主树 / 生产 live | **本阶段未部署、未重启、未触碰**；182 主树 cron 06:30/22:30 自动 pull，因此合并本分支后只会改变 `package.json`/`README.md`/`CLAUDE.md`/`legacy/`/`bin/`/`docs` 与 `richer-cli` 源码，**不改变任何正在运行的 JS 入口行为** |
 | live 切换 | **尚未切换**：Rust 首次真实 live canary FAIL（B-LIVE-1 零触发、B-LIVE-2 停止统计服务 ERROR）；真实链上广播/回执未验证；**不得因本分支把 182 live 写者切到 Rust** |
 
@@ -47,7 +60,8 @@ Rust 源码台账与覆盖矩阵：`docs/rust-migration/`（`active-surface.md`�
 |---|---:|---|
 | `src/**` | 342 | JS 运行时本体，同时是 Rust 语义 oracle（`scripts/rust-parity/record-*.cjs` 直接 require）；`src/web` 101 / `src/trading-engine` 67 / `src/market-analysis` 32 / `src/core` 20 / `src/collectors` 12 / `src/services` 11 / `src/utils` 6 / `src/portfolio` 4 / `src/strategies` 2 / `src/narrative` 76 / `src/news-monitor` 9 |
 | `scripts/rust-parity/**` | 103 | JS↔Rust 对拍工具、录制器、覆盖门（`compare.cjs`、`record-backtest*.cjs`、`record-m3-*`、`record-m4-*`、`check-m2/m5-coverage.cjs` 等） |
-| `test/**` | 498 | 496 个 `test/_test_*.cjs`（零 DB 零网络，旧 JS 测试 = oracle 基线）+ 2 个支持文件；`npm test` 仍由 `plugins/strategy-loop/scripts/test-runner.cjs` 驱动 |
+| `test/**` | 24（阶段二后） | 阶段一：498 个（496 个 `_test_*.cjs` + 2 支持文件）。阶段二：473 旧测试 + 2 夹具移入 `legacy/js/test/`；`test/` 保留 23 个 `_test_*.cjs`（Rust parity/切换 + strategy-loop 核心 + FA 白名单/热路径 + daily 解析）+ `_test_known_failures.json` + `README.md`；`npm test` 已改 Rust（`cargo test --workspace --offline`） |
+| `legacy/js/test/**` | 475（阶段二） | 冻结旧 JS oracle 单测（473 `_test_*.cjs` + 2 `_fixture_*.json`）；清单 `legacy/js/test-manifest.txt`；非默认，运行见 `legacy/js/test/README.md` |
 | `scripts/**`（非 tmp） | 1504（含 `scripts/rust-parity` 103） | 工具 JS 参考实现 / 回归集数据 / recorder 辅助；`scripts/buy-point` 438、`scripts/cheat-detection` 316、`scripts/narrative` 222、`scripts/mm-gate-audit` 92、`scripts/mm-shape-study` 49、`scripts/sql` 26 等 |
 | `config/**` | 18 | `default.json`、`narrative-engine.json`、`news-watchlist.json`、`knowledge/`、`rosters/`（Rust 与 JS 共用） |
 | `rust/fixtures/**` | 783 | 已登记小 fixtures（766 文件）+ meta；见上 |
@@ -70,7 +84,7 @@ Rust 源码台账与覆盖矩阵：`docs/rust-migration/`（`active-surface.md`�
 
 ### D. 历史一次性 / 未引用脚本与旧物（仅清单，**不删**）
 
-- `scripts/tmp-*`：672 个（一次性研究/排障脚本、冒烟脚本、历史回放工具）。其中 **588 个在本仓库已跟踪文本中零外部引用**（仅候选清单：`legacy/js/d-tmp-zero-ref.txt`）；84 个仍被当前 runbook/命令/测试引用（如信号页冒烟 `tmp-signals-*-smoke.cjs`、`tmp-famous-group-tooltip-realdom.cjs`、跑批器 `tmp-run-backtests-serial.sh`、`tmp-noconv-exptypes.cjs`、`tmp-noconv-tokens.cjs`、`tmp-mm-set-window.cjs`、`tmp-round-pnl.cjs` 等），**不可按文件名批量清理**。
+- `scripts/tmp-*`：672 个（一次性研究/排障脚本、冒烟脚本、历史回放工具）。其中 **588 个在本仓库已跟踪文本中零外部引用**（候选清单：`legacy/js/d-tmp-zero-ref.txt`）；**阶段二已移 584 个至 `legacy/js/scripts-tmp/`**（清单 `legacy/js/scripts-tmp-manifest.txt`；重 grep 后 4 个仍有引用者保留在 `scripts/`：`tmp-sell-arrival-timeline.cjs`、`tmp-a79e-cross.cjs`、`tmp-t313-pack.cjs`、`tmp-t313-run-one.sh`）；`scripts/` 仍留 88 个 tmp（84 原非零引用 + 4 回流），仍被当前 runbook/命令/测试引用（如信号页冒烟 `tmp-signals-*-smoke.cjs`、`tmp-famous-group-tooltip-realdom.cjs`、跑批器 `tmp-run-backtests-serial.sh`、`tmp-noconv-exptypes.cjs`、`tmp-noconv-tokens.cjs`、`tmp-mm-set-window.cjs`、`tmp-round-pnl.cjs` 等），**不可按文件名批量清理**。
 - `strategy-loop-runs/`（686 个文件）：Agent Team 运行产物与 findings；被 `plugins/strategy-loop/**`、`docs/agent-playbooks/**`、`docs/strategy-loop-backlog.md` 等引用，**不动**。
 - `migrations/`（18 个 SQL）：历史 DDL 留档；被文档/脚本/幂等校验引用，**不动**（注意 `.gitignore` 也忽略 `migrations/`，但现行 18 个文件已被跟踪）。
 - 旧分析/复盘文档（`docs/` 下历史 md/txt/sql/html）：保留；台账链接不可删。
@@ -91,9 +105,10 @@ Rust 源码台账与覆盖矩阵：`docs/rust-migration/`（`active-surface.md`�
 | `npm run engine -- -e <id>` | `bin/richer-cli engine -e <id>` | 引擎入口；live 需 `--approve-live` |
 | `npm run backtest -- -e <id>` | `bin/richer-cli backtest -e <id>` | 回测入口 |
 | `npm run build:rust` | `cargo build --release --offline ...` | 构建三个交付二进制（`richer-cli`、`richer-web`、`backfill-token-creates`） |
-| `npm run test:rust` | `cargo test --workspace --offline` | Rust 工作区测试 |
+| `npm test` / `npm run test:rust` | `cargo test --manifest-path rust/Cargo.toml --workspace --offline` | Rust 工作区测试（`test` 自 cleanup phase 2 起默认 Rust） |
+| `npm run test:js-legacy` | `node plugins/strategy-loop/scripts/test-runner.cjs --legacy` | 旧 JS 测试/oracle 运行器（显式 legacy；扫描 `legacy/js/test/`，相对路径限制见其 README） |
 | `npm run narrative-engine` / `case-regression` / `narrative-sample*` / `news-daemon` / `news-cli` | `node ...` | **Gate 0 不迁移的旧 JS 服务/工具，保留原命令**（legacy） |
-| `npm test` / `test:changed` / `sync:test-locks` | `node plugins/strategy-loop/scripts/test-runner.cjs` | **旧 JS 测试/oracle 运行器，保留**（legacy oracle，不是 Rust 测试入口） |
+| `test:changed` / `sync:test-locks` | **已从 `package.json` 移除** | 旧 JS 测试/oracle 工具脚本仍在 `plugins/strategy-loop/scripts/{test-runner,sync-test-locks}.cjs`（支持 `--legacy`；需显式直接调用） |
 
 **JS legacy 回退命令（仅在明确回退 / oracle 校验时使用，不是默认入口）：**
 
@@ -175,5 +190,7 @@ node test/_test_<name>.cjs                                   # 旧 JS 单测（o
 ## 7. 本目录内容
 
 - `legacy/README.md`：本文件。
-- `legacy/js/manifest.json`：分类清单（A/B/C/D 路径、角色、计数、引用检查、入口映射、tag 计划）。
-- `legacy/js/d-tmp-zero-ref.txt`：D 类候选清单——`scripts/tmp-*` 中在已跟踪文本里零外部引用的 588 个路径（**仅清单，勿据此删除**；生成方式：遍历 `git ls-files 'scripts/tmp-*'`，在 `scripts/`（排除其自身）、`src/`、`test/`、`plugins/`、`docs/`、`config/` 与根文件文本中做包含匹配）。
+- `legacy/js/manifest.json`：分类清单（A/B/C/D 路径、角色、计数、引用检查、入口映射、tag 计划；含 `phase2Cleanup` 记录）。
+- `legacy/js/d-tmp-zero-ref.txt`：D 类候选清单——`scripts/tmp-*` 中在已跟踪文本里零外部引用的 588 个路径（**历史清单，勿据此删除**；阶段二已移 584 个至 `scripts-tmp/`，4 个回流保留，见上）。
+- `legacy/js/test/`：冻结旧 JS 单测归档（475 文件；`README.md` 说明运行方式）；清单 `legacy/js/test-manifest.txt`。
+- `legacy/js/scripts-tmp/`：冻结零引用历史 tmp 脚本归档（584 文件；`README.md` 说明）；清单 `legacy/js/scripts-tmp-manifest.txt`。

@@ -16,6 +16,16 @@
  *   node scripts/build-machine-wallets-roster.cjs --write --version 2 --date 2026-12-16
  */
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'build-machine-wallets-roster',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['build-machine-wallets-roster', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 

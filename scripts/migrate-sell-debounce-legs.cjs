@@ -25,6 +25,16 @@
  *   缺省 dry-run（只读 + 打印迁移计划，本地可跑）；--commit 写库（182 跑）。
  */
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'migrate-sell-debounce-legs',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['strategy', 'migrate-debounce', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 
 const { normalizeSellLegDebounce } = require('../src/strategies/StrategyEngine');
 

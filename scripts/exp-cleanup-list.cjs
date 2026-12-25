@@ -6,6 +6,16 @@
 // 用法：RJ_ROOT=<工作树> node scripts/exp-cleanup-list.cjs --match '^t313' --keep <id>,<id> --out <json>
 //   （删除前标准姿势第一步：只读清单 → 给用户看范围 → 归档 → 再删；见记忆 experiment-cleanup-0929）
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'exp-cleanup-list',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-cleanup-list', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 const R = process.env.RJ_ROOT || process.cwd();

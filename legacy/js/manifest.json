@@ -4,8 +4,8 @@
   "baselineMain": "3b996f18fe847c59db48e5497f49f0092168fb2d",
   "initialBaselineMain": "5518c2975615f6d313fc6ac189149d2872e6e723",
   "consolidationBranch": "feat/rust-first-consolidation",
-  "phase": "phase-1-index-only",
-  "policy": "No legacy JS runtime file was moved or deleted in phase 1. Entries are indexed for archive/rollback and phase-2 physical cleanup after live cutover.",
+  "phase": "phase-2-physical-cleanup",
+  "policy": "Phase 1 indexed only (no JS runtime files moved/deleted). Phase 2 (2026-12-25 user additional directive) physically archived old JS unit tests (legacy/js/test/) and zero-reference tmp scripts (legacy/js/scripts-tmp/), switched recent scripts to Rust default, and cleaned local logs; JS runtime (main.js/src/**/live) untouched and still legacy/oracle/fallback.",
   "categories": {
     "A": {
       "label": "Rust 现役运行面（默认，全量迁移）",
@@ -18,17 +18,24 @@
         {
           "path": "rust/crates/richer-cli",
           "role": "Unified Rust CLI (bins: richer-cli, alias richer); subcommands: backtest, engine, run-engine, start-experiment, web, M3 tools, parity, status",
-          "bins": ["richer-cli", "richer"]
+          "bins": [
+            "richer-cli",
+            "richer"
+          ]
         },
         {
           "path": "rust/crates/richer-web",
           "role": "Local Web backend binary (Gate 0 active route subset)",
-          "bins": ["richer-web"]
+          "bins": [
+            "richer-web"
+          ]
         },
         {
           "path": "rust/crates/richer-collector",
           "role": "Realtime collector core + TokenCreate historical backfill binary",
-          "bins": ["backfill-token-creates"]
+          "bins": [
+            "backfill-token-creates"
+          ]
         },
         {
           "path": "rust/fixtures/",
@@ -77,9 +84,10 @@
         },
         {
           "path": "test/**",
-          "role": "Legacy JS zero-DB zero-network unit tests (oracle) + support files; npm test driven by plugins/strategy-loop/scripts/test-runner.cjs",
-          "trackedFiles": 498,
-          "unitTestFiles": 496
+          "role": "Kept subset (23 _test_*.cjs: Rust parity/switch + Agent Team core + FA red-line + daily parse) + _test_known_failures.json + README; legacy JS tests archived to legacy/js/test/",
+          "trackedFiles": 24,
+          "unitTestFiles": 23,
+          "phase2Note": "473 old tests + 2 fixtures moved to legacy/js/test/ via git mv; npm test now Rust (cargo)."
         },
         {
           "path": "scripts/** (non-tmp)",
@@ -114,6 +122,18 @@
           "path": "docs/rust-migration/gates/**",
           "role": "QA / Gate evidence and reports",
           "trackedFiles": 191
+        },
+        {
+          "path": "legacy/js/test/**",
+          "role": "Frozen legacy JS unit tests (oracle; non-default); run in legacy-js-final-20261225 tag or restore paths",
+          "trackedFiles": 475,
+          "manifest": "legacy/js/test-manifest.txt",
+          "readme": "legacy/js/test/README.md"
+        },
+        {
+          "path": "config/strategy-packs/**",
+          "role": "Strategy pack snapshots for Rust `strategy deploy` (trading-standard-v1.json; generated from JS PACK_DEFINITION by scripts/rust-parity/m3-tools-pack-snapshot.cjs)",
+          "trackedFiles": 1
         }
       ]
     },
@@ -157,7 +177,10 @@
           "role": "News monitor (Gate 0 not migrated)",
           "trackedFiles": 9,
           "referencesOutsideRustMigrationDocs": 2,
-          "npmScripts": ["npm run news-daemon", "npm run news-cli"],
+          "npmScripts": [
+            "npm run news-daemon",
+            "npm run news-cli"
+          ],
           "disposition": "frozen Gate 0 legacy"
         },
         {
@@ -195,12 +218,21 @@
       "entries": [
         {
           "path": "scripts/tmp-*",
-          "role": "Historical one-off research/troubleshooting/smoke scripts",
-          "trackedFiles": 672,
+          "role": "Historical one-off scripts remaining in scripts/ (88 = 84 original referenced + 4 re-referenced); 584 zero-ref candidates archived to legacy/js/scripts-tmp/",
+          "trackedFiles": 88,
           "zeroExternalTextRefsInTrackedDirs": 588,
           "zeroRefList": "legacy/js/d-tmp-zero-ref.txt",
           "referencedCount": 84,
-          "warning": "List only. Do not delete by filename; 84 tmp scripts are still referenced by current runbooks/commands/tests (e.g. signals smokes, tmp-run-backtests-serial.sh, tmp-round-pnl.cjs, tmp-noconv-exptypes.cjs, tmp-mm-set-window.cjs)."
+          "warning": "List only. Do not delete by filename; 84 tmp scripts are still referenced by current runbooks/commands/tests (e.g. signals smokes, tmp-run-backtests-serial.sh, tmp-round-pnl.cjs, tmp-noconv-exptypes.cjs, tmp-mm-set-window.cjs).",
+          "movedToLegacy": 584,
+          "keptBecauseReReferenced": [
+            "scripts/tmp-sell-arrival-timeline.cjs",
+            "scripts/tmp-a79e-cross.cjs",
+            "scripts/tmp-t313-pack.cjs",
+            "scripts/tmp-t313-run-one.sh"
+          ],
+          "legacyDir": "legacy/js/scripts-tmp",
+          "manifest": "legacy/js/scripts-tmp-manifest.txt"
         },
         {
           "path": "strategy-loop-runs/",
@@ -226,6 +258,13 @@
           "path": "src/web/static/*.png",
           "role": "Web static assets served by Rust richer-web (not orphaned)",
           "disposition": "do not touch"
+        },
+        {
+          "path": "legacy/js/scripts-tmp/**",
+          "role": "Frozen archive of 584 zero-reference historical scripts/tmp-* (moved via git mv); not runnable in place for scripts referencing scripts/tmp-* paths",
+          "trackedFiles": 584,
+          "manifest": "legacy/js/scripts-tmp-manifest.txt",
+          "readme": "legacy/js/scripts-tmp/README.md"
         }
       ]
     }
@@ -318,5 +357,77 @@
     "docs": 309,
     "strategyLoopRuns": 686,
     "migrations": 18
+  },
+  "phase2Cleanup": {
+    "date": "2026-12-25",
+    "directive": "用户追加指令：近期脚本切 Rust；日志/JS 测试该删删该换换",
+    "report": "docs/rust-migration/gates/rust-cleanup-phase2-report.md",
+    "tests": {
+      "before": 496,
+      "keptInTest": 23,
+      "movedToLegacy": 473,
+      "movedFixtures": 2,
+      "legacyDir": "legacy/js/test",
+      "manifest": "legacy/js/test-manifest.txt",
+      "readme": "legacy/js/test/README.md",
+      "keptReadme": "test/README.md",
+      "deletedZeroByte": 0,
+      "deletedCorrupt": 0,
+      "deletedDuplicate": 0,
+      "beforeNote": "495 pre-existing _test_*.cjs + 1 new _test_recent_scripts_rust_switch.cjs = 496; kept 23 (22 pre-existing + 1 new); moved 473 pre-existing"
+    },
+    "tmpScripts": {
+      "total": 672,
+      "zeroRefCandidates": 588,
+      "movedToLegacy": 584,
+      "keptInScriptsBecauseReReferenced": [
+        "scripts/tmp-sell-arrival-timeline.cjs",
+        "scripts/tmp-a79e-cross.cjs",
+        "scripts/tmp-t313-pack.cjs",
+        "scripts/tmp-t313-run-one.sh"
+      ],
+      "remainingInScripts": 88,
+      "legacyDir": "legacy/js/scripts-tmp",
+      "manifest": "legacy/js/scripts-tmp-manifest.txt",
+      "readme": "legacy/js/scripts-tmp/README.md"
+    },
+    "scriptsDefaultRust": [
+      "scripts/clone-experiment.cjs",
+      "scripts/backtest-token-case.cjs",
+      "scripts/sync-case-collection.cjs",
+      "scripts/deploy-trading-strategy.cjs",
+      "scripts/deploy-factor-generation-pack.cjs",
+      "scripts/migrate-sell-debounce-legs.cjs",
+      "scripts/exp-cleanup.cjs",
+      "scripts/exp-cleanup-list.cjs",
+      "scripts/exp-cleanup-archive.cjs",
+      "scripts/exp-cleanup-delete.cjs",
+      "scripts/exp-cleanup-readback.cjs",
+      "scripts/tmp-mm-set-window.cjs",
+      "scripts/build-sybil-clusters.cjs",
+      "scripts/build-machine-wallets-roster.cjs",
+      "scripts/scan-copy-trade-clusters.cjs"
+    ],
+    "jsEscape": "--engine=js / RICHER_TOOL_ENGINE=js（helper scripts/lib/richer-tool-dispatch.cjs）",
+    "strategyPackSnapshot": "config/strategy-packs/trading-standard-v1.json",
+    "packageScripts": {
+      "test": "cargo test --manifest-path rust/Cargo.toml --workspace --offline",
+      "test:rust": "same",
+      "test:js-legacy": "node plugins/strategy-loop/scripts/test-runner.cjs --legacy",
+      "removed": [
+        "test:changed",
+        "sync:test-locks"
+      ]
+    },
+    "logs": {
+      "deletedLocal": [
+        "logs/experiment-web-server-2026-12-25.log"
+      ],
+      "keptLocal": [
+        "logs/web-server-rust-20261225.log"
+      ],
+      "trackedLogs": 0,
+      "gitignoreCovers": true
+    }
   }
 }
