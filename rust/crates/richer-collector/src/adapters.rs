@@ -241,6 +241,17 @@ pub fn collector_rpc_for_platform(
     let section = full_config
         .get(platform.section_key())
         .unwrap_or(&serde_json::Value::Null);
+    // JS `_createCollectors`: per-platform section shallow-merged (base
+    // `config/default.json` + experiment override), then
+    // `lowerAddr(contracts.tokenManagerV2)` feeds `_tokenInfos(address)`.
+    // Missing/blank config keeps the default TokenManager2 constant.
+    if let Some(tm2) = section
+        .get("contracts")
+        .and_then(|c| c.get("tokenManagerV2"))
+        .and_then(|v| v.as_str())
+    {
+        rpc = rpc.with_token_manager_v2(tm2);
+    }
     if let Some(u) = section
         .get("tokenCreateBackfill")
         .and_then(|tcb| tcb.get("rpcUrl"))

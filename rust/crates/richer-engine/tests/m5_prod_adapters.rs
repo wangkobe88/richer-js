@@ -170,11 +170,11 @@ fn curl_config_file_is_0600_and_removed_on_drop() {
 #[test]
 fn curl_stdout_parser_handles_redirect_blocks_and_headers() {
     let raw = b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Range: 0-0/42\r\nX-Test: a\r\n\r\n[{\"id\":1}]".to_vec();
-    let (status, headers, body) = parse_curl_stdout(raw);
+    let (status, headers, body) = parse_curl_stdout(raw).unwrap();
     assert_eq!(status, 200);
     assert_eq!(body, b"[{\"id\":1}]");
     assert_eq!(parse_content_range_count(&headers), Some(42));
-    let (s2, h2, b2) = parse_curl_stdout(b"HTTP/1.1 206 Partial Content\nContent-Range: */7\n\n[]".to_vec());
+    let (s2, h2, b2) = parse_curl_stdout(b"HTTP/1.1 206 Partial Content\nContent-Range: */7\n\n[]".to_vec()).unwrap();
     assert_eq!(s2, 206);
     assert_eq!(b2, b"[]");
     assert_eq!(parse_content_range_count(&h2), Some(7));

@@ -21,7 +21,10 @@ use richer_supabase::curl_transport::{RawHttpTransport, SafeCurlTransport};
 use richer_supabase::HttpRequest;
 
 use crate::abi::{abi_decode, keccak256, parse_biguint, AbiType, AbiValue};
-use crate::config::{BSC_DATASEED_RPC_URL, PCS_V2_FACTORY, PCS_V3_FACTORY, TOKEN_MANAGER_HELPER3};
+use crate::config::{
+    BSC_DATASEED_RPC_URL, FM_DEFAULT_TOKEN_MANAGER_V2, PCS_V2_FACTORY, PCS_V3_FACTORY,
+    TOKEN_MANAGER_HELPER3,
+};
 use crate::external_market::pool_discovery::{
     BlockTag, EvmRpc, Observations, RpcError, Slot0,
 };
@@ -403,13 +406,16 @@ fn decode_address_result(data: &str) -> Result<String, String> {
     }
 }
 
-fn decode_uint_result(data: &str) -> Result<String, String> {
-    require_abi_words(data, 1, "uint")?;
-    let vals = abi_decode(&[AbiType::Uint256], data)?;
-    match vals.first() {
-        Some(AbiValue::Uint(u)) => Ok(u.clone()),
-        _ => Err("invalid uint result".to_string()),
-    }
+/// Decode one ABI word as `uintN` (`width_bytes` bytes), masking bits above
+/// the declared ABI width exactly like ethers v6 `NumberCoder.decode`.
+fn decode_uint_masked_result(
+    data: &str,
+    width_bytes: usize,
+    label: &str,
+) -> Result<String, String> {
+    require_abi_words(data, 1, label)?;
+    let bytes = data_bytes(data)?;
+    Ok(word_to_masked_dec(&bytes[0..32], width_bytes))
 }
 
 fn decode_bool_result(data: &str) -> Result<bool, String> {
@@ -448,6 +454,23 @@ fn word_to_u256_word(w: &[u8]) -> U256 {
 
 fn word_to_dec(w: &[u8]) -> String {
     crate::abi::word_to_decimal(w)
+}
+
+/// Keep only the low `width_bytes` bytes of an ABI word (left-pads with
+/// zeros), matching ethers v6 `NumberCoder.decode` width masking.
+fn low_width_word(w: &[u8], width_bytes: usize) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    let width = width_bytes.min(32).min(w.len());
+    out[32 - width..].copy_from_slice(&w[w.len() - width..]);
+    out
+}
+
+fn word_to_masked_u256(w: &[u8], width_bytes: usize) -> U256 {
+    word_to_u256_word(&low_width_word(w, width_bytes))
+}
+
+fn word_to_masked_dec(w: &[u8], width_bytes: usize) -> String {
+    word_to_dec(&low_width_word(w, width_bytes))
 }
 
 fn word_to_low_u64(w: &[u8]) -> u64 {
@@ -517,14 +540,16 @@ fn decode_slot0(data: &str) -> Result<Slot0, String> {
     // 0 sqrtPriceX96(uint160), 1 tick(int24), 2 observationIndex(uint16),
     // 3 observationCardinality(uint16), 4 observationCardinalityNext(uint16),
     // 5 feeProtocol(uint8), 6 unlocked(bool).
-    let sqrt = word_to_u256_word(&bytes[0..32]);
+    // ethers v6 masks every fixed-width integer to its ABI width and decodes
+    // `bool` as `!!reader.readValue()` (any non-zero 32-byte word = true).
+    let sqrt = word_to_masked_u256(&bytes[0..32], 20);
     let tick_low = word_to_low_u64(&bytes[32..64]) as u32;
     let tick = sign_extend_int24(tick_low);
     let observation_index = word_to_low_u64(&bytes[64..96]) as u16;
     let observation_cardinality = word_to_low_u64(&bytes[96..128]) as u16;
     let observation_cardinality_next = word_to_low_u64(&bytes[128..160]) as u16;
     let fee_protocol = word_to_low_u64(&bytes[160..192]) as u8;
-    let unlocked = word_to_low_u64(&bytes[192..224]) != 0;
+    let unlocked = bytes[192..224].iter().any(|&b| b != 0);
     Ok(Slot0 {
         sqrt_price_x96: sqrt,
         tick,
@@ -549,7 +574,7 @@ fn decode_observations(data: &str) -> Result<Observations, String> {
         tick_cumulative: word_to_low_u64(&bytes[32..64]) & 0x00ff_ffff_ffff_ffff,
         seconds_per_liquidity_cumulative_x128: word_to_low_u64(&bytes[64..96])
             & 0x00ff_ffff_ffff_ffff,
-        initialized: word_to_low_u64(&bytes[96..128]) != 0,
+        initialized: bytes[96..128].iter().any(|&b| b != 0),
     })
 }
 
@@ -572,6 +597,9 @@ pub struct CurlRpc {
     /// Independent TokenCreate startup backfill provider (JS
     /// `tokenCreateBackfill.rpcUrl` / `_resolveTokenCreateBackfillRpcUrl`).
     pub token_create_backfill_url: Option<String>,
+    /// TokenManager2 address used by `_tokenInfos(address)` (JS
+    /// `contracts.tokenManagerV2`; default matches `config/default.json`).
+    pub token_manager_v2: String,
     client: RpcClient,
     helper_client: Option<RpcClient>,
     logs_client: Option<RpcClient>,
@@ -594,6 +622,7 @@ impl CurlRpc {
             quote_backfill_client: None,
             token_create_backfill_url: None,
             token_create_backfill_client: None,
+            token_manager_v2: FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
         }
     }
 
@@ -613,7 +642,23 @@ impl CurlRpc {
             quote_backfill_client: None,
             token_create_backfill_url: None,
             token_create_backfill_client: None,
+            token_manager_v2: FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
         }
+    }
+
+    /// Override the TokenManager2 target for `tm2_token_infos` (JS
+    /// `contracts.tokenManagerV2`, lowercased like `lowerAddr`). Empty/blank
+    /// values fall back to the default constant so unconfigured configs keep
+    /// the production default instead of calling `0x`.
+    pub fn with_token_manager_v2(mut self, token_manager_v2: impl Into<String>) -> Self {
+        let raw = token_manager_v2.into();
+        let trimmed = raw.trim();
+        self.token_manager_v2 = if trimmed.is_empty() {
+            FM_DEFAULT_TOKEN_MANAGER_V2.to_string()
+        } else {
+            trimmed.to_ascii_lowercase()
+        };
+        self
     }
 
     /// Route `TokenManagerHelper3.getTokenInfo` to `helper_url` (e.g. ANKR
@@ -845,7 +890,7 @@ impl ChainRpc for CurlRpc {
     fn tm2_token_infos(&mut self, token: &str) -> Result<Tm2TokenInfo, String> {
         let words = [encode_address_word(token)?];
         let data = calldata("_tokenInfos(address)", &words);
-        let raw = self.call_data(&crate::config::FM_DEFAULT_TOKEN_MANAGER_V2, &data, None)?;
+        let raw = self.call_data(&self.token_manager_v2, &data, None)?;
         require_abi_words(&raw, 13, "_tokenInfos")?;
         let vals = abi_decode(
             &[
@@ -904,8 +949,10 @@ impl ChainRpc for CurlRpc {
         if bytes.len() != 96 {
             return Err("invalid getReserves result".to_string());
         }
-        let r0 = word_to_dec(&bytes[0..32]);
-        let r1 = word_to_dec(&bytes[32..64]);
+        // JS ABI: `getReserves() returns (uint112, uint112, uint32)`;
+        // ethers masks each uint to its declared width (uint112 = 14 bytes).
+        let r0 = word_to_masked_dec(&bytes[0..32], 14);
+        let r1 = word_to_masked_dec(&bytes[32..64], 14);
         Ok((r0, r1))
     }
 
@@ -937,7 +984,7 @@ impl ChainRpc for CurlRpc {
     fn v3_liquidity(&mut self, pool: &str) -> Result<String, String> {
         let data = calldata("liquidity()", &[]);
         let raw = self.call_data(pool, &data, None)?;
-        decode_uint_result(&raw)
+        decode_uint_masked_result(&raw, 16, "liquidity")
     }
 
     fn v3_slot0_token0(&mut self, pool: &str) -> Result<V3Slot0, String> {
@@ -956,7 +1003,7 @@ impl ChainRpc for CurlRpc {
     fn erc20_decimals(&mut self, token: &str) -> Result<f64, String> {
         let data = calldata("decimals()", &[]);
         let raw = self.call_data(token, &data, None)?;
-        let dec = decode_uint_result(&raw)?;
+        let dec = decode_uint_masked_result(&raw, 1, "decimals")?;
         let n = dec.parse::<f64>().map_err(|e| format!("invalid decimals: {e}"))?;
         Ok(n)
     }
@@ -1184,9 +1231,10 @@ impl EvmRpc for CurlRpc {
         if bytes.len() != 96 {
             return Err(RpcError::new("bad getReserves result"));
         }
+        // ethers masks uint112/uint112/uint32 to their ABI widths.
         Ok((
-            word_to_u256_word(&bytes[0..32]),
-            word_to_u256_word(&bytes[32..64]),
+            word_to_masked_u256(&bytes[0..32], 14),
+            word_to_masked_u256(&bytes[32..64], 14),
             word_to_low_u64(&bytes[64..96]) as u32,
         ))
     }
@@ -1206,7 +1254,7 @@ impl EvmRpc for CurlRpc {
     fn decimals(&self, token: &str, block: BlockTag) -> Result<u64, RpcError> {
         let data = calldata("decimals()", &[]);
         let raw = self.evm_call(token, &data, block).map_err(map_rpc_err)?;
-        let dec = decode_uint_result(&raw).map_err(map_rpc_err)?;
+        let dec = decode_uint_masked_result(&raw, 1, "decimals").map_err(map_rpc_err)?;
         dec.parse::<u64>()
             .map_err(|e| RpcError::new(format!("bad decimals: {e}")))
     }
@@ -1247,7 +1295,8 @@ impl EvmRpc for CurlRpc {
         if bytes.len() != 32 {
             return Err(RpcError::new("bad liquidity result"));
         }
-        Ok(word_to_u256_word(&bytes[0..32]))
+        // `liquidity()` returns uint128; ethers masks to 16 bytes.
+        Ok(word_to_masked_u256(&bytes[0..32], 16))
     }
 
     fn observations(

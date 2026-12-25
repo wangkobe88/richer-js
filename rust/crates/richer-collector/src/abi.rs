@@ -260,8 +260,10 @@ pub fn abi_decode(types: &[AbiType], data: &str) -> Result<Vec<AbiValue>, String
         let w = word_slice(&bytes, i)?;
         match ty {
             AbiType::Address => {
+                // ethers `getAddress(toBeHex(value, 20))` rejects words whose
+                // high 12 bytes are non-zero (value out-of-bounds).
                 if w[..12].iter().any(|&b| b != 0) {
-                    // ethers still takes last 20 bytes; keep same (no validation)
+                    return Err("invalid address word padding".to_string());
                 }
                 let mut hex = String::with_capacity(42);
                 hex.push_str("0x");

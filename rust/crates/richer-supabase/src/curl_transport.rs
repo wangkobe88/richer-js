@@ -168,9 +168,20 @@ pub fn write_curl_config_file(req: &HttpRequest) -> Result<CurlConfigFile, Strin
 
 /// Parse `curl -i` stdout (possibly multiple header blocks from `-L`) into
 /// `(status, headers, body)`. Pure and unit-tested.
-pub fn parse_curl_stdout(mut data: Vec<u8>) -> (u16, Vec<(String, String)>, Vec<u8>) {
-    let mut headers: Vec<(String, String)> = Vec::new();
-    let mut status: u16 = 500;
+///
+/// Matches curl `-sS -i -L` behavior:
+/// - all `1xx` interim blocks (`100`, `102`, `103`, ...) are skipped until the
+///   final response block; `101 Switching Protocols` is rejected fail-loud
+///   (plain HTTP curl transport does not support protocol upgrades);
+/// - followed redirect blocks (`301/302/303/307/308` with a non-empty
+///   `Location`) are skipped; a redirect without `Location` (or with an empty
+///   value) is not followed by curl and is returned as the final response;
+/// - after the final block is parsed, remaining bytes are body verbatim (so a
+///   body starting with `HTTP/` is never mistaken for another header block);
+/// - missing/truncated final header block or malformed status line is an
+///   explicit error instead of fabricating status 500.
+pub fn parse_curl_stdout(mut data: Vec<u8>) -> Result<(u16, Vec<(String, String)>, Vec<u8>), String> {
+    let mut saw_header_block = false;
     loop {
         if !data.starts_with(b"HTTP/") && !data.starts_with(b"http/") {
             break;
@@ -180,7 +191,7 @@ pub fn parse_curl_stdout(mut data: Vec<u8>) -> (u16, Vec<(String, String)>, Vec<
         let (head_end, sep_len) = match (crlf_pos, lf_pos) {
             (Some(i), _) => (i, 4usize),
             (None, Some(i)) => (i, 2usize),
-            (None, None) => break,
+            (None, None) => return Err("curl 输出响应头不完整（缺少空行终止）".to_string()),
         };
         let head = String::from_utf8_lossy(&data[..head_end]).to_string();
         let lines: Vec<&str> = head.lines().collect();
@@ -189,26 +200,47 @@ pub fn parse_curl_stdout(mut data: Vec<u8>) -> (u16, Vec<(String, String)>, Vec<
             .split_whitespace()
             .nth(1)
             .and_then(|s| s.parse::<u16>().ok())
-            .unwrap_or(500);
-        data = data[head_end + sep_len..].to_vec();
-        // 1xx interim blocks and `curl -L` redirect blocks precede the final
-        // response; stop once the final status block is parsed so a body that
-        // starts with "HTTP/" is never mistaken for headers.
-        if code == 100 || matches!(code, 301 | 302 | 303 | 307 | 308) {
-            continue;
-        }
-        status = code;
-        headers.clear();
+            .filter(|c| (100..=999).contains(c))
+            .ok_or_else(|| "curl 输出 HTTP 状态行非法".to_string())?;
+        let mut block_headers: Vec<(String, String)> = Vec::new();
         for line in lines.iter().skip(1) {
             if let Some(idx) = line.find(':') {
                 let k = line[..idx].trim().to_ascii_lowercase();
                 let v = line[idx + 1..].trim().to_string();
-                headers.push((k, v));
+                block_headers.push((k, v));
             }
         }
-        break;
+        data = data[head_end + sep_len..].to_vec();
+        saw_header_block = true;
+
+        if code == 101 {
+            return Err(
+                "HTTP 101 Switching Protocols 不支持（curl 普通 HTTP 传输）".to_string(),
+            );
+        }
+        if (100..=199).contains(&code) {
+            // All 1xx (100/102/103/...) are interim responses; curl prints
+            // their header blocks before the final response.
+            continue;
+        }
+        if matches!(code, 301 | 302 | 303 | 307 | 308) {
+            let has_location = block_headers
+                .iter()
+                .any(|(k, v)| k == "location" && !v.trim().is_empty());
+            if has_location {
+                // `curl -L` followed this redirect; the next header block is
+                // the response (or another redirect) from the new target.
+                continue;
+            }
+        }
+        // Final block: return headers/body verbatim.
+        return Ok((code, block_headers, data));
     }
-    (status, headers, data)
+    if saw_header_block {
+        Err("curl 输出缺少最终 HTTP 响应块（仅见 1xx/重定向头）".to_string())
+    } else {
+        Err("curl 输出缺少 HTTP 响应头".to_string())
+    }
 }
 
 /// Map a curl non-zero exit to a fixed diagnostic message using only the exit
@@ -280,7 +312,7 @@ pub fn run_curl_raw(req: &HttpRequest, timeout_ms: u64) -> Result<RawHttpRespons
             &stderr,
         ));
     }
-    let (status, headers, body) = parse_curl_stdout(out.stdout);
+    let (status, headers, body) = parse_curl_stdout(out.stdout)?;
     Ok(RawHttpResponse {
         status,
         headers,
