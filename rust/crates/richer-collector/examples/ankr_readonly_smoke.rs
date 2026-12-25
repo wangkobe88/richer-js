@@ -21,7 +21,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use richer_collector::ankr_readonly_smoke::{
-    failure_category, run_smoke_platform, PlatformSmokeReport, SmokeOptions,
+    collect_url_secrets, failure_category, run_smoke_platform, scrub_secrets,
+    PlatformSmokeReport, SmokeOptions,
 };
 use richer_collector::config::{CollectorConfig, EnvConfig, Platform};
 use serde_json::{json, Value};
@@ -238,40 +239,46 @@ fn wall_clock_ms() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Collect secret candidates (last URL path segment, env API key) so the final
-/// output can be scrubbed even if an error message ever echoed them.
-fn collect_secrets(env: &EnvConfig, configs: &[CollectorConfig]) -> Vec<String> {
+fn push_secret(out: &mut Vec<String>, raw: &str) {
+    let t = raw.trim();
+    if t.chars().count() >= 8 && !out.iter().any(|x| x == t) {
+        out.push(t.to_string());
+    }
+}
+
+/// Collect secret candidates from the env (URL path/query/fragment secrets
+/// via the library extractor, plus a raw `ANKR_API_KEY`) so early failures can
+/// use the library's context-aware sanitizer.
+fn collect_env_secrets(env: &EnvConfig) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let mut push = |s: &str| {
-        let t = s.trim();
-        if t.chars().count() >= 8 && !out.iter().any(|x| x == t) {
-            out.push(t.to_string());
-        }
-    };
     for key in ["ANKR_WS_URL", "ANKR_API_KEY"] {
         if let Some(v) = env.get(key) {
             if key == "ANKR_API_KEY" {
-                push(v);
-            } else if let Some(last) = v.rsplit('/').next() {
-                push(last);
-            }
-        }
-    }
-    for c in configs {
-        if let Some(u) = c.ws_url.as_deref() {
-            if let Some(last) = u.rsplit('/').next() {
-                push(last);
+                push_secret(&mut out, v);
+            } else {
+                for s in collect_url_secrets(v) {
+                    if !out.contains(&s) {
+                        out.push(s);
+                    }
+                }
             }
         }
     }
     out
 }
 
-fn scrub_secrets(text: &str, secrets: &[String]) -> String {
-    let mut out = text.to_string();
-    for s in secrets {
-        if !s.is_empty() && out.contains(s.as_str()) {
-            out = out.replace(s.as_str(), "***");
+/// Collect secret candidates (URL path/query/fragment secrets, env API key)
+/// so the final output can be scrubbed even if an error message ever echoed
+/// them. URL-shaped tokens are already redacted by the library.
+fn collect_secrets(env: &EnvConfig, configs: &[CollectorConfig]) -> Vec<String> {
+    let mut out = collect_env_secrets(env);
+    for c in configs {
+        if let Some(u) = c.ws_url.as_deref() {
+            for s in collect_url_secrets(u) {
+                if !out.contains(&s) {
+                    out.push(s);
+                }
+            }
         }
     }
     out
@@ -452,16 +459,18 @@ fn main() {
         }
     };
 
+    let env_secrets = collect_env_secrets(&env);
     let mut configs: Vec<(Platform, CollectorConfig)> = Vec::new();
     let mut early_failures: Vec<PlatformSmokeReport> = Vec::new();
     for p in &cli.platforms {
         match CollectorConfig::from_full_config(*p, &full_config, &env) {
             Ok(c) => configs.push((*p, c)),
             Err(e) => {
-                let mut r = PlatformSmokeReport::failure(
+                let mut r = PlatformSmokeReport::failure_with_secrets(
                     *p,
                     failure_category::CONFIG_ERROR,
                     e,
+                    &env_secrets,
                 );
                 r.duration_requested_ms = cli.options.duration_ms;
                 early_failures.push(r);
