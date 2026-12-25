@@ -25,7 +25,7 @@
     "src/market-analysis/tpa-gate.js": "81f7c47df21ae3d4abdcb7d6225ed59ae287a6eeeade2057e47c6d6728f728a7",
     "src/market-analysis/tpa-conviction.js": "c32353dd1f7d4b13ba775bb68bc0b8cb2a2b7756088769ffb5efba01e1196afd",
     "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
-    "scripts/build-wallet-profiles.cjs": "a978c80fca4a39dbf9d6781583b6ba676f124e90fe6a9d53e3258278a37cd65b",
+    "scripts/build-wallet-profiles.cjs": "3006ad06998aae82de1b85f6c5b89f55f34de1513f9df5f7a4f59e1900d434c3",
     "scripts/wallet-profiles/lib/data-fetcher.js": "66938d8abd42b2572c76d8985630a8fe7d8fea136c0466d6f20e64e9701a9a3d",
     "scripts/wallet-profiles/lib/tick-data-cache.js": "21e059883d20aa4388a12c646c7695f1c9e35071c299fc80bd9844b6ac5c7cbd",
     "scripts/shared/wallet-category.js": "2eeba354acb2fbbee89369007a8429367656410883ccf1ee636c48d7f90f4260",
