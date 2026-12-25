@@ -278,12 +278,13 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 
 
 
-## M4 真实 ANKR WSS 只读烟测交付附录（2026-12-25，分支 `feat/m4-ankr-readonly-smoke`，基线 `0ba2bd742` / commit `d732a1434`；未合 main / 未 push；不构成 Gate 4）
+## M4 真实 ANKR WSS 只读烟测交付附录（2026-12-25，分支 `feat/m4-ankr-readonly-smoke`，基线 `0ba2bd742` / commit `d732a1434`；经合并 `50012fd65` 已入 main；不构成 Gate 4）
 
 - 新增 `richer-collector` 只读烟测入口（`src/ankr_readonly_smoke.rs` + `examples/ankr_readonly_smoke.rs` + `tests/ankr_readonly_smoke.rs`）：生产 `ThreadedWsTransport`（`openssl s_client` 严格校验）真实连接 ANKR WSS，发送生产同形 `newHeads` + 白名单 `logs` 订阅，用生产解码器仅做内存计数/脱敏摘要；零 DB/零 RPC/零写库/零发单；端点/密钥仅输出掩码。
-- 本地：新测试 9 passed；`richer-collector` 全量 20 suites / 164 passed / 0 failed / 0 ignored；`RUSTFLAGS=-D warnings cargo check -p richer-collector --tests --examples --offline` 0 警告；无新依赖。
+- 本地：交付时新测试 9 passed；`richer-collector` 全量 20 suites / 164 passed / 0 failed / 0 ignored；`RUSTFLAGS=-D warnings cargo check -p richer-collector --tests --examples --offline` 0 警告；无新依赖。QA 后收口（N3/N4）补测至 `ankr_readonly_smoke` **13 passed**、全 crate **20 suites / 168 passed / 0 failed / 0 ignored**，tamper 5/5 捕获，`-D warnings` 仍 0 警告、无新 crate/Cargo 变更。
 - 182 实测：隔离 worktree `d732a1434`（版本闸门 PT333/FP183/SPT8），离线 release 构建 41.95s；真实连接 `rpc.ankr.com:443`（masked `wss://rpc.ankr.com/bsc/ws/***`），30s 窗口两平台 ack 正常，fourmeme 1 条 TokenPurchase / flap 201 条（TokenBought 140 / TokenSold 61），decode_failed 0、unknown_topic0 0、字段合法率 1.0、无 RPC/传输错误、无密钥泄露；与同刻 JS live 日志大致一致（同期无 TokenCreate；同一 `0x949259…7777` 活跃）。
-- 报告/证据：`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-report.md`、`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-evidence.json`；采集器 spec §15.8 同步；**不构成 M4 Gate 4 完成**（未接 DB/引擎桥/外盘 watcher/shadow 对拍）。
+- 报告/证据：`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-report.md`、`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-evidence.json`（evidence JSON **无采集起止时间字段**，§4.1 时间对齐依赖文件 mtime 与外部 JS live 日志）；采集器 spec §15.8 同步；**不构成 M4 Gate 4 完成**（未接 DB/引擎桥/外盘 watcher/shadow 对拍）。
+- QA 审计与收口（2026-12-25）：独立 QA `docs/rust-migration/gates/qa-m4-ankr-readonly-smoke-verification.md` **PASS（范围限定，B=0，N=12）**；`50012fd65` 合并后 main 中 collector 内容 ≡ `d732a1434`。审计范围口径（N8）：报告第 5 行「相对 `82bee2260` 仅新增本次烟测工具/测试」准确读法=相对直接父 `0ba2bd742` 仅 5 个烟测文件（+2879/-2，`git diff d732a1434^ d732a1434 --stat`）；`82bee2260..d732a1434` 另含两个 M3 182 报告提交 `4aa3fee5a`/`0ba2bd742`（不改 QA 报告原文）。收口分支 `fix/m4-ankr-smoke-n3n4`：N3 测试盲区收口（非对象 log 分支与 `by_type["<non_object_log>"].decoded_failed` 计数一致；`field_valid` 的 `token_valid` false 样例）+ N4 库级脱敏（`collect_url_secrets`/`scrub_secrets`/`sanitize_error_text_with_secrets` 接入会话与处理器，`failure_with_secrets`；调用方直接打印库报告不泄裸 secret）+ N8/N7/N12 文档措辞（分支已合 main `50012fd65`；example CLI wall clock 用 `SystemTime`，库层无 `SystemTime`；静态扫描范围= `src/**/*.rs`）。其余 N 留档不阻塞：N1 evidence 无采集时间、N2 182 远程细节未独立复核、N5 关闭语义、N6 比率分母、N9 JS 日志对照未归档原文、N10 默认配置静默回落、N11 宿主路径。
 
 
 ## M2 回放/装载性能优化第二轮附录（2026-12-25，分支 `feat/m2-perf-round2` @ `7253904cc`；未 push / 未合 main；不构成 Gate 2 / 完整 M2-T9）

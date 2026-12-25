@@ -10,6 +10,7 @@
 
 mod support;
 
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::Command;
@@ -17,9 +18,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use richer_collector::ankr_readonly_smoke::{
-    build_subscribe_requests, failure_category, mask_hex, redact_endpoint, run_smoke_platform,
-    sanitize_error_text, PlatformSmokeReport, SmokeMessageProcessor, SmokeOptions,
+    build_subscribe_requests, collect_url_secrets, failure_category, mask_hex, redact_endpoint,
+    run_session_with_transport, run_smoke_platform, sanitize_error_text,
+    sanitize_error_text_with_secrets, scrub_secrets, PlatformSmokeReport, SmokeMessageProcessor,
+    SmokeOptions,
 };
+use richer_collector::sinks::{WsEvent, WsTransport};
 use richer_collector::config::{
     CollectorConfig, EnvConfig, Platform, FL_DEFAULT_PORTAL, FM_DEFAULT_TOKEN_MANAGER_V1,
     FM_DEFAULT_TOKEN_MANAGER_V2,
@@ -675,6 +679,355 @@ fn fl_message_processor_decodes_all_production_event_types() {
     assert_eq!(ll.median_ms, 800.0);
     assert_eq!(ll.p95_ms, 1100.0);
     assert_eq!(ll.max_ms, 1100.0);
+}
+
+// ── N3: non-object log branch / token_valid guard ──────────────────────
+
+#[test]
+fn non_object_log_branch_counts_consistently_across_platforms() {
+    let t0 = 1_700_000_000_000.0_f64;
+    for platform in [Platform::Fourmeme, Platform::Flap] {
+        let mut p = SmokeMessageProcessor::new(platform, 8);
+        p.process_text(&ack_text(1, "0xh"), t0);
+        p.process_text(&ack_text(2, "0xl"), t0);
+        p.process_text(&head_push_text("0xh", 0x30, 1_700_000_000), t0 + 100.0);
+        // Non-object log results: string, null, array.
+        for bad in [json!("not-an-object"), Value::Null, json!([1, 2, 3])] {
+            p.process_text(&log_push_text("0xl", &bad), t0 + 200.0);
+        }
+        // One known-topic decode failure with valid metadata.
+        let (addr, topic, data) = match platform {
+            Platform::Fourmeme => (
+                FM_DEFAULT_TOKEN_MANAGER_V2.to_lowercase(),
+                FM_TOKEN_PURCHASE_TOPIC0,
+                "0x1234",
+            ),
+            Platform::Flap => (
+                FL_DEFAULT_PORTAL.to_lowercase(),
+                FL_TOKEN_BOUGHT_TOPIC0,
+                "0xdead",
+            ),
+        };
+        let bad_decode = log_json(&addr, topic, data, 0x30, 0, &tx_hash("ee"));
+        p.process_text(&log_push_text("0xl", &bad_decode), t0 + 300.0);
+
+        let r = p.finish();
+        assert_eq!(r.logs_received, 4);
+        assert_eq!(r.logs_decoded_ok, 0);
+        assert_eq!(r.logs_decode_failed, 4);
+        assert_eq!(r.logs_metadata_valid, 1);
+        assert_eq!(r.logs_field_valid, 0);
+        assert_eq!(r.field_validity.address, 1);
+        assert_eq!(r.field_validity.topics, 1);
+        assert_eq!(r.field_validity.tx_hash, 1);
+        assert_eq!(r.field_validity.block_number, 1);
+        assert_eq!(r.field_validity.log_index, 1);
+        assert_eq!(r.field_validity.data, 1);
+        assert_eq!(r.field_validity.token_address, 0);
+        assert_eq!(r.distinct_tokens, 0);
+        assert_eq!(r.distinct_txs, 1);
+        assert_eq!(r.distinct_blocks, 1);
+
+        let non_obj = r
+            .events_by_type
+            .get("<non_object_log>")
+            .cloned()
+            .unwrap_or_default();
+        assert_eq!(
+            (non_obj.total, non_obj.decoded_ok, non_obj.decoded_failed, non_obj.field_valid),
+            (3, 0, 3, 0),
+            "non-object by_type for {platform:?}"
+        );
+        for (name, e) in &r.events_by_type {
+            assert_eq!(
+                e.total,
+                e.decoded_ok + e.decoded_failed,
+                "by_type[{name}] total != ok + failed"
+            );
+        }
+        let sum_failed: u64 = r.events_by_type.values().map(|e| e.decoded_failed).sum();
+        assert_eq!(sum_failed, r.logs_decode_failed);
+
+        assert_eq!(r.samples.len(), 4);
+        let non_obj_samples: Vec<_> = r
+            .samples
+            .iter()
+            .filter(|s| s.event == "<non_object_log>")
+            .collect();
+        assert_eq!(non_obj_samples.len(), 3);
+        assert!(non_obj_samples.iter().all(|s| {
+            s.token == "***"
+                && s.tx == "***"
+                && s.block_number.is_none()
+                && s.log_index.is_none()
+                && !s.decode_ok
+                && !s.metadata_valid
+        }));
+        assert_eq!(r.decode_failed_samples.len(), 4);
+        assert_eq!(
+            r.decode_failed_samples
+                .iter()
+                .filter(|s| s.contains("[<non_object_log>]"))
+                .count(),
+            3
+        );
+        let ll = r.log_latency.clone().expect("log latency");
+        assert_eq!(ll.count, 1);
+        assert_eq!(ll.median_ms, 300.0);
+        assert_eq!(r.pending_log_latency_unresolved, 0);
+
+        let j = r.to_json();
+        assert_eq!(j["events"]["by_type"]["<non_object_log>"]["total"], 3);
+        assert_eq!(j["events"]["by_type"]["<non_object_log>"]["decoded_ok"], 0);
+        assert_eq!(j["events"]["by_type"]["<non_object_log>"]["decoded_failed"], 3);
+        assert_eq!(j["events"]["by_type"]["<non_object_log>"]["field_valid"], 0);
+        assert_eq!(j["events"]["field_valid_rate"].as_f64(), Some(0.0));
+        assert_eq!(j["events"]["decode_ok_rate"].as_f64(), Some(0.0));
+    }
+}
+
+fn short_invalid_token_decoder(
+    _platform: Platform,
+    _event: &str,
+    _data: &str,
+) -> Result<String, String> {
+    Ok("0x1234".to_string())
+}
+
+#[test]
+fn field_valid_requires_token_valid_even_when_decode_succeeds() {
+    let t0 = 1_700_000_000_000.0_f64;
+    let tm = FM_DEFAULT_TOKEN_MANAGER_V2.to_lowercase();
+    let create_data = fm_create_data(TOKEN_A, "TST", "1000000000000000000000000000");
+    let create_log = log_json(
+        &tm,
+        FM_TOKEN_CREATE_TOPIC0,
+        &create_data,
+        0x10,
+        0,
+        &tx_hash("aa"),
+    );
+
+    // Baseline: production decoder yields a valid token -> field_valid counted.
+    let mut ok = SmokeMessageProcessor::new(Platform::Fourmeme, 8);
+    ok.process_text(&ack_text(1, "0xh"), t0);
+    ok.process_text(&ack_text(2, "0xl"), t0);
+    ok.process_text(&head_push_text("0xh", 0x10, 1_700_000_000), t0 + 100.0);
+    ok.process_text(&log_push_text("0xl", &create_log), t0 + 200.0);
+    let r_ok = ok.finish();
+    assert_eq!(
+        (r_ok.logs_decoded_ok, r_ok.logs_field_valid, r_ok.field_validity.token_address),
+        (1, 1, 1)
+    );
+    assert_eq!(r_ok.distinct_tokens, 1);
+    let e_ok = r_ok.events_by_type.get("TokenCreate").cloned().unwrap_or_default();
+    assert_eq!(
+        (e_ok.total, e_ok.decoded_ok, e_ok.decoded_failed, e_ok.field_valid),
+        (1, 1, 0, 1)
+    );
+
+    // Decoded-OK but malformed token -> token_valid must gate token_address /
+    // distinct_tokens / field_valid (and by_type.field_valid).
+    let mut bad = SmokeMessageProcessor::new(Platform::Fourmeme, 8)
+        .with_token_decoder(short_invalid_token_decoder);
+    bad.process_text(&ack_text(1, "0xh"), t0);
+    bad.process_text(&ack_text(2, "0xl"), t0);
+    bad.process_text(&head_push_text("0xh", 0x10, 1_700_000_000), t0 + 100.0);
+    bad.process_text(&log_push_text("0xl", &create_log), t0 + 200.0);
+    let r = bad.finish();
+    assert_eq!(r.logs_received, 1);
+    assert_eq!(r.logs_metadata_valid, 1);
+    assert_eq!(r.logs_decoded_ok, 1);
+    assert_eq!(r.logs_decode_failed, 0);
+    assert_eq!(r.logs_field_valid, 0);
+    assert_eq!(r.field_validity.token_address, 0);
+    assert_eq!(r.distinct_tokens, 0);
+    let e = r.events_by_type.get("TokenCreate").cloned().unwrap_or_default();
+    assert_eq!(
+        (e.total, e.decoded_ok, e.decoded_failed, e.field_valid),
+        (1, 1, 0, 0)
+    );
+    assert_eq!(r.samples.len(), 1);
+    assert!(r.samples[0].decode_ok && r.samples[0].metadata_valid);
+    assert_eq!(r.samples[0].token, "***");
+    let j = r.to_json();
+    assert_eq!(j["events"]["field_valid_logs"], 0);
+    assert_eq!(j["events"]["by_type"]["TokenCreate"]["field_valid"], 0);
+    assert_eq!(j["events"]["field_valid_rate"].as_f64(), Some(0.0));
+}
+
+// ── N4: library-level secret scrubbing ────────────────────────────────
+
+#[test]
+fn library_sanitizers_redact_bare_url_secrets_and_url_tokens() {
+    let secret = "SENTINEL_SECRET_KEY_123456";
+    let query_secret = "QUERY_SECRET_987654";
+    let frag_secret = "FRAG_SECRET_000000";
+    let url = format!(
+        "wss://rpc.ankr.com/bsc/ws/{secret}?api_key={query_secret}&x=1#{frag_secret}"
+    );
+    let secrets = collect_url_secrets(&url);
+    assert!(secrets.iter().any(|s| s == secret));
+    assert!(secrets.iter().any(|s| s == query_secret));
+    assert!(secrets.iter().any(|s| s == frag_secret));
+    assert!(!secrets.iter().any(|s| s == "bsc" || s == "ws" || s == "1"));
+    let custom = collect_url_secrets("wss://host/custom/SECRETSEG_ABC123");
+    assert!(custom.iter().any(|s| s == "SECRETSEG_ABC123"));
+    assert!(collect_url_secrets("ws://127.0.0.1:9/ws/SHORT").is_empty());
+    assert!(collect_url_secrets("").is_empty());
+
+    // Bare secret (no URL) in openssl-like stderr / arbitrary forms.
+    for input in [
+        format!("openssl s_client handshake failed for {secret}"),
+        format!("stderr: key={secret} path=/bsc/ws/{secret}"),
+        format!("server error \"{query_secret}\" rejected"),
+        format!("proxy saw rpc.ankr.com/bsc/ws/{secret}"),
+    ] {
+        let clean = sanitize_error_text_with_secrets(&input, &secrets);
+        for s in &secrets {
+            assert!(!clean.contains(s.as_str()), "leaked {s} in {clean}");
+        }
+        assert!(clean.contains("***"), "expected masked marker in {clean}");
+    }
+    // URL-shaped token still becomes <redacted-url>.
+    let with_url = format!("failed {url} retry");
+    let clean_url = sanitize_error_text_with_secrets(&with_url, &secrets);
+    assert!(clean_url.contains("<redacted-url>"));
+    assert!(!clean_url.contains(secret) && !clean_url.contains(query_secret));
+    // Context-free wrapper keeps URL redaction and 240-char truncation.
+    let clean_plain = sanitize_error_text(&format!("failed {url}\nretry"));
+    assert!(clean_plain.contains("<redacted-url>"));
+    assert!(!clean_plain.contains(secret));
+    // Secret is scrubbed before truncation, so a cut never leaks a prefix.
+    let long = format!("{}{} tail", "x".repeat(235), secret);
+    let clean_long = sanitize_error_text_with_secrets(&long, &secrets);
+    assert_eq!(clean_long.chars().count(), 240);
+    assert!(!clean_long.contains(secret));
+    // Direct scrub_secrets helper.
+    assert_eq!(scrub_secrets(&format!("a {secret} b"), &secrets), "a *** b");
+    // failure_with_secrets scrubs bare secret detail.
+    let rep = PlatformSmokeReport::failure_with_secrets(
+        Platform::Flap,
+        failure_category::INVALID_URL,
+        format!("bad endpoint {secret}"),
+        &secrets,
+    );
+    let dump = rep.to_json().to_string();
+    assert!(!dump.contains(secret));
+    assert!(dump.contains("***"));
+}
+
+#[test]
+fn library_session_redacts_bare_secrets_without_example_scrub() {
+    struct ScriptedWsTransport {
+        events: VecDeque<WsEvent>,
+        sent: Vec<String>,
+        closed: bool,
+        terminated: bool,
+    }
+    impl WsTransport for ScriptedWsTransport {
+        fn connect(&mut self, _url: &str) {}
+        fn send_text(&mut self, text: &str) {
+            self.sent.push(text.to_string());
+        }
+        fn ping(&mut self) {}
+        fn close(&mut self) {
+            self.closed = true;
+        }
+        fn terminate(&mut self) {
+            self.terminated = true;
+        }
+        fn poll_event(&mut self) -> Option<WsEvent> {
+            self.events.pop_front()
+        }
+    }
+
+    let url_secret = "SESSION_SECRET_KEY_987654";
+    let query_secret = "QUERY_SECRET_555555";
+    let url = format!("ws://127.0.0.1:1/ws/{url_secret}?api_key={query_secret}");
+    let mut transport = ScriptedWsTransport {
+        events: VecDeque::from(vec![
+            WsEvent::Open,
+            WsEvent::Text(ack_text(1, "0xh")),
+            WsEvent::Text(ack_text(2, "0xl")),
+            WsEvent::Text(
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 99,
+                    "error": {"message": format!("server saw {url_secret} and {query_secret}")}
+                })
+                .to_string(),
+            ),
+            WsEvent::Error(format!(
+                "TLS 握手失败: {url} stderr key={url_secret}"
+            )),
+            WsEvent::Close {
+                code: 1006,
+                reason: format!("closed for {url_secret}"),
+            },
+        ]),
+        sent: Vec::new(),
+        closed: false,
+        terminated: false,
+    };
+    let env = EnvConfig::new();
+    let cfg = config_with_endpoint(Platform::Flap, Some(&url), &env, false);
+    let opts = SmokeOptions {
+        duration_ms: 500,
+        connect_timeout_ms: 500,
+        ping_interval_ms: Some(0),
+        ..SmokeOptions::default()
+    };
+    let report = run_session_with_transport(
+        Platform::Flap,
+        &cfg,
+        &url,
+        &opts,
+        &(|| 1_700_000_000_000.0),
+        &mut transport,
+    );
+    assert!(!report.ok);
+    let f = report.failure.clone().expect("failure");
+    assert_eq!(f.category, failure_category::HANDSHAKE_ERROR, "detail={}", f.detail);
+    assert!(f.detail.contains("***"));
+    assert!(f.detail.contains("<redacted-url>"));
+    assert_eq!(report.transport_errors.len(), 1);
+    assert!(report.transport_errors[0].contains("***"));
+    assert_eq!(report.rpc_errors, 1);
+    assert_eq!(report.rpc_error_samples.len(), 1);
+    assert!(report.rpc_error_samples[0].contains("***"));
+    assert_eq!(report.close_events.len(), 1);
+    assert!(report.close_events[0].reason.contains("***"));
+    let dump = report.to_json().to_string();
+    assert!(!dump.contains(url_secret), "secret leaked: {dump}");
+    assert!(!dump.contains(query_secret), "query secret leaked: {dump}");
+    assert!(dump.contains("ws://127.0.0.1:1/ws/***"));
+    assert!(transport.terminated);
+    assert!(!transport.closed);
+    assert_eq!(transport.sent.len(), 2);
+
+    // Processor decode-failure samples also scrub attached secrets.
+    fn leaking_err_decoder(
+        _platform: Platform,
+        _event: &str,
+        _data: &str,
+    ) -> Result<String, String> {
+        Err("decode failed for SESSION_SECRET_KEY_987654".to_string())
+    }
+    let mut p = SmokeMessageProcessor::new(Platform::Fourmeme, 8)
+        .with_token_decoder(leaking_err_decoder)
+        .with_secrets(collect_url_secrets(&url));
+    let t0 = 1_700_000_000_000.0_f64;
+    p.process_text(&ack_text(1, "0xh"), t0);
+    p.process_text(&ack_text(2, "0xl"), t0);
+    let tm = FM_DEFAULT_TOKEN_MANAGER_V2.to_lowercase();
+    let log = log_json(&tm, FM_TOKEN_CREATE_TOPIC0, "0x1234", 0x10, 0, &tx_hash("aa"));
+    p.process_text(&log_push_text("0xl", &log), t0);
+    let r = p.finish();
+    assert_eq!(r.logs_decode_failed, 1);
+    assert_eq!(r.decode_failed_samples.len(), 1);
+    assert!(!r.decode_failed_samples[0].contains(url_secret));
+    assert!(r.decode_failed_samples[0].contains("***"));
 }
 
 // ── loopback end-to-end (production ThreadedWsTransport over ws://) ────

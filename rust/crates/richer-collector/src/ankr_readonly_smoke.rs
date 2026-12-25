@@ -15,7 +15,10 @@
 //!   resolver, no JSON-RPC calls (not even `eth_getBlockByNumber`), no files
 //!   written. The only network traffic is the single read-only WSS session.
 //! - Secrets: the full URL (which may embed the API key) is never logged or
-//!   returned; endpoints are reported only via [`RedactedEndpoint`].
+//!   returned; endpoints are reported only via [`RedactedEndpoint`]. Error /
+//!   detail strings are scrubbed with the URL's path/query secret candidates
+//!   ([`collect_url_secrets`] + [`sanitize_error_text_with_secrets`]) so even
+//!   a bare secret echoed by a peer or stderr never reaches a library report.
 //!
 //! The example binary `examples/ankr_readonly_smoke.rs` is a thin CLI shell
 //! over [`run_smoke_platform`]; it only connects when explicitly invoked with
@@ -126,21 +129,93 @@ pub fn mask_hex(v: &str) -> String {
     format!("{head}…{tail}")
 }
 
-/// Sanitize an error/detail string before putting it into a report: strips
-/// control characters, replaces any whitespace token that looks like a URL
-/// (contains `://`) and truncates to 240 chars.
-pub fn sanitize_error_text(input: &str) -> String {
+fn push_secret_candidate(out: &mut Vec<String>, raw: &str) {
+    let t = raw.trim();
+    if t.chars().count() >= 8 && !out.iter().any(|x| x == t) {
+        out.push(t.to_string());
+    }
+}
+
+/// Extract bare secret candidates from a `ws://` / `wss://` URL (or any
+/// URL-like string): every path segment, query parameter value and fragment
+/// of at least 8 characters. This lets the library scrub secrets that appear
+/// *without* the URL itself (e.g. the ANKR `/ws/<key>` token echoed alone in
+/// an error message or openssl stderr). The full URL is handled separately by
+/// the URL-shaped-token replacement in [`sanitize_error_text_with_secrets`].
+pub fn collect_url_secrets(url: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return out;
+    }
+    let rest = match trimmed.find("://") {
+        Some(p) => &trimmed[p + 3..],
+        None => trimmed,
+    };
+    let auth_end = rest
+        .find(|c| c == '/' || c == '?' || c == '#')
+        .unwrap_or(rest.len());
+    let tail = &rest[auth_end..];
+    let path_end = tail.find(|c| c == '?' || c == '#').unwrap_or(tail.len());
+    for seg in tail[..path_end].split('/') {
+        push_secret_candidate(&mut out, seg);
+    }
+    let after_path = &tail[path_end..];
+    let (query_and_frag, fragment) = match after_path.find('#') {
+        Some(p) => (&after_path[..p], &after_path[p + 1..]),
+        None => (after_path, ""),
+    };
+    let query = query_and_frag.strip_prefix('?').unwrap_or("");
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        let value = match pair.split_once('=') {
+            Some((_k, v)) => v,
+            None => pair,
+        };
+        push_secret_candidate(&mut out, value);
+    }
+    push_secret_candidate(&mut out, fragment);
+    out
+}
+
+/// Replace known secret candidates anywhere in `text` with `***` (longest
+/// first so a shorter candidate cannot split a longer one).
+pub fn scrub_secrets(text: &str, secrets: &[String]) -> String {
+    let mut ordered: Vec<&String> = secrets.iter().filter(|s| !s.is_empty()).collect();
+    ordered.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()));
+    let mut out = text.to_string();
+    for s in ordered {
+        if out.contains(s.as_str()) {
+            out = out.replace(s.as_str(), "***");
+        }
+    }
+    out
+}
+
+/// Context-aware error/detail sanitizer: strips control characters, replaces
+/// any whitespace token that looks like a URL (contains `://`) with
+/// `<redacted-url>`, scrubs every known secret candidate (bare occurrences
+/// included) with `***`, and truncates to 240 chars.
+pub fn sanitize_error_text_with_secrets(input: &str, secrets: &[String]) -> String {
     let mut parts: Vec<String> = Vec::new();
     for tok in input.split_whitespace() {
         let clean: String = tok.chars().filter(|c| !c.is_control()).collect();
         if clean.contains("://") {
             parts.push("<redacted-url>".to_string());
         } else {
-            parts.push(clean);
+            parts.push(scrub_secrets(&clean, secrets));
         }
     }
     let joined = parts.join(" ");
     joined.chars().take(240).collect()
+}
+
+/// Sanitize an error/detail string without extra secret context: strips
+/// control characters, replaces any whitespace token that looks like a URL
+/// (contains `://`) and truncates to 240 chars. Callers holding a URL/secret
+/// should use [`collect_url_secrets`] + [`sanitize_error_text_with_secrets`]
+/// (the session driver and message processor do this internally).
+pub fn sanitize_error_text(input: &str) -> String {
+    sanitize_error_text_with_secrets(input, &[])
 }
 
 fn classify_transport_error(msg: &str) -> &'static str {
@@ -337,12 +412,24 @@ pub struct PlatformSmokeReport {
 impl PlatformSmokeReport {
     /// Build a terminal failure report (used for config/URL/preflight errors).
     pub fn failure(platform: Platform, category: &str, detail: String) -> Self {
+        Self::failure_with_secrets(platform, category, detail, &[])
+    }
+
+    /// Like [`Self::failure`] but also scrubs known secret candidates (see
+    /// [`collect_url_secrets`]) from `detail`, so callers holding the URL can
+    /// print the returned report directly without leaking bare secrets.
+    pub fn failure_with_secrets(
+        platform: Platform,
+        category: &str,
+        detail: String,
+        secrets: &[String],
+    ) -> Self {
         let mut r = Self::default();
         r.platform = platform.as_str().to_string();
         r.ok = false;
         r.failure = Some(SmokeFailure {
             category: category.to_string(),
-            detail: sanitize_error_text(&detail),
+            detail: sanitize_error_text_with_secrets(&detail, secrets),
         });
         r
     }
@@ -584,6 +671,13 @@ fn decode_event_token(platform: Platform, event_name: &str, data: &str) -> Resul
     }
 }
 
+/// Token extraction function used after an event is classified: receives
+/// `(platform, event_name, data)` and returns the decoded token address.
+/// Production default is the shared [`decode_event_token`] (production
+/// decoders); tests may override it to exercise the defensive token-shape
+/// guard in `field_valid`.
+pub type TokenDecoder = fn(Platform, &str, &str) -> Result<String, String>;
+
 /// Pure per-platform JSON-RPC frame processor: counts acks, heads, logs,
 /// decoder results, field validity, latency and sanitized samples. No I/O.
 pub struct SmokeMessageProcessor {
@@ -597,6 +691,8 @@ pub struct SmokeMessageProcessor {
     distinct_txs: BTreeSet<String>,
     distinct_blocks: BTreeSet<i64>,
     max_samples: usize,
+    secrets: Vec<String>,
+    token_decoder: TokenDecoder,
 }
 
 impl SmokeMessageProcessor {
@@ -614,7 +710,24 @@ impl SmokeMessageProcessor {
             distinct_txs: BTreeSet::new(),
             distinct_blocks: BTreeSet::new(),
             max_samples,
+            secrets: Vec::new(),
+            token_decoder: decode_event_token,
         }
+    }
+
+    /// Attach known secret candidates (e.g. from [`collect_url_secrets`]) so
+    /// error/decode-failure samples scrub bare occurrences too.
+    pub fn with_secrets(mut self, secrets: Vec<String>) -> Self {
+        self.secrets = secrets;
+        self
+    }
+
+    /// Override the token extraction step (default: production event
+    /// decoders). Used by tests to exercise the defensive `token_valid`
+    /// guard in `field_valid` with a decoded-but-malformed token.
+    pub fn with_token_decoder(mut self, decoder: TokenDecoder) -> Self {
+        self.token_decoder = decoder;
+        self
     }
 
     pub fn report(&self) -> &PlatformSmokeReport {
@@ -656,7 +769,7 @@ impl SmokeMessageProcessor {
         if self.report.rpc_error_samples.len() >= ERROR_SAMPLE_LIMIT {
             return;
         }
-        let err_text = sanitize_error_text(&err.to_string());
+        let err_text = sanitize_error_text_with_secrets(&err.to_string(), &self.secrets);
         let id_text = match id {
             Some(v) => format!("id={}", v),
             None => "id=<none>".to_string(),
@@ -672,7 +785,7 @@ impl SmokeMessageProcessor {
         }
         self.report
             .decode_failed_samples
-            .push(format!("[{event}] {}", sanitize_error_text(reason)));
+            .push(format!("[{event}] {}", sanitize_error_text_with_secrets(reason, &self.secrets)));
     }
 
     fn maybe_push_sample(
@@ -827,7 +940,13 @@ impl SmokeMessageProcessor {
             Some(o) => o,
             None => {
                 self.report.logs_decode_failed += 1;
-                self.report.events_by_type.entry("<non_object_log>".to_string()).or_default().total += 1;
+                let entry = self
+                    .report
+                    .events_by_type
+                    .entry("<non_object_log>".to_string())
+                    .or_default();
+                entry.total += 1;
+                entry.decoded_failed += 1;
                 self.push_decode_failed_sample("<non_object_log>", "log entry is not an object");
                 self.maybe_push_sample("<non_object_log>", None, None, None, None, false, false);
                 return;
@@ -923,8 +1042,9 @@ impl SmokeMessageProcessor {
             .or_default()
             .total += 1;
         let data_res = extract_data_for_decode(obj);
+        let decoder = self.token_decoder;
         let decoded = match data_res {
-            Ok(data) => decode_event_token(self.platform, event_name, &data),
+            Ok(data) => decoder(self.platform, event_name, &data),
             Err(e) => Err(e),
         };
         match decoded {
@@ -985,6 +1105,18 @@ fn richer_truthy(v: Option<&Value>) -> bool {
     }
 }
 
+fn session_secrets(url: &str, config: &CollectorConfig) -> Vec<String> {
+    let mut out = collect_url_secrets(url);
+    if let Some(cfg_url) = config.ws_url.as_deref() {
+        for s in collect_url_secrets(cfg_url) {
+            if !out.iter().any(|x| x == &s) {
+                out.push(s);
+            }
+        }
+    }
+    out
+}
+
 /// Run one read-only smoke session over an injected transport. Used with the
 /// production [`ThreadedWsTransport`] by [`run_smoke_platform`] and with
 /// loopback transports in tests.
@@ -996,20 +1128,23 @@ pub fn run_session_with_transport(
     wall_clock: &dyn Fn() -> f64,
     transport: &mut dyn WsTransport,
 ) -> PlatformSmokeReport {
+    let secrets = session_secrets(url, config);
     let endpoint = match redact_endpoint(url) {
         Ok(e) => e,
         Err(e) => {
-            let mut r = PlatformSmokeReport::failure(
+            let mut r = PlatformSmokeReport::failure_with_secrets(
                 platform,
                 failure_category::INVALID_URL,
                 e,
+                &secrets,
             );
             r.duration_requested_ms = opts.duration_ms;
             return r;
         }
     };
     let subs = build_subscribe_requests(config, platform);
-    let mut proc = SmokeMessageProcessor::new(platform, opts.max_samples);
+    let mut proc =
+        SmokeMessageProcessor::new(platform, opts.max_samples).with_secrets(secrets.clone());
     let t0 = Instant::now();
     let duration = Duration::from_millis(opts.duration_ms.max(1));
     let connect_timeout = Duration::from_millis(opts.connect_timeout_ms.max(1));
@@ -1055,7 +1190,7 @@ pub fn run_session_with_transport(
                     proc.process_text(&text, now_wall);
                 }
                 WsEvent::Error(msg) => {
-                    let clean = sanitize_error_text(&msg);
+                    let clean = sanitize_error_text_with_secrets(&msg, &secrets);
                     if transport_errors.len() < ERROR_SAMPLE_LIMIT {
                         transport_errors.push(clean.clone());
                     }
@@ -1069,7 +1204,7 @@ pub fn run_session_with_transport(
                     fatal = true;
                 }
                 WsEvent::Close { code, reason } => {
-                    let clean_reason = sanitize_error_text(&reason);
+                    let clean_reason = sanitize_error_text_with_secrets(&reason, &secrets);
                     close_events.push(CloseEventSummary {
                         code,
                         reason: clean_reason.clone(),
@@ -1194,13 +1329,15 @@ pub fn run_smoke_platform(
             return r;
         }
     };
+    let secrets = session_secrets(&url, config);
     let endpoint = match redact_endpoint(&url) {
         Ok(e) => e,
         Err(e) => {
-            let mut r = PlatformSmokeReport::failure(
+            let mut r = PlatformSmokeReport::failure_with_secrets(
                 platform,
                 failure_category::INVALID_URL,
                 e,
+                &secrets,
             );
             r.duration_requested_ms = opts.duration_ms;
             return r;
@@ -1208,10 +1345,11 @@ pub fn run_smoke_platform(
     };
     if endpoint.tls {
         if let Err(e) = check_openssl_available_for(&opts.openssl_program) {
-            let mut r = PlatformSmokeReport::failure(
+            let mut r = PlatformSmokeReport::failure_with_secrets(
                 platform,
                 failure_category::OPENSSL_PREFLIGHT,
                 e,
+                &secrets,
             );
             r.endpoint = Some(endpoint);
             r.duration_requested_ms = opts.duration_ms;
