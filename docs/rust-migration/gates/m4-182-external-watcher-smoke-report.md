@@ -1,105 +1,113 @@
-# M4 Gate 4 外盘 watcher 只读烟测报告（本地就绪；182 实测待跑）
+# M4 Gate 4 外盘 watcher 只读烟测报告（182 实测完成；范围限定）
 
 - 执行者：rm-integration-dev / qa
 - 日期：2026-12-25
-- 分支：`feat/m4-external-watcher-smoke`（隔离 worktree `/private/tmp/rm-m4-watcher-smoke`；**未改 main、未 push、未碰 Desktop 仓库**）
-- 基线：main `0c2c85fa7b9ddc6df830436de6fd0030ce20ae3a`（任务开始/建分支时本地 main 与 origin/main 一致；收尾时并行会话已把本地 main 推进到 `d5ee16c9d4c444e5b11d452ac24d8cd7427f0fce`，新增提交均为 TPA/fixtures/docs，与本分支改动文件无交集，保持本分支基线未 rebase）
-- 代码提交：`001bdaa77ff0c4f9b6fa629e423dc30323fb3122`（`feat(richer-collector): M4 external watcher read-only smoke tool (library + example + loopback tests)`）
-- 报告/证据提交：本分支 docs 提交（含 spec/README 注记与本报告/evidence；见 `git log -- docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md`）
-- **结论：本地只读烟测入口（库 + example + 零外网 loopback 测试）已完成并通过；182 真实外网实测本次未执行**——检查时刻 182 正在运行 `richer-cli backtest`（`/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e f75819c8-8f43-49a4-99ec-d94c3738fd93 --force`，PID 3399997，12:47:35 起），按任务指令**不启动 182 构建或网络烟测**（避免干扰性能基准），实测列为下一步。**不构成 M4 Gate 4 完成，不标 Gate 4 通过。**
+- 分支：`feat/m4-external-watcher-smoke`（本地 worktree `/private/tmp/rm-m4-watcher-smoke`；未改 main、未 push、未碰 Desktop 仓库）
+- 工具代码提交：`001bdaa77ff0c4f9b6fa629e423dc30323fb3122`（`feat(richer-collector): M4 external watcher read-only smoke tool (library + example + loopback tests)`）；并行 QA 已将其合入 main（合并提交 `3241ed73518dc2cbee819b41561c94e910c0998d`，其第二父为初始代码提交，第一父 `d5ee16c9d`）
+- 本地报告/证据提交：本分支 docs 提交（`git log -- docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md`）
+- 182 实测被测快照：**最新 main `ae06a290d015e44d783ab8b82b5721ed20c166a6`**（含本工具代码，隔离 worktree `/home/ubuntu/richer-js-m4watcher`；`git status --porcelain` 0 行）
+- **结论：182 真实外网只读烟测成功（范围限定）**——生产 `build_production_watcher` / `AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport`（`openssl s_client` 严格 TLS）+ 安全 curl `CurlRpc` 真实连接 `rpc.ankr.com:443`，完成一个已毕业代币池的 `factory.getPair` 发现 + 单池 `Swap`/`Sync` 订阅 + 30s 实时解码（2 笔真实买入），以及一个高活跃 PCS V2 控制池的 20s 实时解码（真实买/卖）；零 DB/零发单/零写文件/无密钥泄露。同时发现 1 项非阻断诊断（启动后未 pump 即 watch 导致重复 `eth_subscribe` 与重复通知，watcher stale 去重后价格事件正确）。**不构成 M4 Gate 4 完成，不标 Gate 4 通过。**
 
-## 1. 182 状态与为何跳过实测
+## 1. 182 环境、首次跳过与最终执行闸门
 
 | 项目 | 值 |
 |---|---|
 | 12:42:11（host 时间）初查 | 182 只有现行 live 实验 `node main.js start-experiment -e a000d92c-...`（PID 1465911）在跑；未见 `richer-cli backtest`/`cargo`/`rustc` |
-| 12:48 准备构建/烟测前复查 | **发现 `richer-cli backtest` 正在跑**：PID `3399997`，`Fri Dec 25 12:47:35 2026` 启动，命令 `/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e f75819c8-8f43-49a4-99ec-d94c3738fd93 --force`（r3opt target） |
-| 处置 | 按任务指令：**不启动 182 构建/网络烟测**，不做 release 编译、不跑 `external_watcher_smoke`；把 182 实测列为下一步。未触碰该 backtest 进程/r3opt 目录 |
-| 12:57:08（host 时间）收尾复查 | 182 仍有 `richer-cli backtest` 在跑：PID `3415989`（`Fri Dec 25 12:55:07 2026` 起，`/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e 4b0f3a73-fa64-4bce-8cba-2655a1ba1c99 --force`）——持续忙碌状态，跳过实测的判断不变 |
-| 182 主树 `/home/ubuntu/richer-js` | 测试前后 HEAD 均 `3edb9f6e3e429f99110aa59a64023a8adfe56c6f`（未改工作树/HEAD） |
-| 182 隔离 worktree | 仅完成只读准备（bundle fetch + `git worktree add --detach /home/ubuntu/richer-js-m4watcher 001bdaa77` + 复制只读 `.env` 副本），**从未在该 worktree 构建或运行**；随后已 `git worktree remove --force` 删除，`.env` 副本随 worktree 清除；**未创建 target 目录** |
-| 版本闸门（worktree 内打印，随后删除） | JS：`POINT_TYPE_VERSION='PT333'`、`FACTOR_PREBUY_VERSION='FP183'`、`SELL_POINT_TYPE_VERSION='SPT8'`；`git status --porcelain` 0 行；HEAD 硬断言 `001bdaa77ff0c4f9b6fa629e423dc30323fb3122` |
-| 只读 DB 小查询（准备候选） | 在 182 用 `dbManager.getClient()` 读 `wss_events` 最新 `kind='graduation'` 8 行（`limit 8`，未打印/写入任何敏感值）；候选已毕业 token/pair 见 §5 |
+| 12:48 准备构建前复查 | 发现 `richer-cli backtest` 在跑（PID 3399997，`Fri Dec 25 12:47:35 2026` 起，`/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e f75819c8-... --force`）；按指令首次不启动 182 构建/烟测，仅做完本地验证与报告 |
+| 12:57:08 收尾复查 | 仍有 `richer-cli backtest`（PID 3415989，12:55:07 起，`-e 4b0f3a73-...`）在跑，继续跳过 |
+| 05:10:36Z（13:10 host）协调员确认空闲后复查 | 无 `richer-cli`/`cargo`/`rustc`/`perf3` 进程；磁盘可用 14G（92%）；**立即执行实测**（构建 33.94s、两次运行共约 53s 期间未见其他任务抢占） |
+| 182 主树 `/home/ubuntu/richer-js` | 实测前后 HEAD 均 `3edb9f6e3e429f99110aa59a64023a8adfe56c6f`（未改工作树/HEAD） |
+| 隔离 worktree | `/home/ubuntu/richer-js-m4watcher`（detached HEAD `ae06a290d` = 最新 main，含本工具代码）；`HEAD` 硬断言 + 干净断言通过 |
+| 版本闸门（worktree 内打印） | `POINT_TYPE_VERSION='PT333'`、`FACTOR_PREBUY_VERSION='FP183'`、`SELL_POINT_TYPE_VERSION='SPT8'` |
+| `.env` 只读副本 | `install -m 600` 复制 `/home/ubuntu/richer-js/config/.env` → worktree `config/.env`（3576 B；未打印任何值；含 `ANKR_WS_URL`，未打印 secret；随 worktree 删除） |
+| 构建 | `CARGO_TARGET_DIR=/home/ubuntu/richer-js-m4watcher-target cargo build --manifest-path rust/Cargo.toml -p richer-collector --example external_watcher_smoke --release --offline`：**成功，33.94s**，无新依赖/Cargo 变更；产物 1,894,520 B，sha256 `da4e19d38435242fdd57a3665ebc414db16e536de90dfd39bdf0ca3baac334ef` |
+| 实测后清理 | worktree（含 `.env` 副本）、target、`/tmp/m4watcher-*` 输出、bundle 全部删除；主树 HEAD 未变；无残留进程；磁盘恢复 14G 可用 |
 
 ## 2. 新增只读诊断入口（生产行为零变更）
 
 提交 `001bdaa77` 仅新增 API/example/test（`src/lib.rs` 加一行 `pub mod external_watcher_smoke;`），**无 Cargo.toml/Cargo.lock 变更、无新 crate、无生产 collector/watcher 行为变更**：
 
-- `rust/crates/richer-collector/src/external_watcher_smoke.rs`（库）：
-  - **生产栈**：`run_watcher_smoke(&WatcherSmokeRequest, &EnvConfig, &WatcherSmokeOptions)` 调生产 `resolve_prod_watcher_urls` + `build_production_watcher`（→ `AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport` / 安全 curl `CurlRpc` + `ExternalMarketWatcher`）。
-  - **输入**：`token` 必填；`pair`（dexPool）可选——给出则走生产 `dexPool` 校验，缺省走生产 `factory.getPair(token, quote ?? WBNB)` 池发现；`quote`/`platform` 可选；`WatcherConfig` 可带 `externalMarket` 段 tunables（heartbeat/rpcTimeout/subAck/reconnect 等透传）。
-  - **池级订阅**：`watcher.watch` 只创建 `pool:<pair>` 的 `eth_subscribe ["logs", {"address": pair, "topics": [[V2_SWAP, V2_SYNC]]}]`，**绝不订阅全局 factory/router**；`pump` 循环复刻引擎桥顺序：`handle.pump(now)` → 先 `drain_subscribed` 喂 `handle_subscribed`（重锚）→ 再喂 `on_client_notification` → `drain_errors` 按 close/error 形状喂 `on_client_close`/`on_client_error`。
-  - **解码/计数**：两路只读计数，全部内存态：
-    1. 生产 `ExternalMarketWatcher` 价格事件回调（`on_price`）：总数、按 `kind`（`v2-sync`/`v2-swap`）计数、swap buy/sell、`price_quote`/`price_bnb` 范围与末值、distinct tx/block、区块范围、脱敏样本。
-    2. 同一条通知在喂 watcher 前用生产 `swap_decoder`（`decode_v2_swap`/`swap_from_v2`/`decode_v2_sync_data`/`classify_topic0`）独立计数：sync/swap 日志数、buy/sell 笔数、quote/token 成交额范围、`price_quote` 范围、decode failed、零 token 量 swap、未知 topic、foreign drop、区块/tx 计数、脱敏样本（tx 仅 `mask_hex` 8+4）。
-  - **统计/失败分类**：`WatcherStats` 与 `ClientStats` 计数镜像（logs_received/dropped_foreign/stale/decode_errors/price_events/anchor_count/subscribe_failures；connects/reconnects/notifications/rpc_requests/rpc_errors/subscribe_acks/subscribe_errors/ack_timeouts/server_errors/parse_errors）；fail-loud 分类 `missing_url` / `invalid_url` / `config_error` / `invalid_address` / `watch_failed`（带生产 `WatchError.code`，如 `PAIR_MISMATCH`/`NO_PAIR`/`V3_UNSUPPORTED`）/ `ws_not_opened` / `subscribe_not_acked`；watch 失败或窗口结束统一 `watcher.stop()` 并记录 `active_sockets_after_stop`。
-  - **零副作用**：无 DB 客户端、无 `WssEventWriter`、无 sender resolver、无实验/订单/文件写入；唯一网络=生产 watcher 的只读 JSON-RPC（池发现/重锚/报价率）与单池 WSS 会话。
-  - **脱敏**：`collect_watcher_secrets` 收 env（`ANKR_WS_URL`/`ANKR_API_KEY`/`ANKR_HTTP_RPC_URL`）与配置 URL 的 path/query/fragment 秘密候选；报告只含 `RedactedEndpoint`（`mask_ws_url` + host/tls/port）与 HTTP host（无 path/query）；错误 detail、logger 行、client errors、decode 错误样本全部经 `sanitize_error_text_with_secrets`（URL 形 token → `<redacted-url>`，已知秘密 → `***`，去控制字符、截断 240）。
-- `rust/crates/richer-collector/examples/external_watcher_smoke.rs`（薄 CLI，仅显式参数才联网）：
-  - 选项：`--token`（必填）、`--pair`、`--quote`、`--platform`、`--duration-sec`（缺省 30，1..=600）、`--poll-interval-ms`（20）、`--connect-timeout-ms`（15000）、`--subscribe-timeout-ms`（15000）、`--env-file`（`config/.env`，进程 env 优先 dotenv fill-missing）、`--config-file`（externalMarket 覆盖）、`--json`、`--help`。
-  - 输出：JSON（`schema=m4-external-watcher-smoke-v1`）或 human；输出再按 secrets 列表 `scrub_secrets` 二次清洗；退出码 0=连接+订阅+跑满窗口，1=失败（fail-loud），2=参数/配置错误。
-- `rust/crates/richer-collector/tests/external_watcher_smoke.rs`（零真实外网）：5 个 loopback 测试（真实 curl HTTP JSON-RPC server + 真实 `ThreadedWsTransport` over `ws://127.0.0.1`）。
+- `rust/crates/richer-collector/src/external_watcher_smoke.rs`（库）：`run_watcher_smoke(&WatcherSmokeRequest, &EnvConfig, &WatcherSmokeOptions)` 用生产 `resolve_prod_watcher_urls` + `build_production_watcher`（`AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport` / `CurlRpc` + `ExternalMarketWatcher`）；`token` 必填，`pair`/`quote`/`platform` 可选（缺省 `factory.getPair(token, quote ?? WBNB)` 发现；给 pair 走 `dexPool` 校验）；只创建 `pool:<pair>` 的 `eth_subscribe ["logs", {"address": pair, "topics": [[V2_SWAP, V2_SYNC]]}]`（绝不订阅全局 factory/router）；`pump` 复刻引擎桥顺序（`handle.pump` → 先 `drain_subscribed` 喂 `handle_subscribed` → 再喂 `on_client_notification` → `drain_errors` 按 close/error 喂 `on_client_close`/`on_client_error`）。
+- 计数两路：① watcher `on_price` 回调（total/by_kind/swap buy·sell/price_quote·price_bnb 范围/末值/distinct tx·block/区块范围/脱敏样本）；② 喂 watcher 前用生产 `swap_decoder`（`decode_v2_swap`/`swap_from_v2`/`decode_v2_sync_data`/`classify_topic0`）独立统计 sync/swap/buy/sell、成交额与价格范围、decode failed、zero token swap、unknown topic、foreign drop、脱敏样本（tx 仅 `mask_hex` 8+4）。镜像 `WatcherStats`/`ClientStats`；fail-loud 分类 `missing_url`/`invalid_url`/`config_error`/`invalid_address`/`watch_failed`（带生产 `WatchError.code`）/`ws_not_opened`/`subscribe_not_acked`；结束统一 `watcher.stop()` 并记录 `active_sockets_after_stop`。
+- 零副作用：无 DB 客户端、无 `WssEventWriter`、无 sender resolver、无实验/订单/文件写入；网络仅生产 watcher 的 JSON-RPC（发现/重锚/报价率）与单池 WSS。
+- 脱敏：`collect_watcher_secrets` 收 env（`ANKR_WS_URL`/`ANKR_API_KEY`/`ANKR_HTTP_RPC_URL`）与配置 URL 秘密候选；报告仅含 `RedactedEndpoint`（`mask_ws_url` + host/tls/port）与 HTTP host；错误/日志/decode 样本经 `sanitize_error_text_with_secrets`。
+- `rust/crates/richer-collector/examples/external_watcher_smoke.rs`（薄 CLI）：`--token/--pair/--quote/--platform/--duration-sec(30,1..=600)/--poll-interval-ms(20)/--connect-timeout-ms(15000)/--subscribe-timeout-ms(15000)/--env-file/--config-file/--json/--help`；输出 JSON 再按 secrets `scrub_secrets` 二次清洗；退出码 0=连接+订阅+跑满窗口，1=失败，2=参数/配置错误。
+- `rust/crates/richer-collector/tests/external_watcher_smoke.rs`（5 个零外网 loopback 测试，见 §3）。
 
 ## 3. 本地测试与验证（零真实外网/零真实 key/零 DB）
 
-环境：macOS Darwin 24.1.0（arm64），`rustc 1.100.1` / `cargo 1.100.1`；`CARGO_TARGET_DIR=/private/tmp/rm-m4-watcher-target`；全部 `--offline`。
+环境：macOS Darwin 24.1.0（arm64），`rustc 1.100.1` / `cargo 1.100.1`；全部 `--offline`。
 
-### 3.1 新增测试（`--test external_watcher_smoke`：5 passed / 0 failed / 0 ignored，0.63s）
-
-| # | 测试 | 覆盖与断言 |
-|---|---|---|
-| 1 | `provided_pair_end_to_end_decodes_sync_swap_and_pumps_price_events` | 生产 `build_production_watcher` 全栈 + 提供 pair/quote：loopback HTTP 响应 `token0/token1/getReserves/decimals/eth_blockNumber`；loopback WS 校验收到且仅收到一条 `eth_subscribe ["logs", {"address": pair, "topics": [[swap, sync]]}]`、path 含 secret；服务器 ack+发 1 Sync（reserves 1000 token / 2 WBNB）+1 buy Swap（0.1 WBNB→50 token）+1 sell Swap（100 token→0.2 WBNB）；断言 `ok/opened/watch_ok/subscription_acked`、`pool` token0/token1/decimals=18、raw `sync=1 swap=2 buy=1 sell=1 decode_errors=0`、quote 量范围 `0.1..0.2`、token 量 `50..100`、价格 `0.002..0.002`、watcher `price_events.total>=3`（含 `v2-sync` 与带 swap 的 `v2-swap`）、`watcher_stats.logs_received=3`、`active_sockets_after_stop=0`；JSON **不含** secret 且含 `/ws/***` |
-| 2 | `factory_get_pair_discovery_subscribes_to_pool_only` | 不给 pair：生产 `factory.getPair(token, WBNB)` 发现出 `PAIR`，再走 `read_v2_state/decimals/blockNumber+anchor`；WS 订阅仍是单池 `address=pair`；1 条 Sync → `price_events>=1`；`discovery_mode=factory_get_pair` |
-| 3 | `subscribe_ack_timeout_fails_loud_and_cleans_up` | WS 握手成功、收到 subscribe 但**不回 ack** → `failure.category=subscribe_not_acked`、`ok=false`、`watch_ok=true`、`opened=true`、`cleanup_stopped=true`、`active_sockets_after_stop=0`、无 secret 泄露 |
-| 4 | `pair_mismatch_watch_failure_is_loud_sanitized_and_cleaned_up` | RPC 返回的 pair 不含目标 token：先 `dexPool` 校验不命中再 `getPair` 回同一 pair → 生产 `watch` 报 `PAIR_MISMATCH` → `failure.category=watch_failed`、detail 含 `PAIR_MISMATCH`、`watch_ok=false`、`cleanup_stopped=true`、`active_sockets_after_stop=0`、无 secret |
-| 5 | `config_and_address_errors_fail_before_network_and_do_not_leak_secrets` | 无 env/无 URL → `missing_url`；显式 `wsUrl` 含 secret 且无 `httpUrl` → 固定 `config_error` 文案不含 secret/host；非法地址 → `invalid_address` 且不联网 |
-
-### 3.2 回归与静态检查
-
-- `cargo test -p richer-collector --offline`：**173 passed / 0 failed / 0 ignored**（含新增 5；18 个测试二进制）。
-- `cargo test --workspace --offline`（先临时复制未跟踪的 `config/strategy-packs/` 供 `tools_cli7`，测后删除；未提交）：**232 suites / 2019 passed / 0 failed / 3 ignored**（3 ignored 为既有 `bench_engine_load_rows` / `bench_gzip_stream_memory_shape` / `dump_fuzz_samples`）。
+- 新增 `--test external_watcher_smoke`：**5 passed / 0 failed / 0 ignored**（`provided_pair_end_to_end_decodes_sync_swap_and_pumps_price_events` / `factory_get_pair_discovery_subscribes_to_pool_only` / `subscribe_ack_timeout_fails_loud_and_cleans_up` / `pair_mismatch_watch_failure_is_loud_sanitized_and_cleaned_up` / `config_and_address_errors_fail_before_network_and_do_not_leak_secrets`）。
+- `richer-collector` 全量：**173 passed / 0 failed / 0 ignored**。
+- workspace 全量（基线 `0c2c85fa7` 时运行，测前临时复制未跟踪 `config/strategy-packs/` 供 `tools_cli7`，测后删除）：**232 suites / 2019 passed / 0 failed / 3 ignored**（3 ignored 为既有 bench/fuzz）。
 - `RUSTFLAGS="-D warnings" cargo check -p richer-collector --tests --examples --offline`：**0 warning**。
-- `cargo test -p richer-collector --test spec_gaps_units collector_redline_static_scans --offline`：**passed**（新源文件无 `.unwrap(`/`.expect(`/`panic!`/`SystemTime`/`.round()`/`unsafe` 等禁用构造，未引用退役服务）。
-- 本地 example 零网络负例：清空 `ANKR_*` 后 `--env-file /nonexistent/.env --token <addr> --pair <addr> --quote <WBNB> --duration-sec 1 --json` → **exit 1**、`failure.category=missing_url`、JSON 完整、无网络尝试；`--help` → exit 0。
+- `spec_gaps_units::collector_redline_static_scans`：**passed**（新源码无禁用构造）。
+- example 零网络负例：清空 `ANKR_*` + `--env-file /nonexistent/.env` → exit 1、`failure.category=missing_url`、无网络尝试；`--help` exit 0。
 
-## 4. 182 实测下一步（待 182 空闲后执行）
+注：本地验证与 workspace 回归在 rebase/合入最新 main 前基于 `0c2c85fa7` 完成；该工具代码随后原样经 `3241ed735` 合入 main，182 实测使用最新 main `ae06a290d` 构建（仅 TPA/fixtures/docs 差异，无本工具文件差异）。
 
-前置闸门：
-1. 确认 182 无 `richer-cli backtest`/`cargo`/`rustc`/perf 基准在跑（按进程 cwd/target 区分，不只看路径），并再次 `ps` 确认。
-2. 隔离 worktree 锚定本分支最新提交（含 docs），路径 `/home/ubuntu/richer-js-m4watcher`；`HEAD` 硬断言 + `git status --porcelain` 0 行；worktree 内打印并断言版本 `PT333`/`FP183`/`SPT8`（实际以 main 最新为准）；**不修改主树工作树/HEAD**。
-3. 只读复制 `/home/ubuntu/richer-js/config/.env` → worktree `config/.env`（`install -m 600`，不打印值、不提交）。
-4. 离线 release 构建（`CARGO_TARGET_DIR=/home/ubuntu/richer-js-m4watcher-target`）：
-   `cargo build --manifest-path rust/Cargo.toml -p richer-collector --example external_watcher_smoke --release --offline`
-5. 运行 30s 只读单池烟测（cwd=worktree；`--json` 输出重定向到 `/tmp`）；真实毕业代币优先，候选（12-25 只读小查询 `wss_events graduation` 最新行，均为公开链上地址）：
-   - `0xe13957c057b49df1df93169e72c87d0b19707777`（WBNB quote，graduated 02:50Z；pair `0xf066253402b7fa6abce1c7521ea9f1d9560c25db`）
-   - `0xca50c36ef9703137a91c31322396ab4f31117777`（pair `0xedc2cbccbb589d10be1827fb1839200c37689423`）
-   - `0xaa9c40a1978a3d1084206905eebea3283bd07777`（pair `0x624a6d547677a622edf24455a10174edf170dd1e`）
-   - 命令示例（发现路径）：`examples/external_watcher_smoke --duration-sec 30 --json --token <token> --quote 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c --platform fourmeme --env-file config/.env`；或 `--pair <dexPool>` 直连校验路径。
-   - 若毕业池 30s 无 swap，可另跑已知高活跃 PCS V2 对（控制样本，如 USDT/WBNB pair `0x16b9a82891338f9bA80E2D6970FddA79D1eb0daE`，token=USDT、quote=WBNB）验证真实 swap 解码/买卖计数；两者都如实记录。
-6. 事后：删除 182 隔离 worktree（含 `.env` 副本）、target、`/tmp` 临时输出与 bundle；核对主树 HEAD 未变；归档脱敏 JSON 到 evidence（禁止出现完整 URL/key）。
+## 4. 182 真实外网实测结果
 
-判读要点：`ok=true` 需 `opened` + `watch_ok` + `subscription_acked`（或收到池日志）；零日志为 `ok=true` + `warnings=["no_pool_logs_in_window"]`（如实记录不算失败）；任何 `failure.category` 非空即 exit 1；输出与本地一致做 secret 长度 `contains` 检查不打印。
+运行命令（cwd=`/home/ubuntu/richer-js-m4watcher`；`--env-file config/.env`；`--json` 输出重定向 `/tmp`，err 单独捕获）：
+
+```text
+# A：已毕业代币（发现路径 factory.getPair）
+.../release/examples/external_watcher_smoke --duration-sec 30 --json \
+  --token 0xe13957c057b49df1df93169e72c87d0b19707777 \
+  --quote 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c --platform fourmeme --env-file config/.env
+
+# B：控制样本（高活跃 PCS V2 USDT/WBNB，provided_pair 路径）
+.../release/examples/external_watcher_smoke --duration-sec 20 --json \
+  --token 0x55d398326f99059ff775485246999027b3197955 \
+  --pair 0x16b9a82891338f9bA80E2D6970FddA79D1eb0daE \
+  --quote 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c --platform control --env-file config/.env
+```
+
+| 指标 | A：已毕业代币 `0xe139…7777` | B：控制池 USDT/WBNB `0x16b9…0dae` |
+|---|---|---|
+| 退出码 / stderr | **0** / 0 B | **0** / 0 B |
+| stdout 大小 / sha256 | 6,649 B / `6df77a2b96fc40be9bd39008dfccf07d8cea34a1412c3e5ba68baa7200265018` | 10,363 B / `a5533d322bb9cafcbf89bbd9cb4d60df5fe9da9101a8664958b1a4520f81bd7c` |
+| 输出时间（UTC，mtime） | 05:12:25（窗口约 05:11:53→05:12:25） | 05:13:09（窗口约 05:12:48→05:13:09） |
+| 端点（脱敏） | `wss://rpc.ankr.com/bsc/ws/***` host=`rpc.ankr.com` tls=true port=443 http_host=`rpc.ankr.com` | 同左 |
+| ok / failure | `true` / null | `true` / null |
+| 发现方式 / 池 | `factory_get_pair`；pair `0xf066253402b7fa6abce1c7521ea9f1d9560c25db`（与 182 只读 DB `wss_events graduation` 的 `dexPool` 一致）；quote WBNB；token0=WBNB/token1=token；decimals 18/18 | `provided_pair`；pair `0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae`；quote WBNB；token0=USDT/token1=WBNB；decimals 18/18 |
+| 订阅名 / acked / watch_ok / opened | `pool:0xf066…25db` / true / true / true | `pool:0x16b9…0dae` / true / true / true |
+| 会话 / 连接 / 订阅（ms） | 31,504 / 941 / 1,495（采样窗 30,000） | 21,336 / 978 / 1,324（采样窗 20,000） |
+| watcher stats | `logs_received=8, dropped_foreign=0, stale_logs=4, decode_errors=0, price_events=2, anchor_count=3, subscribe_failures=0` | `logs_received=34, dropped_foreign=0, stale_logs=16, decode_errors=0, price_events=9, anchor_count=3, subscribe_failures=0` |
+| client stats | `connects=1, reconnects=0, notifications=8, rpc_requests=0, rpc_errors=0, subscribe_acks=2, subscribe_errors=0, ack_timeouts=0, server_errors=0, parse_errors=0` | `connects=1, reconnects=0, notifications=34, rpc_requests=0, rpc_errors=0, subscribe_acks=2, subscribe_errors=0, ack_timeouts=0, server_errors=0, parse_errors=0` |
+| raw logs（生产 `swap_decoder`） | `logs=8, sync=4, swap=4, buy=4, sell=0, other=0, decode_errors=0, zero_token=0`；**含 §5 N1 重复投递**：相同 tx/block/logIndex 日志出现两次（2 笔真实买入，每笔 0.001 BNB，各投递 2 次） | `logs=34, sync=17, swap=17, buy=7, sell=10, other=0, decode_errors=0, zero_token=0`；同样含重复投递（样本中同一 tx/block/logIndex 出现两次） |
+| raw 价格/量范围 | `price_quote` `4.32643315247681792486237878741310742668265819986521201307048e-8` .. `4.32716595314647629019220492040161315644057591787736945521974e-8`；quote 量 `0.001..0.001` BNB；token 量 `23109.813925043831150986..23113.728208825208280864` | `price_quote` `0.00214336806824610732044899943018573904035879916833636738632418` .. `0.00215415973224177870727174398666545128156972045193819524603774`；quote 量 `0.000001529764278239..0.1` BNB；token 量 `0.000713719760078228..46.422201069067736993` |
+| raw 区块 / 唯一 tx·block | block `141350431..141350474`；distinct_txs=2, distinct_blocks=2 | block `141350529..141350571`；distinct_txs=8, distinct_blocks=8 |
+| watcher 价格事件 | `total=2, by_kind={v2-sync:2}`；`price_quote` `4.31598301135681948176053484302341389861714820253727750042613e-8` .. `4.31671401097455229900995747566140624079472050759736853222228e-8`；`price_bnb` 同值（quote=WBNB）；distinct tx=2, block=2 | `total=9, by_kind={v2-sync:9}`；`price_quote` `0.00214873972845241381798473420303234037550118030271918957121247` .. `0.00214877633700357581729060121645055033421471340786488357339678`；`price_bnb` 同值；distinct tx=8, block=8 |
+| warnings / client_errors | `[]` / `[]` | `[]` / `[]` |
+| 清理 | `stopped=true, active_sockets_after_stop=0` | 同左 |
+| watcher 日志 | `外盘订阅就绪 | 0xe139…7777 pair=0xf066…25db quote=WBNB platform=fourmeme`；初始锚 block 141350406；重锚 block 141350407（两次） | `外盘订阅就绪 | 0x55d3…7955 pair=0x16b9…0dae quote=WBNB platform=control`；初始锚 block 141350528；重锚 block 141350529（两次） |
+| 密钥泄露检查（182 内存比对，不打印） | secret 长度 64；JSON/err `secret_leak=False`；输出含 `wss://rpc.ankr.com/bsc/ws/***` | 同左 |
+
+- 事件语义：A 的 2 个唯一 tx 各含 1 条 Sync + 1 条 Swap（买入，0.001 BNB → ~23110 token），watcher 分别产出 `v2-sync` 价格事件（价格 ~`4.316e-8` WBNB/token）；B 的 8 个唯一 block/tx 含多笔真实买卖（quote 量 0.0000015~0.1 BNB），watcher 产出 9 个 `v2-sync` 价格事件（~`0.0021487` WBNB/USDT）。`decode_errors=0`、`unknown_topic_logs=0`、`dropped_foreign_logs=0`、`rpc_errors=0`、`reconnects=0`、`transport/client_errors=[]`。
+- 与 JS/DB 对照：A 的发现 pair 与 182 只读 DB `wss_events graduation` 记录的 `dexPool` 一致；182 现行 live 实验日志无外盘 watcher 活动（无「外盘订阅就绪」），未做逐事件 JS↔Rust shadow 对拍。
+- 失败分类：两次实测均无失败；工具内置 fail-loud 分类已由本地测试覆盖（见 §2/§3）。
 
 ## 5. 发现的问题与残余（B / N）
 
 | 编号 | 类别 | 描述 | 处置/影响 |
 |---|---|---|---|
-| B | — | 本地范围内**无阻塞项**（5 新测试 + 全 workspace 回归 + `-D warnings` + 静态扫描全过） | — |
-| N1 | 范围 | **182 真实外网烟测未执行**（检查时刻 182 在跑 `richer-cli backtest`，按指令跳过 182 构建/网络烟测） | 下一步按 §4 执行；当前无真实 ANKR/PCS 外网证据 |
-| N2 | 测试覆盖 | 新测试仅 loopback `ws://` + loopback HTTP JSON-RPC；未新增 TLS loopback（生产 `ThreadedWsTransport` + `openssl s_client` 严格 TLS 既有 `prod_adapters`/`ankr_readonly_smoke` 测试覆盖） | 182 实测将覆盖真实 `wss://`；如需本地 TLS 可复用既有自签 CA 夹具 |
-| N3 | 测试覆盖 | loopback 仅 WBNB quote（quote→BNB 汇率走 1 短路）；非 WBNB quote 的 `resolve_quote_rate_bnb` 路径未在新测试触发（该路径由既有 pool-discovery fixture 测试覆盖） | 182 若选非 WBNB quote 毕业票将覆盖；失败会 fail-loud `watch_failed`/`no_quote_rate` |
-| N4 | 口径 | `raw_logs` 计数含所有收到的池日志（不套 stale 游标），watcher 自身 `logs_received/stale_logs/price_events` 另报；同一 tx 的 Sync+Swap 在 watcher 侧可能被同 tx 去重，raw 侧两者都计 | 报告同时给出两套计数，便于与 JS collector/DB 对照 |
-| N5 | 范围 | 只读单池、短时窗口；未接引擎桥 `EngineProdExternalMarketWatcher::pump`、未写 DB、无实时 JS↔Rust shadow、无发单/实验改动 | 不构成 Gate 4；影子对拍另立 |
-| N6 | 环境 | 182 主树 HEAD `3edb9f6e`（落后 main `0c2c85fa7`）；准备时 bundle 以 `3edb9f6e..` 为基，worktree 锚定 `001bdaa77` 并打印 PT333/FP183/SPT8 | 未改主树；下一步仍按隔离 worktree + 版本闸门 |
-| N7 | 诊断 | 本地 example 对错误里的示例 URL 会显示为 `<redacted-url>`（既有 sanitizer 行为，非泄露）；`--token bad` 在库内 `invalid_address` 返回 exit 1 而非 CLI 参数 exit 2 | 无安全影响；失败仍 fail-loud、不联网 |
-| N8 | 证据 | 本次 evidence JSON 无 182 采集数据（`executed=false` + 忙原因 + 本地验证）；不伪造真实网络观测 | 待 §4 完成后补 evidence 与报告更新 |
+| B | — | **无阻塞项**（本地 5 新测试 + 全量回归 + 182 两次真实网络运行均成功，无泄漏、无残留） | — |
+| N1 | **发现（非阻断）** | **启动后未 pump 即 watch → 重复 `eth_subscribe`/重复通知**：本次烟测宿主按 `watcher.start()` → `watcher.watch()` 顺序在同一轮调用，watch 的发现/锚定 RPC 约 0.9s 期间 transport 已 OPEN（`ready_state` 读 transport 直接得到 OPEN）；`add_subscription` 看到 OPEN 即发送一次 `eth_subscribe`，随后首次 `pump` 处理 `Open` 事件时 `AnkrWsClient::on_open → resubscribe_all` 又无条件重发同一订阅。两次实测均见 `subscribe_acks=2`、`anchor_count=3`（初始 + 两次重锚）、`stale_logs=4/16`、raw 样本中同一 tx/block/logIndex 出现两次；watcher 游标/stale 去重后价格事件正确（A=2 / B=9 唯一事件），无错误。JS 源码 `_onOpen → _resubscribeAll` 结构相同，是否触发取决于事件循环时序（WebSocket readyState 先于 open 事件/回调），需 JS↔Rust 对拍确认。 | 不修生产（本次零行为变更）；建议后续二选一：①宿主在 `start()` 后先 `pump` 至少一次再 `watch()`（或在 `on_open` 已处理后再 watch）；②`resubscribe_all`/`on_open` 对「当前 socket 已 requested 的订阅」不重发（需同步评估 JS 行为并补 parity 测试）。已在报告留档。 |
+| N2 | 测试覆盖 | 本地 loopback 仅 `ws://`；182 实测覆盖真实 `wss://` + `openssl s_client` 严格 TLS + 真实 ANKR HTTP JSON-RPC（发现/锚定） | 已由 182 实测补齐 |
+| N3 | 覆盖 | 两次实测 quote 均为 WBNB（quote→BNB 汇率走 1 短路）；非 WBNB quote 的 `resolve_quote_rate_bnb` 路径未在真实网络触发（既有 pool-discovery fixture 测试覆盖） | 如需真实覆盖，可选 flap 非 WBNB quote 毕业票（如 `0x4de9217f…7777` / quote `0x21caef8a…`）另跑一次 |
+| N4 | 口径 | raw 计数为收到的全部客户端通知（含 N1 重复投递，且不套 stale 游标）；watcher 自身 `logs_received/stale_logs/price_events` 另报并已去重 | 报告同时给两套；判断「真实事件数」以 `distinct_txs/blocks` 与 watcher 价格事件为准 |
+| N5 | 范围 | 只读单池、短时窗口（30s/20s）；未接引擎桥 `EngineProdExternalMarketWatcher::pump`、未写 DB、无实时 JS↔Rust shadow、无发单/实验改动 | 不构成 Gate 4；影子对拍另立 |
+| N6 | 证据 | 输出未记录启动/结束精确时间戳，窗口时间为文件 mtime ± session 估算；JS 对照仅 DB graduation `dexPool` 一致，无逐帧对拍 | 不影响本地/182 连通性证据；后续影子阶段补时间对齐与逐事件对拍 |
+| N7 | 环境 | 182 主树 HEAD `3edb9f6e` 落后于最新 main `ae06a290d`；实测用隔离 worktree 锚定 `ae06a290d` 并打印 PT333/FP183/SPT8；期间有其他会话启动 `m2mw` cargo 构建（我们清理后才出现） | 未改主树；隔离执行 |
 
 ## 6. 清理状态与诚实边界
 
-- 182：隔离 worktree `/home/ubuntu/richer-js-m4watcher` 删除（`git worktree list` 无残留；目录不存在）；`.env` 副本随 worktree 删除；`/tmp/rm-m4-watcher-smoke.bundle` 删除；**未创建 target 目录**、未启动任何常驻进程、未写库、未删实验、未启 web/live/回测、未动主树与 r3opt backtest。
-- 本地：`/private/tmp/rm-m4-watcher-target`、`/private/tmp/rm-m4-watcher-workspace-test.log`、bundle、worktree 内临时 `config/strategy-packs/` 副本清理；保留本地 worktree 作为提交载体（不 push）。
-- **诚实边界**：本报告只证明「生产 watcher 栈 + 池级订阅/解码/pump/脱敏/清理入口已实现并通过零外网 loopback 测试」；**没有**真实外网连接、真实 PCS 池事件、JS collector/DB 对照证据；未接引擎/DB/实时 shadow；不标 M4 Gate 4。
+- 182：隔离 worktree `/home/ubuntu/richer-js-m4watcher`（含 `.env` 副本）、target `/home/ubuntu/richer-js-m4watcher-target`、`/tmp/rm-m4-watcher-smoke.bundle`、`/tmp/m4watcher-*` 输出全部删除；`git worktree list` 无残留、目录不存在、无 `external_watcher_smoke` 常驻进程；未写 DB、未删实验、未启 web/live/回测、未改主树 HEAD。
+- 本地：临时 target/日志/bundle/`config/strategy-packs` 副本清理；`/private/tmp/m4watcher-*.json` 仅本地临时（脱敏输出，可删）；worktree 保留为提交载体（clean）。
+- **诚实边界**：本次覆盖「生产 watcher 栈 + 真实 ANKR WSS/HTTP + 毕业票池发现 + 单池 V2 Swap/Sync 订阅 + 生产解码 + 内存计数 + 清理脱敏」；**未做**引擎桥真实宿主 pump、DB 落库/对照、实时 JS↔Rust shadow 逐事件对拍、非 WBNB quote 报价率、多池/长时重连演练；**不标 M4 Gate 4**。
 
 ## 7. 证据文件
 
-- `docs/rust-migration/gates/m4-182-external-watcher-smoke-evidence.json`（脱敏；本地验证摘要 + 182 忙跳过原因 + 清理状态；无 key/完整 URL）。
+- `docs/rust-migration/gates/m4-182-external-watcher-smoke-evidence.json`（脱敏；本地验证 + 182 两次实测指标/哈希/清理/N1 发现；无 key/完整 URL）。
