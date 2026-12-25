@@ -110,3 +110,12 @@ node test/_test_rust_parity_compare_backtest.cjs
 | `benchmark.cjs` | 同窗口/同硬件 wall-clock + CPU/RSS 对比（182） |
 
 大 fixture 不进 git：`docs/rust-migration/fixture-index.json` 记 182 路径 + sha256。
+
+## M3 analysis-tools fixtures specSha 同步（2026-12-25）
+
+- **状态**：M3 只读真实 PostgREST 传输 `4f65b1e96`、写库/剩余真实 PostgREST 传输 `701086041`/合并 `bd3c852eb`、GMGN HTTP 合并 `66952938e` 均已独立 QA PASS（范围限定：`docs/rust-migration/gates/qa-m3-real-transport-{readonly,write}-verification.md`、`qa-m3-gmgn-http-verification.md`）；**不构成 Gate 3**，PM r6 统一全量同步。tools fixtures 的 `specSha256` 已同步当前 `docs/rust-migration/specs/tools/analysis-tools.md`（`d38aaa86f67ce1f0…`），含 M3 写库 QA N1 的 `DIV-M3-TOOLS-005` 登记与 GMGN QA N2 的 spec §2.7.3 dotenv 描述更新。
+- **同步脚本（零 DB/零网络/零 node_modules）**：`scripts/rust-parity/sync-m3-tools-specsha.cjs`
+  - `node scripts/rust-parity/sync-m3-tools-specsha.cjs` —— 仅更新 24 个 tools fixture 的 top-level `specSha256`、tools `index.json` 的 `specSha256` + 各 fixture `sha256`/`bytes`、`docs/rust-migration/fixture-index.json` tools 24 条目的 `specSha256`/`sha256`/`indexRecordedSha256`/`bytes`/`sha256MatchesIndex`；`cases`/`ops`/`expect`/`sourceSha256` 等语义字段逐键不变，JSON 格式保持原样（幂等）。
+  - `node scripts/rust-parity/sync-m3-tools-specsha.cjs --check` —— 只校验；同时全量核对 `fixture-index.json` 的 `smallFixtures`（759 条目）`sha256`/`bytes` 与磁盘一致；有漂移 exit 1。
+  - `node scripts/rust-parity/sync-m3-tools-specsha.cjs --self-test` —— 临时目录自检（24 fixtures 漂移检出 → apply → 校验干净 → tamper 单 fixture 后 check 拒 → apply 修复 → 非 tools 条目不变）。
+  - `--root <repoRoot>` 可指定仓库根（缺省脚本相对根）。recorders 的 `--check` 仍可用于字节对拍（当前主树无 `node_modules` 时 `record-m3-tools-cli-fixtures.cjs`/`m3-tools-noconv-fixtures.cjs`/`m3-tools-strategy-cli-fixtures.cjs` 因缺 `ws`/`dotenv`/`axios` 无法跑，属既有环境前提，与 specSha 无关）。

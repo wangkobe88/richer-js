@@ -360,6 +360,13 @@
       "commit": "cac308afb / 3cdf98c5e (candidate; collector-core spec §15.3 #4)",
       "summary": "M4 adapter tm2_token_infos uses fixed default FM_DEFAULT_TOKEN_MANAGER_V2; experiment custom contracts.tokenManagerV2 needs explicit adapter config entry (current production default configuration matches). Listed under collector-core §15.3 unclosed gaps/divergence candidates; pending Lead ruling, NOT accepted.",
       "status": "accepted-lead (Lead ruling 2026-12-25: adapter TokenManager2 configurable via contracts.tokenManagerV2 with default matching production; QA qa-m4-residuals-verification.md PASS; seam limitation recorded)"
+    },
+    {
+      "id": "DIV-M3-TOOLS-005",
+      "module": "richer-cli/exp-cleanup execution concurrency",
+      "commit": "bd3c852eb (701086041)",
+      "summary": "exp-cleanup unified + legacy four-step execute candidate pre-stats, fetchAllExperiments, child delete loops, trades/stats and derived export sequentially (deterministic order); JS uses bounded concurrency pools (http-concurrency/derived-concurrency). Deletion set, subtable-before-experiment ordering, assertions, batch sizes and exit codes verified equal in qa-m3-real-transport-write-verification.md; performance-only difference on large candidate sets.",
+      "status": "accepted-lead (Lead ruling 2026-12-25: exp-cleanup deterministic sequential execution vs JS concurrency; deletion set/ordering/exit codes verified equal in qa-m3-real-transport-write-verification.md; performance-only difference)"
     }
   ]
 }
