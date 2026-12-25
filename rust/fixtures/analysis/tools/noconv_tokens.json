@@ -4,7 +4,7 @@
   "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "d38aaa86f67ce1f05809400c91721049d62faf63a30da78bbb920a574a770663",
+  "specSha256": "9cbed7d5e45fa577ad89d2c2b3ca7a3f791e76528f9a26e94261dfe5551da22e",
   "nodeVersion": "v23.4.0",
   "clock": 1767225600000,
   "encoding": "core-fixture-codec.cjs",
