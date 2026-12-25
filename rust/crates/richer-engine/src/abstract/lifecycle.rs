@@ -44,6 +44,7 @@ use crate::entities::{Experiment, RoundSummary};
 use crate::factor_adapter::adapter_for_frame;
 use crate::ledger::PortfolioManager;
 use crate::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
+use crate::r#abstract::live::adapters::prod::GateModuleFlags;
 use crate::r#abstract::hard_exit::{is_stall_sell_leg, HardExitView};
 use crate::r#abstract::premise::{PremiseEvaluator, PremiseState};
 use crate::r#abstract::sell_gate_wrapper::SellGateWrapper;
@@ -1118,12 +1119,19 @@ impl AbstractEngine {
         let resolved = self.resolve_strategy_pack(&exp_cfg_snapshot)?;
         self.strategy_definition = resolved.definition.clone();
         self.unified_gate_layer = resolved.mode == UnifiedV2Mode::Unified;
-        if let Some(modules) = self.strategy_definition.as_ref().map(|d| d.prop("modules")) {
-            self.act_front_gate_enabled =
-                !matches!(modules.prop("actFrontGate"), JsVal::Undefined | JsVal::Null);
-            self.factor_gate_enabled =
-                !matches!(modules.prop("factorCheck"), JsVal::Undefined | JsVal::Null);
-        }
+        // Single source of truth for pack `modules` presence flags (`_packMod`):
+        // `GateModuleFlags::from_pack_modules` is the same derivation used by
+        // `ProdGateServicesFactory`, so lifecycle and production gate services
+        // cannot drift (N3). `JsVal::Undefined` properties are omitted by
+        // `jsval_to_json`, and explicit null stays null -> absent (matches JS
+        // `_packMod = modules?.[m] != null`).
+        let modules_json = self
+            .strategy_definition
+            .as_ref()
+            .map(|d| jsval_to_json(&d.prop("modules")));
+        let gate_module_flags = GateModuleFlags::from_pack_modules(modules_json.as_ref());
+        self.act_front_gate_enabled = gate_module_flags.act_front_gate;
+        self.factor_gate_enabled = gate_module_flags.factor_check;
         let pack = resolved.pack;
         self.strategy_resolved = pack.strategy_resolved.clone();
         self.point_types = PointTypeRuntime {

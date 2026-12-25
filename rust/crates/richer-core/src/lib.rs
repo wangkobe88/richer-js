@@ -8,6 +8,7 @@ pub mod buy_signal_throttle;
 pub mod compare;
 pub mod crypto;
 pub mod decimal;
+pub mod dotenv;
 pub mod error;
 pub mod fa_pure_monitors;
 pub mod fa_shared_constants;

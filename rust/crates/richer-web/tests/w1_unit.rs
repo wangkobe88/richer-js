@@ -210,6 +210,61 @@ fn config_dotenv_cli_and_default_json() {
 }
 
 #[test]
+fn config_dotenv_matches_node_dotenv_16_6_1_edges() {
+    let src = concat!(
+        "\u{FEFF}BOM_FIRST=bom_value\r\n",
+        "ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA#\n",
+        "INLINE_COMMENT=abc # trailing comment\n",
+        "HASH_NO_SPACE=abc#def\n",
+        "COMMENT_ONLY_EMPTY= #comment\n",
+        "HASH_LEADING=#comment\n",
+        "QUOTED_TRAILING=\"hello\" # tail\n",
+        "export EXPORT_KEY=from_export\n",
+        "COLON_SEP: colon_value\n",
+        "UNCLOSED=\"unclosed\n",
+        "MULTI=\"line1\n",
+        "line2\"\n",
+        "DUP=first\n",
+        "DUP=second\n",
+        "ESCAPED=\"a\\nb\\rc\"\n",
+    );
+    let parsed: BTreeMap<_, _> = parse_dotenv(src).into_iter().collect();
+    let key = parsed.get("ENCRYPTION_KEY").expect("ENCRYPTION_KEY");
+    assert_eq!(key.len(), 26);
+    assert!(!key.ends_with('#'));
+    assert_eq!(parsed.get("BOM_FIRST").map(String::as_str), Some("bom_value"));
+    assert_eq!(parsed.get("INLINE_COMMENT").map(String::as_str), Some("abc"));
+    assert_eq!(parsed.get("HASH_NO_SPACE").map(String::as_str), Some("abc"));
+    assert_eq!(parsed.get("COMMENT_ONLY_EMPTY").map(String::as_str), Some(""));
+    assert_eq!(parsed.get("HASH_LEADING").map(String::as_str), Some(""));
+    assert_eq!(parsed.get("QUOTED_TRAILING").map(String::as_str), Some("hello"));
+    assert_eq!(parsed.get("EXPORT_KEY").map(String::as_str), Some("from_export"));
+    assert!(!parsed.contains_key("export EXPORT_KEY"));
+    assert_eq!(parsed.get("COLON_SEP").map(String::as_str), Some("colon_value"));
+    assert_eq!(parsed.get("UNCLOSED").map(String::as_str), Some("\"unclosed"));
+    assert_eq!(parsed.get("MULTI").map(String::as_str), Some("line1\nline2"));
+    assert_eq!(parsed.get("DUP").map(String::as_str), Some("second"));
+    assert_eq!(parsed.get("ESCAPED").map(String::as_str), Some("a\nb\rc"));
+
+    // Web env file loader: fill-missing (process env wins), shared parser edges.
+    let path = std::env::temp_dir().join(format!(
+        "richer-web-dotenv-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(&path, "KEEP=file\nNEW=\"a#b\" # c\nHASH=abc#tail\n").unwrap();
+    let mut env = env_with(&[("KEEP", "proc")]);
+    richer_web::config::load_env_file_into(&path, &mut env).expect("load env");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get("KEEP"), Some("proc"));
+    assert_eq!(env.get("NEW"), Some("a#b"));
+    assert_eq!(env.get("HASH"), Some("abc"));
+}
+
+#[test]
 fn time_format_matches_js_dates() {
     assert_eq!(iso_from_ms(FIXED_MS as f64).expect("iso"), "2026-12-25T00:00:00.000Z");
     assert_eq!(

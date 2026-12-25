@@ -6,6 +6,7 @@ mod m5_orchestration_support;
 use m5_orchestration_support::*;
 use richer_engine::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
 use richer_engine::r#abstract::lifecycle::EngineStatus;
+use richer_engine::r#abstract::live::adapters::prod::GateModuleFlags;
 use richer_strategy::JsVal;
 use serde_json::{json, Value};
 
@@ -491,6 +492,12 @@ fn dynamic_gate_services_factory_receives_resolved_pack_modules() {
     assert_eq!(modules["actFrontGate"], "v2");
     assert_eq!(modules["buyPointCheck"], "v2");
     assert_eq!(modules["factorCheck"], "v1");
+    // N3 anti-drift: lifecycle flags share the same GateModuleFlags derivation
+    // as ProdGateServicesFactory (no second `_packMod` interpretation).
+    let flags = GateModuleFlags::from_pack_modules(Some(&modules));
+    assert_eq!(w.engine.act_front_gate_enabled, flags.act_front_gate);
+    assert_eq!(w.engine.factor_gate_enabled, flags.factor_check);
+    assert!(flags.act_front_gate && flags.factor_check);
     assert!(w.engine.ports.gate_services.is_some());
     assert!(w.engine.ports.gate_services_factory.is_none());
     assert!(ws_seen.borrow().is_some());
@@ -505,4 +512,9 @@ fn dynamic_gate_services_factory_receives_resolved_pack_modules() {
     w2.init_simple().unwrap();
     assert!(seen2.borrow().is_none());
     assert!(w2.engine.ports.gate_services.is_some());
+    // Pure pack (no modules) => both lifecycle flags false, matching flags(None).
+    let pure_flags = GateModuleFlags::from_pack_modules(None);
+    assert_eq!(w2.engine.act_front_gate_enabled, pure_flags.act_front_gate);
+    assert_eq!(w2.engine.factor_gate_enabled, pure_flags.factor_check);
+    assert!(!w2.engine.act_front_gate_enabled && !w2.engine.factor_gate_enabled);
 }

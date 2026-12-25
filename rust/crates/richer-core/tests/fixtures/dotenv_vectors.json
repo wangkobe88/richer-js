@@ -1,0 +1,3693 @@
+{
+  "oracle": {
+    "package": "dotenv",
+    "version": "16.6.1",
+    "generator": "scripts/rust-parity/gen-dotenv-vectors.cjs"
+  },
+  "cases": [
+    {
+      "name": "empty_input",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "blank_lines",
+      "input": "\n\n  \n\t\n",
+      "expected": {}
+    },
+    {
+      "name": "comment_only",
+      "input": "# comment line\n   # indented comment\n",
+      "expected": {}
+    },
+    {
+      "name": "simple_and_equal",
+      "input": "SIMPLE=value\nA=a=b=c\nTRAILING_EQ=value=\n",
+      "expected": {
+        "SIMPLE": "value",
+        "A": "a=b=c",
+        "TRAILING_EQ": "value="
+      }
+    },
+    {
+      "name": "spaces_around_key_eq",
+      "input": " A = 1 \n  B\t=\t2\t\n\nC=3\n",
+      "expected": {
+        "A": "1",
+        "B": "2",
+        "C": "3"
+      }
+    },
+    {
+      "name": "empty_values",
+      "input": "EMPTY=\nEMPTY_SPACE=   \nVALUE_TAB_ONLY=\t\n",
+      "expected": {
+        "EMPTY": "",
+        "EMPTY_SPACE": "",
+        "VALUE_TAB_ONLY": ""
+      }
+    },
+    {
+      "name": "unquoted_spacing",
+      "input": "UNQUOTED_SPACE=  trimmed?  \n",
+      "expected": {
+        "UNQUOTED_SPACE": "trimmed?"
+      }
+    },
+    {
+      "name": "double_quotes",
+      "input": "DQ=\"hello world\"\nQUOTED_INNER_SPACE=\"  padded  \"\nEMPTY_DQ=\"\"\n",
+      "expected": {
+        "DQ": "hello world",
+        "QUOTED_INNER_SPACE": "  padded  ",
+        "EMPTY_DQ": ""
+      }
+    },
+    {
+      "name": "single_quotes",
+      "input": "SQ='single value'\nEMPTY_SQ=''\n",
+      "expected": {
+        "SQ": "single value",
+        "EMPTY_SQ": ""
+      }
+    },
+    {
+      "name": "backtick_quotes",
+      "input": "BT=`x y`\nEMPTY_BT=``\nBT_HASH=`a#b`\n",
+      "expected": {
+        "BT": "x y",
+        "EMPTY_BT": "",
+        "BT_HASH": "a#b"
+      }
+    },
+    {
+      "name": "quote_mixed",
+      "input": "QUOTE_MIXED=\"a'b\"\nQUOTE_MIXED2='a\"b'\nDQ_INNER_SQ=\"it's # ok\"\nSQ_INNER_DQ='say \"hi\" # ok'\n",
+      "expected": {
+        "QUOTE_MIXED": "a'b",
+        "QUOTE_MIXED2": "a\"b",
+        "DQ_INNER_SQ": "it's # ok",
+        "SQ_INNER_DQ": "say \"hi\" # ok"
+      }
+    },
+    {
+      "name": "inline_comment_in_unquoted",
+      "input": "INLINE_COMMENT=abc # trailing comment\nHASH_NO_SPACE=abc#def\nA=abc   # c\n",
+      "expected": {
+        "INLINE_COMMENT": "abc",
+        "HASH_NO_SPACE": "abc",
+        "A": "abc"
+      }
+    },
+    {
+      "name": "hash_leading_and_empty",
+      "input": "HASH_LEADING=#comment\nCOMMENT_ONLY_EMPTY= #comment\nHASH_AFTER_EQ=#\nHASH_AFTER_EQ_SPACE=   #c\nHASH_VALUE=# \"x\"\n",
+      "expected": {
+        "HASH_LEADING": "",
+        "COMMENT_ONLY_EMPTY": "",
+        "HASH_AFTER_EQ": "",
+        "HASH_AFTER_EQ_SPACE": "",
+        "HASH_VALUE": ""
+      }
+    },
+    {
+      "name": "hash_in_quotes_kept",
+      "input": "A=\"a#b\"\nB='a#b'\nC=`a#b`\nD=\"x # y\" # real\n",
+      "expected": {
+        "A": "a#b",
+        "B": "a#b",
+        "C": "a#b",
+        "D": "x # y"
+      }
+    },
+    {
+      "name": "comment_after_quotes",
+      "input": "A=\"hello\" # tail\nB='hello' # tail\nC=\"x\"#c\nD= 'z'  # t\n",
+      "expected": {
+        "A": "hello",
+        "B": "hello",
+        "C": "x",
+        "D": "z"
+      }
+    },
+    {
+      "name": "quotes_trailing_junk",
+      "input": "A=\"x\" junk\nB='x' junk\nC=\"x\"#y\nD=\"x\" junk # c\n",
+      "expected": {
+        "A": "\"x\" junk",
+        "B": "'x' junk",
+        "C": "x",
+        "D": "\"x\" junk"
+      }
+    },
+    {
+      "name": "unclosed_quotes",
+      "input": "UNCLOSED=\"unclosed\nUNCLOSED_SQ='unclosed\nUNCLOSED_BT=`unclosed\nB=2\n",
+      "expected": {
+        "UNCLOSED": "\"unclosed",
+        "UNCLOSED_SQ": "'unclosed",
+        "UNCLOSED_BT": "`unclosed",
+        "B": "2"
+      }
+    },
+    {
+      "name": "quote_only_values",
+      "input": "A=\"\nB='\nC=`\nD=\"\"\nE=''\nF=``\n",
+      "expected": {
+        "A": "\"",
+        "B": "'",
+        "C": "`",
+        "D": "",
+        "E": "",
+        "F": ""
+      }
+    },
+    {
+      "name": "double_quote_escapes",
+      "input": "ESC_QUOTE=\"a\\\"b\"\nC=\"a\\nb\"\nD=\"a\\rb\"\nE=\"a\\tb\"\nB=\"a\\\\b\"\n",
+      "expected": {
+        "ESC_QUOTE": "a\\\"b",
+        "C": "a\nb",
+        "D": "a\rb",
+        "E": "a\\tb",
+        "B": "a\\\\b"
+      }
+    },
+    {
+      "name": "double_quote_escaped_backslash_n",
+      "input": "A=\"a\\\\nb\"\nB=\"a\\\\\\nb\"\nC=\"a\\n\\rb\"\n",
+      "expected": {
+        "A": "a\\\nb",
+        "B": "a\\\\\nb",
+        "C": "a\n\rb"
+      }
+    },
+    {
+      "name": "double_quote_unmatched_backslash",
+      "input": "A=\"abc\\\"\nB=\"abc\\\\\"\n",
+      "expected": {
+        "A": "abc\\",
+        "B": "abc\\\\"
+      }
+    },
+    {
+      "name": "single_backtick_escapes",
+      "input": "A='a\\'b'\nB='a\\\\b'\nC='a\\nb'\nD=`a\\`b`\nE=`a\\nb`\n",
+      "expected": {
+        "A": "a\\'b",
+        "B": "a\\\\b",
+        "C": "a\\nb",
+        "D": "a\\`b",
+        "E": "a\\nb"
+      }
+    },
+    {
+      "name": "single_escape_close_backtrack",
+      "input": "A='a\\' # c\nB=2\n",
+      "expected": {
+        "A": "a\\",
+        "B": "2"
+      }
+    },
+    {
+      "name": "backtick_escape_close_backtrack",
+      "input": "A=`a\\` # c\nB=2\n",
+      "expected": {
+        "A": "a\\",
+        "B": "2"
+      }
+    },
+    {
+      "name": "multiline_double",
+      "input": "MULTI=\"line1\nline2\"\nAFTER=3\n",
+      "expected": {
+        "MULTI": "line1\nline2",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_single",
+      "input": "MULTI='line1\nline2'\nAFTER=3\n",
+      "expected": {
+        "MULTI": "line1\nline2",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_backtick",
+      "input": "MULTI=`line1\nline2`\nAFTER=3\n",
+      "expected": {
+        "MULTI": "line1\nline2",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_comment_after",
+      "input": "A=\"l1\nl2\" # tail\nB=3\n",
+      "expected": {
+        "A": "l1\nl2",
+        "B": "3"
+      }
+    },
+    {
+      "name": "multiline_junk_fallback",
+      "input": "A=\"l1\nl2\" junk\nB=3\n",
+      "expected": {
+        "A": "\"l1",
+        "B": "3"
+      }
+    },
+    {
+      "name": "multiline_with_hash",
+      "input": "A=\"l1#x\nl2\"\nB=2\n",
+      "expected": {
+        "A": "l1#x\nl2",
+        "B": "2"
+      }
+    },
+    {
+      "name": "multiline_empty",
+      "input": "A=\"\n\"\nB=2\n",
+      "expected": {
+        "A": "\n",
+        "B": "2"
+      }
+    },
+    {
+      "name": "export_prefix",
+      "input": "export EXPORT_KEY=from_export\nexport\tTAB_KEY=2\nexport  TWO_SPACE=3\nexport: COLON_KEY\n",
+      "expected": {
+        "EXPORT_KEY": "from_export",
+        "TAB_KEY": "2",
+        "TWO_SPACE": "3",
+        "export": "COLON_KEY"
+      }
+    },
+    {
+      "name": "export_edge_names",
+      "input": "exported=5\nexportA=1\nexport=6\nexport =1\nexport\nNL_KEY=7\n",
+      "expected": {
+        "exported": "5",
+        "exportA": "1",
+        "export": "1",
+        "NL_KEY": "7"
+      }
+    },
+    {
+      "name": "colon_separator",
+      "input": "COLON_SEP: colon_value\nD:\tval\nTAB_COLON:\tv\nMULTI: a: b\n",
+      "expected": {
+        "COLON_SEP": "colon_value",
+        "D": "val",
+        "TAB_COLON": "v",
+        "MULTI": "a: b"
+      }
+    },
+    {
+      "name": "colon_edge",
+      "input": "B:val\nC : val\nA:B=1\nA:\n v\n",
+      "expected": {
+        "A": "v"
+      }
+    },
+    {
+      "name": "colon_across_line_fails",
+      "input": "A\n: v\nB=2\n",
+      "expected": {
+        "B": "2"
+      }
+    },
+    {
+      "name": "key_newline_equals",
+      "input": "A\n=1\nB\n\n=2\n",
+      "expected": {
+        "A": "1",
+        "B": "2"
+      }
+    },
+    {
+      "name": "key_equals_across_comment_fails",
+      "input": "A # c\n=1\nB\n# c\n=2\n",
+      "expected": {}
+    },
+    {
+      "name": "key_equals_after_comment_line",
+      "input": "A\n# c\n=1\n",
+      "expected": {}
+    },
+    {
+      "name": "export_newline_equals",
+      "input": "export\n=1\nANOTHER=2\n",
+      "expected": {
+        "export": "1",
+        "ANOTHER": "2"
+      }
+    },
+    {
+      "name": "newline_after_eq_quoted_ok",
+      "input": "A=\n\"x\"\nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "newline_after_eq_quoted_junk",
+      "input": "A=\n\"x\" junk\nB=2\n",
+      "expected": {
+        "A": "",
+        "B": "2"
+      }
+    },
+    {
+      "name": "newline_after_eq_plain",
+      "input": "A=\nB=2\n",
+      "expected": {
+        "A": "",
+        "B": "2"
+      }
+    },
+    {
+      "name": "duplicate_last_wins",
+      "input": "DUP=first\nDUP=second\nDUP=third\nOTHER=1\n",
+      "expected": {
+        "DUP": "third",
+        "OTHER": "1"
+      }
+    },
+    {
+      "name": "crlf_and_cr",
+      "input": "A=1\r\nB=2\rC=3\r\n\r\nD=4\r",
+      "expected": {
+        "A": "1",
+        "B": "2",
+        "C": "3",
+        "D": "4"
+      }
+    },
+    {
+      "name": "crlf_with_quotes",
+      "input": "A=\"x\"\r\nB=1 # c\r\nC=2\r",
+      "expected": {
+        "A": "x",
+        "B": "1",
+        "C": "2"
+      }
+    },
+    {
+      "name": "utf8_bom",
+      "input": "﻿BOM_FIRST=bom_value\r\nSECOND=2\r\n",
+      "expected": {
+        "BOM_FIRST": "bom_value",
+        "SECOND": "2"
+      }
+    },
+    {
+      "name": "bom_after_export_and_double",
+      "input": "﻿export ﻿BOM_EXPORT=1\n﻿﻿DOUBLE_BOM=2\n",
+      "expected": {
+        "BOM_EXPORT": "1",
+        "DOUBLE_BOM": "2"
+      }
+    },
+    {
+      "name": "bom_mid_value",
+      "input": "A=﻿1\nB=﻿ 2\nC= ﻿val﻿\n",
+      "expected": {
+        "A": "1",
+        "B": "2",
+        "C": "val"
+      }
+    },
+    {
+      "name": "nbsp_and_unicode_ws",
+      "input": "A= 1\nB= #c\nC=a b\nD=a \n",
+      "expected": {
+        "A": "1",
+        "B": "",
+        "C": "a b",
+        "D": "a"
+      }
+    },
+    {
+      "name": "line_separator_u2028",
+      "input": "A=1 B=2\nC=\"x y\"\nD=\"z\" E=3\n",
+      "expected": {
+        "A": "1 B=2",
+        "C": "x y",
+        "D": "z",
+        "E": "3"
+      }
+    },
+    {
+      "name": "paragraph_separator_u2029",
+      "input": "A=a b\n#c D=4\n",
+      "expected": {
+        "A": "a b",
+        "D": "4"
+      }
+    },
+    {
+      "name": "key_special_chars",
+      "input": "A.B-C_d=1\n1=one\n.a=dotstart\n-a=dashstart\n_d=under\n..--__=ok\n",
+      "expected": {
+        "1": "one",
+        "A.B-C_d": "1",
+        ".a": "dotstart",
+        "-a": "dashstart",
+        "_d": "under",
+        "..--__": "ok"
+      }
+    },
+    {
+      "name": "invalid_keys_and_lines",
+      "input": "=NO_KEY\n: colon\nNO_EQUALS\nключ=1\nA:B=1\nB=2\n",
+      "expected": {
+        "B": "2"
+      }
+    },
+    {
+      "name": "proto_key_ignored",
+      "input": "__proto__=x\nconstructor=y\ntoString=z\n",
+      "expected": {
+        "constructor": "y",
+        "toString": "z"
+      }
+    },
+    {
+      "name": "javascript_proto_key_ignored",
+      "input": "__proto__=evil\nAFTER=ok\n",
+      "expected": {
+        "AFTER": "ok"
+      }
+    },
+    {
+      "name": "trailing_junk_after_quote_newline",
+      "input": "A=\"x\"   \nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "quote_next_line_not_key",
+      "input": "A=\"x\"\n\"b\"=2\n\"y\"\nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "empty_quotes_per_line",
+      "input": "A=\"\"\n\"\"\nB=2\n",
+      "expected": {
+        "A": "",
+        "B": "2"
+      }
+    },
+    {
+      "name": "quote_triple",
+      "input": "A=\"\"\"\nB=\"a\"b\"c\"\nC=\"a\"b\"\n",
+      "expected": {
+        "A": "\"",
+        "B": "a\"b\"c",
+        "C": "a\"b"
+      }
+    },
+    {
+      "name": "quote_strip_newline_internal",
+      "input": "A=\"a\"\n\"b\"\n",
+      "expected": {
+        "A": "a"
+      }
+    },
+    {
+      "name": "quote_strip_u2028_line",
+      "input": "P=BB 'xA_ \" B\"\n",
+      "expected": {
+        "P": "BB 'xA_  B"
+      }
+    },
+    {
+      "name": "quote_strip_u2029_multi",
+      "input": "A=''hello.=''  A1:\n",
+      "expected": {
+        "A": "'hello.='  A1:"
+      }
+    },
+    {
+      "name": "quote_strip_u2028_escaped",
+      "input": "A.=xx \"\\\\\" #c\n",
+      "expected": {
+        "A.": "xx \\\\"
+      }
+    },
+    {
+      "name": "quote_strip_multiline_edges",
+      "input": "A=\"a\"\n\"b\"x\nB=2\n",
+      "expected": {
+        "A": "a",
+        "B": "2"
+      }
+    },
+    {
+      "name": "quote_strip_multiple_segments",
+      "input": "x \"a\" 'b'\n",
+      "expected": {}
+    },
+    {
+      "name": "quote_strip_greedy_span",
+      "input": "Q=x \"a\"\n\"b\"\nB=2\n",
+      "expected": {
+        "Q": "x a",
+        "B": "2"
+      }
+    },
+    {
+      "name": "quoted_with_comment_then_lines",
+      "input": "A=\"x\"   \n# c\nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "unquoted_comment_then_lines",
+      "input": "A=x   \n# c\nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "semicolon_not_separator",
+      "input": "A=1;B=2\n",
+      "expected": {
+        "A": "1;B=2"
+      }
+    },
+    {
+      "name": "dollar_not_expanded",
+      "input": "A=$FOO\nB=${BAR}\n",
+      "expected": {
+        "A": "$FOO",
+        "B": "${BAR}"
+      }
+    },
+    {
+      "name": "colon_in_value_and_eq",
+      "input": "A=1:2\nA_COLON: b=c\n",
+      "expected": {
+        "A": "1:2",
+        "A_COLON": "b=c"
+      }
+    },
+    {
+      "name": "export_after_text",
+      "input": "A=1 export B=2\n",
+      "expected": {
+        "A": "1 export B=2"
+      }
+    },
+    {
+      "name": "multiple_assignments_one_line",
+      "input": "A=1 B=2\n",
+      "expected": {
+        "A": "1 B=2"
+      }
+    },
+    {
+      "name": "hash_after_quote_nospace",
+      "input": "A=\"x\"#c\nB=2\n",
+      "expected": {
+        "A": "x",
+        "B": "2"
+      }
+    },
+    {
+      "name": "hash_inside_multiline_comment",
+      "input": "A=\"x # y\" # real\nB=\"x\\\" # y\" # real\n",
+      "expected": {
+        "A": "x # y",
+        "B": "x\\\" # y"
+      }
+    },
+    {
+      "name": "only_export",
+      "input": "export =1\n",
+      "expected": {
+        "export": "1"
+      }
+    },
+    {
+      "name": "export_double",
+      "input": "export  export A=1\n",
+      "expected": {}
+    },
+    {
+      "name": "export_colon_sep_only",
+      "input": "export: val\n",
+      "expected": {
+        "export": "val"
+      }
+    },
+    {
+      "name": "equals_after_ws_newline",
+      "input": "A\n\n=1\nB\n  =2\n",
+      "expected": {
+        "A": "1",
+        "B": "2"
+      }
+    },
+    {
+      "name": "comment_no_trailing_newline",
+      "input": "A=1 # end",
+      "expected": {
+        "A": "1"
+      }
+    },
+    {
+      "name": "comment_inside_value_cr",
+      "input": "A=1 # c\rB=2\n",
+      "expected": {
+        "A": "1",
+        "B": "2"
+      }
+    },
+    {
+      "name": "backslash_before_hash",
+      "input": "A=a\\#b\n",
+      "expected": {
+        "A": "a\\"
+      }
+    },
+    {
+      "name": "b1_synthetic_encryption_key",
+      "input": "ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA#\nOTHER=ok\n",
+      "expected": {
+        "ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "OTHER": "ok"
+      }
+    },
+    {
+      "name": "b1_synthetic_encryption_key_spaced",
+      "input": "ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA # comment\n",
+      "expected": {
+        "ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "b2_inline_comment",
+      "input": "INLINE_COMMENT=abc # trailing comment\n",
+      "expected": {
+        "INLINE_COMMENT": "abc"
+      }
+    },
+    {
+      "name": "b2_hash_no_space",
+      "input": "HASH_NO_SPACE=abc#def\n",
+      "expected": {
+        "HASH_NO_SPACE": "abc"
+      }
+    },
+    {
+      "name": "b2_comment_only_empty",
+      "input": "COMMENT_ONLY_EMPTY= #comment\n",
+      "expected": {
+        "COMMENT_ONLY_EMPTY": ""
+      }
+    },
+    {
+      "name": "b2_hash_leading",
+      "input": "HASH_LEADING=#comment\n",
+      "expected": {
+        "HASH_LEADING": ""
+      }
+    },
+    {
+      "name": "b2_quoted_trailing",
+      "input": "QUOTED_TRAILING=\"hello\" # tail\n",
+      "expected": {
+        "QUOTED_TRAILING": "hello"
+      }
+    },
+    {
+      "name": "b2_export",
+      "input": "export EXPORT_KEY=from_export\n",
+      "expected": {
+        "EXPORT_KEY": "from_export"
+      }
+    },
+    {
+      "name": "b2_colon",
+      "input": "COLON_SEP: colon_value\n",
+      "expected": {
+        "COLON_SEP": "colon_value"
+      }
+    },
+    {
+      "name": "b2_unclosed",
+      "input": "UNCLOSED=\"unclosed\n",
+      "expected": {
+        "UNCLOSED": "\"unclosed"
+      }
+    },
+    {
+      "name": "b2_multiline",
+      "input": "MULTI=\"line1\nline2\"\n",
+      "expected": {
+        "MULTI": "line1\nline2"
+      }
+    },
+    {
+      "name": "b2_bom",
+      "input": "﻿BOM_FIRST=bom_value\n",
+      "expected": {
+        "BOM_FIRST": "bom_value"
+      }
+    },
+    {
+      "name": "qa_fixture_shape",
+      "input": "# comment line\n   # indented comment\nSIMPLE=value\nDUP=first\nDUP=second\nSPACED = spaced_value\nEMPTY=\nEMPTY_SPACE=   \nQUOTED_DOUBLE=\"hello world\"\nQUOTED_SINGLE='single value'\nQUOTED_INNER_SPACE=\"  padded  \"\nUNQUOTED_SPACE=  trimmed?  \nQUOTE_MIXED=\"a'b\"\nQUOTE_MIXED2='a\"b'\nexport EXPORT_KEY=from_export\nINLINE_COMMENT=abc # trailing comment\nHASH_NO_SPACE=abc#def\nCOLON_SEP: colon_value\nA_MULTI=a=b=c\nNO_EQUALS\n=NO_KEY\nLOWER_case=lower\nDOT.KEY=dot\nDASH-KEY=dash\nESC_QUOTE=\"a\\\"b\"\nUNCLOSED=\"unclosed\nTRAILING_EQ=value=\nCOMMENT_ONLY_EMPTY= #comment\nHASH_LEADING=#comment\nQUOTED_TRAILING=\"hello\" # tail\nMULTI=\"line1\nline2\"\n",
+      "expected": {
+        "SIMPLE": "value",
+        "DUP": "second",
+        "SPACED": "spaced_value",
+        "EMPTY": "",
+        "EMPTY_SPACE": "",
+        "QUOTED_DOUBLE": "hello world",
+        "QUOTED_SINGLE": "single value",
+        "QUOTED_INNER_SPACE": "  padded  ",
+        "UNQUOTED_SPACE": "trimmed?",
+        "QUOTE_MIXED": "a'b",
+        "QUOTE_MIXED2": "a\"b",
+        "EXPORT_KEY": "from_export",
+        "INLINE_COMMENT": "abc",
+        "HASH_NO_SPACE": "abc",
+        "COLON_SEP": "colon_value",
+        "A_MULTI": "a=b=c",
+        "NO_EQUALS": "NO_KEY",
+        "LOWER_case": "lower",
+        "DOT.KEY": "dot",
+        "DASH-KEY": "dash",
+        "ESC_QUOTE": "a\\\"b",
+        "UNCLOSED": "\"unclosed",
+        "TRAILING_EQ": "value=",
+        "COMMENT_ONLY_EMPTY": "",
+        "HASH_LEADING": "",
+        "QUOTED_TRAILING": "hello",
+        "MULTI": "line1\nline2"
+      }
+    },
+    {
+      "name": "fuzz_000",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_001",
+      "input": "A`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_002",
+      "input": "\\r: ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_003",
+      "input": "\\\\q```\t \\'=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_004",
+      "input": "\\`中文: v=1﻿\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_005",
+      "input": " export\r: ﻿ ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_006",
+      "input": "'q'#\\\\\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_007",
+      "input": "export  #c\\'\t  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_008",
+      "input": "q' \r\nq`A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_009",
+      "input": "\r\n\"\": v=\"x\"a1:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_010",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_011",
+      "input": ".\\\"q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_012",
+      "input": "exportq`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_013",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_014",
+      "input": "A\\`\\\t\r\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_015",
+      "input": "A\\\"=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_016",
+      "input": "\\n \\r-export\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_017",
+      "input": ". 中文q`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_018",
+      "input": " q\"_: \"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_019",
+      "input": "k_1export : KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_020",
+      "input": "KEY\\\"\"`=1KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_021",
+      "input": " ``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_022",
+      "input": "hello``\t=\"x\"KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_023",
+      "input": " #c\r - q`  \t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_024",
+      "input": "\texport",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_025",
+      "input": "\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_026",
+      "input": "'\\`\tq`-k_1:  KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_027",
+      "input": "#cexport\t\\`__  ﻿ ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_028",
+      "input": ".a1\r\n1﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_029",
+      "input": ": v: v #c=1q`:#c﻿KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_030",
+      "input": ": v1q`  #\\﻿\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_031",
+      "input": "\texport='' ",
+      "expected": {
+        "export": ""
+      }
+    },
+    {
+      "name": "fuzz_032",
+      "input": ": vBa1q\"'\\`'a1x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_033",
+      "input": ".KEY\\\\ =\"\"export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_034",
+      "input": "\n_=\"x\"-\\`\\",
+      "expected": {
+        "_": "\"x\"-\\`\\"
+      }
+    },
+    {
+      "name": "fuzz_035",
+      "input": "k_1export _ \\`a1: v",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_036",
+      "input": "`\\`\\\"\\`\\r\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_037",
+      "input": " \r\nhello ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_038",
+      "input": "xq\"KEY﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_039",
+      "input": ": v",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_040",
+      "input": "\\='' #c ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_041",
+      "input": "k_1: v==\\\"export export\t",
+      "expected": {
+        "k_1": "v==\\\"export export"
+      }
+    },
+    {
+      "name": "fuzz_042",
+      "input": "q'k_1﻿\n k_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_043",
+      "input": " : v",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_044",
+      "input": "_.q'A=1\\rKEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_045",
+      "input": " KEY\"export:export\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_046",
+      "input": "   ﻿'#c﻿q\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_047",
+      "input": "'`\\\\``\"q` ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_048",
+      "input": "#B  B'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_049",
+      "input": "hello",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_050",
+      "input": "export\nq`\\'A=\"\"\n#c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_051",
+      "input": "1export #ca1\\\\export \n#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_052",
+      "input": " =: \\r- export\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_053",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_054",
+      "input": "\\\\\r\n x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_055",
+      "input": "\\\"#c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_056",
+      "input": "k_1:.\"  export \\\\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_057",
+      "input": "=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_058",
+      "input": "-#c ``#cKEY\\\"_`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_059",
+      "input": "B",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_060",
+      "input": "\\'=\"x\"#=''=\"x\"\\n\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_061",
+      "input": "\\\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_062",
+      "input": " \\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_063",
+      "input": "q\"=\"x\"\\` . \\\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_064",
+      "input": "x``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_065",
+      "input": "\n: v  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_066",
+      "input": "a1\\rexport q\"a1﻿.:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_067",
+      "input": "KEY#c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_068",
+      "input": "'export export\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_069",
+      "input": "\\\"\\`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_070",
+      "input": "Ahello\\`\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_071",
+      "input": "  \"1\\\\Aexport\t ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_072",
+      "input": "``q`hellok_1=1B-export\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_073",
+      "input": "=\"x\"``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_074",
+      "input": "q`1``-﻿``x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_075",
+      "input": "export\n:\\\"k_1 #c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_076",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_077",
+      "input": "中文\r-#c\r\n.=\r\n",
+      "expected": {
+        ".": ""
+      }
+    },
+    {
+      "name": "fuzz_078",
+      "input": "=\"x\" \n\\`=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_079",
+      "input": "' \t.=1`=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_080",
+      "input": "export\t'#: ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_081",
+      "input": "\\\"`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_082",
+      "input": "中文q\" 中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_083",
+      "input": "`: \\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_084",
+      "input": "\tA``x``k_1\\q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_085",
+      "input": "\\\" q`a1=\"\" ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_086",
+      "input": "\t`=  中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_087",
+      "input": "q\"\\\\\\' #c  =\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_088",
+      "input": " export\tq'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_089",
+      "input": "\\`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_090",
+      "input": "-export\n:中文  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_091",
+      "input": ": v   .=''export\"",
+      "expected": {
+        ".": "''export\""
+      }
+    },
+    {
+      "name": "fuzz_092",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_093",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_094",
+      "input": "=\"\"\\nk_1:1#cexport\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_095",
+      "input": "k_1export ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_096",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_097",
+      "input": " ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_098",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_099",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_100",
+      "input": " #c\"\ra1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_101",
+      "input": "\r\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_102",
+      "input": "=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_103",
+      "input": "中文﻿x\"export\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_104",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_105",
+      "input": "=''q\"\\\"q`  k_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_106",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_107",
+      "input": "﻿\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_108",
+      "input": ".A\\`: ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_109",
+      "input": "1#c\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_110",
+      "input": ":: v",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_111",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_112",
+      "input": " q` =\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_113",
+      "input": "\nKEY=''\r\n=\"x\"  ",
+      "expected": {
+        "KEY": ""
+      }
+    },
+    {
+      "name": "fuzz_114",
+      "input": "export\t\r=\"\"=",
+      "expected": {
+        "export": "\"\"="
+      }
+    },
+    {
+      "name": "fuzz_115",
+      "input": "_  :a1-'\"_=\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_116",
+      "input": "\\n\r`export A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_117",
+      "input": "A.q`  hello  =''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_118",
+      "input": "=\"\"\\'1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_119",
+      "input": "\n﻿1``A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_120",
+      "input": " export\t #c: `",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_121",
+      "input": " #cx  k_1``=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_122",
+      "input": "#\\r中文\\\\=''\\`a1\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_123",
+      "input": "export=''``=1q`=1  ",
+      "expected": {
+        "export": "''``=1q`=1"
+      }
+    },
+    {
+      "name": "fuzz_124",
+      "input": "k_1\\nB\\` \r\\\\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_125",
+      "input": "#q\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_126",
+      "input": "中文\\\"q\": \\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_127",
+      "input": "#x: v``\\\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_128",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_129",
+      "input": "KEY\rx=\"\"\"_\\nk_1\\`",
+      "expected": {
+        "x": "\"\"\"_\nk_1\\`"
+      }
+    },
+    {
+      "name": "fuzz_130",
+      "input": "中文export export': q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_131",
+      "input": "hello\\\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_132",
+      "input": "\"hello_",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_133",
+      "input": "export-中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_134",
+      "input": "_k_1: _\r\n\\' #c#export\n",
+      "expected": {
+        "_k_1": "_"
+      }
+    },
+    {
+      "name": "fuzz_135",
+      "input": " ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_136",
+      "input": " q`\n\\'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_137",
+      "input": "#\n\"\r\n: v#\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_138",
+      "input": ":\\r\" export\n :",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_139",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_140",
+      "input": "k_1 =\"\"=\"\"=\"x\"1_hello",
+      "expected": {
+        "k_1": "\"\"=\"\"=\"x\"1_hello"
+      }
+    },
+    {
+      "name": "fuzz_141",
+      "input": " #c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_142",
+      "input": "=''\\`Aa1=\"\"`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_143",
+      "input": "#c\\\\ #c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_144",
+      "input": "\\`export\nq\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_145",
+      "input": "``\tA ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_146",
+      "input": "=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_147",
+      "input": ":",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_148",
+      "input": "\r\\rq'export\tx=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_149",
+      "input": "export\n\t=''exportA_",
+      "expected": {
+        "export": "''exportA_"
+      }
+    },
+    {
+      "name": "fuzz_150",
+      "input": "export\n\"\r\n_A:\\nq\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_151",
+      "input": "q' _",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_152",
+      "input": "``q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_153",
+      "input": "hello\"export\tx",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_154",
+      "input": "\\nA",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_155",
+      "input": "=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_156",
+      "input": "#c`a1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_157",
+      "input": "KEY﻿'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_158",
+      "input": " =\"\"  \r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_159",
+      "input": "\r\nexport export#c\"q'helloexport\t: ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_160",
+      "input": " #c\\'\r\n.\".",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_161",
+      "input": ": ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_162",
+      "input": "1``: ﻿export#c中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_163",
+      "input": "\\r.  ﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_164",
+      "input": "export\t=export _\n:\\\\r",
+      "expected": {
+        "export": "export _"
+      }
+    },
+    {
+      "name": "fuzz_165",
+      "input": "\\n\rexport #c_ q'x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_166",
+      "input": "export\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_167",
+      "input": " =1export ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_168",
+      "input": "  =\"x\"#\\\"中文\r\n. ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_169",
+      "input": ":.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_170",
+      "input": "`q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_171",
+      "input": " \\`#c\\\\export -\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_172",
+      "input": "#c: ﻿\\\\=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_173",
+      "input": "=1x=''B'k_1\\\"中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_174",
+      "input": "\rexport.-",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_175",
+      "input": ":",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_176",
+      "input": "': \\\\\"q'export1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_177",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_178",
+      "input": "\\\\\n\\1export \n\t#q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_179",
+      "input": "\\中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_180",
+      "input": "q' q`\\r-'.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_181",
+      "input": "\rexportxexport\n\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_182",
+      "input": "export\t: : 中文\\r=\"\"\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_183",
+      "input": "=\"x\"`A  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_184",
+      "input": "#\\'x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_185",
+      "input": ": .\\'=\"\"中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_186",
+      "input": "\n1=\"x\"",
+      "expected": {
+        "1": "x"
+      }
+    },
+    {
+      "name": "fuzz_187",
+      "input": "export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_188",
+      "input": "\\\\#中文`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_189",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_190",
+      "input": " export=\"x\": q\"q`",
+      "expected": {
+        "export": "\"x\": q\"q`"
+      }
+    },
+    {
+      "name": "fuzz_191",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_192",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_193",
+      "input": "q\": vk_1\r\\n\\r\\ ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_194",
+      "input": "B=1_\\` 1\"export=",
+      "expected": {
+        "B": "1_\\` 1\"export="
+      }
+    },
+    {
+      "name": "fuzz_195",
+      "input": ": v1export\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_196",
+      "input": "k_1\r\n :中文#cexport\t\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_197",
+      "input": "\t    1﻿KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_198",
+      "input": "#chello",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_199",
+      "input": "\\\"a1 `",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_200",
+      "input": " _",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_201",
+      "input": "\\`a1hellohello  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_202",
+      "input": "\\''x=\"\"export =\"x\"\\\\=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_203",
+      "input": "``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_204",
+      "input": "﻿\r\nexport#\n\n#c中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_205",
+      "input": "﻿'export\t\\rq'Ahello`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_206",
+      "input": "\": xq`=\\\"#ca1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_207",
+      "input": "中文﻿export  \"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_208",
+      "input": "export\t`B=hello\\\"\"=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_209",
+      "input": "helloq\"exportx#q'-",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_210",
+      "input": "=\"\"x-B: \"export \r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_211",
+      "input": "-x﻿\"q\"  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_212",
+      "input": "A\\n\\q'q\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_213",
+      "input": "k_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_214",
+      "input": "\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_215",
+      "input": "BA\n= :",
+      "expected": {
+        "BA": ":"
+      }
+    },
+    {
+      "name": "fuzz_216",
+      "input": "Bhello\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_217",
+      "input": "\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_218",
+      "input": ".",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_219",
+      "input": "`=: v=\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_220",
+      "input": "\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_221",
+      "input": "﻿=\"x\"\rexport :export\\\\x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_222",
+      "input": "KEY: vk_1\\`export\t",
+      "expected": {
+        "KEY": "vk_1\\`export"
+      }
+    },
+    {
+      "name": "fuzz_223",
+      "input": "hello #c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_224",
+      "input": "``   ﻿=\"\"export\t =1q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_225",
+      "input": "export﻿ #c \\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_226",
+      "input": "﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_227",
+      "input": "export\t export\t\nk_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_228",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_229",
+      "input": "=export -q`\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_230",
+      "input": "=\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_231",
+      "input": " \\'A=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_232",
+      "input": " #chello\r\n\\n #cq`#q`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_233",
+      "input": "k_1export\n-\t\t ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_234",
+      "input": "=\"\"q\"﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_235",
+      "input": "=''q\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_236",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_237",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_238",
+      "input": " #cexport\t'-",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_239",
+      "input": "=x  q' a1\\=\"x\"export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_240",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_241",
+      "input": "A-\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_242",
+      "input": "\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_243",
+      "input": "q\"\\r中文 ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_244",
+      "input": "='': v \\\\\\r\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_245",
+      "input": "export   hellok_1=\"x\"export: ",
+      "expected": {
+        "hellok_1": "\"x\"export:"
+      }
+    },
+    {
+      "name": "fuzz_246",
+      "input": "a1#q\"中文 \t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_247",
+      "input": "1``\\\"KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_248",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_249",
+      "input": "BB中文-\r\nexport﻿=\"x\"\r\n",
+      "expected": {
+        "export": "x"
+      }
+    },
+    {
+      "name": "fuzz_250",
+      "input": "=''\\:\\nKEY﻿.\n=\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_251",
+      "input": "q'a1  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_252",
+      "input": "_﻿ export\texport``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_253",
+      "input": " ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_254",
+      "input": "` q'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_255",
+      "input": "Ba1export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_256",
+      "input": "\\\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_257",
+      "input": "q`  A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_258",
+      "input": "export\n\r\nhelloexport =\"x\" '\\\"",
+      "expected": {
+        "helloexport": "x"
+      }
+    },
+    {
+      "name": "fuzz_259",
+      "input": "export\t1 \\`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_260",
+      "input": ".`export\n\r'1\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_261",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_262",
+      "input": ": \\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_263",
+      "input": "\r\n\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_264",
+      "input": " KEYq'\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_265",
+      "input": "export export\t``q': ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_266",
+      "input": "﻿  q'hello",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_267",
+      "input": "`q`#export\texport _export=\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_268",
+      "input": "export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_269",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_270",
+      "input": "k_1q\"\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_271",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_272",
+      "input": "-",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_273",
+      "input": "q'k_1: \"\\\\﻿: ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_274",
+      "input": "\\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_275",
+      "input": "export\n#'\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_276",
+      "input": "#='\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_277",
+      "input": "A\\'﻿\n\\\" =\"\"k_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_278",
+      "input": "export \": =\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_279",
+      "input": "=''\\nq\" a1:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_280",
+      "input": ":  B\t-#=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_281",
+      "input": "\t \\\\\t中文\\` = ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_282",
+      "input": "export \\r: v #c#c=''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_283",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_284",
+      "input": "hello\\n': ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_285",
+      "input": "hello\n\nq\"B=q`q`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_286",
+      "input": "q`x\rq`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_287",
+      "input": "B_\"=\"\": v_: v:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_288",
+      "input": "=\"x\" q'xexport\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_289",
+      "input": "'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_290",
+      "input": "1.中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_291",
+      "input": "\t xexport ﻿export ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_292",
+      "input": "中文=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_293",
+      "input": "a1\"\\\"KEY`\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_294",
+      "input": "A=\\nexport\tq`1",
+      "expected": {
+        "A": "\\nexport\tq`1"
+      }
+    },
+    {
+      "name": "fuzz_295",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_296",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_297",
+      "input": "helloq`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_298",
+      "input": "``q\"\\r`` ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_299",
+      "input": ":q`=''`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_300",
+      "input": ": v",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_301",
+      "input": "\r`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_302",
+      "input": ":   \\`﻿﻿q`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_303",
+      "input": "\\\\ \\'\tx﻿\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_304",
+      "input": "=''\\'﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_305",
+      "input": "=''\r\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_306",
+      "input": "\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_307",
+      "input": "B\\n' =",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_308",
+      "input": "1 \r中文x_#c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_309",
+      "input": ": ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_310",
+      "input": "=''1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_311",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_312",
+      "input": "\n\\\\#cexport \"\\\" x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_313",
+      "input": "export_\r\n=\"\"\r ",
+      "expected": {
+        "export_": ""
+      }
+    },
+    {
+      "name": "fuzz_314",
+      "input": "\\'=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_315",
+      "input": ": exportq':1 ``",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_316",
+      "input": "export \\n\\r #c::\r\n1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_317",
+      "input": " #cq```",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_318",
+      "input": "\\'\r\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_319",
+      "input": "`\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_320",
+      "input": "\r\n\r\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_321",
+      "input": "export=1 :export\n==1:hello",
+      "expected": {
+        "export": "1 :export"
+      }
+    },
+    {
+      "name": "fuzz_322",
+      "input": "\\'﻿.a1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_323",
+      "input": "Bexport\nA\\\":\t.export\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_324",
+      "input": "q`\t'_ k_1\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_325",
+      "input": "#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_326",
+      "input": "'#c",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_327",
+      "input": "1=''\r\nq\"",
+      "expected": {
+        "1": ""
+      }
+    },
+    {
+      "name": "fuzz_328",
+      "input": " #c-KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_329",
+      "input": "B",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_330",
+      "input": " \"=''A    q`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_331",
+      "input": "q` export\tB\t中文export\n\texport\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_332",
+      "input": "export\nexport\tx=1\\'export\t﻿.\\`",
+      "expected": {
+        "x": "1\\'export\t﻿.\\`"
+      }
+    },
+    {
+      "name": "fuzz_333",
+      "input": "  : v1 #cq'=1A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_334",
+      "input": "  1.\\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_335",
+      "input": "  export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_336",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_337",
+      "input": "q\"\\\"\\'hello\\r\r\n ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_338",
+      "input": "`=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_339",
+      "input": "export\t\\`q\"'export\n #ck_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_340",
+      "input": "=\"\"#﻿k_1KEY-",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_341",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_342",
+      "input": "1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_343",
+      "input": "_q`: \\n=1export",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_344",
+      "input": "k_1``=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_345",
+      "input": "\\r \\`\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_346",
+      "input": "k_1``#c1 q'export\texport export ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_347",
+      "input": "\r:``: v1\\\"\t=''\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_348",
+      "input": "\\\\B #c\\' #c=\"\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_349",
+      "input": "`\\n.\\`\r\n\\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_350",
+      "input": "\n\t``\\nq\"#c中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_351",
+      "input": "\\`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_352",
+      "input": "export\n: vexport",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_353",
+      "input": "'\\'\\n=''.Aexport\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_354",
+      "input": "1#\\` exportKEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_355",
+      "input": "q'\\q\"exportx:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_356",
+      "input": " a1\\n#'#\\\\ #",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_357",
+      "input": "\\\"-\r:``:   \\`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_358",
+      "input": "\r\n\n\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_359",
+      "input": "q`'\t`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_360",
+      "input": "export\t=''q'=\"\"=hello #c: vB",
+      "expected": {
+        "export": "''q'=\"\"=hello"
+      }
+    },
+    {
+      "name": "fuzz_361",
+      "input": "中文: vq'=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_362",
+      "input": ".q\" `==\"x\"\\r#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_363",
+      "input": "'1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_364",
+      "input": "\\`\\r\t #c\\r\r\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_365",
+      "input": "中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_366",
+      "input": "Aq'=\"\"B",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_367",
+      "input": "-\"#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_368",
+      "input": ": .Bexport\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_369",
+      "input": "\nA\r=1k_1``_\nq`",
+      "expected": {
+        "A": "1k_1``_"
+      }
+    },
+    {
+      "name": "fuzz_370",
+      "input": ":export helloexport\texport\n \r\nx",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_371",
+      "input": "=\"x\": -",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_372",
+      "input": "q`x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_373",
+      "input": "=\"x\"\r\nexport\n﻿#c 中文",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_374",
+      "input": "\\'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_375",
+      "input": " : v``export: v.: v\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_376",
+      "input": "  \\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_377",
+      "input": "\\\\\rexport\tq\" #c   x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_378",
+      "input": ".q`\r\n=1x\\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_379",
+      "input": "q`q'\\a1.中文#q\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_380",
+      "input": "=1=\"\"q'``1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_381",
+      "input": "KEY",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_382",
+      "input": "hello1 q`hello'='' ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_383",
+      "input": " \t``: v =\"\"\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_384",
+      "input": ".B`=\"x\"=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_385",
+      "input": "Bq`=1\\\"export\t:export \\\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_386",
+      "input": "k_1q\"=1q'Aexport\t中文'=1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_387",
+      "input": "q`\\rq`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_388",
+      "input": "'\r\n=1B  export\\rexporthello",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_389",
+      "input": " ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_390",
+      "input": "=\"\"=\"\"=''export ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_391",
+      "input": "\\rexport\nhello_: v #c=\"x\"export\n\\'",
+      "expected": {
+        "hello_": "v"
+      }
+    },
+    {
+      "name": "fuzz_392",
+      "input": "\t\"=中文: v1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_393",
+      "input": "export\tKEY\tB \\rexport\n\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_394",
+      "input": "",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_395",
+      "input": "k_1hello 1``==\"x\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_396",
+      "input": "q\" q\"\t\\r' ﻿",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_397",
+      "input": "a1=\\`k_1B",
+      "expected": {
+        "a1": "\\`k_1B"
+      }
+    },
+    {
+      "name": "fuzz_398",
+      "input": "'``k_1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_399",
+      "input": "\\nxB`=\"x\"B A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_000",
+      "input": "e  ta=1.B.#``o",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_001",
+      "input": "'=\\A1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_002",
+      "input": ".`1`\nA1 ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_003",
+      "input": ".':A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_004",
+      "input": "x=#r",
+      "expected": {
+        "x": ""
+      }
+    },
+    {
+      "name": "fuzz_chars_005",
+      "input": "A'\t:.\na\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_006",
+      "input": "o:=`a.a\t\\tr\te.p:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_007",
+      "input": "\r\ro\nr.\\a\"'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_008",
+      "input": "\n`.\n11\nxapx",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_009",
+      "input": " ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_010",
+      "input": "BB\"\r':p\\\rp",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_011",
+      "input": "\\\\\ra",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_012",
+      "input": " \rB1'\r=\\:ox#e",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_013",
+      "input": "\r'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_014",
+      "input": "\"B\\`e'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_015",
+      "input": "o= A#B=te#\t `\\\to",
+      "expected": {
+        "o": "A"
+      }
+    },
+    {
+      "name": "fuzz_chars_016",
+      "input": "ao1ptA\tB=1`\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_017",
+      "input": "=p",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_018",
+      "input": " at`1`\\#.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_019",
+      "input": " xp\ne.xr",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_020",
+      "input": "a\ra\"\n`=\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_021",
+      "input": "\t\rB##\n=\"t`\t\r#:p",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_022",
+      "input": "oA '=1\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_023",
+      "input": "1#=.orBx'#r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_024",
+      "input": "\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_025",
+      "input": "ar.1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_026",
+      "input": "o #``B:`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_027",
+      "input": "tpta\t\r\n=:",
+      "expected": {
+        "tpta": ":"
+      }
+    },
+    {
+      "name": "fuzz_chars_028",
+      "input": "eo",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_029",
+      "input": "\\pt.Aa''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_030",
+      "input": "=Aa\teB`1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_031",
+      "input": "re",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_032",
+      "input": "ax\"\tAAr\n\r\tA",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_033",
+      "input": "x1\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_034",
+      "input": "`A#rer'peo",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_035",
+      "input": "rp\ro#\"B:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_036",
+      "input": "\t\n\"x:`a\t\t '#.o\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_037",
+      "input": "\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_038",
+      "input": "` \t1=\\.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_039",
+      "input": "BBBxp\r\tA#p",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_040",
+      "input": "B\r\t\r tB\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_041",
+      "input": "x\rxo\rAap=\n= ",
+      "expected": {
+        "Aap": ""
+      }
+    },
+    {
+      "name": "fuzz_chars_042",
+      "input": "\r\"\\1er`\\e#1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_043",
+      "input": ":\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_044",
+      "input": "ta\n\r`\"rt",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_045",
+      "input": "A\txo:\nr`=\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_046",
+      "input": "=a e \\`aoe#aB\\B\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_047",
+      "input": "\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_048",
+      "input": " tApee1a1\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_049",
+      "input": "p\n:\\t\"Ar\t#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_050",
+      "input": "Br#`.o",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_051",
+      "input": "e`''B#. tt`1xx`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_052",
+      "input": " \\\tr =t.'=#`1:x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_053",
+      "input": "\\\reep \\'xe =x:\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_054",
+      "input": "\"o\\`.:\\r`=1=Ae ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_055",
+      "input": "tpABp:.t\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_056",
+      "input": "\"A.e\\\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_057",
+      "input": ":\\\nB\na\na :A# ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_058",
+      "input": ".1'\nt=p\"",
+      "expected": {
+        "t": "p\""
+      }
+    },
+    {
+      "name": "fuzz_chars_059",
+      "input": ":xx\\1eao",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_060",
+      "input": ".\ne",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_061",
+      "input": " B`'\"`txp\n=aA",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_062",
+      "input": ":a\nAxe`=\t1\n\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_063",
+      "input": "`11",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_064",
+      "input": "o\n:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_065",
+      "input": "1tBx\r\"o",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_066",
+      "input": "\"#t\\`AB\"",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_067",
+      "input": "\r\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_068",
+      "input": "A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_069",
+      "input": "\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_070",
+      "input": "'A:\ra'Ao\r`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_071",
+      "input": "\rx\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_072",
+      "input": "\trxaB\r\\e\\=ro\t\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_073",
+      "input": "\n\\#\nx\t\t\rr\r..p\rt",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_074",
+      "input": "Ba\nBAa",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_075",
+      "input": "\rp\t\t1eo\\:A\toa",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_076",
+      "input": "o\\\n=.x 1Bp#'#\t:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_077",
+      "input": "'.e=.A\r:\\e#e\\=`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_078",
+      "input": " \"\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_079",
+      "input": "\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_080",
+      "input": "=A prxx\n\\\r#1#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_081",
+      "input": "=:.x\n=r: x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_082",
+      "input": "Attt",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_083",
+      "input": " r\".BB:x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_084",
+      "input": "B\\oB =\n\rt==`\r\t",
+      "expected": {
+        "t": "=`"
+      }
+    },
+    {
+      "name": "fuzz_chars_085",
+      "input": ".t.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_086",
+      "input": "\no=BrAaaoe.B\t",
+      "expected": {
+        "o": "BrAaaoe.B"
+      }
+    },
+    {
+      "name": "fuzz_chars_087",
+      "input": "\n t` \tBp=a\r1t\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_088",
+      "input": "\tr\\p#B",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_089",
+      "input": "B\r\t=ar\n\t#\\\n# ",
+      "expected": {
+        "B": "ar"
+      }
+    },
+    {
+      "name": "fuzz_chars_090",
+      "input": "\"p\n\\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_091",
+      "input": " r#. \r:r\rBaopeB",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_092",
+      "input": "\r\\x\r\r=a\t \rr",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_093",
+      "input": "B'\":o\"B",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_094",
+      "input": "`xA\rxotre:`:.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_095",
+      "input": "#==\rr#xB\\`AB1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_096",
+      "input": "\"o\r\t t#\t\r\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_097",
+      "input": "'\n1 \\\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_098",
+      "input": "o#t.\t=B1:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_099",
+      "input": "1\"\nx\\e#`'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_100",
+      "input": ".\\\\ o :1\\\"x.e",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_101",
+      "input": "a\\\nt`tA eo\\e#x",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_102",
+      "input": "'r \r\t'1\\\rr",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_103",
+      "input": "xBe1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_104",
+      "input": ":\\\rA#o1t\ra=`",
+      "expected": {
+        "a": "`"
+      }
+    },
+    {
+      "name": "fuzz_chars_105",
+      "input": "t\ree`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_106",
+      "input": "e==#\r# `ao:",
+      "expected": {
+        "e": "="
+      }
+    },
+    {
+      "name": "fuzz_chars_107",
+      "input": "#r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_108",
+      "input": " '\n  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_109",
+      "input": "\n '::A'A1 \n\rBtA",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_110",
+      "input": "\rta`.'\" p",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_111",
+      "input": "A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_112",
+      "input": "o",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_113",
+      "input": "`e \nx'oA\tA\r=oxr`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_114",
+      "input": "eBxB\"a",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_115",
+      "input": "''1t\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_116",
+      "input": "'\\1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_117",
+      "input": ":#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_118",
+      "input": "''tA\r:\\:o\\='e\r=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_119",
+      "input": "1.:'a.xp",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_120",
+      "input": ":'et#1:\\\\o=.pap",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_121",
+      "input": "= ae=rA`o \topt\r",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_122",
+      "input": "Ax\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_123",
+      "input": "o",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_124",
+      "input": "\":A.':`\"r\rt",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_125",
+      "input": "B1.\"xtp\\.\n",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_126",
+      "input": "\"xe1'1.\r\treo.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_127",
+      "input": "\tB\t p",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_128",
+      "input": "\r#\r:prrrAr`",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_129",
+      "input": "e",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_130",
+      "input": "\\\r'\teBppt\n=:",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_131",
+      "input": "\n\t=\to`\\",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_132",
+      "input": "#\tot.",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_133",
+      "input": "a\".:x  ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_134",
+      "input": "r1`p`r'eoxtx\n`e",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_135",
+      "input": " :xBrpAe#\t",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_136",
+      "input": "tAa.A1ax=oB.\n`=1",
+      "expected": {
+        "tAa.A1ax": "oB."
+      }
+    },
+    {
+      "name": "fuzz_chars_137",
+      "input": "=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_138",
+      "input": ".\rrrA\nx ",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_139",
+      "input": "\"='tr=x'\to\r\r'A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_140",
+      "input": "BA##\nB\t`.eB1.'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_141",
+      "input": "#1",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_142",
+      "input": "'\\t\tpp",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_143",
+      "input": "''",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_144",
+      "input": "#\"\\\nAB'a:A",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_145",
+      "input": "\\1Br=.\"\nat#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_146",
+      "input": "o\re\r. \"\t#=",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_147",
+      "input": "'",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_148",
+      "input": "`t#e\t\tae ``a.#",
+      "expected": {}
+    },
+    {
+      "name": "fuzz_chars_149",
+      "input": ".=. :\".B#o\\A.e",
+      "expected": {
+        ".": ". :\".B"
+      }
+    }
+  ],
+  "populate_cases": [
+    {
+      "name": "fill_missing_process_env_wins",
+      "existing": {
+        "PROC_DUP": "proc_wins",
+        "ONLY_PROC": "proc_only"
+      },
+      "input": "PROC_DUP=file_last\nONLY_IN_FILE=file_second\nONLY_IN_FILE=second_wins\nDUP=a\nDUP=b\n",
+      "expected": {
+        "PROC_DUP": "proc_wins",
+        "ONLY_PROC": "proc_only",
+        "ONLY_IN_FILE": "second_wins",
+        "DUP": "b"
+      }
+    },
+    {
+      "name": "fill_missing_b1_synthetic",
+      "existing": {
+        "ENCRYPTION_KEY": "process-wins"
+      },
+      "input": "ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA#\nNEW=1\n",
+      "expected": {
+        "ENCRYPTION_KEY": "process-wins",
+        "NEW": "1"
+      }
+    },
+    {
+      "name": "fill_missing_empty_existing_value_wins",
+      "existing": {
+        "EMPTY": "",
+        "KEEP": "x"
+      },
+      "input": "EMPTY=filled?\nKEEP=no\nADD='quoted # value' # c\n",
+      "expected": {
+        "EMPTY": "",
+        "KEEP": "x",
+        "ADD": "quoted # value"
+      }
+    },
+    {
+      "name": "fill_missing_duplicate_last_in_file",
+      "existing": {},
+      "input": "DUP=first\nDUP=second\n",
+      "expected": {
+        "DUP": "second"
+      }
+    },
+    {
+      "name": "fill_missing_absent_gets_empty",
+      "existing": {},
+      "input": "EMPTY=\nNOEQ\n",
+      "expected": {
+        "EMPTY": ""
+      }
+    }
+  ]
+}

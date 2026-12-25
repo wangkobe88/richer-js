@@ -730,43 +730,43 @@ pub fn run_build_gmgn_wallet_profiles_with_args(
     }
 }
 
-fn read_dotenv_key(root: &Path, key: &str) -> Option<String> {
+/// Read one key from `<root>/config/.env` using the shared `dotenv@16.6.1`
+/// parser (`richer_core::dotenv`): full quoting/escape/comment/export/`: `
+/// semantics, BOM/CRLF/multiline support, and later duplicate keys in the
+/// file win over earlier ones (Node `parse()` object assignment).
+pub fn read_dotenv_key(root: &Path, key: &str) -> Option<String> {
     let path: PathBuf = root.join("config").join(".env");
     let text = std::fs::read_to_string(path).ok()?;
-    for raw_line in text.lines() {
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let line = line.strip_prefix("export ").unwrap_or(line).trim();
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key {
-                let mut val = v.trim().to_string();
-                let bytes = val.as_bytes();
-                if bytes.len() >= 2
-                    && ((bytes[0] == b'"' && bytes[bytes.len() - 1] == b'"')
-                        || (bytes[0] == b'\'' && bytes[bytes.len() - 1] == b'\''))
-                {
-                    val = val[1..val.len() - 1].to_string();
-                }
-                return Some(val);
-            }
-        }
+    richer_core::dotenv::parse_to_map(&text).remove(key)
+}
+
+/// Resolve a key with Node `dotenv.config()` precedence: a present process
+/// env value always wins (even if empty); otherwise read `config/.env`.
+/// `root` is evaluated lazily only when the process env is absent.
+pub fn resolve_dotenv_key_with<F>(
+    process_value: Option<std::ffi::OsString>,
+    key: &str,
+    root: F,
+) -> Option<String>
+where
+    F: FnOnce() -> Option<PathBuf>,
+{
+    if let Some(v) = process_value {
+        return Some(v.to_string_lossy().into_owned());
     }
-    None
+    let root = root()?;
+    read_dotenv_key(&root, key)
 }
 
 /// Resolve `GMGN_API_KEY` (process env wins over `config/.env`, matching dotenv).
 pub fn resolve_gmgn_api_key() -> Option<String> {
-    if let Some(v) = std::env::var_os("GMGN_API_KEY") {
-        return Some(v.to_string_lossy().into_owned());
-    }
-    let root = std::env::var("RJ_ROOT")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::current_dir().ok())?;
-    read_dotenv_key(&root, "GMGN_API_KEY")
+    resolve_dotenv_key_with(std::env::var_os("GMGN_API_KEY"), "GMGN_API_KEY", || {
+        std::env::var("RJ_ROOT")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::current_dir().ok())
+    })
 }
 
 pub fn run_cli_subcommand(args: &[String]) -> i32 {
