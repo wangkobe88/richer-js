@@ -45,8 +45,8 @@ const activeOn = (arm) => R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCh
 
 console.log('A. 版本 / 常量 / 注册 / 门行');
 check('A1 版本 FP183 / PT333 / SPT8 不变；常量（新 0.33 + 休眠 15/20/7）；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.QUIET_HOLD_POST_BIGBUY_CHURN_HIGH_MIN_TPS, 0.33);
   assert.strictEqual(FP.QUIET_HOLD_MCAP_LOW_MAX_BNB, 15);
@@ -63,16 +63,16 @@ check('A2 注册：四臂均在 ACTIVATION_ONLY / GATE_ARM_CODES 单码；首位
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
   }
   const actArr = [...FP.ACTIVATION_ONLY_ARM_CODES];
-  assert.deepStrictEqual(actArr.slice(0, 5), [ARM_CHURN, ARM_MCAP, ARM_TOP2, ARM_REB, 'organic_max_block_buy_wallets_low']);
+  assert.deepStrictEqual(actArr.slice(0, 6), ['mm_late_famous_sell_pending', ARM_CHURN, ARM_MCAP, ARM_TOP2, ARM_REB, 'organic_max_block_buy_wallets_low']);
   const gateArr = Object.keys(FP.GATE_ARM_CODES);
-  assert.deepStrictEqual(gateArr.slice(0, 5), [ARM_CHURN, ARM_MCAP, ARM_TOP2, ARM_REB, 'organic_max_block_buy_wallets_low']);
+  assert.deepStrictEqual(gateArr.slice(0, 6), ['mm_late_famous_sell_pending', ARM_CHURN, ARM_MCAP, ARM_TOP2, ARM_REB, 'organic_max_block_buy_wallets_low']);
   assert.strictEqual(FP.factorGateCategory(ARM_CHURN), 'liquidity');
   assert.strictEqual(FP.factorGateCategory(ARM_MCAP), 'liquidity');
   assert.strictEqual(FP.factorGateCategory(ARM_TOP2), 'participation');
   assert.strictEqual(FP.factorGateCategory(ARM_REB), 'entry');
   for (const a of ALL_ARMS) assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[a], FP.factorGateCategory(a));
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 120);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 118);
 });
 check('A3 churn 真值表：>=0.33 命中（恰线 0.33 / 1 / 10）；<0.33 放过（含 mustKeep 0.29 / 0.2 / 0.05 / 0）；null/缺键/NaN/非有限 fail-open', () => {
   for (const v of [0.33, 0.3300001, 0.5, 1, 10]) {
@@ -101,7 +101,7 @@ check('A4 休眠臂真值不发生漂移：mcap<=15 / top2>=20 / rebound<=7 各�
 });
 check('A5 buildFactorGates 门行：前四行依序四臂；label/value/line/hit/category 形状正确；总门行 119', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { tradesPerSecSinceFirstBigBuy05: 0.33, marketCap: 15, top2HolderCircPct: 20, reboundFromLow5sPct: 7 } });
-  assert.strictEqual(r.gates.length, 119);
+  assert.strictEqual(r.gates.length, 120);
   assert.deepStrictEqual(r.gates.slice(0, 4).map((g) => g.id), [ARM_CHURN, ARM_MCAP, ARM_TOP2, ARM_REB]);
   const g0 = row(r, ARM_CHURN);
   assert.strictEqual(g0.label, '活跃度流动性·首个大买单后换手仍高');
@@ -276,7 +276,7 @@ check('C1 前端镜像类别与后端逐项一致；模板 ?v=531', () => {
   assert.strictEqual(jsMap[ARM_TOP2], 'participation');
   assert.strictEqual(jsMap[ARM_REB], 'entry');
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=531'));
+  assert.ok(html.includes('experiment_signals.js?v=532'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出/路由 policy 字面', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -295,7 +295,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出/路
   assert.ok(fp.includes('QUIET_HOLD_TOP2_CONCENTRATED_MIN_PCT, armQuietHoldTop2Concentrated,'));
   assert.ok(fp.includes('HHR_WEAK_REBOUND_LOW_MAX_PCT, armHhrWeakReboundLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT333';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT334';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['quiet_hold_post_bigbuy_churn_high'],"));
   assert.ok(!rs.includes("factorCheckArmActivate: ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated'],"));
   assert.ok(rs.includes("'high_hold_rise_concentration_low'],"));
