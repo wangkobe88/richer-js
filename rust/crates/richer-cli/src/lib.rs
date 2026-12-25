@@ -1,4 +1,9 @@
-//! Unified Rust CLI library (M0 skeleton + M1 parity drivers + M2 backtest).
+//! Unified Rust CLI library (Rust-first default entry; legacy JS oracle retained).
+//!
+//! `richer-cli` is the default CLI entry for this repository (wrapped by
+//! `bin/richer-cli`). Legacy JS entries (`main.js`, `src/run-engine.js`,
+//! `src/web-server.js`) are kept in place as oracle/fallback only; see
+//! `legacy/README.md`.
 
 pub mod backtest;
 pub mod backtest_prod;
@@ -37,13 +42,15 @@ pub mod strategy_tools;
 pub mod tools_json;
 pub mod wallet_profiles;
 
-use std::process::ExitCode;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
 
 pub fn usage() -> String {
     [
-        "richer 0.1.0 — richer-js Rust backend migration",
+        "richer 0.1.0 — richer-js Rust-first backend (legacy JS oracle retained)",
         "",
-        "用法: richer <subcommand> [args...]",
+        "用法: richer-cli <subcommand> [args...]",
         "",
         "子命令:",
         "  parity condition         从 stdin 读条件用例（JSON 数组或 JSONL），调用 richer-strategy",
@@ -85,11 +92,17 @@ pub fn usage() -> String {
         "  scan-copy-trade-clusters [--from-cache] [--commit] [--help]",
         "                           跟单簇钱包扫描 → copy-wallet-roster.json（DB=真实 PostgREST）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
-        "  engine -e <id> [...]     虚拟/实盘交易引擎（M5：DB/策略包/锁/状态；live 需 --approve-live）\n  run-engine -e <id>       虚拟引擎别名（等价 run-engine.js；拒绝 live）",
-        "  collector                实时采集器（M4 接入）",
-        "  web                      Web 后端（M6 接入）",
+        "  engine -e <id> [...]     虚拟/实盘交易引擎（M5：DB/策略包/锁/状态；live 需 --approve-live）",
+        "  run-engine -e <id>       虚拟引擎别名（等价 run-engine.js；拒绝 live）",
+        "  start-experiment -e <id> main.js start-experiment 的 Rust 等价入口（= engine；live 需 --approve-live）",
+        "  web [args...]            委托同目录 richer-web 启动本地 Web 后端（默认入口 bin/richer-web / npm run web；本地 only，182 禁止）",
         "  parity                   JS↔Rust 对拍工具（M1+ 接入）",
-        "  status                   打印迁移骨架状态",
+        "  status                   打印迁移阶段与默认入口状态",
+        "",
+        "说明:",
+        "  - 实时采集器内嵌于 `engine`（不提供独立 `collector` 子命令）；TokenCreate 历史回填用 richer-collector 的 `backfill-token-creates` 二进制。",
+        "  - `web` 委托同目录 `richer-web` 二进制（或 RICHER_WEB_BIN）；`npm run web` 经 `bin/richer-web` 包装并缺省注入 --repo-root。",
+        "  - 默认入口 Rust-first（bin/richer-cli、bin/richer-web）；JS 旧入口（main.js / src/run-engine.js / src/web-server.js）保留为 legacy/oracle，见 legacy/README.md。",
     ]
     .join("\n")
 }
@@ -98,19 +111,93 @@ pub fn status_json() -> serde_json::Value {
     serde_json::json!({
         "name": "richer-cli",
         "version": env!("CARGO_PKG_VERSION"),
-        "migrationStage": "M3-real-transport-write",
+        "migrationStage": "M7-rust-default",
+        "defaultLanguage": "rust",
+        "defaultEntries": {
+            "cli": "bin/richer-cli",
+            "web": "bin/richer-web"
+        },
         "subcommands": [
             "backtest", "build-wallet-profiles", "scan-unknown-factors",
             "cheat-regression", "golden-dog-miss", "build-token-profiles",
             "build-gmgn-wallet-profiles", "gmgn-wallet-profiles", "gmgn-token-forensics", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
-            "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
-            "build-machine-wallets-roster", "scan-copy-trade-clusters", "daily-parse", "case-sync", "engine", "run-engine", "collector", "web",
+            "exp-cleanup", "exp-cleanup-list", "exp-cleanup-archive", "exp-cleanup-delete", "exp-cleanup-readback",
+            "backtest-token-case", "build-sybil-clusters",
+            "build-machine-wallets-roster", "scan-copy-trade-clusters", "daily-parse", "case-sync",
+            "engine", "run-engine", "start-experiment", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
-        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) + M3 tools real PostgREST read/write gateways (service key; clone/strategy repo/case-sync/backtest-token-case create/exp-cleanup writes wired; see docs/rust-migration/specs/tools/analysis-tools.md §9) implemented",
+        "note": "Rust-default / JS-legacy consolidation (phase 1): Rust is the default language and entry (richer-cli / richer-web, launched via bin/ wrappers); legacy JS runtime entries (main.js, src/run-engine.js, src/web-server.js, narrative/news-monitor) are retained in place as oracle/fallback (see legacy/README.md) — physical JS cleanup is phase 2 after live cutover. Gate0 non-migrated modules remain legacy JS: narrative engine / Jev v1 / gang / legacy preBuy / default-off GMGN / OPB / news-monitor. Real-time collector is embedded in `engine` (no standalone collector subcommand; historical TokenCreate backfill = richer-collector's backfill-token-creates bin); `web` delegates to the sibling richer-web binary.",
     })
+}
+
+const WEB_USAGE: &str = "\
+用法: richer-cli web [args...]
+  委托同目录 richer-web 二进制启动本地 Web 后端（默认入口：npm run web / bin/richer-web）。
+  本地 only（默认监听 127.0.0.1，182 禁止启动 web）；参数原样透传：
+    --env-file <path>   dotenv 路径（缺省 <repo-root>/config/.env）
+    --repo-root <path>  仓库根（bin/richer-web 包装缺省注入当前仓库根）
+    --host <addr>       监听地址（缺省 127.0.0.1）
+  也可直接运行 richer-web；端口由 WEB_PORT 决定（缺省 3000）。";
+
+/// Resolve the `richer-web` binary for the `web` subcommand.
+///
+/// Precedence: explicit non-empty `RICHER_WEB_BIN` (must be an existing file;
+/// a stale override fails loud instead of silently falling back) -> sibling
+/// `richer-web` next to the current executable. Legacy JS `src/web-server.js`
+/// is never invoked.
+pub fn resolve_web_bin() -> Option<PathBuf> {
+    let override_val = std::env::var_os("RICHER_WEB_BIN");
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
+    resolve_web_bin_from(override_val.as_deref(), exe_dir.as_deref())
+}
+
+fn resolve_web_bin_from(override_val: Option<&OsStr>, exe_dir: Option<&Path>) -> Option<PathBuf> {
+    if let Some(v) = override_val {
+        if !v.is_empty() {
+            let path = PathBuf::from(v);
+            return if path.is_file() { Some(path) } else { None };
+        }
+    }
+    let dir = exe_dir?;
+    let candidate = dir.join(format!("richer-web{}", std::env::consts::EXE_SUFFIX));
+    if candidate.is_file() { Some(candidate) } else { None }
+}
+
+pub fn run_web_subcommand(args: &[String]) -> i32 {
+    if args
+        .iter()
+        .any(|a| matches!(a.as_str(), "--help" | "-h" | "help"))
+    {
+        println!("{WEB_USAGE}");
+        return 0;
+    }
+    let Some(bin) = resolve_web_bin() else {
+        eprintln!(
+            "richer-cli web: 未找到 richer-web 二进制（RICHER_WEB_BIN 未设置或不可执行，且当前可执行文件同目录下无 richer-web）。\n  构建：cargo build --release --offline --manifest-path rust/Cargo.toml -p richer-web --bin richer-web\n  或运行 bin/richer-web / npm run web（本地 only，182 禁止启动 web）。"
+        );
+        return 2;
+    };
+    match Command::new(&bin).args(args).status() {
+        Ok(status) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                if let Some(sig) = status.signal() {
+                    return 128 + sig;
+                }
+            }
+            status.code().unwrap_or(1)
+        }
+        Err(e) => {
+            eprintln!("richer-cli web: 启动 {} 失败: {e}", bin.display());
+            1
+        }
+    }
 }
 
 /// Unified CLI dispatch returning an integer exit code.
@@ -168,6 +255,13 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("engine") => engine::run_cli_subcommand(&args[1..]),
         Some("run-engine") => engine::run_cli_subcommand_with(&args[1..], true),
         Some("start-experiment") => engine::run_cli_subcommand(&args[1..]),
+        Some("web") => run_web_subcommand(&args[1..]),
+        Some("collector") => {
+            eprintln!(
+                "richer-cli: 没有独立的 collector 子命令——实时采集器内嵌在 `richer-cli engine` 进程中运行；TokenCreate 历史回填请用 richer-collector 的 `backfill-token-creates` 二进制。"
+            );
+            2
+        }
         Some("parity") => match args.get(1).map(String::as_str) {
             Some("condition") => condition::run_batch(),
             Some("condition-bench") => condition::run_bench(),
@@ -204,7 +298,7 @@ mod tests {
         for c in [
             "backtest",
             "engine",
-            "collector",
+            "start-experiment",
             "web",
             "parity",
             "parity condition",
@@ -213,5 +307,81 @@ mod tests {
         ] {
             assert!(u.contains(c), "usage 缺 {c}");
         }
+        assert!(
+            u.contains("内嵌于 `engine`"),
+            "usage 应说明实时采集器内嵌于 engine"
+        );
+        assert!(
+            u.contains("legacy/README.md"),
+            "usage 应指向 legacy/README.md 旧 JS 归档说明"
+        );
+    }
+
+    #[test]
+    fn web_bin_resolution_prefers_override_and_sibling() {
+        let dir = std::env::temp_dir().join(format!("richer-cli-webbin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sibling = dir.join(format!("richer-web{}", std::env::consts::EXE_SUFFIX));
+        let override_file = dir.join("override-web");
+        std::fs::write(&sibling, b"#!/bin/sh\n").unwrap();
+        std::fs::write(&override_file, b"#!/bin/sh\n").unwrap();
+
+        // sibling found when no override
+        assert_eq!(resolve_web_bin_from(None, Some(&dir)), Some(sibling.clone()));
+        // empty override behaves like unset
+        assert_eq!(
+            resolve_web_bin_from(Some(OsStr::new("")), Some(&dir)),
+            Some(sibling.clone())
+        );
+        // explicit override wins over sibling
+        assert_eq!(
+            resolve_web_bin_from(Some(override_file.as_os_str()), Some(&dir)),
+            Some(override_file.clone())
+        );
+        // stale override fails loud — never silently falls back to sibling
+        assert_eq!(
+            resolve_web_bin_from(Some(OsStr::new("/definitely/not/here")), Some(&dir)),
+            None
+        );
+        // missing sibling + no override
+        assert_eq!(resolve_web_bin_from(None, None), None);
+        let empty_dir = dir.join("empty");
+        std::fs::create_dir_all(&empty_dir).unwrap();
+        assert_eq!(resolve_web_bin_from(None, Some(&empty_dir)), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn web_subcommand_dispatches_and_fails_loud() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("richer-cli-webspawn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("fake-richer-web");
+        std::fs::write(&script, b"#!/bin/sh\nexit 7\n").unwrap();
+        let mut perms = std::fs::metadata(&script).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&script, perms).unwrap();
+
+        let prev = std::env::var_os("RICHER_WEB_BIN");
+        // stale override -> usage error 2 (fail loud, no JS fallback)
+        std::env::set_var("RICHER_WEB_BIN", "/definitely/not/here");
+        assert_eq!(run_cli(&["web".to_string()]), 2);
+        // valid override -> spawn and propagate child exit code
+        std::env::set_var("RICHER_WEB_BIN", &script);
+        assert_eq!(run_cli(&["web".to_string()]), 7);
+        // --help handled locally without spawning
+        assert_eq!(run_cli(&["web".to_string(), "--help".to_string()]), 0);
+        // collector is explained and rejected, never dispatched
+        assert_eq!(run_cli(&["collector".to_string()]), 2);
+
+        match prev {
+            Some(v) => std::env::set_var("RICHER_WEB_BIN", v),
+            None => std::env::remove_var("RICHER_WEB_BIN"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

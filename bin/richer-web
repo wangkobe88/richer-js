@@ -1,0 +1,68 @@
+#!/bin/sh
+# Rust-first launcher for the richer-web local server binary.
+#
+# Resolution order (release preferred over debug):
+#   1. $RICHER_WEB_BIN (explicit override; must be executable)
+#   2. $CARGO_TARGET_DIR/{release,debug}/richer-web (when CARGO_TARGET_DIR is set)
+#   3. <repo>/rust/target/{release,debug}/richer-web
+#
+# The wrapper defaults --repo-root to this repository root (richer-web's
+# compiled-in default points at the crate source directory and is not valid
+# for a deployed tree). Explicit --repo-root/--repo-root=... wins.
+# Local-only contract: binds 127.0.0.1 by default; never start web on 182.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+
+resolve_bin() {
+  bin_name=$1
+  if [ -n "${RICHER_WEB_BIN:-}" ]; then
+    if [ -f "$RICHER_WEB_BIN" ] && [ -x "$RICHER_WEB_BIN" ]; then
+      printf '%s\n' "$RICHER_WEB_BIN"
+      return 0
+    fi
+    return 1
+  fi
+  if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    for profile in release debug; do
+      candidate="$CARGO_TARGET_DIR/$profile/$bin_name"
+      if [ -x "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+  fi
+  for profile in release debug; do
+    candidate="$repo_root/rust/target/$profile/$bin_name"
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if bin=$(resolve_bin richer-web); then
+  has_repo_root=0
+  for arg in "$@"; do
+    case "$arg" in
+      --repo-root|--repo-root=*) has_repo_root=1 ;;
+    esac
+  done
+  if [ "$has_repo_root" -eq 0 ]; then
+    exec "$bin" --repo-root "$repo_root" "$@"
+  else
+    exec "$bin" "$@"
+  fi
+fi
+
+if [ -n "${RICHER_WEB_BIN:-}" ]; then
+  echo "bin/richer-web: RICHER_WEB_BIN 指向的路径不存在或不可执行: $RICHER_WEB_BIN" >&2
+else
+  echo "bin/richer-web: 未找到已构建的 richer-web 二进制（已查找 \$RICHER_WEB_BIN、\$CARGO_TARGET_DIR/{release,debug}、$repo_root/rust/target/{release,debug}）。" >&2
+  echo "  构建：cargo build --release --offline --manifest-path rust/Cargo.toml -p richer-web --bin richer-web" >&2
+  echo "  或指定：RICHER_WEB_BIN=/path/to/richer-web bin/richer-web ..." >&2
+  echo "  legacy JS Web 入口保留在 src/web-server.js（见 legacy/README.md），不是默认入口。" >&2
+fi
+exit 127

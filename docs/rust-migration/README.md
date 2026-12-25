@@ -428,3 +428,17 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **M3/M4**：fixture specSha 元数据同步 `5462da687`/合并 `6353a0ec0`（point-type/collector-core/external-market；766 条 0 错配；`fixture-index` stats 116,897,907；670 passed）；其余同 r8。
 - **M7**：冻结前验证 `dbab78d10`（workspace 2048 passed/0 failed/3 ignored；-D warnings 0；flake 根因 + 修复 `cac3c3667`；specSha 漂移已由 `6353a0ec0` 结案；仍留 `a0e2144d` 锚、`collector`/`web` 未分派 + stale `migrationStage`/`engine.rs`、debug 二进制过期、runbook refresh、无冻结/回滚演练/live canary）；仅准备，未开始。
 - **台账**：`fixture-index.json` 核对无改动（783 磁盘 = 17 meta + 766 small；766 条 0 错配；116,897,907 bytes；12,801 cases / 42,261 ops；parent 187）；`ledger.json` r9 全链 + QA 索引 134 + 在途/阻塞 + 新 fixtures 条目（perf4/quote-map B1/m5 shadow/live canary/m7 freeze verification）+ specSha 4 项更新；`test-matrix.json` QA 索引 134 + r9 进度/命令/newOrChangedAtR9；`divergence.json` 核对 56 条无 pending（未改）。
+
+## Rust-first 收拢（2026-12-25 第一阶段；默认入口切换 + legacy JS 归档索引；不构成 Gate 批准）
+
+> 报告：`gates/rust-first-consolidation-report.md`；旧 JS 归档索引：`legacy/README.md`、`legacy/js/manifest.json`。分支 `feat/rust-first-consolidation`（基于最新 `origin/main` `3b996f18f`；初始基线 `5518c2975`，期间 origin/main 由并行 Agent Team Rust 切换推进，已 rebase）；零 DB/零网络/零 182 操作；不移动/删除任何 JS 运行时文件。
+
+- **用户 2026-12-25 指令**：「JS 的代码作为旧版本，也进行收拢，之后系统默认的语言是 Rust……整个系统的方方面面，都切换为 Rust」。本阶段（phase 1）落地默认入口/文档/归档索引；JS 运行时物理收拢（移至 `legacy/js/`）列为 live 切 Rust 并验证后的 phase 2（步骤/风险见 `legacy/README.md` §5 与报告）。
+- **默认入口改 Rust-first**：`package.json` 的 `start`/`dev`/`experiment`/`cli` → `bin/richer-cli`；`web` → `bin/richer-web`；新增 `engine`/`backtest`/`build:rust`/`test:rust`；新增薄 shell 包装 `bin/richer-cli`（`RICHER_CLI_BIN` → `CARGO_TARGET_DIR` → `rust/target`，缺省 `RJ_ROOT=<repo>`）、`bin/richer-web`（同款查找 + 缺省注入 `--repo-root <repo>`）；缺二进制清晰报错 exit 127，不回落 JS。`npm test`/`test:changed`/`sync:test-locks` 与 Gate 0 旧 JS 服务/工具脚本（`narrative-engine`/`case-regression`/`narrative-sample*`/`news-*`）保留为 legacy/oracle（文档标注）。
+- **`richer-cli` 修复（runbook §6 三项闭合）**：
+  - `status_json().migrationStage`：`M3-real-transport-write` → `M7-rust-default`；新增 `defaultLanguage: "rust"`、`defaultEntries: {cli: "bin/richer-cli", web: "bin/richer-web"}`；`subcommands` 移除 `collector`、补 `start-experiment` / `exp-cleanup-{list,archive,delete,readback}`、保留 `web`。
+  - `web` 已分派：`--help` 本地打印用法 exit 0；否则 spawn 同目录 `richer-web`（或 `RICHER_WEB_BIN`）透传退出码；缺失/失效 fail-loud exit 2（不回落 JS）。`collector` 不再列为子命令：入口打印「实时采集内嵌于 `engine`；TokenCreate 回填用 `backfill-token-creates`」并 exit 2；usage 同步加说明行与 legacy/README.md 指向。
+  - `engine.rs` 顶部过期注释已修（`production signing is fail-loud unavailable` → 生产接入 pure-Rust secp256k1 signer + `ProdTraderFactory`，真实链广播/回执尚未经通过的 live canary 验证）；`run-engine` 拒 live 提示同步为 `richer-cli engine -e <id> --approve-live`（legacy JS 注记）。
+  - 测试：`m2_t8_cli` 断言同步 + 新增 `web` 分派/解析/lib 单测；`RUSTFLAGS="-D warnings" cargo test -p richer-cli --offline`（临时提供未跟踪 `config/strategy-packs/trading-standard-v1.json` 供既有 `tools_cli7`，测后已删）**33 result lines / 300 passed / 0 failed / 0 ignored**。
+- **文档**：顶层 `README.md` 与 `CLAUDE.md`（仅默认入口/命令区/入口/单测/live/Web 默认说明）改为 Rust-first，保留历史台账链接与全部规则正文；`legacy/README.md` 给 A/B/C/D 分类（A Rust 现役面；B oracle/fixtures/recorders；C 旧 JS 运行时入口；D 历史一次性清单）、冻结 tag 计划（建议 `legacy-js-final-20261225`，本分支不建不推）、回退方式、Gate 0 不迁清单、phase-2 物理迁移步骤与风险；`legacy/js/manifest.json` + `legacy/js/d-tmp-zero-ref.txt`（672 个 `scripts/tmp-*` 中 588 个零外部文本引用候选，仅清单不删）。
+- **未变更/未验证**：JS 运行时文件零移动零修改（`main.js`/`src/**`/`scripts/**`/`test/**`/`plugins/**` 与 main 一致）；182 主树/生产 live `a000d92c`/叙事 worker 未触碰；Rust live 真实 canary 仍未通过（B-LIVE-1/B-LIVE-2），Gate 5/7 未批；phase 2 物理迁移在 live 切 Rust 并验证后另立任务。

@@ -1,0 +1,59 @@
+#!/bin/sh
+# Rust-first launcher for the richer-cli binary.
+#
+# Resolution order (release preferred over debug):
+#   1. $RICHER_CLI_BIN (explicit override; must be executable)
+#   2. $CARGO_TARGET_DIR/{release,debug}/richer-cli (when CARGO_TARGET_DIR is set)
+#   3. <repo>/rust/target/{release,debug}/richer-cli
+#
+# This wrapper contains no JS logic and never falls back to the legacy JS entry
+# points (main.js / src/run-engine.js). See legacy/README.md for those.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+repo_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+
+resolve_bin() {
+  bin_name=$1
+  if [ -n "${RICHER_CLI_BIN:-}" ]; then
+    if [ -f "$RICHER_CLI_BIN" ] && [ -x "$RICHER_CLI_BIN" ]; then
+      printf '%s\n' "$RICHER_CLI_BIN"
+      return 0
+    fi
+    return 1
+  fi
+  if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    for profile in release debug; do
+      candidate="$CARGO_TARGET_DIR/$profile/$bin_name"
+      if [ -x "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+  fi
+  for profile in release debug; do
+    candidate="$repo_root/rust/target/$profile/$bin_name"
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if bin=$(resolve_bin richer-cli); then
+  # Default RJ_ROOT to this worktree when unset; explicit env wins.
+  RJ_ROOT="${RJ_ROOT:-$repo_root}"
+  export RJ_ROOT
+  exec "$bin" "$@"
+fi
+
+if [ -n "${RICHER_CLI_BIN:-}" ]; then
+  echo "bin/richer-cli: RICHER_CLI_BIN 指向的路径不存在或不可执行: $RICHER_CLI_BIN" >&2
+else
+  echo "bin/richer-cli: 未找到已构建的 richer-cli 二进制（已查找 \$RICHER_CLI_BIN、\$CARGO_TARGET_DIR/{release,debug}、$repo_root/rust/target/{release,debug}）。" >&2
+  echo "  构建：cargo build --release --offline --manifest-path rust/Cargo.toml -p richer-cli --bin richer-cli" >&2
+  echo "  或指定：RICHER_CLI_BIN=/path/to/richer-cli bin/richer-cli <子命令> ..." >&2
+  echo "  legacy JS 旧入口保留在 main.js / src/run-engine.js（见 legacy/README.md），不是默认入口。" >&2
+fi
+exit 127

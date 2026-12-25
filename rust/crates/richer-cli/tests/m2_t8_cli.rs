@@ -1148,16 +1148,29 @@ fn parse_backtest_args_contract() {
 
 #[test]
 fn cli_usage_status_and_binary_names() {
-    assert!(usage().contains("backtest -e <id> [--force]"));
+    let u = usage();
+    assert!(u.contains("backtest -e <id> [--force]"));
+    assert!(u.contains("start-experiment -e <id>"));
+    assert!(u.contains("web [args...]"));
+    assert!(u.contains("内嵌于 `engine`"), "collector 应说明嵌入 engine: {u}");
+    assert!(u.contains("legacy/README.md"));
     let st = status_json();
     assert_eq!(st["name"], "richer-cli");
-    assert_eq!(st["migrationStage"], "M3-real-transport-write");
+    assert_eq!(st["migrationStage"], "M7-rust-default");
+    assert_eq!(st["defaultLanguage"], "rust");
+    assert_eq!(st["defaultEntries"]["cli"], "bin/richer-cli");
+    assert_eq!(st["defaultEntries"]["web"], "bin/richer-web");
     let subs = st["subcommands"].as_array().unwrap();
     assert!(subs.iter().any(|s| s == "backtest"));
     assert!(subs.iter().any(|s| s == "parity condition"));
+    assert!(subs.iter().any(|s| s == "start-experiment"));
+    assert!(subs.iter().any(|s| s == "web"));
+    assert!(!subs.iter().any(|s| s == "collector"), "collector 不提供独立子命令");
     assert_eq!(run_cli(&["--help".into()]), 0);
     assert_eq!(run_cli(&["status".into()]), 0);
     assert_eq!(run_cli(&["backtest".into(), "--help".into()]), 0);
+    assert_eq!(run_cli(&["web".into(), "--help".into()]), 0);
+    assert_eq!(run_cli(&["collector".into()]), 2);
     assert_eq!(run_cli(&["parity".into()]), 0);
     assert_eq!(run_cli(&["parity".into(), "nope".into()]), 2);
     assert_eq!(run_cli(&["nope".into()]), 2);
