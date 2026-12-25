@@ -298,6 +298,58 @@ fn metadata_acc_merge_same_batch_and_cross_batch() {
 }
 
 #[test]
+fn metadata_acc_preserves_base_only_keys_on_same_batch_merge() {
+    // Regression lock for the metadata deep-merge fast path: when two
+    // pending updates for the same signal both carry metadata, keys that
+    // exist only in the earlier update must survive the later override,
+    // in original JS spread key order.
+    let sink = TestSink::new();
+    let logger = RecordingLogger::new();
+    let clock = FixedClock::from_i64(NOW_MS);
+    let sleeper = RecordingSleeper::new();
+    let buf = BacktestWriteBuffer::new(&sink, Some(&logger), &clock, &sleeper, base_opts());
+    buf.add_signal_update(
+        jv("\"s1\""),
+        jv(r#"{"metadata":{"keep":9,"a":1},"executed":false}"#),
+    );
+    buf.add_signal_update(
+        jv("\"s1\""),
+        jv(r#"{"metadata":{"a":2,"b":3},"executed":true}"#),
+    );
+    let stats = buf.flush(EXP);
+    assert_eq!(stats.signals_updated, 1);
+    let calls = sink.calls();
+    assert_eq!(calls.len(), 1);
+    match &calls[0] {
+        Call::UpdateSignal(id, data) => {
+            assert_eq!(id, &jv("\"s1\""));
+            assert_eq!(
+                data.stringify(),
+                r#"{"metadata":{"keep":9,"a":2,"b":3},"executed":true}"#
+            );
+        }
+        other => panic!("expected update, got {:?}", other),
+    }
+
+    // Cross-batch merge must still see the accumulator seeded when the first
+    // update arrived with no pending insert row (empty-accumulator fast path).
+    buf.add_signal_update(jv("\"s1\""), jv(r#"{"metadata":{"c":4}}"#));
+    let stats2 = buf.flush(EXP);
+    assert_eq!(stats2.signals_updated, 1);
+    let calls2 = sink.calls();
+    assert_eq!(calls2.len(), 2);
+    match &calls2[1] {
+        Call::UpdateSignal(_, data) => {
+            assert_eq!(
+                data.stringify(),
+                r#"{"metadata":{"keep":9,"a":2,"b":3,"c":4}}"#
+            );
+        }
+        other => panic!("expected update, got {:?}", other),
+    }
+}
+
+#[test]
 fn swap_swap_later_and_empty_flush() {
     let sink = TestSink::new();
     let logger = RecordingLogger::new();

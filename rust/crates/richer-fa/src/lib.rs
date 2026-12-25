@@ -63,6 +63,7 @@ pub mod util;
 pub mod wallet;
 pub mod window_floor;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use indexmap::IndexMap;
@@ -102,6 +103,10 @@ pub struct FactorAggregator {
     pub(crate) ignore_launch_price_bnb: bool,
     pub(crate) flap_p0_cache_path: Option<String>,
     pub(crate) flap_p0_cache: Option<IndexMap<String, f64>>,
+    /// Optional speculative precomputed fit results keyed by
+    /// `flap_p0_fingerprint_hex(first 35 fit ticks)`. Used only on an exact
+    /// fingerprint match; misses fall through to the inline fit.
+    pub(crate) flap_fit_seed: Option<HashMap<String, f64>>,
     pub(crate) states: IndexMap<String, TokenState>,
     pub(crate) traded_block_chains_by_token: IndexMap<String, Vec<TradedBlockPrice>>,
     pub(crate) traded_block_counts_by_token: IndexMap<String, i64>,
@@ -149,6 +154,7 @@ impl FactorAggregator {
             ignore_launch_price_bnb: config.ignore_launch_price_bnb,
             flap_p0_cache_path: config.flap_p0_cache_path,
             flap_p0_cache: None,
+            flap_fit_seed: None,
             states: IndexMap::new(),
             traded_block_chains_by_token: IndexMap::new(),
             traded_block_counts_by_token: IndexMap::new(),
@@ -178,6 +184,12 @@ impl FactorAggregator {
 
     pub fn shared_handle(&self) -> Arc<Mutex<SharedFaState>> {
         Arc::clone(&self.shared)
+    }
+
+    pub fn seed_flap_fit_cache(&mut self, entries: HashMap<String, f64>) {
+        if !entries.is_empty() {
+            self.flap_fit_seed = Some(entries);
+        }
     }
 
     pub fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent> {

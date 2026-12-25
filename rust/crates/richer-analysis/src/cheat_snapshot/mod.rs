@@ -221,7 +221,7 @@ fn build_snapshot_data(
         _ => Vec::new(),
     };
     let mut sorted = raw_items;
-    v8_sort_by(&mut sorted, |a, b| {
+    let row_cmp = |a: &JsVal, b: &JsVal| -> std::cmp::Ordering {
         let ba = {
             let v = prop(a, "block_number");
             if is_nullish(&v) { jz() } else { v }
@@ -242,7 +242,16 @@ fn build_snapshot_data(
             if is_nullish(&v) { jz() } else { v }
         };
         cmp_diff(to_num(&la), to_num(&lb))
-    });
+    };
+    // Chain-order rows are already non-decreasing for the comparator in the
+    // common case; V8 TimSort detects the ascending run and leaves such input
+    // in place, so skipping the sort is order-identical.
+    let already_sorted = sorted
+        .windows(2)
+        .all(|w| row_cmp(&w[0], &w[1]) != std::cmp::Ordering::Greater);
+    if !already_sorted {
+        v8_sort_by(&mut sorted, row_cmp);
+    }
 
     let created_ms_raw: Option<f64> = {
         let tm_truthy = token_meta.js_truthy();

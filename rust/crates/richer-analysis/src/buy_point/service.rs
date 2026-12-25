@@ -1018,13 +1018,13 @@ impl BuyPointCheckService {
                 Ok(v) => v,
                 Err(msg) => return Err(msg),
             };
-            let rows = if mem.js_truthy() {
+            let rows_val = if mem.js_truthy() {
                 prop(&mem, "rows")
             } else {
                 JsVal::Undefined
             };
-            let row_list = match &rows {
-                JsVal::Array(items) if !items.is_empty() => items.as_ref().clone(),
+            let row_count = match &rows_val {
+                JsVal::Array(items) if !items.is_empty() => items.len(),
                 _ => {
                     self.stats.insufficient_history += 1;
                     return Ok(JsVal::object_pairs([
@@ -1035,13 +1035,12 @@ impl BuyPointCheckService {
                     ]));
                 }
             };
-            let rows_val = JsVal::array(row_list.clone());
             let mem_partial = matches!(prop(&mem, "partial"), JsVal::Bool(true));
             if mem_partial {
                 self.stats.insufficient_history += 1;
                 let anchor_raw = prop(&mem, "anchorTickCount");
                 let anchor_tc = if anchor_raw.is_nullish() {
-                    JsVal::Number(row_list.len() as f64)
+                    JsVal::Number(row_count as f64)
                 } else {
                     anchor_raw
                 };

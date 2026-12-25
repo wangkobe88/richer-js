@@ -17,14 +17,32 @@ use crate::FactorAggregator;
 pub(crate) const WASH_TICK_MIN_BNB: f64 = 0.02;
 
 /// JS `tick.sender_address || tick.trader_address || null`.
-pub fn tick_wallet_addr(tick: &FaTick) -> Option<String> {
+pub fn tick_wallet_addr(tick: &FaTick) -> Option<&str> {
     if let Some(s) = js_truthy_str(tick.sender_address.as_ref()) {
-        return Some(s.to_string());
+        return Some(s);
     }
     if let Some(s) = js_truthy_str(tick.trader_address.as_ref()) {
-        return Some(s.to_string());
+        return Some(s);
     }
     None
+}
+
+/// `roster.contains(wallet.toLowerCase())` without allocating when `wallet`
+/// is already ASCII lowercase (the common case).
+fn roster_contains_lower(roster: &Option<IndexSet<String>>, wallet: &str) -> bool {
+    match roster {
+        Some(s) if !s.is_empty() => {
+            if wallet
+                .bytes()
+                .all(|b| b < 0x80 && !b.is_ascii_uppercase())
+            {
+                s.contains(wallet)
+            } else {
+                s.contains(&wallet.to_lowercase())
+            }
+        }
+        _ => false,
+    }
 }
 
 pub(crate) struct WalletVars {
@@ -70,12 +88,12 @@ fn roster_raw_has(roster: &Option<IndexSet<String>>, wallet: &str) -> bool {
 pub(crate) fn apply_wallet_aggregation(
     state: &mut TokenState,
     tick: &FaTick,
+    wallet_addr: Option<&str>,
     vars: WalletVars,
     fp: &FactorParams,
     shared: &SharedFaState,
     ignore_launch_price_bnb: bool,
 ) -> Result<(), crate::types::FaError> {
-    let wallet_addr = tick_wallet_addr(tick);
     let ts = tick.timestamp.unwrap_or(0.0);
 
     // Slot 1 (T4g, JS L3680–3684): EPR wallet row runs at the very top of
@@ -96,7 +114,7 @@ pub(crate) fn apply_wallet_aggregation(
     }
 
     // Step 3 (T4e, JS L3691–3693): entry-small-sell bundle state.
-    if let Some(w) = wallet_addr.as_deref() {
+    if let Some(w) = wallet_addr {
         if vars.bnb_amount > 0.0 {
             crate::entry_small_sell::track_entry_small_sell_bundle(
                 state,
@@ -115,7 +133,7 @@ pub(crate) fn apply_wallet_aggregation(
         vars.is_buy,
         vars.bnb_amount,
         vars.block_number,
-        wallet_addr.as_deref(),
+        wallet_addr,
     );
 
     // Step 5 (T4e, JS L3705–3712): `_sellBlockMap` (no walletAddr gate on map/amount).
@@ -127,7 +145,7 @@ pub(crate) fn apply_wallet_aggregation(
                 .entry(bn)
                 .or_insert_with(crate::types::SellBlockEntry::default);
             se.bnb += vars.bnb_amount;
-            if let Some(w) = wallet_addr.as_deref() {
+            if let Some(w) = wallet_addr {
                 se.wallets.insert(w.to_lowercase());
             }
         }
@@ -139,7 +157,7 @@ pub(crate) fn apply_wallet_aggregation(
         &tick.token_address,
         vars.block_number,
         vars.is_buy,
-        wallet_addr.as_deref(),
+        wallet_addr,
         vars.bnb_amount,
         fp,
     )?;
@@ -149,7 +167,7 @@ pub(crate) fn apply_wallet_aggregation(
         if let Some(create_hash) = state.create_tx_hash.as_deref() {
             if !create_hash.is_empty() && tick.tx_hash.as_deref() == Some(create_hash) {
                 state._dev_self_buy_tokens += vars.token_amount;
-                if let Some(w) = wallet_addr.as_deref() {
+                if let Some(w) = wallet_addr {
                     state._dev_wallets.insert(w.to_lowercase());
                 }
             }
@@ -161,7 +179,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 9: `_slowDevBuyRing` push + amortized prune (T4d; JS L3744–3761).
     if vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             state._slow_dev_buy_ring.push(SlowDevBuyEv {
                 ts,
                 blk: vars.block_number,
@@ -184,7 +202,7 @@ pub(crate) fn apply_wallet_aggregation(
     }
 
     // Step 10: T4b `_walletEvents` push + 600s prune (JS L3766–3772; Lead signed T4b).
-    if let Some(w) = wallet_addr.as_deref() {
+    if let Some(w) = wallet_addr {
         if vars.bnb_amount > 0.0 {
             state._wallet_events.push(WalletEvent {
                 ts,
@@ -209,7 +227,7 @@ pub(crate) fn apply_wallet_aggregation(
         vars.bc_ring_enabled,
         ts,
         vars.is_buy,
-        wallet_addr.as_deref(),
+        wallet_addr,
         vars.bnb_amount,
     );
 
@@ -219,11 +237,11 @@ pub(crate) fn apply_wallet_aggregation(
         vars.is_buy,
         vars.bnb_amount,
         vars.block_number,
-        wallet_addr.as_deref(),
+        wallet_addr,
     );
 
     // Step 13: net token block (walletAddr && tokenAmount > 0).
-    if let Some(w) = wallet_addr.as_deref() {
+    if let Some(w) = wallet_addr {
         if vars.token_amount > 0.0 {
             let delta = if vars.is_buy {
                 vars.token_amount
@@ -232,7 +250,12 @@ pub(crate) fn apply_wallet_aggregation(
             };
             let prev = state._wallet_net_tokens.get(w).copied().unwrap_or(0.0);
             let cur = prev + delta;
-            state._wallet_net_tokens.insert(w.to_string(), cur);
+            match state._wallet_net_tokens.get_mut(w) {
+                Some(v) => *v = cur,
+                None => {
+                    state._wallet_net_tokens.insert(w.to_string(), cur);
+                }
+            }
 
             // 13c (T4e, JS L3795): round-trip / same-block equal-BNB pair tracking.
             crate::roundtrip::round_trip_note_tick(
@@ -269,11 +292,7 @@ pub(crate) fn apply_wallet_aggregation(
             }
 
             // 13e: smart big-position peak (T4d; JS L3828–3833).
-            if shared
-                .smart_money_wallets
-                .as_ref()
-                .map_or(false, |s| !s.is_empty() && s.contains(&w.to_lowercase()))
-            {
+            if roster_contains_lower(&shared.smart_money_wallets, w) {
                 let sp_seq = match vars.block_number {
                     Some(bn) => {
                         (bn as f64) * 1e7
@@ -309,13 +328,13 @@ pub(crate) fn apply_wallet_aggregation(
                     .as_ref()
                     .map_or(false, |s| !s.is_empty());
                 if famous_ok {
-                    let wlc = w.to_lowercase();
-                    let famous_has = shared
-                        .famous_copy_wallets
-                        .as_ref()
-                        .map_or(false, |s| s.contains(&wlc));
+                    let famous_has = roster_contains_lower(&shared.famous_copy_wallets, w);
                     let g = if famous_has {
-                        groups.get(&wlc).cloned()
+                        if w.bytes().all(|b| b < 0x80 && !b.is_ascii_uppercase()) {
+                            groups.get(w).cloned()
+                        } else {
+                            groups.get(&w.to_lowercase()).cloned()
+                        }
                     } else {
                         None
                     };
@@ -374,9 +393,15 @@ pub(crate) fn apply_wallet_aggregation(
                             .copied()
                             .map(js_or_zero)
                             .unwrap_or(0.0);
-                        state
-                            ._wallet_routed_buy_bnb
-                            .insert(w.to_string(), prev_routed + vars.bnb_amount);
+                        let next_routed = prev_routed + vars.bnb_amount;
+                        match state._wallet_routed_buy_bnb.get_mut(w) {
+                            Some(v) => *v = next_routed,
+                            None => {
+                                state
+                                    ._wallet_routed_buy_bnb
+                                    .insert(w.to_string(), next_routed);
+                            }
+                        }
                     }
                 }
             }
@@ -384,16 +409,22 @@ pub(crate) fn apply_wallet_aggregation(
 
         // Step 14: K group (independent of tokenAmount), incl. T4d gmgn/cohort.
         if vars.is_buy {
-            state._buyer_addresses.insert(w.to_string());
+            if !state._buyer_addresses.contains(w) {
+                state._buyer_addresses.insert(w.to_string());
+            }
             let prev_vol = state
                 ._buyer_volume
                 .get(w)
                 .copied()
                 .map(js_or_zero)
                 .unwrap_or(0.0);
-            state
-                ._buyer_volume
-                .insert(w.to_string(), prev_vol + vars.bnb_amount);
+            let next_vol = prev_vol + vars.bnb_amount;
+            match state._buyer_volume.get_mut(w) {
+                Some(v) => *v = next_vol,
+                None => {
+                    state._buyer_volume.insert(w.to_string(), next_vol);
+                }
+            }
             if !state._gmgn_buyer_seen.contains(w) {
                 state._gmgn_buyer_seen.insert(w.to_string());
                 let profiled = shared
@@ -426,21 +457,27 @@ pub(crate) fn apply_wallet_aggregation(
                 }
             }
         } else {
-            state._seller_addresses.insert(w.to_string());
+            if !state._seller_addresses.contains(w) {
+                state._seller_addresses.insert(w.to_string());
+            }
             let prev_vol = state
                 ._seller_volume
                 .get(w)
                 .copied()
                 .map(js_or_zero)
                 .unwrap_or(0.0);
-            state
-                ._seller_volume
-                .insert(w.to_string(), prev_vol + vars.bnb_amount);
+            let next_vol = prev_vol + vars.bnb_amount;
+            match state._seller_volume.get_mut(w) {
+                Some(v) => *v = next_vol,
+                None => {
+                    state._seller_volume.insert(w.to_string(), next_vol);
+                }
+            }
         }
     }
 
     // Step 15: `_walletDump` + `_dumpTouch` (T4d; JS L3941–3957).
-    if let Some(w) = wallet_addr.as_deref() {
+    if let Some(w) = wallet_addr {
         if vars.bnb_amount > 0.0 {
             crate::dump::dump_record_tick(
                 state,
@@ -456,7 +493,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.1: smartBot backfill (defer only).
     if vars.smart_bot_eligible && vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.smart_bot_wallets, w) {
                 let prev = state
                     ._smart_bot_buy_bnb
@@ -473,7 +510,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.2: famous near-launch buy backfill (raw gate).
     if vars.smart_bot_eligible && vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.famous_copy_wallets, w) {
                 crate::famous::count_famous_near_launch_buy(
                     state,
@@ -487,7 +524,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.3: deferred wash direction backfill.
     if vars.deferred && vars.bnb_amount >= WASH_TICK_MIN_BNB {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             let entry = state
                 ._wash_dirs
                 .entry(w.to_string())
@@ -502,7 +539,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.4: famous flow + launch-zone flow backfill (raw; buy/sell).
     if vars.smart_bot_eligible {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.famous_copy_wallets, w) {
                 crate::famous::note_famous_flow(state, vars.is_buy, vars.bnb_amount, ts, fp);
                 crate::famous::note_famous_launch_zone_flow(
@@ -518,7 +555,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.5: famous any-buy lastAt backfill (no smartBotEligible gate).
     if vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.famous_copy_wallets, w) {
                 set_max_last_at(&mut state._famous_any_buy_last_at, ts);
             }
@@ -527,7 +564,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.6: smart flow backfill (raw; buy/sell).
     if vars.smart_bot_eligible {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.smart_money_wallets, w) {
                 crate::famous::note_smart_flow(state, vars.is_buy, vars.bnb_amount, ts, fp);
             }
@@ -536,7 +573,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.7: famous/smart lifetime + early buy backfill.
     if vars.smart_bot_eligible && vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             crate::famous::note_famous_lifetime_buy(
                 state,
                 w,
@@ -557,7 +594,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.8: smart any-buy lastAt backfill (no smartBotEligible gate).
     if vars.is_buy {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.smart_money_wallets, w) {
                 set_max_last_at(&mut state._smart_any_buy_last_at, ts);
             }
@@ -566,7 +603,7 @@ pub(crate) fn apply_wallet_aggregation(
 
     // Step 16.9: machine flow ring (raw gate; buy positive / sell negative).
     if vars.bnb_amount > 0.0 {
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             if roster_raw_has(&shared.machine_wallets, w) {
                 state._machine_flow_ring.push(MachineFlowEv {
                     ts,
@@ -599,7 +636,7 @@ pub(crate) fn apply_wallet_aggregation(
                 vars.bnb_amount > 0.0
             };
             if passes_amt {
-                if let Some(w) = wallet_addr.as_deref() {
+                if let Some(w) = wallet_addr {
                     if crate::inflow::is_inflow_wallet(w, shared) {
                         let wkey = crate::types::JsKey::Str(w.to_string());
                         let bnkey = crate::types::JsKey::Num(bn as f64);
@@ -626,7 +663,7 @@ pub(crate) fn apply_wallet_aggregation(
         let ts_opt = tick.timestamp;
         if vars.deferred {
             let ev_wallet = if vars.token_amount > 0.0 {
-                wallet_addr.clone()
+                wallet_addr.map(|w| w.to_string())
             } else {
                 None
             };
@@ -641,7 +678,7 @@ pub(crate) fn apply_wallet_aggregation(
                 state,
                 bn,
                 ts_opt,
-                wallet_addr.as_deref(),
+                wallet_addr,
                 vars.is_buy,
                 vars.token_amount,
             );
@@ -659,7 +696,7 @@ pub(crate) fn apply_wallet_aggregation(
         vars.bnb_amount,
         vars.block_number,
         ts,
-        wallet_addr.as_deref(),
+        wallet_addr,
         fp,
         shared,
     );
@@ -686,21 +723,23 @@ pub(crate) fn apply_wallet_aggregation(
             crate::block_tables::apply_block_buy_tables(
                 state,
                 bn,
-                wallet_addr.as_deref(),
+                wallet_addr,
                 vars.token_amount,
                 vars.bnb_amount,
                 ts,
             );
         }
-        if let Some(w) = wallet_addr.as_deref() {
+        if let Some(w) = wallet_addr {
             // JS L4258–4275: `_evenBuyBuckets` (T4d write point) + `_buyBlockTrack`.
             if vars.bnb_amount >= fp.early_uniform_dust_bnb {
                 let ek = even_bucket_key(vars.bnb_amount);
-                state
+                let bucket = state
                     ._even_buy_buckets
                     .entry(ek)
-                    .or_insert_with(IndexSet::new)
-                    .insert(w.to_string());
+                    .or_insert_with(IndexSet::new);
+                if !bucket.contains(w) {
+                    bucket.insert(w.to_string());
+                }
                 if let Some(bn) = vars.block_number {
                     crate::block_tables::buy_block_track(state, bn, w, vars.bnb_amount);
                 }
@@ -726,7 +765,7 @@ pub(crate) fn apply_wallet_aggregation(
     crate::launch::launch_tail_writes(
         state,
         vars.is_buy,
-        wallet_addr.as_deref(),
+        wallet_addr,
         vars.block_number,
         ts,
         vars.bnb_amount,
@@ -801,7 +840,7 @@ impl crate::FactorAggregator {
             &mut shared_guard,
             ts,
             is_buy,
-            mkt_wallet.as_deref(),
+            mkt_wallet,
         )?;
 
         // T4g (JS L4397–4408): EPR pending wallet dequeue by tick key.
@@ -820,6 +859,7 @@ impl crate::FactorAggregator {
         apply_wallet_aggregation(
             state,
             tick,
+            mkt_wallet,
             WalletVars {
                 is_buy,
                 bnb_amount,
@@ -857,7 +897,7 @@ impl crate::FactorAggregator {
                 tick.log_index,
                 is_buy,
                 bnb_amount,
-                slam_wallet.as_deref(),
+                slam_wallet,
                 price_acc,
             );
         }

@@ -1648,3 +1648,9 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - `serde_to_js`/`js_to_serde` 改为直接 `serde_json::Value ↔ JsonValue` 转换（不再 stringify+parse）：数值保留 JS `JSON.stringify`→`serde_json::from_str` 的整数/浮点存储选择（安全整数直存；>2^53 且 <1e21 整数走 JS 最短十进制字符串解析；±0→0；非有限→null），Raw 保持旧 `serde_json::from_str(raw)`；差分/随机测试锁定。
 - `BacktestWriteBuffer::add_signal_insert`/`add_signal_update` 用引用 + `obj_spread_entries` 减少 metadata 深克隆，合并键序、覆盖优先级、跨批 accumulator、错误注入/日志语义不变。
 - `ProdReplaySink::direct_signal_insert` 新增 opt-in 异步模式（仅 `richer-cli backtest` 启用）：后台线程执行同款 `insert_rows` + 同款 WARN 文案；`ReplaySink::drain_direct_writes`（默认 no-op）在 `ReplayEngine::run` finally 调用 + `Drop` join；默认同步路径与 `m2_cli_prod` 既有断言逐字保持。详见 `gates/m2-perf-round3-report.md`。
+
+## 附录：M2 perf round 4 写缓冲/计数注记（2026-12-25；不改变 §3 语义）
+
+- `ProdReplaySink` 新增 opt-in 后台周期 flush（见 backtest-engine round4 附录）；flush 统计/行内容/键序/日志格式不变；`BacktestWriteBuffer` 的 flush gate 保证后台周期 flush 与终态 flush 串行，`drain_background_flushes`/Drop 确保全部批次落地后才停止/退出。
+- `add_signal_update` metadata 合并新增 `obj_spread_with_metadata`（避免深克隆随后被覆盖的 metadata）与 accumulator 为空时一次拷贝快路径；base-only key、覆盖优先级、同批/跨批键序与旧 `obj_spread+obj_set` 语义逐位一致（`m2_write_buffer::metadata_acc_preserves_base_only_keys_on_same_batch_merge` 锁定）。
+- 新增测试：`m2_perf_round4` 6 项（flap 预计算命中/miss、TokenMetaMap 索引、FA prune 顺序、eligibility 差分、run/stop drain 顺序）；`m2_cli_prod` +2（异步定期 flush 非阻塞/顺序/drain/Drop/错误日志/默认同步）；`m2_write_buffer` +1。详见 `gates/m2-perf-round4-report.md`。

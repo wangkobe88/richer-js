@@ -205,8 +205,8 @@ pub struct MemPullResult {
     pub capped: bool,
 }
 
-const PULL_LIMIT: usize = 3000;
-const HEAD_LIMIT: usize = 300;
+pub(crate) const PULL_LIMIT: usize = 3000;
+pub(crate) const HEAD_LIMIT: usize = 300;
 
 fn nullish_get<'a>(row: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
     match row.get(key) {
@@ -215,7 +215,7 @@ fn nullish_get<'a>(row: &'a JsonValue, key: &str) -> Option<&'a JsonValue> {
     }
 }
 
-fn tick_ts_for_anchor(row: &JsonValue) -> f64 {
+pub(crate) fn tick_ts_for_anchor(row: &JsonValue) -> f64 {
     if let Some(vt) = nullish_get(row, "vt") {
         return vt.js_to_number();
     }
@@ -228,14 +228,14 @@ fn tick_ts_for_anchor(row: &JsonValue) -> f64 {
     }
 }
 
-fn template_field(row: &JsonValue, key: &str) -> String {
+pub(crate) fn template_field(row: &JsonValue, key: &str) -> String {
     match row.get(key) {
         Some(v) => v.js_to_string(),
         None => "undefined".to_string(),
     }
 }
 
-fn apply_block_time_patch(rows: &mut [JsonValue]) -> Result<(), String> {
+pub(crate) fn apply_block_time_patch(rows: &mut [JsonValue]) -> Result<(), String> {
     for r in rows.iter_mut() {
         if r.as_object().is_none() {
             continue;

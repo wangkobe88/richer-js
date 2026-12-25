@@ -254,26 +254,20 @@ impl FactorAggregator {
         let now = now_ms;
         let mut pruned = 0i64;
 
-        let mut stage1_remove: Vec<String> = Vec::new();
-        for (addr, state) in self.states.iter() {
-            if state.position_count() > 0 {
-                continue;
-            }
-            if held_tokens.contains(addr) {
-                continue;
+        // Stage 1: order-preserving single-pass retain. Equivalent to the
+        // previous `shift_remove` loop (same predicate, same remaining order),
+        // but O(n) instead of O(n²) element moves on a large TokenState map.
+        let before = self.states.len();
+        self.states.retain(|addr, state| {
+            if state.position_count() > 0 || held_tokens.contains(addr) {
+                return true;
             }
             let last_tick = truthy_or_zero_f64(state.last_tick_at.unwrap_or(0.0));
             let created = truthy_or_zero_f64(state.created_at_ms);
             let last_alive = js_max2(last_tick, created);
-            if now - last_alive > max_age_ms {
-                stage1_remove.push(addr.clone());
-            }
-        }
-        for addr in stage1_remove {
-            if self.states.shift_remove(&addr).is_some() {
-                pruned += 1;
-            }
-        }
+            !(now - last_alive > max_age_ms)
+        });
+        pruned += (before - self.states.len()) as i64;
 
         if (self.states.len() as f64) > self.max_tracked_tokens {
             let mut candidates: Vec<(String, f64)> = Vec::new();
@@ -296,14 +290,15 @@ impl FactorAggregator {
             } else {
                 candidates.len() as f64
             };
+            let mut drop_set = std::collections::HashSet::with_capacity(candidates.len());
             let mut i = 0usize;
             while (i as f64) < limit {
-                let addr = candidates[i].0.clone();
-                if self.states.shift_remove(&addr).is_some() {
-                    pruned += 1;
-                }
+                drop_set.insert(candidates[i].0.as_str());
                 i += 1;
             }
+            let before = self.states.len();
+            self.states.retain(|addr, _| !drop_set.contains(addr.as_str()));
+            pruned += (before - self.states.len()) as i64;
         }
 
         self.stats.pruned_tokens += pruned;

@@ -603,6 +603,22 @@ impl BacktestEngineRun for ProdBacktestEngine {
             run_load_pipeline(&mut input).map_err(load_err)?
         };
 
+        // Speculative flap P0 fit precompute (pure CPU): fits are keyed by the
+        // exact first-35-fit-tick fingerprint; FA only consumes a hit on an
+        // exact match, otherwise it falls back to the inline fit.
+        {
+            let fit_workers = std::thread::available_parallelism()
+                .map(|n| n.get().min(4))
+                .unwrap_or(2);
+            let seed = richer_backtest::flap_precompute::precompute_flap_p0_cache(
+                &pipeline.ticks,
+                &token_meta,
+                fa.inner().factor_params(),
+                fa.inner().ignore_launch_price_bnb(),
+                fit_workers,
+            );
+            fa.inner_mut().seed_flap_fit_cache(seed);
+        }
         let mut replay_cfg = ReplayConfig::from_backtest(&cfg, &bundle);
         replay_cfg.processed_data_points = pipeline.processed_data_points as u64;
         replay_cfg.graduation_trace_token_meta_key_order = Some(addresses.clone());
@@ -614,7 +630,8 @@ impl BacktestEngineRun for ProdBacktestEngine {
             cfg.write_buffer_enabled,
             self.sleeper.clone(),
         )
-        .with_async_direct_signal_inserts(true);
+        .with_async_direct_signal_inserts(true)
+        .with_async_periodic_flush(true);
         let mut replay = ReplayEngine::new(
             replay_cfg,
             self.clock.clone(),

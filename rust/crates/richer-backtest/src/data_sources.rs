@@ -30,9 +30,19 @@ pub const GRAD_BATCH: usize = 50;
 
 /// Insertion-ordered token meta map (`_tokenMeta`): JS `Map.set` semantics
 /// (existing key overwrites value in place, keeping first insertion position).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct TokenMetaMap {
     entries: Vec<(String, JsonValue)>,
+    /// Key -> entry position (keeps `entries` insertion order while making
+    /// `get`/`set` O(1); register_token/token lookup previously scanned all
+    /// ~17k tokens linearly on every call).
+    index: std::collections::HashMap<String, usize>,
+}
+
+impl PartialEq for TokenMetaMap {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries == other.entries
+    }
 }
 
 impl TokenMetaMap {
@@ -52,15 +62,19 @@ impl TokenMetaMap {
         self.entries
     }
     pub fn get(&self, key: &str) -> Option<&JsonValue> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+        self.index
+            .get(key)
+            .and_then(|i| self.entries.get(*i))
+            .map(|(_, v)| v)
     }
     pub fn keys(&self) -> Vec<String> {
         self.entries.iter().map(|(k, _)| k.clone()).collect()
     }
     pub fn set(&mut self, key: String, value: JsonValue) {
-        if let Some(pos) = self.entries.iter().position(|(k, _)| *k == key) {
+        if let Some(pos) = self.index.get(&key).copied() {
             self.entries[pos].1 = value;
         } else {
+            self.index.insert(key.clone(), self.entries.len());
             self.entries.push((key, value));
         }
     }

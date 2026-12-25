@@ -16,6 +16,7 @@ pub mod data_sources;
 pub mod determinism;
 pub mod engine;
 pub mod engine_load;
+pub mod flap_precompute;
 pub mod gate0;
 pub mod gzip;
 pub mod init;

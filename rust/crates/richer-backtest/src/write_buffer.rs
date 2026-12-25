@@ -312,6 +312,40 @@ fn obj_spread_entries(
     JsonValue::Object(out)
 }
 
+/// `{...existing, ...update, metadata: merged}` without deep-cloning the
+/// existing/update metadata values that the override immediately discards.
+/// Key order mirrors `obj_spread` followed by `obj_set(.., "metadata", ..)`.
+fn obj_spread_with_metadata(existing: &JsonValue, update: &JsonValue, merged_md: JsonValue) -> JsonValue {
+    let mut out: Vec<(String, JsonValue)> = Vec::new();
+    let mut md: Option<JsonValue> = Some(merged_md);
+    if let JsonValue::Object(e) = existing {
+        for (k, v) in e {
+            if k == "metadata" {
+                out.push((k.clone(), md.take().unwrap_or(JsonValue::Null)));
+            } else {
+                out.push((k.clone(), v.clone()));
+            }
+        }
+    }
+    if let JsonValue::Object(e) = update {
+        for (k, v) in e {
+            if k == "metadata" {
+                if let Some(m) = md.take() {
+                    out.push((k.clone(), m));
+                }
+            } else if let Some(slot) = out.iter_mut().find(|(ek, _)| ek == k) {
+                slot.1 = v.clone();
+            } else {
+                out.push((k.clone(), v.clone()));
+            }
+        }
+    }
+    if let Some(m) = md.take() {
+        out.push(("metadata".to_string(), m));
+    }
+    JsonValue::Object(out)
+}
+
 fn js_template_value(v: Option<&JsonValue>) -> String {
     match v {
         None => "undefined".to_string(),
@@ -789,9 +823,25 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                     Some(JsonValue::Object(e)) => Some(e.as_slice()),
                     _ => None,
                 };
-            let merged_acc = obj_spread_entries(acc_entries, current_over);
-            inner.acc_set(key, merged_acc.clone());
-            obj_set(&mut update, "metadata", merged_acc);
+            if acc_entries.is_empty() {
+                // `{...{}, ...current_over}` == current_over itself. When update
+                // metadata is already an object, keep it in place and store the
+                // same object as the accumulator (one copy instead of two).
+                match current_over {
+                    Some(entries) => {
+                        inner.acc_set(key, JsonValue::Object(entries.to_vec()));
+                    }
+                    None => {
+                        let empty = JsonValue::Object(Vec::new());
+                        inner.acc_set(key, empty.clone());
+                        obj_set(&mut update, "metadata", empty);
+                    }
+                }
+            } else {
+                let merged_acc = obj_spread_entries(acc_entries, current_over);
+                inner.acc_set(key, merged_acc.clone());
+                obj_set(&mut update, "metadata", merged_acc);
+            }
         }
         // Merge with existing pending update for same signalId
         let existing_idx = inner.pending_signal_updates.iter().position(|u| {
@@ -804,9 +854,8 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 let up_md = obj_get(&update, "metadata").filter(|m| m.truthy());
                 match (ex_md, up_md) {
                     (Some(a), Some(b)) => {
-                        let mut top = obj_spread(existing_ref, &update);
-                        obj_set(&mut top, "metadata", obj_spread(a, b));
-                        top
+                        let merged_md = obj_spread(a, b);
+                        obj_spread_with_metadata(existing_ref, &update, merged_md)
                     }
                     _ => obj_spread(existing_ref, &update),
                 }

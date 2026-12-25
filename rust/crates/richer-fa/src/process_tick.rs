@@ -101,6 +101,7 @@ impl FactorAggregator {
             traded_block_counts_by_token,
             flap_p0_cache_path,
             flap_p0_cache,
+            flap_fit_seed,
             logger,
             events,
             ignore_launch_price_bnb,
@@ -220,7 +221,7 @@ impl FactorAggregator {
 
         // Step 15: wash directions (direct path only).
         if !defer_wallet && bnb_amount >= WASH_TICK_MIN_BNB {
-            if let Some(w) = wallet_addr.as_deref() {
+            if let Some(w) = wallet_addr {
                 let entry = state
                     ._wash_dirs
                     .entry(w.to_string())
@@ -295,7 +296,7 @@ impl FactorAggregator {
         // T4d price-segment write point A (JS L2575–2594): full-area any-buy lastAt
         // (raw roster gates; no priceReliable/defer gate).
         if is_buy {
-            if let Some(w) = wallet_addr.as_deref() {
+            if let Some(w) = wallet_addr {
                 let is_famous_raw = shared_guard
                     .famous_copy_wallets
                     .as_ref()
@@ -361,7 +362,7 @@ impl FactorAggregator {
                     bnb_amount > 0.0
                 };
                 if passes_amt {
-                    if let Some(w) = wallet_addr.as_deref() {
+                    if let Some(w) = wallet_addr {
                         if inflow::is_inflow_wallet(w, &shared_guard) {
                             let wkey = crate::types::JsKey::Str(w.to_string());
                             let bnkey = crate::types::JsKey::Num(bn as f64);
@@ -431,6 +432,7 @@ impl FactorAggregator {
             let res = apply_wallet_aggregation(
                 state,
                 tick,
+                wallet_addr,
                 WalletVars {
                     is_buy,
                     bnb_amount,
@@ -487,7 +489,7 @@ impl FactorAggregator {
                 log_idx,
                 is_buy,
                 bnb_amount,
-                wallet_addr.as_deref(),
+                wallet_addr,
                 if price_accepted { Some(price_bnb) } else { None },
             );
         }
@@ -535,17 +537,34 @@ impl FactorAggregator {
                     price_bnb,
                 ));
                 if state._launch_fit_ticks.len() >= 35 {
-                    let ticks = std::mem::take(&mut state._launch_fit_ticks);
-                    let path = flap_p0_cache_path.as_ref().map(|s| s.as_str());
-                    let p0 = fit_flap_p0_with_cache(
-                        &ticks,
-                        path,
-                        flap_p0_cache,
-                        logger.as_deref(),
-                    );
-                    if let Some(v) = p0 {
-                        if v > 0.0 {
-                            state.launch_price_bnb = v;
+                    let mut offloaded = false;
+                    if flap_p0_cache_path.is_none() {
+                        if let Some(seed) = flap_fit_seed.as_ref() {
+                            let fp = crate::flap_p0::flap_p0_fingerprint_hex(
+                                &state._launch_fit_ticks,
+                            );
+                            if let Some(v) = seed.get(&fp).copied() {
+                                if v > 0.0 {
+                                    std::mem::take(&mut state._launch_fit_ticks);
+                                    state.launch_price_bnb = v;
+                                    offloaded = true;
+                                }
+                            }
+                        }
+                    }
+                    if !offloaded {
+                        let ticks = std::mem::take(&mut state._launch_fit_ticks);
+                        let path = flap_p0_cache_path.as_ref().map(|s| s.as_str());
+                        let p0 = fit_flap_p0_with_cache(
+                            &ticks,
+                            path,
+                            flap_p0_cache,
+                            logger.as_deref(),
+                        );
+                        if let Some(v) = p0 {
+                            if v > 0.0 {
+                                state.launch_price_bnb = v;
+                            }
                         }
                     }
                 }
@@ -599,7 +618,7 @@ impl FactorAggregator {
             // and gated by `!deferWallet`.
             if !defer_wallet {
                 // Common wallet checks + raw roster gates.
-                let w_opt = wallet_addr.as_deref();
+                let w_opt = wallet_addr;
                 let famous_raw = w_opt.map_or(false, |w| {
                     shared_guard
                         .famous_copy_wallets
@@ -758,7 +777,7 @@ impl FactorAggregator {
             bnb_amount,
             price_bnb,
             price_reliable,
-            if defer_wallet { None } else { wallet_addr.as_deref() },
+            if defer_wallet { None } else { wallet_addr },
         )?;
 
         // Step 39: quiet state machine (T4b, JS L3126–3153).

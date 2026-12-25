@@ -532,7 +532,7 @@ pub fn js_relational_primitives(
 /// each key once at compile time instead of per evaluation.
 #[derive(Debug, Clone)]
 pub struct FactorObject {
-    entries: Vec<(String, JsValue)>,
+    entries: Vec<(Cow<'static, str>, JsValue)>,
     slots: Vec<FactorSlot>,
 }
 
@@ -561,6 +561,15 @@ impl FactorObject {
     }
 
     pub fn from_entries(entries: Vec<(String, JsValue)>) -> Self {
+        let converted: Vec<(Cow<'static, str>, JsValue)> =
+            entries.into_iter().map(|(k, v)| (Cow::Owned(k), v)).collect();
+        Self::from_cow_entries(converted)
+    }
+
+    /// Constructor for callers whose keys are already `'static` strings (e.g.
+    /// the FA `FactorMap` whose keys are static `Cow::Borrowed` literals):
+    /// avoids one heap allocation per key on every evaluation frame.
+    pub fn from_cow_entries(entries: Vec<(Cow<'static, str>, JsValue)>) -> Self {
         let n = entries.len();
         let slots = if n == 0 {
             Vec::new()
@@ -569,7 +578,7 @@ impl FactorObject {
             let mut slots = vec![EMPTY_SLOT; cap];
             let mask = cap - 1;
             for (i, (k, _)) in entries.iter().enumerate() {
-                let hash = fast_hash_str(k);
+                let hash = fast_hash_str(k.as_ref());
                 let mut p = (hash as usize) & mask;
                 while slots[p].idx != u32::MAX {
                     p = (p + 1) & mask;
@@ -609,7 +618,7 @@ impl FactorObject {
             }
             if slot.hash == hash {
                 let (k, v) = unsafe { self.entries.get_unchecked(slot.idx as usize) };
-                if k == key {
+                if k.as_ref() == key {
                     return Some(v);
                 }
             }
@@ -634,12 +643,15 @@ impl FactorObject {
         }
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&String, &JsValue)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&Cow<'static, str>, &JsValue)> {
         self.entries.iter().map(|(k, v)| (k, v))
     }
 
     pub fn into_map(self) -> BTreeMap<String, JsValue> {
-        self.entries.into_iter().collect()
+        self.entries
+            .into_iter()
+            .map(|(k, v)| (k.into_owned(), v))
+            .collect()
     }
 }
 
@@ -655,7 +667,7 @@ impl PartialEq for FactorObject {
             && self
                 .entries
                 .iter()
-                .all(|(k, v)| other.get_str(k).map(|w| v == w).unwrap_or(false))
+                .all(|(k, v)| other.get_str(k.as_ref()).map(|w| v == w).unwrap_or(false))
     }
 }
 
