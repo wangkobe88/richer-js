@@ -2,15 +2,15 @@
 //! batch sizes, retry/downgrade, phase order, update pool concurrency, upsert.
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use richer_backtest::js_json::{self, JsonValue};
 use richer_backtest::logging::{LogLevel, RecordingLogger};
 use richer_backtest::runtime::RecordingSleeper;
 use richer_backtest::write_buffer::{
     self, BacktestWriteBuffer, DbError, PostgrestClient, SupabaseWriteSink, TokenStatusUpdate,
-    WriteBufferOptions, WriteSink,
+    WriteBufferOptions, WriteBufferStats, WriteSink,
 };
 use richer_core::FixedClock;
 
@@ -727,4 +727,435 @@ fn upsert_retry_downgrade_and_supabase_sink_adapter() {
     assert!(pcalls[1].starts_with("update_signal strategy_signals s1 "));
     assert!(pcalls[2].contains(r#""updated_at":"2026-01-01T00:00:00.000Z""#));
     assert_eq!(pcalls[3], "upsert u 1 k");
+}
+
+// ── M2 perf round 2: concurrent phase-2 inserts / error isolation / flush gate ──
+
+#[derive(Default)]
+struct BarrierState {
+    arrived: Vec<String>,
+    timed_out: usize,
+    active_phase2: usize,
+    peak_phase2: usize,
+}
+
+struct BarrierSink {
+    calls: Mutex<Vec<Call>>,
+    barrier: Mutex<BarrierState>,
+    cv: Condvar,
+}
+
+impl BarrierSink {
+    fn new() -> Self {
+        Self {
+            calls: Mutex::new(Vec::new()),
+            barrier: Mutex::new(BarrierState::default()),
+            cv: Condvar::new(),
+        }
+    }
+    fn record(&self, c: Call) -> Result<(), DbError> {
+        let phase2_table = match &c {
+            Call::Insert(t, _) if t != "strategy_signals" => Some(t.clone()),
+            _ => None,
+        };
+        self.calls.lock().unwrap().push(c);
+        if let Some(table) = phase2_table {
+            {
+                let mut b = self.barrier.lock().unwrap();
+                b.active_phase2 += 1;
+                if b.active_phase2 > b.peak_phase2 {
+                    b.peak_phase2 = b.active_phase2;
+                }
+            }
+            let mut needs_wait = false;
+            {
+                let mut b = self.barrier.lock().unwrap();
+                if !b.arrived.iter().any(|t| t == &table) {
+                    b.arrived.push(table.clone());
+                    needs_wait = true;
+                }
+                if b.arrived.len() >= 3 {
+                    self.cv.notify_all();
+                }
+            }
+            if needs_wait {
+                let deadline = Instant::now() + Duration::from_millis(1500);
+                let mut b = self.barrier.lock().unwrap();
+                while b.arrived.len() < 3 {
+                    let now = Instant::now();
+                    if now >= deadline {
+                        b.timed_out += 1;
+                        break;
+                    }
+                    let (g, _) = self.cv.wait_timeout(b, deadline - now).unwrap();
+                    b = g;
+                }
+                if b.arrived.len() >= 3 {
+                    self.cv.notify_all();
+                }
+            }
+            // Keep all three concurrent calls in flight long enough that any
+            // per-batch fan-out (instead of per-table worker) exceeds cap 3.
+            std::thread::sleep(Duration::from_millis(25));
+            let mut b = self.barrier.lock().unwrap();
+            b.active_phase2 -= 1;
+        }
+        Ok(())
+    }
+}
+
+impl WriteSink for BarrierSink {
+    fn insert(&self, table: &str, rows: &[JsonValue]) -> Result<(), DbError> {
+        self.record(Call::Insert(table.to_string(), rows.to_vec()))
+    }
+    fn update_signal(&self, signal_id: &JsonValue, update_data: &JsonValue) -> Result<(), DbError> {
+        self.record(Call::UpdateSignal(signal_id.clone(), update_data.clone()))
+    }
+    fn update_token_status(
+        &self,
+        experiment_id: &JsonValue,
+        token_address: &JsonValue,
+        status: &JsonValue,
+        updated_at: &str,
+    ) -> Result<(), DbError> {
+        self.record(Call::UpdateTokenStatus(
+            experiment_id.clone(),
+            token_address.clone(),
+            status.clone(),
+            updated_at.to_string(),
+        ))
+    }
+    fn upsert(&self, table: &str, rows: &[JsonValue], on_conflict: &str) -> Result<(), DbError> {
+        self.record(Call::Upsert(
+            table.to_string(),
+            rows.to_vec(),
+            on_conflict.to_string(),
+        ))
+    }
+}
+
+fn flatten_inserts(calls: &[Call], table: &str) -> Vec<JsonValue> {
+    let mut out = Vec::new();
+    for c in calls {
+        if let Call::Insert(t, rows) = c {
+            if t == table {
+                out.extend(rows.iter().cloned());
+            }
+        }
+    }
+    out
+}
+
+fn insert_batch_sizes(calls: &[Call], table: &str) -> Vec<usize> {
+    calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Insert(t, rows) if t == table => Some(rows.len()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn phase2_tables_concurrent_barrier_order_and_content() {
+    let sink = BarrierSink::new();
+    let logger = RecordingLogger::new();
+    let clock = FixedClock::from_i64(NOW_MS);
+    let sleeper = RecordingSleeper::new();
+    let buf = BacktestWriteBuffer::new(&sink, Some(&logger), &clock, &sleeper, base_opts());
+    let signals: Vec<JsonValue> = (0..250)
+        .map(|i| jv(&format!(r#"{{"id":"s{}"}}"#, i)))
+        .collect();
+    let trades: Vec<JsonValue> = (0..600)
+        .map(|i| jv(&format!(r#"{{"id":"t{}"}}"#, i)))
+        .collect();
+    let snapshots: Vec<JsonValue> = (0..600)
+        .map(|i| jv(&format!(r#"{{"id":"p{}"}}"#, i)))
+        .collect();
+    let tokens: Vec<JsonValue> = (0..600)
+        .map(|i| jv(&format!(r#"{{"token_address":"0x{}"}}"#, i)))
+        .collect();
+    for r in &signals {
+        buf.add_signal_insert(r.clone());
+    }
+    for r in &trades {
+        buf.add_trade_insert(r.clone());
+    }
+    for r in &snapshots {
+        buf.add_snapshot_insert(r.clone());
+    }
+    for r in &tokens {
+        buf.add_token_insert(r.clone());
+    }
+    buf.add_signal_update(jv("\"s0\""), jv(r#"{"executed":true}"#));
+    buf.add_token_status_update(TokenStatusUpdate {
+        experiment_id: jv("\"exp-1\""),
+        token_address: jv("\"0x0\""),
+        status: jv("\"bought\""),
+    });
+    let st = buf.flush(EXP);
+    assert_eq!(st.signals_inserted, 250);
+    assert_eq!(st.trades_inserted, 600);
+    assert_eq!(st.snapshots_inserted, 600);
+    assert_eq!(st.tokens_inserted, 600);
+    assert_eq!(st.signals_updated, 1);
+    assert_eq!(st.token_status_updated, 1);
+    assert!(st.errors.is_empty());
+
+    let bs = sink.barrier.lock().unwrap();
+    assert_eq!(bs.timed_out, 0, "phase-2 tables must reach barrier concurrently");
+    assert_eq!(bs.peak_phase2, 3, "exactly one worker per non-empty table (cap 3)");
+    drop(bs);
+
+    let calls = sink.calls.lock().unwrap().clone();
+    assert_eq!(insert_batch_sizes(&calls, "strategy_signals"), vec![100, 100, 50]);
+    assert_eq!(insert_batch_sizes(&calls, "trades"), vec![500, 100]);
+    assert_eq!(insert_batch_sizes(&calls, "portfolio_snapshots"), vec![500, 100]);
+    assert_eq!(insert_batch_sizes(&calls, "experiment_tokens"), vec![500, 100]);
+    assert_eq!(flatten_inserts(&calls, "strategy_signals"), signals);
+    assert_eq!(flatten_inserts(&calls, "trades"), trades);
+    assert_eq!(flatten_inserts(&calls, "portfolio_snapshots"), snapshots);
+    assert_eq!(flatten_inserts(&calls, "experiment_tokens"), tokens);
+
+    // Phase barriers: all phase-1 signal inserts before all phase-2 inserts
+    // before signal updates before token-status updates.
+    let sig_positions: Vec<usize> = calls
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| matches!(c, Call::Insert(t, _) if t == "strategy_signals"))
+        .map(|(i, _)| i)
+        .collect();
+    let p2_positions: Vec<usize> = calls
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| matches!(c, Call::Insert(t, _) if t != "strategy_signals"))
+        .map(|(i, _)| i)
+        .collect();
+    let upd_idx = calls
+        .iter()
+        .position(|c| matches!(c, Call::UpdateSignal(_, _)))
+        .unwrap();
+    let status_idx = calls
+        .iter()
+        .position(|c| matches!(c, Call::UpdateTokenStatus(_, _, _, _)))
+        .unwrap();
+    assert!(sig_positions.iter().max().unwrap() < p2_positions.iter().min().unwrap());
+    assert!(p2_positions.iter().max().unwrap() < &upd_idx);
+    assert!(upd_idx < status_idx);
+}
+
+#[test]
+fn phase2_error_isolation_retry_downgrade_and_conflict_swallow() {
+    // 1) deterministic error on trades: batch fails -> single-row downgrade
+    //    locates bad row; snapshots/tokens run concurrently and succeed.
+    let sink = TestSink::with_fail(|c| match c {
+        Call::Insert(t, rows) if t == "trades" => {
+            let is_bad = rows.len() > 1
+                || rows
+                    .first()
+                    .and_then(|r| r.get("id"))
+                    .and_then(|v| v.as_str())
+                    == Some("bad");
+            if is_bad {
+                Some(DbError::message(
+                    "value too long for type character varying(50)",
+                ))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    });
+    let logger = RecordingLogger::new();
+    let clock = FixedClock::from_i64(NOW_MS);
+    let sleeper = RecordingSleeper::new();
+    let buf = BacktestWriteBuffer::new(&sink, Some(&logger), &clock, &sleeper, base_opts());
+    let trades = vec![jv(r#"{"id":"bad","reason":"x"}"#), jv(r#"{"id":"good"}"#)];
+    let snapshots = vec![jv(r#"{"id":"p1"}"#), jv(r#"{"id":"p2"}"#), jv(r#"{"id":"p3"}"#)];
+    let tokens = vec![jv(r#"{"token_address":"0xA"}"#), jv(r#"{"token_address":"0xB"}"#)];
+    for r in &trades {
+        buf.add_trade_insert(r.clone());
+    }
+    for r in &snapshots {
+        buf.add_snapshot_insert(r.clone());
+    }
+    for r in &tokens {
+        buf.add_token_insert(r.clone());
+    }
+    let st = buf.flush(EXP);
+    assert_eq!(st.trades_inserted, 1);
+    assert_eq!(st.snapshots_inserted, 3);
+    assert_eq!(st.tokens_inserted, 2);
+    assert!(st.errors.is_empty());
+    let calls = sink.calls();
+    let trade_calls: Vec<usize> = calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Insert(t, rows) if t == "trades" => Some(rows.len()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(trade_calls, vec![2, 1, 1], "batch fail + two single-row downgrades");
+    let trade_single_ids: Vec<String> = calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Insert(t, rows) if t == "trades" && rows.len() == 1 => {
+                rows[0].get("id").and_then(|v| v.as_str()).map(|s| s.to_string())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(trade_single_ids, vec!["bad".to_string(), "good".to_string()]);
+    assert_eq!(flatten_inserts(&calls, "portfolio_snapshots"), snapshots);
+    assert_eq!(flatten_inserts(&calls, "experiment_tokens"), tokens);
+    let errs: Vec<String> = logger
+        .messages()
+        .into_iter()
+        .filter(|(l, _)| *l == LogLevel::Error)
+        .map(|(_, m)| m)
+        .collect();
+    assert_eq!(errs.len(), 2);
+    assert!(errs[0].contains("批量插入 trades 失败"));
+    assert!(errs[1].contains("单条插入 trades 失败"));
+    assert_eq!(
+        logger
+            .messages()
+            .into_iter()
+            .filter(|(l, _)| *l == LogLevel::Warn)
+            .count(),
+        0
+    );
+
+    // 2) transient exhausted on snapshots: no downgrade; other tables succeed.
+    let sink2 = TestSink::with_fail(|c| match c {
+        Call::Insert(t, _) if t == "portfolio_snapshots" => {
+            Some(DbError::message("fetch failed"))
+        }
+        _ => None,
+    });
+    let logger2 = RecordingLogger::new();
+    let opts2 = WriteBufferOptions {
+        db_write_max_attempts: 2,
+        db_write_retry_base_ms: 0.0,
+        signal_update_concurrency: 8,
+    };
+    let buf2 = BacktestWriteBuffer::new(&sink2, Some(&logger2), &clock, &sleeper, opts2);
+    for r in &trades {
+        buf2.add_trade_insert(r.clone());
+    }
+    for r in &snapshots {
+        buf2.add_snapshot_insert(r.clone());
+    }
+    for r in &tokens {
+        buf2.add_token_insert(r.clone());
+    }
+    let st2 = buf2.flush(EXP);
+    assert_eq!(st2.trades_inserted, 2);
+    assert_eq!(st2.snapshots_inserted, 0);
+    assert_eq!(st2.tokens_inserted, 2);
+    let calls2 = sink2.calls();
+    assert_eq!(
+        calls2
+            .iter()
+            .filter(|c| matches!(c, Call::Insert(t, _) if t == "portfolio_snapshots"))
+            .count(),
+        2,
+        "transient batch failure retried, never downgraded"
+    );
+    let msgs2 = logger2.messages();
+    assert_eq!(
+        msgs2
+            .iter()
+            .filter(|(l, m)| *l == LogLevel::Warn && m.contains("瞬断重试 1/2"))
+            .count(),
+        1
+    );
+    let errs2: Vec<String> = msgs2
+        .iter()
+        .filter(|(l, _)| *l == LogLevel::Error)
+        .map(|(_, m)| m.clone())
+        .collect();
+    assert_eq!(errs2.len(), 1);
+    assert!(errs2[0].contains("批量插入 portfolio_snapshots 失败: fetch failed (batch 1，已尝试2次)"));
+
+    // 3) deterministic 23505 (constraint) never retried; downgrade singles fail.
+    let sink3 = TestSink::with_fail(|c| match c {
+        Call::Insert(_, _) => Some(DbError::with_code(
+            "duplicate key value violates unique constraint",
+            "23505",
+        )),
+        _ => None,
+    });
+    let logger3 = RecordingLogger::new();
+    let opts3 = WriteBufferOptions {
+        db_write_max_attempts: 4,
+        db_write_retry_base_ms: 500.0,
+        signal_update_concurrency: 8,
+    };
+    let buf3 = BacktestWriteBuffer::new(&sink3, Some(&logger3), &clock, &sleeper, opts3);
+    buf3.add_trade_insert(jv(r#"{"id":"t1"}"#));
+    buf3.add_trade_insert(jv(r#"{"id":"t2"}"#));
+    let st3 = buf3.flush(EXP);
+    assert_eq!(st3.trades_inserted, 0);
+    assert_eq!(sink3.calls().len(), 3, "batch + 2 single-row downgrades, no retry");
+    assert_eq!(
+        logger3
+            .messages()
+            .into_iter()
+            .filter(|(l, _)| *l == LogLevel::Warn)
+            .count(),
+        0
+    );
+    assert_eq!(
+        logger3
+            .messages()
+            .into_iter()
+            .filter(|(l, _)| *l == LogLevel::Error)
+            .count(),
+        3
+    );
+    assert!(sleeper.recorded().is_empty(), "no retry sleep on deterministic error");
+}
+
+#[test]
+fn concurrent_flush_gate_drains_all_rows_exactly_once() {
+    let sink = TestSink::new();
+    sink.delay_ms.store(2, Ordering::SeqCst);
+    let logger = RecordingLogger::new();
+    let clock = FixedClock::from_i64(NOW_MS);
+    let sleeper = RecordingSleeper::new();
+    let buf = BacktestWriteBuffer::new(&sink, Some(&logger), &clock, &sleeper, base_opts());
+    for i in 0..40 {
+        buf.add_trade_insert(jv(&format!(r#"{{"id":"t{}"}}"#, i)));
+    }
+    let stats: Vec<WriteBufferStats> = std::thread::scope(|scope| {
+        let b = &buf;
+        let handles: Vec<_> = (0..4).map(|_| scope.spawn(move || b.flush(EXP))).collect();
+        // Producer keeps enqueueing while flushes are in flight (swap-then-write).
+        for i in 0..20 {
+            buf.add_token_insert(jv(&format!(r#"{{"token_address":"0x{}"}}"#, i)));
+        }
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let tail = buf.flush(EXP);
+    assert_eq!(buf.pending_count(), 0);
+    assert!(!buf.is_flushing());
+    let trades_total: usize = stats.iter().map(|s| s.trades_inserted).sum::<usize>() + tail.trades_inserted;
+    let tokens_total: usize = stats.iter().map(|s| s.tokens_inserted).sum::<usize>() + tail.tokens_inserted;
+    assert_eq!(trades_total, 40, "every trade written exactly once");
+    assert_eq!(tokens_total, 20, "every token written exactly once");
+    let calls = sink.calls();
+    let t_rows = flatten_inserts(&calls, "trades");
+    let tok_rows = flatten_inserts(&calls, "experiment_tokens");
+    assert_eq!(t_rows.len(), 40);
+    assert_eq!(tok_rows.len(), 20);
+    // No duplicate ids across concurrent flushes.
+    let mut t_ids: Vec<String> = t_rows
+        .iter()
+        .map(|r| r.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string())
+        .collect();
+    t_ids.sort();
+    t_ids.dedup();
+    assert_eq!(t_ids.len(), 40);
+    assert_eq!(sink.active.load(Ordering::SeqCst), 0);
 }

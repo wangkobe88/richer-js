@@ -372,13 +372,27 @@ pub fn parse_content_range_count(headers: &[(String, String)]) -> Option<i64> {
     None
 }
 
+/// Transport ownership mode.
+///
+/// `Shared` keeps the historical single-Mutex transport (deterministic mock
+/// call ordering in tests + single-request production callers). `PerRequest`
+/// builds a fresh stateless transport per HTTP call so a single store clone
+/// can issue real concurrent requests (production `SafeCurlTransport` spawns
+/// one curl process per call; the Mutex in `Shared` would otherwise serialize
+/// every concurrent write-buffer / load-pool request).
+#[derive(Clone)]
+enum TransportSlot {
+    Shared(Arc<Mutex<Box<dyn RawHttpTransport>>>),
+    PerRequest(Arc<dyn Fn() -> Box<dyn RawHttpTransport> + Send + Sync>),
+}
+
 /// Production PostgREST store (service-key semantics). Thread-safe and cheap
 /// to clone (shared HTTP transport) so the same store instance can back both
 /// the CLI `ExperimentRepo` seam and every `EnginePorts` repository slot.
 #[derive(Clone)]
 pub struct PostgrestStore {
     pub cfg: SupabaseConfig,
-    transport: Arc<Mutex<Box<dyn RawHttpTransport>>>,
+    transport: TransportSlot,
     pub timeout_ms: u64,
 }
 
@@ -386,12 +400,28 @@ impl PostgrestStore {
     pub fn new(cfg: SupabaseConfig, transport: Box<dyn RawHttpTransport>) -> Self {
         Self {
             cfg,
-            transport: Arc::new(Mutex::new(transport)),
+            transport: TransportSlot::Shared(Arc::new(Mutex::new(transport))),
             timeout_ms: DEFAULT_TIMEOUT_MS,
         }
     }
 
-    pub fn from_env(env: &dyn EnvConfig) -> Result<Self, String> {
+    /// Build a store where every request constructs its own transport. Used
+    /// by the backtest production wiring so concurrent write-buffer phase-2
+    /// table inserts / bounded signal-update workers and the tick-load pool
+    /// actually issue concurrent HTTP requests (mirrors JS Promise.all /
+    /// `_mapPool`), instead of serializing on the shared transport Mutex.
+    pub fn new_per_request_transport(
+        cfg: SupabaseConfig,
+        factory: Arc<dyn Fn() -> Box<dyn RawHttpTransport> + Send + Sync>,
+    ) -> Self {
+        Self {
+            cfg,
+            transport: TransportSlot::PerRequest(factory),
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+        }
+    }
+
+    fn cfg_from_env(env: &dyn EnvConfig) -> Result<SupabaseConfig, String> {
         let mut map: BTreeMap<String, String> = BTreeMap::new();
         for key in [
             "SUPABASE_URL",
@@ -402,11 +432,30 @@ impl PostgrestStore {
                 map.insert(key.to_string(), v);
             }
         }
-        let cfg = SupabaseConfig::from_map_require_service_key(&map)
-            .map_err(|e| format!("{}", e.message()))?;
+        SupabaseConfig::from_map_require_service_key(&map)
+            .map_err(|e| format!("{}", e.message()))
+    }
+
+    pub fn from_env(env: &dyn EnvConfig) -> Result<Self, String> {
+        let cfg = Self::cfg_from_env(env)?;
         Ok(Self::new(
             cfg,
             Box::new(crate::r#abstract::live::adapters::prod::curl_http::SafeCurlTransport::new()),
+        ))
+    }
+
+    /// `from_env` with per-request transports (true concurrent HTTP for the
+    /// backtest loader / write buffer). The transport itself is stateless
+    /// (`SafeCurlTransport` is `{timeout_ms}`, and every request carries its
+    /// own `timeout_ms`), so one fresh box per call is semantically identical
+    /// to the shared one while removing the serialization lock.
+    pub fn from_env_concurrent(env: &dyn EnvConfig) -> Result<Self, String> {
+        let cfg = Self::cfg_from_env(env)?;
+        Ok(Self::new_per_request_transport(
+            cfg,
+            Arc::new(|| {
+                Box::new(crate::r#abstract::live::adapters::prod::curl_http::SafeCurlTransport::new())
+            }),
         ))
     }
 
@@ -415,12 +464,28 @@ impl PostgrestStore {
         self
     }
 
+    /// True when each request gets its own transport (concurrent HTTP is safe
+    /// and not serialized by the shared transport Mutex). Backtest load/write
+    /// pools only fan out on per-request stores; shared-transport stores keep
+    /// deterministic serial fallback semantics.
+    pub fn is_per_request_transport(&self) -> bool {
+        matches!(self.transport, TransportSlot::PerRequest(_))
+    }
+
     fn send(&self, req: &richer_supabase::HttpRequest) -> Result<RawHttpResponse, StoreError> {
-        let mut guard = match self.transport.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        guard.request(req).map_err(StoreError::new)
+        match &self.transport {
+            TransportSlot::Shared(shared) => {
+                let mut guard = match shared.lock() {
+                    Ok(g) => g,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
+                guard.request(req).map_err(StoreError::new)
+            }
+            TransportSlot::PerRequest(factory) => {
+                let mut transport = factory();
+                transport.request(req).map_err(StoreError::new)
+            }
+        }
     }
 
     pub fn select_rows(

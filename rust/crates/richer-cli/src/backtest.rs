@@ -946,7 +946,7 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
     };
     let env = richer_engine::r#abstract::live::adapters::prod::StdEnvConfig::from_process()
         .with_dotenv_file("config/.env");
-    let store = match richer_engine::r#abstract::live::adapters::prod::PostgrestStore::from_env(&env) {
+    let store = match richer_engine::r#abstract::live::adapters::prod::PostgrestStore::from_env_concurrent(&env) {
         Ok(store) => store,
         Err(e) => {
             eprintln!("\n❌ 启动失败: DB 配置错误: {}\n", e);

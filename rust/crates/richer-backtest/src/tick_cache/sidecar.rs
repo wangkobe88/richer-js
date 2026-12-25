@@ -909,6 +909,14 @@ pub trait GraduationSource {
         case_collection_id: Option<&str>,
         batch: &[String],
     ) -> Result<Vec<GradRow>, TickCacheError>;
+
+    /// Optional factory for concurrent batch fetch (`_mapPool(batches, 5,
+    /// fetchGradBatch)`). `None` (default) keeps the deterministic serial pool
+    /// for fixtures/fakes; production returns clones when the underlying store
+    /// uses per-request HTTP transports.
+    fn parallel_clones(&self, _n: usize) -> Option<Vec<Box<dyn GraduationSource + Send>>> {
+        None
+    }
 }
 
 pub(crate) fn fetch_grad_retry(

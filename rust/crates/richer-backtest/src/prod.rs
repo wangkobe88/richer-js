@@ -250,6 +250,17 @@ impl TickQueryClient for PostgrestBacktestClient {
         let rows = self.query_rows_text(tick_table(case_collection_id), &spec)?;
         Ok(rows.iter().map(TickRow::from_value).collect())
     }
+
+    fn parallel_clones(&self, n: usize) -> Option<Vec<Box<dyn TickQueryClient + Send>>> {
+        if !self.store.is_per_request_transport() {
+            return None;
+        }
+        Some(
+            (0..n)
+                .map(|_| Box::new(self.clone()) as Box<dyn TickQueryClient + Send>)
+                .collect(),
+        )
+    }
 }
 
 impl MetadataQueryClient for PostgrestBacktestClient {
@@ -383,12 +394,76 @@ impl GraduationSource for PostgrestBacktestClient {
             })
             .collect())
     }
+
+    fn parallel_clones(&self, n: usize) -> Option<Vec<Box<dyn GraduationSource + Send>>> {
+        if !self.store.is_per_request_transport() {
+            return None;
+        }
+        Some(
+            (0..n)
+                .map(|_| Box::new(self.clone()) as Box<dyn GraduationSource + Send>)
+                .collect(),
+        )
+    }
 }
 
 impl TpaProfileSource for PostgrestBacktestClient {
     fn load_token_profiles(&mut self, tokens: &[String]) -> Result<Vec<Value>, String> {
+        let chunks: Vec<&[String]> = tokens.chunks(100).collect();
+        if chunks.len() > 1 && self.store.is_per_request_transport() {
+            // Concurrent token_profiles chunk fetch (bounded 5, input-order
+            // results, first error in chunk order). Serial fallback below for
+            // shared-transport stores/fakes.
+            let limit = crate::tick_source::LOAD_POOL_CONCURRENCY.min(chunks.len());
+            let mut slots: Vec<Option<Vec<Value>>> = (0..chunks.len()).map(|_| None).collect();
+            let mut first_err: Option<String> = None;
+            let mut pos = 0usize;
+            while pos < chunks.len() && first_err.is_none() {
+                let end = (pos + limit).min(chunks.len());
+                let round = &chunks[pos..end];
+                let round_res: Vec<Result<Vec<Value>, String>> = std::thread::scope(|scope| {
+                    let handles: Vec<_> = round
+                        .iter()
+                        .map(|chunk| {
+                            let client = self.clone();
+                            scope.spawn(move || {
+                                let spec = SelectSpec::new()
+                                    .columns("token_address,category,profile,classified_at,category_visible_at")
+                                    .filter(PgFilter::in_("token_address", chunk.to_vec()));
+                                client
+                                    .store
+                                    .select_rows("token_profiles", &spec)
+                                    .map_err(|e| e.message)
+                            })
+                        })
+                        .collect();
+                    handles
+                        .into_iter()
+                        .map(|h| match h.join() {
+                            Ok(r) => r,
+                            Err(p) => std::panic::resume_unwind(p),
+                        })
+                        .collect()
+                });
+                for (offset, r) in round_res.into_iter().enumerate() {
+                    match r {
+                        Ok(rows) => slots[pos + offset] = Some(rows),
+                        Err(e) => {
+                            if first_err.is_none() {
+                                first_err = Some(e);
+                            }
+                        }
+                    }
+                }
+                pos = end;
+            }
+            if let Some(e) = first_err {
+                return Err(e);
+            }
+            return Ok(slots.into_iter().flatten().flatten().collect());
+        }
         let mut out: Vec<Value> = Vec::new();
-        for chunk in tokens.chunks(100) {
+        for chunk in chunks {
             let spec = SelectSpec::new()
                 .columns("token_address,category,profile,classified_at,category_visible_at")
                 .filter(PgFilter::in_("token_address", chunk.to_vec()));

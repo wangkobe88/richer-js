@@ -2917,6 +2917,89 @@ fn build_gate_services(
 
 // ───────────────────────────── LoopRuntime impl ─────────────────────────────
 
+impl BacktestRuntime {
+    /// Shared hard-exit predicate implementation. `f_js` is the precomputed
+    /// JsVal view of `factors` for non-stop-loss kinds (None skips without
+    /// conversion when hard exits are disabled or kind is StopLoss).
+    #[allow(clippy::too_many_arguments)]
+    fn hard_exit_hit_with_js(
+        &mut self,
+        kind: HardExitKind,
+        token_address: &str,
+        factors: &FactorMap,
+        f_js: Option<&JsVal>,
+        tick_ts: f64,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool {
+        match kind {
+            HardExitKind::StopLoss => {
+                if !(self.init.stop_loss.price_pct.is_some()
+                    || self.init.stop_loss.time_sec.is_some())
+                {
+                    return false;
+                }
+                let cfg = self.init.stop_loss.hit_config();
+                let profit = factor_field_number(factors, "profitPercent");
+                let real_hold = factor_field_number(factors, "realHoldDuration");
+                stop_loss_hit(&cfg, profit, real_hold).is_some()
+            }
+            _ => {
+                if !self.init.sell_hard_exits_enabled {
+                    return false;
+                }
+                let Some(f_js) = f_js else {
+                    return false;
+                };
+                let f_opt = Some(f_js);
+                let mut view = RuntimeHardView { fa: ctx.fa, _state: state };
+                match kind {
+                    HardExitKind::FirstBlock => first_block_exit_hit(
+                        &mut view,
+                        token_address,
+                        f_opt,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::NoBuy => no_buy_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_ts,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::SlamNoCover => slam_no_cover_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_ts,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::PostFillWash => post_fill_wash_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::PostFillRtWave => post_fill_rt_wave_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_now,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::StopLoss => false,
+                }
+            }
+        }
+    }
+}
+
 impl LoopRuntime for BacktestRuntime {
     fn run_buy_evaluation(
         &mut self,
@@ -3084,6 +3167,48 @@ impl LoopRuntime for BacktestRuntime {
         self.premise_confirm_gate_inner(token, factors, tick_ts, ctx, state)
     }
 
+    fn hard_exit_hit_chain(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> Option<HardExitKind> {
+        // Convert the 490-key factor map to JsVal at most once per held tick
+        // and reuse across all five non-stop-loss kinds (was one full
+        // conversion per kind = 5× per held tick). When hard exits are
+        // disabled the conversion is skipped entirely.
+        let f_js = if self.init.sell_hard_exits_enabled {
+            Some(factor_map_to_jsval(factors))
+        } else {
+            None
+        };
+        for kind in [
+            HardExitKind::FirstBlock,
+            HardExitKind::NoBuy,
+            HardExitKind::SlamNoCover,
+            HardExitKind::PostFillWash,
+            HardExitKind::PostFillRtWave,
+            HardExitKind::StopLoss,
+        ] {
+            if self.hard_exit_hit_with_js(
+                kind,
+                token_address,
+                factors,
+                f_js.as_ref(),
+                tick_ts,
+                tick_now,
+                ctx,
+                state,
+            ) {
+                return Some(kind);
+            }
+        }
+        None
+    }
+
     fn hard_exit_hit(
         &mut self,
         kind: HardExitKind,
@@ -3094,63 +3219,23 @@ impl LoopRuntime for BacktestRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) -> bool {
-        match kind {
-            HardExitKind::StopLoss => {
-                if !(self.init.stop_loss.price_pct.is_some() || self.init.stop_loss.time_sec.is_some()) {
-                    return false;
-                }
-                let cfg = self.init.stop_loss.hit_config();
-                let profit = factor_field_number(factors, "profitPercent");
-                let real_hold = factor_field_number(factors, "realHoldDuration");
-                stop_loss_hit(&cfg, profit, real_hold).is_some()
-            }
-            _ => {
-                let f_js = factor_map_to_jsval(factors);
-                let mut view = RuntimeHardView { fa: ctx.fa, _state: state };
-                let f_opt = Some(&f_js);
-                match kind {
-                    HardExitKind::FirstBlock => first_block_exit_hit(
-                        &mut view,
-                        token_address,
-                        f_opt,
-                        self.init.sell_hard_exits_enabled,
-                    )
-                    .is_some(),
-                    HardExitKind::NoBuy => no_buy_exit_hit(
-                        &view,
-                        token_address,
-                        f_opt,
-                        tick_ts,
-                        self.init.sell_hard_exits_enabled,
-                    )
-                    .is_some(),
-                    HardExitKind::SlamNoCover => slam_no_cover_exit_hit(
-                        &view,
-                        token_address,
-                        f_opt,
-                        tick_ts,
-                        self.init.sell_hard_exits_enabled,
-                    )
-                    .is_some(),
-                    HardExitKind::PostFillWash => post_fill_wash_exit_hit(
-                        &view,
-                        token_address,
-                        f_opt,
-                        self.init.sell_hard_exits_enabled,
-                    )
-                    .is_some(),
-                    HardExitKind::PostFillRtWave => post_fill_rt_wave_exit_hit(
-                        &view,
-                        token_address,
-                        f_opt,
-                        tick_now,
-                        self.init.sell_hard_exits_enabled,
-                    )
-                    .is_some(),
-                    HardExitKind::StopLoss => false,
-                }
-            }
-        }
+        let f_js = if matches!(kind, HardExitKind::StopLoss)
+            || !self.init.sell_hard_exits_enabled
+        {
+            None
+        } else {
+            Some(factor_map_to_jsval(factors))
+        };
+        self.hard_exit_hit_with_js(
+            kind,
+            token_address,
+            factors,
+            f_js.as_ref(),
+            tick_ts,
+            tick_now,
+            ctx,
+            state,
+        )
     }
 
     fn emit_hard_exit_sell(
