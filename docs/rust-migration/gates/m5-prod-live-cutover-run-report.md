@@ -47,3 +47,9 @@
 - R1/时序修复：`m5-live-trigger-timing-report.md`、`qa-m5-live-r1-timing-verification.md`
 - B-LIVE-2 统计：`m5-live-zero-trigger-fix-report.md`、`qa-m5-live-stats-provider-verification.md`
 - 首次 canary（FAIL，历史）：`m5-live-canary-run-report.md`
+
+## 5. 切换后持续观察（2026-12-25 09:31Z 更新）
+
+- **第 3 轮真实买卖**：09:30:33Z 买入 光（`0.004 BNB` = 4×0.001，cards 0→4）→ 09:30:57Z 卖出全清（`0.003013874782 BNB`，cards 4→0）；切换后累计 6 笔真实成交（3 买 3 卖），全部额度精确 0.004 BNB/笔。
+- **首轮 30min 统计写入成功**：09:31:35Z 日志 `统计已保存`；DB `experiments.stats` 更新为 `{winRate:20.4545…, bnbChange:-0.022278…, lossCount:35, profitCount:9, tokenCount:44, totalSpent:0.176…, totalReturn:-12.658…, totalReceived:0.153721…, calculatedAt:2026-12-25T09:31:35.284Z}`（9 键齐全；B-LIVE-2 `ProdStatsProvider` 在生产实测通过，无 `计算统计数据失败`）。
+- 完整性三条仍为 `[ERROR]=0 / 落库失败=0 / 因子门异常=0`；PID 4001849 存活（30min+），RSS ~808MB。

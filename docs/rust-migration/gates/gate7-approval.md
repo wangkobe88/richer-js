@@ -22,6 +22,7 @@
 - M2 剩余 10/13 多窗、exact=0 不追、perf 残余（连接池/typed 因子/gate/FA 热点）。
 - M3 真实 182 `--commit`/Jev 入口；M4 非虚拟外网影子/毕业外盘接管；M6 真实 DB/AVE/数据 DOM 三支；0 字节旧 QA 文件 17 个；5 个 strategy_loop 旧测版本断言；JS 运行时物理迁移第二阶段（`main.js`/`src/**` 等保留为 oracle/回滚，`legacy/README.md` §5）。
 - 运行环境：182 主树 HEAD 落后、生产来自隔离 worktree 构建产物（已记录二进制 sha）；后续部署按 runbook 核对 HEAD/版本闸门。
+- **09:31Z 更新**：切换后首轮 30min stats 写入已实测成功（`统计已保存`，9 键 stats 更新，calculatedAt 09:31:35Z）；累计 3 轮真实买卖（第 3 轮 光 0.004→0.0030139 BNB），完整性三条仍 0/0/0。
 - 旧 JS 脚本/文档 77 个非阻塞残余见 `m7-final-report.md` §10。
 
 ## 后续
