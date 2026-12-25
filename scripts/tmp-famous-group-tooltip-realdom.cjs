@@ -21,18 +21,37 @@
  * 页面脚本未捕获异常 = 直接判失败（打桩 404 引起的预期报错除外）。
  *
  * 用法：node scripts/tmp-famous-group-tooltip-realdom.cjs     （需要本机能访问页面模板里的 CDN：chart.js / chartjs-chart-financial / tailwind）
+ *   M6 Gate 6 真实二进制模式（默认行为不变；/api/* 页面内 fetch 桩保持不变）：
+ *     --rust-bin <path>      启动真实 Rust `richer-web` 二进制（临时 repo-root：模板/静态符号链接到本仓库，
+ *                            config/default.json 的 ave.apiUrl 改指 loopback，复制 roster 文件；WEB_PORT=0 系统分配端口），
+ *                            页面与 /static 由 Rust 服务，并额外核对 Rust /api/rosters/famous-wallets 返回真名单
+ *     --base-url <url>       直接指向已在运行的 richer-web 实例（不做本地静态服务）
+ *     --profile-dir <dir>    复用已缓存的 Chrome profile（离线跑 CDN 脚本需要已缓存的 chart.js 等资源）
+ *     --no-external-net      Chrome 禁止解析非 loopback 主机（配合已缓存 profile 实现零外网）
+ *   离线示例：先用一次可联网/已缓存 profile 预热 CDN，再
+ *     node scripts/tmp-famous-group-tooltip-realdom.cjs --rust-bin rust/target/debug/richer-web --profile-dir <cached-profile> --no-external-net
  */
 'use strict';
-const { spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { startRustWeb, spawnChrome, killChrome } = require('./lib/rust-web-dom-fixture.cjs');
 
 const ROOT = path.join(__dirname, '..');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${name}`); } else { fail++; console.log(`  ✗ ${name}${detail ? '\n    ' + detail : ''}`); } };
+
+const ARGV = process.argv.slice(2);
+const argOf = (name) => { const i = ARGV.indexOf(name); return i >= 0 ? ARGV[i + 1] : undefined; };
+for (const name of ['--rust-bin', '--base-url', '--profile-dir']) {
+    if (ARGV.includes(name) && (!argOf(name) || argOf(name).startsWith('--'))) { console.error(`${name} 需要一个参数`); process.exit(2); }
+}
+const RUST_BIN = argOf('--rust-bin') ? path.resolve(argOf('--rust-bin')) : '';
+const BASE_URL_ARG = argOf('--base-url') ? argOf('--base-url').replace(/\/+$/, '') : '';
+const PROFILE_DIR = argOf('--profile-dir') || process.env.CHROME_PROFILE_DIR || '';
+const NO_EXTERNAL_NET = ARGV.includes('--no-external-net') || process.env.NO_EXTERNAL_NET === '1';
+const REMOTE_MODE = !!(RUST_BIN || BASE_URL_ARG);
 
 // ── 真名单（地址从文件读，不手敲）──
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'rosters', 'famous-copy-wallets.json'), 'utf8'));
@@ -70,31 +89,64 @@ const TOKEN = '0x' + 'cc'.repeat(20);
 // ── 本地静态服务（只服务模板与 /static；/api 不在这里应答——页面里打桩）──
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const WEB_ROOT = path.join(ROOT, 'src', 'web');
-const server = http.createServer((req, res) => {
-    const u = String(req.url || '').split('?')[0];
-    const sendFile = (file) => {
-        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end('not found'); return; }
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-        res.end(fs.readFileSync(file));
-    };
-    if (/^\/experiment\/[^/]+\/signals$/.test(u)) return sendFile(path.join(WEB_ROOT, 'templates', 'experiment_signals.html'));
-    if (u === '/token-ticks') return sendFile(path.join(WEB_ROOT, 'templates', 'token_ticks.html'));
-    if (u.startsWith('/static/')) {
-        const file = path.normalize(path.join(WEB_ROOT, u));
-        if (!file.startsWith(WEB_ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
-        return sendFile(file);
-    }
-    res.writeHead(404); res.end('not found');
-});
+let server = null;
+if (!REMOTE_MODE) {
+    server = http.createServer((req, res) => {
+        const u = String(req.url || '').split('?')[0];
+        const sendFile = (file) => {
+            if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end('not found'); return; }
+            res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+            res.end(fs.readFileSync(file));
+        };
+        if (/^\/experiment\/[^/]+\/signals$/.test(u)) return sendFile(path.join(WEB_ROOT, 'templates', 'experiment_signals.html'));
+        if (u === '/token-ticks') return sendFile(path.join(WEB_ROOT, 'templates', 'token_ticks.html'));
+        if (u.startsWith('/static/')) {
+            const file = path.normalize(path.join(WEB_ROOT, u));
+            if (!file.startsWith(WEB_ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
+            return sendFile(file);
+        }
+        res.writeHead(404); res.end('not found');
+    });
+}
 
 const PORT = 9700 + Math.floor(Math.random() * 200);
 
 (async () => {
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const BASE = `http://127.0.0.1:${server.address().port}`;
+    let rust = null;
+    let BASE;
+    if (RUST_BIN) {
+        rust = await startRustWeb({ repoRoot: ROOT, bin: RUST_BIN, supabaseUrl: 'http://127.0.0.1:9', serviceKey: 'dom-smoke-dummy-service-key', anonKey: 'dom-smoke-dummy-anon-key' });
+        BASE = rust.base;
+        console.log(`服务：Rust richer-web 二进制 ${RUST_BIN} → ${BASE}（临时 repo-root 模板/静态符号链接自本仓库）`);
+    } else if (BASE_URL_ARG) {
+        BASE = BASE_URL_ARG;
+        console.log(`服务：外部 richer-web 实例 ${BASE}`);
+    } else {
+        await new Promise((r) => server.listen(0, '127.0.0.1', r));
+        BASE = `http://127.0.0.1:${server.address().port}`;
+        console.log(`服务：内置模板/静态本地服务 ${BASE}`);
+    }
+    if (RUST_BIN || BASE_URL_ARG) {
+        try {
+            const r = await fetch(`${BASE}/api/rosters/famous-wallets`);
+            const j = await r.json();
+            const d = (j && j.data) || {};
+            const ok = r.status === 200 && j.success === true && Array.isArray(d.wallets) && d.wallets.length === roster.wallets.length
+                && d.wallets.every((w) => String(w) === String(w).toLowerCase())
+                && d.behavior && d.behavior[W.swing] === 'swing' && d.behavior[W.scalper] === 'scalper'
+                && d.behaviorTaxonomy && d.behaviorTaxonomy.swing && d.behaviorTaxonomy.swing.label === LBL.swing
+                && d.profiles && typeof d.profiles === 'object' && Object.keys(d.profiles).length === Object.keys(FAMOUS_PAYLOAD.data.profiles).length
+                && d.version === roster.version;
+            check(`H0 richer-web /api/rosters/famous-wallets 返回真名单（${roster.wallets.length} 址 / v${roster.version} / behavior+behaviorTaxonomy+profiles 在场）`, ok,
+                JSON.stringify({ status: r.status, success: j && j.success, version: d.version, wallets: d.wallets && d.wallets.length, swing: d.behavior && d.behavior[W.swing], tax: d.behaviorTaxonomy && d.behaviorTaxonomy.swing }));
+        } catch (e) {
+            check('H0 richer-web /api/rosters/famous-wallets 返回真名单', false, String(e && e.message || e));
+        }
+    }
     fs.mkdirSync('/tmp/rj-cdp', { recursive: true });
-    const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=/tmp/rj-cdp/prof-famousgrp-${Date.now()}`,
-        '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--window-size=1440,1400', 'about:blank'], { stdio: 'ignore' });
+    const profileDir = PROFILE_DIR || `/tmp/rj-cdp/prof-famousgrp-${Date.now()}`;
+    fs.mkdirSync(path.dirname(profileDir), { recursive: true });
+    const chrome = spawnChrome({ cdpPort: PORT, profileDir, noExternalNet: NO_EXTERNAL_NET, windowSize: '1440,1400' });
     let ws;
     let exitCode = 1;
     try {
@@ -327,8 +379,10 @@ const PORT = 9700 + Math.floor(Math.random() * 200);
         exitCode = 1;
     } finally {
         try { ws && ws.close(); } catch (e) { /* ignore */ }
-        chrome.kill('SIGKILL');
-        server.close();
+        killChrome(chrome);
+        if (server) server.close();
+        if (rust) rust.stop();
+        if (rust) await rust.waitExited(2000);
     }
     process.exit(exitCode);
-})().catch((e) => { console.error('EXC', e.stack || e.message); server.close(); process.exit(1); });
+})().catch((e) => { console.error('EXC', e.stack || e.message); if (server) server.close(); process.exit(1); });

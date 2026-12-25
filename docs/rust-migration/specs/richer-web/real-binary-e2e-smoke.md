@@ -65,3 +65,14 @@
 | `scripts/tmp-signals-leg-lookup-realdom.cjs` | 同上 | 同上（需带腿信号与策略库可查；必传 `expId`/`tokenAddress`） | 同上 `node scripts/tmp-signals-leg-lookup-realdom.cjs http://127.0.0.1:<port> <expId> <tokenAddress>` |
 
 结论：`tmp-famous-group-tooltip-realdom.cjs` 可零 DB 对 Rust 端口跑（需本机 Chrome+CDN，属页面 DOM 冒烟）；三支 signals 真 fetch 脚本需要真实实验数据集（真实 DB 或足够完整的 fixture PostgREST），**无法用本次 E2E 的极简 fake DB 零 DB 端到端**，留档为 Gate 6 前 182/web 测试环境步骤。前置最小口径：先确认 Rust 页面模板/静态与 W1 fixture 字节 sha 一致（已有 `w1` parity + 本 E2E 页面字节对拍），再对 Rust 实例 `WEB_PORT=<port>` 跑上述脚本；数据使用本地/测试库，禁重查询 182 生产库。
+
+## 6. 真实浏览器 DOM 冒烟补口记录（2026-12-25，`feat/m6-real-dom-smoke` 基于 main `51d1db6ef`；交付自测、未独立 QA；不构成 Gate 6）
+
+- **状态**：§5 指引中「零 DB 可执行部分」已落地并实跑；详细报告 `docs/rust-migration/gates/m6-real-dom-smoke-report.md`。**不标 Gate 6**。
+- **环境**：Node v23.4.0（内置 fetch/WebSocket，零 npm 依赖）+ 本机 Chrome 159 headless/CDP；无 Playwright/Puppeteer、未安装新依赖；Rust 1.100.1 `--offline`。CDN 资源来自本机预热 Chrome profile 缓存（复制运行 + `--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE 127.0.0.1` 禁止非 loopback 主机解析，零真实外网；干净机器需 CDN 可达或预置缓存）。
+- **`tmp-famous-group-tooltip-realdom.cjs`（已改测试脚本，默认行为不变）**：新增 `--rust-bin <path>`（真实 Rust 二进制 + 临时 repo-root：模板/静态符号链接本仓库、`ave.apiUrl` loopback、复制真 roster、`WEB_PORT=0`）、`--base-url <url>`、`--profile-dir <dir>`、`--no-external-net`；`/api/*` 页面 fetch 桩保持不变；新增 **H0** 核对 Rust `/api/rosters/famous-wallets` 真名单。Rust 二进制离线实测 **14/14 全绿**（含 S3/S4/T2/T3 真实鼠标悬停 + canvas 位图浮框盒子 99.7%~99.9% 像素差分）；默认内置静态服务回归 **13/13 绿**。
+- **新增共享夹具 `scripts/lib/rust-web-dom-fixture.cjs`**：loopback fake PostgREST（最小查询子集 + service key 头记录）、真实 Rust 启动器、Chrome 进程组清理。
+- **新增 `scripts/tmp-signals-rust-fake-smoke.cjs`**：真实 Rust 二进制 + loopback fake PostgREST 小 fixture（1 实验/1 信号/1 成交/12 ticks）+ 真实 Chrome DOM 打开信号页 → **8/8 全绿**（实验头/信号/散点 12 点 + K 线 12 点/DOM 渲染/fake 收到全带 service key 查询/预期叙事 404 降级 2 条/进程清理）。零真实 DB/外网。
+- **新增 `scripts/tmp-signals-rust-leg-lookup-fixture.cjs`** 驱动既有 `tmp-signals-leg-lookup-realdom.cjs`（该脚本仅增 `CHROME_PROFILE_DIR`/`NO_EXTERNAL_NET` 离线测试开关与进程组清理）→ **6/6 全绿**（fixture 内嵌腿；不替代真实策略包数据集）。
+- **其余评估**：`tmp-signals-five-layer-smoke.cjs` 纯 Node stub **62/62 通过**；`tmp-signals-sell-gate-smoke.cjs` **54 通过 / 4 既有过期断言失败**（仍按 SPT7/旧腿位断言，当前 main SPT8；非 Rust 引入）。`tmp-signals-window-ticks-smoke.cjs` / `tmp-signals-trade-focus-smoke.cjs` / 真实数据集 `leg-lookup` 仍留 Gate 6 前本地/测试库数据集步骤（硬编码 8 票前提/多票成交与截断 ticks 前提，极简 fixture 无法真实覆盖，未伪造通过）。
+- **验证**：`cargo test -p richer-web --offline` **196 passed / 0 failed / 0 ignored**；**0 生产代码改动 / 0 Rust 代码改动 / 0 Cargo 变更 / 0 新 crate**；改动仅测试脚本 + 报告/spec/README 附录。

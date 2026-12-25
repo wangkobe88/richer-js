@@ -21,8 +21,12 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
 
 (async () => {
   require('fs').mkdirSync('/tmp/rj-cdp', { recursive: true });
-  const prof = `/tmp/rj-cdp/prof-leg-${Date.now()}`;
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--window-size=1440,1000', 'about:blank'], { stdio: 'ignore' });
+  // M6 Gate 6：可复用已缓存 CDN 的 Chrome profile 并禁止解析非 loopback 主机（零外网跑真实 DOM）
+  const prof = process.env.CHROME_PROFILE_DIR || `/tmp/rj-cdp/prof-leg-${Date.now()}`;
+  const args = ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--window-size=1440,1000'];
+  if (process.env.NO_EXTERNAL_NET === '1') args.push('--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE 127.0.0.1', '--disable-background-networking');
+  args.push('about:blank');
+  const chrome = spawn(CHROME, args, { stdio: 'ignore', detached: process.platform !== 'win32' });
   try {
     let target;
     for (let i = 0; i < 60 && !target; i++) {
@@ -133,7 +137,9 @@ const check = (name, ok, detail) => { if (ok) { pass++; console.log(`  ✓ ${nam
   } catch (e) {
     fail++; console.log('  ✗ 执行失败: ' + (e && e.stack || e));
   } finally {
-    try { chrome.kill('SIGKILL'); } catch (e) { /* ignore */ }
+    try {
+      if (process.platform !== 'win32') process.kill(-chrome.pid, 'SIGKILL'); else chrome.kill('SIGKILL');
+    } catch (e) { try { chrome.kill('SIGKILL'); } catch (e2) { /* ignore */ } }
   }
   console.log(`\n真实 DOM 核对：${pass} 通过 / ${fail} 失败`);
   process.exit(fail ? 1 : 0);
