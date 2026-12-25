@@ -258,3 +258,12 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
   - **W8-N4（`/api/wallet/query` 串行）**：JS `Promise.all` 并发、Rust 顺序；请求发起顺序（info→tokens）与成功响应一致，两请求均发出、错误优先级测试保持；改并发会与 FakeAveHttp 固定 stub 录制顺序冲突并引入错误先后不确定性，留档。
   - **W8-N6 其余**：`stats` 原型键（`__proto__`/`constructor`/`toString`）JS 普通对象原型链 quirk、primitive token 元素整数索引键 JSON 字节序（canonical 已相等）；均在合成域，留档。
   - **W7-N1**（毕业查询重试间 sleep(1000)）：需注入 Sleeper/调整时序，留档；**W7-N2** api-status 两 provider 串行同 N4 留档；**W7-N4..N12 / W6-N1/N2/N3/N5/N6/N7/N9/N10 / W1–W5 其余 N 项**：非阻断规范/合成/文案/并发边缘，留档待 Gate 6 前统一裁定；`divergence.json` 既有 accepted 项未改。
+
+## M2 回放/装载性能优化第二轮附录（2026-12-25，分支 `feat/m2-perf-round2` @ `7253904cc`；未 push / 未合 main；不构成 Gate 2 / 完整 M2-T9）
+
+- **交付报告**：`docs/rust-migration/gates/m2-perf-round2-report.md`（优化项/JS 对照/语义等价测试/tamper/182 基准/残余 P2/P3 与诚实边界）。
+- **P1 并发 flush**：`BacktestWriteBuffer::do_flush` Phase 2 三表（trades/portfolio_snapshots/experiment_tokens）每非空表 worker 并发（≤3），表内批次串行；Phase 1/3/4 与 swap/flush gate 语义不变。`PostgrestStore` 新增 per-request transport 槽（`new_per_request_transport` / `from_env_concurrent`，仅 `richer-cli backtest` 使用；`Shared` Mock 路径不变）解除共享 transport Mutex 串行化；TPA `token_profiles` 分块并发（≤5）。
+- **P1/P2 warm 装载并发**：`TickQueryClient::parallel_clones` / `GraduationSource::parallel_clones`（默认 None=串行确定性 fixture 路径）；production per-request store 下 tick probe/fetch chunk 并发 5、平台级并行（2×5）、graduation 批并发 5；输入序合并/轮内输入序首错/重试/单 token keyset 对账/`maxTickRows` 守卫/缓存原子写/frozen 零 DB 语义保持。
+- **P2 热路径**：held 硬出口链每 tick 仅转换一次 `factor_map_to_jsval`（禁用时零转换）；主循环借用 tick 不再 clone；未持仓分支避免 `PoolToken` clone。无策略/因子/门层/阈值改动。
+- **182 基准（新实验 `2cc810e9` warm / `8d4167e9` frozen，completed 留行；主树 `3edb9f6e` 未动）**：warm 装载 **68.9s**（上一轮 warm 239.8s，3.48×；JS 54.4s）、回放 **205.2s**（上一轮优化版 full frozen 276.9s；未优化 1167.3s；JS 66.4s）、flush 62 次合计 **52.1s**（上一轮 112.6s）；frozen 装载 14.0s/回放 206.6s。JS `23460660` vs 新 warm/frozen 诊断 **diff=0**（ignoredHits 53233、tradeSignalRef 216/0、832/108/3364/15079 行全 matched；exact 53235 全 volatile）；warm vs frozen 诊断 0；完整性 0/0/0；版本 PT333/FP183/SPT8 / 包 v185。
+- **测试/纪律**：新增 `m2_perf_round2_concurrency`（7）、`m2_perf_round2_write_http`（2）、`m2_perf_round2_http`（2）+ `m2_write_buffer` +3；全量与 fixtures 全绿；`-D warnings` 0；生产 diff 静态扫描 0 命中；8 项 tamper 均被捕获；无 Cargo/lock/新 crate 变更；`divergence.json` 未改。残余：`eval_buy_path` 全量因子重算/门层、FA `process_tick` serde 热环、周期 flush 仍同步、groupA 顺序、curl 每请求 TLS、LTO。

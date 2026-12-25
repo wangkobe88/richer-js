@@ -1634,4 +1634,11 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - TC-OQ-7 补对象键引用相等语义与 fixture 边界（不把两同结构对象键合并/不合并作可移植对拍点；需要时每 entry 唯一键槽位）；§4.0 #4 登记 182 跨页同刻 A/B 残余风险。
 - ST-OQ-10 写入 §7 验收前置：`richer-core::jsnum` 修复确认前 ST1/ST2 不得宣告验收通过。
 
+## 附录：M2 perf round 2 并发实现注记（2026-12-25；不改变 §3 语义）
+
+- `BacktestWriteBuffer._doFlush`（§3.4）：Phase 2 `trades` / `portfolio_snapshots` / `experiment_tokens` 按 JS `Promise.all(insertTasks)` 语义改为每非空表一个并发 worker（上限 3），**表内** chunk（500/表）仍串行、相位屏障（Phase1 signals → Phase2 三表 → Phase3 signal updates → Phase4 token status）不变；Phase 3 有界并发 `signalUpdateConcurrency`（默认 8）；Phase 1/4 串行、`flush` 串行门闩 + swap-then-write、`stats.errors` 恒 `[]` 不变。
+- 失败语义（§3.5/§3.6）：瞬断分类/退避重试/确定性错误降级逐条/23505 不重试/日志文案逐字不变；并发仅改变 Phase 2 表间调用到达顺序，不改变任何行内容、批次切分、统计计数或阶段顺序。fixture 驱动（`m2_fixtures_parity.rs`）对连续 Phase-2 非 `strategy_signals` INSERT 段按 `(table, per-table callIndex)` 规范化（与 WB-OQ-4 对并发信号更新排序规范化同类），阶段边界/表内批次序/内容仍严格比对。
+- 传输并发：`PostgrestStore` 新增 `PerRequest` transport 槽（每次请求新建无状态 transport）与 `is_per_request_transport()`；`new`/`from_env`/`with_timeout` 仍为 `Shared`（单 Mutex 串行，保证 mock/fixture 确定性）。生产 `richer-cli backtest` 用 `from_env_concurrent`；`PostgrestBacktestClient::parallel_clones` 仅在 per-request store 返回 Some。TPA `load_token_profiles` 分块（100/块）在 per-request store 下并发 ≤5、输入序拼接、块序首错。
+- 其它：`TickQueryClient::parallel_clones` / `GraduationSource::parallel_clones` 默认 `None`（串行确定性 fallback）；none 形态与查询形状（§2.4/§2.6）零改动。详见 `gates/m2-perf-round2-report.md`。
+
 （完）
