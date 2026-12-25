@@ -12,7 +12,10 @@
 //!   process mentioning a candidate id; archive present with md5; delete-time
 //!   exact id assertions; independent readback of 11 child tables + dangling refs.
 //! - every DB interaction goes through the injected [`ExpCleanupGateway`]; the
-//!   binary default gateway is fail-loud (no real DB transport wired).
+//!   binary wires `prod_gateways::ProdExpCleanupGateway` (real PostgREST,
+//!   service-key only). The default dry-run path issues GET/HEAD only; DELETE
+//!   methods are reached solely behind the explicit `--commit` precondition
+//!   gates.
 //!
 //! Divergences recorded in the module report: execution is deterministic
 //! sequential (JS runs pools of N); `localeCompare(...,'zh')` is approximated by
@@ -1715,10 +1718,11 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = ExpCleanupEnv::with_gateway(
         root,
         clock,
-        Box::new(UnavailableExpCleanupGateway),
+        Box::new(crate::prod_gateways::ProdExpCleanupGateway::new(store)),
     );
     env.proc_probe = Box::new(RealProcProbe::new());
     env.derived = Box::new(RealDerivedRunner::new());

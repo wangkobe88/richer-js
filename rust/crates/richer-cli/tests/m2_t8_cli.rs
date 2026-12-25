@@ -1151,7 +1151,7 @@ fn cli_usage_status_and_binary_names() {
     assert!(usage().contains("backtest -e <id> [--force]"));
     let st = status_json();
     assert_eq!(st["name"], "richer-cli");
-    assert_eq!(st["migrationStage"], "M2-batch2");
+    assert_eq!(st["migrationStage"], "M3-real-transport-write");
     let subs = st["subcommands"].as_array().unwrap();
     assert!(subs.iter().any(|s| s == "backtest"));
     assert!(subs.iter().any(|s| s == "parity condition"));

@@ -1181,6 +1181,19 @@ fn buy_point_build_set_loopback_all_gateway_shapes() {
 fn backtest_token_case_loopback_e2e() {
     let server = FakePostgrest::start(|req| match req.path.as_str() {
         "/rest/v1/experiments" => {
+            if req.method == "POST" {
+                let prefer = req.header("prefer").unwrap_or("");
+                if req.query_get("on_conflict") != Some("id")
+                    || req.query_get("select") != Some("*")
+                    || !prefer.contains("resolution=merge-duplicates")
+                    || !prefer.contains("return=representation")
+                    || req.header("accept") != Some("application/vnd.pgrst.object+json")
+                {
+                    return ServerResponse::json(400, r#"{"message":"tampered experiments upsert"}"#);
+                }
+                let body = json_body(req);
+                return ServerResponse::rows(&[body]);
+            }
             if req.query_get("select") == Some("id,experiment_name,config") {
                 if req.query_get("id") != Some("eq.base")
                     || req.query_get("limit") != Some("1")
@@ -1316,11 +1329,62 @@ fn backtest_token_case_loopback_e2e() {
     assert_eq!(trade_rows.len(), 1);
     assert_eq!(prop(&trade_rows[0], "input_currency").js_to_string(), "BNB");
 
-    // create_write path remains an explicit fail-loud gap (no HTTP call).
+    // create_experiment writes one backtest experiment row via upsert onConflict id.
     let before = server.requests().len();
-    let err = gw.create_experiment(&JsVal::object()).unwrap_err();
-    assert!(err.contains("create --commit 写入未接线"), "err={}", err);
-    assert_eq!(server.requests().len(), before);
+    let container = gw.create_experiment(&JsVal::object()).expect("create_experiment");
+    let new_id = prop(&container, "id").js_to_string();
+    assert_eq!(new_id.len(), 36, "uuid v4: {}", new_id);
+    let reqs_now = server.requests();
+    assert_eq!(reqs_now.len(), before + 1);
+    let create_req = reqs_now.last().expect("create req");
+    assert_eq!(create_req.method, "POST");
+    assert_eq!(create_req.path, "/rest/v1/experiments");
+    assert_eq!(create_req.query_get("on_conflict"), Some("id"));
+    assert_eq!(create_req.query_get("select"), Some("*"));
+    assert_eq!(
+        create_req.header("prefer"),
+        Some("resolution=merge-duplicates, return=representation")
+    );
+    assert_eq!(
+        create_req.header("accept"),
+        Some("application/vnd.pgrst.object+json")
+    );
+    let body = json_body(create_req);
+    let obj = body.as_object().expect("object body");
+    let keys: Vec<&str> = obj.keys().map(String::as_str).collect();
+    assert_eq!(
+        keys,
+        vec![
+            "id",
+            "experiment_name",
+            "experiment_description",
+            "status",
+            "config",
+            "stats",
+            "trading_mode",
+            "strategy_type",
+            "blockchain",
+            "kline_type",
+            "started_at",
+            "stopped_at",
+            "created_at",
+            "updated_at"
+        ]
+    );
+    assert_eq!(obj["id"].as_str(), Some(new_id.as_str()));
+    assert_eq!(obj["experiment_name"], "Backtest Trading Experiment");
+    assert_eq!(obj["experiment_description"], "Fourmeme backtest trading experiment");
+    assert_eq!(obj["status"], "initializing");
+    assert_eq!(obj["config"], json!({}));
+    assert_eq!(obj["stats"], Value::Null);
+    assert_eq!(obj["trading_mode"], "backtest");
+    assert_eq!(obj["strategy_type"], "fourmeme_earlyreturn");
+    assert_eq!(obj["blockchain"], "bsc");
+    assert_eq!(obj["kline_type"], "1m");
+    assert_eq!(obj["stopped_at"], Value::Null);
+    assert!(obj["started_at"].as_str().unwrap().ends_with('Z'));
+    assert!(obj["created_at"].as_str().unwrap().ends_with('Z'));
+    assert!(obj["updated_at"].as_str().unwrap().ends_with('Z'));
 
     let reqs = server.requests();
     for r in &reqs {

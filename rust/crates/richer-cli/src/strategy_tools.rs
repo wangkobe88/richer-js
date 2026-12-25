@@ -8,9 +8,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use richer_analysis::jsutil::prop;
-use richer_analysis::strategy_library::{
-    definitions_equal, StrategyLibraryRepo, UnavailableStrategyLibraryRepo,
-};
+use richer_analysis::strategy_library::{definitions_equal, StrategyLibraryRepo};
 use richer_analysis::jstime::to_iso_string;
 use richer_core::jsnum;
 use richer_core::Clock;
@@ -867,10 +865,13 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = StrategyToolEnv {
         root,
-        clock,
-        repo: Box::new(UnavailableStrategyLibraryRepo),
+        clock: clock.clone(),
+        repo: Box::new(crate::prod_gateways::ProdStrategyLibraryRepo::with_clock(
+            store, clock,
+        )),
         logs: Vec::new(),
         stderr: Vec::new(),
     };

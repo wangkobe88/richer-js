@@ -10,7 +10,6 @@ use std::rc::Rc;
 
 use richer_analysis::case_collection::{
     CaseCollectionLogger, CaseCollectionRepo, CaseCollectionService, QueryFilters, SelectSpec,
-    UnavailableCaseCollectionRepo,
 };
 use richer_core::Clock;
 use richer_strategy::JsVal;
@@ -255,12 +254,14 @@ fn run_body(
     Ok(0)
 }
 
-/// Production binary entry: DB transport is not wired in this batch (same
-/// convention as other M3 tools: injected `CaseCollectionRepo`, placeholder
-/// fail-loud). Output/exit code follow the JS script.
+/// Production binary entry: real PostgREST `CaseCollectionRepo` (service-key
+/// only; shared `richer-analysis::case_collection` service). Output/exit code
+/// follow the JS script.
 pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
-    let mut env = CaseSyncEnv::new(clock, Box::new(UnavailableCaseCollectionRepo));
+    let store = crate::prod_gateways::ProdStore::from_env();
+    let repo = Box::new(crate::prod_gateways::ProdCaseCollectionRepo::new(store));
+    let mut env = CaseSyncEnv::new(clock, repo);
     let code = run_with_env(args, &mut env);
     print!("{}", env.stdout);
     eprint!("{}", env.stderr);
