@@ -836,6 +836,44 @@ fn w7_static_discipline_no_panic_or_system_time() {
     assert!(checked >= 5, "expected W7 modules, checked {checked}");
 }
 
+#[test]
+fn w7_no_network_http_error_never_echoes_url_or_headers() {
+    let secret_url = "https://api.apidance.pro/key/SECRET_URL_KEY_W7_N2";
+    let headers = vec![
+        ("apikey".to_string(), "SECRET_HEADER_KEY_W7_N2".to_string()),
+        ("Authorization".to_string(), "Bearer SECRET_BEARER_W7_N2".to_string()),
+    ];
+    let err = richer_web::w7::NoNetworkHttp
+        .get(secret_url, &headers, 1000)
+        .expect_err("NoNetworkHttp must fail closed");
+    match err {
+        FetchError::Message(msg) => {
+            assert!(msg.contains("未接入"), "diagnostic expected: {msg}");
+            for needle in [
+                "SECRET_URL_KEY_W7_N2",
+                "SECRET_HEADER_KEY_W7_N2",
+                "SECRET_BEARER_W7_N2",
+                "https://",
+                "apidance",
+                "apikey",
+                "Authorization",
+            ] {
+                assert!(!msg.contains(needle), "leaked {needle}: {msg}");
+            }
+        }
+        other => assert!(false, "expected Message, got {other:?}"),
+    }
+}
+
+#[test]
+fn w7_production_binary_still_wires_curl_http_fetch() {
+    let src = include_str!("../src/bin/richer_web.rs");
+    assert!(
+        src.contains(".with_http_client(Arc::new(CurlHttpFetch))"),
+        "production richer-web binary must wire CurlHttpFetch"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn w7_curl_fetch_failures_never_leak_and_config_is_0600_cleaned_up() {

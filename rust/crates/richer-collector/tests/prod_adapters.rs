@@ -20,7 +20,10 @@ use richer_collector::adapters::{
 use richer_collector::collector_host::{
     CollectorRuntime, EventWriterHandle, RuntimeDeps, SharedDbClient,
 };
-use richer_collector::config::{EnvConfig, Platform, SenderResolveConfig, BSC_DATASEED_RPC_URL};
+use richer_collector::config::{
+    EnvConfig, Platform, SenderResolveConfig, BSC_DATASEED_RPC_URL,
+    FM_DEFAULT_TOKEN_MANAGER_V2,
+};
 use richer_collector::external_market::external_market_watcher::{
     NoopLogger as WatcherNoopLogger, WatcherConfig, WatcherWsClient,
 };
@@ -2652,10 +2655,246 @@ fn curl_failure_message_and_stdout_parser_edge_cases() {
     // Body that starts with "HTTP/" must not be re-parsed as another header
     // block once the final status line is seen.
     let raw = b"HTTP/1.1 302 Found\r\nLocation: /next\r\n\r\nHTTP/1.1 200 OK\r\nX-Test: a\r\n\r\nHTTP/1.1 500 Fake\r\n\r\nstill body".to_vec();
-    let (status, headers, body) = parse_curl_stdout(raw);
+    let (status, headers, body) = parse_curl_stdout(raw).unwrap();
     assert_eq!(status, 200);
     assert!(headers.iter().any(|(k, v)| k == "x-test" && v == "a"));
     assert_eq!(body, b"HTTP/1.1 500 Fake\r\n\r\nstill body");
+}
+
+#[test]
+fn tm2_token_infos_reads_contracts_token_manager_v2_and_routes_target_loopback() {
+    let token = "0x00000000000000000000000000000000000000c1";
+    let quote = "0x00000000000000000000000000000000000000c2";
+    let custom_mixed = "0x00000000000000000000000000000000000000A1";
+    let custom_lower = custom_mixed.to_ascii_lowercase();
+
+    // JS precedence: per-platform config section shallow-merged (default.json +
+    // experiment override) -> lowerAddr(contracts.tokenManagerV2). Missing or
+    // blank config falls back to the default TokenManager2 constant.
+    let cfg_custom = json!({"fourmemeWs": {"contracts": {"tokenManagerV2": custom_mixed}}});
+    let rpc_cfg = collector_rpc_for_platform(&EnvConfig::new(), Platform::Fourmeme, &cfg_custom);
+    assert_eq!(rpc_cfg.token_manager_v2, custom_lower);
+
+    let cfg_default = json!({"fourmemeWs": {"contracts": {"tokenManagerV2": FM_DEFAULT_TOKEN_MANAGER_V2}}});
+    let rpc_def = collector_rpc_for_platform(&EnvConfig::new(), Platform::Fourmeme, &cfg_default);
+    assert_eq!(
+        rpc_def.token_manager_v2,
+        FM_DEFAULT_TOKEN_MANAGER_V2.to_ascii_lowercase(),
+        "configured default is lowercased like JS lowerAddr"
+    );
+
+    for cfg in [
+        json!({"fourmemeWs": {}}),
+        json!({"fourmemeWs": {"contracts": {}}}),
+        json!({"fourmemeWs": {"contracts": {"tokenManagerV2": ""}}}),
+        json!({"fourmemeWs": {"contracts": {"tokenManagerV2": "   "}}}),
+    ] {
+        let rpc = collector_rpc_for_platform(&EnvConfig::new(), Platform::Fourmeme, &cfg);
+        assert_eq!(rpc.token_manager_v2, FM_DEFAULT_TOKEN_MANAGER_V2);
+    }
+    // Transport constructor has the same default seam and override method.
+    let (scripted_rpc, _seen) = rpc_with_scripted(vec![]);
+    assert_eq!(scripted_rpc.token_manager_v2, FM_DEFAULT_TOKEN_MANAGER_V2);
+    assert_eq!(
+        scripted_rpc.with_token_manager_v2(custom_mixed).token_manager_v2,
+        custom_lower
+    );
+
+    let token_owned = token.to_string();
+    let quote_owned = quote.to_string();
+    let (base, server) = spawn_rpc_server(3, move |method, _req| {
+        assert_eq!(method, "eth_call");
+        let mut out = String::from("0x");
+        out.push_str(&word_addr(&token_owned));
+        out.push_str(&word_addr(&quote_owned));
+        for i in 2..13 {
+            out.push_str(&hex_u64(if i == 5 { 999 } else { i as u64 }));
+        }
+        json!(out)
+    });
+    let url = format!("{base}KEY0123456789");
+    let expected_data = format!(
+        "{}{}",
+        selector("_tokenInfos(address)"),
+        word_addr(token)
+    );
+
+    let default_rpc = CurlRpc::new(&url);
+    let custom_rpc = CurlRpc::new(&url).with_token_manager_v2(custom_mixed);
+    let blank_rpc = CurlRpc::new(&url).with_token_manager_v2("   ");
+    assert_eq!(default_rpc.token_manager_v2, FM_DEFAULT_TOKEN_MANAGER_V2);
+    assert_eq!(custom_rpc.token_manager_v2, custom_lower);
+    assert_eq!(blank_rpc.token_manager_v2, FM_DEFAULT_TOKEN_MANAGER_V2);
+
+    for rpc in [default_rpc, custom_rpc, blank_rpc] {
+        let mut rpc = rpc;
+        let info = rpc.tm2_token_infos(token).expect("tm2_token_infos");
+        assert_eq!(info.base, token);
+        assert_eq!(info.quote, quote);
+        assert_eq!(info.max_raising_wei, "999");
+    }
+
+    let seen = server.join().expect("server join");
+    assert_eq!(seen.len(), 3);
+    let expected_targets = [
+        FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
+        custom_lower,
+        FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
+    ];
+    for ((_, req), expected_target) in seen.iter().zip(expected_targets.iter()) {
+        assert_eq!(req["method"], "eth_call");
+        assert_eq!(req["params"][0]["to"], expected_target.as_str());
+        assert_eq!(req["params"][0]["data"], expected_data.as_str());
+        assert_eq!(req["params"][1], "latest");
+    }
+}
+
+#[test]
+fn evm_rpc_slot0_observations_reserves_liquidity_decimals_ethers_width_masking() {
+    let pool = "0x00000000000000000000000000000000000000f2";
+    let quote = "0x55d398326f99059ff775485246999027b3197955";
+    // Dirty high bytes above each declared ABI width; ethers NumberCoder masks
+    // to low bits (`uintN = mask(readValue, N)`), bool is `!!readValue()`.
+    let dirty_u160 = format!("{}{:040x}", "ff".repeat(12), 12345u64);
+    let dirty_int24 = format!("{}{:06x}", "0".repeat(58), 0xfffffd_u32);
+    let dirty_u16_12 = format!("{}{:04x}", "ff".repeat(30), 12u64);
+    let dirty_u16_400 = format!("{}{:04x}", "ff".repeat(30), 400u64);
+    let dirty_u16_401 = format!("{}{:04x}", "ff".repeat(30), 401u64);
+    let dirty_u8_2 = format!("{}{:02x}", "ff".repeat(31), 2u64);
+    let bool_two = hex_u64(2);
+    let high_only_bit = format!("{:0>64}", format!("1{}", "0".repeat(50))); // 1 << 200
+
+    let slot_dirty = format!(
+        "0x{}{}{}{}{}{}{}",
+        dirty_u160, dirty_int24, dirty_u16_12, dirty_u16_400, dirty_u16_401, dirty_u8_2, bool_two
+    );
+    let slot_high_bool = format!("0x{}{}", clean_slot0_prefix_hex(), high_only_bit);
+    let obs_high_bool = format!(
+        "0x{}{}{}{}",
+        hex_u64(1_700_000_000),
+        hex_u64(123),
+        hex_u64(456),
+        high_only_bit
+    );
+
+    let dirty_u112 = |v: u64| format!("{}{:028x}", "ff".repeat(18), v);
+    let dirty_u32 = |v: u64| format!("{}{:08x}", "ff".repeat(28), v);
+    let dirty_u128 = format!("{}{:032x}", "ff".repeat(16), 500u64);
+    let dirty_u8_18 = format!("{}{:02x}", "ff".repeat(31), 18u64);
+    let reserves_dirty = format!(
+        "0x{}{}{}",
+        dirty_u112(1000),
+        dirty_u112(2000),
+        dirty_u32(99)
+    );
+
+    let slot_results = vec![
+        Ok(Value::String(slot_dirty)),
+        Ok(Value::String(slot_high_bool)),
+        Ok(Value::String(obs_high_bool)),
+    ];
+    let (rpc_slot, _seen) = rpc_with_scripted(slot_results);
+    let s1 = EvmRpc::slot0(&rpc_slot, pool, BlockTag::Latest).expect("slot dirty");
+    assert_eq!(s1.sqrt_price_x96.to_dec_string(), "12345");
+    assert_eq!(s1.tick, -3);
+    assert_eq!(s1.observation_index, 12);
+    assert_eq!(s1.observation_cardinality, 400);
+    assert_eq!(s1.observation_cardinality_next, 401);
+    assert_eq!(s1.fee_protocol, 2);
+    assert!(s1.unlocked, "bool word 2 must be true like ethers !readValue()");
+    let s2 = EvmRpc::slot0(&rpc_slot, pool, BlockTag::Latest).expect("slot clean");
+    assert_eq!(s2.sqrt_price_x96.to_dec_string(), "12345");
+    assert_eq!(s2.tick, -3);
+    assert!(s2.unlocked, "high-bit-only non-zero bool word must be true");
+    let obs = EvmRpc::observations(&rpc_slot, pool, 1, BlockTag::Latest).expect("obs");
+    assert_eq!(obs.block_timestamp, 1_700_000_000);
+    assert_eq!(obs.tick_cumulative, 123);
+    assert_eq!(obs.seconds_per_liquidity_cumulative_x128, 456);
+    assert!(obs.initialized, "bool non-zero word must be true");
+
+    let reserve_results = vec![
+        Ok(Value::String(reserves_dirty.clone())),
+        Ok(Value::String(reserves_dirty.clone())),
+        Ok(Value::String(format!("0x{}", dirty_u128))),
+        Ok(Value::String(format!("0x{}", dirty_u128))),
+        Ok(Value::String(format!("0x{}", dirty_u8_18))),
+        Ok(Value::String(format!("0x{}", dirty_u8_18))),
+    ];
+    let (mut rpc_res, _seen) = rpc_with_scripted(reserve_results);
+    let (r0, r1, ts) =
+        EvmRpc::get_reserves(&rpc_res, pool, BlockTag::Latest).expect("get_reserves dirty");
+    assert_eq!(r0.to_dec_string(), "1000");
+    assert_eq!(r1.to_dec_string(), "2000");
+    assert_eq!(ts, 99);
+    assert_eq!(
+        rpc_res.pair_reserves(pool).expect("pair_reserves dirty"),
+        ("1000".to_string(), "2000".to_string())
+    );
+    assert_eq!(rpc_res.v3_liquidity(pool).expect("v3_liquidity dirty"), "500");
+    assert_eq!(
+        EvmRpc::liquidity(&rpc_res, pool, BlockTag::Latest)
+            .expect("liquidity dirty")
+            .to_dec_string(),
+        "500"
+    );
+    assert_eq!(rpc_res.erc20_decimals(quote).expect("erc20 decimals dirty"), 18.0);
+    assert_eq!(
+        EvmRpc::decimals(&rpc_res, pool, BlockTag::Latest).expect("evm decimals dirty"),
+        18
+    );
+}
+
+// Clean slot0 payload for the high-bit bool check (same fields as `slot_dirty`).
+fn clean_slot0_prefix_hex() -> String {
+    format!(
+        "{}{}{}{}{}{}",
+        format!("{:064x}", 12345u64),
+        format!("{}{:06x}", "0".repeat(58), 0xfffffd_u32),
+        format!("{:064x}", 12u64),
+        format!("{:064x}", 400u64),
+        format!("{:064x}", 401u64),
+        format!("{:064x}", 2u64)
+    )
+}
+
+#[test]
+fn evm_rpc_string_and_address_ethers_parity_edges() {
+    let pool = "0x00000000000000000000000000000000000000f2";
+    let w = |n: u64| format!("{:064x}", n);
+    let sym_trailing = format!(
+        "0x{}{}6869{}{}",
+        w(32),
+        w(2),
+        "00".repeat(30),
+        w(9)
+    );
+    let sym_offset0_len0 = format!("0x{}", "00".repeat(32));
+    let sym_unpadded = format!("0x{}{}6869", w(32), w(2));
+    let dirty_addr_word = format!("{}{}", "ff".repeat(12), "11".repeat(20));
+
+    let results = vec![
+        Ok(Value::String(sym_trailing)),
+        Ok(Value::String(sym_offset0_len0)),
+        Ok(Value::String(sym_unpadded)),
+        Ok(Value::String(format!("0x{}", dirty_addr_word))),
+    ];
+    let (rpc, _seen) = rpc_with_scripted(results);
+    assert_eq!(
+        EvmRpc::symbol(&rpc, pool, BlockTag::Latest).expect("trailing garbage parity"),
+        "hi"
+    );
+    assert_eq!(
+        EvmRpc::symbol(&rpc, pool, BlockTag::Latest).expect("offset 0 len 0 parity"),
+        ""
+    );
+    assert!(
+        EvmRpc::symbol(&rpc, pool, BlockTag::Latest).is_err(),
+        "unpadded string data must stay rejected (ethers allowLoose=false)"
+    );
+    assert!(
+        EvmRpc::token0(&rpc, pool, BlockTag::Latest).is_err(),
+        "non-zero high 12 bytes in address word must be rejected like ethers"
+    );
 }
 
 #[test]

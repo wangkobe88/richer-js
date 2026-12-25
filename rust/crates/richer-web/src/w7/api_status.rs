@@ -59,13 +59,15 @@ pub struct NoNetworkHttp;
 impl HttpFetch for NoNetworkHttp {
     fn get(
         &self,
-        url: &str,
+        _url: &str,
         _headers: &[(String, String)],
         _timeout_ms: u64,
     ) -> Result<FetchResponse, FetchError> {
-        Err(FetchError::Message(format!(
-            "HTTP fetch adapter 未接入（richer-web，请求 {url}）"
-        )))
+        // Fixed sanitized text: probe URLs can contain API keys (e.g. apidance
+        // path key) and must never be echoed in error diagnostics.
+        Err(FetchError::Message(
+            "HTTP fetch adapter 未接入（richer-web）".to_string(),
+        ))
     }
 }
 
