@@ -338,3 +338,8 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **M6**：W4 shared case_collection + W8/W6/W7 residuals `eab098c04` → QA PASS 范围限定（`c2c20e91a`；N1–N6；642 passed；9/9 tamper）；real-binary loopback E2E `485eea1d8` → QA PASS 范围限定（`74abebee9`；N-1..N-6；196 passed；w_e2e_binary 9；0 生产改动）；仍无真实 Supabase/AVE/浏览器 DOM smoke。
 - **M7**：prep `82bee2260`（runbook + freeze checklist；workspace 1956 passed/0 failed/3 ignored）；仅准备，M7 未开始；runbook §6 未闭合项见上 M7 小节。
 - **台账**：`fixture-index.json` 全量重扫（782 磁盘 = 17 meta + 765 small；0 错配；无新 fixture）；`ledger.json` r7 全链 + QA 索引 123 + Lead 裁定 + 在途/阻塞；`test-matrix.json` 清除 r6 过时 WIP；`divergence.json` 核对 56 条无 pending 未改动。
+
+## M4 外盘 watcher 只读烟测交付（本地就绪；182 实测待跑，2026-12-25，分支 `feat/m4-external-watcher-smoke`）
+
+- 新增诊断库 `rust/crates/richer-collector/src/external_watcher_smoke.rs` + example `external_watcher_smoke.rs` + loopback 测试 `tests/external_watcher_smoke.rs`（5 passed）：生产 `build_production_watcher`/`AnkrWatcherClient`/`WatcherClientHandle`/`ThreadedWsTransport`/`CurlRpc` 全栈 loopback 验证池发现/池级 `Swap`/`Sync` 订阅形状/生产 `swap_decoder` 解码计数/pump 价格事件/ack 超时/错误/清理/脱敏；零真实外网、零 DB/发单/实验改动、零 Cargo/生产行为改动；回归计数见报告。
+- **182 实测未执行**：检查时刻 182 正在跑 `richer-cli backtest`（r3opt target，PID 3399997，12:47:35 起），按指令不启动 182 构建/网络烟测；隔离 worktree/.env 副本已清理，主树 HEAD 未改。报告 `docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md` + 脱敏 evidence；不构成 M4 Gate 4 完成（真实外网单池观测、引擎/DB/实时 shadow 均未做）。
