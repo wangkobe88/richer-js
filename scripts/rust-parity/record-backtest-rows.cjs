@@ -1,0 +1,919 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * M2-T5/T6/T7 standalone row-exact scenario fixtures (JS oracle recorder).
+ *
+ * Zero DB / zero external network / deterministic frozen clock + deterministic
+ * ids (Signal/Trade uuid + PM random suffixes recorded to idScript).
+ * Every expected value is produced by executing the REAL JS BacktestEngine
+ * (start -> _runMainLoop) with real PortfolioManager / TokenPool / StrategyEngine
+ * / BacktestWriteBuffer / ExperimentStatsService and in-memory stubs only for
+ * the DB client and the FA factor map (fixture `input.factors` = fire-frame
+ * factor map input, same injection point as the Rust `LoopFa` fixtures).
+ *
+ * Fixtures cover full row-level outputs:
+ *   strategy_signals insert rows + signal updates, trades, portfolio_snapshots,
+ *   experiment_tokens insert rows + token status updates, experiments writes
+ *   (running/completed/stats), 9-key experiment stats + calculatedAt, metrics.
+ *
+ * Usage:
+ *   node scripts/rust-parity/record-backtest-rows.cjs [--out <dir>]
+ *        [--only <id|prefix>] [--check]
+ * Default out: rust/fixtures/backtest/M2-T5T7-rows
+ */
+process.env.TZ = 'UTC';
+
+const fs = require('fs');
+const path = require('path');
+const nodeCrypto = require('crypto');
+const Module = require('module');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const DEFAULT_OUT = path.join(ROOT, 'rust', 'fixtures', 'backtest', 'M2-T5T7-rows');
+const GENERATED_BY = 'scripts/rust-parity/record-backtest-rows.cjs';
+const BASELINE_COMMIT = '093732b3';
+const FROZEN_NOW_MS = Date.UTC(2026, 11, 24, 8, 37, 40, 316);
+const FROZEN_NOW_ISO = new Date(FROZEN_NOW_MS).toISOString();
+const VERSIONS = { PT: 'PT333', SPT: 'SPT8', FP: 'FP183', CF: 'CF1', AF: 'AF3', BPF: 'BPF3' };
+const T0 = 1_700_000_000_000;
+
+function parseArgs(argv) {
+    const out = { out: DEFAULT_OUT, check: false, only: null };
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === '--check') out.check = true;
+        else if (a === '--out') out.out = path.resolve(argv[++i]);
+        else if (a === '--only') out.only = argv[++i];
+        else if (a === '--help' || a === '-h') {
+            console.log('usage: node scripts/rust-parity/record-backtest-rows.cjs [--out <dir>] [--only <id|prefix>] [--check]');
+            process.exit(0);
+        } else {
+            console.error(`unknown argument: ${a}`);
+            process.exit(2);
+        }
+    }
+    return out;
+}
+const ARGS = parseArgs(process.argv.slice(2));
+
+function sha256(buf) { return nodeCrypto.createHash('sha256').update(buf).digest('hex'); }
+function jsonText(v) { return JSON.stringify(v, null, 2) + '\n'; }
+function cloneJson(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
+function sortKeys(obj) { const out = {}; for (const k of Object.keys(obj).sort()) out[k] = obj[k]; return out; }
+
+// ───────────────────────── deterministic env (clock / ids) ─────────────────────────
+
+function createDeterministicEnv() {
+    const RealDate = global.Date;
+    const clockEvents = [];
+    let statusCtx = null;
+    const idCalls = [];
+    const randCalls = [];
+    let uuidSeq = 0;
+    let randSeq = 0;
+    const origRandom = Math.random;
+    const origModuleLoad = Module._load;
+
+    function classifyNoArg(stack) {
+        if (statusCtx) {
+            statusCtx.dateCalls++;
+            if (statusCtx.dateCalls === 1) return 'ExperimentStatusUpdatedAt';
+            if (statusCtx.status === 'running') return 'ExperimentStatusStartedAt';
+            if (statusCtx.status === 'stopped' || statusCtx.status === 'completed' || statusCtx.status === 'error') return 'ExperimentStatusStoppedAt';
+            return 'ObservationOnly';
+        }
+        if (stack.includes('_batchTokenStatusUpdates')) return 'TokenStatusUpdatedAt';
+        if (stack.includes('calculateExperimentStats')) return 'StatsCalculatedAt';
+        if (stack.includes('markAsSuccess') && stack.includes('Trade.js')) return 'TradeExecutedAt';
+        if (stack.includes('new Trade') && stack.includes('Trade.js')) return 'TradeCreatedAtFallback';
+        if (stack.includes('new TradeSignal') && stack.includes('TradeSignal.js')) return 'SignalCreatedAtFallback';
+        if (stack.includes('_createPortfolioSnapshot')) return 'StopSnapshotTime';
+        if (stack.includes('BacktestEngine.js') && /new BacktestEngine/.test(stack)) return 'EngineIdBootstrap';
+        if (stack.includes('_runMainLoop') || stack.includes('_runBuyEvaluation') || stack.includes('_evaluateBuyPath') || stack.includes('replay-yield.js') || stack.includes('FourMemeFactorAggregator.js') || stack.includes('PreBuyCheckService.js') || stack.includes('GmgnRiskCheckService.js')) return 'ObservationOnly';
+        if (stack.includes('PortfolioTracker.js')) {
+            if (stack.includes('generateSnapshotId')) return 'TrackerSnapshotIdTime';
+            if (stack.includes('createSnapshot')) return 'TrackerSnapshotTime';
+            return 'ObservationOnly';
+        }
+        if (stack.includes('PortfolioManager.js')) {
+            const lineMatch = stack.match(/PortfolioManager\.js:(\d+):/);
+            const line = lineMatch ? Number(lineMatch[1]) : 0;
+            if (stack.includes('generatePortfolioId')) return 'PortfolioId';
+            if (stack.includes('createPortfolio')) return 'PmInitNow';
+            if (stack.includes('_getCurrentTimestamp')) {
+                if (stack.includes('executeTrade')) return 'PmTradeTimestamp';
+                if (stack.includes('createPortfolio')) return 'PmInitNow';
+                return 'PmInternalNow';
+            }
+            if (line === 678 || line === 408) return 'PmInternalTradeSuffix';
+            if (line === 599) return 'PmInternalRebalanceSuffix';
+            if (line === 644) return 'PmRecordTradeFallback';
+            if (line === 646 || line === 404 || line === 896 || line === 910 || line === 1098) return 'PmPortfolioLastUpdated';
+            if ([218, 309, 336, 356, 374, 400, 711, 736, 771].includes(line)) return 'PmPositionLastUpdated';
+            return 'PmInternalNow';
+        }
+        if (stack.includes('token-pool.js')) {
+            if (stack.includes('addToken')) return 'TokenPoolCreatedAtFallback';
+            if (stack.includes('markAsBought')) return 'TokenPoolBuyTimeFallback';
+            if (stack.includes('markAsSold')) return 'TokenPoolSoldAt';
+            return 'TokenPoolScanNow';
+        }
+        if (stack.includes('sell-gate-layer.js') || stack.includes('factor-sell-filter.js')) return 'SellFilterSignalCreatedAtFallback';
+        throw new Error('record-backtest-rows: unmapped no-arg Date/clock site:\n' + stack);
+    }
+
+    function recordNoArg(where) {
+        const site = classifyNoArg(new Error().stack || '');
+        clockEvents.push({ site, ms: FROZEN_NOW_MS });
+        return where === 'date' ? FROZEN_NOW_MS : FROZEN_NOW_ISO;
+    }
+
+    class DetDate extends RealDate {
+        constructor(...args) {
+            if (args.length === 0) { super(FROZEN_NOW_MS); recordNoArg('date'); }
+            else super(...args);
+        }
+        static now() { return recordNoArg('now'); }
+    }
+
+    function classifyUuid(stack) {
+        if (stack.includes('TradeSignal.js')) return 'Signal';
+        if (stack.includes('Trade.js')) return 'Trade';
+        throw new Error('record-backtest-rows: unmapped uuid call site:\n' + stack);
+    }
+    function deterministicUUID() {
+        uuidSeq++;
+        const stack = new Error().stack || '';
+        const kind = classifyUuid(stack);
+        const value = `00000000-0000-4000-8000-${String(uuidSeq).padStart(12, '0')}`;
+        idCalls.push({ kind, value });
+        return value;
+    }
+    function randSuffix(x) {
+        return x.toString(36).substr(2, 9);
+    }
+    function deterministicRandom() {
+        randSeq++;
+        const x = ((randSeq * 9301 + 49297) % 233280) / 233280;
+        const stack = new Error().stack || '';
+        if (stack.includes('PortfolioTracker.js') && stack.includes('generateSnapshotId')) {
+            randCalls.push({ kind: 'SnapshotSuffix', value: randSuffix(x) });
+        } else if (stack.includes('PortfolioManager.js') && /PortfolioManager\.js:(408|678):/.test(stack)) {
+            randCalls.push({ kind: 'RandomSuffix', value: randSuffix(x) });
+        } else {
+            throw new Error('record-backtest-rows: unmapped Math.random call site:\n' + stack);
+        }
+        return x;
+    }
+
+    return {
+        install() {
+            global.Date = DetDate;
+            Math.random = deterministicRandom;
+            Module._load = function (request) {
+                if (request === 'uuid') return { v4: deterministicUUID };
+                return origModuleLoad.apply(this, arguments);
+            };
+        },
+        uninstall() {
+            global.Date = RealDate;
+            Math.random = origRandom;
+            Module._load = origModuleLoad;
+        },
+        reset() {
+            clockEvents.length = 0;
+            idCalls.length = 0;
+            randCalls.length = 0;
+            uuidSeq = 0;
+            randSeq = 0;
+            statusCtx = null;
+        },
+        setStatusCtx(ctx) { statusCtx = ctx; },
+        clockEvents,
+        idCalls,
+        randCalls,
+        buildClockScript() {
+            const sites = {};
+            let hasObs = false;
+            for (const e of clockEvents) {
+                if (e.site === 'ObservationOnly') { hasObs = true; continue; }
+                if (!sites[e.site]) sites[e.site] = [];
+                sites[e.site].push(new RealDate(e.ms).toISOString());
+            }
+            if (hasObs) sites.ObservationOnly = '*';
+            return sortKeys(sites);
+        },
+        buildIdScript() {
+            const ids = {};
+            for (const c of idCalls) {
+                if (!ids[c.kind]) ids[c.kind] = [];
+                ids[c.kind].push(c.value);
+            }
+            for (const c of randCalls) {
+                if (!ids[c.kind]) ids[c.kind] = [];
+                ids[c.kind].push(c.value);
+            }
+            return sortKeys(ids);
+        },
+    };
+}
+
+// ───────────────────────── fake in-memory DB client ─────────────────────────
+
+function cloneDb(v) { return JSON.parse(JSON.stringify(v)); }
+
+function createFakeDb() {
+    const tables = { strategy_signals: [], trades: [], experiment_tokens: [], portfolio_snapshots: [], experiments: [], gmgn_wallet_profiles: [], wallets: [], token_narrative: [], token_profiles: [] };
+    const writes = [];
+    function makeQuery(table) {
+        const q = { table, filters: [], updateData: null, insertRows: null, orderBy: null, rangeArgs: null, limitN: null, singleMode: null };
+        q.select = () => q;
+        q.eq = (c, v) => { q.filters.push(['eq', c, v]); return q; };
+        q.in = (c, v) => { q.filters.push(['in', c, v]); return q; };
+        q.gt = (c, v) => { q.filters.push(['gt', c, v]); return q; };
+        q.gte = (c, v) => { q.filters.push(['gte', c, v]); return q; };
+        q.lte = (c, v) => { q.filters.push(['lte', c, v]); return q; };
+        q.order = (c, o) => { q.orderBy = [c, o]; return q; };
+        q.range = (a, b) => { q.rangeArgs = [a, b]; return q; };
+        q.limit = (n) => { q.limitN = n; return q; };
+        q.single = () => { q.singleMode = 'single'; return q; };
+        q.maybeSingle = () => { q.singleMode = 'maybe'; return q; };
+        q.update = (d) => { q.updateData = cloneDb(d); return q; };
+        q.insert = (rows) => { q.insertRows = cloneDb(Array.isArray(rows) ? rows : [rows]); return q; };
+        q.upsert = (rows) => { q.upsertRows = cloneDb(Array.isArray(rows) ? rows : [rows]); return q; };
+        q.then = (resolve, reject) => Promise.resolve(exec(q)).then(resolve, reject);
+        return q;
+    }
+    function match(row, filters) {
+        for (const [op, c, v] of filters) {
+            const rv = row[c];
+            if (op === 'eq' && rv !== v) return false;
+            if (op === 'in' && !v.includes(rv)) return false;
+            if (op === 'gt' && !(rv > v)) return false;
+            if (op === 'gte' && !(rv >= v)) return false;
+            if (op === 'lte' && !(rv <= v)) return false;
+        }
+        return true;
+    }
+    function exec(q) {
+        const tbl = tables[q.table] || (tables[q.table] = []);
+        if (q.insertRows) {
+            for (const r of q.insertRows) tbl.push(cloneDb(r));
+            writes.push({ table: q.table, op: 'insert', rows: cloneDb(q.insertRows) });
+            return { data: cloneDb(q.insertRows), error: null };
+        }
+        if (q.updateData) {
+            const rows = tbl.filter((r) => match(r, q.filters));
+            for (const r of rows) Object.assign(r, cloneDb(q.updateData));
+            writes.push({ table: q.table, op: 'update', filters: cloneDb(q.filters), payload: cloneDb(q.updateData) });
+            return { data: cloneDb(rows), error: null };
+        }
+        let rows = tbl.filter((r) => match(r, q.filters));
+        if (q.orderBy) {
+            const [c, o] = q.orderBy;
+            const asc = !o || o.ascending !== false;
+            rows = rows.slice().sort((a, b) => {
+                const ca = String(a[c] ?? '');
+                const cb = String(b[c] ?? '');
+                if (ca < cb) return asc ? -1 : 1;
+                if (ca > cb) return asc ? 1 : -1;
+                return 0;
+            });
+        }
+        if (q.rangeArgs) rows = rows.slice(q.rangeArgs[0], q.rangeArgs[1] + 1);
+        if (q.limitN != null) rows = rows.slice(0, q.limitN);
+        if (q.singleMode) {
+            if (!rows.length && q.singleMode !== 'maybe') {
+                return { data: null, error: { message: `not found: ${q.table}` } };
+            }
+            return { data: rows.length ? cloneDb(rows[0]) : null, error: null };
+        }
+        return { data: cloneDb(rows), error: null };
+    }
+    const client = { from: (t) => makeQuery(t) };
+    return {
+        client, tables, writes,
+        reset() {
+            writes.length = 0;
+            for (const k of Object.keys(tables)) tables[k] = [];
+        },
+    };
+}
+
+// ───────────────────────── fake FA (fixture factors timeline) ─────────────────────────
+
+function factorsAt(spec, ts) {
+    if (!spec) return null;
+    if (Array.isArray(spec.timeline)) {
+        let picked = null;
+        for (const seg of spec.timeline) if (ts >= seg.fromMs) picked = seg.factors;
+        return picked ? cloneJson(picked) : null;
+    }
+    return cloneJson(spec);
+}
+
+function makeFa(factorSpecs) {
+    const states = new Map();
+    const marks = [];
+    const noop = () => {};
+    const fa = {
+        registerToken(token, info) {
+            states.set(token, { lastTickAt: null, lastSubstantialTickAt: null, graduated: false, lastFundsBnb: 0, currentPriceBnb: 0.5, tickCount: 1 });
+            marks.push(`register:${token}`);
+        },
+        processTick(tick) {
+            const s = states.get(tick.token_address);
+            if (s) { s.lastTickAt = tick.timestamp; s.lastSubstantialTickAt = tick.timestamp; s.tickCount++; }
+        },
+        buildFactorMap(addr, ts) { return factorsAt(factorSpecs[addr], ts); },
+        buildTriggerFactorMap(addr, ts, keys) {
+            const m = factorsAt(factorSpecs[addr], ts);
+            if (!m) return null;
+            const out = {};
+            for (const k of keys || Object.keys(m)) if (Object.prototype.hasOwnProperty.call(m, k)) out[k] = m[k];
+            return out;
+        },
+        shouldSkipTickBuild() { return false; },
+        getTokenState(addr) { return states.get(addr) || null; },
+        pruneStaleTokens() { return 0; },
+        noteGraduation() {},
+        getPreFilterSkipped() { return 0; },
+        getStats() { return {}; },
+        setMarketFeedEnabled: noop,
+        setPreFilter: noop,
+        setBurstCrewRingEnabled: noop,
+        getFactorKeys() { return Object.keys(factorSpecs); },
+        markBuyFire: noop, clearBuyFire: noop, setBuyState: noop, markBoughtByPointType: noop,
+        markEntryActivity: noop, clearBuyState: noop, markLastExitKind: noop, markLastExitWeakZhuang: noop,
+        markEntryWeakZhuang: noop, markRebought: noop, revertEntryAnchors() { return true; },
+        getEntryPremise() { return null; }, setEntryPremise() { return false; },
+        markEntryPremiseChecking() { return false; }, releaseEntryPremiseChecking: noop,
+        confirmEntryPremise() { return false; }, markEntryPremiseFailed() { return false; },
+        getPostFillWashStats() { return null; }, getPostFillRtWaveStats() { return null; }, getPostFillBuyStats() { return null; },
+        getFirstBlockBuyerExit() { return null; }, getSlamNoCoverExit() { return null; },
+        getBurstCooldownView() { return null; }, armBurstCooldown: noop, clearBurstCooldown: noop,
+        setFreshWalletProfiles: noop,
+    };
+    return fa;
+}
+
+// ───────────────────────── harness ─────────────────────────
+
+const env = createDeterministicEnv();
+env.install();
+
+const dbManagerModule = require(path.join(ROOT, 'src/services/dbManager.js'));
+const { dbManager } = dbManagerModule;
+const { ExperimentFactory } = require(path.join(ROOT, 'src/trading-engine/factories/ExperimentFactory.js'));
+ExperimentFactory.getInstance = () => ({
+    load: async () => ({ id: 'src-1', config: {} }),
+    updateConfig: async () => ({ success: true }),
+});
+const { BacktestEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/BacktestEngine.js'));
+const SPTR = require(path.join(ROOT, 'src/market-analysis/sell-point-type-router.js'));
+
+function silentLogger() {
+    const dbg = (...a) => { if (process.env.ROWS_DEBUG) console.error('[JSLOG]', ...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x))); };
+    return { info: dbg, warn: dbg, error: dbg, debug: dbg, log: dbg, setExperimentId: () => {} };
+}
+
+async function runScenario(sc, env) {
+    env.reset();
+    const fakeDb = createFakeDb();
+    dbManager.isInitialized = true;
+    dbManager.client = fakeDb.client;
+    dbManager.getClient = () => fakeDb.client;
+    const logger = silentLogger();
+    const engine = new BacktestEngine();
+    engine.logger = logger;
+    engine._logger = logger;
+    engine._experimentId = sc.experimentId;
+    const experimentConfig = {
+        blockchain: 'bsc',
+        platform: 'fourmeme',
+        tradeAmount: sc.tradeAmount ?? 0.1,
+        positionManagement: sc.positionManagement || {},
+        stopLoss: sc.stopLoss || {},
+        backtest: {
+            sourceExperimentId: 'src-1',
+            initialBalance: sc.initialBalance ?? 100,
+            cacheEnabled: false,
+            tickBuildSkip: true,
+            dustTickGate: false,
+            blockClock: false,
+            writeBufferEnabled: sc.writeBufferEnabled !== false,
+            ...(sc.backtest || {}),
+        },
+        fourmemeWs: {
+            signalDebounceMs: sc.signalDebounceMs ?? 200,
+            signalDebounceMaxWaitMs: sc.signalDebounceMaxWaitMs ?? 1000,
+            buySignalCooldownMs: sc.buySignalCooldownMs ?? 3000,
+            buySignalMaxPerToken: sc.buySignalMaxPerToken ?? 5,
+            ...(sc.fourmemeWs || {}),
+        },
+        ...(sc.pointTypes ? { pointTypes: sc.pointTypes } : {}),
+        ...(sc.sellPointTypes ? { sellPointTypes: sc.sellPointTypes } : {}),
+    };
+    engine._experiment = { id: sc.experimentId, config: experimentConfig };
+    engine.dataService = {
+        saveToken: async () => true,
+        updateTokenStatus: async () => true,
+    };
+    engine._strategyDefinition = {
+        buyLegs: sc.strategiesConfig.buyStrategies,
+        sellLegs: sc.strategiesConfig.sellStrategies,
+        modules: sc.modules || {},
+    };
+    engine._strategyResolved = {
+        id: 'fixture-pack', name: 'fixture-pack', version: 1,
+        resolvedAt: FROZEN_NOW_ISO, modules: sc.modules || {},
+        legs: { buyLegs: sc.strategiesConfig.buyStrategies, sellLegs: sc.strategiesConfig.sellStrategies },
+    };
+    engine._sellPointTypeActiveById = SPTR.effectiveSellPointTypeActive(null);
+    engine._sellPointTypePolicyById = sc.sellPointTypes && sc.sellPointTypes.policy
+        ? SPTR.resolveSellPointTypePolicyOverride(sc.sellPointTypes.policy) : null;
+    engine._pointTypeActiveById = null;
+    engine._pointTypeDisabledLegs = [];
+    engine._pointTypeCardQuota = null;
+    engine._premiseEnabled = false;
+    engine._premiseByType = null;
+    engine._premiseEval = null;
+    engine._premiseLegIds = new Set();
+    engine._premiseLegTypeByLegId = new Map();
+    engine._premiseConfirmLegIds = new Map();
+    engine._premiseFailExitActive = false;
+    const metaMap = new Map(Object.entries(cloneDb(sc.tokenMeta)));
+    engine._loadTokenMetadata = async function () { this._tokenMeta = metaMap; };
+    engine._runLoadPipeline = async function () {
+        this._ticks = sc.ticks.map((t) => cloneDb(t));
+        this._tokenTickIndex = new Map();
+        for (const t of this._ticks) {
+            const arr = this._tokenTickIndex.get(t.token_address) || [];
+            arr.push(t);
+            this._tokenTickIndex.set(t.token_address, arr);
+        }
+        if (sc.graduationEvents) this._graduationEvents = cloneDb(sc.graduationEvents);
+    };
+    await engine._initializeComponents();
+    await engine._initializeDataSources();
+    engine._factorAggregator = makeFa(sc.factors);
+    engine._seenTokens = new Set();
+    engine._ticks = sc.ticks.map((t) => cloneDb(t));
+    engine._tokenMeta = metaMap;
+    engine._tokenTickIndex = new Map();
+    for (const t of engine._ticks) {
+        const arr = engine._tokenTickIndex.get(t.token_address) || [];
+        arr.push(t);
+        engine._tokenTickIndex.set(t.token_address, arr);
+    }
+    if (sc.graduationEvents) engine._graduationEvents = cloneDb(sc.graduationEvents);
+    const baseUpdateStatus = engine._updateExperimentStatus;
+    engine._updateExperimentStatus = async function (status) {
+        env.setStatusCtx({ status, dateCalls: 0 });
+        try {
+            return await baseUpdateStatus.call(this, status);
+        } finally {
+            env.setStatusCtx(null);
+        }
+    };
+    await engine.start();
+    const flattenInserts = (table) => fakeDb.writes
+        .filter((w) => w.table === table && w.op === 'insert')
+        .flatMap((w) => w.rows)
+        .map(cloneDb);
+    const signals = flattenInserts('strategy_signals');
+    const signalUpdates = fakeDb.writes
+        .filter((w) => w.table === 'strategy_signals' && w.op === 'update')
+        .map((w) => ({
+            id: (w.filters.find(([op, c]) => op === 'eq' && c === 'id') || [])[2],
+            payload: cloneDb(w.payload),
+        }))
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const trades = flattenInserts('trades');
+    const snapshots = flattenInserts('portfolio_snapshots');
+    const tokenRows = flattenInserts('experiment_tokens');
+    const tokenStatusUpdates = fakeDb.writes
+        .filter((w) => w.table === 'experiment_tokens' && w.op === 'update')
+        .map((w) => ({
+            experimentId: (w.filters.find(([op, c]) => op === 'eq' && c === 'experiment_id') || [])[2],
+            tokenAddress: (w.filters.find(([op, c]) => op === 'eq' && c === 'token_address') || [])[2],
+            status: w.payload.status,
+            updatedAt: w.payload.updated_at,
+        }));
+    const experimentsWrites = fakeDb.writes
+        .filter((w) => w.table === 'experiments' && w.op === 'update')
+        .map((w) => cloneDb(w.payload));
+    const statsWrite = experimentsWrites.find((p) => p && p.stats);
+    const experimentStats = statsWrite ? cloneDb(statsWrite.stats) : null;
+    const expected = {
+        signals,
+        signalUpdates,
+        trades,
+        snapshots,
+        tokenRows,
+        tokenStatusUpdates,
+        experimentsWrites,
+        experimentStats,
+        metrics: {
+            totalTrades: engine.metrics.totalTrades,
+            successfulTrades: engine.metrics.successfulTrades,
+            failedTrades: engine.metrics.failedTrades,
+            totalSignals: engine.metrics.totalSignals,
+            executedSignals: engine.metrics.executedSignals,
+            processedDataPoints: engine.metrics.processedDataPoints,
+            debounceFired: engine.metrics.debounceFired,
+            debounceSuppressed: engine.metrics.debounceSuppressed,
+        },
+        outcomeCompleted: true,
+    };
+    return {
+        clockScript: env.buildClockScript(),
+        idScript: env.buildIdScript(),
+        expected,
+    };
+}
+
+// ───────────────────────── scenarios ─────────────────────────
+
+const ADDR = '0x' + 'a'.repeat(40);
+const ADDR_B = '0x' + 'b'.repeat(40);
+
+function metaFor(symbol, createdAtSec = 1700000000) {
+    return {
+        symbol,
+        name: `Name ${symbol}`,
+        platform: 'fourmeme',
+        createdAtSec,
+        totalSupply: 1000000,
+        creator: '0xcreator',
+        graduationThresholdBnb: 15,
+        createTxHash: `0xcreate${symbol}`,
+        launchPriceBnb: 0.0029,
+    };
+}
+
+let tickSeq = 0;
+function mkTick(token, ts, price, extra = {}) {
+    tickSeq++;
+    return Object.assign({
+        id: tickSeq,
+        token_address: token,
+        trade_type: 'buy',
+        trader_address: '0xtrader',
+        sender_address: '0xsender',
+        price_bnb: price,
+        price_usd: price * 600,
+        bnb_amount: 0.1,
+        token_amount: 100,
+        block_number: tickSeq,
+        block_time: new Date(ts).toISOString(),
+        tx_hash: `0xtx${String(tickSeq).padStart(4, '0')}`,
+        log_index: 0,
+        price_outlier: false,
+        platform: 'fourmeme',
+        quote_token: null,
+        timestamp: ts,
+    }, extra);
+}
+
+function baseFactors(extra = {}) {
+    return Object.assign({
+        currentPrice: 0.5,
+        currentPriceBnb: 0.5,
+        tradeCount: 1,
+        tokenAgeSec: 30,
+        profitPercent: 0,
+        realHoldDuration: 0,
+    }, extra);
+}
+
+function fixLegs(buyLegs, sellLegs) {
+    return {
+        buyStrategies: buyLegs.map((l, i) => Object.assign({ id: `buy_${i + 1}`, action: 'buy', priority: i + 1 }, l)),
+        sellStrategies: sellLegs.map((l, i) => Object.assign({ id: `sell_${i + 1}`, action: 'sell', priority: i + 1 }, l)),
+    };
+}
+
+function baseScenario(id, desc) {
+    return {
+        fixtureId: id,
+        description: desc,
+        experimentId: id.replace(/[^a-z0-9-]/g, '-'),
+        initialBalance: 100,
+        tradeAmount: 0.1,
+        tokenMeta: { [ADDR]: metaFor('TST') },
+        factors: { [ADDR]: baseFactors() },
+        strategiesConfig: fixLegs(
+            [{ name: 'BuyA', condition: 'currentPrice > 0' }],
+            [{ name: 'SellA', condition: 'profitPercent > 100', bypassDebounce: true }],
+        ),
+    };
+}
+
+function buildScenarios() {
+    const list = [];
+
+    // T5-1: pure-condition buy -> end-of-replay force sell (full row set).
+    {
+        const sc = baseScenario('bt-t5-row-buy-force-sell-001', 'T5 row-exact: buy trigger -> executed buy trade -> end-of-replay force sell (signals/trades/token/snapshot/experiments/stats).');
+        sc.ticks = [mkTick(ADDR, T0, 0.5)];
+        list.push(sc);
+    }
+
+    // T5-2: buy signal saved but execution fails (balance < tradeAmount -> amount 0).
+    {
+        const sc = baseScenario('bt-t5-row-buy-fail-insufficient-balance-001', 'T5 row-exact: buy signal saved, balance 0.05 < tradeAmount 0.1 -> _calculateBuyAmount=0 -> execution failed update, no trades; stats 0 keys.');
+        sc.initialBalance = 0.05;
+        sc.ticks = [mkTick(ADDR, T0, 0.5)];
+        list.push(sc);
+    }
+
+    // T5-3: buy debounce burst (ticks T0/T0+100/T0+500 -> fire at T0+300).
+    {
+        const sc = baseScenario('bt-t5-row-buy-debounce-fire-001', 'T5 row-exact: buy debounce burst lastTouch+200ms fireTs drives signal/trade created_at and force sell at last tick.');
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 100, 0.5), mkTick(ADDR, T0 + 500, 0.5)];
+        list.push(sc);
+    }
+
+    // T6-1: buy then immediate bypass sell.
+    {
+        const sc = baseScenario('bt-t6-row-sell-bypass-001', 'T6 row-exact: buy then bypass immediate sell (sellDebounce bypass metadata, sell trade, token sold status).');
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 500, 0.5)];
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyA', condition: 'currentPrice > 0' }],
+            [{ name: 'SellBypass', condition: 'currentPrice > 0', bypassDebounce: true }],
+        );
+        list.push(sc);
+    }
+
+    // T6-2: sell confirmation window (1000ms freeze, minTicks 0).
+    {
+        const sc = baseScenario('bt-t6-row-sell-window-001', 'T6 row-exact: sell confirmation window {debounceMs:1000,minTicks:0,maxWaitMs:5000} fires on next tick advance (T0+1600) with sellDebounce window trace.');
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 500, 0.5), mkTick(ADDR, T0 + 1600, 0.5)];
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyA', condition: 'currentPrice > 0' }],
+            [{ name: 'SellWindow', condition: 'currentPrice > 0', sellDebounce: { debounceMs: 1000, minTicks: 0, maxWaitMs: 5000 } }],
+        );
+        list.push(sc);
+    }
+
+    // T6-3: engine-level price stop loss hard exit.
+    {
+        const sc = baseScenario('bt-t6-row-stop-loss-001', 'T6 row-exact: engine-level stopLoss.priceStopPercent=-30 hard exit (reason/strategyId metadata, no sellDebounce trace).');
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 500, 0.5)];
+        sc.stopLoss = { priceStopPercent: -30 };
+        sc.factors = { [ADDR]: baseFactors({ profitPercent: -50 }) };
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyA', condition: 'currentPrice > 0' }],
+            [{ name: 'SellNever', condition: 'profitPercent > 100', bypassDebounce: true }],
+        );
+        list.push(sc);
+    }
+
+    // T6-4: sell gate layer metadata (sellPointType + sellGateLayer) on bypass sell.
+    {
+        const sc = baseScenario('bt-t6-row-sell-gate-layer-001', 'T6 row-exact: factorSellFilter enabled -> sell signal metadata sellPointType/sellGateLayer + sellDebounce bypass.');
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 500, 0.5)];
+        sc.factors = {
+            [ADDR]: baseFactors({
+                currentVsLaunchPct: 5,
+                peakProfitPct: 0,
+                chg5Pct: 0,
+                actTotalBnb30s: 0,
+                marketCap: 5,
+            }),
+        };
+        sc.fourmemeWs = { factorSellFilter: { enabled: true } };
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyA', condition: 'currentPrice > 0' }],
+            [{ name: 'SellA', condition: 'currentPrice > 0', bypassDebounce: true }],
+        );
+        list.push(sc);
+    }
+
+    // T7-1: cards sizing + cooldown partial then full close.
+    {
+        const sc = baseScenario('bt-t7-row-fee-cards-partial-sell-001', 'T7 row-exact: cards 4 buy (perCardBNB 0.05), sell cards=2 cooldownSec=10 partial then full close (cardTrade metadata, fees, stats).');
+        sc.positionManagement = { perCardBNB: 0.05 };
+        sc.ticks = [mkTick(ADDR, T0, 0.5), mkTick(ADDR, T0 + 500, 0.5), mkTick(ADDR, T0 + 2500, 0.5), mkTick(ADDR, T0 + 12000, 0.5)];
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyCards', condition: 'currentPrice > 0', cards: 4 }],
+            [{ name: 'SellTwoCards', condition: 'currentPrice > 0', bypassDebounce: true, cards: 2, cooldownSec: 10 }],
+        );
+        list.push(sc);
+    }
+
+    // T7-2: multi-token stats (winner + loser), two 30s snapshots, 9-key stats.
+    {
+        const sc = baseScenario('bt-t7-row-stats-multi-token-001', 'T7 row-exact: two tokens (profit +100% / loss -50%), two 30s snapshot buckets, 9-key experiment stats + calculatedAt.');
+        sc.tokenMeta = { [ADDR]: metaFor('WIN'), [ADDR_B]: metaFor('LOSE') };
+        sc.ticks = [
+            mkTick(ADDR, T0, 0.5),
+            mkTick(ADDR, T0 + 500, 1.0),
+            mkTick(ADDR_B, T0 + 1000, 0.5, { token_address: ADDR_B }),
+            mkTick(ADDR_B, T0 + 1500, 0.25, { token_address: ADDR_B }),
+            mkTick(ADDR, T0 + 31000, 0.0),
+        ];
+        sc.factors = {
+            [ADDR]: {
+                timeline: [
+                    { fromMs: T0, factors: baseFactors({ currentPrice: 0.5, profitPercent: 0 }) },
+                    { fromMs: T0 + 500, factors: baseFactors({ currentPrice: 1.0, profitPercent: 100 }) },
+                    { fromMs: T0 + 31000, factors: baseFactors({ currentPrice: 0, profitPercent: -100 }) },
+                ],
+            },
+            [ADDR_B]: {
+                timeline: [
+                    { fromMs: T0, factors: baseFactors({ currentPrice: 0.5, profitPercent: 0 }) },
+                    { fromMs: T0 + 1500, factors: baseFactors({ currentPrice: 0.25, profitPercent: -50 }) },
+                ],
+            },
+        };
+        sc.strategiesConfig = fixLegs(
+            [{ name: 'BuyAny', condition: 'currentPrice > 0' }],
+            [{ name: 'SellWinOrLose', condition: 'profitPercent > 50 OR profitPercent < -20', bypassDebounce: true }],
+        );
+        list.push(sc);
+    }
+
+    return list;
+}
+
+// ───────────────────────── docs / generation / IO ─────────────────────────
+
+function baseDoc(sc, run) {
+    const input = {
+        kind: 'row_scenario',
+        experimentId: sc.experimentId,
+        initialBalance: sc.initialBalance,
+        tradeAmount: sc.tradeAmount,
+        positionManagement: sc.positionManagement || {},
+        stopLoss: sc.stopLoss || {},
+        backtest: {
+            writeBufferEnabled: sc.writeBufferEnabled !== false,
+            blockClock: false,
+            tickBuildSkip: true,
+            dustTickGate: false,
+            ...(sc.backtest || {}),
+        },
+        fourmemeWs: {
+            signalDebounceMs: sc.signalDebounceMs ?? 200,
+            signalDebounceMaxWaitMs: sc.signalDebounceMaxWaitMs ?? 1000,
+            buySignalCooldownMs: sc.buySignalCooldownMs ?? 3000,
+            buySignalMaxPerToken: sc.buySignalMaxPerToken ?? 5,
+            ...(sc.fourmemeWs || {}),
+        },
+        strategiesConfig: sc.strategiesConfig,
+        modules: sc.modules || {},
+        ticks: sc.ticks,
+        tokenMeta: sc.tokenMeta,
+        factors: sc.factors,
+        graduationEvents: sc.graduationEvents || [],
+        sellPointTypeActiveById: SPTR.effectiveSellPointTypeActive(null),
+        sellPointTypePolicyById: sc.sellPointTypes && sc.sellPointTypes.policy
+            ? SPTR.resolveSellPointTypePolicyOverride(sc.sellPointTypes.policy) : null,
+        ...(sc.pointTypes ? { pointTypes: sc.pointTypes } : {}),
+        ...(sc.sellPointTypes ? { sellPointTypes: sc.sellPointTypes } : {}),
+    };
+    return {
+        fixtureId: sc.fixtureId,
+        slice: 'M2-T5T7-rows',
+        baselineCommit: BASELINE_COMMIT,
+        locale: 'C.UTF-8',
+        tz: 'UTC',
+        versions: { ...VERSIONS },
+        coverage: { pointTypes: {}, sellPointTypes: {}, gateArms: {}, factorKeys: {} },
+        clockScript: run.clockScript,
+        idScript: run.idScript,
+        input,
+        expected: {
+            ...run.expected,
+            notes: sc.description + ' JS oracle = real BacktestEngine.start()/_runMainLoop with real PortfolioManager/TokenPool/StrategyEngine/BacktestWriteBuffer/ExperimentStatsService; DB client stubbed in-memory; FA factor map injected from input.factors (fire-frame input, same seam as Rust LoopFa fixtures). clockScript/idScript recorded from real JS call sites (frozen clock 2026-12-24T08:37:40.316Z; deterministic uuid/random); Rust test replays via ScriptedClock/ScriptedIdGenerator. signalUpdates sorted by id for stable comparison.',
+        },
+        expectMode: 'exact',
+    };
+}
+
+async function main() {
+    const scenarios = buildScenarios();
+    const docs = [];
+    try {
+        for (const sc of scenarios) {
+            if (ARGS.only && sc.fixtureId !== ARGS.only && !sc.fixtureId.startsWith(ARGS.only)) continue;
+            const run = await runScenario(sc, env);
+            docs.push(baseDoc(sc, run));
+        }
+    } finally {
+        env.uninstall();
+    }
+    if (ARGS.only && docs.length === 0) {
+        console.error(`[record-backtest-rows] --only no match ${ARGS.only}`);
+        process.exit(1);
+    }
+    const entries = docs.map((doc) => {
+        const text = jsonText(doc);
+        return { doc, text, bytes: Buffer.from(text, 'utf8') };
+    }).sort((a, b) => (a.doc.fixtureId < b.doc.fixtureId ? -1 : a.doc.fixtureId > b.doc.fixtureId ? 1 : 0));
+    if (ARGS.only && fs.existsSync(path.join(ARGS.out, 'index.json'))) {
+        const prev = JSON.parse(fs.readFileSync(path.join(ARGS.out, 'index.json'), 'utf8'));
+        const merged = new Map((prev.fixtures || []).map((e) => [e.id, e]));
+        for (const e of entries) {
+            merged.set(e.doc.fixtureId, {
+                id: e.doc.fixtureId,
+                file: `${e.doc.fixtureId}.json`,
+                sha256: sha256(e.bytes),
+                slice: e.doc.slice,
+                expectMode: e.doc.expectMode,
+                coverage: e.doc.coverage,
+            });
+        }
+        entries.splice(0, entries.length);
+        for (const e of [...merged.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+            const filePath = path.join(ARGS.out, e.file);
+            if (!fs.existsSync(filePath)) throw new Error(`--only: indexed fixture missing on disk: ${e.file}`);
+            const bytes = fs.readFileSync(filePath);
+            entries.push({
+                doc: { fixtureId: e.id },
+                text: bytes.toString('utf8'),
+                bytes,
+                oldEntry: e,
+            });
+        }
+    }
+    const index = {
+        schemaVersion: 1,
+        generatedBy: GENERATED_BY,
+        slice: 'M2-T5T7-rows',
+        baselineCommit: BASELINE_COMMIT,
+        locale: 'C.UTF-8',
+        tz: 'UTC',
+        versions: { ...VERSIONS },
+        fixtures: entries.map((e) => e.oldEntry || {
+            id: e.doc.fixtureId,
+            file: `${e.doc.fixtureId}.json`,
+            sha256: sha256(e.bytes),
+            slice: e.doc.slice,
+            expectMode: e.doc.expectMode,
+            coverage: e.doc.coverage,
+        }),
+    };
+    const indexText = jsonText(index);
+    const parentPath = path.join(ROOT, 'rust/fixtures/backtest/fixture-index.json');
+    function buildParentText() {
+        const parent = JSON.parse(fs.readFileSync(parentPath, 'utf8'));
+        const ids = new Set(index.fixtures.map((e) => e.id));
+        parent.fixtures = (parent.fixtures || []).filter(
+            (e) => e.slice !== 'M2-T5T7-rows' && e.id !== 'M2-T5T7-rows' && !ids.has(e.id),
+        );
+        for (const e of index.fixtures) {
+            parent.fixtures.push({
+                id: e.id,
+                file: `M2-T5T7-rows/${e.file}`,
+                sha256: e.sha256,
+                slice: 'M2-T5T7-rows',
+                expectMode: e.expectMode,
+                coverage: e.coverage,
+                status: 'pending-pm-registration',
+            });
+        }
+        return jsonText(parent);
+    }
+    const checkParent = ARGS.out === DEFAULT_OUT && !ARGS.only;
+    if (ARGS.check) {
+        const errs = [];
+        for (const e of entries) {
+            const p = path.join(ARGS.out, `${e.doc.fixtureId}.json`);
+            if (!fs.existsSync(p)) { errs.push(`missing ${e.doc.fixtureId}.json`); continue; }
+            if (!e.oldEntry && fs.readFileSync(p, 'utf8') !== e.text) errs.push(`drift ${e.doc.fixtureId}.json`);
+        }
+        const idxP = path.join(ARGS.out, 'index.json');
+        if (!fs.existsSync(idxP) || fs.readFileSync(idxP, 'utf8') !== indexText) errs.push('index.json drift');
+        if (!ARGS.only && fs.existsSync(ARGS.out)) {
+            const indexed = new Set(entries.map((e) => `${e.doc.fixtureId}.json`));
+            for (const f of fs.readdirSync(ARGS.out).filter((x) => x.endsWith('.json'))) {
+                if (f === 'index.json') continue;
+                if (!indexed.has(f)) errs.push(`unindexed fixture file: ${f}`);
+            }
+        }
+        if (checkParent && fs.readFileSync(parentPath, 'utf8') !== buildParentText()) {
+            errs.push('parent fixture-index.json drift');
+        }
+        if (errs.length) { console.error('[record-backtest-rows] --check FAILED:\n' + errs.map((e) => '  - ' + e).join('\n')); process.exit(1); }
+        console.log(`[record-backtest-rows] --check OK: ${entries.length} fixtures, index byte-identical`);
+        return;
+    }
+    fs.mkdirSync(ARGS.out, { recursive: true });
+    for (const e of entries) {
+        if (e.oldEntry) continue;
+        fs.writeFileSync(path.join(ARGS.out, `${e.doc.fixtureId}.json`), e.text, 'utf8');
+    }
+    fs.writeFileSync(path.join(ARGS.out, 'index.json'), indexText, 'utf8');
+    if (checkParent) fs.writeFileSync(parentPath, buildParentText(), 'utf8');
+    const written = entries.filter((e) => !e.oldEntry).length;
+    console.log(`[record-backtest-rows] wrote ${written} fixtures + index (${entries.length} indexed) → ${path.relative(ROOT, ARGS.out)}/${checkParent ? ' (+ parent fixture-index.json)' : ''}`);
+}
+
+main().catch((e) => {
+    console.error(e && e.stack || e);
+    process.exit(1);
+});
