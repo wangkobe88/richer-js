@@ -146,6 +146,8 @@ const FACTOR_GATE_CATEGORIES = [
 /* FACTOR_GATE_CATEGORIES:END */
 /* FACTOR_GATE_CATEGORY_BY_ID:BEGIN */
 const FACTOR_GATE_CATEGORY_BY_ID = {
+  // P-20261225-0931-late-smart-inflow-ready 后段做市显式激活臂（FP184 / PT334；显式激活，仅 market_maker_late_pit）
+  mm_late_smart_inflow_ready: 'participation', // market_maker_late_pit 显式激活臂·后段坑落在接力涌入 60s 尾段（smartInflowReady === 1；参与结构；显式激活，仅 market_maker_late_pit）
   // P-20261224-0440Z-r2a A1 refine R2-A quiet_hold_low_turnover 因子过滤单臂（FP183 / PT333；显式激活，仅 quiet_hold_low_turnover）
   quiet_hold_post_bigbuy_churn_high: 'liquidity', // quiet_hold_low_turnover 显式激活臂·首个大买单后换手仍高（tradesPerSecSinceFirstBigBuy05>=0.33；活跃度流动性；显式激活，仅 quiet_hold_low_turnover）
   // P-20261224-0440Z-sellside A1 Round2 quiet_hold_low_turnover 因子过滤三臂（FP182 / PT331；FP183 起 RH1/RH2/hhr_weak 留档 dormant 不激活）

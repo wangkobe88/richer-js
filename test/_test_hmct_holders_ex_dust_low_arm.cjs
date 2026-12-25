@@ -34,33 +34,33 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP178 / PT326 / SPT8；常量 21；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP184');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_HOLDERS_EX_DUST_LOW_MAX, 21);
   assert.strictEqual(typeof FP.armHmctHoldersExDustLow, 'function');
 });
 check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'quiet_hold_post_bigbuy_churn_high');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][1], 'quiet_hold_mcap_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][2], 'quiet_hold_top2_concentrated');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][3], 'hhr_weak_rebound_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][4], 'organic_max_block_buy_wallets_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][5], 'hhr_price_vs_mean180_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][6], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'mm_late_smart_inflow_ready');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][2], 'quiet_hold_mcap_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][3], 'quiet_hold_top2_concentrated');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][4], 'hhr_weak_rebound_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][5], 'organic_max_block_buy_wallets_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][6], 'hhr_price_vs_mean180_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][7], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'quiet_hold_post_bigbuy_churn_high');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'quiet_hold_mcap_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], 'quiet_hold_top2_concentrated');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], 'hhr_weak_rebound_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[4], 'organic_max_block_buy_wallets_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[5], 'hhr_price_vs_mean180_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'mm_late_smart_inflow_ready');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], 'quiet_hold_mcap_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], 'quiet_hold_top2_concentrated');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[4], 'hhr_weak_rebound_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[5], 'organic_max_block_buy_wallets_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], 'hhr_price_vs_mean180_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[7], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 120);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 118);
 });
 check('A3 真值表：<=21 命中（含恰线 21/21.0/0）；>21 放过；null/缺键/NaN/Infinity/字符串 fail-open', () => {
   for (const v of [21, 21.0, 20.99, 15, 0]) {
@@ -85,16 +85,17 @@ check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category
   assert.strictEqual(r.gates[1].id, 'quiet_hold_mcap_low');
   assert.strictEqual(r.gates[2].id, 'quiet_hold_top2_concentrated');
   assert.strictEqual(r.gates[3].id, 'hhr_weak_rebound_low');
-  assert.strictEqual(r.gates[4].id, 'organic_max_block_buy_wallets_low');
-  assert.strictEqual(r.gates[5].id, 'hhr_price_vs_mean180_low');
-  assert.strictEqual(r.gates[6].id, ARM);
+  assert.strictEqual(r.gates[4].id, 'mm_late_smart_inflow_ready');
+  assert.strictEqual(r.gates[5].id, 'organic_max_block_buy_wallets_low');
+  assert.strictEqual(r.gates[6].id, 'hhr_price_vs_mean180_low');
+  assert.strictEqual(r.gates[7].id, ARM);
   const g = row(r, ARM);
   assert.strictEqual(g.label, '参与结构·剔尘真实持币人过少');
   assert.ok(String(g.value).includes('21'), g.value);
   assert.ok(g.line.includes('holdersExDust <= 21') && g.line.includes('fail-open'), g.line);
   assert.strictEqual(g.hit, true);
   assert.strictEqual(g.category, 'participation');
-  assert.strictEqual(r.gates.length, 119);
+  assert.strictEqual(r.gates.length, 120);
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
@@ -154,7 +155,7 @@ check('C1 前端镜像类别 participation；模板 ?v=525', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?hmct_holders_ex_dust_low:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=531'));
+  assert.ok(html.includes('experiment_signals.js?v=532'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -167,7 +168,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("hmct_holders_ex_dust_low: 'participation'"));
   assert.ok(fp.includes('HMCT_HOLDERS_EX_DUST_LOW_MAX, armHmctHoldersExDustLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT333';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT334';"));
   assert.ok(rs.includes("'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_holders_ex_dust_low'/g) || []).length, 1, '注册表代码仅 HMCT policy 1 处');

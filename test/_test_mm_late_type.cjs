@@ -54,7 +54,7 @@ const LATE_COND = 'tokenAgeSec >= 120 '
     + 'AND priceVsMean180Pct >= 10 AND chg30Pct >= 10 '
     + 'AND athVsLaunchPct <= 300 '
     + 'AND currentVsLaunchPct <= 300';
-const LATE_ARMS = ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂
+const LATE_ARMS = ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_late_smart_inflow_ready']; // T384 停用 mm_famous_heavy（做市系全类型删除，代码留档休眠）；T389 追加买单额度同区间臂
 const LATE_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: LATE_ARMS, actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 
 let pass = 0, fail = 0;
@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -559,6 +559,36 @@ console.log('E. web 收益页短名');
 check('E1 POINT_TYPE_SHORT 含 market_maker_late_pit: 后段做市', () => {
     const js = read('src/web/static/js/experiment_token_returns.js');
     assert.ok(/market_maker_late_pit:\s*'后段做市'/.test(js), '短名表缺后段做市');
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('F. PT334 显式激活臂 mm_late_smart_inflow_ready 真值表（smartInflowReady === 1）');
+const ARM_SIR = 'mm_late_smart_inflow_ready';
+const latePolicyAllows = (arm) => LATE.policy.factorCheckArmActivate.includes(arm);
+const fpVals = (tf) => {
+    const act = GL.resolveGateActivation(LATE.policy);
+    return FP.evaluateFactorPreBuy({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2 }], buyDerived: {}, cheatDerived: {} }, { trendFactors: tf, armAllow: act.fpActiveArms });
+};
+check('F1 真值表：smartInflowReady === 1 命中拒（pass=false reason=本臂）；0 放行；null·缺键·NaN·字符串·布尔·非 1 数值 fail-open 放行', () => {
+    const hit = fpVals({ smartInflowReady: 1 });
+    assert.strictEqual(hit.pass, false);
+    assert.strictEqual(hit.reason, ARM_SIR);
+    assert.deepStrictEqual(hit.arms, [ARM_SIR]);
+    for (const tf of [{ smartInflowReady: 0 }, { smartInflowReady: null }, {}, { smartInflowReady: NaN }, { smartInflowReady: '1' }, { smartInflowReady: true }, { smartInflowReady: 2 }, { smartInflowReady: Infinity }]) {
+        const r = fpVals(tf);
+        assert.strictEqual(r.pass, true, JSON.stringify(tf));
+        assert.strictEqual(r.reason, null, JSON.stringify(tf));
+    }
+});
+check('F2 仅 late_pit 激活：其它类型 policy 不含本臂；late_pit 末位=本臂（原 10 臂逐位不变）', () => {
+    assert.strictEqual(LATE.policy.factorCheckArmActivate.length, 11);
+    assert.strictEqual(LATE.policy.factorCheckArmActivate[10], ARM_SIR);
+    assert.deepStrictEqual(LATE.policy.factorCheckArmActivate.slice(0, 10), LATE_ARMS.slice(0, 10));
+    for (const t of R.POINT_TYPES) {
+        const list = ((t.policy || {}).factorCheckArmActivate) || [];
+        if (t.id === LATE_ID) assert.ok(latePolicyAllows(ARM_SIR));
+        else assert.ok(!list.includes(ARM_SIR), t.id + ' 不得激活 ' + ARM_SIR);
+    }
 });
 
 console.log(`\n_test_mm_late_type: ${pass} passed, ${fail} failed`);
