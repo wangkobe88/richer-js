@@ -10,9 +10,11 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const {
     compareBacktest,
+    formatSummary,
     VOLATILE_IGNORE_PATTERNS,
     DEFAULT_MATCH_KEYS,
     getAtPath,
+    patternToRegex,
     _internal,
 } = require(path.join(__dirname, '..', 'scripts', 'rust-parity', 'compare-backtest.cjs'));
 const { compareJson } = require(path.join(__dirname, '..', 'scripts', 'rust-parity', 'compare.cjs'));
@@ -551,6 +553,211 @@ step('invalid_options_and_config_validation', () => {
     assert.notStrictEqual(idxA.orderSeq[0].key, idxB.orderSeq[0].key);
 });
 
+// ───────────────────────── 7b. N1/N2/N3/N6/N7/N8 硬化 ─────────────────────────
+
+step('non_finite_numbers_fail_closed_N1', () => {
+    // ±Infinity same-sign only; NaN differs from everything (incl. NaN); non-finite never equals finite.
+    assert.strictEqual(compareBacktest({ x: Infinity }, { x: Infinity }).equal, true);
+    assert.strictEqual(compareBacktest({ x: -Infinity }, { x: -Infinity }).equal, true);
+    assert.strictEqual(compareBacktest({ x: Infinity }, { x: 5 }).equal, false);
+    assert.strictEqual(compareBacktest({ x: Infinity }, { x: -Infinity }).equal, false);
+    assert.strictEqual(compareBacktest({ x: -Infinity }, { x: Infinity }).equal, false);
+    assert.strictEqual(compareBacktest({ x: NaN }, { x: NaN }).equal, false);
+    assert.strictEqual(compareBacktest({ x: NaN }, { x: 0 }).equal, false);
+    const r = compareBacktest({ x: Infinity, y: -Infinity }, { x: 100000, y: 1e999 });
+    assert.strictEqual(r.equal, false);
+    const dx = diffAt(r, '$.x', 'number-diff');
+    const dy = diffAt(r, '$.y', 'number-diff');
+    assert.ok(dx && dy, JSON.stringify(r.diffs, null, 2));
+    assert.strictEqual(dx.js, 'Infinity');
+    assert.strictEqual(dx.rust, '100000');
+    assert.strictEqual(dy.js, '-Infinity');
+    assert.strictEqual(dy.rust, 'Infinity');
+    // nested inside a backtest doc
+    const js = makeBase();
+    const rust = clone(js);
+    js.perToken[0].remainingCost = Infinity;
+    rust.perToken[0].remainingCost = 5;
+    assert.ok(diffAt(compareBacktest(js, rust), '$.perToken[js#0/rust#0].remainingCost', 'number-diff'));
+});
+
+step('dangling_relation_semantics_N2_N3', () => {
+    // Different ghost refs on both sides: exact reports value-diff (+ relation-diff);
+    // --ignore-volatile hides raw id fields but must still report relation-diff.
+    const js = makeBase();
+    const rust = clone(js);
+    js.trades[0].signal_id = 'ghost-js';
+    rust.trades[0].signal_id = 'ghost-rs';
+    js.trades[0].metadata.signalId = 'ghost-js';
+    rust.trades[0].metadata.signalId = 'ghost-rs';
+    const rExact = compareBacktest(js, rust, { maxDiffs: 50 });
+    assert.strictEqual(rExact.equal, false);
+    assert.ok(diffAt(rExact, '$.trades[js#0/rust#0].signal_id', 'value-diff'));
+    assert.ok(diffAt(rExact, '$.trades[js#0/rust#0].signal_id', 'relation-diff'));
+    assert.ok(diffAt(rExact, '$.trades[js#0/rust#0].metadata.signalId', 'value-diff'));
+    assert.ok(diffAt(rExact, '$.trades[js#0/rust#0].metadata.signalId', 'relation-diff'));
+    const rVol = compareBacktest(js, rust, { ignore: VOLATILE_IGNORE_PATTERNS, maxDiffs: 50 });
+    assert.strictEqual(rVol.equal, false, JSON.stringify(rVol.diffs, null, 2));
+    const rd = diffAt(rVol, '$.trades[js#0/rust#0].signal_id', 'relation-diff');
+    assert.ok(rd, JSON.stringify(rVol.diffs, null, 2));
+    assert.strictEqual(rd.jsTarget, 'unresolved');
+    assert.strictEqual(rd.rustTarget, 'unresolved');
+    assert.strictEqual(rd.js, '"ghost-js"');
+    assert.strictEqual(rd.rust, '"ghost-rs"');
+    assert.ok(diffAt(rVol, '$.trades[js#0/rust#0].metadata.signalId', 'relation-diff'));
+    assert.strictEqual(rVol.sections.relations.tradeSignalRef.diffs, 2);
+    // Identical dangling id on both sides is still referentially consistent.
+    const sameVol = compareBacktest(js, clone(js), { ignore: VOLATILE_IGNORE_PATTERNS });
+    assert.strictEqual(sameVol.equal, true, JSON.stringify(sameVol.diffs, null, 2));
+    assert.strictEqual(sameVol.sections.relations.tradeSignalRef.diffs, 0);
+
+    // unmatched-signal kind also compares the concrete dangling id
+    const docJs = {
+        signals: [{
+            id: 'sig-A', token_address: '0xaaa', created_at: '2023-11-14T22:13:20.500Z',
+            signal_type: 'BUY', action: 'buy', metadata: { strategyId: 'buy_1' },
+        }],
+        trades: [{
+            id: 'trd-A', signal_id: 'sig-A', token_address: '0xaaa', trade_direction: 'buy',
+            created_at: '2023-11-14T22:13:20.500Z', executed_at: '2023-11-14T22:13:20.500Z',
+            metadata: { signalId: 'sig-A' },
+        }],
+    };
+    const docRust = clone(docJs);
+    docRust.signals[0].id = 'sig-B';
+    docRust.signals[0].signal_type = 'SELL';
+    docRust.signals[0].action = 'sell';
+    docRust.signals[0].metadata.strategyId = 'sell_1';
+    docRust.trades[0].signal_id = 'sig-B';
+    docRust.trades[0].metadata.signalId = 'sig-B';
+    const rUnmatched = compareBacktest(docJs, docRust, { ignore: VOLATILE_IGNORE_PATTERNS, maxDiffs: 50 });
+    const ud = rUnmatched.diffs.filter((d) => d.reason === 'relation-diff');
+    assert.ok(ud.length >= 2, JSON.stringify(rUnmatched.diffs, null, 2));
+    assert.ok(ud.every((d) => d.jsTarget === 'unmatched-signal' && d.rustTarget === 'unmatched-signal'));
+    // same unmatched id on both sides -> no relation diff
+    const docRustSame = clone(docJs);
+    docRustSame.signals[0].signal_type = 'SELL';
+    docRustSame.signals[0].action = 'sell';
+    docRustSame.signals[0].metadata.strategyId = 'sell_1';
+    const rUnmatchedSame = compareBacktest(docJs, docRustSame, { ignore: VOLATILE_IGNORE_PATTERNS, maxDiffs: 50 });
+    assert.ok(!rUnmatchedSame.diffs.some((d) => d.reason === 'relation-diff'), JSON.stringify(rUnmatchedSame.diffs, null, 2));
+});
+
+step('created_at_not_volatile_and_unknown_sections_exposed_N3', () => {
+    // 1) created_at is NOT in the volatile preset (list-level + regex-level)
+    assert.ok(!VOLATILE_IGNORE_PATTERNS.some((p) => p.includes('created_at')),
+        'created_at must never be part of VOLATILE_IGNORE_PATTERNS');
+    const ims = _internal.compileIgnorePatterns(VOLATILE_IGNORE_PATTERNS);
+    for (const pathStr of ['$.signals[0].created_at', '$.trades[0].created_at', '$.signals[*].created_at']) {
+        assert.ok(!ims.some((im) => im.regex.test(pathStr)), `${pathStr} must not match volatile preset`);
+    }
+    // 2) functional: virtual replay created_at diffs still fail under --ignore-volatile.
+    // Use custom match keys without created_at so rows pair and the field itself is compared.
+    const js = makeBase();
+    const rust = clone(js);
+    rust.signals[0].created_at = '2023-11-14T22:13:20.600Z';
+    rust.trades[0].created_at = '2023-11-14T22:13:20.600Z';
+    const r = compareBacktest(js, rust, {
+        ignore: VOLATILE_IGNORE_PATTERNS,
+        match: {
+            signals: ['token_address', 'signal_type', 'action', 'metadata.strategyId'],
+            trades: ['token_address', 'trade_direction'],
+        },
+    });
+    assert.strictEqual(r.equal, false);
+    assert.ok(diffAt(r, '$.signals[js#0/rust#0].created_at', 'value-diff'), JSON.stringify(r.diffs, null, 2));
+    assert.ok(diffAt(r, '$.trades[js#0/rust#0].created_at', 'value-diff'), JSON.stringify(r.diffs, null, 2));
+
+    // 3) unknown top-level sections are exposed, never silently ignored
+    const a = makeBase();
+    const b = clone(a);
+    b.futureSection = { alpha: 1 };
+    let ru = compareBacktest(a, b);
+    assert.ok(diffAt(ru, '$.futureSection', 'extra-in-rust'), JSON.stringify(ru.diffs, null, 2));
+    b.futureSection = undefined;
+    delete b.futureSection;
+    a.futureSection = { alpha: 1 };
+    assert.strictEqual(compareBacktest(a, clone(a)).equal, true);
+    const b2 = clone(a);
+    b2.futureSection.alpha = 2;
+    ru = compareBacktest(a, b2);
+    assert.ok(diffAt(ru, '$.futureSection.alpha', 'number-diff'), JSON.stringify(ru.diffs, null, 2));
+    // unknown array section remains order-sensitive as well
+    const c = makeBase();
+    c.futureRows = [{ x: 1 }, { x: 2 }];
+    const d = clone(c);
+    d.futureRows.reverse();
+    ru = compareBacktest(c, d);
+    assert.ok(ru.diffs.some((x) => x.path === '$.futureRows[0].x' && x.reason === 'number-diff'),
+        JSON.stringify(ru.diffs, null, 2));
+});
+
+step('tolerance_validation_rejects_non_finite_negative_nan_N7', () => {
+    const base = makeBase();
+    assert.throws(() => compareBacktest(base, base, { absTol: Infinity }), /absTol/);
+    assert.throws(() => compareBacktest(base, base, { absTol: NaN }), /absTol/);
+    assert.throws(() => compareBacktest(base, base, { absTol: -1 }), /absTol/);
+    assert.throws(() => compareBacktest(base, base, { relTol: Infinity }), /relTol/);
+    assert.throws(() => compareBacktest(base, base, { relTol: NaN }), /relTol/);
+    assert.throws(() => compareBacktest(base, base, { relTol: -1 }), /relTol/);
+    assert.throws(() => compareBacktest(base, base, { maxDiffs: 2.5 }), /maxDiffs/);
+    assert.throws(() => compareBacktest(base, base, { maxDiffs: Infinity }), /maxDiffs/);
+    // finite non-negative tolerances still accepted
+    assert.strictEqual(compareBacktest(base, base, { absTol: 0, relTol: 0 }).equal, true);
+});
+
+step('diff_count_total_vs_shown_N6', () => {
+    const js = makeBase();
+    const rust = clone(js);
+    rust.metrics.totalTrades = 9;
+    rust.metrics.totalSignals = 9;
+    rust.counters.faPruned = 9;
+    rust.perToken[0].returnRate = 99;
+    const r = compareBacktest(js, rust, { maxDiffs: 2 });
+    assert.strictEqual(r.equal, false);
+    assert.strictEqual(r.diffCount, 4);
+    assert.strictEqual(r.shown, 2);
+    assert.strictEqual(r.diffs.length, 2);
+    assert.strictEqual(r.maxDiffs, 2);
+    const full = compareBacktest(js, rust);
+    assert.strictEqual(full.diffCount, 4);
+    assert.strictEqual(full.shown, 4);
+    assert.strictEqual(full.diffs.length, 4);
+    // capped text summary reports total + shown
+    const text = formatSummary(r);
+    assert.match(text, /diffs=4/);
+    assert.match(text, /显示 2\/4/);
+});
+
+step('ignore_star_matches_object_map_quoted_keys_N8', () => {
+    // `[*]` matches numeric array indices...
+    assert.ok(patternToRegex('$.perToken[*].returnRate').test('$.perToken[0].returnRate'));
+    // ...and JSON-quoted object-map keys generated by childPath for non-identifier keys
+    assert.ok(patternToRegex('$.perToken[*].returnRate').test('$.perToken["0xbbb"].returnRate'));
+    assert.ok(!patternToRegex('$.perToken[*].returnRate').test('$.perToken.returnRate'));
+    // identifier map keys are rendered as `.key` (single-segment wildcard `*`)
+    assert.ok(patternToRegex('$.perToken.*.returnRate').test('$.perToken.alpha.returnRate'));
+
+    const a = makeBase();
+    delete a.perToken;
+    a.byToken = {
+        '0xaaa': { tokenAddress: '0xaaa', returnRate: 25 },
+        '0xbbb': { tokenAddress: '0xbbb', returnRate: -5 },
+    };
+    const b = clone(a);
+    b.byToken['0xbbb'].returnRate = -6;
+    let r = compareBacktest(a, b);
+    assert.ok(diffAt(r, '$.perToken["0xbbb"].returnRate', 'number-diff'), JSON.stringify(r.diffs, null, 2));
+    r = compareBacktest(a, b, { ignore: ['$.perToken[*].returnRate'] });
+    assert.strictEqual(r.equal, true, JSON.stringify(r.diffs, null, 2));
+    assert.ok(r.ignored.hits > 0);
+    assert.ok(r.ignored.matchedPatterns.includes('$.perToken[*].returnRate'));
+    // unrelated real diff in the same map is not hidden
+    b.byToken['0xaaa'].returnRate = 26;
+    r = compareBacktest(a, b, { ignore: ['$.perToken["0xbbb"].returnRate'] });
+    assert.ok(diffAt(r, '$.perToken["0xaaa"].returnRate', 'number-diff'), JSON.stringify(r.diffs, null, 2));
+});
+
 // ───────────────────────── 8. tamper 反证 ─────────────────────────
 
 step('tamper_reverse_proof', () => {
@@ -670,9 +877,53 @@ try {
         assert.strictEqual(runCli(['--module', 'backtest', '--js', passJs, '--rust', passRust, '--config', badMatch]).status, 2);
         assert.strictEqual(runCli(['--module', 'bogus', '--js', passJs, '--rust', passRust]).status, 2);
         assert.strictEqual(runCli(['--module', 'backtest', '--js', passJs, '--rust', path.join(tmpDir, 'nope.json')]).status, 2);
+        // N7: non-finite / negative / NaN tolerances rejected via flags and config (exit 2, no silent pass)
+        for (const badFlags of [
+            ['--abs-tol', '1e999'],
+            ['--abs-tol', '-1'],
+            ['--abs-tol', 'NaN'],
+            ['--rel-tol', '1e999'],
+            ['--rel-tol', '-1'],
+            ['--rel-tol', 'NaN'],
+            ['--max-diffs', '1.5'],
+        ]) {
+            const rr = runCli(['--module', 'backtest', '--js', passJs, '--rust', passRust, ...badFlags]);
+            assert.strictEqual(rr.status, 2, `${badFlags.join(' ')} => ${rr.stdout}${rr.stderr}`);
+            assert.match(rr.stderr, /FATAL/);
+        }
+        const cfgInf = path.join(tmpDir, 'cfg-inf.json');
+        fs.writeFileSync(cfgInf, '{"absTol":1e999}');
+        assert.strictEqual(runCli(['--module', 'backtest', '--js', passJs, '--rust', passRust, '--config', cfgInf]).status, 2);
+        const cfgNeg = tmp('cfg-neg.json', { relTol: -1 });
+        assert.strictEqual(runCli(['--module', 'backtest', '--js', passJs, '--rust', passRust, '--config', cfgNeg]).status, 2);
+        const cfgNan = path.join(tmpDir, 'cfg-nan.json');
+        fs.writeFileSync(cfgNan, '{"relTol":NaN}');
+        assert.strictEqual(runCli(['--module', 'backtest', '--js', passJs, '--rust', passRust, '--config', cfgNan]).status, 2);
         const help = runCli(['--help']);
         assert.strictEqual(help.status, 0);
         assert.match(help.stdout, /backtest/);
+        assert.match(help.stdout, /json 模式携带即 exit 2/);
+    });
+
+    step('cli_non_finite_json_literals_fail_closed_N1', () => {
+        const infA = path.join(tmpDir, 'bt-inf-a.json');
+        const infB = path.join(tmpDir, 'bt-inf-b.json');
+        fs.writeFileSync(infA, '{"perToken":[{"tokenAddress":"0xaaa","remainingCost":1e999}]}');
+        fs.writeFileSync(infB, '{"perToken":[{"tokenAddress":"0xaaa","remainingCost":100}]}');
+        const r = runCli(['--module', 'backtest', '--js', infA, '--rust', infB, '--json']);
+        assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+        const out = JSON.parse(r.stdout);
+        assert.strictEqual(out.equal, false);
+        assert.strictEqual(out.diffCount, 1);
+        assert.strictEqual(out.diffs[0].path, '$.perToken[js#0/rust#0].remainingCost');
+        assert.strictEqual(out.diffs[0].reason, 'number-diff');
+        assert.strictEqual(out.diffs[0].js, 'Infinity');
+        // same-sign Infinity on both sides passes
+        fs.writeFileSync(infB, '{"perToken":[{"tokenAddress":"0xaaa","remainingCost":1e999}]}');
+        assert.strictEqual(runCli(['--module', 'backtest', '--js', infA, '--rust', infB]).status, 0);
+        // opposite signs fail
+        fs.writeFileSync(infB, '{"perToken":[{"tokenAddress":"0xaaa","remainingCost":-1e999}]}');
+        assert.strictEqual(runCli(['--module', 'backtest', '--js', infA, '--rust', infB]).status, 1);
     });
 
     step('cli_max_diffs_and_ignore_row_order_flags', () => {
@@ -682,7 +933,13 @@ try {
         assert.strictEqual(capped.status, 1);
         const out = JSON.parse(capped.stdout);
         assert.strictEqual(out.diffs.length, 2);
+        assert.strictEqual(out.shown, 2);
+        assert.strictEqual(out.diffCount, 7); // actual total, not truncated
         assert.strictEqual(out.maxDiffs, 2);
+        const cappedText = runCli(['--module', 'backtest', '--js', failJs, '--rust', failRust, '--max-diffs', '2']);
+        assert.strictEqual(cappedText.status, 1);
+        assert.match(cappedText.stdout, /PARITY_FAIL module=backtest diffs=7/);
+        assert.match(cappedText.stdout, /显示 2\/7/);
         // reordered rows: default FAIL row-order-diff; --ignore-row-order PASS
         const a = makeBase();
         const b = clone(a);

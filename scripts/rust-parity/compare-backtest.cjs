@@ -211,7 +211,9 @@ function patternToRegex(pattern) {
                 out += '[^.[\\]]*';
             }
         } else if (ch === '[' && pattern[i + 1] === '*' && pattern[i + 2] === ']') {
-            out += '\\[\\d+\\]';
+            // `[*]` matches numeric array indices AND JSON-quoted object-map keys
+            // (`$.perToken["0xaaa"]`, produced by childPath for non-identifier keys).
+            out += '\\[(?:\\d+|"(?:[^"\\\\]|\\\\.)*")\\]';
             i += 2;
         } else {
             out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -260,8 +262,8 @@ function normalizeOptions(options = {}) {
     const absTol = options.absTol == null ? DEFAULTS.absTol : options.absTol;
     const relTol = options.relTol == null ? DEFAULTS.relTol : options.relTol;
     const maxDiffs = options.maxDiffs == null ? DEFAULTS.maxDiffs : options.maxDiffs;
-    if (typeof absTol !== 'number' || !(absTol >= 0)) throw new Error('absTol 非法');
-    if (typeof relTol !== 'number' || !(relTol >= 0)) throw new Error('relTol 非法');
+    if (typeof absTol !== 'number' || !Number.isFinite(absTol) || absTol < 0) throw new Error('absTol 须为有限非负数');
+    if (typeof relTol !== 'number' || !Number.isFinite(relTol) || relTol < 0) throw new Error('relTol 须为有限非负数');
     if (typeof maxDiffs !== 'number' || !Number.isInteger(maxDiffs) || maxDiffs < 1) throw new Error('maxDiffs 须为正整数');
     if (options.ignore != null && !Array.isArray(options.ignore)) throw new Error('ignore 须为字符串数组');
     const ignore = [];
@@ -313,7 +315,11 @@ function createContext(opts, diffs, ignoreMatchers) {
     const matchedIgnorePatterns = new Set();
     const stats = { ignoredHits: 0 };
     const rows = {};
+    // Store at most maxDiffs entries, but always count every actual difference so
+    // diffCount is the true total (`shown` = entries materialized in `diffs`).
+    let totalDiffs = 0;
     const push = (d) => {
+        totalDiffs++;
         if (diffs.length < opts.maxDiffs) diffs.push(d);
     };
     const isIgnored = (displayPath, matchPath) => {
@@ -327,7 +333,6 @@ function createContext(opts, diffs, ignoreMatchers) {
         return false;
     };
     const walk = (displayPath, matchPath, a, b, meta) => {
-        if (diffs.length >= opts.maxDiffs) return;
         if (isIgnored(displayPath, matchPath)) return;
         const hasA = a !== undefined;
         const hasB = b !== undefined;
@@ -362,7 +367,6 @@ function createContext(opts, diffs, ignoreMatchers) {
                 return emit('array-length', `array len ${a.length}`, `array len ${b.length}`);
             }
             for (let i = 0; i < a.length; i++) {
-                if (diffs.length >= opts.maxDiffs) return;
                 walk(`${displayPath}[${i}]`, `${matchPath}[${i}]`, a[i], b[i], meta);
             }
             return;
@@ -370,7 +374,6 @@ function createContext(opts, diffs, ignoreMatchers) {
         // plain object: key order ignored, presence vs null preserved
         const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
         for (const k of keys) {
-            if (diffs.length >= opts.maxDiffs) return;
             const va = hasOwn(a, k) ? a[k] : undefined;
             const vb = hasOwn(b, k) ? b[k] : undefined;
             walk(childPath(displayPath, k), childPath(matchPath, k), va, vb, meta);
@@ -383,6 +386,7 @@ function createContext(opts, diffs, ignoreMatchers) {
         rows,
         stats,
         matchedIgnorePatterns,
+        get totalDiffs() { return totalDiffs; },
     };
 }
 
@@ -466,7 +470,6 @@ function compareRows(section, sectionPath, jsRows, rustRows, keyPaths, ctx, opts
     }
 
     for (const p of pairs) {
-        if (ctx.diffs.length >= opts.maxDiffs) break;
         const displayPath = `${sectionPath}[js#${p.jsIdx}/rust#${p.rustIdx}]`;
         const matchPath = `${sectionPath}[${p.jsIdx}]`;
         ctx.walk(displayPath, matchPath, p.jsRow, p.rustRow, {
@@ -525,7 +528,16 @@ function checkTradeSignalRelations(rowsBySection, ctx, opts) {
             checked++;
             const jt = targetOf(jHas, je, jsIdToPair, allJsIds);
             const rt = targetOf(rHas, re, rustIdToPair, allRustIds);
-            const same = jt.kind === rt.kind && (jt.kind !== 'signal' || jt.pairIdx === rt.pairIdx);
+            // Matched signals compare by pair index. Dangling references
+            // (unresolved / unmatched-signal) have no pair to map through, so
+            // their concrete ids must match verbatim — otherwise `--ignore-volatile`
+            // (which hides the raw id fields) would silently accept two different
+            // ghost targets.
+            const same = jt.kind === rt.kind && (
+                jt.kind === 'signal' ? jt.pairIdx === rt.pairIdx
+                    : jt.kind === 'none' ? true
+                        : jt.id === rt.id
+            );
             if (same) continue;
             relDiffs++;
             const base = `$.trades[js#${p.jsIdx}/rust#${p.rustIdx}]`;
@@ -566,7 +578,6 @@ function compareBacktest(jsInput, rustInput, options = {}) {
         for (const r of crus.renames) renames.push({ side: 'rust', ...r });
         const keys = [...new Set([...Object.keys(cjs.doc), ...Object.keys(crus.doc)])].sort();
         for (const key of keys) {
-            if (diffs.length >= opts.maxDiffs) break;
             const hasA = hasOwn(cjs.doc, key);
             const hasB = hasOwn(crus.doc, key);
             const va = hasA ? cjs.doc[key] : undefined;
@@ -589,8 +600,9 @@ function compareBacktest(jsInput, rustInput, options = {}) {
 
     const result = {
         module: 'backtest',
-        equal: diffs.length === 0,
-        diffCount: diffs.length,
+        equal: ctx.totalDiffs === 0,
+        diffCount: ctx.totalDiffs,
+        shown: diffs.length,
         absTol: opts.absTol,
         relTol: opts.relTol,
         maxDiffs: opts.maxDiffs,
@@ -622,7 +634,7 @@ function formatSummary(result) {
     if (result.equal) {
         return `PARITY_PASS module=backtest absTol=${result.absTol} relTol=${result.relTol}${rows}${ignored}`;
     }
-    const lines = [`PARITY_FAIL module=backtest diffs=${result.diffCount}（最多显示 ${result.maxDiffs} 条）${rows}${ignored}`];
+    const lines = [`PARITY_FAIL module=backtest diffs=${result.diffCount}（显示 ${result.shown}/${result.diffCount} 条，上限 ${result.maxDiffs}）${rows}${ignored}`];
     for (const d of result.diffs) {
         const extra = [];
         if (d.section) extra.push(`section=${d.section}`);
