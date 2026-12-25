@@ -23,6 +23,8 @@ use crate::db::{DbCall, DbError, DbResponse, WebDb};
 use crate::js;
 use crate::jsjson;
 
+pub use crate::curl_safety::curl_failure_message;
+
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 
@@ -436,8 +438,9 @@ pub fn check_curl_available() -> Result<(), String> {
     Ok(())
 }
 
-struct TempConfigFile {
-    path: PathBuf,
+/// RAII handle to a `0600` `curl -K` config file; removes the file on drop.
+pub struct TempConfigFile {
+    pub path: PathBuf,
 }
 
 impl Drop for TempConfigFile {
@@ -446,31 +449,49 @@ impl Drop for TempConfigFile {
     }
 }
 
-fn write_curl_config(req: &PreparedRequest) -> Result<TempConfigFile, DbError> {
-    let content = build_curl_config(req)?;
-    let dir = std::env::temp_dir();
-    let pid = std::process::id();
+fn write_curl_config_in(
+    dir: &std::path::Path,
+    pid: u32,
+    base_seq: u64,
+    content: &str,
+) -> Result<TempConfigFile, DbError> {
     for attempt in 0..100u32 {
-        let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = dir.join(format!("richer-web-curl-{pid}-{seq}-{attempt}.conf"));
+        let path = dir.join(format!("richer-web-curl-{pid}-{base_seq}-{attempt}.conf"));
         let mut opts = OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
         opts.mode(0o600);
         match opts.open(&path) {
             Ok(mut file) => {
-                if let Err(err) = file.write_all(content.as_bytes()) {
-                    let _ = std::fs::remove_file(&path);
+                let guard = TempConfigFile { path };
+                if let Err(err) = file
+                    .write_all(content.as_bytes())
+                    .and_then(|_| file.flush())
+                {
+                    drop(file);
                     return Err(DbError::new(format!("curl config write failed: {err}")));
                 }
-                let _ = file.flush();
-                return Ok(TempConfigFile { path });
+                drop(file);
+                return Ok(guard);
             }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => return Err(DbError::new(format!("curl config create failed: {err}"))),
         }
     }
     Err(DbError::new("curl config create failed: exhausted temp file names"))
+}
+
+/// Write the secret-bearing `curl -K` config to a fresh `0600` temp file.
+pub fn write_curl_config_file(req: &PreparedRequest) -> Result<TempConfigFile, DbError> {
+    let content = build_curl_config(req)?;
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
+    write_curl_config_in(&dir, pid, seq, &content)
+}
+
+fn write_curl_config(req: &PreparedRequest) -> Result<TempConfigFile, DbError> {
+    write_curl_config_file(req)
 }
 
 fn run_curl(
@@ -504,15 +525,12 @@ fn run_curl(
         .map_err(|e| DbError::new(format!("curl wait failed: {e}")))?;
     drop(config);
     if !out.status.success() {
-        if out.status.code() == Some(28) {
-            return Err(DbError::new(timeout_message(timeout_ms)));
-        }
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(DbError::new(if stderr.is_empty() {
-            "请求超时或失败".to_string()
-        } else {
-            stderr
-        }));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(DbError::new(curl_failure_message(
+            out.status.code(),
+            timeout_ms,
+            &stderr,
+        )));
     }
     let mut data = out.stdout;
     let mut all_headers: Vec<(String, String)> = Vec::new();
@@ -698,5 +716,109 @@ impl WebDb for PostgrestCurlDb {
 
     fn key_source(&self) -> Option<KeySource> {
         Some(self.cfg.key_source)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "richer-web-db-http-test-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    fn file_mode(path: &std::path::Path) -> Option<u32> {
+        match std::fs::metadata(path) {
+            Ok(meta) => Some(meta.permissions().mode() & 0o777),
+            Err(_) => None,
+        }
+    }
+
+    fn read_text(path: &std::path::Path) -> String {
+        match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(_) => String::new(),
+        }
+    }
+
+    #[test]
+    fn write_curl_config_is_create_new_0600_and_drop_cleans_up() {
+        let dir = test_dir("cfg-clean");
+        let cfg = match write_curl_config_in(&dir, 4242, 77, "url = \"https://x\"\napi_key=SECRET\n") {
+            Ok(c) => c,
+            Err(err) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                assert!(false, "write cfg failed: {}", err.message);
+                return;
+            }
+        };
+        let path = cfg.path.clone();
+        assert!(path.is_file());
+        assert_eq!(file_mode(&path), Some(0o600), "temp config must be 0600");
+        let text = read_text(&path);
+        assert!(text.contains("url = \"https://x\""));
+        assert!(text.contains("SECRET"));
+        drop(cfg);
+        assert!(!path.exists(), "Drop must remove temp config");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_curl_config_create_new_skips_preexisting_and_preserves_it() {
+        let dir = test_dir("cfg-precreate");
+        let pid = 4242u32;
+        let base_seq = 9u64;
+        let pre = dir.join(format!("richer-web-curl-{pid}-{base_seq}-0.conf"));
+        let _ = std::fs::write(&pre, "PREEXISTING");
+        let _ = std::fs::set_permissions(&pre, std::fs::Permissions::from_mode(0o644));
+        let cfg = match write_curl_config_in(&dir, pid, base_seq, "header = \"apikey: k\"\n") {
+            Ok(c) => c,
+            Err(err) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                assert!(false, "write cfg failed: {}", err.message);
+                return;
+            }
+        };
+        assert_ne!(cfg.path, pre, "must not reuse pre-existing path");
+        assert_eq!(read_text(&pre), "PREEXISTING");
+        assert_eq!(file_mode(&pre), Some(0o644));
+        assert_eq!(file_mode(&cfg.path), Some(0o600));
+        drop(cfg);
+        assert!(
+            !dir.join(format!("richer-web-curl-{pid}-{base_seq}-1.conf")).exists(),
+            "Drop must clean the created config"
+        );
+        assert!(pre.exists(), "pre-existing file is not ours to delete");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn curl_failure_message_maps_exit_codes_without_echoing_stderr() {
+        let simulated = "curl: (3) bad range specification in URL position 9:\nhttp://[::1/SECRET_PATH_KEY_0123456789\nAuthorization: Bearer SECRET_AUTH_0123456789\n{\"secret\":\"SECRET_BODY\"}";
+        for code in [None, Some(2), Some(3), Some(5), Some(6), Some(7), Some(28), Some(35), Some(52), Some(60), Some(99)] {
+            let msg = curl_failure_message(code, 5000, simulated);
+            assert!(!msg.is_empty());
+            for needle in [
+                "SECRET_PATH_KEY",
+                "SECRET_AUTH",
+                "SECRET_BODY",
+                "http://",
+                "Authorization",
+            ] {
+                assert!(!msg.contains(needle), "code={code:?} leaked {needle}: {msg}");
+            }
+        }
+        assert_eq!(
+            curl_failure_message(Some(28), 5000, simulated),
+            "请求超时（超过 5 秒）"
+        );
+        assert!(curl_failure_message(Some(3), 5000, simulated).contains("URL 格式非法"));
     }
 }

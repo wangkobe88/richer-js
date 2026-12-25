@@ -72,6 +72,12 @@ function tamperInputAmount(file, value = '9.99') {
     fs.writeFileSync(file, jsonText(doc), 'utf8');
 }
 
+function tamperNotes(file) {
+    const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    doc.expected.notes += ' TAMPERED';
+    fs.writeFileSync(file, jsonText(doc), 'utf8');
+}
+
 function tamperIndexSha(file, id, value = '0'.repeat(64)) {
     const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entry = doc.fixtures.find((e) => e.id === id);
@@ -236,6 +242,147 @@ try {
     r = runRecorder(RECORDER, ['--check', '--only', ID.T6_1, '--out', freshOut]);
     assert.strictEqual(r.status, 0, r.msg);
     assert.match(r.msg, new RegExp(`selected 1/1 fixtures \\(${ID.T6_1}\\)`));
+
+    // 12b. QA N-新1..5 边缘纪律：歧义前缀 fail-loud、索引缺失/损坏/重复/父条目顺序
+    //      — all in an isolated sandbox so each case starts/restores cleanly.
+    const edge = makeSandbox();
+    const edgeFixture = (id) => path.join(edge.outDir, `${id}.json`);
+    const edgeIndex = path.join(edge.outDir, 'index.json');
+    const resetEdge = () => {
+        for (const [f, bytes] of repoFixtureBytes) fs.writeFileSync(path.join(edge.outDir, f), bytes);
+        fs.writeFileSync(edgeIndex, repoIndexBytes);
+        fs.writeFileSync(edge.parentPath, repoParentBytes);
+    };
+    const restoreEdge = resetEdge;
+
+    // N-新1: ambiguous prefix must fail-loud (non-zero) with candidates, no writes.
+    for (const token of ['bt-t7', 'bt-t5', 'b']) {
+        r = runRecorder(edge.recorder, ['--only', token]);
+        assert.notStrictEqual(r.status, 0, `ambiguous --only ${token} must fail:\n${r.msg}`);
+        assert.match(r.msg, new RegExp(`--only ambiguous prefix "${token}"`));
+        assert.ok(!/wrote \d+ fixture/.test(r.msg), `ambiguous prefix must not write:\n${r.msg}`);
+        r = runRecorder(edge.recorder, ['--check', '--only', token]);
+        assert.notStrictEqual(r.status, 0, `ambiguous --check --only ${token} must fail:\n${r.msg}`);
+        assert.match(r.msg, new RegExp(`--only ambiguous prefix "${token}"`));
+        assert.deepStrictEqual(fs.readFileSync(edgeIndex), repoIndexBytes);
+        assert.deepStrictEqual(fs.readFileSync(edge.parentPath), repoParentBytes);
+    }
+    // Exact id still wins even when it is a prefix of other ids.
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_1]);
+    assert.strictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, new RegExp(`selected 1/9 fixtures \\(${ID.T5_1}\\)`));
+
+    // N-新2: missing index.json with existing fixture files -> fail-loud, no partial index/write.
+    fs.rmSync(edgeIndex);
+    tamperInputAmount(edgeFixture(ID.T5_1));
+    const tamperedT51 = fs.readFileSync(edgeFixture(ID.T5_1));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, `--only with missing index must fail:\n${r.msg}`);
+    assert.match(r.msg, /missing index\.json.*refusing to write partial index/);
+    assert.ok(!fs.existsSync(edgeIndex), 'missing-index failure must not create a partial index');
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_1)), tamperedT51, 'missing-index failure must not write fixtures');
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /missing index\.json/);
+    resetEdge();
+
+    // N-新3: corrupt child index -> formatted error (not bare SyntaxError), no writes.
+    fs.writeFileSync(edgeIndex, '{ bad', 'utf8');
+    tamperInputAmount(edgeFixture(ID.T5_1));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /invalid index\.json:/);
+    assert.ok(!/SyntaxError/.test(r.msg), `corrupt index must not surface bare SyntaxError:\n${r.msg}`);
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_1)), tamperedT51, 'corrupt-index failure must not write fixtures');
+    assert.strictEqual(fs.readFileSync(edgeIndex, 'utf8'), '{ bad');
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /invalid index\.json:/);
+    assert.ok(!/SyntaxError/.test(r.msg), r.msg);
+    resetEdge();
+
+    // N-新3: missing parent / corrupt parent -> formatted error before any child write.
+    fs.rmSync(edge.parentPath);
+    tamperInputAmount(edgeFixture(ID.T5_1));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /missing parent fixture-index\.json/);
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_1)), tamperedT51, 'missing parent must not partially write fixtures');
+    assert.ok(!fs.existsSync(edge.parentPath));
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /missing parent fixture-index\.json/);
+    resetEdge();
+
+    fs.writeFileSync(edge.parentPath, '{ bad', 'utf8');
+    tamperInputAmount(edgeFixture(ID.T5_1));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_1]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /invalid parent fixture-index\.json:/);
+    assert.ok(!/SyntaxError/.test(r.msg), `corrupt parent must not surface bare SyntaxError:\n${r.msg}`);
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_1)), tamperedT51, 'corrupt parent must not partially write fixtures');
+    assert.strictEqual(fs.readFileSync(edge.parentPath, 'utf8'), '{ bad');
+    resetEdge();
+
+    // N-新4: duplicate selected parent entry -> --only fail-loud, no partial write.
+    const dupParent = JSON.parse(fs.readFileSync(edge.parentPath, 'utf8'));
+    const t52Entry = dupParent.fixtures.find((e) => e.id === ID.T5_2);
+    assert.ok(t52Entry, 'T5_2 parent entry missing');
+    dupParent.fixtures.push(JSON.parse(JSON.stringify(t52Entry)));
+    fs.writeFileSync(edge.parentPath, jsonText(dupParent), 'utf8');
+    tamperNotes(edgeFixture(ID.T5_2));
+    const tamperedT52 = fs.readFileSync(edgeFixture(ID.T5_2));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_2]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, new RegExp(`parent fixture-index\\.json duplicate entry ${ID.T5_2}`));
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_2)), tamperedT52, 'duplicate parent must not partially write fixtures');
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_2]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, new RegExp(`parent fixture-index\\.json duplicate entry ${ID.T5_2}`));
+    resetEdge();
+
+    // N-新4 (child): duplicate selected child index entry -> fail-loud, no writes.
+    const dupChild = JSON.parse(fs.readFileSync(edgeIndex, 'utf8'));
+    const c52 = dupChild.fixtures.find((e) => e.id === ID.T5_2);
+    dupChild.fixtures.push(JSON.parse(JSON.stringify(c52)));
+    fs.writeFileSync(edgeIndex, jsonText(dupChild), 'utf8');
+    tamperNotes(edgeFixture(ID.T5_2));
+    r = runRecorder(edge.recorder, ['--only', ID.T5_2]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, new RegExp(`index\\.json duplicate entry ${ID.T5_2}`));
+    assert.deepStrictEqual(fs.readFileSync(edgeFixture(ID.T5_2)), tamperedT52);
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_2]);
+    assert.notStrictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, new RegExp(`index\\.json duplicate entry ${ID.T5_2}`));
+    resetEdge();
+    restoreEdge();
+
+    // N-新5: missing parent entry at a non-last M2 position -> --only inserts at
+    // canonical sorted position so full --check stays green and bytes match repo.
+    const missingParent = JSON.parse(fs.readFileSync(edge.parentPath, 'utf8'));
+    missingParent.fixtures = missingParent.fixtures.filter((e) => e.id !== ID.T5_3);
+    fs.writeFileSync(edge.parentPath, jsonText(missingParent), 'utf8');
+    r = runRecorder(edge.recorder, ['--only', ID.T5_3]);
+    assert.strictEqual(r.status, 0, r.msg);
+    assert.match(r.msg, /wrote 1 fixture \+ index \(9 indexed\)/);
+    assert.deepStrictEqual(fs.readFileSync(edge.parentPath), repoParentBytes, 'missing non-last parent entry must be inserted in canonical order');
+    r = runRecorder(edge.recorder, ['--check', '--only', ID.T5_3]);
+    assert.strictEqual(r.status, 0, r.msg);
+    r = runRecorder(edge.recorder, ['--check']);
+    assert.strictEqual(r.status, 0, `full --check must pass after sorted parent insertion:\n${r.msg}`);
+    assert.match(r.msg, /--check OK: 9 fixtures, index byte-identical/);
+    resetEdge();
+
+    // N-新5 final-entry case still works.
+    const missingLast = JSON.parse(fs.readFileSync(edge.parentPath, 'utf8'));
+    missingLast.fixtures = missingLast.fixtures.filter((e) => e.id !== ID.T7_2);
+    fs.writeFileSync(edge.parentPath, jsonText(missingLast), 'utf8');
+    r = runRecorder(edge.recorder, ['--only', ID.T7_2]);
+    assert.strictEqual(r.status, 0, r.msg);
+    assert.deepStrictEqual(fs.readFileSync(edge.parentPath), repoParentBytes);
+    r = runRecorder(edge.recorder, ['--check']);
+    assert.strictEqual(r.status, 0, r.msg);
+    resetEdge();
 
     // 13. 测试结束仓库 fixtures/父索引字节未被触碰
     assert.deepStrictEqual(fs.readFileSync(PARENT_INDEX), repoParentBytes);

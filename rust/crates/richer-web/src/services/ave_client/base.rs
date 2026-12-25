@@ -13,6 +13,7 @@ use std::sync::Mutex;
 
 use serde_json::{Map, Value};
 
+use crate::curl_safety::curl_failure_message;
 use crate::http::encode_uri_component;
 use crate::js;
 use crate::services::js_trim;
@@ -365,24 +366,22 @@ fn curl_send_in(
     // Drop removes the temp config before response mapping/return.
     drop(guard);
     if !output.status.success() {
-        let exit = output.status.code().unwrap_or(-1);
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        if exit == 28 {
+        let exit_code = output.status.code();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if exit_code == Some(28) {
             return Ok(AveHttpOutcome::Transport {
                 code: Some("ECONNABORTED".to_string()),
                 message: format!("timeout of {}ms exceeded", req.timeout_ms),
             });
         }
+        let exit = exit_code.unwrap_or(-1);
         let code = match exit {
             6 => "ENOTFOUND",
             7 => "ECONNREFUSED",
             _ => "ERR_CURL",
         };
-        let message = if stderr.is_empty() {
-            format!("curl exited with code {exit}")
-        } else {
-            stderr
-        };
+        // Never echo raw curl stderr (may contain URL/path keys/headers).
+        let message = curl_failure_message(exit_code, req.timeout_ms, &stderr);
         return Ok(AveHttpOutcome::Transport {
             code: Some(code.to_string()),
             message,
@@ -1515,9 +1514,9 @@ mod tests {
     fn curl_fake_binary_exit_mapping_and_cleanup() {
         let scenarios: &[(i32, &str, &str, &str)] = &[
             (28, "timeout", "ECONNABORTED", "timeout of 12345ms exceeded"),
-            (6, "resolve failed", "ENOTFOUND", "resolve failed"),
-            (7, "connect failed", "ECONNREFUSED", "connect failed"),
-            (22, "http err", "ERR_CURL", "http err"),
+            (6, "resolve failed", "ENOTFOUND", "curl 域名解析失败（exit 6）"),
+            (7, "connect failed", "ECONNREFUSED", "curl 连接失败（exit 7）"),
+            (22, "http err", "ERR_CURL", "curl 请求失败（exit 22）"),
         ];
         for (exit, stderr, want_code, want_msg) in scenarios {
             let dir = test_dir(&format!("fake-exit-{exit}"));
@@ -1542,6 +1541,12 @@ mod tests {
                 },
                 "exit {exit}"
             );
+            // Never echo raw curl stderr (URL/headers/key) in the outcome.
+            if *exit != 28 {
+                if let AveHttpOutcome::Transport { message, .. } = &outcome {
+                    assert!(!message.contains(stderr), "exit {exit} leaked stderr: {message}");
+                }
+            }
             assert!(
                 leftover_ave_files(&dir).is_empty(),
                 "exit {exit} must clean temp config"
@@ -1549,5 +1554,45 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&out);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn curl_fake_binary_error_never_echoes_stderr_url_auth_or_secret() {
+        let leaked = "curl: (3) bad URL http://prod.ave-api.com/v2/tokens?key=SECRET_PATH_123\nAuthorization: Bearer SECRET_AUTH_456\nx-api-key: SECRET_KEY_789";
+        let dir = test_dir("fake-leak");
+        let out = test_dir("fake-leak-out");
+        let script = write_fake_curl(&dir, &out, "", 0, 3, leaked);
+        let req = sample_req(Some("{\"secret\":\"SECRET_BODY\"}"));
+        let outcome = match curl_send_in(&req, script.to_string_lossy().as_ref(), &dir) {
+            Ok(o) => o,
+            Err(err) => {
+                assert!(false, "send failed: {err}");
+                let _ = std::fs::remove_dir_all(&dir);
+                let _ = std::fs::remove_dir_all(&out);
+                return;
+            }
+        };
+        match outcome {
+            AveHttpOutcome::Transport { code, message } => {
+                assert_eq!(code.as_deref(), Some("ERR_CURL"));
+                assert!(message.contains("URL 格式非法"), "msg={message}");
+                for needle in [
+                    "SECRET_PATH_123",
+                    "SECRET_AUTH_456",
+                    "SECRET_KEY_789",
+                    "SECRET_BODY",
+                    "http://",
+                    "Authorization",
+                    "x-api-key",
+                ] {
+                    assert!(!message.contains(needle), "leaked {needle}: {message}");
+                }
+            }
+            other => assert!(false, "expected Transport, got {other:?}"),
+        }
+        assert!(leftover_ave_files(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&out);
     }
 }

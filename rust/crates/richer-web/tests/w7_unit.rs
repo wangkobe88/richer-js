@@ -835,3 +835,141 @@ fn w7_static_discipline_no_panic_or_system_time() {
     }
     assert!(checked >= 5, "expected W7 modules, checked {checked}");
 }
+
+#[cfg(unix)]
+#[test]
+fn w7_curl_fetch_failures_never_leak_and_config_is_0600_cleaned_up() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::os::unix::fs::PermissionsExt;
+    use std::thread;
+    use std::time::Duration;
+
+    use richer_web::w7::api_status::{write_curl_config_file, CurlHttpFetch};
+    use richer_web::w7::HttpFetch;
+
+    // Config file: 0600 create_new-style file, contains URL/key, Drop cleans.
+    let cfg = match write_curl_config_file(
+        "https://api.apidance.pro/key/SECRET_URL_KEY_123",
+        &[("apikey".to_string(), "SECRET_HDR_KEY_456".to_string())],
+    ) {
+        Ok(c) => c,
+        Err(err) => {
+            assert!(false, "write cfg failed: {err:?}");
+            return;
+        }
+    };
+    let cfg_path = cfg.path.clone();
+    assert!(cfg_path.is_file());
+    assert_eq!(
+        std::fs::metadata(&cfg_path)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    let cfg_text = std::fs::read_to_string(&cfg_path).expect("read cfg");
+    assert!(cfg_text.contains("SECRET_URL_KEY_123"));
+    assert!(cfg_text.contains("SECRET_HDR_KEY_456"));
+    drop(cfg);
+    assert!(!cfg_path.exists(), "Drop must remove temp config");
+
+    let fetch = CurlHttpFetch;
+
+    // Malformed URL containing secret path/key: fixed diagnostic, no echo.
+    let headers = vec![
+        ("apikey".to_string(), "SECRET_HDR_KEY_456".to_string()),
+        ("X-API-KEY".to_string(), "SECRET_X_API_KEY_789".to_string()),
+    ];
+    let err = fetch
+        .get(
+            "http://[::1/SECRET_PATH_KEY_123?apikey=SECRET_QUERY_456",
+            &headers,
+            2000,
+        )
+        .expect_err("malformed URL must fail");
+    match err {
+        FetchError::Message(msg) => {
+            assert!(msg.contains("curl"), "diagnostic expected: {msg}");
+            for needle in [
+                "SECRET_PATH_KEY_123",
+                "SECRET_QUERY_456",
+                "SECRET_HDR_KEY_456",
+                "SECRET_X_API_KEY_789",
+                "http://",
+                "Authorization",
+                "apikey",
+            ] {
+                assert!(!msg.contains(needle), "leaked {needle}: {msg}");
+            }
+        }
+        other => assert!(false, "expected Message, got {other:?}"),
+    }
+
+    // Timeout: mapped to FetchError::Timeout (no URL in error).
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let server = thread::spawn(move || {
+        if let Ok((_s, _)) = listener.accept() {
+            thread::sleep(Duration::from_millis(1500));
+        }
+    });
+    let err = fetch
+        .get(
+            &format!("http://{addr}/SECRET_TIMEOUT_PATH_123"),
+            &headers,
+            1000,
+        )
+        .expect_err("timeout must fail");
+    assert_eq!(err, FetchError::Timeout);
+    let _ = server.join();
+
+    // Connection refused: fixed diagnostic, no URL/key leak.
+    let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = l.local_addr().expect("addr").port();
+    drop(l);
+    let err = fetch
+        .get(
+            &format!("http://127.0.0.1:{port}/SECRET_REFUSED_PATH_123"),
+            &headers,
+            2000,
+        )
+        .expect_err("refused must fail");
+    match err {
+        FetchError::Message(msg) => {
+            assert!(
+                msg.contains("连接失败") || msg.contains("curl"),
+                "err={msg}"
+            );
+            for needle in [
+                "SECRET_REFUSED_PATH_123",
+                "SECRET_HDR_KEY_456",
+                "SECRET_X_API_KEY_789",
+                "http://",
+            ] {
+                assert!(!msg.contains(needle), "leaked {needle}: {msg}");
+            }
+        }
+        other => assert!(false, "expected Message, got {other:?}"),
+    }
+
+    // Normal response parsing via loopback.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let server = thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let resp = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+            let _ = stream.write_all(resp);
+            let _ = stream.flush();
+        }
+    });
+    let resp = fetch
+        .get(&format!("http://{addr}/health"), &headers, 5000)
+        .expect("normal request");
+    assert_eq!(resp.status, 200);
+    assert_eq!(resp.text, "hello");
+    let _ = server.join();
+}

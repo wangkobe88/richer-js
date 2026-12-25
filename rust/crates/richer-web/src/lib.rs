@@ -13,6 +13,7 @@ pub mod body;
 pub mod config;
 pub mod cors;
 pub mod crypto;
+pub mod curl_safety;
 pub mod db;
 pub mod db_http;
 pub mod error;
