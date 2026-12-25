@@ -297,6 +297,17 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **验证（交付自测）**：`cargo test -p richer-web --offline` **196 passed / 0 failed / 0 ignored**（既有 187 + 新增 9）；`RUSTFLAGS="-D warnings" cargo check --tests -p richer-web --offline` 0 warning；生产源禁用模式扫描 0 命中；无遗留进程/临时目录；**4/4 tamper 被捕获**（去 `apikey` header / 静态处理短路 / 上游错误 500→503 / AVE 错误文案改短）恢复后全绿；未发现真实 binary 与进程内测试行为不一致（0 生产修复）。
 - **未做/诚实边界**：真实 DB（Supabase/PostgREST）未测（fake 仅 PostgREST 子集，无 RLS/复杂聚合/大批量语义）；真实外网/真实 key 未测（`api-status` 仅无 key 短路路径）；真实浏览器 DOM 冒烟未跑（现有 `scripts/tmp-signals-*.cjs` 需本机 Chrome + 真实实验数据；`tmp-famous-group-tooltip-realdom.cjs` 可零 DB 反代 Rust 模板/静态，运行指引见 spec §5）；182 未跑；**不标 Gate 6 完成**，Gate 6 仍需独立 QA、W4 shared case_collection 交付/QA、W8/W6/W7 残余与真实 DB/浏览器冒烟。
 
+## M6 真实浏览器 DOM 冒烟补口附录（2026-12-25，分支 `feat/m6-real-dom-smoke`，基于 main `51d1db6ef`；交付自测、未独立 QA；不构成 Gate 6）
+
+- **报告**：`docs/rust-migration/gates/m6-real-dom-smoke-report.md`；spec 附录 `docs/rust-migration/specs/richer-web/real-binary-e2e-smoke.md` §6。**0 生产/Rust 代码改动、0 Cargo 变更、0 新 crate**；改动=测试脚本（改 2 增 3 含共享夹具）+ 报告/spec/README。环境：Node v23.4.0 + 本机 Chrome 159 headless/CDP（无 Playwright/Puppeteer、未装新依赖；CDN 来自预热 Chrome profile 缓存 + 禁止非 loopback DNS，零外网）；Rust 1.100.1 `--offline`。
+- **实际执行（真实 Rust 二进制）**：
+  - `tmp-famous-group-tooltip-realdom.cjs --rust-bin … --profile-dir <cached> --no-external-net`：**14/14 全绿**（新增 `--rust-bin/--base-url/--profile-dir/--no-external-net` 与 H0 Rust `/api/rosters/famous-wallets` 真名单核对 51 址/v18；`/api/*` 页面桩不变；真实悬停 + canvas 浮框盒子 99.7%~99.9% 像素差分；默认内置静态模式回归 13/13 绿）。
+  - 新增 `scripts/tmp-signals-rust-fake-smoke.cjs`（共享夹具 `scripts/lib/rust-web-dom-fixture.cjs`）：Rust 二进制 + loopback fake PostgREST（1 实验/1 信号/1 成交/12 ticks）+ 真实 Chrome DOM 信号页 → **8/8 全绿**（散点/K线各 12 点、DOM 渲染、fake 收到全带 service key 的 PostgREST 查询；预期叙事端点 404 降级 2 条）。
+  - 新增 `scripts/tmp-signals-rust-leg-lookup-fixture.cjs` 驱动既有 `tmp-signals-leg-lookup-realdom.cjs`（仅增离线测试环境变量与进程组清理）→ **6/6 全绿**。
+  - 纯 Node stub：`tmp-signals-five-layer-smoke.cjs` 62/62；`tmp-signals-sell-gate-smoke.cjs` 54 通过/4 既有过期断言失败（仍按 SPT7/旧腿位，当前 main SPT8；非 Rust 引入）。
+- **未做/需环境**：`tmp-signals-window-ticks-smoke.cjs`（硬编码 8 票窗口前提）、`tmp-signals-trade-focus-smoke.cjs`（多票成交 + 截断 ticks 前提）、真实策略包 `leg-lookup` 需本地/测试库真实实验数据集与 Gate 6 前步骤（禁 182 起 web/禁重查询 182 生产库）；未伪造通过。
+- **验证**：`cargo test -p richer-web --offline` **196 passed / 0 failed / 0 ignored**；子进程/临时目录清理核对无残留；**不标 Gate 6**（真实数据集 DOM 三支、独立 QA、W4 shared 交付/QA、W8/W6/W7 残余仍待收口）。
+
 
 
 ## M4 真实 ANKR WSS 只读烟测交付附录（2026-12-25，分支 `feat/m4-ankr-readonly-smoke`，基线 `0ba2bd742` / commit `d732a1434`；经合并 `50012fd65` 已入 main；独立 QA PASS 范围限定 `qa-m4-ankr-readonly-smoke-verification.md`（`192fe1aa8`）；N3/N4/N8 fix `845ee3ac8` 独立 QA 复验在途；不构成 Gate 4）
