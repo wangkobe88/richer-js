@@ -10,7 +10,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -30,6 +30,7 @@ use serde_json::{json, Value};
 const TOKEN: &str = "0x00000000000000000000000000000000000000a1";
 const PAIR: &str = "0x00000000000000000000000000000000000000b1";
 const OTHER_TOKEN: &str = "0x00000000000000000000000000000000000000c1";
+const BAD_PAIR: &str = "0x00000000000000000000000000000000000000b2";
 const SENDER: &str = "0x00000000000000000000000000000000000000d1";
 const RECIPIENT: &str = "0x00000000000000000000000000000000000000e1";
 const SECRET_PATH: &str = "SECRETKEY_WATCHER_0123456789abcdef";
@@ -284,6 +285,43 @@ fn read_client_frame(
 fn send_ws_json(stream: &mut TcpStream, v: &Value) {
     let frame = encode_server_frame(true, OPCODE_TEXT, v.to_string().as_bytes());
     let _ = stream.write_all(&frame);
+}
+
+enum FramePoll {
+    Frame(IncomingEvent),
+    Timeout,
+    Closed,
+}
+
+/// Poll one client frame with a short wait so a test server can keep checking
+/// its stop flag while the smoke host is still running.
+fn poll_client_frame(
+    stream: &mut TcpStream,
+    reader: &mut FrameReader,
+    wait: Duration,
+) -> FramePoll {
+    let deadline = Instant::now() + wait;
+    let mut buf = [0u8; 4096];
+    loop {
+        if let Ok(Some(ev)) = reader.next_event() {
+            return FramePoll::Frame(ev);
+        }
+        if Instant::now() >= deadline {
+            return FramePoll::Timeout;
+        }
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(20)));
+        match stream.read(&mut buf) {
+            Ok(0) => return FramePoll::Closed,
+            Ok(n) => reader.push(&buf[..n]),
+            Err(e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                continue;
+            }
+            Err(_) => return FramePoll::Closed,
+        }
+    }
 }
 
 fn swap_log(
@@ -703,4 +741,196 @@ fn config_and_address_errors_fail_before_network_and_do_not_leak_secrets() {
     let f3 = report3.failure.as_ref().expect("expected failure");
     assert_eq!(f3.category, failure_category::INVALID_ADDRESS);
     assert!(!report3.ok);
+}
+
+#[test]
+fn open_before_first_pump_watch_subscribes_once_without_duplicates() {
+    // QA M4 N11 / supplier N1 regression: make discovery RPCs slow enough that
+    // the WSS transport reaches OPEN during `watcher.watch()` discovery, before
+    // the host's first pump handles the queued transport `Open` event. The
+    // client must send exactly one `eth_subscribe` (from on_open), receive one
+    // ack / one notification and produce zero stale logs.
+    let ws_ready = Arc::new(AtomicBool::new(false));
+    let ws_ready_rpc = ws_ready.clone();
+    let inner = make_rpc_handler(PAIR, TOKEN, WBNB);
+    let (http_url, rpc_stop, rpc_handle) = spawn_rpc_server(move |method, req| {
+        // Hold the first discovery RPC until the loopback WS handshake is
+        // complete, then let the transport thread settle to OPEN before
+        // returning. This deterministically reproduces the QA N11 / N1 window
+        // (transport OPEN before watch() calls add_subscription, with the host
+        // pump not yet draining the queued Open event).
+        if !ws_ready_rpc.load(Ordering::SeqCst) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !ws_ready_rpc.load(Ordering::SeqCst) && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+            }
+            thread::sleep(Duration::from_millis(150));
+        }
+        inner(method, req)
+    });
+    let ws_stop = rpc_stop.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let ws_port = listener.local_addr().unwrap().port();
+    let ws_url = format!("ws://127.0.0.1:{ws_port}/ws/{SECRET_PATH}");
+    let sub_count = Arc::new(AtomicUsize::new(0));
+    let sub_count_server = sub_count.clone();
+    let ws_handle = thread::spawn(move || {
+        let (mut stream, _path, mut reader) = accept_ws(&listener).unwrap();
+        ws_ready.store(true, Ordering::SeqCst);
+        let r0 = 1000u128 * 1_000_000_000_000_000_000u128;
+        let r1 = 2u128 * 1_000_000_000_000_000_000u128;
+        while !ws_stop.load(Ordering::SeqCst) {
+            match poll_client_frame(&mut stream, &mut reader, Duration::from_millis(50)) {
+                FramePoll::Frame(IncomingEvent::Text(s)) => {
+                    let req: Value = match serde_json::from_str(&s) {
+                        Ok(v) => v,
+                        Err(_) => continue,
+                    };
+                    if req["method"] == "eth_subscribe" {
+                        let n = sub_count_server.fetch_add(1, Ordering::SeqCst) + 1;
+                        let sub_id = format!("0xsub{n}");
+                        send_ws_json(
+                            &mut stream,
+                            &json!({"jsonrpc": "2.0", "id": req["id"], "result": sub_id}),
+                        );
+                        // Respond to every subscription with one log; a
+                        // pre-fix duplicate subscribe would therefore deliver
+                        // the same log twice (stale_logs > 0).
+                        send_ws_json(
+                            &mut stream,
+                            &notification(
+                                &json!(sub_id),
+                                &sync_log(100, 0, &tx_hash('e'), r0, r1),
+                            ),
+                        );
+                    }
+                }
+                FramePoll::Frame(_) => {}
+                FramePoll::Timeout => {}
+                FramePoll::Closed => break,
+            }
+        }
+        let _ = stream.write_all(&encode_server_frame(true, OPCODE_CLOSE, &[]));
+        let _ = stream.flush();
+    });
+
+    let req = WatcherSmokeRequest {
+        token: TOKEN.to_string(),
+        pair: Some(PAIR.to_string()),
+        quote: Some(WBNB.to_string()),
+        platform: Some("fourmeme".to_string()),
+        config: smoke_config(ws_url, http_url),
+    };
+    let opts = WatcherSmokeOptions {
+        duration_ms: 200,
+        poll_interval_ms: 5,
+        connect_timeout_ms: 5000,
+        subscribe_timeout_ms: 5000,
+        max_samples: 4,
+    };
+    let report = run_watcher_smoke(&req, &EnvConfig::new(), &opts);
+    assert!(report.ok, "failure={:?}", report.failure);
+    assert_eq!(report.discovery_mode, "provided_pair");
+    assert_eq!(report.pair, PAIR);
+    assert_eq!(
+        sub_count.load(Ordering::SeqCst),
+        1,
+        "exactly one eth_subscribe should be sent for the pool subscription"
+    );
+    assert_eq!(report.client_stats.subscribe_acks, 1);
+    assert_eq!(report.client_stats.notifications, 1);
+    assert_eq!(report.watcher_stats.logs_received, 1);
+    assert_eq!(report.watcher_stats.stale_logs, 0);
+    assert_eq!(
+        report.watcher_stats.anchor_count, 2,
+        "initial anchor + one re-anchor on the single subscribed ack"
+    );
+    assert_eq!(report.raw_logs.logs_received, 1);
+    assert_eq!(report.raw_logs.sync_logs, 1);
+    assert_eq!(report.price_events.total, 1);
+    assert_eq!(report.active_sockets_after_stop, 0);
+    stop_and_join(rpc_stop, vec![rpc_handle, ws_handle]);
+}
+
+#[test]
+fn invalid_provided_pair_fallback_is_labelled_factory_get_pair() {
+    // QA M4 N4: when the provided dexPool passes read but does not contain the
+    // target token, discovery falls back to factory.getPair; the report must
+    // reflect the actual discovery source (`factory_get_pair`), not the request.
+    let inner = make_rpc_handler(PAIR, TOKEN, WBNB);
+    let (http_url, rpc_stop, rpc_handle) = spawn_rpc_server(move |method, req| {
+        if method == "eth_call" {
+            let tx = &req["params"][0];
+            let to = tx["to"].as_str().unwrap_or("").to_lowercase();
+            let data = tx["data"].as_str().unwrap_or("").to_lowercase();
+            let sel = if data.len() >= 10 { &data[..10] } else { "" };
+            if to == BAD_PAIR {
+                if sel == selector("token0()") {
+                    return json!(format!("0x{}", word_addr(OTHER_TOKEN)));
+                }
+                if sel == selector("token1()") {
+                    return json!(format!("0x{}", word_addr(WBNB)));
+                }
+                if sel == selector("getReserves()") {
+                    let r0 = word_u128(100u128 * 1_000_000_000_000_000_000u128);
+                    let r1 = word_u128(1u128 * 1_000_000_000_000_000_000u128);
+                    let ts = word_u64(1_700_000_000);
+                    return json!(format!("0x{r0}{r1}{ts}"));
+                }
+            }
+        }
+        inner(method, req)
+    });
+    let ws_stop = rpc_stop.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let ws_port = listener.local_addr().unwrap().port();
+    let ws_url = format!("ws://127.0.0.1:{ws_port}/ws/{SECRET_PATH}");
+    let ws_handle = thread::spawn(move || {
+        let (mut stream, _path, mut reader) = accept_ws(&listener).unwrap();
+        let ev = read_client_frame(&mut stream, &mut reader).unwrap();
+        let req: Value = match ev {
+            IncomingEvent::Text(s) => serde_json::from_str(&s).unwrap(),
+            other => panic!("expected subscribe text frame, got {other:?}"),
+        };
+        assert_eq!(req["method"], "eth_subscribe");
+        assert_eq!(req["params"][0], "logs");
+        assert_eq!(req["params"][1]["address"], PAIR);
+        let sub_id = json!("0xsubbad");
+        send_ws_json(
+            &mut stream,
+            &json!({"jsonrpc": "2.0", "id": req["id"], "result": sub_id}),
+        );
+        let r0 = 500u128 * 1_000_000_000_000_000_000u128;
+        let r1 = 1u128 * 1_000_000_000_000_000_000u128;
+        send_ws_json(
+            &mut stream,
+            &notification(&sub_id, &sync_log(300, 0, &tx_hash('f'), r0, r1)),
+        );
+        while !ws_stop.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(10));
+        }
+    });
+
+    let req = WatcherSmokeRequest {
+        token: TOKEN.to_string(),
+        pair: Some(BAD_PAIR.to_string()),
+        quote: Some(WBNB.to_string()),
+        platform: None,
+        config: smoke_config(ws_url, http_url),
+    };
+    let opts = WatcherSmokeOptions {
+        duration_ms: 200,
+        poll_interval_ms: 5,
+        connect_timeout_ms: 3000,
+        subscribe_timeout_ms: 3000,
+        max_samples: 4,
+    };
+    let report = run_watcher_smoke(&req, &EnvConfig::new(), &opts);
+    assert!(report.ok, "failure={:?}", report.failure);
+    assert_eq!(report.pair, PAIR, "fallback factory.getPair pair");
+    assert_eq!(report.discovery_mode, "factory_get_pair");
+    assert_eq!(report.raw_logs.sync_logs, 1);
+    assert_eq!(report.price_events.total, 1);
+    assert_eq!(report.active_sockets_after_stop, 0);
+    stop_and_join(rpc_stop, vec![rpc_handle, ws_handle]);
 }

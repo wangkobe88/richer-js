@@ -339,10 +339,11 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **M7**：prep `82bee2260`（runbook + freeze checklist；workspace 1956 passed/0 failed/3 ignored）；仅准备，M7 未开始；runbook §6 未闭合项见上 M7 小节。
 - **台账**：`fixture-index.json` 全量重扫（782 磁盘 = 17 meta + 765 small；0 错配；无新 fixture）；`ledger.json` r7 全链 + QA 索引 123 + Lead 裁定 + 在途/阻塞；`test-matrix.json` 清除 r6 过时 WIP；`divergence.json` 核对 56 条无 pending 未改动。
 
-## M4 外盘 watcher 只读烟测交付（本地就绪；182 实测待跑，2026-12-25，分支 `feat/m4-external-watcher-smoke`）
+## M4 外盘 watcher 只读烟测交付（182 已执行（范围限定）；2026-12-25，分支 `feat/m4-external-watcher-smoke`）
 
-- 新增诊断库 `rust/crates/richer-collector/src/external_watcher_smoke.rs` + example `external_watcher_smoke.rs` + loopback 测试 `tests/external_watcher_smoke.rs`（5 passed）：生产 `build_production_watcher`/`AnkrWatcherClient`/`WatcherClientHandle`/`ThreadedWsTransport`/`CurlRpc` 全栈 loopback 验证池发现/池级 `Swap`/`Sync` 订阅形状/生产 `swap_decoder` 解码计数/pump 价格事件/ack 超时/错误/清理/脱敏；零真实外网、零 DB/发单/实验改动、零 Cargo/生产行为改动；回归计数见报告。
-- **182 实测未执行**：检查时刻 182 正在跑 `richer-cli backtest`（r3opt target，PID 3399997，12:47:35 起），按指令不启动 182 构建/网络烟测；隔离 worktree/.env 副本已清理，主树 HEAD 未改。报告 `docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md` + 脱敏 evidence；不构成 M4 Gate 4 完成（真实外网单池观测、引擎/DB/实时 shadow 均未做）。
+- 新增诊断库 `rust/crates/richer-collector/src/external_watcher_smoke.rs` + example `external_watcher_smoke.rs` + loopback 测试 `tests/external_watcher_smoke.rs`（初始 5 passed）：生产 `build_production_watcher`/`AnkrWatcherClient`/`WatcherClientHandle`/`ThreadedWsTransport`/`CurlRpc` 全栈 loopback 验证池发现/池级 `Swap`/`Sync` 订阅形状/生产 `swap_decoder` 解码计数/pump 价格事件/ack 超时/错误/清理/脱敏；零真实外网、零 DB/发单/实验改动、无持久化产物文件写入（生产 `CurlRpc`→`SafeCurlTransport` 每次 HTTP JSON-RPC 写瞬时 0600 `curl -K` 配置，RAII 删除；工具本身不写文件）、无 Cargo 变更；回归计数见报告。
+- **182 已执行（范围限定）**：提交方在 182 隔离 worktree（锚定 `ae06a290d`）实测并提交报告/证据（合并 `c523dc32f`；报告/evidence 提交 `d62c06a7a`）；QA 报告 `docs/rust-migration/gates/qa-m4-external-watcher-smoke-verification.md`。结果：A 已毕业代币 `factory_get_pair` 8 logs / 2 price events / 2 唯一买；B USDT/WBNB 控制池 `provided_pair` 34 logs / 9 price events / 17 swaps（raw 含 N1 重复投递，watcher stale 去重后价格正确）；退出码 0、无 secret 泄漏、清理完成。仍不构成 M4 Gate 4 完成（引擎/DB/实时 shadow 未做）。
+- **N1 修复（Rust 客户端层）**：`AnkrWsClient` 记录当前 socket 是否已处理 `on_open`（`open_processed`；`connect`/`teardown` 重置）；`add_subscription` 仅在 transport OPEN 且 `on_open` 已处理时发送，raw OPEN 先于首次 pump 时只登记并由 `on_open → resubscribe_all` 统一发送一次——覆盖 182/引擎 `start→watch` 首轮 pump 前窗口；正常 open 前线/后订阅、断线重连、多订阅仍恰好一次（JS `_onOpen` 同 tick 同步派发使该窗口在 JS 不可达；修复对齐 JS 可观察语义）。回归：`tests/external_resubscribe_dedupe.rs`（7）+ `tests/external_watcher_smoke.rs` 新增 slow-RPC loopback 用例。**N4**：`discovery_mode` 改按实际发现来源标注（dexPool 校验失败回退 `factory.getPair` → `factory_get_pair`）；**N3/N12**：README/spec r9/报告「零文件写入」「182 未执行」陈旧措辞同步更新。
 
 
 ## M2 回放性能优化第三轮附录（2026-12-25，分支 `feat/m2-perf-round3`；未 push / 未合 main；不构成 Gate 2 / 完整 M2-T9）

@@ -31,6 +31,11 @@ pub const DEFAULT_FETCH_TIMEOUT_MS: f64 = 8000.0;
 pub const DEFAULT_QUOTE_RATE_TTL_MS: f64 = 30_000.0;
 pub const DEFAULT_PING_INTERVAL_MS: f64 = 10_000.0;
 
+/// Discovery provenance labels exposed on `Watch` / smoke reports.
+pub const DISCOVERY_PROVIDED_PAIR: &str = "provided_pair";
+pub const DISCOVERY_FACTORY_GET_PAIR: &str = "factory_get_pair";
+pub const DISCOVERY_OVERRIDE: &str = "override";
+
 #[derive(Clone, Debug)]
 pub struct WatchError {
     pub message: String,
@@ -251,6 +256,11 @@ pub struct Watch {
     pub token: String,
     pub pair: String,
     pub quote: String,
+    /// How the pair was actually discovered (`provided_pair` only when the
+    /// caller-provided `dexPool` passed validation; a failed `dexPool` read or
+    /// token check falls back to `factory.getPair` and is labelled
+    /// `factory_get_pair`).
+    pub discovery_source: &'static str,
     pub platform: Option<String>,
     pub pool: PoolInfo,
     pub reserve0: U256,
@@ -484,7 +494,7 @@ impl ExternalMarketWatcher {
         token_lc: &str,
         quote_token: Option<&str>,
         dex_pool: Option<&str>,
-    ) -> Result<(Option<String>, Option<String>), WatchError> {
+    ) -> Result<(Option<String>, Option<String>, &'static str), WatchError> {
         let zero_lc = ZERO_ADDRESS;
         let norm_quote: Option<String> = match quote_token {
             Some(q) if !q.is_empty() => {
@@ -515,7 +525,7 @@ impl ExternalMarketWatcher {
                                     ));
                                 }
                             }
-                            return Ok((Some(lc(dp)), Some(quote)));
+                            return Ok((Some(lc(dp)), Some(quote), DISCOVERY_PROVIDED_PAIR));
                         }
                     }
                     Err(_) => {
@@ -537,7 +547,11 @@ impl ExternalMarketWatcher {
                 .get_pair(token_lc, q, BlockTag::Latest)
                 .map_err(WatchError::from_rpc)?;
             if !pair.is_empty() && lc(&pair) != zero_lc {
-                return Ok((Some(lc(&pair)), Some(q.clone())));
+                return Ok((
+                    Some(lc(&pair)),
+                    Some(q.clone()),
+                    DISCOVERY_FACTORY_GET_PAIR,
+                ));
             }
         }
         for q in self.chain.v2_quotes.iter() {
@@ -549,7 +563,11 @@ impl ExternalMarketWatcher {
                 .get_pair(token_lc, q, BlockTag::Latest)
                 .map_err(WatchError::from_rpc)?;
             if !pair.is_empty() && lc(&pair) != zero_lc {
-                return Ok((Some(lc(&pair)), Some((*q).to_string())));
+                return Ok((
+                    Some(lc(&pair)),
+                    Some((*q).to_string()),
+                    DISCOVERY_FACTORY_GET_PAIR,
+                ));
             }
         }
         // V3-only probe
@@ -669,9 +687,9 @@ impl ExternalMarketWatcher {
         }
         self.stats.watch_requests += 1;
         let disc = match &self.discovery_override {
-            Some(DiscoveryOverride::Empty) => Ok((None, None)),
+            Some(DiscoveryOverride::Empty) => Ok((None, None, DISCOVERY_OVERRIDE)),
             Some(DiscoveryOverride::Return { pair, quote }) => {
-                Ok((pair.clone(), quote.clone()))
+                Ok((pair.clone(), quote.clone(), DISCOVERY_OVERRIDE))
             }
             Some(DiscoveryOverride::Error { message, code }) => {
                 Err(WatchError {
@@ -685,7 +703,7 @@ impl ExternalMarketWatcher {
                 args.dex_pool.as_deref(),
             ),
         };
-        let (pair_opt, quote_opt) = disc?;
+        let (pair_opt, quote_opt, discovery_source) = disc?;
         let pair_ok = pair_opt.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
             && quote_opt.as_deref().map(|s| !s.is_empty()).unwrap_or(false);
         if !pair_ok {
@@ -736,6 +754,7 @@ impl ExternalMarketWatcher {
             token: token_lc.clone(),
             pair: lc(&pair),
             quote: actual_quote.clone(),
+            discovery_source,
             platform: args.platform.clone().filter(|p| !p.is_empty()),
             pool,
             reserve0: state.reserve0,
