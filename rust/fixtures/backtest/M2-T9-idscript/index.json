@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-backtest-idscript.cjs",
+  "slice": "M2-T9-idscript",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "fixtures": [
+    {
+      "id": "bt-idscript-buy-fail-001",
+      "file": "bt-idscript-buy-fail-001.json",
+      "sha256": "0e379427cdcfb4efeb7e4e907837a50a84caab8f2b8fc64801675a5db8fe6c4d",
+      "slice": "M2-T9-idscript",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-idscript-buy-sell-001",
+      "file": "bt-idscript-buy-sell-001.json",
+      "sha256": "018366bc1f897c76485a8dac5c892d93d64984a21ae502f6faee80bd64cd0984",
+      "slice": "M2-T9-idscript",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-idscript-cards-partial-001",
+      "file": "bt-idscript-cards-partial-001.json",
+      "sha256": "4e8cb8382950b0fa32f17b3c4350bac94e25c2c84b713c1144389baffe47d7b2",
+      "slice": "M2-T9-idscript",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-idscript-multi-token-001",
+      "file": "bt-idscript-multi-token-001.json",
+      "sha256": "5aca08dc0eb414e15176f7cb0f610ed8680ab2bc04f3e375ac4b44927ff161b1",
+      "slice": "M2-T9-idscript",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    }
+  ]
+}

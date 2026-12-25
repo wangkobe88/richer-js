@@ -141,8 +141,17 @@ impl EngineIds for EngineIdsAdapter {
     fn trade_id(&self, _now_ms: f64) -> String {
         self.id(IdKind::InternalTrade)
     }
-    fn engine_id(&self, _class: &str, _now_ms: f64) -> String {
-        self.id(IdKind::EngineFallback)
+    fn engine_id(&self, class: &str, _now_ms: f64) -> String {
+        // JS sites: PM.updatePosition/rebalance use `engine_id("trade"/"rebalance")`
+        // (full `trade_...` / `rebalance_...` ids), while engine bootstrap uses
+        // EngineFallback. Map by class so each full id is consumed from its own
+        // IdKind queue (idScript full-site recording).
+        let kind = match class {
+            "trade" => IdKind::InternalTrade,
+            "rebalance" => IdKind::InternalRebalance,
+            _ => IdKind::EngineFallback,
+        };
+        self.id(kind)
     }
     fn snapshot_id(&self, _now_ms: f64, _seq: u64) -> String {
         self.id(IdKind::SnapshotSuffix)

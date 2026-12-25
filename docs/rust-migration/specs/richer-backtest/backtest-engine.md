@@ -1750,3 +1750,101 @@ JS 真实并发（`Promise.all`、二分递归、`_mapPool`、批 query）导致
 11. **JS 侧注入时钟/IDs 的录制器落地方式（N10：M2-T9 已落地小 fixture 录制器；全站点/大窗仍待续）**：`scripts/rust-parity/record-backtest.cjs`（M2-T9 交付）以冻结 Date + 调用栈映射到 ClockSite 的小 fixture 录制方式落地（仅录制工具，不影响生产）；仅用于 JS 可录的 exact 回放类 fixture，**Gate0 拒启类为 Rust-spec fixture、不由其录制**（§7.3/§11.4）；若无法精确打标，fixture 允许以「全局调用序 + 预映射表」形式给出（语义等价）。
 12. **外部 `token_profiles` / TPA 缓存与 182 数据版本**：大窗对拍时 TPA 读取 `token_profiles` 的 as-of 快照/版本固定方式需排期与数据冻结策略（权威 R/大窗录制共同约定）。
 
+
+---
+
+## 附录 M2-T9 增补交付：full IdKind/idScript 站点录制 + 每 pointType/arm 完整 ReplayEngine tick→snapshot 重放（2026-12-25，分支 `feat/m2-t9-idscript-replay`）
+
+> 范围声明：本附录记录 M2-T9 full gate 两个本地剩余缺口的**增量**闭合证据（`docs/rust-migration/gates/m2-coverage-report.json` `remainingFullGateGaps` 第 2/4 条的部分面）。**不**更改 `fullGateStatus`/`complete`/`fullGateComplete`（仍 `INCOMPLETE`/`false`），**不**改 `divergence.json`，**不**宣称 M2 Gate 或完整 T9 完成；`m2-coverage-report.json` 本次未改（建议见本附录末）。
+
+### A1. 交付索引
+
+| 路径 | 说明 |
+|---|---|
+| `scripts/rust-parity/record-backtest-idscript.cjs` | Full-site IdKind/idScript 录制器（新）：真实 JS BacktestEngine 主链 + 冻结时钟 + 全站点 Date/id 映射（未映射 fail-fast）；`--out/--only/--check`；默认输出 `rust/fixtures/backtest/M2-T9-idscript/`；父索引按规范切片序同步（`M2-T5T7-rows` 保持末位，兼容旧 `record-backtest-rows.cjs --check`） |
+| `rust/fixtures/backtest/M2-T9-idscript/` | 4 个小型 ReplayEngine 行级场景 fixtures + `index.json`（slice `M2-T9-idscript`，已登记 parent `fixture-index.json`） |
+| `rust/crates/richer-backtest/tests/m2_t9_idscript_fixtures.rs` | 4 测试：4 fixtures 重放逐行比对 + 全 id/关键 clock 消费断言、EngineIdsAdapter class 映射单测、index/parent 注册、4 项 tamper 反证 |
+| `scripts/rust-parity/record-backtest-gate-replay.cjs` | 每 pointType/arm 完整 ReplayEngine tick→snapshot 重放录制器（新）：真实 JS BacktestEngine + 真实 point-type-router/gate-layer/BuyPointCheckService.prepareGateLayer/factor-pre-buy-check/factor-responders（因子模式）；表驱动聚合 fixture；`--out/--check`；默认输出 `rust/fixtures/backtest/M2-T9-gate-replay/` |
+| `rust/fixtures/backtest/M2-T9-gate-replay/` | 2 个表驱动聚合 fixtures（29 pointType 场景 / 119 arm 枚举=109 full replay+10 dormant proof）+ `index.json`（slice `M2-T9-gate-replay`，已登记 parent）；合计 ~3.9 MB |
+| `rust/crates/richer-backtest/tests/m2_t9_gate_replay_fixtures.rs` | 4 测试：29 pointType 场景 + 109 arm 场景完整 ReplayEngine 重放严格比对、119 arm 枚举/dormant 机器证明、index/parent 注册、4 项 tamper 反证 |
+| `rust/crates/richer-backtest/src/{determinism.rs,backtest_io.rs}` | 生产小改动：`ScriptedClock`/`ScriptedIdGenerator` 新增 `exhausted_calls()` 记录（让 adapter 吞错不可隐藏消费失配）；`EngineIdsAdapter::engine_id` 按 class 映射 `trade→InternalTrade / rebalance→InternalRebalance / 其它→EngineFallback`（无 replay 输出行为变化，单测锁定） |
+
+录制/校验命令（零 DB / 零外部网络）：
+```bash
+node scripts/rust-parity/record-backtest-idscript.cjs [--out DIR] [--only ID] [--check]
+node scripts/rust-parity/record-backtest-gate-replay.cjs [--out DIR] [--check]
+source "$HOME/.cargo/env" && cargo test --manifest-path rust/Cargo.toml -p richer-backtest --test m2_t9_idscript_fixtures --test m2_t9_gate_replay_fixtures --offline
+```
+
+### A2. IdKind / ClockSite 站点审计与 JS→Rust 映射
+
+审计对象：真实 JS `BacktestEngine.start()`→`_runMainLoop` 回测主链（含 signal/trade/snapshot/gate 分支；`src/core/gmgn-api/base-api.js` 的 `crypto.randomUUID` 不在回测主链，不计）。新录制器按**直接调用帧（direct caller）**分类每个无参 Date / `Date.now()` / `Math.random()` / uuid 站点，未映射直接 throw；仅对显式列出的纯计时/观测站点（`latency-trace.js` 与 `file:line` 白名单）记入 `ObservationOnly`（`clockScript.ObservationOnly="*"`）。旧 `record-backtest-rows.cjs` 的 legacy 映射缺陷（`DetDate.now()` 返回 ISO 字符串而非 ms、`_runMainLoop` 早退吞 ObservationOnly、只记 suffix 不记完整 id）在新录制器中修正，旧 fixtures/工具保持字节兼容不动。
+
+| JS 站点（真实调用） | JS 生成 | Rust ClockSite / IdKind 消费点 | 本次状态 |
+|---|---|---|---|
+| `new BacktestEngine` (`BacktestEngine.js:239`) `backtest_${Date.now()}` | 引擎 id | `ClockSite::EngineIdBootstrap`（`richer-backtest/src/engine.rs::BacktestEngine::new`）；fixture `input.engineId` | 录制 `clockScript.EngineIdBootstrap`；新 Rust 测试消费并断言 `format!("backtest_{ms}")==input.engineId`；`ReplayConfig.engine_id` 用该值 |
+| `TradeSignal.js:19` uuidv4 | 信号 id | `IdKind::Signal`（`backtest_exec::build_signal_row`、abstract `uuid_v4` 等） | **完整值录制+消费断言**；4 idScript fixtures（1/2/3/4 次）与行级 `signals[].id` 逐值一致 |
+| `Trade.js:31` uuidv4 | 交易 id | `IdKind::Trade`（`backtest_exec::execute_trade`） | **完整值录制+消费断言**；3 idScript fixtures（0/2/3/4 次）与行级 `trades[].id` 逐值一致 |
+| `PortfolioManager.executeTrade` `trade_${Date.now()}_${random}` (`PortfolioManager.js:678`) | PM 内部交易记录 id | `IdKind::InternalTrade`（`PortfolioManager::execute_trade → ids.trade_id`；`EngineIdsAdapter::trade_id`） | **完整值录制+消费断言**（非 DB 行字段；JS 自检 `portfolio.trades[].id` 与录制值全等；Rust `remaining_ids(InternalTrade)==0` 且 `exhausted_calls()==[]`） |
+| `PortfolioManager.updatePosition` `trade_${Date.now()}_${random}` (`:408`) | 同上 | `EngineIdsAdapter::engine_id("trade") → IdKind::InternalTrade`（本次小修；原误落 EngineFallback） | 回测 ReplayEngine 主链不调用 `updatePosition`（**未触发**）；适配器映射单测锁定 |
+| `PortfolioManager.executeRebalance` `rebalance_${Date.now()}_${random}` (`:599`) | 再平衡 id | `EngineIdsAdapter::engine_id("rebalance") → IdKind::InternalRebalance`（本次小修） | 回测主链不调用 `executeRebalance`（**未触发**）；适配器映射单测锁定；原 `IdKind::InternalRebalance` 无生产消费者 |
+| `PortfolioManager.generatePortfolioId` `portfolio_${n}_${Date.now()}` (`:1372`) | 组合 id | `IdKind::PortfolioSeq`（`PortfolioManager::create_portfolio → generate_portfolio_id → ids.portfolio_id`） | **完整值录制+消费断言**（1 次/场景；JS 自检 `portfolioId` 与录制值全等；非 DB 行字段） |
+| `PortfolioTracker.generateSnapshotId` `snapshot_${Date.now()}_${random}` (`PortfolioTracker.js:420`) | 快照 id | `IdKind::SnapshotSuffix`（`PortfolioManager::create_portfolio` + `execute_trade` 两次 `get_snapshot` → `PortfolioTracker::create_snapshot → generate_snapshot_id → ids.snapshot_id`） | **完整值录制+消费断言**（idScript 1/5/7/9 次；JS 自检 tracker `snapshots[].id` 与录制值全等；非 DB 行字段） |
+| `AbstractTradingEngine` fallback `engine_${Date.now()}_${random}` (`AbstractTradingEngine.js:65`) | 引擎 fallback id | `IdKind::EngineFallback`（abstract lifecycle `ports.ids.engine_id("engine",…)`） | **BacktestEngine 传显式 id 不触发**（未触发，如实留档）；录制器支持该站点映射 |
+| `Math.random` generic suffix | — | `IdKind::RandomSuffix`（Rust 生产仅 `SystemIdGenerator` 使用，replay 无消费者） | 新录制器不再产出只含 suffix 的 `RandomSuffix`（改为上述各站点完整值）；旧 M2-T5T7-rows legacy fixtures 保留 suffix 语义不动 |
+| 无参 Date 观测/计时（BacktestEngine 计时、latency-trace、FA keys 加载、PreBuy legacy、WriteBuffer 诊断、PortfolioCalculator、BuyPointCheckService/CheatCheckService latency `_now`） | — | `ClockSite::ObservationOnly`（`ScriptedClock` 通配） | 直接调用帧显式白名单；未在白名单则 fail-fast |
+| `PortfolioManager` 其它 `Date.now()`（`PmInitNow/PmTradeTimestamp/PmInternalTradeSuffix/PmInternalRebalanceSuffix/PmRecordTradeFallback/PmPortfolioLastUpdated/PmPositionLastUpdated/PmInternalNow`）与 `PortfolioTracker`（`TrackerSnapshotTime/TrackerSnapshotIdTime`） | 观测/内部时间 | Rust `BacktestRuntime` 把 PM/Tracker 时钟接 `ObservationOnly` 通配，不逐站点消费 | **映射缺口（留档）**：clockScript 录制这些具体站点，Rust 测试将它们在 allow-unconsumed 列表中明示；产物时间戳（信号/交易/统计/状态）由虚拟 tick/关键站点决定并精确比对 |
+| `TokenPool`（`TokenPoolCreatedAtFallback/TokenPoolBuyTimeFallback/TokenPoolSoldAt`） | TokenPool 内部时间 | Rust replay `SiteClockAdapter` 消费同名站点，但 JS `markAsBought` 单方法内两次 `Date.now()`（`:256/:259`）Rust 仅消耗一次 | **映射缺口（留档）**：clockScript 完整录制；新 Rust 测试 allow-unconsumed 明示（不让计数差异误报） |
+
+关键输出时钟站点（`ExperimentStatusStartedAt/StoppedAt/UpdatedAt`、`StatsCalculatedAt`、`TokenStatusUpdatedAt`、`TradeExecutedAt`、`EngineIdBootstrap`）在新测试中**必须耗尽并断言无 `exhausted_calls`**。
+
+### A3. Full IdKind/idScript 4 场景 fixtures
+
+| fixtureId | 场景 | idScript 覆盖（完整值） |
+|---|---|---|
+| `bt-idscript-buy-sell-001` | buy → 成交 → 收盘强平 sell | Signal×2, Trade×2, InternalTrade×2, PortfolioSeq×1, SnapshotSuffix×5 |
+| `bt-idscript-cards-partial-001` | cards=4 买 + sell 2 卡冷却后清仓 | Signal×3, Trade×3, InternalTrade×3, PortfolioSeq×1, SnapshotSuffix×7 |
+| `bt-idscript-buy-fail-001` | 余额不足买失败（0 成交） | Signal×1, PortfolioSeq×1, SnapshotSuffix×1（Trade/InternalTrade 队列缺席，如实覆盖「无交易」形状） |
+| `bt-idscript-multi-token-001` | 双 token 交错买卖 + 30s 快照桶 | Signal×4, Trade×4, InternalTrade×4, PortfolioSeq×1, SnapshotSuffix×9 |
+
+`record-backtest-idscript.cjs` 在录制时自检：env 记录的 `PortfolioSeq/SnapshotSuffix/InternalTrade` 必须与实际 JS `PortfolioManager.portfolios`、`tracker.snapshots`、`portfolio.trades[].id` 全等；Rust `m2_t9_idscript_fixtures.rs` 逐行比对 signals/signalUpdates/trades/snapshots/tokenRows/tokenStatusUpdates/experimentsWrites/experimentStats/metrics/outcomeCompleted，并断言所有 scripted IdKind 队列耗尽、无 generator exhaustion、关键 clock 消费、Signal/Trade idScript 与行 id 顺序一致。
+
+### A4. 每 pointType/arm 完整 ReplayEngine tick→snapshot 重放
+
+**方法**：`record-backtest-gate-replay.cjs` 用真实 JS `BacktestEngine.start()/_runMainLoop`（`backtest.signalGateReal=true`, `writeNormalSignals=true`, 全因子代 `modules={factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType:'v2'}`）+ 真实 `classifyPointType`/`evaluateGateLayer`/`BuyPointCheckService.prepareGateLayer`（真实 `memPullTicksFromIndex`→`buildBuyPointSnapshot` tick→snapshot）/真实 `factor-pre-buy-check`（FP183）/真实 `factor-responders`（CF1/AF3/BPF3，因子模式）。FA 因子表为注入接缝（与 Rust `LoopFa` 同形，**非真实 M1-T4 FA 过程**，诚实边界）。每场景 `signalDebounceMs=300000, signalDebounceMaxWaitMs=0` 使买腿在所有 tick 之后统一触发（快照锚窗含全量 ticks）；`initialBalance=0.001` 阻止成交/强平，输出恰为 1 条最终 BUY signal 行（完整 metadata：pointType/factorCheck/actFrontGate/cheatCheck/buyPoint/tpaGate/gateLayer/execution/tradeResult/trendFactors）。`normal` 走 JS 既有早退（pointType metadata 仅 normal，无 gateLayer）。5 个读快照的 arm（`fam_holding`/`launch_bundle_dom`/`prior_buyers_gone`/`high_hold_holder_shrink`/`dust_padded_crowd`）使用专门构造的 tick 序列通过真实 snapshot builder 命中；其余 arm 用注入 fire 因子表 + 7 tick 基础序列。
+
+**表驱动聚合 fixtures（2 文件）**：
+
+| fixtureId | 内容 | 规模 |
+|---|---|---|
+| `bt-t9r-pointtype-replay-001` | 29 个 pointType 场景（含全部 `active:false` 类型，经实验级 `pointTypes.active` 仅激活目标类型 + normal；因子取 M3 `classify_point_truth` 命中赋值） | 29 scenarios；29/29 经完整 ReplayEngine tick→snapshot→signal；coverage.pointTypes 全 29 |
+| `bt-t9r-arm-replay-001` | 119 arm 逐项枚举：**109 个 full-replay 场景**（每个在真实 gateLayer/factorCheck 行 `hit=true, blocked=true, activated=true`）+ **10 个 `dormant-policy-unreachable`**（仅枚举+机器证明，非 full replay） | 109 full replay + 10 dormant；coverage.gateArms 全 119 |
+
+**10 个 dormant（registry 不可达）arm**（reason codes 全为 activation-only 且不在任何 pointType policy `factorCheckArmActivate` 中，故现行 registry 下完整引擎无法激活；引用既有 arm-level `M2-T9/bt-arm-<code>-001.json`，不冒充 full replay）：
+`hhr_weak_rebound_low`、`high_hold_block_liquidity_heavy`、`high_hold_machine_net_buy`、`mm_early_first_block_share_high`、`mm_early_micro_bundle_single`、`mm_famous_heavy`、`mm_late_shape_broken`、`mm_pure_pair_share`、`quiet_hold_mcap_low`、`quiet_hold_top2_concentrated`。
+
+**Rust 重放与断言**（`m2_t9_gate_replay_fixtures.rs`）：
+- 每场景构造 `ReplayEngine + BacktestRuntime`（`signal_gate_real/unified_gate_layer/pack_*=true`，`point_type_active_by_id` 取场景 activeTable，`ws_cfg_raw` 取 common，`strategy_engine` 由 common buy/sell legs 真实组装并按 `signalGate` 透传）。
+- 时钟/id 用 `ScriptedClock/ScriptedIdGenerator`（读取场景级 `clockScript/idScript`；幂等/引擎 id 断言同 A3；场景 idScript 覆盖 Signal/PortfolioSeq/SnapshotSuffix，全部耗尽且无 exhaustion）。
+- 从 `BufferedReplaySink` 取 strategy_signals inserts + 按序合并 signal_updates（与 WriteBuffer 累计全量 metadata 语义一致）得最终 signal 行，与 JS `expected.signals`（full row，含 metadata.trendFactors/pointType/gateLayer/sections）严格逐值比对（int/时间精确、浮点 `<=1e-9` 相对/绝对、缺失≠null、对象键集全等）；同时比对 trades/metrics/outcomeCompleted。点位类型与 arm 行断言（`pointType.type==target`、`factorCheck.gates[hitRowId].hit/activated/blocked=true`、gateLayer summary blocked≥1）。
+- 机器枚举：pointType 场景恰 29 个=registry 29；arm 场景恰 119 个=matrix `gateArms.codes`；dormant 集合恰 10 个且与 fixture `dormantArms` 全等；dormant 证明用 Rust `richer_analysis::factor_checks::registry::is_activation_only` 对 reason codes 校验 + 扫描 matrix 全部 29 pointType policies 的 `factorCheckArmActivate` 为空交叉 + 既有 fixture 文件存在。
+
+**机器覆盖结果**：`node scripts/rust-parity/check-m2-coverage.cjs --report /tmp/...` → `M2 fixtures: 187, consistency=OK, schemaGaps=7`；`m2T9Independent / m2BacktestAll / indirectM1M3M5 / union` 四维 diff 均 0（29/7/119/490）；`fullGateStatus=INCOMPLETE`、`complete=false`、`fullGateComplete=false`（未改 Gate 判定；`m2-coverage-report.json` 未覆盖，保持诚实陈旧）。
+
+### A5. 测试、tamper 反证与静态检查
+
+- `cargo test --manifest-path rust/Cargo.toml -p richer-backtest -p richer-engine --offline`：**全绿**（见交付汇报的最终计数；既有 `m2_t9_fixtures` 16、`m2_t5_t7_row_fixtures` 3、`m2_t4_*`/`m2_t5_*`/`m2_t7_*`/`m2_qa_probes` 全通过；新增 `m2_t9_idscript_fixtures` 4 + `m2_t9_gate_replay_fixtures` 4）。
+- `RUSTFLAGS="-D warnings" cargo test ... --no-run`：**0 warning**。
+- 生产改动静态扫描：新增/改动行无 `unwrap(`/`expect(`/`panic!`/`unsafe`/`SystemTime`/`.round()`；无新增 crate。
+- 新录制器 `--check` 确定（含 `TZ=UTC`；父索引字节一致）；`node test/_test_rust_parity_record_backtest_rows.cjs` PASS；旧 rows recorder `--check` PASS。
+- Tamper 反证（均在测试内 `catch_unwind` 确认真实失败）：`m2_t9_idscript_tamper_negative_controls` 4 项（expected signal id、idScript Signal 值、idScript Signal 数量耗尽、expected trade amount）；`m2_t9_gate_replay_tamper_negative_controls` 4 项（pointType 分类输出、gateLayer pass、factorCheck 门行 blocked、arm 输出 id）。恢复后全绿。
+
+### A6. 诚实边界与未闭合项
+
+- **FA 接缝**：所有 pointType/arm 重放均注入 fire 因子表（与 Rust `LoopFa` 同形），**不是真实 M1-T4 FA tick 过程重放**；真实 M1-T4+M3+M5 端到端 Gate 仍未做。
+- **10 dormant arms**：仅机器枚举+既有 arm-level fixture 引用，**不是 full ReplayEngine**；其余 109 arms + 29 pointTypes 逐项经完整 `ReplayEngine` 主循环 tick→snapshot→gateLayer/signal。
+- **聚合方式**：148 场景合并为 2 个表驱动 fixtures（每场景携带独立 clockScript/idScript/expected）；未拆成 148 个单文件；大小 ~3.9 MB（<5 MB）。
+- **182 代表窗口（w1~w4/金狗）warm+frozen 大窗对拍**：由独立任务进行，本交付不含。
+- **旧 M2-T5T7-rows legacy idScript**：仍为 suffix-only 部分映射（9 fixtures 字节未动）；full-site 新口径见 `M2-T9-idscript`。旧 `record-backtest-rows.cjs` 的 `DetDate.now()` 返回 ISO 文本与 `_runMainLoop` 吞 ObservationOnly 缺陷保留未改（仅影响旧 fixture 内部不可见 id/时钟分类，不影响旧行级输出）；新录制器已修正。
+- **Rust parity 发现**：本次未见 Rust 输出 parity bug（全部 138 场景 strict 比对通过）；只做小范围确定性问题修复：`EngineIdsAdapter::engine_id` class 映射（`IdKind::InternalRebalance` 原无消费者、updatePosition 误落 EngineFallback）、`ScriptedClock/ScriptedIdGenerator` exhaustion 可观测（此前 adapter 吞错可隐藏消费失配）。
+- **`m2-coverage-report.json` 建议（未改，留 PM）**：`m2Fixtures.count` 172→当前磁盘 187（新 slice `M2-T9-idscript` 4 + `M2-T9-gate-replay` 2；`M2-T9` 精确 slice 仍 165）；`KD-IDSCRIPT` 描述应更新为「旧 7 个 T9 base fixtures 空 idScript；旧 M2-T5T7-rows partial legacy；新 M2-T9-idscript full-site 完整值；M2-T9-gate-replay 场景级 ids」；`remainingFullGateGaps` 第 2/4 条可注明「109/119 arm + 29/29 pointType 已完整 ReplayEngine；10 dormant 不可达；182 大窗与真实 M1-T4 E2E 仍开」；**不得**改 `fullGateStatus/complete/fullGateComplete`。
