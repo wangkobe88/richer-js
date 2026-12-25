@@ -1709,7 +1709,7 @@ rust/crates/richer-engine/src/
 
 ---
 
-## 14. 附录：M5 引擎 collector 宿主桥与外盘 watcher 事件泵交付说明（2026-12-25，`feat/m5-engine-collector-bridge` → 合并 `9958be24e`；独立 QA FAIL B1 + N1–N11 → 修复分支 `fix/m5-bridge-b1n` 待复验；不改正文语义、不改 `divergence.json` 既有项）
+## 14. 附录：M5 引擎 collector 宿主桥与外盘 watcher 事件泵交付说明（2026-12-25，`feat/m5-engine-collector-bridge` → 合并 `9958be24e`；独立 QA FAIL B1 + N1–N11 → 修复分支 `fix/m5-bridge-b1n` 已合并 `ed46705a2`，独立 QA 复验 B1/N1–N9/N11 闭合（文档 N-R1 已修）；不改正文语义、不改 `divergence.json` 既有项）
 
 - **不再 fail-loud 的生产路径**：`richer-cli::ProductionPortsFactory` 非 dry-run 现在装配真实 `CollectorRuntime`（fourmeme / flap / both，共享 SenderResolver + WssEventWriter + 共享 DB + 共享 FA，经 `richer-engine::abstract::collector_bridge`）与 `ProdExternalMarketFactory`；原 `ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` 不再返回。dry-run 仍零 I/O、空 collectors、占位 external factory。构造阶段无连接/无 curl spawn/无 DB HTTP；缺 collector DB 配置 fail-loud `COLLECTOR_HOST_DB_CONFIG_ERROR`；`gang` 平台显式 `COLLECTOR_HOST_PLATFORM_ERROR`。
 - **引擎 pump 接线**：`AbstractEngine::pump_host_cycle`（collectors pump 每共享 runtime 恰一次 → **统一有序 host-event 流**：TokenPool ops/回调与 FA `factorsUpdated` 按 collector 到达序交错（`pump_collector_host`，QA B1 修复：tick 在 graduation 前评估，毕业卖后不重买；买侧另加 `token_buy_blocked_by_graduation` 守卫并保留 monitoring+graduated race parity）→ external watcher pump（ack 先于通知 + close/error 结构化钩子）→ 残留 FA drain）；`stop()` 后 `bridge_pump_halted` 使显式 pump 全 no-op；`run_main_loop` collector 启动失败 fail-loud 返回 Err（`start()` 回滚状态/错误传播）；collector DB 生产路径强制 service key（拒 anon-only，`SupabaseConfig::from_map_require_service_key`）。由 `FourMemeWssTradingEngine::pump_host` / `FlapWssTradingEngine::pump_host` / `EngineHandle::pump_host` 暴露；`RealRunLoop` 每轮调用它替代单独 `drain_fa_events`（后者保留供测试/旧调用）。
