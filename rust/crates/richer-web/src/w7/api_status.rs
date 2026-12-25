@@ -334,12 +334,57 @@ pub fn js_trim(s: &str) -> &str {
     s.trim_matches(is_js_ws)
 }
 
+/// Expand JS shortest decimal `String(abs)` (integer-valued number) to full
+/// digits without binary-float artifacts (`1e30` → `1` + 30 zeros).
+fn expand_decimal_integer(abs: f64) -> String {
+    let text = richer_core::jsnum::number_to_string(abs);
+    let (mantissa, exp) = match text.find(['e', 'E']) {
+        Some(idx) => {
+            let exp = text[idx + 1..].parse::<i64>().unwrap_or(0);
+            (&text[..idx], exp)
+        }
+        None => (text.as_str(), 0),
+    };
+    let (int_part, frac_part) = match mantissa.find('.') {
+        Some(idx) => (&mantissa[..idx], &mantissa[idx + 1..]),
+        None => (mantissa, ""),
+    };
+    let digits: String = format!("{int_part}{frac_part}");
+    let point = int_part.len() as i64 + exp;
+    if point <= 0 {
+        let mut out = String::from("0");
+        out.push('.');
+        for _ in 0..(-point) {
+            out.push('0');
+        }
+        out.push_str(&digits);
+        return out;
+    }
+    let point = point as usize;
+    if point >= digits.len() {
+        let mut out = digits;
+        for _ in 0..(point - out.len()) {
+            out.push('0');
+        }
+        out
+    } else {
+        let mut out = digits[..point].to_string();
+        out.push('.');
+        out.push_str(&digits[point..]);
+        out
+    }
+}
+
 /// `value.toLocaleString()` with en-US grouping (integer values).
 pub fn format_locale_number_en_us(value: f64) -> String {
     let neg = value.is_sign_negative();
     let abs = value.abs();
     let integer = if abs.is_finite() {
-        format!("{abs:.0}")
+        if abs.fract() == 0.0 {
+            expand_decimal_integer(abs)
+        } else {
+            format!("{abs:.0}")
+        }
     } else {
         "0".to_string()
     };
@@ -569,7 +614,8 @@ fn check_apidance(state: &WebAppState) -> Result<CheckOutcome, String> {
         ))));
     }
     let trimmed = js_trim(&resp.text).to_string();
-    let value = js::js_parse_int(Some(&Value::String(trimmed)), None);
+    // JS `parseInt(text.trim(), 10)` — explicit radix 10 (no 0x auto-detect).
+    let value = js::js_parse_int(Some(&Value::String(trimmed)), Some(10.0));
     if value.is_nan() {
         return Ok(CheckOutcome::Failed(ProbeFailure::Message(format!(
             "响应非数字: {}",

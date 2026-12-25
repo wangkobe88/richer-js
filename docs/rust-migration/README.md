@@ -229,3 +229,32 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **M2-T9 full-site IdKind/idScript + 29 pointType/119 arm ReplayEngine gate replay** `556c31c99`（分支 `c035ccb4f`；+16 文件；`record-backtest-idscript.cjs` 1289 行 + `record-backtest-gate-replay.cjs` 699 行；4 M2-T9-idscript + 2 M2-T9-gate-replay fixtures；新测试 `m2_t9_idscript_fixtures` 4 + `m2_t9_gate_replay_fixtures` 4）：独立 QA **PASS（范围限定）** `qa-m2-t9-idscript-gate-replay-verification.md`（72 binaries **689 passed/0 failed/2 ignored**；13/13 tamper；4 场景 IdKind/clock 站点；29 PT 全等 11 active+18 inactive；119 arms=109 full-replay+10 dormant；注入 FA 因子表接缝=诚实注明非真实 M1-T4 FA；parent index 187；N1–N9）→ Lead **closed `DIV-M2-T9-KD-IDSCRIPT`**（`5c8cc95fe`）。仍不构成完整 M2 Gate。
 - **fixtures 统计**：`rust/fixtures/**` 磁盘 782 文件 = 17 meta + **765 small fixtures**；small **12,752 fixtureCount / 42,212 ops / 116,795,745 bytes**；M2 backtest 193 文件/222 fixtures；parent `backtest/fixture-index.json` 187。`m2-coverage-report.json` **未改**：`m2Fixtures.count=172` / `m2T9Count=165` vs 当前 187（stale）；重跑 `check-m2-coverage.cjs --report <tmp>` 报 **187**、`consistency=OK`、29/7/119/490 diff=0、`status=COVERAGE_PASS_FULL_T9_INCOMPLETE`、`pass=true`、`coverageComplete=true`、`complete=false`、`fullGateComplete=false`、`fullGateStatus=INCOMPLETE`；待后续重生成同步或留档。
 - **divergence / QA 索引**：`divergence.json` 54 条（48 accepted-lead + 3 accepted-lead safety + 1 closed-lead KD-IDSCRIPT + 2 pending-lead candidates DIV-M5-B1-ORDER / DIV-M5-N7-SERVICEKEY）；磁盘 `qa-*.md` **116** = `ledger.qaReports` 116/116 = `test-matrix.qaReportsIndex` 116/116；增量为 r5 后 8 份（M2 1 / M3 3 / M4 1 / M5 3）。
+
+## M6 W4 共享核心切换 + W8/W6/W7 残余处置交付附录（2026-12-25，分支 `feat/m6-w4-shared-case-collection`，基线 `add39bc13`；未合 main / 未 push；待独立 QA，不构成 Gate 6）
+
+### A. W4 web 切共享 `richer-analysis::case_collection` 核心
+- **依赖图**：`richer-web/Cargo.toml` 早已依赖 `richer-analysis`（workspace path dep；`richer-analysis` 只依赖 `richer-core`/`richer-strategy`，无 web/engine 反向依赖，无爬虫/网络 crate；本次无 Cargo.toml/lock 变更、无新外部 crate）。
+- **切换**：`richer-web::w4::service` 从 1492 行第二套实现收敛为 435 行薄适配层（`Value`/`JsVal` ↔ 共享 `JsVal`，`ServiceError` alias 共享 `CaseCollectionError`）；CRUD/标签/列表聚合/同步状态机/双水位/租约/幂等/对账/护栏/串行队列全部走 `richer-analysis::case_collection::CaseCollectionService`。`richer-web::w4::sync` 仅保留 web 侧适配：`WebDbRepo`（`CaseCollectionRepo` over `WebDb`，保留 db_calls 调用序）、`WebLogger`（组件 `CaseCollectionService` 日志保持旧文案）、`CoreClock`、单后台 worker 线程与 `Arc<WebDb>/Log/WebClock` 注入；`CaseSyncRunner` 委托共享 `sync_token`。
+- **共享核心扩展（不改语义）**：
+  - `SelectSpec.order_before_filters`：共享 `list()` 第二页 `order('id').gt('id', cursor)` 调用序与 W4 db_calls 逐位一致（`list` 外的查询仍 filters→order）。
+  - `find_tokens_by_tag` 保留 memberships 插入序（JS `Map`/`Set` 序）构造 `.in('id', colIds)`，修复原 HashMap 迭代序不确定。
+  - `get_detail`/`update`/`add_token` 的 `集合不存在: ${id}` 模板改 checked ToString（JS ToPrimitive TypeError → 500 plain error；W2 `caseCollectionId` 语义保持）。
+  - `running_snapshot` 按 UTF-16 码元序；`CaseCollectionCore` 抽出，`CaseCollectionService`（借用 clock，CLI/单测不变）与 `OwnedCaseCollectionService`（`Arc<dyn Clock + Send + Sync>`，web 长生命周期）共用实现；新增 `dequeue_job`/`complete_job` 供宿主 worker 驱动串行队列（DB 执行不持服务锁，`syncStatus` 在任务阻塞时可读）。
+- **JS/共享语义对照**：查询表/列/过滤/排序/limit/count/single/body、upsert conflict/ignoreDuplicates、事件/ticks 批、双水位回写、租约 10min/负值接管、200k 护栏、count 对账失配、失败置 failed + 500 UTF-16 截断、checked ToPrimitive 次序、syncStatus 数字键/缺字段省略与旧 W4 逐位一致；W4 fixtures 264（HTTP 114 + service 144 + sync 6）与 `case_collection_w4_parity`（150）全绿。
+- **内部并发差异（残余风险）**：W4 服务状态挂单 mutex，W4 API 间的 DB 调用串行化（旧实现无锁并发；低频页面路径，无契约/测试暴露）；同步 worker 仍单线程串行、job 执行期间不持状态锁；`CaseCollectionRuntime` 对外 API（`running_snapshot`/`is_running`/`wait_idle`/`EnqueueResult.to_json`）保持。
+- **测试**：`cargo test --manifest-path rust/Cargo.toml -p richer-web -p richer-analysis --offline` → **383 passed / 0 failed / 0 ignored**（richer-web 29 结果行/187 passed，含 lib 16；richer-analysis 30 结果行/196 passed；W4：w4_parity 3、w4_server 2、w4_unit 21、case_collection_units 14（+3）、case_collection_w4_parity 2）；`RUSTFLAGS="-D warnings" cargo check -p richer-web -p richer-analysis --tests --offline` 0 warning；`cargo check -p richer-cli --tests --offline` 通过（共享核心 API 兼容）。
+- **tamper 反证**：① `WebDbRepo::upsert` 强制 `ignoreDuplicates=false` → `w4_parity::w4_service_fixtures_parity` FAILED；② 共享 `enqueue_sync` 去重检查禁用 → `case_collection_units` `h_sweep_and_serial_chain`/`k_owned_service_dequeue_complete` FAILED；③ 共享 ticks 水位回写改恒 0 → `case_collection_units` `e_ticks_keyset...`/`f_failure_keeps_watermark...`/`f_guardrail_200000...` FAILED；均恢复后全绿。
+- **静态纪律**：修改的生产文件无 `unwrap/expect/panic/unsafe/SystemTime/.round()/Date::now/dbg!`；无新增外部 crate。
+
+### B. M6 W8/W6/W7 残余逐项处置
+- **已修（低风险，补单测、官方 fixtures 全绿）**：
+  - **W8-R1**（嵌套对象参数父键空白 trim）：`ave_client::base` 的 `visitParamEntry` 按 axios `toFormData` 语义——visitor 当前键 trim，但递归 `path` 追加原始键（根键/叶键 trim）；补 4 例单测（`{" a ":{" b ":1}}`→`+a+%5Bb%5D=1` 等）。
+  - **W8-N6（部分：experiment id 过滤/响应类型）**：`wallet_analysis` 的 `_getExperimentTokens` 按 JS 原值 `.eq('experiment_id', exp.id)`（缺失→null 过滤值、数字保持数字），annotated token 的 `experimentId` 透传原始 `exp.id`（缺失省略）；补 w8_unit 断言。
+  - **W6-N4**：`js::js_number` 补 `0o`/`0O` 八进制前缀（`Number("0o17")=15`；`parseInt` 无 radix 仍不识别）；补 w6_unit。
+  - **W6-N8**：buy-point-set `points` 非数组错误文案对齐 JS `(doc.points || []).filter is not a function`；补 w6_unit。
+  - **W7-N3**：api-status apidance 余额解析改 `parseInt(trim, 10)`（`"0x10"`→0 而非 16）；`format_locale_number_en_us` 整数大数按 JS 最短十进制展开（`1e30`→`1,000,…(30 个 0)`）再分组；补 w7_unit（含端到端探针）。
+- **留档不修（非阻断/上游违约或大改）**：
+  - **W8-N3 / W6-N2（`1e400` 畸形上游数字）**：JS `JSON.parse` 得 Infinity（响应序列化 null/字符串化 "Infinity"，且经真值分支会参与映射），Rust `serde_json` 拒绝解析；需把整条 AVE 客户端/roster 链路改为 JsVal/Infinity 模型，属大改且上游违约数据，留档（建议并入 DIV-M6-005 注记口径，不改既有登记）。
+  - **W8-N4（`/api/wallet/query` 串行）**：JS `Promise.all` 并发、Rust 顺序；请求发起顺序（info→tokens）与成功响应一致，两请求均发出、错误优先级测试保持；改并发会与 FakeAveHttp 固定 stub 录制顺序冲突并引入错误先后不确定性，留档。
+  - **W8-N6 其余**：`stats` 原型键（`__proto__`/`constructor`/`toString`）JS 普通对象原型链 quirk、primitive token 元素整数索引键 JSON 字节序（canonical 已相等）；均在合成域，留档。
+  - **W7-N1**（毕业查询重试间 sleep(1000)）：需注入 Sleeper/调整时序，留档；**W7-N2** api-status 两 provider 串行同 N4 留档；**W7-N4..N12 / W6-N1/N2/N3/N5/N6/N7/N9/N10 / W1–W5 其余 N 项**：非阻断规范/合成/文案/并发边缘，留档待 Gate 6 前统一裁定；`divergence.json` 既有 accepted 项未改。

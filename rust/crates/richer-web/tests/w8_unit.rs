@@ -986,3 +986,47 @@ fn ave_config_base_url_and_fixed_timeouts() {
     assert_eq!(r.status, 500);
     assert_eq!(body_json(&r)["error"], json!("AVE_API_KEY 未配置"));
 }
+
+
+#[test]
+fn w8_annotated_tokens_keep_raw_experiment_id_types() {
+    let state = json!({
+        "experiments": [
+            {"id": 42, "experiment_name": "N", "created_at": "2026-12-20T00:00:00.000Z"},
+            {"experiment_name": "no-id", "created_at": "2026-12-19T00:00:00.000Z"}
+        ],
+        "experiment_tokens": [
+            {"experiment_id": 42, "token_address": "0xN", "token_symbol": "N", "blockchain": "bsc",
+             "human_judges": {"category": "x"}}
+        ]
+    });
+    let (st, db, _http) = build_state(
+        state,
+        json!({}),
+        vec![],
+        env_with_ave(None),
+        Arc::new(ManualSpawner::new()),
+    );
+    let svc = WalletAnalysisService::from_state(&st);
+    let tokens = svc.get_annotated_tokens(None).expect("annotated tokens");
+    assert_eq!(tokens.len(), 1);
+    assert_eq!(tokens[0]["address"], json!("0xN"));
+    assert_eq!(tokens[0]["experimentId"], json!(42));
+    let tok_calls: Vec<_> = db
+        .calls()
+        .into_iter()
+        .filter(|c| c.table == "experiment_tokens" && c.op == "select")
+        .collect();
+    assert_eq!(tok_calls.len(), 2);
+    let filters: Vec<&Value> = tok_calls
+        .iter()
+        .map(|c| {
+            c.filters
+                .iter()
+                .find(|(op, col, _)| op == "eq" && col == "experiment_id")
+                .map(|(_, _, v)| v)
+                .expect("experiment_id filter")
+        })
+        .collect();
+    assert_eq!(filters, vec![&json!(42), &Value::Null]);
+}

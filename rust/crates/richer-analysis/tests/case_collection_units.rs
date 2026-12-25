@@ -1127,3 +1127,141 @@ fn c_crud_tags_and_add_token_smoke() {
     assert_eq!(q.order, Some(("created_at".to_string(), false)));
     assert_eq!(q.limit, Some(200));
 }
+
+
+#[test]
+fn k_checked_tostring_errors_get_detail_and_add_token() {
+    let clock = FixedClock::new(NOW_MS);
+    let mut svc = CaseCollectionService::new(&clock);
+    let mut repo = FakeCaseRepo::new();
+    repo.tables.insert("case_collections".into(), vec![]);
+    let bad_id = obj(vec![("toString", n(1.0))]);
+    let err = svc.get_detail(&mut repo, &bad_id).unwrap_err();
+    assert_eq!(err.status, None);
+    assert_eq!(err.message, "Cannot convert object to primitive value");
+    // Select happened before the error template (W2 checked ToPrimitive order).
+    assert!(select_specs(&repo, "case_collections").len() == 1);
+
+    let mut repo2 = FakeCaseRepo::new();
+    let mut svc2 = CaseCollectionService::new(&clock);
+    let err = svc2
+        .add_token(&mut repo2, &bad_id, Some(&s(ADDR)), None, None)
+        .unwrap_err();
+    assert_eq!(err.status, None);
+    assert_eq!(err.message, "Cannot convert object to primitive value");
+    // Collection existence lookup ran (miss → template); no member/tag writes.
+    assert!(select_specs(&repo2, "case_collections").len() == 1);
+    assert!(!repo2
+        .calls
+        .iter()
+        .any(|c| matches!(c, RepoCall::Insert(i) if i.table == "case_collection_tokens")));
+}
+
+#[test]
+fn k_list_order_before_filters_and_find_tokens_col_order() {
+    let clock = FixedClock::new(NOW_MS);
+    let mut svc = CaseCollectionService::new(&clock);
+    let mut repo = FakeCaseRepo::new();
+    repo.tables.insert(
+        "case_collections".into(),
+        vec![obj(vec![
+            ("id", s(COL)),
+            ("name", s("A")),
+            ("description", s("")),
+            ("created_at", s("2026-01-01T00:00:00.000Z")),
+            ("updated_at", s("2026-01-01T00:00:00.000Z")),
+        ])],
+    );
+    let members: Vec<JsVal> = (1..=1001)
+        .map(|i| {
+            obj(vec![
+                ("id", n(i as f64)),
+                ("collection_id", s(COL)),
+                ("sync_state", s("synced")),
+                ("tick_count", n(1.0)),
+                ("event_count", n(0.0)),
+            ])
+        })
+        .collect();
+    repo.tables.insert("case_collection_tokens".into(), members);
+    let listed = svc.list(&mut repo).unwrap();
+    assert_eq!(listed.len(), 1);
+    let token_pages: Vec<_> = select_specs(&repo, "case_collection_tokens")
+        .into_iter()
+        .filter(|sp| sp.mode == SelectMode::Many)
+        .collect();
+    assert_eq!(token_pages.len(), 2);
+    assert!(token_pages.iter().all(|sp| sp.order_before_filters));
+    assert_eq!(
+        token_pages[1].filters.ops,
+        vec![Filter::Gt("id".into(), n(1000.0))]
+    );
+
+    // findTokensByTag: collection ids passed to `.in('id', ...)` follow the
+    // memberships insertion order (JS Map/Set order), not HashMap iteration.
+    let mut repo2 = FakeCaseRepo::new();
+    repo2.tables.insert(
+        "case_token_tags".into(),
+        vec![
+            obj(vec![("token_address", s(ADDR2)), ("tag", s("hot"))]),
+            obj(vec![("token_address", s(ADDR)), ("tag", s("hot"))]),
+        ],
+    );
+    repo2.tables.insert(
+        "case_collection_tokens".into(),
+        vec![
+            obj(vec![
+                ("token_address", s(ADDR2)),
+                ("collection_id", s("c2")),
+                ("sync_state", s("synced")),
+                ("note", s("")),
+            ]),
+            obj(vec![
+                ("token_address", s(ADDR)),
+                ("collection_id", s("c1")),
+                ("sync_state", s("pending")),
+                ("note", s("")),
+            ]),
+        ],
+    );
+    repo2.tables.insert(
+        "case_collections".into(),
+        vec![
+            obj(vec![("id", s("c1")), ("name", s("One"))]),
+            obj(vec![("id", s("c2")), ("name", s("Two"))]),
+        ],
+    );
+    let mut svc2 = CaseCollectionService::new(&clock);
+    let found = svc2.find_tokens_by_tag(&mut repo2, Some(&s("hot"))).unwrap();
+    let tokens = prop(&found, "tokens").as_array().unwrap().to_vec();
+    assert_eq!(tokens.len(), 2);
+    let col_select = select_specs(&repo2, "case_collections").pop().unwrap();
+    let ids = match col_select.filters.ops.first() {
+        Some(Filter::In(col, vals)) if col == "id" => vals.clone(),
+        other => panic!("expected In id, got {:?}", other),
+    };
+    assert_eq!(ids, vec![s("c2"), s("c1")]);
+}
+
+#[test]
+fn k_owned_service_dequeue_complete() {
+    use richer_analysis::case_collection::OwnedCaseCollectionService;
+    let clock = std::sync::Arc::new(FixedClock::new(NOW_MS));
+    let mut svc = OwnedCaseCollectionService::new(clock);
+    let r1 = svc.enqueue_sync(s(COL), ADDR);
+    let r2 = svc.enqueue_sync(s(COL), ADDR2);
+    let rdup = svc.enqueue_sync(s(COL), ADDR);
+    assert!(r1.queued && r2.queued && !rdup.queued);
+    assert_eq!(svc.running_snapshot(), vec![format!("{}::{}", COL, ADDR), format!("{}::{}", COL, ADDR2)]);
+    let job = svc.dequeue_job().expect("job");
+    assert_eq!(job.key, format!("{}::{}", COL, ADDR));
+    // Still running until complete_job.
+    assert!(svc.is_running(&job.key));
+    let mut log = richer_analysis::case_collection::CaptureCaseCollectionLogger::new();
+    svc.complete_job(&job, Err(richer_analysis::case_collection::CaseCollectionError::plain("boom")), &mut log);
+    assert!(!svc.is_running(&job.key));
+    assert_eq!(
+        log.warn[0],
+        format!("[CaseCollectionService] 同步任务异常退出（{}）: boom", job.key)
+    );
+}

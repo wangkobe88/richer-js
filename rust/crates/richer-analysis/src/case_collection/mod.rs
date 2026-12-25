@@ -25,7 +25,7 @@ pub use repo::{
     CaseCollectionRepo, Filter, InsertSpec, QueryFilters, RepoError, SelectMode, SelectResult,
     SelectSpec, UnavailableCaseCollectionRepo, UpdateSpec, UpsertSpec,
 };
-pub use service::{CaseCollectionService, EnqueueResult, SyncJob};
+pub use service::{CaseCollectionService, EnqueueResult, OwnedCaseCollectionService, SyncJob};
 
 pub const SYNC_TICK_PAGE: i64 = 500;
 pub const SYNC_EVENT_LIMIT: i64 = 1000;

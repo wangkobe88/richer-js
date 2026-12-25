@@ -4,6 +4,8 @@
 //! shapes and error texts verbatim. Repo/clock/logger are injected seams.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 use richer_core::jsnum;
 use richer_strategy::JsVal;
@@ -67,8 +69,38 @@ fn obj_entries(pairs: Vec<(&str, JsVal)>) -> JsVal {
     JsVal::object_pairs(pairs)
 }
 
-fn clock_iso(clock: &dyn Clock) -> Result<String, CaseCollectionError> {
-    to_iso_string(clock.now_ms()).map_err(CaseCollectionError::plain)
+fn clock_iso(now_ms: f64) -> Result<String, CaseCollectionError> {
+    to_iso_string(now_ms).map_err(CaseCollectionError::plain)
+}
+
+/// Clock seam for the shared core: borrowed (`CaseCollectionService`) or
+/// owned/Send+Sync (`OwnedCaseCollectionService`, long-lived web runtime).
+pub trait CaseCollectionClock {
+    fn now_ms(&self) -> f64;
+}
+
+/// Borrowed clock wrapper (single-threaded hosts such as `richer-cli`).
+#[doc(hidden)]
+pub struct BorrowedClock<'c> {
+    clock: &'c dyn Clock,
+}
+
+impl CaseCollectionClock for BorrowedClock<'_> {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms()
+    }
+}
+
+/// Owned clock wrapper (Send+Sync hosts such as the M6 W4 web runtime).
+#[doc(hidden)]
+pub struct OwnedClock {
+    clock: Arc<dyn Clock + Send + Sync>,
+}
+
+impl CaseCollectionClock for OwnedClock {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms()
+    }
 }
 
 fn js_number_float(x: f64) -> String {
@@ -101,33 +133,21 @@ pub struct SyncJob {
     pub key: String,
 }
 
-/// Case collection service (shared core). Holds only in-process runtime state:
-/// boot time, one-shot sweep flag, serial sync queue and `_running` set.
-pub struct CaseCollectionService<'c> {
-    clock: &'c dyn Clock,
+/// Case collection service core (shared implementation). Holds only
+/// in-process runtime state: boot time, one-shot sweep flag, serial sync
+/// queue and `_running` set. Hosts use the borrowed
+/// [`CaseCollectionService`] (single-threaded) or
+/// [`OwnedCaseCollectionService`] (Send+Sync, behind a mutex) wrappers.
+#[doc(hidden)]
+pub struct CaseCollectionCore<C: CaseCollectionClock> {
+    clock: C,
     boot_at: String,
     swept: bool,
     running: BTreeSet<String>,
     queue: VecDeque<SyncJob>,
 }
 
-impl<'c> CaseCollectionService<'c> {
-    pub fn new(clock: &'c dyn Clock) -> Self {
-        let boot_at = to_iso_string(clock.now_ms())
-            .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
-        Self::new_with_boot_at(clock, boot_at)
-    }
-
-    pub fn new_with_boot_at(clock: &'c dyn Clock, boot_at: String) -> Self {
-        Self {
-            clock,
-            boot_at,
-            swept: false,
-            running: BTreeSet::new(),
-            queue: VecDeque::new(),
-        }
-    }
-
+impl<C: CaseCollectionClock> CaseCollectionCore<C> {
     pub fn boot_at(&self) -> &str {
         &self.boot_at
     }
@@ -185,6 +205,7 @@ impl<'c> CaseCollectionService<'c> {
             )
             .count_exact()
             .order("id", true)
+            .order_before_filters()
             .limit(LIST_PAGE_ROWS)
             .filters(filters);
             let page = repo
@@ -322,7 +343,7 @@ impl<'c> CaseCollectionService<'c> {
         description: Option<&JsVal>,
     ) -> Result<JsVal, CaseCollectionError> {
         let (name_trimmed, desc) = validate_collection_input(name, description)?;
-        let now = clock_iso(self.clock)?;
+        let now = clock_iso(self.clock.now_ms())?;
         let body = obj_entries(vec![
             ("name", JsVal::str(name_trimmed.clone())),
             ("description", JsVal::str(desc)),
@@ -334,10 +355,13 @@ impl<'c> CaseCollectionService<'c> {
         match repo.update(&spec) {
             Ok(resp) => match resp.rows.into_iter().next() {
                 Some(row) if row.js_truthy() => Ok(row),
-                _ => Err(CaseCollectionError::with_status(
-                    404,
-                    format!("集合不存在: {}", id.js_to_string()),
-                )),
+                _ => {
+                    let id_text = id.js_to_string_checked().map_err(CaseCollectionError::plain)?;
+                    Err(CaseCollectionError::with_status(
+                        404,
+                        format!("集合不存在: {}", id_text),
+                    ))
+                }
             },
             Err(err) => {
                 if err.code.as_deref() == Some("23505") {
@@ -396,17 +420,19 @@ impl<'c> CaseCollectionService<'c> {
             Ok(resp) => match resp.rows.into_iter().next() {
                 Some(row) if row.js_truthy() => row,
                 _ => {
+                    let id_text = id.js_to_string_checked().map_err(CaseCollectionError::plain)?;
                     return Err(CaseCollectionError::with_status(
                         404,
-                        format!("集合不存在: {}", id.js_to_string()),
-                    ))
+                        format!("集合不存在: {}", id_text),
+                    ));
                 }
             },
             Err(_) => {
+                let id_text = id.js_to_string_checked().map_err(CaseCollectionError::plain)?;
                 return Err(CaseCollectionError::with_status(
                     404,
-                    format!("集合不存在: {}", id.js_to_string()),
-                ))
+                    format!("集合不存在: {}", id_text),
+                ));
             }
         };
         let tok_q = SelectSpec::new("case_collection_tokens", MEMBER_COLUMNS)
@@ -448,9 +474,12 @@ impl<'c> CaseCollectionService<'c> {
             Err(_) => false,
         };
         if !col_ok {
+            let id_text = collection_id
+                .js_to_string_checked()
+                .map_err(CaseCollectionError::plain)?;
             return Err(CaseCollectionError::with_status(
                 404,
-                format!("集合不存在: {}", collection_id.js_to_string()),
+                format!("集合不存在: {}", id_text),
             ));
         }
 
@@ -868,6 +897,7 @@ impl<'c> CaseCollectionService<'c> {
             sync_state: JsVal,
             note: JsVal,
         }
+        let mut membership_order: Vec<String> = Vec::new();
         let mut memberships: HashMap<String, Vec<MemberEntry>> = HashMap::new();
         let mut i = 0usize;
         while i < addresses.len() {
@@ -885,6 +915,9 @@ impl<'c> CaseCollectionService<'c> {
                 .rows;
             for m in &mems {
                 let key = map_key(&prop(m, "token_address"));
+                if !memberships.contains_key(&key) {
+                    membership_order.push(key.clone());
+                }
                 memberships.entry(key).or_default().push(MemberEntry {
                     collection_id: prop_or_null(m, "collection_id"),
                     collection_name: JsVal::Null,
@@ -896,13 +929,15 @@ impl<'c> CaseCollectionService<'c> {
         }
         let mut col_ids: Vec<JsVal> = Vec::new();
         let mut seen_col: Vec<String> = Vec::new();
-        for list in memberships.values() {
-            for m in list {
-                if !m.collection_id.is_nullish() {
-                    let ck = map_key(&m.collection_id);
-                    if !seen_col.contains(&ck) {
-                        seen_col.push(ck);
-                        col_ids.push(m.collection_id.clone());
+        for key in &membership_order {
+            if let Some(list) = memberships.get(key) {
+                for m in list {
+                    if !m.collection_id.is_nullish() {
+                        let ck = map_key(&m.collection_id);
+                        if !seen_col.contains(&ck) {
+                            seen_col.push(ck);
+                            col_ids.push(m.collection_id.clone());
+                        }
                     }
                 }
             }
@@ -923,13 +958,15 @@ impl<'c> CaseCollectionService<'c> {
                     name_of.insert(map_key(&idv), name);
                 }
             }
-            for list in memberships.values_mut() {
-                for m in list.iter_mut() {
-                    let found = name_of.get(&map_key(&m.collection_id)).cloned();
-                    m.collection_name = match found {
-                        Some(f) if f.js_truthy() => f,
-                        _ => JsVal::Null,
-                    };
+            for key in &membership_order {
+                if let Some(list) = memberships.get_mut(key) {
+                    for m in list.iter_mut() {
+                        let found = name_of.get(&map_key(&m.collection_id)).cloned();
+                        m.collection_name = match found {
+                            Some(f) if f.js_truthy() => f,
+                            _ => JsVal::Null,
+                        };
+                    }
                 }
             }
         }
@@ -1069,11 +1106,36 @@ impl<'c> CaseCollectionService<'c> {
     }
 
     pub fn running_snapshot(&self) -> Vec<String> {
-        self.running.iter().cloned().collect()
+        let mut keys: Vec<String> = self.running.iter().cloned().collect();
+        keys.sort_by(|a, b| string_cmp_js(a, b));
+        keys
     }
 
     pub fn pending_queue_len(&self) -> usize {
         self.queue.len()
+    }
+
+    /// Pop the next serial job (host-driven worker loop; `drain_queue` uses
+    /// the same primitive). The job stays in `_running` until `complete_job`.
+    pub fn dequeue_job(&mut self) -> Option<SyncJob> {
+        self.queue.pop_front()
+    }
+
+    /// Retire a dequeued job: remove its `_running` key and log job failures
+    /// (chain continues).
+    pub fn complete_job(
+        &mut self,
+        job: &SyncJob,
+        outcome: Result<(), CaseCollectionError>,
+        logger: &mut dyn CaseCollectionLogger,
+    ) {
+        self.running.remove(&job.key);
+        if let Err(err) = outcome {
+            logger.warn(&format!(
+                "[CaseCollectionService] 同步任务异常退出（{}）: {}",
+                job.key, err.message
+            ));
+        }
     }
 
     /// Drain the serial queue in FIFO order. Each job failure is caught and
@@ -1084,16 +1146,10 @@ impl<'c> CaseCollectionService<'c> {
         logger: &mut dyn CaseCollectionLogger,
     ) -> usize {
         let mut processed = 0usize;
-        while let Some(job) = self.queue.pop_front() {
+        while let Some(job) = self.dequeue_job() {
             processed += 1;
             let outcome = self.sync_token(repo, logger, &job.collection_id, &job.token_address);
-            self.running.remove(&job.key);
-            if let Err(err) = outcome {
-                logger.warn(&format!(
-                    "[CaseCollectionService] 同步任务异常退出（{}）: {}",
-                    job.key, err.message
-                ));
-            }
+            self.complete_job(&job, outcome, logger);
         }
         processed
     }
@@ -1198,7 +1254,7 @@ impl<'c> CaseCollectionService<'c> {
 
         // `new Date().toISOString()` is evaluated BEFORE the JS try-block, so
         // an invalid clock rejects without flipping `failed`.
-        let syncing_started = clock_iso(self.clock)?;
+        let syncing_started = clock_iso(self.clock.now_ms())?;
         let syncing_vals = obj_entries(vec![
             ("sync_state", JsVal::str("syncing")),
             ("sync_started_at", JsVal::str(syncing_started)),
@@ -1415,7 +1471,7 @@ impl<'c> CaseCollectionService<'c> {
             })?
             .count
             .unwrap_or(0);
-        let last_synced = clock_iso(self.clock)?;
+        let last_synced = clock_iso(self.clock.now_ms())?;
         let done_vals = obj_entries(vec![
             ("sync_state", JsVal::str("synced")),
             ("sync_error", JsVal::Null),
@@ -1540,5 +1596,83 @@ impl<'c> CaseCollectionService<'c> {
             .select(&q)
             .map_err(|e| db_error("派生实验反查失败", &e))?
             .rows)
+    }
+}
+
+
+/// Borrowed-clock case collection service (CLI / single-threaded tests).
+pub struct CaseCollectionService<'c> {
+    core: CaseCollectionCore<BorrowedClock<'c>>,
+}
+
+impl<'c> CaseCollectionService<'c> {
+    pub fn new(clock: &'c dyn Clock) -> Self {
+        let boot_at = to_iso_string(clock.now_ms())
+            .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
+        Self::new_with_boot_at(clock, boot_at)
+    }
+
+    pub fn new_with_boot_at(clock: &'c dyn Clock, boot_at: String) -> Self {
+        Self {
+            core: CaseCollectionCore {
+                clock: BorrowedClock { clock },
+                boot_at,
+                swept: false,
+                running: BTreeSet::new(),
+                queue: VecDeque::new(),
+            },
+        }
+    }
+}
+
+impl<'c> Deref for CaseCollectionService<'c> {
+    type Target = CaseCollectionCore<BorrowedClock<'c>>;
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
+}
+
+impl DerefMut for CaseCollectionService<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.core
+    }
+}
+
+/// Owned, Send+Sync case collection service for long-lived hosts (M6 W4 web
+/// runtime); state lives behind `Mutex<OwnedCaseCollectionService>`.
+pub struct OwnedCaseCollectionService {
+    core: CaseCollectionCore<OwnedClock>,
+}
+
+impl OwnedCaseCollectionService {
+    pub fn new(clock: Arc<dyn Clock + Send + Sync>) -> Self {
+        let boot_at = to_iso_string(clock.now_ms())
+            .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
+        Self::new_with_boot_at(clock, boot_at)
+    }
+
+    pub fn new_with_boot_at(clock: Arc<dyn Clock + Send + Sync>, boot_at: String) -> Self {
+        Self {
+            core: CaseCollectionCore {
+                clock: OwnedClock { clock },
+                boot_at,
+                swept: false,
+                running: BTreeSet::new(),
+                queue: VecDeque::new(),
+            },
+        }
+    }
+}
+
+impl Deref for OwnedCaseCollectionService {
+    type Target = CaseCollectionCore<OwnedClock>;
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
+}
+
+impl DerefMut for OwnedCaseCollectionService {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.core
     }
 }

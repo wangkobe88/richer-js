@@ -109,6 +109,9 @@ pub struct SelectSpec {
     pub head: bool,
     pub filters: QueryFilters,
     pub order: Option<(String, bool)>,
+    /// Emit the `order` clause before `filters` in host call logs (W4 JS
+    /// `list()` builds `.order('id').gt('id', cursor)` in that order).
+    pub order_before_filters: bool,
     pub limit: Option<i64>,
     pub mode: SelectMode,
 }
@@ -122,6 +125,7 @@ impl SelectSpec {
             head: false,
             filters: QueryFilters::new(),
             order: None,
+            order_before_filters: false,
             limit: None,
             mode: SelectMode::Many,
         }
@@ -144,6 +148,11 @@ impl SelectSpec {
 
     pub fn order(mut self, col: &str, ascending: bool) -> Self {
         self.order = Some((col.to_string(), ascending));
+        self
+    }
+
+    pub fn order_before_filters(mut self) -> Self {
+        self.order_before_filters = true;
         self
     }
 

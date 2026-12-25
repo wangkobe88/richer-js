@@ -535,6 +535,14 @@ fn api_status_helpers() {
     assert_eq!(format_locale_number_en_us(-0.0), "-0");
     assert_eq!(format_locale_number_en_us(1000.0), "1,000");
     assert_eq!(format_locale_number_en_us(1234567.0), "1,234,567");
+    assert_eq!(
+        format_locale_number_en_us(1e30),
+        "1,000,000,000,000,000,000,000,000,000,000"
+    );
+    assert_eq!(
+        format_locale_number_en_us(9007199254740992.0),
+        "9,007,199,254,740,992"
+    );
 
     assert_eq!(apidance_balance_status(1000.0), "critical");
     assert_eq!(apidance_balance_status(1001.0), "low");
@@ -1010,4 +1018,46 @@ fn w7_curl_fetch_failures_never_leak_and_config_is_0600_cleaned_up() {
     assert_eq!(resp.status, 200);
     assert_eq!(resp.text, "hello");
     let _ = server.join();
+}
+
+
+#[test]
+fn w7_apidance_balance_parse_int_radix_10() {
+    struct ApidanceHttp;
+    impl HttpFetch for ApidanceHttp {
+        fn get(
+            &self,
+            url: &str,
+            _headers: &[(String, String)],
+            _timeout_ms: u64,
+        ) -> Result<FetchResponse, FetchError> {
+            if url.contains("apidance") {
+                Ok(FetchResponse {
+                    status: 200,
+                    text: "0x10".to_string(),
+                })
+            } else {
+                Ok(FetchResponse {
+                    status: 200,
+                    text: "{\"status\":1,\"data\":{\"api_version\":\"1\"}}".to_string(),
+                })
+            }
+        }
+    }
+    let clock: Arc<dyn WebClock> = Arc::new(AtomicClock::new(NOW_MS));
+    let st = state_with(
+        fake_db(json!({}), json!({}), json!({})),
+        clock,
+        Some(Arc::new(ApidanceHttp)),
+        env(&[("AVE_API_KEY", "a")]),
+        Arc::new(MemoryFs::new().with_file(
+            "/fixture-w7/src/utils/twitter-validation/new-apis.js",
+            "apiKey: 'k'",
+        )),
+    );
+    let data = get_status(&st, true).expect("status");
+    let apidance = &data["providers"][0];
+    assert_eq!(apidance["balanceValue"], json!(0));
+    assert_eq!(apidance["status"], json!("critical"));
+    assert_eq!(apidance["balanceText"], json!("0 次"));
 }
