@@ -1,5 +1,6 @@
 # M7 活跃面冻结前验证清单（草案）
 
+> **2026-12-25 冻结前验证实跑注记**：本轮实跑记录见 [`gates/m7-freeze-verification-run-20261225.md`](m7-freeze-verification-run-20261225.md)（`main = 2c07483c1`；cargo/checks/frontend smoke 与实际环境前提）。本文件 §1/§1.1 为 prep@`648e7c56b` / refresh@`c523dc32f` 历史实录，原文保持不变。
 > **状态：草案（Prep only，2026-12-25；文档刷新至 `main` = `c523dc32f`）**。用于 M7 “JS 冻结 / Rust 接管”前的验证执行与留档；**本文件不改变任何 Gate 状态**（Gate 0 已审批 2026-12-24；M1–M6 待用户审批；M7 未开始）。
 > 事实基线：`main` = `c523dc32f`（`docs(rust-migration): M4 182 external watcher real read-only smoke success ...`；此前含 `ae06a290d` TPA QA N-1..N-3、`74695aead` M2 perf round3 合并、`419b12722` M4 外盘 watcher QA）。prep 原基线 `648e7c56b`/`82bee2260` 保留为历史记录；**§1 是 prep 时（648e7c56b）实跑实录，后续 QA 事实以 §1.1 与各 QA 报告为准**。配套：`gates/m7-final-runbook.md`。
 > 生成环境：macOS Darwin 24.1.0 arm64；Node `v23.4.0`；`rustc/cargo 1.100.1`；prep 隔离 worktree `/private/tmp/rm-m7-prep`（`docs/m7-final-prep` 分支，基于 `648e7c56b`）；`CARGO_TARGET_DIR=/private/tmp/rm-m7-target`；文档刷新 worktree `/private/tmp/rm-m7-refresh`（`docs/m7-refresh-docfix` 分支，基于 `c523dc32f`）；**零 DB / 零真实外网 / 零真实 key / 零实验 / 未访问 182**。
