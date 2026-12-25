@@ -338,7 +338,7 @@
       "module": "richer-backtest/IdKind/idScript recording",
       "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
       "summary": "M2-T9 knownDifference M2-T9-KD-IDSCRIPT: JS Math.random/uuid/crypto.randomUUID patched deterministically by recorder; no such calls in 7 small M2-T9 fixtures; Rust n/a (idScript={} asserted by tests). Recorder fail-fasts on random/UUID calls; full site-mapped IdKind/idScript recording remains an M2-T9 gap (WIP feat/m2-t9-idscript-replay); pending Lead decision, NOT accepted.",
-      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+      "status": "closed-lead (Lead ruling 2026-12-25: full-site IdKind/idScript recorded + consumed in M2-T9-idscript fixtures; QA qa-m2-t9-idscript-gate-replay-verification.md PASS; remaining allow-unconsumed ClockSite allowlist documented, not a divergence)"
     },
     {
       "id": "DIV-M4-004",
