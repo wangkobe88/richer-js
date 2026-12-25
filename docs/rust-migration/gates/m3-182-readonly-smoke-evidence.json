@@ -1,0 +1,135 @@
+{
+  "date": "2026-12-25",
+  "actor": "rm-integration-dev/qa",
+  "targetCommit": "82bee22606e4671242b539c7d153119acac27609",
+  "targetRef": "origin/main (fetched on 182)",
+  "localBranch": "feat/m3-182-readonly-smoke",
+  "notPushed": true,
+  "gate3Complete": false,
+  "worktrees": {
+    "local": "/private/tmp/rm-m3-182-smoke",
+    "remote182": "/home/ubuntu/richer-js-m3smoke-m3a",
+    "remote182Removed": true,
+    "mainTree182HeadBefore": "3edb9f6e",
+    "mainTree182HeadAfter": "3edb9f6e",
+    "mainTreeModified": false
+  },
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "mainPack": "trading-standard-v1",
+    "mainPackVersion": 185,
+    "mainPackId": "479f3109-41ac-4424-bb2b-5309c47ee88a",
+    "experimentsCount": 283,
+    "strategyLibraryCount": 59
+  },
+  "toolchain": {
+    "cargo": "1.100.1 (3acc79c0b 2026-11-05)",
+    "rustc": "1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "build": {
+    "command": "cargo build --manifest-path rust/Cargo.toml -p richer-cli --release --offline",
+    "offline": true,
+    "cargoFetchUsed": false,
+    "duration": "3m 10s",
+    "binaryBytes": 18134136,
+    "binarySha256": "e43f389709e666cc54f082921ba507e548aef2acb83c25596d740aa24330115e",
+    "targetSize": "180M",
+    "targetCleaned": true
+  },
+  "envSetup": {
+    "dotenv": "copied main tree config/.env to isolated worktree (0600, not printed, removed with worktree)",
+    "runtime": "RJ_ROOT=$PWD from isolated worktree root; SUPABASE_SERVICE_KEY only",
+    "jsCounterpart": "same-commit isolated worktree scripts with NODE_PATH=/home/ubuntu/richer-js/node_modules; main-tree (3edb9f6e) cross-check for exp-types and noconv-tokens"
+  },
+  "tools": [
+    {
+      "name": "exp-types",
+      "rustCommand": "richer-cli exp-types <expId> <csv>",
+      "jsCounterpart": "scripts/tmp-noconv-exptypes.cjs <expId> <csv>",
+      "readOnlyAudit": "ProdExpTypesGateway: experiments select id,experiment_name,config eq id limit 1",
+      "cases": [
+        {"input": "e33754d5-8013-4d07-8445-43b1008a7eb8 + expected 12 active csv", "rustRc": 0, "rustMs": 103, "jsRc": 0, "jsMs": 274, "parity": "exact (after JS DB init banner)", "source": "override", "PT": "PT333"},
+        {"input": "e33754d5 + expected=x", "rustRc": 8, "jsRc": 8, "parity": "exact"},
+        {"input": "missing uuid", "rustRc": 4, "jsRc": 4, "parity": "exact", "stderr": "EXP_MISSING null"},
+        {"input": "no args", "rustRc": 2, "jsRc": 2, "parity": "exact"},
+        {"input": "duplicate expected normal,normal", "rustRc": 2, "jsRc": 2, "parity": "exact"},
+        {"input": "8b1d19ee-f832-4532-8986-b45b1d5587e6 + expected=x", "rustRc": 8, "jsRc": 8, "parity": "exact", "source": "override"}
+      ],
+      "mainTreeJsCrossCheck": {"rc": 0, "parity": "exact"},
+      "gap": "source=registry (no config.pointTypes override) not covered"
+    },
+    {
+      "name": "scan-unknown-factors",
+      "rustCommand": "richer-cli scan-unknown-factors",
+      "jsCounterpart": "node scripts/scan-unknown-factor-conditions.cjs",
+      "readOnlyAudit": "ProdScanGateway: experiments/strategy_library select pages (order id asc, offset/limit)",
+      "rustRc": 1,
+      "rustMs": 4603,
+      "jsRc": 1,
+      "jsMs": 3989,
+      "experiments": 283,
+      "strategyLibrary": 59,
+      "findingsCount": 4,
+      "findingsSetEqual": true,
+      "sortedFindingsDiffRc": 0,
+      "outputSha256": {
+        "rust": "683ea4da651029af343cd8049f86aca9cf59afe26c444317a69023f46a7e4681",
+        "jsNormalized": "90add9384af01039a91c86d58712dc1b3185677ffce88ee16489d5b482d3c803"
+      },
+      "onlyDifference": "N: finding output order (Rust order=id.asc per DIV-M3-TOOLS-002 vs JS unpaginated unspecified DB order); 4-line reorder only"
+    },
+    {
+      "name": "noconv-tokens",
+      "rustCommand": "richer-cli noconv-tokens <expId>...",
+      "jsCounterpart": "node scripts/tmp-noconv-tokens.cjs <expId>...",
+      "readOnlyAudit": "ProdNoconvGateway: trades/strategy_signals select by experiment_id, 1000/page",
+      "cases": [
+        {"exp": "e33754d5-8013-4d07-8445-43b1008a7eb8", "trades": 2, "signals": 70, "tokens": 1, "rustRc": 0, "rustMs": 212, "jsRc": 0, "jsMs": 331, "outputSha256Rust": "59028606c2ccd4197277bbbc7e3d0209c52ba12a97f688614a04f7aa973be4d9", "outputSha256Js": "59028606c2ccd4197277bbbc7e3d0209c52ba12a97f688614a04f7aa973be4d9", "parity": "byte-identical"},
+        {"exp": "8b1d19ee-f832-4532-8986-b45b1d5587e6", "trades": 0, "signals": 1, "tokens": 0, "rustRc": 0, "jsRc": 0, "outputSha256Rust": "e6a2e5563b909c19d72d95a082f061af1197af2cf433b360609b2f76bc06f905", "outputSha256Js": "e6a2e5563b909c19d72d95a082f061af1197af2cf433b360609b2f76bc06f905", "parity": "byte-identical"},
+        {"exp": "53013220-42e8-4dab-b4b7-3be62721e5c2", "trades": 188, "signals": 1240, "tokens": 91, "wideMatched": 0, "sumPnl": 2.800773, "rustRc": 0, "jsRc": 0, "jsMs": 756, "pagination": "signals > 1000 (2 pages)", "outputSha256Rust": "c13397779da1601c36c6eb4aaf44820f000496a37862e205adc4a8020802ddc0", "outputSha256Js": "c13397779da1601c36c6eb4aaf44820f000496a37862e205adc4a8020802ddc0", "parity": "byte-identical"}
+      ],
+      "mainTreeJsCrossCheck": {"exp": "e33754d5-8013-4d07-8445-43b1008a7eb8", "rc": 0, "outputSha256": "59028606c2ccd4197277bbbc7e3d0209c52ba12a97f688614a04f7aa973be4d9", "parity": "byte-identical"}
+    },
+    {
+      "name": "strategy migrate-debounce (dry-run, no --commit)",
+      "rustCommand": "richer-cli strategy migrate-debounce",
+      "jsCounterpart": "node scripts/migrate-sell-debounce-legs.cjs",
+      "readOnlyAudit": "ProdStrategyLibraryRepo::list: strategy_library + experiments(id,config) SELECT only; no --commit",
+      "rustRc": 0,
+      "rustMs": 3317,
+      "jsRc": 0,
+      "jsMs": 3672,
+      "normalizedLines": 119,
+      "outputSha256Rust": "8323eb5b9611d1d6a3a2afb70b18dd739646349247edd27884e1bee0221dd7dc",
+      "outputSha256Js": "8323eb5b9611d1d6a3a2afb70b18dd739646349247edd27884e1bee0221dd7dc",
+      "parity": "byte-identical",
+      "packsTotal": 59,
+      "packsProcessed": 58,
+      "mainSkipped": "trading-standard-v1",
+      "footer": "没有可写的迁移（全部合规，或剩余冲突/非法腿须人工处理）"
+    }
+  ],
+  "differences": {
+    "blocking": [],
+    "nonBlocking": [
+      "N1 scan-unknown-factors finding order differs (Rust order=id.asc per DIV-M3-TOOLS-002 vs JS unpaginated unspecified order); sorted set identical",
+      "N2 JS counterpart prints supabase client init banner on stdout; excluded in normalized comparison",
+      "N3 isolated worktree lacked node_modules; JS counterpart used NODE_PATH to main tree node_modules; main-tree cross-check passed",
+      "N4 exp-types registry-source path not covered on real 182",
+      "N5 write paths (.single Accept, upsert/PATCH, Content-Range), GMGN HTTP, Jev not run (out of read-only scope)",
+      "N6 182 main tree HEAD 3edb9f6e behind origin/main 82bee2260; untouched"
+    ]
+  },
+  "cleanup": {
+    "remoteWorktreeRemoved": true,
+    "tmpFilesRemoved": true,
+    "processesLeft": false,
+    "diskFreeAfter": "14G (93% used)",
+    "mainTreeHeadUnchanged": true,
+    "dbWrites": 0,
+    "experimentsDeleted": 0
+  },
+  "conclusion": "M3 real-182 read-only tool smoke achieved for read-only subset (4 tools; 0 B, 1 documented N). Not Gate 3 complete."
+}
