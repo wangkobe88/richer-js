@@ -31,8 +31,8 @@ use richer_core::Clock;
 use richer_strategy::JsVal;
 
 use crate::gmgn_client::{
-    js_arg_raw, GmgnClient, RealSleeper, Sleeper, SystemUuid, UnavailableGmgnTransport,
-    WalletStatsCall, WalletStatsProvider, DEFAULT_BASE_URL,
+    js_arg_raw, resolve_gmgn_base_url, CurlGmgnTransport, GmgnClient, RealSleeper, Sleeper,
+    SystemUuid, WalletStatsCall, WalletStatsProvider,
 };
 use crate::tools_json::compact_stringify;
 
@@ -920,10 +920,10 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
     let api_key = crate::gmgn_wallet_profiles::resolve_gmgn_api_key().unwrap_or_default();
     let client = GmgnClient::new(
-        DEFAULT_BASE_URL,
+        resolve_gmgn_base_url(),
         api_key,
         15000,
-        Box::new(UnavailableGmgnTransport),
+        Box::new(CurlGmgnTransport::new()),
         clock.clone(),
         Box::new(RealSleeper),
         Box::new(SystemUuid::new()),

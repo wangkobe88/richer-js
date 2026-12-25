@@ -28,9 +28,9 @@ pub mod trader_factory;
 pub use chain::{HttpChainRpc, RpcPriceOracle, PCS_V2_ROUTER, USDT, WBNB};
 pub use signer::{Secp256k1WalletFactory, SignerWallet};
 pub use curl_http::{
-    build_curl_args, build_curl_config, check_curl_available, curl_config_quote, parse_curl_stdout,
-    run_curl_raw, write_curl_config_file, CurlConfigFile, RawHttpResponse, RawHttpTransport,
-    SafeCurlTransport,
+    build_curl_args, build_curl_config, check_curl_available, curl_config_quote,
+    curl_failure_message, parse_curl_stdout, run_curl_raw, write_curl_config_file, CurlConfigFile,
+    RawHttpResponse, RawHttpTransport, SafeCurlTransport,
 };
 pub use analysis_db::{AnalysisDbAdapter, PARTICIPANT_PROFILE_COLUMNS};
 pub use gate::{
