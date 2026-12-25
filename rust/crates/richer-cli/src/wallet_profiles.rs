@@ -1363,11 +1363,12 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
     }
     let workdir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = CliEnv {
         workdir,
         clock,
         sleeper: Box::new(RealSleeper),
-        gateway: Box::new(UnavailableGateway),
+        gateway: Box::new(crate::prod_gateways::ProdWalletProfileGateway::new(store)),
         logs: Vec::new(),
         errors: Vec::new(),
         observer: None,

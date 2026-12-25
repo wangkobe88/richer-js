@@ -439,10 +439,11 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let sub = args.first().map(String::as_str).unwrap_or("");
     match sub {
         "build-set-signals" => {
+            let store = crate::prod_gateways::ProdStore::from_env();
             let mut env = BuyPointEnv {
                 root,
                 clock,
-                gateway: Box::new(UnavailableBuyPointGateway),
+                gateway: Box::new(crate::prod_gateways::ProdBuyPointGateway::new(store)),
                 logs: Vec::new(),
                 stderr: Vec::new(),
             };

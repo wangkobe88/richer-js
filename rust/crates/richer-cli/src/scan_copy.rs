@@ -587,10 +587,11 @@ pub fn run_scan_copy_trade_clusters_cli(args: &[String]) -> i32 {
     let root = std::env::var("RJ_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = CopyScanEnv::with_gateway(
         root,
         Rc::new(SystemClock),
-        Box::new(UnavailableCopyScanGateway),
+        Box::new(crate::prod_gateways::ProdCopyScanGateway::new(store)),
     );
     let code = run_scan_copy_trade_clusters(args, &mut env);
     print!("{}", env.stdout);

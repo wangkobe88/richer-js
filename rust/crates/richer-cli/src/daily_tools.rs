@@ -622,10 +622,11 @@ pub fn run_build_machine_wallets_roster_cli(args: &[String]) -> i32 {
     let root = std::env::var("RJ_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = MachineRosterEnv::with_gateway(
         root,
         Rc::new(SystemClock),
-        Box::new(UnavailableMachineRosterGateway),
+        Box::new(crate::prod_gateways::ProdMachineRosterGateway::new(store)),
     );
     let code = run_build_machine_wallets_roster(args, &mut env);
     for l in env.logs.iter() {

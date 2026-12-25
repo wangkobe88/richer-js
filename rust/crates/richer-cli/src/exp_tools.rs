@@ -115,8 +115,9 @@ pub fn run_exp_types(argv: &[String], env: &mut ExpTypesEnv) -> i32 {
 }
 
 pub fn run_exp_types_cli(args: &[String]) -> i32 {
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = ExpTypesEnv {
-        gateway: Box::new(UnavailableExpTypesGateway),
+        gateway: Box::new(crate::prod_gateways::ProdExpTypesGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
     };
@@ -352,8 +353,9 @@ pub fn run_exp_window(argv: &[String], env: &mut ExpWindowEnv) -> i32 {
 }
 
 pub fn run_exp_window_cli(args: &[String]) -> i32 {
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = ExpWindowEnv {
-        gateway: Box::new(UnavailableExpWindowGateway),
+        gateway: Box::new(crate::prod_gateways::ProdExpWindowGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
     };

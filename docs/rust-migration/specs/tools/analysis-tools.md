@@ -1005,3 +1005,50 @@
 - 关联：`_test_sybil_build_clusters.cjs`、`_test_copy_roster_orphan_rescue.cjs`、`_test_copy_wallet_roster_factors.cjs`、`_test_mm_machine_net_buy_heavy_arm.cjs`
 - T14 冒烟（M6）：`scripts/tmp-signals-{five-layer,sell-gate,trade-focus,window-ticks}-smoke.cjs`、`scripts/tmp-signals-leg-lookup-realdom.cjs`、`scripts/tmp-famous-group-tooltip-realdom.cjs`
 - T15（M4）：`scripts/backfill-token-creates.cjs`（依赖 `src/collectors/token-create-backfill.js`）
+
+---
+
+## 9. 真实 PostgREST/DB 传输交付索引（v7，2026-12-25，分支 `feat/m3-real-transport-readonly`，未合并/未 QA）
+
+- **范围**：替换 M3 CLI 只读/DB 工具的 `Unavailable*` 占位为真实 PostgREST 查询（复用 M2 `richer-engine` `PostgrestStore` + `richer-supabase` safe-curl 传输）；不改任何工具纯逻辑/输出协议/fixtures；不改 `divergence.json`；**不标 Gate 3 完成**。
+- **模块索引**：
+  - 共享生产网关：`rust/crates/richer-cli/src/prod_gateways/mod.rs`（`ProdStore`：env 读取、service-key 强校验、`select_rows`/`select_maybe_single`/`count_head`/`count_exact_get`/`upsert_rows`/`update_rows_returning`、JS JSON 行解析 `parse_rows_text`、`JsVal`→JSON 写入）。
+  - 分工具薄映射：`prod_gateways/{profile,scan,noconv,cheat,buy_point,exp_tools,backtest_token_case,golden_dog,scan_copy,wallet_profiles,daily,gmgn}.rs`。
+  - `richer-engine` 最小扩展（`abstract/live/adapters/prod/postgrest.rs`）：`PgFilter::Raw/Raw(Or)`（`.or()`/自定义表达式，供 `build-token-profiles` keyset）、`PostgrestStore::request_raw`（复用已审查的 mutation builder + 统一非 2xx 错误映射）、`PostgrestStore::count_head_columns`（HEAD `select=<cols>` + `Prefer: count=exact`，对齐 supabase-js `{count:'exact',head:true}`）。
+  - 测试：`rust/crates/richer-cli/tests/m3_prod_gateways.rs`（25 cases）+ `tests/support/mod.rs`（loopback fake PostgREST，真实 `curl -K` 传输打通）。
+- **env / 传输要求**：
+  - `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`；读取顺序 = 进程环境优先、`config/.env` 补缺（与 `dotenv.config({path:'./config/.env'})` 一致）。
+  - **只接受 service key**：缺失/空/仅 `SUPABASE_ANON_KEY` 一律 fail-loud（文案明确提示 anon 会被 RLS 静默过滤）；不回落 anon（CLAUDE.md 红线 3）。错误/日志不含 key 值。
+  - 超时 72s（`PostgrestStore` 缺省）；非 2xx 映射为 PostgREST `error.message`（保留 `code` 语义由 engine 解析），无自动重试（与 JS dbManager 一致，重试仍在工具自身层如 build-wallet/gmgn）。
+  - 安全传输：沿用 `richer_supabase::curl_transport`（`curl -K` 临时配置 0600、`create_new`、RAII Drop 清理、URL/头不进 argv、无 shell 插值）。
+- **已接真实 PostgREST 的工具（`Unavailable*` 仅留作测试/宿主注入占位，二进制 CLI 已构造真实网关）**：
+
+| 工具 | 网关/实现 | DB 操作（镜像 JS；逐项断言于 `m3_prod_gateways.rs`） | 写操作 |
+|---|---|---|---|
+| `scan-unknown-factors` | `ProdScanGateway` | `experiments`/`strategy_library` `order=id.asc` offset/limit 分页（DIV-M3-TOOLS-002） | 无 |
+| `build-token-profiles` | `ProdTokenProfileGateway` | `experiments`、`experiment_tokens`（created_at,address 复合序）、`wss_price_ticks` latest/id、`wss_events` token_create（按天+`.or()` 复合 keyset：`block_time.gt.X,and(block_time.eq.X,token_address.gt.Y)`）、ticks `.in` batch `order block_time asc` range | `token_profiles` upsert `on_conflict=token_address` |
+| `noconv-tokens` | `ProdNoconvGateway` | `trades` select `*` `(created_at,id)` 分页；`strategy_signals`（action=buy ∧ executed=true）分页 | 无 |
+| `cheat-regression` | `ProdCheatGateway` | `wss_price_ticks` TICK_COLS `order block_number asc,log_index asc`（limit n / PULL_LIMIT+1）；`wss_events` token_create limit 5；`trades` 首笔成功买 limit 1000 | 无（live Jev 仍 exit 3） |
+| `buy-point build-set-signals` | `ProdBuyPointGateway` | `strategy_signals` 计数 GET `select=id&limit=1` + `Prefer: count=exact`（缺 `Content-Range`→0 对齐 `head.count||0`）；BUY 信号 `order id asc` range 分页 | 无 |
+| `buy-point build-set` | `ProdBuildSetGateway` | `experiments` by ids / latest live；`strategy_signals`/`trades` `(created_at,id)` 分页；`signal_meta_by_ids` `.in`；`cheat_detection` is_valid + 25 批 `order analyzed_at desc` limit 1000；`strategy_library` `definition` maybeSingle（DIV-M3-TOOLS-001，`limit=2` 模拟 `>1` 报错）；`wss_events` token_create；ticks 窗 `gte/lte block_time` + `gt id` 水位 limit 4000；`trades` join limit 2001 | 无（输出 sets 文件由工具写盘） |
+| `exp-types` | `ProdExpTypesGateway` | `experiments` select `id,experiment_name,config` limit 1 | 无 |
+| `exp-window` | `ProdExpWindowGateway` | `experiments` row；`strategy_signals`/`trades` HEAD count exact select=id | PATCH `experiments` id eq + `Prefer: return=representation` + `select=id,experiment_name,experiment_description,config` |
+| `backtest-token-case` | `ProdBtcGateway` | `experiments` row/name/status；`wss_events` 最早 token_create；`strategy_library` id/name；report `strategy_signals` limit 500 / `trades` limit 2000 | **未接**：`create_experiment`（见剩余缺口） |
+| `golden-dog-miss` | `ProdGoldenDogGateway` | 9 个只读查询：experiment row / experiment_tokens / token_create 窗分页 / token_profiles 批 / token_create·graduation 批分页 / strategy_library UUID|name / signals 分页 / ticks 分页（DIV-M3-TOOLS-002 批 ≤100+分页） | 无 |
+| `scan-copy-trade-clusters` | `ProdCopyScanGateway` | `wss_price_ticks` COLS `gt id` keyset `order id asc` limit PAGE，可选 `gte block_time`（探针失败回退由工具处理） | 无（roster 文件由工具写盘） |
+| `build-wallet-profiles` | `ProdWalletProfileGateway` | `wss_price_ticks` SELECT_COLS `gt id` keyset（无实验/平台过滤）；max(id)；`token_profiles` 批 100 | `wallet_offline_profiles` upsert `on_conflict=address` |
+| `build-machine-wallets-roster` | `ProdMachineRosterGateway` | `gmgn_wallet_profiles` select `address,tags` `order address asc` limit 1000 + `gt address` keyset | 无（roster 文件由工具写盘） |
+| `build-gmgn-wallet-profiles` | `ProdGmgnProfilesGateway`（**仅 DB 半边**） | 表结构探测 `buy_count`；`wss_price_ticks` stage-1 `trade_type in.(buy,sell)` + `bnb_amount gte` + `order id asc` + `gte id`/`gt block_time` + `gt id`；existing profiles 批 50 | `gmgn_wallet_profiles` upsert `on_conflict=address` |
+| `gmgn-token-forensics` | `ProdGmgnForensicsGateway`（**仅 DB 半边**） | `wss_events` limit 10；ticks `order block_time asc` range；profiles 批 50 | `gmgn_wallet_profiles` 单行 upsert `on_conflict=address`（`--fetch-miss`） |
+
+- **仍为占位/未接（诚实剩余缺口）**：
+  1. `clone-experiment`、`exp-cleanup`、`exp-cleanup-legacy`、`strategy`（`StrategyLibraryRepo` list/get/create/update）、`case-sync`（`CaseCollectionRepo`）仍 `Unavailable*` / 未接真实传输（写库工具，不在本切片）。
+  2. `backtest-token-case create --commit`：`create_experiment` 需 `ExperimentFactory.createFromConfig` 语义（UUID、`Experiment.validate`、`toDatabaseFormat`、`onConflict id` 单行返回、JS `save()` 吞错），未迁移；`--dry`/`--run` 状态轮询/`--report` 已走真实 DB。
+  3. GMGN 外部 HTTP 传输仍 `UnavailableGmgnTransport`（`build-gmgn-wallet-profiles --commit` 的 stage 3 API、`gmgn-token-forensics --fetch-miss`）；两工具的 DB 半边已接。
+  4. 非 DB 外部依赖不变：`cheat-regression` 真调 Jev 的入口 exit 3；`buy-point run` 非 `--dry` exit 3；`engine`/collector 既有 M4/M5 fail-loud 缺口不变。
+- **契约/边界注记（非语义分歧）**：
+  - `build-token-profiles` 的 `experiments ... .single()` 在 trait 边界返回 `Option`（0 行→`None`，工具报 `实验不存在: null`）；不改变查询形状（`limit=1`）。
+  - `.maybeSingle()` 以 `limit=2` 模拟：>1 行返回 PGRST116 文案；0 行 `None`。
+  - 参数在 URL 中的排列顺序与 postgrest-js 调用顺序可能不同（PostgREST 语义等价）；值编码复用 `richer-engine` `encode_q`（WHATWG form-urlencoded）。
+  - `upsert` 携带 `Prefer: resolution=merge-duplicates,return=minimal`（与 engine 既有 `upsert_rows` 一致；JS supabase-js 默认 merge-duplicates）。
+- **测试与安全**：`cargo test -p richer-cli --test m3_prod_gateways --offline` 25 passed（每网关一组 loopback E2E；工具/二进制 E2E：`build-token-profiles`、`scan-unknown-factors`、`exp-types`、`exp-window`、`backtest-token-case --report`、`gmgn` 两工具、machine roster；安全：0600/create_new/Drop/argv 无密钥、仅 service key 拒绝 anon、错误 key 401 拒绝、过滤/分页篡改反证、curl 超时映射、JS 源码查询形状 lock）。既有单测/fixtures 未改。

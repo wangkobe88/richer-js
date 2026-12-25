@@ -1614,7 +1614,12 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
-    let mut env = CheatEnv::new(root, clock, Box::new(UnavailableCheatGateway));
+    let store = crate::prod_gateways::ProdStore::from_env();
+    let mut env = CheatEnv::new(
+        root,
+        clock,
+        Box::new(crate::prod_gateways::ProdCheatGateway::new(store)),
+    );
     let code = run_with_env(args, &mut env);
     for l in env.logs.iter() {
         println!("{}", l);

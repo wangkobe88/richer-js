@@ -369,8 +369,9 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .filter(|s| !s.is_empty())
         .map(|s| jsnum::parse_float(&s))
         .unwrap_or(120000.0);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = NoconvEnv {
-        gateway: Box::new(UnavailableNoconvGateway),
+        gateway: Box::new(crate::prod_gateways::ProdNoconvGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
         match_ms,

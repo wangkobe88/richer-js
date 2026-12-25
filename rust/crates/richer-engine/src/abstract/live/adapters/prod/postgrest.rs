@@ -61,6 +61,12 @@ pub enum PgFilter {
     Lt(String, String),
     Lte(String, String),
     In(String, Vec<String>),
+    /// Raw PostgREST filter expression appended as `<col>=<expr>` (no prefix
+    /// added; e.g. `PGRST` `and(...)` / `not.is.null` forms). Used by M3 CLI
+    /// gateways for query shapes that the typed variants do not cover.
+    Raw(String, String),
+    /// supabase-js `.or('<expr>')` → `or=(<expr>)`.
+    Or(String),
 }
 
 impl PgFilter {
@@ -85,6 +91,12 @@ impl PgFilter {
     pub fn in_(col: &str, values: Vec<String>) -> Self {
         PgFilter::In(col.to_string(), values)
     }
+    pub fn raw(col: &str, expr: impl Into<String>) -> Self {
+        PgFilter::Raw(col.to_string(), expr.into())
+    }
+    pub fn or(expr: impl Into<String>) -> Self {
+        PgFilter::Or(expr.into())
+    }
     fn as_pair(&self) -> (String, String) {
         match self {
             PgFilter::Eq(c, v) => (c.clone(), format!("eq.{v}")),
@@ -106,6 +118,8 @@ impl PgFilter {
                     .collect();
                 (c.clone(), format!("in.({})", items.join(",")))
             }
+            PgFilter::Raw(c, expr) => (c.clone(), expr.clone()),
+            PgFilter::Or(expr) => ("or".to_string(), format!("({expr})")),
         }
     }
 }
@@ -534,12 +548,59 @@ impl PostgrestStore {
         Ok(rows.into_iter().next())
     }
 
+    /// Execute a request built with the audited PostgREST request builders.
+    /// Non-2xx responses map to `StoreError` preserving PostgREST `code` /
+    /// `message` (same error mapping as the typed store methods).
+    pub fn request_raw(
+        &self,
+        req: &richer_supabase::HttpRequest,
+    ) -> Result<RawHttpResponse, StoreError> {
+        let resp = self.send(req)?;
+        if !(200..300).contains(&resp.status) {
+            return Err(parse_error_body(resp.status, &resp.body));
+        }
+        Ok(resp)
+    }
+
     pub fn count_head(
         &self,
         table: &str,
         filters: &[PgFilter],
     ) -> Result<i64, StoreError> {
-        let req = build_count_head_request(&self.cfg, table, filters, self.timeout_ms);
+        self.count_head_columns(table, "*", filters)
+    }
+
+    /// `select(columns, { count: 'exact', head: true })`: HEAD with
+    /// `Prefer: count=exact` (explicit columns, mirroring supabase-js).
+    pub fn count_head_columns(
+        &self,
+        table: &str,
+        columns: &str,
+        filters: &[PgFilter],
+    ) -> Result<i64, StoreError> {
+        let mut params: Vec<String> = vec![format!(
+            "select={}",
+            encode_q(&clean_select_columns(columns))
+        )];
+        for f in filters {
+            let (k, v) = f.as_pair();
+            params.push(format!("{}={}", encode_q(&k), encode_q(&v)));
+        }
+        let url = format!(
+            "{}/rest/v1/{}?{}",
+            self.cfg.url.trim_end_matches('/'),
+            table,
+            params.join("&")
+        );
+        let mut headers = base_headers(&self.cfg, "HEAD");
+        headers.push(("Prefer".to_string(), "count=exact".to_string()));
+        let req = richer_supabase::HttpRequest {
+            method: "HEAD".to_string(),
+            url,
+            headers,
+            body: None,
+            timeout_ms: self.timeout_ms,
+        };
         let resp = self.send(&req)?;
         if !(200..300).contains(&resp.status) {
             return Err(parse_error_body(resp.status, &resp.body));

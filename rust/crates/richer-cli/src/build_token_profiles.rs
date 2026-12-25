@@ -760,9 +760,10 @@ pub fn run_with_opts(argv: &[String], chunk_tokens: Option<usize>, env: &mut Bui
 
 pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = BuildEnv {
         clock,
-        gateway: Box::new(UnavailableTokenProfileGateway),
+        gateway: Box::new(crate::prod_gateways::ProdTokenProfileGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
     };
