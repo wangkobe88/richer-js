@@ -574,7 +574,7 @@ fn app_lock_denied_exit1_no_status_change() {
         &clock,
         &logger,
         &out,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false },
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false },
         None,
         false,
     );
@@ -603,7 +603,7 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     assert_eq!(rc, 1);
     assert!(out.stderr().contains("启动失败: 实验不存在: exp1"));
@@ -633,7 +633,7 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2).unwrap();
     let rc = run_app(
         &repo2, &engine, &fs2, &proc, &clock2, &logger2, &out2,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     assert_eq!(rc, 1);
     assert!(out2.stderr().contains("实验 exp1 不是 backtest 模式（trading_mode=virtual）"));
@@ -653,7 +653,7 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     let logger3 = FileLogger::new("logs", "exp1", &log_clock, &out3).unwrap();
     let rc = run_app(
         &repo3, &engine, &fs3, &proc, &clock3, &logger3, &out3,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     assert_eq!(rc, 1);
     assert!(out3.stderr().contains(
@@ -688,7 +688,7 @@ fn app_force_completed_success_timestamps_and_transitions() {
         &clock,
         &logger,
         &out,
-        &BacktestArgs { experiment_id: "exp1".into(), force: true },
+        &BacktestArgs { experiment_id: "exp1".into(), force: true, dry_run: false },
         Some(base),
         true,
     );
@@ -743,7 +743,7 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
     let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     assert_eq!(rc, 1);
     assert_eq!(engine.calls(), vec!["initialize"]);
@@ -774,7 +774,7 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
     let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2).unwrap();
     let rc2 = run_app(
         &repo2, &engine2, &fs2, &proc, &clock2, &logger2, &out2,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     assert_eq!(rc2, 1);
     assert_eq!(engine2.calls(), vec!["initialize", "start"]);
@@ -805,7 +805,7 @@ fn app_replay_failed_exit0_failed_status_error_log_no_stats_marker() {
     let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
-        &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
+        &BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: false }, None, false,
     );
     // JS parity B6: replay-internal failure exits 0; runner judges via ERROR/no stats
     assert_eq!(rc, 0);
@@ -1122,12 +1122,12 @@ fn parse_backtest_args_contract() {
     let a = parse_backtest_args(&["-e".into(), "exp1".into(), "--force".into()]).unwrap();
     assert_eq!(
         a,
-        ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp1".into(), force: true })
+        ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp1".into(), force: true, dry_run: false })
     );
     let b = parse_backtest_args(&["--experiment-id".into(), "exp2".into()]).unwrap();
     assert_eq!(
         b,
-        ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp2".into(), force: false })
+        ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp2".into(), force: false, dry_run: false })
     );
     for args in [
         vec!["--experiment-id=exp3".to_string()],
@@ -1135,7 +1135,7 @@ fn parse_backtest_args_contract() {
     ] {
         assert_eq!(
             parse_backtest_args(&args).unwrap(),
-            ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp3".into(), force: false })
+            ParsedBacktestArgs::Run(BacktestArgs { experiment_id: "exp3".into(), force: false, dry_run: false })
         );
     }
     assert!(parse_backtest_args(&["--experiment".into(), "x".into()])

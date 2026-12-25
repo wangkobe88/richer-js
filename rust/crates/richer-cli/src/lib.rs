@@ -1,6 +1,7 @@
 //! Unified Rust CLI library (M0 skeleton + M1 parity drivers + M2 backtest).
 
 pub mod backtest;
+pub mod backtest_prod;
 pub mod backtest_token_case;
 pub mod build_token_profiles;
 pub mod buy_point;
@@ -46,7 +47,7 @@ pub fn usage() -> String {
         "  parity condition-bench   从 stdin 读基准规格，预热+编译缓存后批量计时求值（M1-T1 基准）",
         "  condition                同 `parity condition` 的顶层别名",
         "  condition-bench          同 `parity condition-bench` 的顶层别名",
-        "  backtest -e <id> [--force]  回测单任务入口（M2-T8 / R5；引擎主循环 T2-T7/T9 待 M3/M5）",
+        "  backtest -e <id> [--force] [--dry-run]  回测单任务入口（M2-T8 / R5；PostgREST 生产装配 tick/写库/统计）",
         "  build-wallet-profiles [--threshold N] [--days N] [--dry-run] [--resume]",
         "                           离线钱包画像构建（W6 CLI 编排；DB 网关由宿主注入，二进制占位 fail-loud）",
         "  scan-unknown-factors     存量条件未知因子扫描（只读；退出码 1=有命中）",
@@ -104,7 +105,7 @@ pub fn status_json() -> serde_json::Value {
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
-        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest entry implemented; BacktestEngine T2-T7/T9 pending M3/M5",
+        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) implemented",
     })
 }
 

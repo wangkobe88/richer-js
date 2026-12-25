@@ -229,6 +229,12 @@ pub struct RichFa {
     inner: FactorAggregator,
 }
 
+impl crate::init::FaPreFilterPort for RichFa {
+    fn set_pre_filter(&mut self, ranges: Option<Vec<FaAgeRange>>) {
+        self.inner.set_pre_filter(ranges);
+    }
+}
+
 impl RichFa {
     pub fn new(config: FaConfig, shared: Arc<std::sync::Mutex<SharedFaState>>) -> Self {
         RichFa {

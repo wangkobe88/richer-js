@@ -245,7 +245,7 @@ impl RuntimeInit {
             premise_enabled: bundle.premise_enabled,
             premise_fail_exit_active: bundle.premise_fail_exit_active,
             cum_loss_lock_pct: bundle.cum_loss_lock_pct,
-            strategy_engine: clone_strategy_engine(&bundle.strategy_engine)?,
+            strategy_engine: build_engine_from_bundle(bundle)?,
             buy_trigger_keys: bundle.buy_trigger_keys.clone(),
             trigger_cheap_keys: bundle.trigger_cheap_keys.clone(),
             sg_excluded_ids: bundle.sg_excluded_ids.clone(),
@@ -259,13 +259,14 @@ impl RuntimeInit {
     }
 }
 
-/// StrategyEngine has no Clone; rebuild an equivalent engine from fixture legs.
-fn clone_strategy_engine(src: &StrategyEngine) -> Result<StrategyEngine, String> {
-    let legs: Vec<JsVal> = src
-        .strategies()
-        .iter()
-        .map(|s| JsVal::from_json_value(&s.to_fixture_json()))
-        .collect();
+/// StrategyEngine has no Clone; rebuild an equivalent engine from the resolved
+/// backtest strategy config (same assembled legs the bundle loaded).
+fn build_engine_from_bundle(
+    bundle: &crate::init::BacktestStrategyBundle,
+) -> Result<StrategyEngine, String> {
+    let legs = richer_engine::r#abstract::strategy_pack::assemble_backtest_strategy_array(
+        &bundle.strategy_config,
+    );
     let mut eng = StrategyEngine::new();
     eng.load_strategies(&legs, None, None, None)
         .map_err(|e| e.message().to_string())?;
@@ -498,6 +499,79 @@ impl BacktestRuntime {
             .as_ref()
             .map(|s| s.tpa.is_some())
             .unwrap_or(false)
+    }
+
+    /// Preload token_profiles rows (already fetched for `tokens`) into the
+    /// runtime's TPA service cache (JS `preloadTokenProfiles` per-chunk effect).
+    pub fn preload_tpa_token_profile_rows(
+        &mut self,
+        tokens: &[String],
+        rows: Vec<richer_strategy::strategy::value::JsVal>,
+    ) -> usize {
+        let Some(svc) = self.gate_services.as_mut() else {
+            return 0;
+        };
+        let Some(tpa) = svc.tpa.as_mut() else {
+            return 0;
+        };
+        let mut resolved: HashMap<String, richer_strategy::strategy::value::JsVal> =
+            HashMap::new();
+        for r in rows {
+            if !r.js_truthy() {
+                continue;
+            }
+            let addr = r.prop("token_address");
+            let key = match addr {
+                richer_strategy::strategy::value::JsVal::String(s) => s,
+                other => other.js_to_string(),
+            };
+            resolved.entry(key).or_insert(r);
+        }
+        for a in tokens {
+            if tpa.token_profile_cache.contains_key(a.as_str()) {
+                continue;
+            }
+            let row = resolved
+                .get(a)
+                .filter(|v| v.js_truthy())
+                .cloned()
+                .unwrap_or(richer_strategy::strategy::value::JsVal::Null);
+            let norm = TpaGateService::normalize_token_profile(&row);
+            tpa.token_profile_cache.insert(a.clone(), norm);
+        }
+        tpa.token_profile_cache.len()
+    }
+
+    /// Inject the full replay tick list into the runtime's TPA wallet index.
+    /// Returns trader count reported by the service.
+    pub fn set_tpa_wallet_ticks_index(&mut self, ticks: &[ReplayTick]) -> usize {
+        let mut tick_vals: Vec<richer_strategy::strategy::value::JsVal> =
+            Vec::with_capacity(ticks.len());
+        for t in ticks {
+            let mut v = t.to_json();
+            if let Some(m) = v.as_object_mut() {
+                let has_bt = m
+                    .get("block_time")
+                    .map(|x| !x.is_null())
+                    .unwrap_or(false);
+                if !has_bt {
+                    if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
+                        m.insert("block_time".into(), Value::String(iso));
+                    }
+                }
+            }
+            let j = crate::js_json::parse_json(&v.to_string())
+                .unwrap_or(crate::js_json::JsonValue::Null);
+            tick_vals.push(js_json_to_jsval(&j));
+        }
+        if let Some(svc) = self.gate_services.as_mut() {
+            if let Some(tpa) = svc.tpa.as_mut() {
+                return tpa.set_wallet_ticks_index(&richer_strategy::strategy::value::JsVal::array(
+                    tick_vals,
+                ));
+            }
+        }
+        0
     }
 
     fn ensure_pull_index(&mut self, ctx: &ReplayCtx) {
