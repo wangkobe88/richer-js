@@ -212,6 +212,7 @@ pub struct FaState {
     pub pre_filter: Option<Vec<AgeRange>>,
     pub factor_keys: Vec<String>,
     pub fresh_profiles: Option<Vec<(String, f64)>>,
+    pub market_feed_enabled: bool,
     pub market_snapshot: Option<MarketSnapshot>,
     pub events: Vec<FactorsUpdatedEvent>,
     pub cleared_cheat: Vec<String>,
@@ -530,6 +531,9 @@ impl EngineFa for FakeFa {
     }
     fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>) {
         self.0 .0.borrow_mut().fresh_profiles = winrates;
+    }
+    fn set_market_feed_enabled(&mut self, on: bool) {
+        self.0 .0.borrow_mut().market_feed_enabled = on;
     }
     fn clear_cheat_factors(&mut self, token: &str) -> bool {
         self.0 .0.borrow_mut().cleared_cheat.push(token.to_string());

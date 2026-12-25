@@ -145,6 +145,13 @@ pub struct MockRpc {
     pub token_create_backfill_block_number_calls: usize,
     pub token_create_backfill_logs_calls: Vec<(Vec<String>, u64, u64, String)>,
     pub token_create_backfill_block_ts_calls: Vec<u64>,
+    // Async (background) RPC hooks for M5 live non-blocking tests.
+    pub async_quote_enabled: bool,
+    pub async_quote_calls: Vec<(richer_collector::config::Platform, String, f64, f64)>,
+    pub async_quote_done: VecDeque<(String, QuoteRateFetchOutcome)>,
+    pub async_helper_enabled: bool,
+    pub async_helper_calls: Vec<(String, Option<u64>)>,
+    pub async_helper_done: VecDeque<(String, Result<Value, String>)>,
 }
 
 impl Default for MockRpc {
@@ -182,6 +189,12 @@ impl MockRpc {
             token_create_backfill_block_number_calls: 0,
             token_create_backfill_logs_calls: Vec::new(),
             token_create_backfill_block_ts_calls: Vec::new(),
+            async_quote_enabled: false,
+            async_quote_calls: Vec::new(),
+            async_quote_done: VecDeque::new(),
+            async_helper_enabled: false,
+            async_helper_calls: Vec::new(),
+            async_helper_done: VecDeque::new(),
         }
     }
     pub fn push_helper(&mut self, token: &str, r: Result<HelperTokenInfo, String>) {
@@ -357,6 +370,38 @@ impl ChainRpc for MockRpc {
     ) -> Result<Option<f64>, String> {
         self.token_create_backfill_block_ts_calls.push(block);
         self.get_block_timestamp_sec(block)
+    }
+    fn enqueue_quote_rate_fetch(
+        &mut self,
+        platform: richer_collector::config::Platform,
+        quote: &str,
+        bnb_usd: f64,
+        min_wbnb: f64,
+        _decimals_snapshot: &[(String, f64)],
+    ) -> Option<String> {
+        if !self.async_quote_enabled {
+            return None;
+        }
+        self.async_quote_calls
+            .push((platform, quote.to_string(), bnb_usd, min_wbnb));
+        Some(format!("__test_async_quote_{}", self.async_quote_calls.len()))
+    }
+    fn drain_quote_rate_fetches(&mut self) -> Vec<(String, QuoteRateFetchOutcome)> {
+        self.async_quote_done.drain(..).collect()
+    }
+    fn enqueue_helper_token_quote(
+        &mut self,
+        token: &str,
+        block_tag: Option<u64>,
+    ) -> Option<String> {
+        if !self.async_helper_enabled {
+            return None;
+        }
+        self.async_helper_calls.push((token.to_string(), block_tag));
+        Some(format!("__test_async_helper_{}", self.async_helper_calls.len()))
+    }
+    fn drain_helper_token_quotes(&mut self) -> Vec<(String, Result<Value, String>)> {
+        self.async_helper_done.drain(..).collect()
     }
 }
 
@@ -885,6 +930,35 @@ impl ChainRpc for SharedRpc {
         self.0
             .borrow_mut()
             .token_create_backfill_block_timestamp_sec(block)
+    }
+    fn enqueue_quote_rate_fetch(
+        &mut self,
+        platform: richer_collector::config::Platform,
+        quote: &str,
+        bnb_usd: f64,
+        min_wbnb: f64,
+        decimals_snapshot: &[(String, f64)],
+    ) -> Option<String> {
+        self.0.borrow_mut().enqueue_quote_rate_fetch(
+            platform,
+            quote,
+            bnb_usd,
+            min_wbnb,
+            decimals_snapshot,
+        )
+    }
+    fn drain_quote_rate_fetches(&mut self) -> Vec<(String, QuoteRateFetchOutcome)> {
+        self.0.borrow_mut().drain_quote_rate_fetches()
+    }
+    fn enqueue_helper_token_quote(
+        &mut self,
+        token: &str,
+        block_tag: Option<u64>,
+    ) -> Option<String> {
+        self.0.borrow_mut().enqueue_helper_token_quote(token, block_tag)
+    }
+    fn drain_helper_token_quotes(&mut self) -> Vec<(String, Result<Value, String>)> {
+        self.0.borrow_mut().drain_helper_token_quotes()
     }
 }
 

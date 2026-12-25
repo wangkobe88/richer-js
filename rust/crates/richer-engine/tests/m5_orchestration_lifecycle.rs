@@ -518,3 +518,54 @@ fn dynamic_gate_services_factory_receives_resolved_pack_modules() {
     assert_eq!(w2.engine.factor_gate_enabled, pure_flags.factor_check);
     assert!(!w2.engine.act_front_gate_enabled && !w2.engine.factor_gate_enabled);
 }
+
+#[test]
+fn fa_roster_loader_port_invoked_and_market_feed_enabled_at_init() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Rec {
+        calls: Vec<(String, serde_json::Value, Option<String>)>,
+    }
+    struct Loader(Rc<RefCell<Rec>>);
+    impl richer_engine::traits::FaRosterLoader for Loader {
+        fn load_rosters(
+            &self,
+            roster_dir: &str,
+            ws_config: &serde_json::Value,
+            experiment_id: Option<&str>,
+        ) {
+            self.0.borrow_mut().calls.push((
+                roster_dir.to_string(),
+                ws_config.clone(),
+                experiment_id.map(|s| s.to_string()),
+            ));
+        }
+    }
+
+    let mut w = World::virtual_default();
+    let rec = Rc::new(RefCell::new(Rec::default()));
+    w.engine.ports.fa_roster_loader = Some(Box::new(Loader(rec.clone())));
+    w.init_simple().unwrap();
+
+    let calls = rec.borrow().calls.clone();
+    assert_eq!(calls.len(), 1, "roster loader invoked once at init");
+    assert_eq!(calls[0].0, "config/rosters");
+    assert_eq!(calls[0].2.as_deref(), Some("exp-1"));
+    assert!(
+        calls[0].1.is_object(),
+        "merged ws section passed (factorParams.smartBotCategory source)"
+    );
+    assert!(
+        w.fa.borrow().market_feed_enabled,
+        "market feed opt-in enabled at init (JS setMarketFeedEnabled(true))"
+    );
+
+    w.engine.start().unwrap();
+    w.engine.stop();
+    assert!(
+        !w.fa.borrow().market_feed_enabled,
+        "market feed disabled on stop (JS setMarketFeedEnabled(false))"
+    );
+}

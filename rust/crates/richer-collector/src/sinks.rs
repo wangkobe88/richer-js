@@ -457,6 +457,55 @@ pub trait ChainRpc {
     ) -> Result<Option<f64>, String> {
         self.get_block_timestamp_sec(block)
     }
+
+    /// Production hook: offload a quote→BNB rate lookup to a background worker
+    /// (JS `_fetchQuoteRateFromRpc` runs off the event loop; a synchronous
+    /// multi-RPC chain here stalls the single pump loop for seconds every TTL
+    /// refresh). Returns `Some(key)` when the result must be awaited via
+    /// [`ChainRpc::drain_quote_rate_fetches`]; `None` = caller falls back to
+    /// synchronous RPC (tests / injected transports stay deterministic).
+    fn enqueue_quote_rate_fetch(
+        &mut self,
+        _platform: crate::config::Platform,
+        _quote: &str,
+        _bnb_usd: f64,
+        _min_wbnb: f64,
+        _decimals_snapshot: &[(String, f64)],
+    ) -> Option<String> {
+        None
+    }
+
+    /// Drain completed background quote-rate fetches (`key` matches the
+    /// `__deferred__` key returned from `enqueue_quote_rate_fetch`).
+    fn drain_quote_rate_fetches(&mut self) -> Vec<(String, QuoteRateFetchOutcome)> {
+        Vec::new()
+    }
+
+    /// Production hook: offload `helper_get_token_info` to a background worker
+    /// (same rationale as `enqueue_quote_rate_fetch`). `None` = sync fallback.
+    fn enqueue_helper_token_quote(
+        &mut self,
+        _token: &str,
+        _block_tag: Option<u64>,
+    ) -> Option<String> {
+        None
+    }
+
+    /// Drain completed background helper token-quote lookups; `Ok(v)` is the
+    /// raw helper-info JSON object shape consumed by `complete_quote_deferred`.
+    fn drain_helper_token_quotes(&mut self) -> Vec<(String, Result<Value, String>)> {
+        Vec::new()
+    }
+}
+
+/// Result of an asynchronous quote-rate fetch worker.
+/// `logs` = buffered `(level, msg)` lines (0=info, 1=warn, 2=error, 3=debug)
+/// replayed in order on the pump thread.
+#[derive(Debug, Clone)]
+pub struct QuoteRateFetchOutcome {
+    pub res: Result<Option<f64>, String>,
+    pub logs: Vec<(u8, String)>,
+    pub v2_dust_pair_downgraded: i64,
 }
 
 /// Chain RPC where every call fails (offline default).

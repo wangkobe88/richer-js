@@ -19,6 +19,7 @@ pub mod condition;
 pub mod daily_parse;
 pub mod daily_tools;
 pub mod engine;
+pub mod engine_rosters;
 pub mod engine_stats;
 pub mod exp_cleanup;
 pub mod exp_cleanup_legacy;

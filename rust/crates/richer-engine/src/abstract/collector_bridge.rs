@@ -140,6 +140,12 @@ impl SharedFa {
     pub fn with_inner<R>(&self, f: impl FnOnce(&mut richer_fa::FactorAggregator) -> R) -> R {
         f(&mut self.inner.borrow_mut())
     }
+
+    /// Shared handle to the one `FactorAggregator` instance (production roster
+    /// loader updates the same instance the collector bridge feeds).
+    pub fn inner_handle(&self) -> Rc<RefCell<richer_fa::FactorAggregator>> {
+        self.inner.clone()
+    }
 }
 
 pub struct SharedEngineFa {
@@ -148,6 +154,10 @@ pub struct SharedEngineFa {
 }
 
 impl EngineFa for SharedEngineFa {
+    fn set_market_feed_enabled(&mut self, on: bool) {
+        let g = self.inner.borrow();
+        richer_fa::FactorAggregator::set_market_feed_enabled(&g.shared_handle(), on);
+    }
     fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap> {
         richer_fa::FactorAggregator::build_factor_map(&mut self.inner.borrow_mut(), token, now_ms)
     }

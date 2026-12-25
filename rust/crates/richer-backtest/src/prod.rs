@@ -617,9 +617,6 @@ pub fn init_fa_rosters_and_fresh_profile(
     fa: &RichFa,
     init: &FaRosterInit<'_>,
 ) -> Result<(), String> {
-    fa.inner()
-        .set_roster_dir(init.roster_dir.to_string_lossy().to_string());
-
     // 1. Fresh wallet profiles (fail-fast).
     let map = <PostgrestStore as FreshWalletProfilesLoader>::load_fresh_wallet_winrates(
         init.store,
@@ -627,6 +624,17 @@ pub fn init_fa_rosters_and_fresh_profile(
     .map_err(|e| format!("新钱包画像集注入失败（freshWalletHoldPct 依赖）: {}", e))?;
     let pairs: Vec<(String, f64)> = map.into_iter().collect();
     fa.inner().set_fresh_wallet_profiles(Some(pairs));
+
+    init_fa_rosters(fa.inner(), init);
+    Ok(())
+}
+
+/// Load the 11 FA rosters only (JS live `_initializeDataSources` step 3.1;
+/// fresh wallet profiles are loaded separately by the engine lifecycle port).
+/// Failures are caught + warned (fail-open) with the same log lines as the
+/// backtest initializer.
+pub fn init_fa_rosters(fa: &richer_fa::FactorAggregator, init: &FaRosterInit<'_>) {
+    fa.set_roster_dir(init.roster_dir.to_string_lossy().to_string());
 
     // 2. smart_bot (DB) — category from wsConfig.factorParams.smartBotCategory.
     let category = init
@@ -646,7 +654,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     ) {
         Ok(wallets) => {
             let n = wallets.len();
-            fa.inner().set_smart_bot_wallets(wallets);
+            fa.set_smart_bot_wallets(wallets);
             roster_log_info(
                 init,
                 &format!(
@@ -670,7 +678,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     ) {
         Ok(wallets) => {
             let n = wallets.len();
-            fa.inner().set_sniper_wallets(wallets);
+            fa.set_sniper_wallets(wallets);
             roster_log_info(
                 init,
                 &format!(
@@ -691,7 +699,7 @@ pub fn init_fa_rosters_and_fresh_profile(
 
     // 4. 9 file rosters in JS call order.
     let copy_path = init.roster_dir.join(rosters::COPY_ROSTER_FILE);
-    match fa.inner().load_copy_wallet_roster() {
+    match fa.load_copy_wallet_roster() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -710,7 +718,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let famous_path = init.roster_dir.join(rosters::FAMOUS_COPY_FILE);
-    match fa.inner().load_famous_copy_wallets() {
+    match fa.load_famous_copy_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -728,7 +736,7 @@ pub fn init_fa_rosters_and_fresh_profile(
         ),
     }
 
-    match fa.inner().load_famous_behavior_groups_with_warnings() {
+    match fa.load_famous_behavior_groups_with_warnings() {
         Ok(parsed) => {
             for w in &parsed.warns {
                 init.logger.log(
@@ -757,7 +765,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let notorious_path = init.roster_dir.join(rosters::NOTORIOUS_FILE);
-    match fa.inner().load_notorious_wallets() {
+    match fa.load_notorious_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -776,7 +784,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let smart_path = init.roster_dir.join(rosters::SMART_MONEY_FILE);
-    match fa.inner().load_smart_money_wallets() {
+    match fa.load_smart_money_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -795,7 +803,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let machine_path = init.roster_dir.join(rosters::MACHINE_FILE);
-    match fa.inner().load_machine_wallets() {
+    match fa.load_machine_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -814,7 +822,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let sybil_path = init.roster_dir.join(rosters::SYBIL_FILE);
-    match fa.inner().load_sybil_clusters() {
+    match fa.load_sybil_clusters() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -833,7 +841,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let cheat_path = init.roster_dir.join(rosters::CHEAT_CREW_FILE);
-    match fa.inner().load_cheat_crew_wallets() {
+    match fa.load_cheat_crew_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -852,7 +860,7 @@ pub fn init_fa_rosters_and_fresh_profile(
     }
 
     let gmgn_path = init.roster_dir.join(rosters::GMGN_PROFILED_FILE);
-    match fa.inner().load_gmgn_profiled_wallets() {
+    match fa.load_gmgn_profiled_wallets() {
         Ok(set) => roster_log_info(
             init,
             &format!(
@@ -869,8 +877,6 @@ pub fn init_fa_rosters_and_fresh_profile(
             ),
         ),
     }
-
-    Ok(())
 }
 
 impl WriteSink for PostgrestBacktestClient {

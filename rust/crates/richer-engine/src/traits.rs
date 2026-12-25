@@ -291,6 +291,13 @@ pub trait FreshWalletProfilesLoader {
     fn load_fresh_wallet_winrates(&self) -> Result<BTreeMap<String, f64>, String>;
 }
 
+/// FA roster loader port (JS live `_initializeDataSources` step 3.1): loads
+/// smart_bot/sniper DB rosters + the 9 static `config/rosters` files into the
+/// engine's shared FA. Roster failures are fail-open (warn, never abort start).
+pub trait FaRosterLoader {
+    fn load_rosters(&self, roster_dir: &str, ws_config: &Value, experiment_id: Option<&str>);
+}
+
 pub trait TpaPreloadRepo {
     fn load_recent_wallet_ticks(&self, since_ms: f64) -> Result<Vec<Value>, String>;
     fn load_token_profiles(&self) -> Result<BTreeMap<String, Value>, String>;

@@ -197,6 +197,9 @@ pub trait EngineFa: PremiseState + HardExitView {
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
     fn set_pre_filter(&mut self, ranges: Option<Vec<richer_fa::prefilter::AgeRange>>);
     fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>);
+    /// JS `FourMemeFactorAggregator.setMarketFeedEnabled(on)` (live/backtest
+    /// engines opt in explicitly; default no-op for injected fakes).
+    fn set_market_feed_enabled(&mut self, _on: bool) {}
     fn clear_cheat_factors(&mut self, token: &str) -> bool;
     fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool;
     fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent>;
@@ -213,6 +216,9 @@ pub trait EngineFa: PremiseState + HardExitView {
 }
 
 impl EngineFa for FactorAggregator {
+    fn set_market_feed_enabled(&mut self, on: bool) {
+        FactorAggregator::set_market_feed_enabled(&self.shared_handle(), on);
+    }
     fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap> {
         FactorAggregator::build_factor_map(self, token, now_ms)
     }
@@ -378,6 +384,7 @@ pub struct EnginePorts {
     pub price_oracle: Option<Box<dyn PriceOracle>>,
     pub chain_rpc: Option<Box<dyn ChainRpc>>,
     pub fresh_wallet_loader: Option<Box<dyn FreshWalletProfilesLoader>>,
+    pub fa_roster_loader: Option<Box<dyn FaRosterLoader>>,
     pub stats_provider: Option<Box<dyn StatsProvider>>,
     /// Live execution seams (traders-live §4.8 / §2.2, all trait injected).
     pub live_trader_factory: Option<Box<dyn TraderFactory>>,
@@ -425,6 +432,7 @@ impl EnginePorts {
             price_oracle: None,
             chain_rpc: None,
             fresh_wallet_loader: None,
+            fa_roster_loader: None,
             stats_provider: None,
             live_trader_factory: None,
             wallet_decryptor: None,
@@ -1394,6 +1402,27 @@ impl AbstractEngine {
             }
         }
 
+        // JS live `_initializeDataSources` step 3.1: market feed opt-in then
+        // 11 roster loads (smart_bot/sniper DB + static config/rosters files).
+        // Rosters are fail-open (warn) and are a prerequisite for factor
+        // parity: without them famous/smart/sybil/notorious/machine/
+        // gmgnProfiled/cheatCrew/copy factors stay 0/null and holdersExSybil
+        // is inflated (B-LIVE-1 shadow evidence).
+        self.ports.fa.set_market_feed_enabled(true);
+        if let Some(loader) = self.ports.fa_roster_loader.as_ref() {
+            loader.load_rosters(
+                "config/rosters",
+                &self.ws_merged,
+                Some(&self.experiment_id),
+            );
+        } else {
+            let tag = self.exp_tag();
+            self.log_warn(
+                &tag,
+                "FA 名单加载跳过: FaRosterLoader 未注入（famous/smart/sybil 等因子将恒 0/null）",
+            );
+        }
+
         if self.is_live() {
             self.init_external_market_watcher()?;
         }
@@ -1464,6 +1493,64 @@ impl AbstractEngine {
             .collect();
         self.sell_legs = sell_jsv;
         self.sell_leg_scan_enabled = !self.sell_legs.is_empty();
+
+        // G4 startup summary (live cutover runbook assertions): strategy pack
+        // resolution, card config, point-type activation, gate modules and
+        // debounce parameters in one line. Roster counts are logged by the
+        // roster loader lines separately (JS live parity).
+        {
+            let pack_id = self
+                .experiment_config
+                .get("strategyId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("(none)");
+            let (pack_name, pack_version, modules_str) = match self.strategy_resolved.as_ref() {
+                Some(sr) => (
+                    sr.prop("name").js_to_string(),
+                    sr.prop("version").js_to_string(),
+                    serde_json::to_string(&jsval_to_json(&sr.prop("modules")))
+                        .unwrap_or_else(|_| "{}".to_string()),
+                ),
+                None => ("(none)".to_string(), "(none)".to_string(), "null".to_string()),
+            };
+            let (pt_active, pt_total) = match self.point_types.point_type_active_by_id.as_ref() {
+                Some(m) => (
+                    m.entries().iter().filter(|(_, v)| v.js_truthy()).count(),
+                    m.entries().len(),
+                ),
+                None => (0, 0),
+            };
+            let sell_pt_active = self
+                .point_types
+                .sell_point_type_active_by_id
+                .as_ref()
+                .map(|m| m.entries().iter().filter(|(_, v)| v.js_truthy()).count())
+                .unwrap_or(0);
+            let per_card = match self.per_card_bnb {
+                Some(v) if v.is_finite() => format!("{}", v),
+                _ => "null".to_string(),
+            };
+            let summary = format!(
+                "🚀 启动摘要 | 策略包={} v{} ({}) | 买腿={} 卖腿={} | 卡牌={} perCardBNB={} | 点位类型激活={}/{} 停用专属腿={} | 卖出点位类型激活={} | 前提确认={} | 平台={} | debounce={}ms/{}ms | modules={}",
+                pack_name,
+                pack_version,
+                pack_id,
+                buy_legs.len(),
+                sell_legs.len(),
+                self.cards_enabled,
+                per_card,
+                pt_active,
+                pt_total,
+                self.point_types.point_type_disabled_legs.len(),
+                sell_pt_active,
+                self.premise_enabled,
+                self.platforms.join("+"),
+                self.ws.signal_debounce_ms,
+                self.ws.signal_debounce_max_wait_ms,
+                modules_str,
+            );
+            self.log_info(&tag, &summary);
+        }
         self.stalled_sell_leg_scan_enabled = !stall_legs.is_empty();
         let mut stalled_after = 45.0f64;
         for leg in &stall_legs {
@@ -1607,6 +1694,7 @@ impl AbstractEngine {
         self.external_retry_failures = 0;
         self.external_last_error = None;
         self.external_degraded_alerted = false;
+        self.ports.fa.set_market_feed_enabled(false);
         self.buy_signal_throttle.clear();
         self.is_stopped = true;
         self.status = EngineStatus::Stopped;

@@ -651,3 +651,40 @@ fn layer5_single_row_lookup_deferred_complete_and_timeout() {
     assert_eq!(h3.resolver.stats.call_timeouts, 1);
     assert_eq!(h3.resolver.stats.rpc_errors, 1);
 }
+
+#[test]
+fn async_provider_results_poll_resumes_deferred_block_and_tamper_stays_pending() {
+    // Provider immediately defers (production AsyncHttpRpcProvider behavior).
+    let providers = vec![provider(
+        "ds-async",
+        Box::new(|_method, _params| Err("__deferred__:srpc1".to_string())),
+    )];
+    let mut h = harness(mk_cfg(), Some(providers));
+    let queue: richer_collector::rpc::AsyncSrProviderQueue =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    h.resolver.enable_async_provider_results(queue.clone());
+
+    h.resolver.submit(
+        1,
+        tick("0xtxdef", "0xrouter", 100.0, 0.0),
+        "0xrouter",
+        "0xtxdef",
+    );
+    assert_eq!(h.resolver.stats.block_pulls, 1);
+    assert!(h.resolver.drain_resolved().is_empty());
+
+    // Tamper: polling an empty queue leaves the item pending.
+    assert_eq!(h.resolver.poll_async_provider_results(), 0);
+    assert!(h.resolver.drain_resolved().is_empty());
+
+    // Worker completes block prefetch -> poll resumes deferred item.
+    let block = json!({"transactions": [{"hash": "0xTXdef", "from": "0xFROMdef"}]});
+    queue.lock().unwrap().push(("srpc1".to_string(), Ok(block)));
+    assert_eq!(h.resolver.poll_async_provider_results(), 1);
+    let rows = h.resolver.drain_resolved();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].row.sender_address.as_deref(), Some("0xfromdef"));
+    assert_eq!(h.resolver.stats.block_join_rows, 1);
+    assert_eq!(h.resolver.stats.block_fallback_rows, 0);
+    assert_eq!(h.resolver.stats.sender_null, 0);
+}

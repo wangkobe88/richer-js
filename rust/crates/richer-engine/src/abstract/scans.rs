@@ -439,20 +439,7 @@ impl AbstractEngine {
             Some(s) => s,
             None => return,
         };
-        let mut row = Map::new();
-        let ts = format_iso(now_from_ms(snap.minute_key * 60000.0));
-        row.insert("ts".into(), Value::String(ts));
-        row.insert("newborn_count_1h".into(), serde_json::json!(snap.newborn1h));
-        row.insert("rocket_rate_30m".into(), opt_num(snap.rocket_rate));
-        row.insert("young_mean_ret_30m".into(), opt_num(snap.young_mean_ret_pct));
-        row.insert("death_rate_30m".into(), opt_num(snap.death_rate));
-        row.insert("flow_bs_ratio_10m".into(), opt_num(snap.flow_bs_ratio));
-        row.insert("cohort_n".into(), serde_json::json!(snap.cohort_n));
-        row.insert("flow_buy_bnb".into(), serde_json::json!(snap.flow_buy_bnb));
-        row.insert("flow_sell_bnb".into(), serde_json::json!(snap.flow_sell_bnb));
-        row.insert("fed_age_ms".into(), serde_json::json!(snap.fed_age_ms));
-        row.insert("source".into(), Value::String(self.experiment_id.clone()));
-        let val = Value::Object(row);
+        let val = market_regime_snapshot_row(&self.experiment_id, &snap);
         let res = match self.ports.market_regime_repo.as_deref() {
             Some(repo) => repo.upsert_market_regime(&val).map_err(|e| e.to_string()),
             None => Err("MarketRegimeRepo 未注入".to_string()),
@@ -730,11 +717,45 @@ fn build_token_record(experiment_id: &str, info: &NewTokenInfo, platform: &str) 
     Value::Object(insert)
 }
 
-fn opt_num(v: Option<f64>) -> Value {
+/// JS `JSON.stringify(number)` DB payload encoding: integer-valued numbers
+/// (including 0.0) serialize as JSON integers so PostgREST BIGINT/INTEGER
+/// columns accept them; non-finite values become null (JS JSON.stringify).
+fn db_json_num(x: f64) -> Value {
+    if x.is_finite() {
+        richer_core::jsnum::encode_number(x)
+    } else {
+        Value::Null
+    }
+}
+
+fn db_json_opt_num(v: Option<f64>) -> Value {
     match v {
-        Some(x) if x.is_finite() => serde_json::json!(x),
+        Some(x) if x.is_finite() => richer_core::jsnum::encode_number(x),
         _ => Value::Null,
     }
+}
+
+fn market_regime_snapshot_row(
+    experiment_id: &str,
+    snap: &richer_fa::market::MarketSnapshot,
+) -> Value {
+    let mut row = Map::new();
+    let ts = format_iso(now_from_ms(snap.minute_key * 60000.0));
+    row.insert("ts".into(), Value::String(ts));
+    row.insert("newborn_count_1h".into(), db_json_num(snap.newborn1h));
+    row.insert("rocket_rate_30m".into(), db_json_opt_num(snap.rocket_rate));
+    row.insert(
+        "young_mean_ret_30m".into(),
+        db_json_opt_num(snap.young_mean_ret_pct),
+    );
+    row.insert("death_rate_30m".into(), db_json_opt_num(snap.death_rate));
+    row.insert("flow_bs_ratio_10m".into(), db_json_opt_num(snap.flow_bs_ratio));
+    row.insert("cohort_n".into(), db_json_num(snap.cohort_n));
+    row.insert("flow_buy_bnb".into(), db_json_num(snap.flow_buy_bnb));
+    row.insert("flow_sell_bnb".into(), db_json_num(snap.flow_sell_bnb));
+    row.insert("fed_age_ms".into(), db_json_num(snap.fed_age_ms));
+    row.insert("source".into(), Value::String(experiment_id.to_string()));
+    Value::Object(row)
 }
 
 fn now_from_ms(ms: f64) -> f64 {
@@ -749,4 +770,53 @@ fn format_iso(ms: f64) -> String {
 fn _keep_imports() {
     let _ = is_stall_sell_leg(None);
     let _ = jsval_to_json(&richer_strategy::strategy::value::JsVal::Null);
+}
+
+
+#[cfg(test)]
+mod db_json_num_tests {
+    use super::*;
+
+    fn snap() -> richer_fa::market::MarketSnapshot {
+        richer_fa::market::MarketSnapshot {
+            minute_key: 100.0,
+            fed_age_ms: 0.0,
+            newborn1h: 1.0,
+            cohort_n: 0.0,
+            rocket_rate: None,
+            young_mean_ret_pct: None,
+            death_rate: None,
+            flow_buy_bnb: 0.0,
+            flow_sell_bnb: 0.0,
+            flow_bs_ratio: None,
+            total_bnb: 0.0,
+            trade_count: 0.0,
+            active_wallets: 0.0,
+            active_buyers: 0.0,
+            active_sellers: 0.0,
+            avg_trade_bnb: None,
+            bnb_per_wallet: None,
+        }
+    }
+
+    #[test]
+    fn market_regime_row_encodes_integer_columns_without_decimal_point() {
+        let row = market_regime_snapshot_row("exp-1", &snap());
+        let text = row.to_string();
+        assert!(text.contains("\"newborn_count_1h\":1"), "{text}");
+        assert!(text.contains("\"cohort_n\":0"), "{text}");
+        assert!(text.contains("\"fed_age_ms\":0"), "{text}");
+        assert!(text.contains("\"flow_buy_bnb\":0"), "{text}");
+        assert!(!text.contains(":0.0"), "no float-formatted integers: {text}");
+        assert_eq!(row["source"], "exp-1");
+        // Non-finite values serialize as JSON null (DB accepts; JS stringify parity).
+        let mut s2 = snap();
+        s2.fed_age_ms = f64::NAN;
+        s2.flow_buy_bnb = f64::INFINITY;
+        s2.rocket_rate = Some(f64::NAN);
+        let row2 = market_regime_snapshot_row("exp-1", &s2);
+        assert!(row2["fed_age_ms"].is_null());
+        assert!(row2["flow_buy_bnb"].is_null());
+        assert!(row2["rocket_rate_30m"].is_null());
+    }
 }

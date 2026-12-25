@@ -15,6 +15,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
+use indexmap::IndexMap;
+
 use serde_json::{json, Value};
 
 use richer_supabase::curl_transport::{RawHttpTransport, SafeCurlTransport};
@@ -30,7 +32,7 @@ use crate::external_market::pool_discovery::{
 };
 use crate::external_market::u256::U256;
 use crate::sinks::{
-    ChainRpc, HelperTokenInfo, RawLog, Tm2TokenInfo, V3Slot0,
+    ChainRpc, HelperTokenInfo, Logger, QuoteRateFetchOutcome, RawLog, Tm2TokenInfo, V3Slot0,
 };
 use crate::types::{js_number_of, parse_int_hex};
 
@@ -253,6 +255,74 @@ impl crate::sender_resolver::SrProvider for HttpRpcProvider {
 pub fn http_provider_factory() -> crate::sender_resolver::SrProviderFactory {
     Box::new(|url: &str| -> Box<dyn crate::sender_resolver::SrProvider> {
         Box::new(HttpRpcProvider::with_curl(url))
+    })
+}
+
+/// Shared completion queue for async `SrProvider` calls (key → raw RPC result).
+pub type AsyncSrProviderQueue = std::sync::Arc<Mutex<Vec<(String, Result<Value, String>)>>>;
+
+/// Production `SrProvider` that runs each JSON-RPC request on a background
+/// thread and returns the existing resolver deferred sentinel
+/// (`__deferred__:<key>`). The resolver's deferred state machine is resumed by
+/// `SenderResolver::poll_async_provider_results` on the pump thread, so a slow
+/// dataseed block pull / tx lookup never stalls WS event processing or timers
+/// (JS resolver awaits asynchronously on the event loop).
+pub struct AsyncHttpRpcProvider {
+    url: String,
+    host: String,
+    queue: AsyncSrProviderQueue,
+    seq: std::sync::Arc<AtomicU64>,
+}
+
+impl AsyncHttpRpcProvider {
+    pub fn new(
+        url: &str,
+        queue: AsyncSrProviderQueue,
+        seq: std::sync::Arc<AtomicU64>,
+    ) -> Self {
+        Self {
+            url: url.to_string(),
+            host: host_of_url(url),
+            queue,
+            seq,
+        }
+    }
+}
+
+impl crate::sender_resolver::SrProvider for AsyncHttpRpcProvider {
+    fn host(&self) -> String {
+        self.host.clone()
+    }
+    fn request(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        let key = format!(
+            "__async_srpc_{}",
+            self.seq.fetch_add(1, Ordering::SeqCst)
+        );
+        let url = self.url.clone();
+        let queue = self.queue.clone();
+        let key_for_thread = key.clone();
+        let method = method.to_string();
+        let params = params.clone();
+        std::thread::spawn(move || {
+            let mut inner = HttpRpcProvider::with_curl(url);
+            let res = crate::sender_resolver::SrProvider::request(&mut inner, &method, &params);
+            if let Ok(mut q) = queue.lock() {
+                q.push((key_for_thread, res));
+            }
+        });
+        Err(format!("__deferred__:{}", key))
+    }
+}
+
+/// Factory producing [`AsyncHttpRpcProvider`] bound to a shared completion
+/// queue. Production wiring pairs this with
+/// `SenderResolver::enable_async_provider_results`.
+pub fn async_http_provider_factory(
+    queue: AsyncSrProviderQueue,
+) -> crate::sender_resolver::SrProviderFactory {
+    let seq = std::sync::Arc::new(AtomicU64::new(1));
+    Box::new(move |url: &str| -> Box<dyn crate::sender_resolver::SrProvider> {
+        Box::new(AsyncHttpRpcProvider::new(url, queue.clone(), seq.clone()))
     })
 }
 
@@ -580,6 +650,265 @@ fn decode_observations(data: &str) -> Result<Observations, String> {
 
 // ───────────────────────────── ChainRpc / EvmRpc adapter ─────────────────────────────
 
+
+// ───────────────────────────── background RPC pool ─────────────────────────────
+
+struct BufferingLogger {
+    logs: std::sync::Arc<Mutex<Vec<(u8, String)>>>,
+}
+
+impl Logger for BufferingLogger {
+    fn info(&self, msg: &str) {
+        if let Ok(mut g) = self.logs.lock() {
+            g.push((0, msg.to_string()));
+        }
+    }
+    fn warn(&self, msg: &str) {
+        if let Ok(mut g) = self.logs.lock() {
+            g.push((1, msg.to_string()));
+        }
+    }
+    fn error(&self, msg: &str) {
+        if let Ok(mut g) = self.logs.lock() {
+            g.push((2, msg.to_string()));
+        }
+    }
+    fn debug(&self, msg: &str) {
+        if let Ok(mut g) = self.logs.lock() {
+            g.push((3, msg.to_string()));
+        }
+    }
+}
+
+enum BgRpcJob {
+    QuoteRate {
+        key: String,
+        platform: crate::config::Platform,
+        rpc_url: String,
+        quote: String,
+        bnb_usd: f64,
+        min_wbnb: f64,
+        decimals: Vec<(String, f64)>,
+    },
+    HelperTokenQuote {
+        key: String,
+        rpc_url: String,
+        helper_url: Option<String>,
+        token_manager_v2: String,
+        token: String,
+        block_tag: Option<u64>,
+    },
+}
+
+enum BgRpcDone {
+    QuoteRate(String, QuoteRateFetchOutcome),
+    HelperTokenQuote(String, Result<Value, String>),
+}
+
+fn helper_info_to_value(info: &HelperTokenInfo) -> Value {
+    json!({
+        "version": info.version,
+        "tokenManager": info.token_manager,
+        "quote": info.quote,
+        "lastPrice": info.last_price,
+        "tradingFeeRate": info.trading_fee_rate,
+        "minTradingFee": info.min_trading_fee,
+        "launchTime": info.launch_time,
+        "offers": info.offers,
+        "maxOffers": info.max_offers,
+        "funds": info.funds,
+        "maxFunds": info.max_funds,
+        "liquidityAdded": info.liquidity_added,
+    })
+}
+
+fn run_bg_job(job: BgRpcJob) -> BgRpcDone {
+    match job {
+        BgRpcJob::QuoteRate {
+            key,
+            platform,
+            rpc_url,
+            quote,
+            bnb_usd,
+            min_wbnb,
+            decimals,
+        } => {
+            let mut client = CurlRpc::new(&rpc_url);
+            let mut cache: IndexMap<String, f64> = IndexMap::new();
+            for (k, v) in decimals {
+                cache.insert(k, v);
+            }
+            let logs = std::sync::Arc::new(Mutex::new(Vec::<(u8, String)>::new()));
+            let logger = BufferingLogger { logs: logs.clone() };
+            let mut dust = 0i64;
+            let res = crate::quote_rate::fetch_quote_rate_from_rpc(
+                platform,
+                &mut client,
+                &mut cache,
+                &quote,
+                bnb_usd,
+                min_wbnb,
+                &mut dust,
+                &logger,
+            );
+            let logs_v = match logs.lock() {
+                Ok(mut g) => std::mem::take(&mut *g),
+                Err(p) => std::mem::take(&mut *p.into_inner()),
+            };
+            BgRpcDone::QuoteRate(
+                key,
+                QuoteRateFetchOutcome {
+                    res,
+                    logs: logs_v,
+                    v2_dust_pair_downgraded: dust,
+                },
+            )
+        }
+        BgRpcJob::HelperTokenQuote {
+            key,
+            rpc_url,
+            helper_url,
+            token_manager_v2,
+            token,
+            block_tag,
+        } => {
+            let mut client = CurlRpc::new(&rpc_url);
+            if let Some(h) = helper_url {
+                client = client.with_helper_url(h);
+            }
+            client = client.with_token_manager_v2(token_manager_v2);
+            let res = client
+                .helper_get_token_info(&token, block_tag)
+                .map(|info| helper_info_to_value(&info));
+            BgRpcDone::HelperTokenQuote(key, res)
+        }
+    }
+}
+
+struct BackgroundRpcPool {
+    tx: std::sync::mpsc::Sender<BgRpcJob>,
+    done: std::sync::Arc<Mutex<Vec<BgRpcDone>>>,
+    quote_seq: u64,
+    helper_seq: u64,
+}
+
+impl BackgroundRpcPool {
+    const WORKERS: usize = 4;
+
+    fn new() -> Self {
+        let (tx, rx) = std::sync::mpsc::channel::<BgRpcJob>();
+        let rx = std::sync::Arc::new(Mutex::new(rx));
+        let done = std::sync::Arc::new(Mutex::new(Vec::<BgRpcDone>::new()));
+        for _ in 0..Self::WORKERS {
+            let rx = rx.clone();
+            let done = done.clone();
+            std::thread::spawn(move || loop {
+                let job = {
+                    let g = match rx.lock() {
+                        Ok(g) => g,
+                        Err(p) => p.into_inner(),
+                    };
+                    g.recv()
+                };
+                let job = match job {
+                    Ok(j) => j,
+                    Err(_) => break,
+                };
+                let out = run_bg_job(job);
+                if let Ok(mut d) = done.lock() {
+                    d.push(out);
+                }
+            });
+        }
+        Self {
+            tx,
+            done,
+            quote_seq: 0,
+            helper_seq: 0,
+        }
+    }
+
+    fn enqueue_quote(
+        &mut self,
+        platform: crate::config::Platform,
+        rpc_url: &str,
+        quote: &str,
+        bnb_usd: f64,
+        min_wbnb: f64,
+        decimals_snapshot: &[(String, f64)],
+    ) -> String {
+        self.quote_seq += 1;
+        let key = format!("__async_quote_{}", self.quote_seq);
+        let job = BgRpcJob::QuoteRate {
+            key: key.clone(),
+            platform,
+            rpc_url: rpc_url.to_string(),
+            quote: quote.to_string(),
+            bnb_usd,
+            min_wbnb,
+            decimals: decimals_snapshot.to_vec(),
+        };
+        let _ = self.tx.send(job);
+        key
+    }
+
+    fn enqueue_helper(
+        &mut self,
+        rpc_url: &str,
+        helper_url: Option<&str>,
+        token_manager_v2: &str,
+        token: &str,
+        block_tag: Option<u64>,
+    ) -> String {
+        self.helper_seq += 1;
+        let key = format!("__async_helper_{}", self.helper_seq);
+        let job = BgRpcJob::HelperTokenQuote {
+            key: key.clone(),
+            rpc_url: rpc_url.to_string(),
+            helper_url: helper_url.map(|s| s.to_string()),
+            token_manager_v2: token_manager_v2.to_string(),
+            token: token.to_string(),
+            block_tag,
+        };
+        let _ = self.tx.send(job);
+        key
+    }
+
+    fn take_quote_results(&self) -> Vec<(String, QuoteRateFetchOutcome)> {
+        let mut g = match self.done.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        let mut out = Vec::new();
+        let mut keep = Vec::new();
+        for item in g.drain(..) {
+            match item {
+                BgRpcDone::QuoteRate(k, o) => out.push((k, o)),
+                other => keep.push(other),
+            }
+        }
+        *g = keep;
+        out
+    }
+
+    fn take_helper_results(&self) -> Vec<(String, Result<Value, String>)> {
+        let mut g = match self.done.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        let mut out = Vec::new();
+        let mut keep = Vec::new();
+        for item in g.drain(..) {
+            match item {
+                BgRpcDone::HelperTokenQuote(k, r) => out.push((k, r)),
+                other => keep.push(other),
+            }
+        }
+        *g = keep;
+        out
+    }
+}
+
 /// Production `sinks::ChainRpc` + external-market `EvmRpc` adapter over
 /// JSON-RPC HTTP (ethers-compatible calldata/result encoding).
 ///
@@ -600,6 +929,12 @@ pub struct CurlRpc {
     /// TokenManager2 address used by `_tokenInfos(address)` (JS
     /// `contracts.tokenManagerV2`; default matches `config/default.json`).
     pub token_manager_v2: String,
+    /// True only when every client is a real curl transport (production).
+    /// Custom injected transports (tests/fixtures) stay synchronous.
+    curl_backed: bool,
+    /// Lazily-created background worker pool for quote-rate fetches and helper
+    /// token-quote lookups (production only; `curl_backed`).
+    async_pool: Option<BackgroundRpcPool>,
     client: RpcClient,
     helper_client: Option<RpcClient>,
     logs_client: Option<RpcClient>,
@@ -623,6 +958,8 @@ impl CurlRpc {
             token_create_backfill_url: None,
             token_create_backfill_client: None,
             token_manager_v2: FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
+            curl_backed: true,
+            async_pool: None,
         }
     }
 
@@ -643,6 +980,8 @@ impl CurlRpc {
             token_create_backfill_url: None,
             token_create_backfill_client: None,
             token_manager_v2: FM_DEFAULT_TOKEN_MANAGER_V2.to_string(),
+            curl_backed: false,
+            async_pool: None,
         }
     }
 
@@ -676,6 +1015,7 @@ impl CurlRpc {
         transport: Box<dyn JsonRpcTransport>,
     ) -> Self {
         let h = helper_url.into();
+        self.curl_backed = false;
         self.helper_client = Some(RpcClient::new(h.clone(), transport));
         self.helper_url = Some(h);
         self
@@ -698,6 +1038,7 @@ impl CurlRpc {
         transport: Box<dyn JsonRpcTransport>,
     ) -> Self {
         let u = logs_url.into();
+        self.curl_backed = false;
         self.logs_client =
             Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
         self.logs_url = Some(u);
@@ -720,6 +1061,7 @@ impl CurlRpc {
         transport: Box<dyn JsonRpcTransport>,
     ) -> Self {
         let u = url.into();
+        self.curl_backed = false;
         self.quote_backfill_client =
             Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
         self.quote_backfill_url = Some(u);
@@ -746,6 +1088,7 @@ impl CurlRpc {
         transport: Box<dyn JsonRpcTransport>,
     ) -> Self {
         let u = url.into();
+        self.curl_backed = false;
         self.token_create_backfill_client =
             Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
         self.token_create_backfill_url = Some(u.clone());
@@ -1024,6 +1367,60 @@ impl ChainRpc for CurlRpc {
         }
         let raw = self.call_data(crate::config::PANCAKE_V2_ROUTER, &out, None)?;
         decode_uint_array(&raw)
+    }
+
+    fn enqueue_quote_rate_fetch(
+        &mut self,
+        platform: crate::config::Platform,
+        quote: &str,
+        bnb_usd: f64,
+        min_wbnb: f64,
+        decimals_snapshot: &[(String, f64)],
+    ) -> Option<String> {
+        if !self.curl_backed {
+            return None;
+        }
+        let pool = self.async_pool.get_or_insert_with(BackgroundRpcPool::new);
+        Some(pool.enqueue_quote(
+            platform,
+            &self.rpc_url,
+            quote,
+            bnb_usd,
+            min_wbnb,
+            decimals_snapshot,
+        ))
+    }
+
+    fn drain_quote_rate_fetches(&mut self) -> Vec<(String, QuoteRateFetchOutcome)> {
+        match self.async_pool.as_ref() {
+            Some(pool) => pool.take_quote_results(),
+            None => Vec::new(),
+        }
+    }
+
+    fn enqueue_helper_token_quote(
+        &mut self,
+        token: &str,
+        block_tag: Option<u64>,
+    ) -> Option<String> {
+        if !self.curl_backed {
+            return None;
+        }
+        let pool = self.async_pool.get_or_insert_with(BackgroundRpcPool::new);
+        Some(pool.enqueue_helper(
+            &self.rpc_url,
+            self.helper_url.as_deref(),
+            &self.token_manager_v2,
+            token,
+            block_tag,
+        ))
+    }
+
+    fn drain_helper_token_quotes(&mut self) -> Vec<(String, Result<Value, String>)> {
+        match self.async_pool.as_ref() {
+            Some(pool) => pool.take_helper_results(),
+            None => Vec::new(),
+        }
     }
 
     fn get_block_number(&mut self) -> Result<u64, String> {
@@ -1353,4 +1750,58 @@ fn _reserved_bool(data: &str) -> Result<bool, String> {
 #[allow(dead_code)]
 fn _reserved_slot0(data: &str) -> Result<Slot0, String> {
     decode_slot0(data)
+}
+
+
+#[cfg(test)]
+mod bg_pool_tests {
+    use super::*;
+
+    #[test]
+    fn helper_info_to_value_roundtrips_expected_camel_case_shape() {
+        let info = HelperTokenInfo {
+            version: "1".into(),
+            token_manager: "0xtm".into(),
+            quote: "0xq".into(),
+            last_price: "10".into(),
+            trading_fee_rate: "2".into(),
+            min_trading_fee: "3".into(),
+            launch_time: "4".into(),
+            offers: "5".into(),
+            max_offers: "6".into(),
+            funds: "7".into(),
+            max_funds: "8".into(),
+            liquidity_added: true,
+        };
+        let v = helper_info_to_value(&info);
+        assert_eq!(v["version"], "1");
+        assert_eq!(v["tokenManager"], "0xtm");
+        assert_eq!(v["quote"], "0xq");
+        assert_eq!(v["lastPrice"], "10");
+        assert_eq!(v["tradingFeeRate"], "2");
+        assert_eq!(v["minTradingFee"], "3");
+        assert_eq!(v["launchTime"], "4");
+        assert_eq!(v["offers"], "5");
+        assert_eq!(v["maxOffers"], "6");
+        assert_eq!(v["funds"], "7");
+        assert_eq!(v["maxFunds"], "8");
+        assert_eq!(v["liquidityAdded"], true);
+    }
+
+    #[test]
+    fn default_chainrpc_async_hooks_are_noop_sync_fallback() {
+        let mut rpc = crate::sinks::UnavailableChainRpc;
+        assert!(rpc
+            .enqueue_quote_rate_fetch(
+                crate::config::Platform::Flap,
+                "0xq",
+                0.0,
+                0.01,
+                &[]
+            )
+            .is_none());
+        assert!(rpc.drain_quote_rate_fetches().is_empty());
+        assert!(rpc.enqueue_helper_token_quote("0xt", None).is_none());
+        assert!(rpc.drain_helper_token_quotes().is_empty());
+    }
 }

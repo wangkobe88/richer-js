@@ -349,6 +349,15 @@ struct PendingQuoteRate {
     state: Option<QuoteFetchState>,
 }
 
+/// JS `_fetchLaunchPriceBnb` awaits a fresh quote-rate read only to convert
+/// `maxRaising` into launch price P0; production runs it on the background RPC
+/// pool so FourMeme token creates never stall the pump loop.
+struct PendingLaunchPriceQuote {
+    deferred_key: String,
+    token: String,
+    max_raising_wei: String,
+}
+
 enum QuoteRateStart {
     Done(Option<f64>),
     Deferred {
@@ -497,11 +506,15 @@ pub struct Collector {
     timer_trace: Option<Rc<RefCell<TimerTrace>>>,
     timer_ids: HashMap<&'static str, u64>,
     pending_quote_rates: Vec<PendingQuoteRate>,
+    pending_launch_price_quotes: Vec<PendingLaunchPriceQuote>,
     pending_token_quotes: Vec<PendingTokenQuote>,
     quote_conv_results: HashMap<u64, Option<f64>>,
     wss_bridge: Rc<RefCell<WssBridgeQueue>>,
     wss_bridge_active: IndexMap<u64, (String, String)>,
     wss_bridge_results: Vec<(String, Result<Value, String>)>,
+    /// Re-entrancy guard for `poll_async_rpc_results` (token_quote retry path
+    /// calls `pump_timers(None)` recursively while handling a completion).
+    async_poll_active: bool,
 }
 
 impl Collector {
@@ -608,11 +621,13 @@ impl Collector {
             timer_trace: None,
             timer_ids: HashMap::new(),
             pending_quote_rates: Vec::new(),
+            pending_launch_price_quotes: Vec::new(),
             pending_token_quotes: Vec::new(),
             quote_conv_results: HashMap::new(),
             wss_bridge: Rc::new(RefCell::new(WssBridgeQueue::default())),
             wss_bridge_active: IndexMap::new(),
             wss_bridge_results: Vec::new(),
+            async_poll_active: false,
         }
     }
 
@@ -2224,6 +2239,33 @@ impl Collector {
         }
         let mut quote_bnb_rate = 1.0;
         if quote_raw != ZERO_ADDRESS {
+            if self.quote_rate_stub.is_none()
+                && self.quote_rate_stub_seq.is_none()
+                && self.quote_rate_stub_throw.is_none()
+            {
+                let decimals_snapshot: Vec<(String, f64)> = self
+                    .quote_decimals_cache
+                    .iter()
+                    .map(|(k, v)| (k.clone(), *v))
+                    .collect();
+                let platform = self.platform;
+                let bnb_usd = self.bnb_usd;
+                let min_wbnb = self.cfg.quote_rate.v2_min_wbnb_reserve;
+                if let Some(key) = self.rpc.enqueue_quote_rate_fetch(
+                    platform,
+                    &quote_raw,
+                    bnb_usd,
+                    min_wbnb,
+                    &decimals_snapshot,
+                ) {
+                    self.pending_launch_price_quotes.push(PendingLaunchPriceQuote {
+                        deferred_key: key,
+                        token: tk,
+                        max_raising_wei: max_raising,
+                    });
+                    return;
+                }
+            }
             match self.fetch_quote_rate_from_rpc(&quote_raw) {
                 Ok(Some(rate)) if rate > 0.0 => quote_bnb_rate = rate,
                 Ok(_) => return,
@@ -2313,21 +2355,29 @@ impl Collector {
         loop {
             let res: Result<crate::sinks::HelperTokenInfo, String> = match first_result.take() {
                 Some(r) => r,
-                None => match self
-                    .rpc
-                    .helper_get_token_info(&state.token, state.block_tag)
-                {
-                    Ok(info) => Ok(info),
-                    Err(msg) => match msg.strip_prefix("__deferred__:") {
-                        Some(key) => {
-                            return TokenQuoteStart::Deferred {
-                                key: key.to_string(),
-                                state,
+                None => {
+                    if let Some(key) = self
+                        .rpc
+                        .enqueue_helper_token_quote(&state.token, state.block_tag)
+                    {
+                        return TokenQuoteStart::Deferred { key, state };
+                    }
+                    match self
+                        .rpc
+                        .helper_get_token_info(&state.token, state.block_tag)
+                    {
+                        Ok(info) => Ok(info),
+                        Err(msg) => match msg.strip_prefix("__deferred__:") {
+                            Some(key) => {
+                                return TokenQuoteStart::Deferred {
+                                    key: key.to_string(),
+                                    state,
+                                }
                             }
-                        }
-                        None => Err(msg),
-                    },
-                },
+                            None => Err(msg),
+                        },
+                    }
+                }
             };
             match res {
                 Ok(info) => {
@@ -2489,6 +2539,29 @@ impl Collector {
                 }
             }
             return self.finish_quote_fetch_result(quote, res);
+        }
+        // Production background execution: JS `_fetchQuoteRateFromRpc` is
+        // async/off-event-loop; running its multi-RPC chain synchronously here
+        // would stall WS event processing and timers for seconds. The deferred
+        // key is completed by `poll_async_rpc_results` and routed through the
+        // same pending_quote_rates waiters path as the sync/deferred state
+        // machine.
+        let platform = self.platform;
+        let bnb_usd = self.bnb_usd;
+        let min_wbnb = self.cfg.quote_rate.v2_min_wbnb_reserve;
+        let decimals_snapshot: Vec<(String, f64)> = self
+            .quote_decimals_cache
+            .iter()
+            .map(|(k, v)| (k.clone(), *v))
+            .collect();
+        if let Some(key) = self.rpc.enqueue_quote_rate_fetch(
+            platform,
+            quote,
+            bnb_usd,
+            min_wbnb,
+            &decimals_snapshot,
+        ) {
+            return QuoteRateStart::Deferred { key, state: None };
         }
         let platform = self.platform;
         let bnb_usd = self.bnb_usd;
@@ -3053,7 +3126,7 @@ impl Collector {
                     }
                 }
             };
-            let rate: Option<f64> = match progress {
+            match progress {
                 QuoteFetchProgress::Deferred { key: next_key, state } => {
                     pending.deferred_key = next_key;
                     pending.state = Some(state);
@@ -3061,66 +3134,163 @@ impl Collector {
                     return;
                 }
                 QuoteFetchProgress::Done(res) => {
-                    let now = self.now();
-                    match res {
-                        Ok(r) => {
-                            self.quote_rates.set_result(&pending.quote, r, now);
-                            r
-                        }
-                        Err(msg) => {
-                            let neg_s = js_num_to_string(jsnum::round(
-                                self.cfg.quote_rate.neg_ttl_ms / 1000.0,
-                            ));
-                            self.log_warn(&format!(
-                                "quote 汇率获取失败(负缓存{}s): quote={} {}",
-                                neg_s, pending.quote, msg
-                            ));
-                            self.quote_rates.set_negative(&pending.quote, now);
-                            None
-                        }
-                    }
-                }
-            };
-            for w in pending.waiters {
-                match w {
-                    QuoteRateWaiter::RefreshOnly => {}
-                    QuoteRateWaiter::External(id) => {
-                        if self.platform == Platform::Flap {
-                            self.increment_quote_conversion_await(0.0);
-                        }
-                        self.quote_conv_results.insert(id, rate);
-                    }
-                    QuoteRateWaiter::FmTrade(trade) => {
-                        self.finish_fm_after_conversion(
-                            trade,
-                            &pending.quote,
-                            rate,
-                            resolver.as_deref_mut(),
-                        );
-                    }
-                    QuoteRateWaiter::FlTrade(trade) => {
-                        if self.platform == Platform::Flap {
-                            self.increment_quote_conversion_await(0.0);
-                        }
-                        self.finish_fl_after_conversion(
-                            trade,
-                            &pending.quote,
-                            rate,
-                            resolver.as_deref_mut(),
-                        );
-                    }
-                    QuoteRateWaiter::FmGraduation { grad } => {
-                        self.finish_fm_graduation(&pending.quote, rate, grad);
-                    }
-                    QuoteRateWaiter::FlGraduation { grad } => {
-                        if self.platform == Platform::Flap {
-                            self.increment_quote_conversion_await(0.0);
-                        }
-                        self.finish_fl_graduation(Some(&pending.quote), rate, grad);
-                    }
+                    self.finish_quote_rate_pending(pending, res, resolver);
                 }
             }
         }
+    }
+
+    /// Apply a resolved quote-rate fetch result to the cache and fan out to
+    /// any pending waiters (shared by the sync/deferred transport path and the
+    /// production background worker path).
+    fn finish_quote_rate_pending(
+        &mut self,
+        pending: PendingQuoteRate,
+        res: Result<Option<f64>, String>,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        let now = self.now();
+        let rate: Option<f64> = match res {
+            Ok(r) => {
+                self.quote_rates.set_result(&pending.quote, r, now);
+                r
+            }
+            Err(msg) => {
+                let neg_s = js_num_to_string(jsnum::round(
+                    self.cfg.quote_rate.neg_ttl_ms / 1000.0,
+                ));
+                self.log_warn(&format!(
+                    "quote 汇率获取失败(负缓存{}s): quote={} {}",
+                    neg_s, pending.quote, msg
+                ));
+                self.quote_rates.set_negative(&pending.quote, now);
+                None
+            }
+        };
+        for w in pending.waiters {
+            match w {
+                QuoteRateWaiter::RefreshOnly => {}
+                QuoteRateWaiter::External(id) => {
+                    if self.platform == Platform::Flap {
+                        self.increment_quote_conversion_await(0.0);
+                    }
+                    self.quote_conv_results.insert(id, rate);
+                }
+                QuoteRateWaiter::FmTrade(trade) => {
+                    self.finish_fm_after_conversion(
+                        trade,
+                        &pending.quote,
+                        rate,
+                        resolver.as_deref_mut(),
+                    );
+                }
+                QuoteRateWaiter::FlTrade(trade) => {
+                    if self.platform == Platform::Flap {
+                        self.increment_quote_conversion_await(0.0);
+                    }
+                    self.finish_fl_after_conversion(
+                        trade,
+                        &pending.quote,
+                        rate,
+                        resolver.as_deref_mut(),
+                    );
+                }
+                QuoteRateWaiter::FmGraduation { grad } => {
+                    self.finish_fm_graduation(&pending.quote, rate, grad);
+                }
+                QuoteRateWaiter::FlGraduation { grad } => {
+                    if self.platform == Platform::Flap {
+                        self.increment_quote_conversion_await(0.0);
+                    }
+                    self.finish_fl_graduation(Some(&pending.quote), rate, grad);
+                }
+            }
+        }
+    }
+
+    /// Apply a background quote-rate result to a pending `finish_launch_price_bnb`
+    /// computation (JS `_fetchLaunchPriceBnb`: failure silently keeps the
+    /// platform-constant fallback, rate<=0/null returns without setting P0).
+    fn finish_launch_price_quote(
+        &mut self,
+        pending: PendingLaunchPriceQuote,
+        res: Result<Option<f64>, String>,
+    ) {
+        match res {
+            Ok(Some(rate)) if rate > 0.0 => {
+                if let Some(p0) = p0_bnb(&pending.max_raising_wei, rate) {
+                    if let Some(f) = self.factor.as_mut() {
+                        f.set_launch_price_bnb(&pending.token, p0);
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(msg) => {
+                self.log_debug(&format!(
+                    "发行价反解失败(回落常量): token={} {}",
+                    pending.token, msg
+                ));
+            }
+        }
+    }
+
+    /// Replay buffered worker logs in order on the pump thread (level:
+    /// 0=info 1=warn 2=error 3=debug).
+    fn replay_buffered_logs(&self, logs: &[(u8, String)]) {
+        for (level, msg) in logs {
+            match level {
+                0 => self.logger.info(msg),
+                1 => self.logger.warn(msg),
+                2 => self.logger.error(msg),
+                _ => self.logger.debug(msg),
+            }
+        }
+    }
+
+    /// Drain background RPC completions (quote-rate fetches + helper token
+    /// quotes) and resume their pending entries/waiters.
+    pub fn poll_async_rpc_results(
+        &mut self,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        if self.async_poll_active {
+            return;
+        }
+        self.async_poll_active = true;
+        loop {
+            let quotes = self.rpc.drain_quote_rate_fetches();
+            let helpers = self.rpc.drain_helper_token_quotes();
+            if quotes.is_empty() && helpers.is_empty() {
+                break;
+            }
+            for (key, outcome) in quotes {
+                self.replay_buffered_logs(&outcome.logs);
+                if outcome.v2_dust_pair_downgraded != 0 {
+                    self.stats.v2_dust_pair_downgraded += outcome.v2_dust_pair_downgraded;
+                }
+                if let Some(pos) = self
+                    .pending_quote_rates
+                    .iter()
+                    .position(|p| p.deferred_key == key)
+                {
+                    let pending = self.pending_quote_rates.remove(pos);
+                    self.finish_quote_rate_pending(pending, outcome.res, resolver.as_deref_mut());
+                    continue;
+                }
+                if let Some(pos) = self
+                    .pending_launch_price_quotes
+                    .iter()
+                    .position(|p| p.deferred_key == key)
+                {
+                    let pending = self.pending_launch_price_quotes.remove(pos);
+                    self.finish_launch_price_quote(pending, outcome.res);
+                }
+            }
+            for (key, res) in helpers {
+                self.complete_quote_deferred(&key, res, resolver.as_deref_mut());
+            }
+        }
+        self.async_poll_active = false;
     }
 
     // ── Tick pipeline ──────────────────────────────────────────────────
@@ -4001,6 +4171,7 @@ impl Collector {
         &mut self,
         mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
     ) {
+        self.poll_async_rpc_results(resolver.as_deref_mut());
         let mut guard = 0;
         loop {
             guard += 1;

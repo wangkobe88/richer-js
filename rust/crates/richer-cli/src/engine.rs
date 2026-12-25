@@ -1035,6 +1035,11 @@ impl EnginePortsFactory for ProductionPortsFactory {
         let collector_logger: Rc<dyn richer_collector::sinks::Logger> =
             Rc::new(CollectorLoggerFromEngine::new(engine_logger_rc.clone()));
         let shared_fa = SharedFa::new(fa, collector_clock.clone(), collector_logger.clone());
+        let live_roster_loader = crate::engine_rosters::LiveFaRosterLoader {
+            store: self.store.clone(),
+            fa: shared_fa.inner_handle(),
+            logger: engine_logger_rc.clone(),
+        };
 
         // Production collector host (non-dry-run only). Construction is still
         // zero-I/O: ThreadedWsTransport/CurlRpc/SupabaseDbClient do not open
@@ -1072,13 +1077,22 @@ impl EnginePortsFactory for ProductionPortsFactory {
                 self.base_root.get("senderResolve"),
             );
             let resolver = if sr_cfg.enabled {
-                Some(richer_collector::sender_resolver::SenderResolver::new(
+                let mut r = richer_collector::sender_resolver::SenderResolver::new(
                     sr_cfg,
                     collector_env.clone(),
                     collector_clock.clone(),
                     collector_logger.clone(),
                     None,
-                ))
+                );
+                // Resolver fallback RPCs (block prefetch / single-tx lookup) run
+                // on background workers so a slow dataseed call never stalls the
+                // collector pump loop (JS awaits asynchronously).
+                let queue = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+                r.set_provider_factory(
+                    richer_collector::rpc::async_http_provider_factory(queue.clone()),
+                );
+                r.enable_async_provider_results(queue);
+                Some(r)
             } else {
                 None
             };
@@ -1216,6 +1230,7 @@ impl EnginePortsFactory for ProductionPortsFactory {
         ports.price_oracle = Some(Box::new(price_oracle));
         ports.chain_rpc = Some(Box::new(chain_rpc));
         ports.fresh_wallet_loader = Some(Box::new(self.store.clone()));
+        ports.fa_roster_loader = Some(Box::new(live_roster_loader));
         ports.live_trader_factory = Some(Box::new(trader_factory));
         ports.wallet_decryptor = Some(Box::new(CryptoUtils::from_env(&self.env, None)));
         ports.env = Some(Box::new(self.env.clone()));
