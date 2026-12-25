@@ -83,11 +83,11 @@ pub fn tick_price_outlier_truthy(v: &Value) -> bool {
 }
 
 fn serde_value_to_json(v: &JsonValue) -> Value {
-    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+    crate::js_json::to_serde_value(v)
 }
 
 fn serde_to_js_json(v: &Value) -> JsonValue {
-    crate::js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null)
+    crate::js_json::from_serde_value(v)
 }
 
 fn num_json(x: f64) -> Value {

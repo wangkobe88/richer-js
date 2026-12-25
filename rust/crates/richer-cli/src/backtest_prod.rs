@@ -586,7 +586,8 @@ impl BacktestEngineRun for ProdBacktestEngine {
             self.db.clone(),
             cfg.write_buffer_enabled,
             self.sleeper.clone(),
-        );
+        )
+        .with_async_direct_signal_inserts(true);
         let mut replay = ReplayEngine::new(
             replay_cfg,
             self.clock.clone(),

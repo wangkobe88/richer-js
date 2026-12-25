@@ -179,6 +179,11 @@ impl TickDebouncer {
         self.stats.clone()
     }
 
+    /// Whether `token` currently has a pending debounce slot (`pending.has(token)`).
+    pub fn is_pending(&self, token: &str) -> bool {
+        self.pending.position(token).is_some()
+    }
+
     pub fn pending_snapshot(&self) -> Vec<(String, TickEntrySnapshot)> {
         let real = self.mode == DebounceMode::Real;
         self.pending
@@ -305,13 +310,18 @@ impl TickDebouncer {
         }
         let debounce_num = self.debounce_ms.to_number();
         let max_wait_num = self.max_wait_ms.to_number();
-        let snapshot = self.pending.entries_snapshot();
+        // Move entries out (no per-entry tick/string clone for non-due slots);
+        // due entries fire in original insertion order and are omitted from
+        // the rebuilt map — identical to snapshot + remove loop.
+        let entries = std::mem::take(&mut self.pending).into_entries();
+        let mut keep: Vec<(String, TdEntry)> = Vec::with_capacity(entries.len());
         let mut out = Vec::new();
-        for (token, e) in snapshot {
+        for (token, e) in entries {
             let silent = now_ts - e.last_touch.to_number();
             let since_burst = now_ts - e.burst_start.to_number();
             let due = (silent >= debounce_num) || (max_wait_num > 0.0 && since_burst >= max_wait_num);
             if !due {
+                keep.push((token, e));
                 continue;
             }
             let due_silent = js::js_plus_then_to_number(&e.last_touch, &self.debounce_ms);
@@ -321,14 +331,14 @@ impl TickDebouncer {
                 f64::INFINITY
             };
             let fire_ts = js::js_math_min(due_silent, due_burst);
-            self.pending.remove(&token);
             self.stats.fired += 1;
             out.push(TickFireEvent {
                 token,
-                tick: e.tick.clone(),
+                tick: e.tick,
                 fire_ts: JsNum::Number(fire_ts),
             });
         }
+        self.pending = OrderedMap::from_entries(keep);
         out
     }
 

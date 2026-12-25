@@ -605,5 +605,5 @@ pub fn build_signal_row(
         metadata,
         created_at_ms,
     );
-    signal.to_database_format()
+    signal.into_database_format()
 }

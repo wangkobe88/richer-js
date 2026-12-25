@@ -40,11 +40,11 @@ use crate::write_buffer::{
 };
 
 fn js_to_serde(v: &JsonValue) -> Value {
-    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+    js_json::to_serde_value(v)
 }
 
 fn serde_to_js(v: &Value) -> JsonValue {
-    js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null)
+    js_json::from_serde_value(v)
 }
 
 fn js_obj_to_serde(entries: Vec<(&str, JsonValue)>) -> Value {
@@ -1024,6 +1024,11 @@ pub struct ProdReplaySink {
     pub clock: Arc<dyn Clock>,
     pub logger: Arc<dyn Logger>,
     buffer: Option<BacktestWriteBuffer<'static, PostgrestBacktestClient>>,
+    /// Fire-and-forget blocked-signal INSERTs (JS `_persistFactorSellFilterSignal`
+    /// is not awaited). Off by default so direct-write tests/fixtures stay
+    /// deterministic; production CLI opts in.
+    async_direct_signal_inserts: bool,
+    direct_write_handles: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl ProdReplaySink {
@@ -1058,6 +1063,38 @@ impl ProdReplaySink {
             clock,
             logger,
             buffer,
+            async_direct_signal_inserts: false,
+            direct_write_handles: Vec::new(),
+        }
+    }
+
+    /// Opt into JS fire-and-forget direct blocked-signal inserts (production
+    /// CLI only; default stays synchronous for fixture/test determinism).
+    pub fn with_async_direct_signal_inserts(mut self, enabled: bool) -> Self {
+        self.async_direct_signal_inserts = enabled;
+        self
+    }
+
+    fn reap_finished_direct_writes(&mut self) {
+        if self.direct_write_handles.is_empty() {
+            return;
+        }
+        let handles = std::mem::take(&mut self.direct_write_handles);
+        let mut keep = Vec::with_capacity(handles.len());
+        for h in handles {
+            if h.is_finished() {
+                let _ = h.join();
+            } else {
+                keep.push(h);
+            }
+        }
+        self.direct_write_handles = keep;
+    }
+
+    pub fn drain_direct_writes(&mut self) {
+        let handles = std::mem::take(&mut self.direct_write_handles);
+        for h in handles {
+            let _ = h.join();
         }
     }
 
@@ -1169,6 +1206,12 @@ impl ProdReplaySink {
                 &format!("信号保存失败 | {} {}", symbol, err_msg),
             );
         }
+    }
+}
+
+impl Drop for ProdReplaySink {
+    fn drop(&mut self) {
+        self.drain_direct_writes();
     }
 }
 
@@ -1316,6 +1359,10 @@ impl ReplaySink for ProdReplaySink {
 
     fn destroy_tpa(&mut self) {}
 
+    fn drain_direct_writes(&mut self) {
+        ProdReplaySink::drain_direct_writes(self);
+    }
+
     fn add_signal_insert(&mut self, row: Value) {
         if self.buffer_enabled {
             if let Some(b) = self.buffer.as_ref() {
@@ -1332,8 +1379,36 @@ impl ReplaySink for ProdReplaySink {
     }
 
     fn direct_signal_insert(&mut self, row: Value) {
-        // Factor-sell-filter blocked row (JS `_persistFactorSellFilterSignal`
-        // catch: WARN `因子卖出过滤拦截行落库失败（已吞） | <symbol> ...`).
+        // Factor-sell-filter blocked row (JS `_persistFactorSellFilterSignal`:
+        // fire-and-forget; catch logs WARN `因子卖出过滤拦截行落库失败（已吞） | <symbol> ...`).
+        if self.async_direct_signal_inserts {
+            self.reap_finished_direct_writes();
+            let db = self.db.clone();
+            let logger = self.logger.clone();
+            let experiment_id = self.experiment_id.clone();
+            let handle = std::thread::spawn(move || {
+                if let Err(e) =
+                    db.store
+                        .insert_rows("strategy_signals", &[row.clone()], false, None)
+                {
+                    let symbol = row
+                        .get("token_symbol")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    logger.log(
+                        LogLevel::Warn,
+                        Some(&experiment_id),
+                        "SellEval",
+                        &format!(
+                            "因子卖出过滤拦截行落库失败（已吞） | {} 保存信号失败: {}",
+                            symbol, e.message
+                        ),
+                    );
+                }
+            });
+            self.direct_write_handles.push(handle);
+            return;
+        }
         if let Err(e) = self.db.store.insert_rows("strategy_signals", &[row.clone()], false, None)
         {
             let symbol = row

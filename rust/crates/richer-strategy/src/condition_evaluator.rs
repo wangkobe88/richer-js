@@ -801,6 +801,44 @@ impl ConditionEvaluator {
         eval_ast_bool(ast, factors)
     }
 
+    /// Arc AST path: compile-on-miss compact plan cache + `eval_plan_bool`.
+    /// Semantically identical to `evaluate_ast` (the reference evaluator) but
+    /// reuses the same plan cache as `evaluate_tri_arc` so repeated frame
+    /// evaluations (e.g. every held tick's sell strategies) never fall back to
+    /// the recursive reference interpreter.
+    pub fn evaluate_ast_arc(
+        &self,
+        ast: &Arc<Ast>,
+        factors: &FactorResults,
+    ) -> Result<bool, ConditionError> {
+        let key = Arc::as_ptr(ast) as usize;
+        let mut cache = lock(&self.tri_compiled);
+        if cache.len() > 4096 {
+            cache.retain(|_, e| e.weak.strong_count() > 0);
+        }
+        let entry = match cache.entry(key) {
+            Entry::Occupied(mut occ) => {
+                if occ.get().weak.strong_count() == 0 {
+                    let plan = Arc::new(Plan::compile(ast.as_ref()));
+                    occ.insert(PlanCacheEntry {
+                        weak: Arc::downgrade(ast),
+                        plan,
+                    });
+                }
+                occ.into_mut()
+            }
+            Entry::Vacant(vac) => {
+                let plan = Arc::new(Plan::compile(ast.as_ref()));
+                vac.insert(PlanCacheEntry {
+                    weak: Arc::downgrade(ast),
+                    plan,
+                })
+            }
+        };
+        self.tri_has_plans.store(true, AtomicOrdering::Relaxed);
+        eval_plan_bool(&entry.plan, factors)
+    }
+
     /// Raw JS value input (string parsed; non-string treated as AST node).
     pub fn evaluate_js(
         &self,

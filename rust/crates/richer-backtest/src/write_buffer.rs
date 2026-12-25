@@ -292,11 +292,24 @@ fn obj_spread(base: &JsonValue, over: &JsonValue) -> JsonValue {
     JsonValue::Object(out)
 }
 
-fn truthy_metadata(v: &JsonValue) -> Option<JsonValue> {
-    match obj_get(v, "metadata") {
-        Some(m) if m.truthy() => Some(m.clone()),
-        _ => None,
+/// `obj_spread` on already-extracted object entry slices (base keys in order,
+/// over entries override in place / append). Mirrors `obj_spread` for plain
+/// objects without cloning the source values first.
+fn obj_spread_entries(
+    base: &[(String, JsonValue)],
+    over: Option<&[(String, JsonValue)]>,
+) -> JsonValue {
+    let mut out: Vec<(String, JsonValue)> = base.to_vec();
+    if let Some(over) = over {
+        for (k, v) in over {
+            if let Some(slot) = out.iter_mut().find(|(ek, _)| ek == k) {
+                slot.1 = v.clone();
+            } else {
+                out.push((k.clone(), v.clone()));
+            }
+        }
     }
+    JsonValue::Object(out)
 }
 
 fn js_template_value(v: Option<&JsonValue>) -> String {
@@ -683,13 +696,15 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     pub fn add_signal_insert(&self, db_data: JsonValue) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         // Seed accumulator: `{...dbData.metadata, ...prev}` (update keys win if any).
-        if let Some(id) = obj_get(&db_data, "id").filter(|v| v.truthy()).cloned() {
-            if let Some(md) = truthy_metadata(&db_data) {
+        if let Some(id) = obj_get(&db_data, "id").filter(|v| v.truthy()) {
+            if let Some(md) = obj_get(&db_data, "metadata").filter(|m| m.truthy()) {
                 let mut next_other = 0u64;
                 // Use a fresh key allocation namespace for objects; ids are primitives in practice.
-                let key = MetaKey::from_value(&id, &mut next_other);
-                let prev = inner.acc_get(&key).cloned().unwrap_or(JsonValue::Object(Vec::new()));
-                let merged = obj_spread(&md, &prev);
+                let key = MetaKey::from_value(id, &mut next_other);
+                let merged = match inner.acc_get(&key) {
+                    Some(prev) => obj_spread(md, prev),
+                    None => md.clone(),
+                };
                 inner.acc_set(key, merged);
             }
         }
@@ -731,7 +746,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     pub fn add_signal_update(&self, signal_id: JsonValue, update_data: JsonValue) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut update = update_data;
-        if let Some(update_md) = truthy_metadata(&update) {
+        if obj_get(&update, "metadata").map(|m| m.truthy()).unwrap_or(false) {
             // 1) merge into pending insert row metadata (in place) when found
             let mut merged_for_update: Option<JsonValue> = None;
             if let Some(insert_row) = inner.pending_signal_inserts.iter_mut().find(|r| {
@@ -739,8 +754,15 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                     .map(|id| crate::tick_cache::codec::js_strict_equal(id, &signal_id))
                     .unwrap_or(false)
             }) {
-                let merged_opt = truthy_metadata(insert_row).map(|insert_md| obj_spread(&insert_md, &update_md));
-                if let Some(merged) = merged_opt {
+                let merged_pair = {
+                    let insert_md = obj_get(insert_row, "metadata").filter(|m| m.truthy());
+                    let update_md = obj_get(&update, "metadata").filter(|m| m.truthy());
+                    match (insert_md, update_md) {
+                        (Some(a), Some(b)) => Some(obj_spread(a, b)),
+                        _ => None,
+                    }
+                };
+                if let Some(merged) = merged_pair {
                     obj_set(insert_row, "metadata", merged.clone());
                     merged_for_update = Some(merged);
                 }
@@ -751,12 +773,23 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             // 2) accumulator merge (cross-batch initial keys retention)
             let mut next_other = 0u64;
             let key = MetaKey::from_value(&signal_id, &mut next_other);
-            let acc = inner
-                .acc_get(&key)
-                .cloned()
-                .unwrap_or(JsonValue::Object(Vec::new()));
-            let current_md = truthy_metadata(&update).unwrap_or(JsonValue::Object(Vec::new()));
-            let merged_acc = obj_spread(&acc, &current_md);
+            let acc_pos = inner
+                .signal_meta_acc
+                .iter()
+                .position(|(k, _)| *k == key);
+            let acc_entries: &[(String, JsonValue)] = match acc_pos {
+                Some(i) => match &inner.signal_meta_acc[i].1 {
+                    JsonValue::Object(e) => e.as_slice(),
+                    _ => &[],
+                },
+                None => &[],
+            };
+            let current_over: Option<&[(String, JsonValue)]> =
+                match obj_get(&update, "metadata").filter(|m| m.truthy()) {
+                    Some(JsonValue::Object(e)) => Some(e.as_slice()),
+                    _ => None,
+                };
+            let merged_acc = obj_spread_entries(acc_entries, current_over);
             inner.acc_set(key, merged_acc.clone());
             obj_set(&mut update, "metadata", merged_acc);
         }
@@ -765,16 +798,18 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             crate::tick_cache::codec::js_strict_equal(&u.signal_id, &signal_id)
         });
         if let Some(idx) = existing_idx {
-            let existing = inner.pending_signal_updates[idx].update_data.clone();
-            let ex_md = truthy_metadata(&existing);
-            let up_md = truthy_metadata(&update);
-            let merged = match (ex_md, up_md) {
-                (Some(a), Some(b)) => {
-                    let mut top = obj_spread(&existing, &update);
-                    obj_set(&mut top, "metadata", obj_spread(&a, &b));
-                    top
+            let merged = {
+                let existing_ref = &inner.pending_signal_updates[idx].update_data;
+                let ex_md = obj_get(existing_ref, "metadata").filter(|m| m.truthy());
+                let up_md = obj_get(&update, "metadata").filter(|m| m.truthy());
+                match (ex_md, up_md) {
+                    (Some(a), Some(b)) => {
+                        let mut top = obj_spread(existing_ref, &update);
+                        obj_set(&mut top, "metadata", obj_spread(a, b));
+                        top
+                    }
+                    _ => obj_spread(existing_ref, &update),
                 }
-                _ => obj_spread(&existing, &update),
             };
             inner.pending_signal_updates[idx].update_data = merged;
         } else {

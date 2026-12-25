@@ -209,11 +209,11 @@ impl MemoryWriteSink {
 }
 
 fn serde_to_js(v: &Value) -> JsonValue {
-    js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null)
+    js_json::from_serde_value(v)
 }
 
 fn js_to_serde(v: &JsonValue) -> Value {
-    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+    js_json::to_serde_value(v)
 }
 
 impl WriteSink for MemoryWriteSink {

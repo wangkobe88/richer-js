@@ -19,7 +19,7 @@ use std::rc::Rc;
 use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
 use richer_core::tick_debouncer::TickDebouncer;
 use richer_core::timer::{TimerHandle, TimerKind, TimerScheduler};
-use richer_fa::types::{BuyState, FactorMap, FactorsUpdatedEvent};
+use richer_fa::types::{BuyState, FactorMap, FactorValue, FactorsUpdatedEvent};
 use richer_fa::FactorAggregator;
 use richer_strategy::condition_evaluator::ConditionEvaluator;
 use richer_strategy::js_value::FactorResults;
@@ -41,7 +41,6 @@ use crate::config::{
     StopLossConfig, WsEngineConfig,
 };
 use crate::entities::{Experiment, RoundSummary};
-use crate::factor_adapter::adapter_for_frame;
 use crate::ledger::PortfolioManager;
 use crate::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
 use crate::r#abstract::live::adapters::prod::GateModuleFlags;
@@ -1814,8 +1813,23 @@ fn token_core_jsval(
 // Shared helper exports used by sibling modules.
 
 pub fn factor_map_to_jsval(map: &FactorMap) -> JsVal {
-    let results = adapter_for_frame(map);
-    factor_results_to_jsval(&results)
+    // Direct one-pass FactorMap -> JsVal (identical to the historical
+    // adapter_for_frame + factor_results_to_jsval composition: same key
+    // order, same JsValue->JsVal value mapping, without the intermediate
+    // FactorResults allocation).
+    let mut entries: Vec<(String, JsVal)> = Vec::with_capacity(map.fields.len());
+    for (key, value) in map.fields.iter() {
+        let converted = match value {
+            FactorValue::Number(n) => JsVal::Number(*n),
+            FactorValue::Bool(b) => JsVal::Bool(*b),
+            FactorValue::Str(s) => JsVal::String((*s).to_string()),
+            FactorValue::StrOwned(s) => JsVal::String(s.clone()),
+            FactorValue::Null => JsVal::Null,
+            FactorValue::Undefined => JsVal::Undefined,
+        };
+        entries.push((key.as_ref().to_string(), converted));
+    }
+    JsVal::object_from(entries)
 }
 
 pub fn factor_results_to_jsval(results: &FactorResults) -> JsVal {
