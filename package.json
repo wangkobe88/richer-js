@@ -20,9 +20,8 @@
     "narrative-sample": "node scripts/narrative/case-regression/run-sample.mjs",
     "news-daemon": "node src/news-monitor/index.js",
     "news-cli": "node src/news-monitor/cli.js",
-    "test": "node plugins/strategy-loop/scripts/test-runner.cjs",
-    "test:changed": "node plugins/strategy-loop/scripts/test-runner.cjs --changed",
-    "sync:test-locks": "node plugins/strategy-loop/scripts/sync-test-locks.cjs"
+    "test": "cargo test --manifest-path rust/Cargo.toml --workspace --offline",
+    "test:js-legacy": "node plugins/strategy-loop/scripts/test-runner.cjs --legacy"
   },
   "keywords": [
     "trading",

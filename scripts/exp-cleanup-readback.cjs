@@ -5,6 +5,16 @@
 //   ③ 悬空引用：剩余实验的 config 里是否还写着被删的 id（回测源实验 / 克隆来源 / 复用钱包）。
 // 用法：RJ_ROOT=<工作树> node scripts/exp-cleanup-readback.cjs <第一步清单 json> [--out <json>]
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'exp-cleanup-readback',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-cleanup-readback', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 const R = process.env.RJ_ROOT || process.cwd();

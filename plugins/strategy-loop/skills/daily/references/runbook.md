@@ -179,7 +179,7 @@ ssh ... "cd <WT> && node plugins/strategy-loop/scripts/golden-shape-scan.cjs \
 
 ### B2. 单测与提交
 
-- 跑相关单测（至少改到的模块对应 `test/_test_*.cjs`；零 DB 零网络；单测串行跑）。
+- 跑相关单测（至少改到的模块对应测试文件；零 DB 零网络；单测串行跑）。cleanup phase 2（2026-12-25）起：旧 JS 单测归档 `legacy/js/test/`（冻结 oracle，推荐切 `legacy-js-final-20261225` tag 运行；`test-runner.cjs --legacy` 可扫归档）；`test/` 仅保留 Rust parity/切换 + Agent Team 核心测试（清单 `test/README.md`）；默认 Rust 测试 `npm test` = `cargo test --manifest-path rust/Cargo.toml --workspace --offline`。
 - 检查 `git diff` 只含本提案改动；不要夹带无关文件。
 - 提交并推送（interactive 已在方案阶段确认；auto 由模式授权）：
 

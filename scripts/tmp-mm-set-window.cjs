@@ -6,6 +6,16 @@
 //   写库前断言：backtest 模式 / 状态 stopped / 名下零信号零成交（只能改从未跑过的克隆行）/ 走时间窗通道（无源实验、无集合 id）。
 //   写库后回读并逐键断言（startTime / endTime / signalGateReal / initialBalance / 名字 / 描述 / 无 sourceExperimentId 与 caseCollectionId）。
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'tmp-mm-set-window',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-window', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const R = process.env.RJ_ROOT || process.cwd();
 require(require.resolve('dotenv', { paths: [R] })).config({ path: path.join(R, 'config/.env') });

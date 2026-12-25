@@ -88,7 +88,7 @@ npm run narrative-sample-build -- --exps <id,...> --name <set> --top 60 --bottom
 npm run narrative-sample -- --set <set>    # 叙事抽样测试集构建/重析（旧 JS/Jev，涨幅分层，182 跑）
 node scripts/rust-parity/compare.cjs --js a.json --rust b.json   # JS↔Rust 对拍比较器（oracle；单测 _test_rust_parity_compare）
 node scripts/rust-parity/extract-matrix.cjs                      # 重提取 pointType/判据/臂/因子键/路由/测试矩阵（oracle 工具）
-node test/_test_<名>.cjs                   # 旧 JS 单测/oracle（零 DB 零网络）；npm test 走 plugins/strategy-loop test-runner
+node test/_test_<名>.cjs                   # 保留的少数 Rust parity/切换/Agent Team 单测（零 DB 零网络）；npm test = cargo test workspace；旧 JS 单测已归档 legacy/js/test/（见 legacy/js/test/README.md）
 ```
 
 ## Rust 迁移（Rust-first 默认；legacy JS 收拢见 legacy/README.md）
@@ -97,7 +97,8 @@ node test/_test_<名>.cjs                   # 旧 JS 单测/oracle（零 DB 零�
 - **默认入口/工具映射**：`richer-cli backtest/engine/run-engine/start-experiment/web/status/parity`、全部 M3 工具；`richer-cli web` 委托同目录 `richer-web`（`--help` 本地打印）；`collector` 不是独立子命令（实时采集内嵌 `engine`，回填用 `backfill-token-creates`）；`status` = `migrationStage: M7-rust-default`、`defaultLanguage: rust`、`defaultEntries: {cli: bin/richer-cli, web: bin/richer-web}`
 - **跑批器**：`scripts/tmp-run-backtests-serial.sh` / `scripts/run-backtests-parallel.cjs` 默认 `ENGINE=rust` / `--engine=rust`，回退 `ENGINE=js` / `--engine=js`（main `3b996f18f` 已接线；`RICHER_CLI_BIN`→`WT/rust/target/release/richer-cli`，缺失/过期自动离线构建）
 - **live 尚未切 Rust**：Rust 首次真实 live canary FAIL（B-LIVE-1/B-LIVE-2）；真实链上广播/回执未验证；Gate 5/7 与真实 canary 通过前 182 生产 live 与叙事 worker 仍跑旧 JS，**不得切换 live 写者或删 JS 回退**
-- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`；本次收拢报告 `docs/rust-migration/gates/rust-first-consolidation-report.md`
+- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`；收拢报告 `docs/rust-migration/gates/rust-first-consolidation-report.md`；cleanup phase 2 报告 `docs/rust-migration/gates/rust-cleanup-phase2-report.md`
+- **脚本默认 Rust（cleanup phase 2）**：`clone-experiment`/`backtest-token-case`/`sync-case-collection`/`deploy-trading-strategy`/`deploy-factor-generation-pack`/`migrate-sell-debounce-legs`/`exp-cleanup{,-list,-archive,-delete,-readback}`/`tmp-mm-set-window`/`build-sybil-clusters`/`build-machine-wallets-roster`/`scan-copy-trade-clusters` 等默认转调 `richer-cli`（`--engine=js` 或 `RICHER_TOOL_ENGINE=js` 回退 JS；二进制规则同跑批器）；`strategy deploy` 读 `config/strategy-packs/trading-standard-v1.json`（已入库；改包后 `node scripts/rust-parity/m3-tools-pack-snapshot.cjs` 重生成）
 - Rust workspace：`rust/`（`source "$HOME/.cargo/env"` 后 `cargo test --manifest-path rust/Cargo.toml --workspace --offline`；`cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status`）
 - 对拍（oracle 保留）：`node scripts/rust-parity/compare.cjs --js a.json --rust b.json`（单测 `_test_rust_parity_compare`）；矩阵重提取 `node scripts/rust-parity/extract-matrix.cjs`
 - Agent 团队：`plugins/rust-migration/agents/rm-{lead,pm,js-archaeologist,rust-dev,integration-dev,qa,live-ops}.md`（分阶段人工 Gate 审批；实盘 JS 继续跑 + Rust 影子对拍；停用模块不迁，**pointType/判据/臂全量迁移含 active:false，逐项开启对拍**）
@@ -105,7 +106,7 @@ node test/_test_<名>.cjs                   # 旧 JS 单测/oracle（零 DB 零�
 
 ## 单测
 
-无测试框架/CI。Rust 测试：`cargo test --manifest-path rust/Cargo.toml --workspace --offline`（`npm run test:rust`；零 DB 零网络）；改动对应 crate 跑对应 `cargo test -p <crate> --offline`。以下为 **legacy JS oracle 单测**（保留，不删）：`test/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接 `node test/_test_<名>.cjs` 跑、断言失败退出非零；**改到哪块跑哪块**（文件名自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）。`ls test/_test_*.cjs` 取全量清单；核心防线测试随各行架构说明括注。
+无测试框架/CI。**默认测试= Rust**：`npm test` / `cargo test --manifest-path rust/Cargo.toml --workspace --offline`（`npm run test:rust`；零 DB 零网络）；改动对应 crate 跑对应 `cargo test -p <crate> --offline`。**旧 JS oracle 单测已归档** `legacy/js/test/`（cleanup phase 2：473 个旧测试 + 2 夹具 `git mv`；冻结，相对路径不再指向仓库根；需要跑请切 `legacy-js-final-20261225` tag 或按需恢复路径，见 `legacy/js/test/README.md`；`npm run test:js-legacy` = test-runner `--legacy`）。`test/` 仅保留少量仍被当前工具/runbook/Agent Team 直接使用的 Rust parity/切换测试与核心防线（清单 `test/README.md`）；下述为 legacy 防线清单（原文保留，路径对应归档或保留测试）。零 DB 零网络（打桩 dbManager/provider/fetch），直接 `node test/_test_<名>.cjs` 跑、断言失败退出非零；**改到哪块跑哪块**（文件名自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）。
 - 采集/直连/回测：embedded_collector_architecture、sender_resolver、fa_deferred_wallet_feeding、tick_buffer_watermark、wss_event_writer_retry、backtest_block_clock、backtest_load_fast、backtest_trigger_factor_subset、fa_backtest_speedups、backtest_parallel_runner、backtest_tick_cache、backtest_dust_tick_gate、backtest_tpa_tick_time、replay_yield、backtest_chain_order、backtest_window_token_universe、backtest_case_channel、case_collections_service
 - 引擎机制：entry_premise、corrective_reentry、reentry_leg、max10s_drop_factor、anchor_tick_chain_order、uptrend_cognition_factors、sell_debounce_leg_config、sell_point_type_router、sell_gate_layer、factor_sell_filter、stall_sell_leg、sell_block_cooldown、entry_activity_latch、_test_mm_regular_type、_test_mm_recovery_reentry、_test_first_block_exit、_test_t280g_bundle_pump_exit、_test_signals_window_ticks、_test_famous_behavior_factors、_test_famous_behavior_tooltip
 - 门层/策略/买臂：gate_layer、factor_responders、buy_point_check_service、cheat_gate_engine、cheat_grade、point_type_router、point_type_card_quota、fp_arm_add_mix、crash_form_gate、retail_path_gate_policy、strategy_pack、strategy_library_validate_legs、clone_experiment、unknown_factor_reject

@@ -25,6 +25,16 @@
 // 提速要点：实验级 worker 池 + 同实验三张子表并行 + 单表 select 1000/删 400 且批内并行 + 全局 HTTP 信号量限流
 //   + 瞬时错误（fetch failed / 5xx / PGRST002 / statement timeout）指数退避重试；可重入。
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'exp-cleanup',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-cleanup', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');

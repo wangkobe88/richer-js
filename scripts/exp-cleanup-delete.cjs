@@ -8,6 +8,16 @@
 //   ⚠子表 id 是 uuid：`.in()` 1000 个 ≈ 40KB → Bad Request（URL 超长）；400 个（≈16KB）实测可用。
 //   ⚠ select 不带 ORDER BY、不带游标：`order('id').limit(N)` ∧ eq(experiment_id) 规划器会沿主键索引从头扫再过滤 → 超时。
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'exp-cleanup-delete',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-cleanup-delete', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 const R = process.env.RJ_ROOT || process.cwd();

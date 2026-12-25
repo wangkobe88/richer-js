@@ -29,6 +29,17 @@
 //        denied/marketReset）× BP 门 × execution_status + trades 盈亏汇总；
 //        --baseline 时先打基底同 token 同表对照
 // ============================================================================
+'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'backtest-token-case',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['backtest-token-case', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../config/.env') });
 

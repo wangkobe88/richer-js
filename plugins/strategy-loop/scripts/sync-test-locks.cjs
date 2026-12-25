@@ -183,14 +183,16 @@ function rewriteTestText(text, from, to) {
   return { text: s, counts };
 }
 
-function listTestFiles(repoRoot) {
-  const dir = path.join(repoRoot, 'test');
+function listTestFiles(repoRoot, { legacy = false } = {}) {
+  // cleanup phase 2：旧 JS 测试已归档 legacy/js/test/（冻结 oracle）；默认只扫保留在 test/ 的测试，
+  // 需要更新归档测试锁时显式 --legacy（推荐在 legacy-js-final-20261225 tag 下操作）。
+  const dir = legacy ? path.join(repoRoot, 'legacy', 'js', 'test') : path.join(repoRoot, 'test');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((f) => /^_test_.*\.cjs$/.test(f)).sort().map((f) => path.join(dir, f));
 }
 
-function syncTestLocks({ repoRoot, from, to, dryRun = false, only = null }) {
-  const files = listTestFiles(repoRoot).filter((f) => !SYNC_SKIP_FILES.has(path.basename(f))).filter((f) => !only || only.includes(path.basename(f)));
+function syncTestLocks({ repoRoot, from, to, dryRun = false, only = null, legacy = false }) {
+  const files = listTestFiles(repoRoot, { legacy }).filter((f) => !SYNC_SKIP_FILES.has(path.basename(f))).filter((f) => !only || only.includes(path.basename(f)));
   const changedFiles = [];
   const totals = { fp: 0, pt: 0, spt: 0, gateCount: 0, activationOnly: 0, gateRows: 0, gateArmFront: 0, templateV: 0 };
   for (const f of files) {
@@ -207,12 +209,13 @@ function syncTestLocks({ repoRoot, from, to, dryRun = false, only = null }) {
 
 function parseArgs(argv) {
   const out = {
-    dryRun: false, check: false, baseRef: 'HEAD',
+    dryRun: false, check: false, baseRef: 'HEAD', legacy: false,
     root: path.resolve(__dirname, '..', '..', '..'),
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') out.dryRun = true;
+    else if (a === '--legacy') out.legacy = true;
     else if (a === '--check') out.check = true;
     else if (a === '--base-ref') out.baseRef = argv[++i];
     else if (a === '--root') out.root = path.resolve(argv[++i]);
@@ -232,9 +235,10 @@ function parseArgs(argv) {
 
 function usage() {
   return [
-    '用法: node sync-test-locks.cjs [--dry-run] [--check] [--base-ref HEAD] [--root <repo>]',
+    '用法: node sync-test-locks.cjs [--dry-run] [--check] [--base-ref HEAD] [--root <repo>] [--legacy]',
     '  [--from-fp FPxxx --from-pt PTxxx --from-spt SPTx]',
     '  [--from-gate-count N --from-activation-only N --from-gate-rows N --from-template-v N]',
+    '  --legacy: 扫 legacy/js/test/（冻结旧 JS oracle；缺省只扫 test/）',
   ].join('\n');
 }
 
@@ -255,7 +259,7 @@ function main(argv) {
   if (args.fromActivationOnly != null) from.activationOnlyCount = args.fromActivationOnly;
   if (args.fromGateRows != null) from.gateRows = args.fromGateRows;
   if (args.fromTemplateV != null) from.templateV = args.fromTemplateV;
-  const res = syncTestLocks({ repoRoot: args.root, from, to, dryRun: args.dryRun || args.check, only: args.only });
+  const res = syncTestLocks({ repoRoot: args.root, from, to, dryRun: args.dryRun || args.check, only: args.only, legacy: args.legacy });
   const payload = {
     ok: true, dryRun: args.dryRun || args.check, check: args.check,
     baseRef: args.baseRef, from, to,

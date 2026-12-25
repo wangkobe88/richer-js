@@ -3,6 +3,16 @@
 //   库里的信号 / 成交 / token 行不单独导出；分析时落盘的派生数据另行打 tar 放一起。
 // 用法：RJ_ROOT=<工作树> node scripts/exp-cleanup-archive.cjs <第一步清单 json> <归档目录>
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'exp-cleanup-archive',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-cleanup-archive', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 const path = require('path');
 const fs = require('fs');
 const R = process.env.RJ_ROOT || process.cwd();

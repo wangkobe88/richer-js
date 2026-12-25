@@ -29,7 +29,7 @@ cargo build --release --offline --manifest-path rust/Cargo.toml \
 | 本地 Web | `bin/richer-web`（`npm run web`） | 本地 loopback only，默认 `127.0.0.1`；端口 `WEB_PORT`（缺省 3000，本地 `config/.env` 常规 3010）；**182 禁止启动 web** |
 | 工具链 | `bin/richer-cli <tool> ...` | `clone-experiment` / `exp-cleanup` / `strategy deploy|derive-pack|migrate-debounce` / `case-sync` / `cheat-regression` / `golden-dog-miss` / `buy-point` / `build-token-profiles` / `build-wallet-profiles` / `build-gmgn-wallet-profiles` / `gmgn-token-forensics` / `exp-types` / `exp-window` / `backtest-token-case` / `noconv-tokens` / `build-sybil-clusters` / `build-machine-wallets-roster` / `scan-copy-trade-clusters` / `daily-parse` / `scan-unknown-factors` 等 |
 | 对拍 / 状态 | `bin/richer-cli parity condition`、`bin/richer-cli status` | `status` 输出 `migrationStage = M7-rust-default`、`defaultLanguage = rust`、默认入口 |
-| Rust 测试 | `npm run test:rust` | `cargo test --workspace --offline`（零 DB 零网络） |
+| Rust 测试 | `npm test` / `npm run test:rust` | `cargo test --manifest-path rust/Cargo.toml --workspace --offline`（零 DB 零网络） |
 
 `richer-cli web` 会委托同目录 `richer-web`（或 `RICHER_WEB_BIN`）；`richer-cli collector` 不是独立子命令（实时采集器内嵌于 `engine`，历史 TokenCreate 回填用 `backfill-token-creates`）。
 
@@ -43,8 +43,9 @@ JS 运行时 **原地保留、默认不再运行**：
 |---|---|---|
 | `main.js`、`src/run-engine.js`、`src/web-server.js` | legacy fallback | 等价 Rust 入口见上表；仅在明确回退时使用 |
 | `src/narrative/**`（`npm run narrative-engine`）、`src/news-monitor/**` | Gate 0 不迁移 | 旧 JS 服务继续保留原命令（生产叙事 worker 仍在使用） |
-| `src/**`、`scripts/**`、`test/**`、`scripts/rust-parity/**`、`config/**` | oracle / fixtures / recorders | Rust 对拍、回归与旧单测依赖，**不可随物理收拢删除** |
-| `npm test`（`plugins/strategy-loop/scripts/test-runner.cjs`）、`node test/_test_*.cjs` | 旧 JS oracle 测试 | 保留；Rust 测试入口为 `npm run test:rust` |
+| `src/**`、`scripts/**`、`test/**`、`scripts/rust-parity/**`、`config/**` | oracle / fixtures / recorders | Rust 对拍、回归依赖，**不可随物理收拢删除**；旧 JS 单测/零引用 tmp 脚本已归档 `legacy/js/test/`、`legacy/js/scripts-tmp/`（见 `legacy/README.md`；`test/` 仅留少量 Rust parity/切换 + Agent Team 核心测试） |
+| `npm test` | **Rust 默认测试** | `cargo test --manifest-path rust/Cargo.toml --workspace --offline`（零 DB 零网络） |
+| `npm run test:js-legacy`（`plugins/strategy-loop/scripts/test-runner.cjs --legacy`） | 旧 JS oracle 测试（冻结归档） | 冻结旧单测在 `legacy/js/test/`（相对路径需 `legacy-js-final-20261225` tag 或按需恢复，见 `legacy/js/test/README.md`）；`node test/_test_*.cjs` 仅保留少数 Rust parity/切换/Agent Team 测试 |
 
 - Gate 0 明确不迁的模块：**叙事分析引擎 / Jev v1 / gang / legacy preBuy / 默认关的 GMGN 服务 / OPB 在线分类 / news-monitor**；旧代码留档不改。
 - 详细分类清单、冻结 tag 计划、回退方式与第二阶段物理迁移步骤/风险：[legacy/README.md](legacy/README.md)（机器可读清单：`legacy/js/manifest.json`）。

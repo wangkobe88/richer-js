@@ -110,9 +110,21 @@ async function main() {
     };
     fs.writeFileSync(path.join(OUT, 'route-matrix.json'), JSON.stringify(routeMatrix, null, 1) + '\n');
 
-    // 测试映射（490 个 _test_*.cjs）：M0 初分类，PM/QA 在 Gate 0 前细化
-    const testDir = path.join(ROOT, 'test');
-    const tests = fs.readdirSync(testDir).filter((f) => /^_test_.*\.cjs$/.test(f)).sort();
+    // 测试映射（cleanup phase 2 后：test/ 保留少数 + legacy/js/test/ 归档旧 JS 单测；两份都扫保持全量映射）
+    const testDirs = [
+      { dir: path.join(ROOT, 'test'), rel: 'test' },
+      { dir: path.join(ROOT, 'legacy', 'js', 'test'), rel: 'legacy/js/test' },
+    ];
+    const testEntries = [];
+    for (const { dir, rel } of testDirs) {
+      if (!fs.existsSync(dir)) continue;
+      for (const f of fs.readdirSync(dir).filter((x) => /^_test_.*\.cjs$/.test(x))) {
+        testEntries.push({ f, file: `${rel}/${f}` });
+      }
+    }
+    testEntries.sort((a, b) => a.f.localeCompare(b.f));
+    const tests = testEntries.map((e) => e.f);
+    const fileOfTest = new Map(testEntries.map((e) => [e.f, e.file]));
     const EXCLUDED_RE = /^(?:account_corpus_invalidation|account_recheck_engine|account_route_tweet_corpus|angle_timing_override|ave_social_fetcher|background_insufficient_gate|bluechip_dedup_gate|borrowed_bluechip_corpus_gate|brand_hijack_pun_exemption|cashtag_w_route|china_politics_gate|community_name_exemption|corpus_gate|corpus_lag_factor|corpus_ready_prefetch|data_fetch_failed_rating|emotional_impact_carrier|empty_content_img_exempt|entity_event_mismatch|event_trivial_gate|image_carrier_nature|image_depicts_exempt|image_name_text_gate|instagram_pipeline|ipfs_race|isproject_coin_aggregator_urls|isproject_coin_url_not_ca_hit|issuer_ca_detection|issuer_ca_expired_exempt|issuer_selflaunch_account_route|jev_|knowledge_|gang_|gmgn_prebuy|gmgn_entry_check|gmgn_wallet_stats|account_health_monitor|online_profile|narrative|twitter|tweet|news_)/;
     const CRATE_HINTS = [
         ['richer-backtest', /backtest|replay_yield|block_clock|tick_cache|write_buffer|experiment_stats|round_pnl|exp_cleanup/],
@@ -131,13 +143,13 @@ async function main() {
         tests: tests.map((f) => {
             const name = f.replace(/^_test_/, '').replace(/\.cjs$/, '');
             if (name === 'rust_parity_compare') {
-                return { file: `test/${f}`, name, status: 'parity-tool', suggestedCrate: 'scripts/rust-parity', rustEquivalent: 'richer-core compare tests', parityFixture: null, owner: null };
+                return { file: fileOfTest.get(f) || `test/${f}`, name, status: 'parity-tool', suggestedCrate: 'scripts/rust-parity', rustEquivalent: 'richer-core compare tests', parityFixture: null, owner: null };
             }
             const excluded = EXCLUDED_RE.test(name);
             let hint = null;
             if (!excluded) for (const [crate, re] of CRATE_HINTS) if (re.test(name)) { hint = crate; break; }
             return {
-                file: `test/${f}`, name,
+                file: fileOfTest.get(f) || `test/${f}`, name,
                 status: excluded ? 'excluded-candidate' : 'pending-triage',
                 suggestedCrate: excluded ? null : (hint || 'richer-analysis'),
                 rustEquivalent: null, parityFixture: null, owner: null,

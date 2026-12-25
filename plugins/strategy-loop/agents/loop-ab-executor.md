@@ -94,4 +94,5 @@ tools: Bash, Read, Edit, Write, Glob, Grep, Agent, SendMessage, ListAgents
   - 纯选择/JSON：`--list`、`--json <file>`；指定：`--only _test_gate_layer,_test_point_type_router`；
   - 仓库已入库 `test/_test_known_failures.json`（main 存量 63 项基线失败，tail 已规范化 PID/仓库路径/ESM 警告噪声）；新增测试/存量修复后用 `--write-known-failures test/_test_known_failures.json` 重生成（同文件 failCount/tail 命中=known_failure 不阻断；同文件失败数/tail 变化=known_file_changed 阻断）；
   - `_test_replay_yield` / `parallel_runner` 自动走串行 lane；每测试独立 TMPDIR + 超时。
+  - **cleanup phase 2（2026-12-25）**：旧 JS 单测已归档 `legacy/js/test/`（冻结 oracle；`test/` 仅保留 Rust parity/切换 + Agent Team 核心测试，见 `test/README.md`）。`test-runner.cjs` 默认扫 `test/`；需要跑归档旧单测用 `--legacy`（推荐在 `legacy-js-final-20261225` tag worktree 运行，相对路径注释见 `legacy/js/test/README.md`）；`sync-test-locks.cjs` 同理 `--legacy`。`npm test` 现为 Rust（`cargo test --workspace --offline`）。`test/_test_known_failures.json` 保留在 `test/` 供兼容，其中已归档测试条目仅作历史记录。
 - 新增臂后仍须按臂语义补顺序/注册锁测试（工具只同步版本/计数/模板，不替代语义断言）。

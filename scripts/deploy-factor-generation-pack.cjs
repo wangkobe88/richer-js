@@ -28,6 +28,16 @@
 //                    只做一次单行读）
 // 产物引用：node scripts/clone-experiment.cjs --src <基底> --name <新名> --pack trading-standard-factor
 'use strict';
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'deploy-factor-generation-pack',
+    wt: require('path').join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['strategy', 'derive-pack', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
 
 const { FACTOR_GENERATION_KEY, assertModuleKey } = require('../src/market-analysis/module-registry');
 
