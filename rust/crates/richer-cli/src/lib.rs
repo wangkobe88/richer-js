@@ -30,6 +30,7 @@ pub mod prod_gateways;
 pub mod runner;
 pub mod scan_copy;
 pub mod scan_unknown_factors;
+pub mod signal;
 pub mod strategy_tools;
 pub mod tools_json;
 pub mod wallet_profiles;

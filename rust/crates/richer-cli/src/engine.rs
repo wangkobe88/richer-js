@@ -22,6 +22,7 @@
 //! `AbstractEngine::pump_host_cycle` each iteration.
 
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Map, Value};
@@ -58,6 +59,7 @@ use crate::instance_lock::{
     acquire_experiment_lock, lock_denied_message, release_experiment_lock, AcquireResult, LockFs,
     LockProcess,
 };
+use crate::signal::StopSignal;
 
 pub const ENGINE_USAGE: &str = "\
 用法: richer-cli engine -e <实验id> [--dry-run] [--status] [--force] [--approve-live]
@@ -412,10 +414,23 @@ pub trait EnginePortsFactory {
 
 /// Drives the engine after `start()` returns (B4: start only registers
 /// collectors/intervals and returns immediately). Production loops on the
-/// shared real timer scheduler until `--max-runtime-ms`; tests can drive a
-/// fake scheduler synchronously.
+/// shared real timer scheduler until `--max-runtime-ms` or a graceful stop
+/// signal (SIGINT/SIGTERM); tests can drive a fake scheduler synchronously.
 pub trait EngineRunLoop {
     fn run(&mut self, engine: &mut EngineHandle, max_runtime_ms: Option<u64>) -> Result<(), String>;
+
+    /// Signal that requested a graceful stop, if observed by this loop.
+    /// Default `None` preserves test loops that never stop via a signal.
+    fn stop_signal(&self) -> Option<StopSignal> {
+        None
+    }
+
+    /// Whether a graceful stop is already pending before/without entering
+    /// `run()` (e.g. SIGINT/SIGTERM arrived during startup). Default `false`.
+    /// `RealRunLoop` overrides this to consult the process signal flag.
+    fn stop_requested(&self) -> bool {
+        false
+    }
 }
 
 /// Immediately returns after `start()` (used by tests / dry lifecycle checks).
@@ -475,6 +490,43 @@ impl<'a> EngineApp<'a> {
 
     fn update_status(&self, id: &str, patch: &Value) -> Result<(), String> {
         self.repo.update_status(id, patch).map_err(|e| e.to_string())
+    }
+
+    /// JS `run-engine.js` / `main.js` graceful shutdown log before `stop()`.
+    fn log_graceful_stop_start(&self, signal: Option<StopSignal>) {
+        match signal {
+            Some(sig) => self
+                .output
+                .stdout(&format!("收到 {}，开始优雅停止…\n", sig.name())),
+            None => self.output.stdout("收到停止请求，开始优雅停止…\n"),
+        }
+    }
+
+    fn log_graceful_stop_done(&self) {
+        self.output.stdout("优雅停止完成\n");
+    }
+
+    fn run_result_json(
+        &self,
+        id: &str,
+        mode: EngineMode,
+        kind: EngineKind,
+        final_status: &str,
+        stop_signal: Option<StopSignal>,
+    ) -> String {
+        let mut out = json!({
+            "ok": true,
+            "experimentId": id,
+            "tradingMode": mode.as_str(),
+            "engineKind": kind.as_str(),
+            "finalStatus": final_status,
+        });
+        if let Some(sig) = stop_signal {
+            // Additive observability field (absent on normal max-runtime /
+            // immediate-loop exits so the existing JSON contract is unchanged).
+            out["stoppedBySignal"] = json!(sig.name());
+        }
+        format!("{out}\n")
     }
 
     fn print_startup_failure(&self, msg: &str) {
@@ -660,6 +712,27 @@ impl<'a> EngineApp<'a> {
             return EXIT_OK;
         }
 
+        // Signal arrived while starting up (lock/load/initialize): mirror
+        // run-engine.js (`engine.stop()` -> release lock -> exit 0). The
+        // engine has not been started yet (`is_stopped=true`), so stop() is a
+        // clean no-op and experiment status is left untouched (never started).
+        if self.run_loop.stop_requested() {
+            let stop_signal = self.run_loop.stop_signal();
+            self.log_graceful_stop_start(stop_signal);
+            engine.stop();
+            let _ = release_experiment_lock(self.lock_fs, id);
+            self.log_graceful_stop_done();
+            let out = self.run_result_json(
+                id,
+                mode,
+                kind,
+                engine.status().as_str(),
+                stop_signal,
+            );
+            self.output.stdout(&out);
+            return EXIT_OK;
+        }
+
         // main.js parity (OQ-M5-14): status is written to running before
         // start(); engine.start() writes running again (started_at overwritten,
         // stopped_at null). run-engine.js does NOT pre-write (start() writes
@@ -681,18 +754,29 @@ impl<'a> EngineApp<'a> {
             return self.startup_fail(id, e.message(), true);
         }
         let loop_res = self.run_loop.run(&mut engine, args.max_runtime_ms);
+        let stop_signal = self.run_loop.stop_signal();
+        if stop_signal.is_some() {
+            self.log_graceful_stop_start(stop_signal);
+        }
+        // Red-line stop order (eventWriter -> senderResolver -> collectors,
+        // pending cleanup, final snapshot, status=stopped) is owned by
+        // `AbstractEngine::stop`; the signal path shares the exact same
+        // stop + lock-release sequence as `--max-runtime-ms`.
         engine.stop();
+        if stop_signal.is_some() {
+            self.log_graceful_stop_done();
+        }
         let _ = release_experiment_lock(self.lock_fs, id);
         match loop_res {
             Ok(()) => {
-                let out = json!({
-                    "ok": true,
-                    "experimentId": id,
-                    "tradingMode": mode.as_str(),
-                    "engineKind": kind.as_str(),
-                    "finalStatus": engine.status().as_str(),
-                });
-                self.output.stdout(&format!("{out}\n"));
+                let out = self.run_result_json(
+                    id,
+                    mode,
+                    kind,
+                    engine.status().as_str(),
+                    stop_signal,
+                );
+                self.output.stdout(&out);
                 EXIT_OK
             }
             Err(e) => {
@@ -791,11 +875,34 @@ impl TimerScheduler for SharedRealTimer {
 
 /// Production run loop: fires due engine timers, pumps the collector host +
 /// external watcher + ordered FA events via `pump_host`, sleeps. Runs until
-/// `max_runtime_ms` elapses (None = run until external termination;
-/// signal-driven graceful shutdown is a documented gap).
+/// `max_runtime_ms` elapses (None = run until a graceful stop signal or
+/// external termination). SIGINT/SIGTERM are observed through the lock-free
+/// `signal` flag at the top of each iteration (worst-case latency
+/// `poll_interval_ms`, default 50ms); the handler itself never drives the
+/// engine or allocates. A second signal force-exits inside the handler.
+///
+/// `stop_flag` / `stop_signal` are optional test/embedding hooks: when
+/// `stop_flag` is set, the loop stops as if that signal had been received.
 pub struct RealRunLoop {
     pub timer: SharedRealTimer,
     pub poll_interval_ms: u64,
+    /// Injectable stop flag (tests / embedding); `None` in production (only
+    /// process SIGINT/SIGTERM are observed).
+    pub stop_flag: Option<Arc<AtomicBool>>,
+    /// Signal label reported for `stop_flag`; defaults to `SIGINT` when set
+    /// without a label. Ignored when `stop_flag` is `None`.
+    pub stop_signal: Option<StopSignal>,
+}
+
+impl RealRunLoop {
+    pub fn new(timer: SharedRealTimer, poll_interval_ms: u64) -> Self {
+        Self {
+            timer,
+            poll_interval_ms,
+            stop_flag: None,
+            stop_signal: None,
+        }
+    }
 }
 
 impl EngineRunLoop for RealRunLoop {
@@ -805,11 +912,17 @@ impl EngineRunLoop for RealRunLoop {
         }
         let start = richer_core::Clock::now_ms(&richer_core::SystemClock);
         loop {
+            if self.stop_requested() {
+                break;
+            }
             let now = richer_core::Clock::now_ms(&richer_core::SystemClock);
             while let Some(fired) = self.timer.pop_due(now) {
                 engine.on_engine_timer(&fired);
             }
             engine.pump_host();
+            if self.stop_requested() {
+                break;
+            }
             if let Some(max) = max_runtime_ms {
                 if now - start >= max as f64 {
                     break;
@@ -818,6 +931,23 @@ impl EngineRunLoop for RealRunLoop {
             std::thread::sleep(std::time::Duration::from_millis(self.poll_interval_ms));
         }
         Ok(())
+    }
+
+    fn stop_signal(&self) -> Option<StopSignal> {
+        let injected = self
+            .stop_flag
+            .as_ref()
+            .map(|flag| flag.load(Ordering::SeqCst))
+            .unwrap_or(false);
+        if injected {
+            Some(self.stop_signal.unwrap_or(StopSignal::SigInt))
+        } else {
+            crate::signal::current_stop_signal()
+        }
+    }
+
+    fn stop_requested(&self) -> bool {
+        self.stop_signal().is_some()
     }
 }
 
@@ -1162,9 +1292,24 @@ pub fn run_cli_subcommand_with(args: &[String], virtual_only: bool) -> i32 {
         dry_run: parsed.dry_run,
         timer: timer.clone(),
     };
-    let mut run_loop = RealRunLoop {
-        timer,
-        poll_interval_ms: 50,
+    let mut run_loop = RealRunLoop::new(timer, 50);
+    // Signal handlers cover the whole long-running engine path (lock ->
+    // initialize -> start -> loop -> stop). dry-run / --status are short and
+    // keep default signal behavior (not installed, never block). A handler
+    // install failure is a warning: the engine still runs and stops via
+    // --max-runtime-ms / normal completion.
+    let _signal_guard = if parsed.dry_run || parsed.status {
+        None
+    } else {
+        match crate::signal::install() {
+            Ok(guard) => Some(guard),
+            Err(e) => {
+                output.stderr(&format!(
+                    "⚠️ 信号处理注册失败（SIGINT/SIGTERM 优雅退出不可用，仍可运行）: {e}\n"
+                ));
+                None
+            }
+        }
     };
     let clock = SystemEngineClock;
     let mut app = EngineApp {
