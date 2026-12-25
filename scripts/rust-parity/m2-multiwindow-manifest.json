@@ -34,6 +34,18 @@
       "note": "From the single-window M2 parity runs on 2026-12-25. Re-read from the target commit before each multi-window run; do not assume."
     }
   },
+  "executedRuns": {
+    "runTag": "20261225T0515Z",
+    "targetCommit": "419b12722e9afe25bd0ff8c510b65771e02a18ca",
+    "executedAt": "2026-12-25T05:15Z~05:31Z",
+    "host": "182",
+    "report": "docs/rust-migration/gates/m2-multiwindow-parity-run-report.md",
+    "evidence": "docs/rust-migration/gates/m2-multiwindow-parity-run-evidence.json",
+    "targetsExecuted": ["smoke-30m-a", "w1", "w2"],
+    "targetsRemaining": ["w3", "latest-w0", "latest-w1", "latest-w2", "latest-w3", "latest-w4", "golden-dog-68", "golden-dog-big", "smoke-30m-b"],
+    "gate2Complete": false,
+    "note": "Executed 3 of 13 targets. Does NOT mark M2-T9 / M2 Gate 2 complete."
+  },
   "targets": [
     {
       "id": "wp",
@@ -99,12 +111,30 @@
         "jsReplaySec": 105,
         "rustReplaySec": 320
       },
-      "status": "needs-new-rows",
+      "status": "executed-parity-pass-3sides",
       "notes": [
         "CLAUDE.md 主测四对象之一；当前 DB 中无该窗口 backtest 行，需新建 JS + Rust(warm/frozen) 独立回测实验行。",
         "base ba669d12 窗口为 12-23 单窗：克隆后须按既有 scripts/tmp-mm-set-window.cjs 改为 w1 窗口（planner 生成 post-clone 步骤）。",
         "自 12-05 起 tick 数据保留（id>=11267622）；历史基线数字因版本漂移不可直接比较，本对拍只比同提交 JS↔Rust 输出。"
-      ]
+      ],
+      "executed": {
+        "runTag": "20261225T0515Z",
+        "targetCommit": "419b12722e9afe25bd0ff8c510b65771e02a18ca",
+        "executedAt": "2026-12-25T05:17Z",
+        "experiments": {
+          "js": { "id": "d7fa2b3f-9208-4a89-8957-b491b3068e0a", "name": "m2mw-w1-js-20261225T0515Z" },
+          "rustWarm": { "id": "dfcdc7e6-0c29-430d-95c9-f20eb24d8110", "name": "m2mw-w1-rustwarm-20261225T0515Z" },
+          "rustFrozen": { "id": "57184c3f-c07b-4653-8186-83109d72a790", "name": "m2mw-w1-rustfrozen-20261225T0515Z" }
+        },
+        "verdict": "PASS_DIAG_EQUAL",
+        "diagDiff": 0,
+        "exactDiff": 45472,
+        "exactSemanticDiff": 0,
+        "completeness": "0/0/0",
+        "milestones": { "common": 40, "diffs": 0 },
+        "evidence": "docs/rust-migration/gates/m2-multiwindow-parity-w1-evidence.json",
+        "note": "120 trades / 58 tokens / +0.2814 BNB; 44.68h"
+      }
     },
     {
       "id": "w2",
@@ -127,11 +157,29 @@
         "jsReplaySec": 93,
         "rustReplaySec": 287
       },
-      "status": "needs-new-rows",
+      "status": "executed-parity-pass-3sides",
       "notes": [
         "CLAUDE.md 主测四对象之一；WSS 断流 = 12-08 16:06Z，w2 截止 12-08 16:00Z。",
         "base ba669d12 窗口为 12-23 单窗：克隆后须按 scripts/tmp-mm-set-window.cjs 改为 w2 窗口。"
-      ]
+      ],
+      "executed": {
+        "runTag": "20261225T0515Z",
+        "targetCommit": "419b12722e9afe25bd0ff8c510b65771e02a18ca",
+        "executedAt": "2026-12-25T05:25Z",
+        "experiments": {
+          "js": { "id": "d6a8fcf1-e3d6-4e44-9a7f-0401c1cc9011", "name": "m2mw-w2-js-20261225T0515Z" },
+          "rustWarm": { "id": "9798571d-4dbf-411a-a5db-a512ea3edfea", "name": "m2mw-w2-rustwarm-20261225T0515Z" },
+          "rustFrozen": { "id": "7bd96dd8-411d-45d3-9d4a-dced4e022924", "name": "m2mw-w2-rustfrozen-20261225T0515Z" }
+        },
+        "verdict": "PASS_DIAG_EQUAL",
+        "diagDiff": 0,
+        "exactDiff": 51872,
+        "exactSemanticDiff": 0,
+        "completeness": "0/0/0",
+        "milestones": { "common": 57, "diffs": 0 },
+        "evidence": "docs/rust-migration/gates/m2-multiwindow-parity-w2-evidence.json",
+        "note": "176 trades / 84 tokens / +2.0351 BNB; 40h"
+      }
     },
     {
       "id": "w3",
@@ -328,11 +376,29 @@
         "jsReplaySec": 5,
         "rustReplaySec": 15
       },
-      "status": "needs-new-rows",
+      "status": "executed-parity-pass-3sides",
       "notes": [
         "smoke 用：验证 clone→JS→Rust frozen→export→compare→summarize 工具链；不替代主测窗口。",
         "base ba669d12 窗口为 12-23 全天；克隆后须 set-window 00:00~00:30。"
-      ]
+      ],
+      "executed": {
+        "runTag": "20261225T0515Z",
+        "targetCommit": "419b12722e9afe25bd0ff8c510b65771e02a18ca",
+        "executedAt": "2026-12-25T05:15Z",
+        "experiments": {
+          "js": { "id": "bda3eb72-dbe3-4154-a388-d94525c755fd", "name": "m2mw-smoke-30m-a-js-20261225T0515Z" },
+          "rustWarm": { "id": "9df3dbad-ec72-4983-83ef-b4700f2b9312", "name": "m2mw-smoke-30m-a-rustwarm-20261225T0515Z" },
+          "rustFrozen": { "id": "ead20666-ccc3-4969-8c8b-5cab6f8ab6e5", "name": "m2mw-smoke-30m-a-rustfrozen-20261225T0515Z" }
+        },
+        "verdict": "PASS_DIAG_EQUAL",
+        "diagDiff": 0,
+        "exactDiff": 506,
+        "exactSemanticDiff": 0,
+        "completeness": "0/0/0",
+        "milestones": { "common": 0, "diffs": 0 },
+        "evidence": "docs/rust-migration/gates/m2-multiwindow-parity-smoke-30m-a-evidence.json",
+        "note": "toolchain smoke; 1 signal / 0 trades"
+      }
     },
     {
       "id": "smoke-30m-b",
