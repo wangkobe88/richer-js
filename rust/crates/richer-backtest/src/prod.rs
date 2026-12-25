@@ -1419,10 +1419,22 @@ impl<'a> TpaGatePort for RuntimeTpaPort<'a> {
                     crate::backtest_runtime::js_json_to_jsval(&j)
                 })
                 .collect();
-            cache += self
+            // JS `preloadTokenProfiles` returns the cumulative `_tokenProfileCache.size`
+            // (not a per-chunk delta) — assign, never accumulate.
+            cache = self
                 .runtime
                 .preload_tpa_token_profile_rows(chunk, js_rows);
         }
+        self.logger.log(
+            LogLevel::Info,
+            self.experiment_id,
+            "BacktestEngine",
+            &format!(
+                "TPA 门 token 分类预载: {} token → cache {}",
+                tokens.len(),
+                cache
+            ),
+        );
         Ok(TpaPreloadOutcome {
             token_count: tokens.len(),
             cache_count: cache,

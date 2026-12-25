@@ -142,12 +142,27 @@ pub struct FaTokenSnapshot {
     pub tick_count: i64,
 }
 
+/// TPA gate inputs read from raw FA token state (`_walletNetTokens` /
+/// `_walletRoutedBuyBnb` / total buy-sell token). Production impls fill this;
+/// scripted test fakes default to `None`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FaWalletState {
+    pub total_buy_tokens: f64,
+    pub total_sell_tokens: f64,
+    pub wallet_net_tokens: Vec<(String, f64)>,
+    pub wallet_routed_buy_bnb: Vec<(String, f64)>,
+}
+
 /// Engine-facing FA surface. Production impl wraps `rich_fa::FactorAggregator`
 /// (below); tests inject a deterministic scripted FA.
 pub trait EngineFa: PremiseState + HardExitView {
     fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap>;
     fn register_token(&mut self, token: &str, info: &richer_fa::types::TokenInfo, now_ms: f64);
     fn token_snapshot(&self, token: &str) -> Option<FaTokenSnapshot>;
+    /// TPA gate FA-state extension (default `None` for scripted fakes).
+    fn wallet_state(&self, _token: &str) -> Option<FaWalletState> {
+        None
+    }
     fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64);
     fn clear_buy_fire(&mut self, token: &str);
     fn set_buy_state(&mut self, token: &str, buy_state: &BuyState, now_ms: f64);
@@ -219,6 +234,23 @@ impl EngineFa for FactorAggregator {
             creator_address: st.creator_address.clone(),
             quote_token: st.quote_token.clone(),
             tick_count: st.tick_count,
+        })
+    }
+    fn wallet_state(&self, token: &str) -> Option<FaWalletState> {
+        let st = FactorAggregator::get_token_state(self, token)?;
+        Some(FaWalletState {
+            total_buy_tokens: st.total_buy_tokens,
+            total_sell_tokens: st.total_sell_tokens,
+            wallet_net_tokens: st
+                ._wallet_net_tokens
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect(),
+            wallet_routed_buy_bnb: st
+                ._wallet_routed_buy_bnb
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect(),
         })
     }
     fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64) {

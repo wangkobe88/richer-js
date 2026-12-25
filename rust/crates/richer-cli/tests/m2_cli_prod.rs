@@ -36,7 +36,8 @@ use richer_strategy::PackRow;
 use richer_cli::instance_lock::{LockFs, LockProcess, LockWriteError};
 use richer_cli::logger::{FileLogger, LogClock, LogOutput};
 use richer_engine::r#abstract::live::adapters::prod::{
-    HttpRequest, PostgrestStore, RawHttpResponse, RawHttpTransport, SupabaseConfig,
+    HttpRequest, PostgrestStore, RawHttpResponse, RawHttpTransport, SafeCurlTransport,
+    SupabaseConfig,
 };
 
 // ───────────────────────────── fake PostgREST backend ─────────────────────────────
@@ -131,6 +132,8 @@ struct FakeState {
     inserted_counts: BTreeMap<String, usize>,
     /// `"METHOD table"` -> `(status, message)` error injection.
     fail_requests: BTreeMap<String, (u16, String)>,
+    /// `"METHOD table"` -> `(url_substring, status, message)` conditional error injection.
+    fail_urls: BTreeMap<String, (String, u16, String)>,
 }
 
 impl FakeState {
@@ -187,6 +190,21 @@ impl FakeDb {
             s.fail_requests.insert(
                 format!("{} {}", method.to_ascii_uppercase(), table),
                 (status, message.to_string()),
+            );
+        });
+    }
+    fn fail_request_matching_url(
+        &self,
+        method: &str,
+        table: &str,
+        url_substring: &str,
+        status: u16,
+        message: &str,
+    ) {
+        self.with(|s| {
+            s.fail_urls.insert(
+                format!("{} {}", method.to_ascii_uppercase(), table),
+                (url_substring.to_string(), status, message.to_string()),
             );
         });
     }
@@ -258,6 +276,21 @@ fn handle_request(state: &mut FakeState, req: &HttpRequest) -> RawHttpResponse {
             headers: vec![],
             body: body.into_bytes(),
         };
+    }
+    if let Some((sub, status, message)) = state
+        .fail_urls
+        .get(&format!("{} {}", method, table))
+        .cloned()
+    {
+        if req.url.contains(&sub) {
+            let body = serde_json::to_string(&json!({"message": message}))
+                .unwrap_or_else(|_| "{\"message\":\"error\"}".to_string());
+            return RawHttpResponse {
+                status,
+                headers: vec![],
+                body: body.into_bytes(),
+            };
+        }
     }
     if method == "GET" || method == "HEAD" {
         let mut rows: Vec<Value> = state.rows(&table).to_vec();
@@ -2659,4 +2692,820 @@ fn prod_engine_pack_log_disabled_legs_and_sell_point_types() {
         logs
     );
     assert!(logs.contains(" 停用 low_cap"), "logs={}", logs);
+}
+
+// ───────────────────────────── TPA active E2E (test-registry parameterization) ─────────────────────────────
+
+use richer_strategy::strategy::PointTypeEntry;
+use richer_strategy::JsVal as StrategyJsVal;
+
+const TPA_BASE_MS: i64 = 1_700_000_000_000;
+
+fn tpa_probe_type(id: &str, tpa_active: bool) -> PointTypeEntry {
+    let mut policy = serde_json::Map::new();
+    policy.insert("factorCheckArms".into(), json!("skip"));
+    policy.insert("actFront".into(), json!("pass"));
+    policy.insert("cheatCheck".into(), json!("skip"));
+    policy.insert("buyPoint".into(), json!("skip"));
+    if tpa_active {
+        policy.insert("tpaCheck".into(), json!("active"));
+    }
+    PointTypeEntry::new(
+        id,
+        true,
+        "TPA生产E2E测试类型",
+        Some("currentPrice > 0".to_string()),
+        StrategyJsVal::from_json_value(&Value::Object(policy)),
+        None,
+    )
+}
+
+fn tpa_probe_registry(probes: Vec<PointTypeEntry>) -> Vec<PointTypeEntry> {
+    let mut entries = richer_strategy::strategy::point_types().to_vec();
+    let normal_idx = entries
+        .iter()
+        .position(|t| t.id == "normal")
+        .unwrap_or(entries.len());
+    for (i, p) in probes.into_iter().enumerate() {
+        entries.insert(normal_idx + i, p);
+    }
+    entries
+}
+
+fn tpa_e2e_pack() -> Value {
+    json!({
+        "id": "pack1",
+        "name": "test-pack-tpa",
+        "version": 1,
+        "definition": {
+            "modules": {
+                "pointType": "v1",
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "factorCheck": "v1"
+            },
+            "buyLegs": [
+                {
+                    "id": "b0",
+                    "priority": 1,
+                    "buyPhase": "first",
+                    "condition": "tokenAgeSec >= 20",
+                    "signalGate": {"maxTriggers": 1}
+                }
+            ],
+            "sellLegs": [
+                {
+                    "id": "s0",
+                    "priority": 1,
+                    "condition": "profitPercent > 100",
+                    "bypassDebounce": true
+                }
+            ]
+        }
+    })
+}
+
+fn tpa_exp_row(id: &str, config: Value) -> Value {
+    exp_row(id, config)
+}
+
+fn tpa_exp_config(extra: Option<Value>) -> Value {
+    let mut cfg = json!({
+        "strategyId": "pack1",
+        "platform": "fourmeme",
+        "tradeAmount": 0.1,
+        "backtest": {
+            "sourceExperimentId": "src1",
+            "blockClock": false,
+            "signalGateReal": true
+        },
+        "fourmemeWs": {
+            "cheatCheck": {"enabled": true},
+            "buyPointCheck": {"enabled": true, "minTicks": 1}
+        },
+        "tpaGate": {}
+    });
+    if let Some(Value::Object(extra_map)) = extra {
+        if let Some(Value::Object(bt)) = cfg.get_mut("backtest") {
+            for (k, v) in extra_map {
+                bt.insert(k, v);
+            }
+        }
+    }
+    cfg
+}
+
+fn tpa_tick_row(
+    id: i64,
+    token: &str,
+    wallet: &str,
+    side: &str,
+    bnb: f64,
+    tokens: f64,
+    ts_ms: i64,
+    block: i64,
+    price_usd: f64,
+    price_bnb: f64,
+) -> Value {
+    let bt = richer_backtest::time_iso::to_iso_string(ts_ms as f64).unwrap();
+    json!({
+        "id": id,
+        "token_address": token,
+        "trade_type": side,
+        "trader_address": "0xtrader",
+        "sender_address": wallet,
+        "price_bnb": price_bnb,
+        "price_usd": price_usd,
+        "bnb_amount": bnb,
+        "token_amount": tokens,
+        "block_number": block,
+        "block_time": bt,
+        "tx_hash": format!("0x{:064x}", id),
+        "log_index": 0,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+    })
+}
+
+fn tpa_token_meta_row(addr: &str, symbol: &str, created_at_ms: i64) -> Value {
+    let created = richer_backtest::time_iso::to_iso_string(created_at_ms as f64).unwrap();
+    json!({
+        "experiment_id": "src1",
+        "token_address": addr,
+        "token_symbol": symbol,
+        "created_at": created,
+        "raw_api_data": {
+            "name": symbol,
+            "totalSupply": 1000000,
+            "creator": "0xcreator",
+            "txHash": "0xcreate"
+        },
+        "creator_address": "0xcreator",
+        "platform": "fourmeme",
+        "launch_price_bnb": 0.000001
+    })
+}
+
+fn tpa_profile_row(addr: &str, category: &str, visible_ms: i64) -> Value {
+    let iso = richer_backtest::time_iso::to_iso_string(visible_ms as f64).unwrap();
+    json!({
+        "token_address": addr,
+        "category": category,
+        "profile": {"first_tick_time": iso, "flash_crash_period": null, "violent_crash_blocks": []},
+        "classified_at": iso,
+        "category_visible_at": iso
+    })
+}
+
+const W_A: &str = "0xaaaa111111111111111111111111111111111111";
+const W_B: &str = "0xbbbb222222222222222222222222222222222222";
+const W_C: &str = "0xcccc333333333333333333333333333333333333";
+const W_D: &str = "0xdddd444444444444444444444444444444444444";
+const W_E: &str = "0xeeee555555555555555555555555555555555555";
+
+fn seed_tpa_hit_db(db: &FakeDb) {
+    db.set_rows(
+        "experiments",
+        vec![
+            exp_row("src1", json!({})),
+            tpa_exp_row("exp1", tpa_exp_config(None)),
+        ],
+    );
+    db.set_rows("strategy_library", vec![tpa_e2e_pack()]);
+    db.set_rows(
+        "experiment_tokens",
+        vec![
+            tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS),
+            tpa_token_meta_row("0xhist", "HIS", TPA_BASE_MS + 22_000),
+        ],
+    );
+    db.set_rows(
+        "wss_price_ticks",
+        vec![
+            tpa_tick_row(1, "0xtok", W_A, "buy", 0.5, 1000.0, TPA_BASE_MS + 2_000, 100, 1.0, 0.0005),
+            tpa_tick_row(2, "0xtok", W_A, "sell", 0.2, 250.0, TPA_BASE_MS + 3_000, 101, 1.0, 0.0005),
+            tpa_tick_row(3, "0xtok", W_B, "buy", 0.3, 600.0, TPA_BASE_MS + 4_000, 102, 1.0, 0.0005),
+            tpa_tick_row(4, "0xtok", W_C, "buy", 0.2, 400.0, TPA_BASE_MS + 5_000, 103, 1.0, 0.0005),
+            // Historical token ticks (for walletHistory; never triggers the buy leg age gate).
+            tpa_tick_row(5, "0xhist", W_A, "buy", 0.1, 100.0, TPA_BASE_MS + 23_000, 200, 1.0, 0.001),
+            tpa_tick_row(6, "0xhist", W_E, "buy", 0.5, 100.0, TPA_BASE_MS + 24_000, 201, 5.0, 0.005),
+            // Trigger tick: tokenAgeSec = 25 (>= 20), net tokens complete above.
+            tpa_tick_row(7, "0xtok", W_D, "buy", 0.001, 10.0, TPA_BASE_MS + 25_000, 300, 1.0, 0.0005),
+        ],
+    );
+    db.set_rows(
+        "token_profiles",
+        vec![
+            tpa_profile_row("0xtok", "normal", TPA_BASE_MS - 1000),
+            tpa_profile_row("0xhist", "wash", TPA_BASE_MS + 24_500),
+        ],
+    );
+}
+
+fn run_tpa_e2e_engine(
+    db: &FakeDb,
+    registry: Vec<PointTypeEntry>,
+    cache_name: &str,
+) -> (i32, String, FakeDb) {
+    let cache_dir = tmp_dir(cache_name);
+    let (logger, capture) = make_logger(&tmp_dir(&format!("{}-logs", cache_name)).display().to_string());
+    let engine = build_engine(db, cache_dir.clone(), logger.clone())
+        .with_point_type_registry(registry);
+    let repo = PostgrestExperimentRepository { store: make_store(db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9101);
+    let app = build_app(
+        &repo,
+        &engine,
+        &lock_fs,
+        &lock_proc,
+        &*logger,
+        &capture,
+        FixedClock(TPA_BASE_MS),
+    );
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    let logs = capture.all_log_text();
+    let _ = std::fs::remove_dir_all(&cache_dir);
+    (rc, logs, db.clone())
+}
+
+
+fn tpa_oracle_expect(id: &str) -> Value {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/analysis/tpa-sell/tpa-active-oracle.json");
+    let text = std::fs::read_to_string(&path).expect("read tpa-active-oracle.json");
+    let root: Value = serde_json::from_str(&text).expect("parse tpa-active-oracle.json");
+    root["cases"]
+        .as_array()
+        .expect("cases")
+        .iter()
+        .find(|c| c["id"] == id)
+        .unwrap_or_else(|| panic!("oracle case {} missing", id))["expect"]
+        .clone()
+}
+
+fn buy_signal_for(tables: &BTreeMap<String, Vec<Value>>, token: &str) -> Option<Value> {
+    tables.get("strategy_signals").and_then(|rows| {
+        rows.iter()
+            .find(|r| r["action"] == "buy" && r["token_address"] == token)
+            .cloned()
+    })
+}
+
+#[test]
+fn prod_engine_tpa_active_hit_e2e() {
+    let db = FakeDb::new();
+    seed_tpa_hit_db(&db);
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry, "e2e-tpa-hit");
+    assert_eq!(rc, 0, "stderr/logs:\n{}", logs);
+    let tables = db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["pointType"]["type"], "tpa_e2e_probe", "md={}", md);
+    assert_eq!(md["gateLayer"]["pass"], false, "md={}", md);
+    assert_eq!(md["gateLayer"]["primary"]["gate"], "tpa", "md={}", md);
+    assert_eq!(md["gateLayer"]["primary"]["code"], "tpa_gate_zhuang_dumped");
+    assert_eq!(md["tpaGate"]["status"], "assessed", "md={}", md);
+    assert_eq!(md["tpaGate"]["hit"], true);
+    assert_eq!(md["tpaGate"]["code"], "zhuang_dumped");
+    // Gate-layer projection intentionally omits conviction detail fields (spec §3.2.5).
+    assert!(md["tpaGate"].get("zhuangStrength").is_none(), "md={}", md);
+    assert!(md["tpaGate"].get("conviction").is_none(), "md={}", md);
+    let gates = md["factorCheck"]["gates"].as_array().expect("factorCheck.gates");
+    let tpa_row = gates
+        .iter()
+        .find(|r| r["id"] == "tpa_position")
+        .expect("tpa_position row");
+    assert_eq!(tpa_row["activated"], true);
+    assert_eq!(tpa_row["hit"], true);
+    assert_eq!(tpa_row["blocked"], true);
+    assert_eq!(tpa_row["code"], "zhuang_dumped");
+    assert_eq!(
+        tpa_row["value"],
+        "庄强度 68.1 / 散户意愿 78.0 / 综合 73.1 / 最大持仓留存 0.75 / holders 4"
+    );
+    let tf = &md["tpaFactors"];
+    assert_eq!(tf["TPAPre_convictionModel"], "conviction-v1", "tf={}", tf);
+    assert_eq!(tf["TPAPre_zhuangStrength"], 68.1);
+    assert_eq!(tf["TPAPre_retailWillingness"], 78.0);
+    assert_eq!(tf["TPAPre_convictionScore"], 73.1);
+    assert_eq!(tf["TPAPre_zhuangHoldRetentionPct"], 86.1);
+    assert_eq!(tf["TPAPre_top1HoldFrac"], 0.75);
+    assert_eq!(tf["TPAPre_retailHoldRetentionPct"], 100.0);
+    assert_eq!(tf["TPAPre_retailHolders"], 1);
+    assert_eq!(tf["TPAPre_retailSellRatioPct"], 16.7);
+    let js_wh_agg = tpa_oracle_expect("e2e_hit_profiles_wash_wallet_history_agg");
+    assert_eq!(tf["TPAPre_walletHistoryScore"], js_wh_agg["score"]);
+    assert_eq!(tf["TPAPre_walletHistoryTop3Score"], js_wh_agg["top3Score"]);
+    assert_eq!(tf["TPAPre_walletHistoryHolders"], js_wh_agg["holdersWithHistory"]);
+    assert_eq!(tf["TPAPre_walletHistoryScore"], 0);
+    assert_eq!(tf["TPAPre_walletHistoryTop3Score"], 0);
+    assert_eq!(tf["TPAPre_walletHistoryHolders"], 0);
+    assert_eq!(tf["TPAAnalyzed"], 1);
+    // Exact JS-oracle comparison of production metadata (fixture generated from
+    // real tpa-conviction.js/tpa-gate.js; legacy scorer inputs fixed to observed).
+    assert_eq!(md["tpaFactors"], tpa_oracle_expect("e2e_hit_tpa_snapshot"), "tpaFactors vs JS oracle");
+    assert_eq!(tpa_row, &tpa_oracle_expect("e2e_hit_tpa_row"), "tpa row vs JS oracle");
+    let js_eval = tpa_oracle_expect("e2e_hit_tpa_evaluate");
+    for key in [
+        "status", "pass", "hit", "code", "score", "ratio", "ratioInfinite",
+        "zhuangScore", "retailScore", "newWalletScore", "neutralScore", "minZR",
+        "gapZR", "zhuangPct", "newWalletPct", "retailPct", "neutralPct",
+        "zhuangHolderCount", "walletHoldingPct", "gmgnUserPct", "gmgnExempt",
+        "holdersAnalyzed", "durationMs", "asOfMs", "lines",
+    ] {
+        assert_eq!(md["tpaGate"][key], js_eval[key], "tpaGate.{} vs JS oracle", key);
+    }
+    let js_conv = tpa_oracle_expect("e2e_hit_conviction");
+    assert_eq!(tf["TPAPre_zhuangStrength"], js_conv["zhuangStrength"]);
+    assert_eq!(tf["TPAPre_retailWillingness"], js_conv["retailWillingness"]);
+    assert_eq!(tf["TPAPre_convictionScore"], js_conv["convictionScore"]);
+    // TPA rejection => signal failed, no buy trade.
+    assert_eq!(md["execution_status"], "failed", "md={}", md);
+    assert!(
+        md["execution_reason"]
+            .as_str()
+            .unwrap_or("")
+            .contains("tpa_gate_zhuang_dumped"),
+        "md={}",
+        md
+    );
+    let trades = tables.get("trades").cloned().unwrap_or_default();
+    assert!(trades.is_empty(), "TPA reject must not execute: {:?}", trades);
+
+    // Production load-pipeline logs + token_profiles query shape.
+    assert!(logs.contains("TPA 门 token 分类预载: 2 token → cache 2"), "{}", logs);
+    assert!(
+        logs.contains("TPA 门钱包索引注入: 7 笔 → 5 wallets（补 block_time 7 笔）"),
+        "{}",
+        logs
+    );
+    let prof_reqs: Vec<_> = db
+        .requests()
+        .into_iter()
+        .filter(|r| r.url.contains("/rest/v1/token_profiles?"))
+        .collect();
+    assert_eq!(prof_reqs.len(), 1, "{:?}", prof_reqs);
+    let url = &prof_reqs[0].url;
+    assert!(
+        url.contains("token_address%2Ccategory%2Cprofile%2Cclassified_at%2Ccategory_visible_at")
+            || url.contains("token_address,category,profile,classified_at,category_visible_at"),
+        "5-col select: {}",
+        url
+    );
+    assert!(!url.contains("limit="), "no limit on token_profiles: {}", url);
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+}
+
+fn patch_exp_config(db: &FakeDb, patch: Value) {
+    let rows: Vec<Value> = db
+        .rows("experiments")
+        .into_iter()
+        .map(|mut r| {
+            if r["id"] == "exp1" {
+                if let (Some(c), Some(p)) = (r["config"].as_object_mut(), patch.as_object()) {
+                    for (k, v) in p {
+                        c.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            r
+        })
+        .collect();
+    db.set_rows("experiments", rows);
+}
+
+fn seed_tpa_custom(
+    db: &FakeDb,
+    exp_config: Value,
+    meta_rows: Vec<Value>,
+    ticks: Vec<Value>,
+    profiles: Vec<Value>,
+) {
+    db.set_rows(
+        "experiments",
+        vec![exp_row("src1", json!({})), tpa_exp_row("exp1", exp_config)],
+    );
+    db.set_rows("strategy_library", vec![tpa_e2e_pack()]);
+    db.set_rows("experiment_tokens", meta_rows);
+    db.set_rows("wss_price_ticks", ticks);
+    db.set_rows("token_profiles", profiles);
+}
+
+fn seed_tpa_pass_db(db: &FakeDb) {
+    seed_tpa_custom(
+        db,
+        tpa_exp_config(None),
+        vec![tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS)],
+        vec![
+            tpa_tick_row(1, "0xtok", W_A, "buy", 0.8, 1000.0, TPA_BASE_MS + 2_000, 100, 1.0, 0.0005),
+            tpa_tick_row(2, "0xtok", W_B, "buy", 0.7, 600.0, TPA_BASE_MS + 3_000, 101, 1.0, 0.0005),
+            tpa_tick_row(3, "0xtok", W_C, "buy", 0.5, 400.0, TPA_BASE_MS + 4_000, 102, 1.0, 0.0005),
+            tpa_tick_row(4, "0xtok", W_D, "buy", 0.01, 10.0, TPA_BASE_MS + 25_000, 300, 1.0, 0.0005),
+        ],
+        vec![tpa_profile_row("0xtok", "normal", TPA_BASE_MS - 1000)],
+    );
+}
+
+#[test]
+fn prod_engine_tpa_active_pass_e2e() {
+    let db = FakeDb::new();
+    seed_tpa_pass_db(&db);
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry, "e2e-tpa-pass");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    let tables = db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["pointType"]["type"], "tpa_e2e_probe", "md={}", md);
+    assert_eq!(md["gateLayer"]["pass"], true, "md={}", md);
+    assert_eq!(md["gateLayer"]["primary"], Value::Null, "md={}", md);
+    assert_eq!(md["tpaGate"]["status"], "assessed", "md={}", md);
+    assert_eq!(md["tpaGate"]["pass"], true);
+    assert_eq!(md["tpaGate"]["hit"], false);
+    assert_eq!(md["tpaGate"]["code"], Value::Null);
+    let gates = md["factorCheck"]["gates"].as_array().expect("gates");
+    let tpa_row = gates.iter().find(|r| r["id"] == "tpa_position").expect("tpa_position row");
+    assert_eq!(tpa_row["activated"], true);
+    assert_eq!(tpa_row["hit"], false);
+    assert_eq!(tpa_row["blocked"], false);
+    assert_eq!(tpa_row["code"], Value::Null);
+    assert_eq!(
+        tpa_row["value"],
+        "庄强度 100.0 / 散户意愿 81.3 / 综合 90.7 / 最大持仓留存 1.00 / holders 4"
+    );
+    let tf = &md["tpaFactors"];
+    assert_eq!(tf["TPAPre_convictionModel"], "conviction-v1");
+    assert_eq!(tf["TPAPre_zhuangStrength"], 100.0);
+    assert_eq!(tf["TPAPre_retailWillingness"], 81.3);
+    assert_eq!(tf["TPAPre_convictionScore"], 90.7);
+    assert_eq!(tf["TPAPre_zhuangHoldRetentionPct"], 100.0);
+    assert_eq!(tf["TPAPre_zhuangCommitBnb"], 2.0);
+    assert_eq!(tf["TPAPre_top1HoldFrac"], 1.0);
+    assert_eq!(tf["TPAPre_retailHoldRetentionPct"], 100.0);
+    assert_eq!(tf["TPAPre_retailSellRatioPct"], 0.0);
+    assert_eq!(tf["TPAPre_walletHistoryScore"], 0);
+    assert_eq!(tf["TPAPre_walletHistoryHolders"], 0);
+    let js_pass_conv = tpa_oracle_expect("e2e_pass_conviction");
+    assert_eq!(tf["TPAPre_zhuangStrength"], js_pass_conv["zhuangStrength"]);
+    assert_eq!(tf["TPAPre_retailWillingness"], js_pass_conv["retailWillingness"]);
+    assert_eq!(tf["TPAPre_convictionScore"], js_pass_conv["convictionScore"]);
+    assert_eq!(tf["TPAPre_zhuangHoldRetentionPct"], 100.0);
+    assert_eq!(tf["TPAPre_top1HoldFrac"], js_pass_conv["zhuang"]["top1HoldFrac"]);
+    assert_eq!(md["execution_status"], "executed", "md={}", md);
+    let trades = tables.get("trades").cloned().unwrap_or_default();
+    assert!(
+        trades.iter().any(|t| t["trade_direction"] == "buy" && t["token_address"] == "0xtok"),
+        "buy trade expected: {:?}",
+        trades
+    );
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+}
+
+#[test]
+fn prod_engine_tpa_activation_pruning_and_skip_e2e() {
+    // Registry: probe_skip (first) has all gates skip (no tpaCheck); probe_tpa
+    // (second) has tpaCheck active. Classification picks probe_skip -> TPA must
+    // not be invoked (no tpa row, no tpaFactors) even though TPA load gate is on
+    // because *some* active type has tpaCheck active. Hit-shaped ticks would
+    // reject if TPA were wrongly called -> gate passes/executes proves pruning.
+    let db = FakeDb::new();
+    seed_tpa_hit_db(&db);
+    let registry = tpa_probe_registry(vec![
+        tpa_probe_type("tpa_e2e_skip", false),
+        tpa_probe_type("tpa_e2e_probe", true),
+    ]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry.clone(), "e2e-tpa-multi-active");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    let tables = db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["pointType"]["type"], "tpa_e2e_skip", "md={}", md);
+    assert_eq!(md["tpaGate"]["status"], "policy_pass", "md={}", md);
+    assert_eq!(md["tpaGate"]["policy"], "tpaCheck:skip");
+    assert!(md.get("tpaFactors").is_none(), "md={}", md);
+    let gates = md["factorCheck"]["gates"].as_array().expect("gates");
+    assert!(
+        !gates.iter().any(|r| r["id"] == "tpa_position"),
+        "unactivated TPA must not emit row: {:?}",
+        gates
+    );
+    assert_eq!(md["gateLayer"]["activation"]["tpa"], "skip");
+    assert_eq!(md["gateLayer"]["pass"], true);
+    assert_eq!(md["execution_status"], "executed", "md={}", md);
+    assert!(logs.contains("TPA 门 token 分类预载: 2 token → cache 2"), "{}", logs);
+    assert!(logs.contains("TPA 门钱包索引注入: 7 笔 → 5 wallets（补 block_time 7 笔）"), "{}", logs);
+    let trades = tables.get("trades").cloned().unwrap_or_default();
+    assert!(trades.iter().any(|t| t["trade_direction"] == "buy"), "trades={:?}", trades);
+    let prof_reqs = db
+        .requests()
+        .into_iter()
+        .filter(|r| r.url.contains("/rest/v1/token_profiles?"))
+        .count();
+    assert_eq!(prof_reqs, 1, "multi-active registry still loads profiles");
+
+    // Experiment-level pointTypes.active disables the only tpaCheck type:
+    // TPA load gate turns off (no preload query / no wallet index log) and the
+    // skip-classified signal still passes without TPA.
+    let db2 = FakeDb::new();
+    seed_tpa_hit_db(&db2);
+    patch_exp_config(
+        &db2,
+        json!({"pointTypes": {"active": {"normal": true, "tpa_e2e_skip": true, "tpa_e2e_probe": false}}}),
+    );
+    let (rc2, logs2, _) = run_tpa_e2e_engine(&db2, registry, "e2e-tpa-disabled");
+    assert_eq!(rc2, 0, "logs:\n{}", logs2);
+    assert!(
+        logs2.contains("🧹 跳过 TPA 门预载与钱包索引（无激活点位类型 tpaCheck=active）"),
+        "{}",
+        logs2
+    );
+    assert!(!logs2.contains("TPA 门 token 分类预载"), "{}", logs2);
+    assert!(!logs2.contains("TPA 门钱包索引注入"), "{}", logs2);
+    let reqs = db2.requests();
+    assert!(
+        !reqs.iter().any(|r| r.url.contains("/rest/v1/token_profiles?")),
+        "no token_profiles query when TPA load gate off: {:?}",
+        reqs.iter().map(|r| r.url.clone()).collect::<Vec<_>>()
+    );
+    let tables2 = db2.snapshot_tables();
+    let sig2 = buy_signal_for(&tables2, "0xtok").expect("buy signal row");
+    let md2 = &sig2["metadata"];
+    assert_eq!(md2["tpaGate"]["status"], "policy_pass", "md={}", md2);
+    assert!(md2.get("tpaFactors").is_none());
+    assert_eq!(md2["execution_status"], "executed", "md={}", md2);
+}
+
+#[test]
+fn prod_engine_tpa_insufficient_data_and_fail_open_e2e() {
+    // insufficient_data: net tokens for all wallets <= 0 => no positive holders.
+    let db = FakeDb::new();
+    seed_tpa_custom(
+        &db,
+        tpa_exp_config(None),
+        vec![tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS)],
+        vec![
+            tpa_tick_row(1, "0xtok", W_A, "buy", 0.1, 100.0, TPA_BASE_MS + 2_000, 100, 1.0, 0.0005),
+            tpa_tick_row(2, "0xtok", W_A, "sell", 0.1, 100.0, TPA_BASE_MS + 25_000, 300, 1.0, 0.0005),
+        ],
+        vec![tpa_profile_row("0xtok", "normal", TPA_BASE_MS - 1000)],
+    );
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry.clone(), "e2e-tpa-insufficient");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    let tables = db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["tpaGate"]["status"], "insufficient_data", "md={}", md);
+    assert_eq!(md["tpaGate"]["pass"], true);
+    assert_eq!(md["tpaGate"]["reason"], "no_positive_holders");
+    let gates = md["factorCheck"]["gates"].as_array().expect("gates");
+    let tpa_row = gates.iter().find(|r| r["id"] == "tpa_position").expect("tpa row");
+    assert_eq!(tpa_row["value"], "数据不足（fail-open 放行）");
+    assert_eq!(tpa_row["code"], "insufficient_data");
+    assert_eq!(tpa_row["hit"], false);
+    assert_eq!(tpa_row["blocked"], false);
+    assert!(md.get("tpaFactors").is_none(), "non-assessed must not emit snapshot");
+    assert_eq!(md["execution_status"], "executed", "md={}", md);
+    let trades = tables.get("trades").cloned().unwrap_or_default();
+    assert!(trades.iter().any(|t| t["trade_direction"] == "buy"), "trades={:?}", trades);
+
+    // fail-open: walletScore null => wallet scorer TypeError => status fail,
+    // pass=true, row code fail, no snapshot, buy still executes.
+    let db2 = FakeDb::new();
+    seed_tpa_hit_db(&db2);
+    patch_exp_config(&db2, json!({"tpaGate": {"walletScore": null}}));
+    let (rc2, logs2, _) = run_tpa_e2e_engine(&db2, registry, "e2e-tpa-fail-open");
+    assert_eq!(rc2, 0, "logs:\n{}", logs2);
+    let tables2 = db2.snapshot_tables();
+    let sig2 = buy_signal_for(&tables2, "0xtok").expect("buy signal row");
+    let md2 = &sig2["metadata"];
+    assert_eq!(md2["tpaGate"]["status"], "fail", "md={}", md2);
+    assert_eq!(md2["tpaGate"]["pass"], true);
+    assert_eq!(
+        md2["tpaGate"]["reason"],
+        "Cannot read properties of null (reading 'strategy')"
+    );
+    let gates2 = md2["factorCheck"]["gates"].as_array().expect("gates");
+    let tpa_row2 = gates2.iter().find(|r| r["id"] == "tpa_position").expect("tpa row");
+    assert_eq!(tpa_row2["value"], "计算失败（fail-open 放行）");
+    assert_eq!(tpa_row2["code"], "fail");
+    assert_eq!(tpa_row2["hit"], false);
+    assert_eq!(tpa_row2["blocked"], false);
+    assert!(md2.get("tpaFactors").is_none());
+    assert_eq!(md2["execution_status"], "executed", "md={}", md2);
+    let trades2 = tables2.get("trades").cloned().unwrap_or_default();
+    assert!(trades2.iter().any(|t| t["trade_direction"] == "buy"), "trades={:?}", trades2);
+}
+
+#[test]
+fn prod_engine_tpa_empty_profiles_and_wallet_history_e2e() {
+    // Empty token_profiles table => preload writes null for every token
+    // (fail-open, no query error), cache count = token count. Historical token
+    // `0xhist` is then unclassified (category null) => walletHistory counts A's
+    // 5x trade (JS oracle: score 2.322 => weighted 0.989 / top3 0.995 / holders 1).
+    let db = FakeDb::new();
+    db.set_rows(
+        "experiments",
+        vec![
+            exp_row("src1", json!({})),
+            tpa_exp_row("exp1", tpa_exp_config(None)),
+        ],
+    );
+    db.set_rows("strategy_library", vec![tpa_e2e_pack()]);
+    db.set_rows(
+        "experiment_tokens",
+        vec![
+            tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS),
+            tpa_token_meta_row("0xhist", "HIS", TPA_BASE_MS + 22_000),
+        ],
+    );
+    db.set_rows(
+        "wss_price_ticks",
+        vec![
+            tpa_tick_row(1, "0xtok", W_A, "buy", 0.5, 1000.0, TPA_BASE_MS + 2_000, 100, 1.0, 0.0005),
+            tpa_tick_row(2, "0xtok", W_A, "sell", 0.2, 250.0, TPA_BASE_MS + 3_000, 101, 1.0, 0.0005),
+            tpa_tick_row(3, "0xtok", W_B, "buy", 0.3, 600.0, TPA_BASE_MS + 4_000, 102, 1.0, 0.0005),
+            tpa_tick_row(4, "0xtok", W_C, "buy", 0.2, 400.0, TPA_BASE_MS + 5_000, 103, 1.0, 0.0005),
+            tpa_tick_row(5, "0xhist", W_A, "buy", 0.1, 100.0, TPA_BASE_MS + 23_000, 200, 1.0, 0.001),
+            tpa_tick_row(6, "0xhist", W_E, "buy", 0.5, 100.0, TPA_BASE_MS + 24_000, 201, 5.0, 0.005),
+            tpa_tick_row(7, "0xtok", W_D, "buy", 0.001, 10.0, TPA_BASE_MS + 25_000, 300, 1.0, 0.0005),
+        ],
+    );
+    db.set_rows("token_profiles", vec![]);
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry, "e2e-tpa-empty-profiles");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    assert!(logs.contains("TPA 门 token 分类预载: 2 token → cache 2"), "{}", logs);
+    let tables = db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["tpaGate"]["code"], "zhuang_dumped", "md={}", md);
+    let tf = &md["tpaFactors"];
+    let js_agg = tpa_oracle_expect("e2e_empty_profiles_wallet_history_agg");
+    assert_eq!(tf["TPAPre_walletHistoryScore"], js_agg["score"], "tf={}", tf);
+    assert_eq!(tf["TPAPre_walletHistoryTop3Score"], js_agg["top3Score"]);
+    assert_eq!(tf["TPAPre_walletHistoryHolders"], js_agg["holdersWithHistory"]);
+    assert_eq!(tf["TPAPre_walletHistoryScore"], 0.989);
+    assert_eq!(tf["TPAPre_walletHistoryTop3Score"], 0.995);
+    assert_eq!(tf["TPAPre_walletHistoryHolders"], 1);
+    let js_conv = tpa_oracle_expect("e2e_hit_conviction");
+    assert_eq!(tf["TPAPre_zhuangStrength"], js_conv["zhuangStrength"]);
+    assert_eq!(tf["TPAPre_retailWillingness"], js_conv["retailWillingness"]);
+    assert_eq!(tf["TPAPre_convictionScore"], js_conv["convictionScore"]);
+    assert_eq!(md["execution_status"], "failed");
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+}
+
+#[test]
+fn prod_engine_tpa_preload_chunk_failure_warn_e2e() {
+    // 150 tokens => 2 token_profiles chunks (100 + 50). First chunk request fails
+    // (warn + skip cache for that chunk); second chunk succeeds => cache 50 and
+    // the run still completes (fail-open).
+    let db = FakeDb::new();
+    let mut meta_rows = Vec::new();
+    for i in 0..149 {
+        let addr = if i == 0 {
+            "0xchunkfail0000000000000000000000000000000".to_string()
+        } else {
+            format!("0x{:040x}", i + 1)
+        };
+        meta_rows.push(tpa_token_meta_row(&addr, "Z", TPA_BASE_MS - 2000 + i as i64));
+    }
+    // Main token last (second chunk) with created_at = base for the age gate.
+    meta_rows.push(tpa_token_meta_row("0xtok", "TOK", TPA_BASE_MS));
+    assert_eq!(meta_rows.len(), 150);
+    seed_tpa_custom(
+        &db,
+        tpa_exp_config(None),
+        meta_rows,
+        vec![tpa_tick_row(
+            1,
+            "0xtok",
+            W_A,
+            "buy",
+            0.8,
+            1000.0,
+            TPA_BASE_MS + 25_000,
+            300,
+            1.0,
+            0.0005,
+        )],
+        vec![tpa_profile_row("0xtok", "normal", TPA_BASE_MS - 1000)],
+    );
+    db.fail_request_matching_url(
+        "GET",
+        "token_profiles",
+        "0xchunkfail",
+        500,
+        "chunk boom",
+    );
+    let registry = tpa_probe_registry(vec![tpa_probe_type("tpa_e2e_probe", true)]);
+    let (rc, logs, _) = run_tpa_e2e_engine(&db, registry, "e2e-tpa-preload-fail");
+    assert_eq!(rc, 0, "logs:\n{}", logs);
+    assert!(logs.contains("token_profiles 批量查询失败（100 token）: chunk boom"), "{}", logs);
+    assert!(logs.contains("TPA 门 token 分类预载: 150 token → cache 50"), "{}", logs);
+    assert!(logs.contains("TPA 门钱包索引注入: 1 笔 → 1 wallets（补 block_time 1 笔）"), "{}", logs);
+    let reqs: Vec<_> = db
+        .requests()
+        .into_iter()
+        .filter(|r| r.url.contains("/rest/v1/token_profiles?"))
+        .collect();
+    assert_eq!(reqs.len(), 2, "{:?}", reqs.iter().map(|r| r.url.clone()).collect::<Vec<_>>());
+    assert!(reqs[0].url.contains("0xchunkfail"));
+    assert!(!reqs[1].url.contains("0xchunkfail"));
+    for r in &reqs {
+        assert!(
+            r.url.contains("token_address%2Ccategory%2Cprofile%2Cclassified_at%2Ccategory_visible_at")
+                || r.url.contains("token_address,category,profile,classified_at,category_visible_at"),
+            "{}",
+            r.url
+        );
+        assert!(!r.url.contains("limit="), "{}", r.url);
+    }
+    let tables = db.snapshot_tables();
+    let exp = tables
+        .get("experiments")
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "exp1")
+        .unwrap();
+    assert_eq!(exp["status"], "completed");
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+}
+
+
+#[test]
+fn prod_engine_tpa_active_loopback_http_e2e() {
+    // Same production assembly as the fake-transport E2E, but every PostgREST
+    // request goes over real HTTP (curl) to the loopback fake server.
+    let db = FakeDb::new();
+    seed_tpa_hit_db(&db);
+    let server = LoopbackServer::start(db.clone());
+    let store = PostgrestStore::new(
+        SupabaseConfig {
+            url: server.addr.clone(),
+            service_key: "loopback-service-key".to_string(),
+        },
+        Box::new(SafeCurlTransport::new().with_timeout_ms(5000)),
+    );
+    let cache_dir = tmp_dir("e2e-tpa-loopback");
+    let (logger, capture) = make_logger(&tmp_dir("e2e-tpa-loopback-logs").display().to_string());
+    let engine = richer_cli::backtest_prod::ProdBacktestEngine::new(
+        Arc::new(FixedClock(TPA_BASE_MS)),
+        Arc::new(SeqIds::new()),
+        None,
+        false,
+        cache_dir.clone(),
+        logger.clone(),
+        PostgrestBacktestClient::new(store.clone()),
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_point_type_registry(tpa_probe_registry(vec![tpa_probe_type(
+        "tpa_e2e_probe",
+        true,
+    )]));
+    let repo = PostgrestExperimentRepository { store };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9201);
+    let app = build_app(
+        &repo,
+        &engine,
+        &lock_fs,
+        &lock_proc,
+        &*logger,
+        &capture,
+        FixedClock(TPA_BASE_MS),
+    );
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    let logs = capture.all_log_text();
+    assert_eq!(rc, 0, "logs:
+{}", logs);
+    let tables = server.db.snapshot_tables();
+    let sig = buy_signal_for(&tables, "0xtok").expect("buy signal row");
+    let md = &sig["metadata"];
+    assert_eq!(md["pointType"]["type"], "tpa_e2e_probe", "md={}", md);
+    assert_eq!(md["tpaGate"]["code"], "zhuang_dumped", "md={}", md);
+    assert_eq!(md["tpaFactors"], tpa_oracle_expect("e2e_hit_tpa_snapshot"));
+    assert_eq!(md["execution_status"], "failed");
+    assert!(logs.contains("TPA 门 token 分类预载: 2 token → cache 2"), "{}", logs);
+    let reqs = server.db.requests();
+    assert!(
+        reqs.iter().any(|r| r.url.contains("/rest/v1/token_profiles?")),
+        "token_profiles over HTTP expected"
+    );
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+    let _ = std::fs::remove_dir_all(&cache_dir);
+    drop(server);
 }

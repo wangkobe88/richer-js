@@ -1,6 +1,7 @@
 //! Point-type registry runtime (PT333 baseline) + override/binding/premise helpers.
 //! Mirrors `point-type-router.js` (L1565-1738) and `entry-premise.js`.
 
+use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use richer_core::wallet_profile::PREMISE_FAIL_FACTOR;
@@ -170,7 +171,12 @@ pub fn point_types() -> &'static [PointTypeEntry] {
 }
 
 pub fn point_type_ids() -> Vec<String> {
-    point_types().iter().map(|t| t.id.clone()).collect()
+    point_type_ids_for(point_types())
+}
+
+/// Injectable-registry form of `point_type_ids`.
+pub fn point_type_ids_for(registry: &[PointTypeEntry]) -> Vec<String> {
+    registry.iter().map(|t| t.id.clone()).collect()
 }
 
 /// `POINT_TYPES.filter(t => t.id !== 'normal').map(t => t.id)` — 28 ids (validateLegs message).
@@ -313,6 +319,15 @@ pub fn assert_point_types_valid_for(
 pub fn resolve_point_type_card_quota(
     cfg_point_types: &JsVal,
 ) -> Result<Option<OrderedMap>, String> {
+    let known = point_type_ids();
+    resolve_point_type_card_quota_for(cfg_point_types, &known)
+}
+
+/// Injectable-registry form of `resolvePointTypeCardQuota` (`known` = registry ids).
+pub fn resolve_point_type_card_quota_for(
+    cfg_point_types: &JsVal,
+    known: &[String],
+) -> Result<Option<OrderedMap>, String> {
     if cfg_point_types.is_nullish() {
         return Ok(None);
     }
@@ -337,7 +352,6 @@ pub fn resolve_point_type_card_quota(
             "[pointType] 实验 config.pointTypes.cardQuota 为空（无覆盖请删除该键）".to_string(),
         );
     }
-    let known = point_type_ids();
     let mut out = OrderedMap::new();
     for id in ids {
         if !known.iter().any(|k| k == &id) {
@@ -363,6 +377,15 @@ pub fn resolve_point_type_card_quota(
 
 /// `resolvePointTypeOverride(cfgPointTypes)` — returns `Some(active override map)` or `None`.
 pub fn resolve_point_type_override(cfg_point_types: &JsVal) -> Result<Option<OrderedMap>, String> {
+    let known = point_type_ids();
+    resolve_point_type_override_for(cfg_point_types, &known)
+}
+
+/// Injectable-registry form of `resolvePointTypeOverride` (`known` = registry ids).
+pub fn resolve_point_type_override_for(
+    cfg_point_types: &JsVal,
+    known: &[String],
+) -> Result<Option<OrderedMap>, String> {
     if cfg_point_types.is_nullish() {
         return Ok(None);
     }
@@ -395,7 +418,6 @@ pub fn resolve_point_type_override(cfg_point_types: &JsVal) -> Result<Option<Ord
             "[pointType] 实验 config.pointTypes.active 为空（无覆盖请删除该段）".to_string(),
         );
     }
-    let known = point_type_ids();
     for id in &ids {
         if !known.iter().any(|k| k == id) {
             return Err(format!(
@@ -420,7 +442,7 @@ pub fn resolve_point_type_override(cfg_point_types: &JsVal) -> Result<Option<Ord
         );
     }
     // 同段可选 cardQuota 一并校验
-    resolve_point_type_card_quota(cfg_point_types)?;
+    resolve_point_type_card_quota_for(cfg_point_types, known)?;
     let mut out = OrderedMap::new();
     for id in ids {
         let v = active.prop(&id);
@@ -431,8 +453,16 @@ pub fn resolve_point_type_override(cfg_point_types: &JsVal) -> Result<Option<Ord
 
 /// `effectivePointTypeActive(override)` — full registry table in registry order.
 pub fn effective_point_type_active(override_map: Option<&OrderedMap>) -> OrderedMap {
+    effective_point_type_active_for(point_types(), override_map)
+}
+
+/// Injectable-registry form of `effectivePointTypeActive`.
+pub fn effective_point_type_active_for(
+    registry: &[PointTypeEntry],
+    override_map: Option<&OrderedMap>,
+) -> OrderedMap {
     let mut out = OrderedMap::new();
-    for t in point_types() {
+    for t in registry {
         let val = match override_map.and_then(|ov| ov.get(&t.id)) {
             Some(v) => matches!(v, JsVal::Bool(true)),
             None => point_type_active_default(t),
@@ -461,6 +491,15 @@ pub fn assert_leg_point_type_bindings(
     module_enabled: bool,
 ) -> Result<Vec<LegPointTypeBinding>, String> {
     let known = point_type_ids();
+    assert_leg_point_type_bindings_for(buy_legs, module_enabled, &known)
+}
+
+/// Injectable-registry form of `assertLegPointTypeBindings` (`known` = registry ids).
+pub fn assert_leg_point_type_bindings_for(
+    buy_legs: &JsVal,
+    module_enabled: bool,
+    known: &[String],
+) -> Result<Vec<LegPointTypeBinding>, String> {
     let mut bindings = Vec::new();
     let legs: &[JsVal] = match buy_legs {
         JsVal::Array(items) => items.as_slice(),
@@ -644,7 +683,15 @@ pub fn resolve_engine_premise(
     active_by_id: Option<&OrderedMap>,
     buy_legs: &JsVal,
 ) -> Result<(bool, Vec<(String, NormalizedPremise)>), String> {
-    let registry = point_types();
+    resolve_engine_premise_for(point_types(), active_by_id, buy_legs)
+}
+
+/// Injectable-registry form of `resolveEnginePremise`.
+pub fn resolve_engine_premise_for(
+    registry: &[PointTypeEntry],
+    active_by_id: Option<&OrderedMap>,
+    buy_legs: &JsVal,
+) -> Result<(bool, Vec<(String, NormalizedPremise)>), String> {
     let mut all: Vec<(String, NormalizedPremise)> = Vec::new();
     for t in registry {
         let has_premise = matches!(&t.premise, Some(p) if !p.is_nullish());
@@ -1075,15 +1122,33 @@ pub struct CompiledPointType {
     plan: Option<Plan>,
 }
 
-/// Runtime view derived from `&[PointTypeEntry]` (production: `point_types()`).
+/// Runtime view derived from `&[PointTypeEntry]` (production: `point_types()`)
+/// or from an owned registry (`from_owned`, test/experiment parameterization).
 pub struct PointTypeRuntime<'a> {
-    entries: &'a [PointTypeEntry],
+    entries: Cow<'a, [PointTypeEntry]>,
     compiled: Vec<CompiledPointType>,
 }
 
 impl<'a> PointTypeRuntime<'a> {
     /// Parse every condition once (errors captured, never panic) + precompute refs.
     pub fn from_entries(entries: &'a [PointTypeEntry]) -> Self {
+        let compiled = Self::compile(entries);
+        Self {
+            entries: Cow::Borrowed(entries),
+            compiled,
+        }
+    }
+
+    /// Owned-registry constructor (`'static` runtime usable from struct fields).
+    pub fn from_owned(entries: Vec<PointTypeEntry>) -> PointTypeRuntime<'static> {
+        let compiled = Self::compile(entries.as_slice());
+        PointTypeRuntime {
+            entries: Cow::Owned(entries),
+            compiled,
+        }
+    }
+
+    fn compile(entries: &[PointTypeEntry]) -> Vec<CompiledPointType> {
         let evaluator = ConditionEvaluator::new();
         let mut compiled = Vec::with_capacity(entries.len());
         for t in entries {
@@ -1122,11 +1187,11 @@ impl<'a> PointTypeRuntime<'a> {
                 }
             }
         }
-        Self { entries, compiled }
+        compiled
     }
 
-    pub fn entries(&self) -> &'a [PointTypeEntry] {
-        self.entries
+    pub fn entries(&self) -> &[PointTypeEntry] {
+        self.entries.as_ref()
     }
 
     pub fn len(&self) -> usize {

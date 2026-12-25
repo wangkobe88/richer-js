@@ -19,7 +19,8 @@ use richer_engine::token_pool::PoolToken;
 use richer_strategy::condition_evaluator::KnownKeys;
 use richer_strategy::strategy::value::{JsVal, OrderedMap};
 use richer_strategy::strategy::{
-    classify_point_type, EvalOptions, Strategy, StrategyEngine,
+    classify_point_type, classify_point_type_with, EvalOptions, PointTypeEntry, PointTypeRuntime,
+    Strategy, StrategyEngine,
 };
 use richer_strategy::FactorKeySet;
 use serde_json::{json, Map, Value};
@@ -376,6 +377,9 @@ pub struct BacktestRuntime {
     gate_services: Option<AnalysisGateServices>,
     fsf: SellGateWrapper,
     premise_eval: PremiseEvaluator,
+    /// Test/experiment parameterization seam: alternate point-type registry
+    /// (default `None` = embedded production registry `point_types()`).
+    point_type_runtime: Option<PointTypeRuntime<'static>>,
     fp_retry: FpRetryTracker,
     fp_inflight: HashSet<String>,
     sell_active_js: JsVal,
@@ -453,6 +457,7 @@ impl BacktestRuntime {
             gate_services,
             fsf,
             premise_eval: PremiseEvaluator::new(),
+            point_type_runtime: None,
             fp_retry: FpRetryTracker::default(),
             fp_inflight: HashSet::new(),
             sell_active_js,
@@ -507,6 +512,31 @@ impl BacktestRuntime {
             .as_ref()
             .map(|s| s.tpa.is_some())
             .unwrap_or(false)
+    }
+
+    /// Inject an alternate point-type registry (test/experiment parameterization
+    /// seam; production default = embedded `point_types()`). Call after the
+    /// strategy bundle has been resolved with the same registry so
+    /// `point_type_active_by_id` matches.
+    pub fn set_point_type_registry(&mut self, entries: Vec<PointTypeEntry>) {
+        let registry_conditions: Vec<(String, String)> = entries
+            .iter()
+            .filter_map(|t| t.condition.clone().map(|c| (t.id.clone(), c)))
+            .collect();
+        self.premise_eval = PremiseEvaluator::with_registry(&registry_conditions);
+        self.point_type_runtime = Some(PointTypeRuntime::from_owned(entries));
+    }
+
+    fn classify_point_type_current(
+        &self,
+        factors: &richer_strategy::FactorResults,
+    ) -> Option<richer_strategy::strategy::PointTypeInfo> {
+        match &self.point_type_runtime {
+            Some(rt) => {
+                classify_point_type_with(factors, self.init.point_type_active_by_id.as_ref(), rt)
+            }
+            None => classify_point_type(factors, self.init.point_type_active_by_id.as_ref()),
+        }
     }
 
     /// Preload token_profiles rows (already fetched for `tokens`) into the
@@ -911,7 +941,7 @@ impl BacktestRuntime {
         // 11. pointType pre-classification
         let sg_leg_real = strategy.signal_gate.is_some() && self.init.signal_gate_real;
         let pt_info = if sg_leg_real && self.init.pack_point_type {
-            classify_point_type(&factor_results_current, self.init.point_type_active_by_id.as_ref())
+            self.classify_point_type_current(&factor_results_current)
         } else {
             None
         };
@@ -2031,7 +2061,7 @@ impl BacktestRuntime {
         }
         // 4. re-evaluate unified gate layer (no anchorMs on retry)
         let pt_info = if self.init.pack_point_type {
-            classify_point_type(&fr, self.init.point_type_active_by_id.as_ref())
+            self.classify_point_type_current(&fr)
         } else {
             None
         };
@@ -2316,10 +2346,14 @@ impl BacktestRuntime {
                 (s.id.js_to_string(), sg)
             })
             .collect();
+        let custom_runtime = self.point_type_runtime.as_ref();
         let mut services = self.gate_services.as_mut();
         let classify = |fr: &richer_strategy::FactorResults| -> Option<richer_strategy::strategy::PointTypeInfo> {
             if pack_pt {
-                classify_point_type(fr, active.as_ref())
+                match custom_runtime {
+                    Some(rt) => classify_point_type_with(fr, active.as_ref(), rt),
+                    None => classify_point_type(fr, active.as_ref()),
+                }
             } else {
                 None
             }

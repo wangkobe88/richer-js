@@ -502,6 +502,13 @@ impl LoopFa for RichFa {
     fn fa_state_jsval(&self, token: &str) -> Option<richer_strategy::strategy::value::JsVal> {
         let st = self.inner.get_token_state(token)?;
         use richer_strategy::strategy::value::JsVal;
+        let map_jsval = |m: &IndexMap<String, f64>| -> JsVal {
+            JsVal::object_from(
+                m.iter()
+                    .map(|(k, v)| (k.clone(), JsVal::Number(*v)))
+                    .collect(),
+            )
+        };
         let pairs = vec![
             ("token".to_string(), JsVal::String(st.token_address.clone())),
             ("createdAtMs".to_string(), JsVal::Number(st.created_at_ms)),
@@ -534,6 +541,18 @@ impl LoopFa for RichFa {
                 JsVal::Number(st.last_funds_bnb),
             ),
             ("graduated".to_string(), JsVal::Bool(st.graduated)),
+            // TPA gate inputs (`tpa-gate.js` reads the raw FA token state):
+            // `_walletNetTokens` / `_walletRoutedBuyBnb` / total buy-sell token.
+            ("totalBuyTokens".to_string(), JsVal::Number(st.total_buy_tokens)),
+            ("totalSellTokens".to_string(), JsVal::Number(st.total_sell_tokens)),
+            (
+                "_walletNetTokens".to_string(),
+                map_jsval(&st._wallet_net_tokens),
+            ),
+            (
+                "_walletRoutedBuyBnb".to_string(),
+                map_jsval(&st._wallet_routed_buy_bnb),
+            ),
         ];
         Some(JsVal::object_pairs(pairs))
     }

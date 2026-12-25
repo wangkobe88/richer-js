@@ -20,8 +20,8 @@ use richer_backtest::determinism::{Clock, ClockSite, IdGenerator};
 use richer_backtest::engine::{BacktestEngine, BacktestEngineOptions, EngineError};
 use richer_backtest::gate0::{check_gate0_config, json_value_to_js_val, Gate0Input};
 use richer_backtest::init::{
-    apply_fa_prefilter, build_backtest_strategy_bundle, run_load_pipeline, writeback_strategy_resolved,
-    LoadPipelineInput, TpaGatePort, TpaLoadTrace, TpaProfileSource,
+    apply_fa_prefilter, build_backtest_strategy_bundle_with_registry, run_load_pipeline,
+    writeback_strategy_resolved, LoadPipelineInput, TpaGatePort, TpaLoadTrace, TpaProfileSource,
 };
 use richer_backtest::js_json::JsonValue;
 use richer_backtest::logging::{LogLevel, Logger};
@@ -123,6 +123,9 @@ pub struct ProdBacktestEngine {
     pub sleeper: Arc<dyn Sleeper>,
     /// FA roster directory (JS `path.resolve(__dirname, '..', '..', 'config', 'rosters')`).
     pub roster_dir: PathBuf,
+    /// Test/experiment parameterization seam: alternate point-type registry.
+    /// Production default `None` = embedded `point_types()` (unchanged).
+    pub point_type_registry: Option<Vec<richer_strategy::strategy::PointTypeEntry>>,
     prepared: Mutex<Option<BacktestEngine>>,
 }
 
@@ -148,6 +151,7 @@ impl ProdBacktestEngine {
             db,
             sleeper,
             roster_dir: PathBuf::from("config/rosters"),
+            point_type_registry: None,
             prepared: Mutex::new(None),
         }
     }
@@ -156,6 +160,17 @@ impl ProdBacktestEngine {
     /// roster JSON; production keeps the project-root `config/rosters`).
     pub fn with_roster_dir(mut self, dir: impl Into<PathBuf>) -> Self {
         self.roster_dir = dir.into();
+        self
+    }
+
+    /// Inject an alternate point-type registry (test/experiment parameterization
+    /// seam; production default = embedded registry). Routes through the same
+    /// production pack resolution / TPA-load gate / classification code paths.
+    pub fn with_point_type_registry(
+        mut self,
+        entries: Vec<richer_strategy::strategy::PointTypeEntry>,
+    ) -> Self {
+        self.point_type_registry = Some(entries);
         self
     }
 
@@ -176,7 +191,7 @@ impl ProdBacktestEngine {
         let repo_adapter = RepoPackAdapter { repo: ctx.repo };
         let resolved_platforms: Option<Vec<String>> = None;
         let token_meta_platforms: Vec<String> = Vec::new();
-        let mut bundle = build_backtest_strategy_bundle(
+        let mut bundle = build_backtest_strategy_bundle_with_registry(
             &cfg_js,
             &ctx.record.id,
             "",
@@ -186,6 +201,7 @@ impl ProdBacktestEngine {
             raw_signal_gate_real(&ctx.record.config),
             raw_fa_pre_filter(&ctx.record.config),
             None,
+            self.point_type_registry.as_deref(),
         )
         .map_err(engine_err)?;
 
@@ -534,8 +550,19 @@ impl BacktestEngineRun for ProdBacktestEngine {
             .map_err(|e| {
                 EngineStartError::new("BACKTEST_INIT_FAILED", format!("回测运行时构造失败: {}", e))
             })?;
+        if let Some(entries) = &self.point_type_registry {
+            runtime.set_point_type_registry(entries.clone());
+        }
 
         let tpa_load_active = bundle.tpa_load_active;
+        if !tpa_load_active {
+            self.logger.log(
+                LogLevel::Info,
+                Some(&ctx.record.id),
+                "BacktestEngine",
+                "🧹 跳过 TPA 门预载与钱包索引（无激活点位类型 tpaCheck=active）",
+            );
+        }
         let mut tick_client = self.db.clone();
         let mut grad_client = self.db.clone();
         let mut profiles_source = self.db.clone();

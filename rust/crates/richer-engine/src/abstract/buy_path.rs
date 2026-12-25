@@ -154,28 +154,62 @@ impl AbstractEngine {
 
     pub fn fa_state_jsval(&self, token_address: &str) -> JsVal {
         match self.ports.fa.token_snapshot(token_address) {
-            Some(st) => JsVal::object_pairs([
-                (
-                    "platform",
-                    st.platform
-                        .clone()
-                        .map(JsVal::String)
-                        .unwrap_or(JsVal::Null),
-                ),
-                ("totalSupply", JsVal::Number(st.total_supply)),
-                (
-                    "creatorAddress",
-                    st.creator_address
-                        .clone()
-                        .map(JsVal::String)
-                        .unwrap_or(JsVal::Null),
-                ),
-                ("currentPriceBnb", JsVal::Number(st.current_price_bnb)),
-                (
-                    "symbol",
-                    st.symbol.clone().map(JsVal::String).unwrap_or(JsVal::Null),
-                ),
-            ]),
+            Some(st) => {
+                let mut entries: Vec<(String, JsVal)> = vec![
+                    (
+                        "platform".to_string(),
+                        st.platform
+                            .clone()
+                            .map(JsVal::String)
+                            .unwrap_or(JsVal::Null),
+                    ),
+                    ("totalSupply".to_string(), JsVal::Number(st.total_supply)),
+                    (
+                        "creatorAddress".to_string(),
+                        st.creator_address
+                            .clone()
+                            .map(JsVal::String)
+                            .unwrap_or(JsVal::Null),
+                    ),
+                    (
+                        "currentPriceBnb".to_string(),
+                        JsVal::Number(st.current_price_bnb),
+                    ),
+                    (
+                        "symbol".to_string(),
+                        st.symbol.clone().map(JsVal::String).unwrap_or(JsVal::Null),
+                    ),
+                ];
+                // TPA gate reads raw FA state `_walletNetTokens` / `_walletRoutedBuyBnb`
+                // / total buy-sell token (live engine parity with JS getTokenState).
+                if let Some(ws) = self.ports.fa.wallet_state(token_address) {
+                    let map = |pairs: &[(String, f64)]| -> JsVal {
+                        JsVal::object_from(
+                            pairs
+                                .iter()
+                                .map(|(k, v)| (k.clone(), JsVal::Number(*v)))
+                                .collect(),
+                        )
+                    };
+                    entries.push((
+                        "totalBuyTokens".to_string(),
+                        JsVal::Number(ws.total_buy_tokens),
+                    ));
+                    entries.push((
+                        "totalSellTokens".to_string(),
+                        JsVal::Number(ws.total_sell_tokens),
+                    ));
+                    entries.push((
+                        "_walletNetTokens".to_string(),
+                        map(&ws.wallet_net_tokens),
+                    ));
+                    entries.push((
+                        "_walletRoutedBuyBnb".to_string(),
+                        map(&ws.wallet_routed_buy_bnb),
+                    ));
+                }
+                JsVal::object_pairs(entries)
+            }
             None => JsVal::Undefined,
         }
     }
