@@ -324,14 +324,14 @@
       "module": "richer-backtest/ReplayEngine internal status",
       "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
       "summary": "M2-T9 knownDifference M2-T9-KD-STATUS: JS AbstractTradingEngine.start sets _status=RUNNING and _runMainLoop finally writes DB completed/failed but leaves _status=RUNNING (getStats().engine.status reports running); Rust ReplayEngine::run sets self.status=completed/failed. Observable DB experimentsWrites payloads/logs match; only internal getStats().engine.status differs; not compared in fixtures (bt-t9-mainloop-stages/graduation/failed); pending Lead decision/divergence registration, NOT self-registered as accepted.",
-      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+      "status": "accepted-lead (Lead ruling 2026-12-25: internal-only getStats().engine.status differs; DB experimentsWrites/logs/fixtures match; not an exposed production contract)"
     },
     {
       "id": "DIV-M2-T9-KD-BLOCKCLOCK-RAW",
       "module": "richer-backtest/BlockClock.blockIntervalMs raw property type",
       "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
       "summary": "M2-T9 knownDifference M2-T9-KD-BLOCKCLOCK-RAW: JS BlockClock constructor stores raw value (numeric string remains string, e.g. \"250\"); Rust from_value coerces via ToNumber and stores f64. Numeric behavior, cadence, error messages and log text identical; raw property type differs (not exposed by Rust API); fixture bt-t9-block-clock-001 records both; pending Lead decision, NOT accepted.",
-      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+      "status": "accepted-lead (Lead ruling 2026-12-25: numeric behavior/cadence/errors/logs identical; JS raw string property type not exposed by Rust API; fixture records both)"
     },
     {
       "id": "DIV-M2-T9-KD-IDSCRIPT",
@@ -345,14 +345,14 @@
       "module": "richer-collector/WSS TLS transport adapter",
       "commit": "cac308afb / 3cdf98c5e (candidate; collector-core spec §15.3 #3)",
       "summary": "M4 production WSS adapter implements wss:// via system openssl s_client subprocess (offline workspace has no tokio-tungstenite/rustls dependency cache), analogous to accepted curl subprocess precedent (DIV-M6-008); no new cargo crate; interface/tests allow future replacement by O-15-approved network crate. Listed as divergence candidate in collector-core §15.3 #3; pending Lead registration, NOT accepted.",
-      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+      "status": "accepted-lead (Lead ruling 2026-12-25: openssl s_client subprocess analogous to accepted curl precedent DIV-M6-008; no new crate, strict TLS/hostname verification tested, adapter interface replaceable by future O-15 crate)"
     },
     {
       "id": "DIV-M4-005",
       "module": "richer-collector/external-market watcher client add_subscription semantics",
       "commit": "cac308afb / 3cdf98c5e (candidate; external-market spec §15 appendix #3)",
       "summary": "M4 external watcher client add_subscription is synchronous (enqueue send; failures recorded via ClientEvent::SubscribeError in errors queue; no async WsClientError return); JS Promise early-resolve semantics differ; candidate divergence to confirm at engine wiring (9958be24e pumps notifications + subscribed ack). Pending Lead ruling, NOT accepted.",
-      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+      "status": "accepted-lead (Lead ruling 2026-12-25: synchronous add_subscription with errors via ClientEvent::SubscribeError queue; engine bridge 9958be24e pumps notifications/subscribed ack; no async Promise return needed by host contract)"
     },
     {
       "id": "DIV-M4-006",
