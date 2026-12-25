@@ -21,10 +21,14 @@
 //!   token_num,realized_profit,winrate,last_active_sec` `.in('address', batch)`
 //!   and single-row upsert onConflict `address`.
 //!
-//! Remaining gap (honest, not faked): the external GMGN HTTP transport used by
-//! `--fetch-miss` / stage-3 API fetch is still `UnavailableGmgnTransport`; these
-//! gateways wire only the DB half of each tool. `gmgn-token-forensics` without
-//! `--fetch-miss` and `build-gmgn-wallet-profiles` DB reads/dry stages work.
+//! These gateways cover the DB half of each tool; the external GMGN HTTP half
+//! (`build-gmgn-wallet-profiles --commit` stage 3 and
+//! `gmgn-token-forensics --fetch-miss`) is wired in the CLI entrypoints via
+//! `gmgn_client::CurlGmgnTransport` (safe `curl -K` 0600, `X-APIKEY` header,
+//! Normal Auth GET `/v1/user/wallet_stats`). `gmgn-token-forensics` without
+//! `--fetch-miss` and `build-gmgn-wallet-profiles` dry stages make zero GMGN
+//! HTTP requests. `UnavailableGmgnTransport` remains only for tests / explicit
+//! no-network host injection.
 
 use richer_core::jsnum;
 use richer_engine::r#abstract::live::adapters::prod::{PgFilter, SelectSpec};

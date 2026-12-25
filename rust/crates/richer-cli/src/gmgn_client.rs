@@ -13,21 +13,31 @@
 //!   with the **same** URL/auth query (`maxAttempts = 2`); every other error is
 //!   returned immediately.
 //!
-//! Zero real network: the HTTP transport, clock, sleeper and UUID generator are
-//! all injected. The binary uses [`UnavailableGmgnTransport`] (fail-loud) until a
-//! deployment HTTP adapter is wired.
+//! Zero real network in unit tests: the HTTP transport, clock, sleeper and UUID
+//! generator are all injected. The production CLI binary uses
+//! [`CurlGmgnTransport`] (safe `curl -K` 0600 config, secrets never in argv,
+//! no redirect following); [`UnavailableGmgnTransport`] remains for
+//! tests/hosts that inject an explicit no-network transport.
 
+use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use richer_analysis::jsutil::prop;
 use richer_core::jsnum;
 use richer_core::Clock;
+use richer_engine::r#abstract::live::adapters::prod::{
+    curl_failure_message, parse_curl_stdout, write_curl_config_file, CurlConfigFile, HttpRequest,
+};
 use richer_strategy::JsVal;
 
 use crate::tools_json::parse_ordered;
 
 pub const DEFAULT_BASE_URL: &str = "https://openapi.gmgn.ai";
 pub const WALLET_STATS_PATH: &str = "/v1/user/wallet_stats";
+pub const APIKEY_HEADER: &str = "X-APIKEY";
+pub const GMGN_API_BASE_URL_ENV: &str = "GMGN_API_BASE_URL";
+pub const MISSING_API_KEY_MESSAGE: &str = "GMGN_API_KEY 缺失（config/.env）";
+pub const DEFAULT_HTTP_TIMEOUT_MS: u64 = 72_000;
 pub const RATE_LIMIT_RETRY_BUFFER_MS: f64 = 1000.0;
 pub const DEFAULT_RATE_LIMIT_AUTO_RETRY_MAX_WAIT_MS: f64 = 5000.0;
 pub const MAX_ATTEMPTS_NORMAL_AUTH: usize = 2;
@@ -54,11 +64,161 @@ pub trait GmgnHttpTransport {
     fn request(&mut self, req: &GmgnHttpRequest) -> Result<GmgnHttpResponse, String>;
 }
 
-/// Fail-loud placeholder transport for the binary (no real network yet).
+/// Fail-loud placeholder transport retained for tests / explicit no-network
+/// host injection (the production binary constructs [`CurlGmgnTransport`]).
 pub struct UnavailableGmgnTransport;
 impl GmgnHttpTransport for UnavailableGmgnTransport {
     fn request(&mut self, _req: &GmgnHttpRequest) -> Result<GmgnHttpResponse, String> {
         Err("gmgn_client: 真实 GMGN HTTP 传输未接线（需宿主注入 GmgnHttpTransport）".to_string())
+    }
+}
+
+/// Resolve the GMGN API base URL (`GMGN_API_BASE_URL` process env override —
+/// Rust CLI seam used by loopback E2E; default [`DEFAULT_BASE_URL`]). Mirrors
+/// the JS constructor default `baseURL = 'https://openapi.gmgn.ai'`; trailing
+/// slash stripping is done by [`GmgnClient::new`].
+pub fn gmgn_base_url_for(env_value: Option<&str>) -> String {
+    match env_value.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(v) => v.to_string(),
+        None => DEFAULT_BASE_URL.to_string(),
+    }
+}
+
+/// Resolve [`GMGN_API_BASE_URL_ENV`] from the process environment.
+pub fn resolve_gmgn_base_url() -> String {
+    let v = std::env::var(GMGN_API_BASE_URL_ENV).ok();
+    gmgn_base_url_for(v.as_deref())
+}
+
+/// Validate a GMGN request and map it to the shared `HttpRequest` shape used by
+/// the safe-curl boundary. Normal Auth GET only; the `X-APIKEY` header must be
+/// present and non-empty (fail-loud before any config file / HTTP spawn).
+pub fn gmgn_http_request(req: &GmgnHttpRequest) -> Result<HttpRequest, String> {
+    if !req.method.eq_ignore_ascii_case("GET") {
+        return Err("gmgn_client: 仅支持 Normal-Auth GET 请求".to_string());
+    }
+    let key_ok = req
+        .headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case(APIKEY_HEADER) && !v.is_empty());
+    if !key_ok {
+        return Err(MISSING_API_KEY_MESSAGE.to_string());
+    }
+    Ok(HttpRequest {
+        method: "GET".to_string(),
+        url: req.url.clone(),
+        headers: req.headers.clone(),
+        body: None,
+        timeout_ms: req.timeout_ms,
+    })
+}
+
+/// Build the `curl` argv for a GMGN GET. Secret-bearing URL/headers live only
+/// in the `0600` `-K` config file; argv carries no URL/header/key.
+///
+/// Sync note with `richer_supabase::curl_transport::build_curl_args`: same
+/// flags (`-sS --noproxy * -m <secs> -K <path> -i -X <method>`), **deliberately
+/// without `-L`**: `curl -L` forwards custom headers (including `X-APIKEY`)
+/// across redirects even to another host, so GMGN redirects fail closed instead
+/// of leaking the API key to a `Location` host.
+pub fn build_gmgn_curl_args(timeout_ms: u64, config_path: &str) -> Vec<String> {
+    let effective = if timeout_ms == 0 {
+        DEFAULT_HTTP_TIMEOUT_MS
+    } else {
+        timeout_ms
+    };
+    let secs = (effective.saturating_add(999) / 1000).max(1);
+    vec![
+        "-sS".to_string(),
+        "--noproxy".to_string(),
+        "*".to_string(),
+        "-m".to_string(),
+        secs.to_string(),
+        "-K".to_string(),
+        config_path.to_string(),
+        "-i".to_string(),
+        "-X".to_string(),
+        "GET".to_string(),
+    ]
+}
+
+/// Build the `0600` `curl -K` config for a GMGN request (exact same writer as
+/// the rest of the workspace safe-curl boundary: `create_new`, mode `0600`,
+/// RAII [`CurlConfigFile`] Drop cleanup).
+pub fn gmgn_curl_config_file(req: &GmgnHttpRequest) -> Result<CurlConfigFile, String> {
+    let http_req = gmgn_http_request(req)?;
+    write_curl_config_file(&http_req)
+}
+
+/// Production GMGN HTTP transport over the system `curl` binary (safe `-K`
+/// mode, mirrors the workspace `richer_supabase::curl_transport` boundary).
+///
+/// - URL + `X-APIKEY` live only in a `0600` temp `-K` config removed by RAII.
+/// - `--noproxy '*'`; timeout passed as `-m ceil(timeout_ms/1000)`.
+/// - Redirects are not followed (`-L` omitted) so `X-APIKEY` cannot leak to a
+///   redirect target.
+/// - Failures map to fixed `curl_failure_message` diagnostics using only the
+///   exit code (raw stderr can echo URL/path secrets and is never returned).
+pub struct CurlGmgnTransport {
+    curl_bin: String,
+}
+
+impl CurlGmgnTransport {
+    pub fn new() -> Self {
+        Self {
+            curl_bin: "curl".to_string(),
+        }
+    }
+
+    /// Test seam: run a recording/fake `curl` binary instead of the system one.
+    pub fn with_curl_bin(bin: impl Into<String>) -> Self {
+        Self {
+            curl_bin: bin.into(),
+        }
+    }
+}
+
+impl Default for CurlGmgnTransport {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl GmgnHttpTransport for CurlGmgnTransport {
+    fn request(&mut self, req: &GmgnHttpRequest) -> Result<GmgnHttpResponse, String> {
+        let http_req = gmgn_http_request(req)?;
+        let config = write_curl_config_file(&http_req)?;
+        let config_path = config.path.to_string_lossy().to_string();
+        let effective_timeout = if http_req.timeout_ms == 0 {
+            DEFAULT_HTTP_TIMEOUT_MS
+        } else {
+            http_req.timeout_ms
+        };
+        let args = build_gmgn_curl_args(effective_timeout, &config_path);
+        let mut cmd = Command::new(&self.curl_bin);
+        cmd.args(&args);
+        cmd.stdin(Stdio::null());
+        cmd.stdout(Stdio::piped());
+        cmd.stderr(Stdio::piped());
+        let child = cmd.spawn().map_err(|e| format!("curl spawn failed: {e}"))?;
+        let out = child
+            .wait_with_output()
+            .map_err(|e| format!("curl wait failed: {e}"))?;
+        drop(config);
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            return Err(curl_failure_message(
+                out.status.code(),
+                effective_timeout,
+                &stderr,
+            ));
+        }
+        let (status, headers, body) = parse_curl_stdout(out.stdout)?;
+        Ok(GmgnHttpResponse {
+            status,
+            headers,
+            body: String::from_utf8_lossy(&body).to_string(),
+        })
     }
 }
 
@@ -318,6 +478,69 @@ fn normalize_error_field(v: JsVal) -> JsVal {
     }
 }
 
+fn is_secret_word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// Redact the API key from error text before surfacing it in CLI output.
+/// Long secrets (the realistic shape) are replaced everywhere; very short test
+/// keys only match as standalone tokens so ordinary words (e.g. `bad key` with
+/// key `k`) are unaffected — preserves JS error-message parity.
+pub fn redact_secret_text(text: &str, secret: &str) -> String {
+    if secret.is_empty() || !text.contains(secret) {
+        return text.to_string();
+    }
+    if secret.chars().count() >= 4 {
+        return text.replace(secret, "[REDACTED]");
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let sec: Vec<char> = secret.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < chars.len() {
+        if i + sec.len() <= chars.len() && chars[i..i + sec.len()] == sec[..] {
+            let before_ok = i == 0 || !is_secret_word_char(chars[i - 1]);
+            let after_idx = i + sec.len();
+            let after_ok = after_idx >= chars.len() || !is_secret_word_char(chars[after_idx]);
+            if before_ok && after_ok {
+                out.push_str("[REDACTED]");
+                i = after_idx;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+fn redact_jsval(v: JsVal, secret: &str) -> JsVal {
+    match v {
+        JsVal::String(s) => JsVal::String(redact_secret_text(&s, secret)),
+        other => other,
+    }
+}
+
+fn redact_error(err: GmgnError, secret: &str) -> GmgnError {
+    if secret.is_empty() {
+        return err;
+    }
+    match err {
+        GmgnError::Api(e) => GmgnError::Api(GMGNAPIError {
+            message: redact_secret_text(&e.message, secret),
+            method: e.method,
+            path: e.path,
+            status: e.status,
+            api_code: redact_jsval(e.api_code, secret),
+            api_error: redact_jsval(e.api_error, secret),
+            api_message: redact_jsval(e.api_message, secret),
+            reset_at_unix: e.reset_at_unix,
+        }),
+        GmgnError::Transport(m) => GmgnError::Transport(redact_secret_text(&m, secret)),
+        GmgnError::TypeError(m) => GmgnError::TypeError(redact_secret_text(&m, secret)),
+    }
+}
+
 fn parse_response(
     method: &str,
     path: &str,
@@ -482,14 +705,19 @@ impl GmgnClient {
             method: "GET".to_string(),
             path: WALLET_STATS_PATH.to_string(),
             url,
-            headers: vec![("X-APIKEY".to_string(), self.api_key.clone())],
+            headers: vec![(APIKEY_HEADER.to_string(), self.api_key.clone())],
             timeout_ms: self.timeout_ms,
         };
         let max_attempts = MAX_ATTEMPTS_NORMAL_AUTH;
         for attempt in 1..=max_attempts {
             let resp = match self.transport.request(&req) {
                 Ok(r) => r,
-                Err(msg) => return Err(GmgnError::Transport(msg)),
+                Err(msg) => {
+                    return Err(redact_error(
+                        GmgnError::Transport(msg),
+                        &self.api_key,
+                    ))
+                }
             };
             match parse_response("GET", WALLET_STATS_PATH, &resp, self.clock.now_ms()) {
                 Ok(data) => return Ok(data),
@@ -500,9 +728,9 @@ impl GmgnClient {
                         self.sleeper.sleep_ms(wait);
                         continue;
                     }
-                    return Err(GmgnError::Api(err));
+                    return Err(redact_error(GmgnError::Api(err), &self.api_key));
                 }
-                Err(other) => return Err(other),
+                Err(other) => return Err(redact_error(other, &self.api_key)),
             }
         }
         Err(GmgnError::Transport("Unexpected retry loop exit".to_string()))

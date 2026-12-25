@@ -17,8 +17,10 @@
 //!   failure → two `[fatal]` lines + exit 3; final `flush(true)` failure → outer
 //!   catch `[fatal] Error: ...` exit 1; fail ratio >20% → `[warn]` exit 1).
 //!
-//! DB and GMGN API are injected via traits. The binary uses fail-loud
-//! `Unavailable*` placeholders until deployment adapters are wired.
+//! DB and GMGN API are injected via traits. The binary wires the production
+//! `ProdGmgnProfilesGateway` (PostgREST service-key safe curl) and
+//! `CurlGmgnTransport` (GMGN Normal Auth safe curl); the `Unavailable*`
+//! placeholders remain for tests / explicit no-network host injection.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -33,8 +35,8 @@ use richer_core::Clock;
 use richer_strategy::JsVal;
 
 use crate::gmgn_client::{
-    js_arg_raw, js_arg_string, GmgnClient, RealSleeper, Sleeper, SystemUuid,
-    UnavailableGmgnTransport, WalletStatsCall, WalletStatsProvider, DEFAULT_BASE_URL,
+    js_arg_raw, js_arg_string, resolve_gmgn_base_url, CurlGmgnTransport, GmgnClient, RealSleeper,
+    Sleeper, SystemUuid, WalletStatsCall, WalletStatsProvider,
 };
 
 pub const PAGE_SIZE: usize = 1000;
@@ -777,10 +779,10 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
     let gmgn_api_key = resolve_gmgn_api_key();
     let client = GmgnClient::new(
-        DEFAULT_BASE_URL,
+        resolve_gmgn_base_url(),
         gmgn_api_key.clone().unwrap_or_default(),
         8000,
-        Box::new(UnavailableGmgnTransport),
+        Box::new(CurlGmgnTransport::new()),
         clock.clone(),
         Box::new(RealSleeper),
         Box::new(SystemUuid::new()),

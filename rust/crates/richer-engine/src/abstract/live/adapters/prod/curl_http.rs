@@ -7,6 +7,6 @@
 
 pub use richer_supabase::curl_transport::{
     build_curl_args, build_curl_config, check_curl_available, curl_config_quote,
-    parse_curl_stdout, run_curl_raw, write_curl_config_file, CurlConfigFile, RawHttpResponse,
-    RawHttpTransport, SafeCurlTransport,
+    curl_failure_message, parse_curl_stdout, run_curl_raw, write_curl_config_file,
+    CurlConfigFile, RawHttpResponse, RawHttpTransport, SafeCurlTransport,
 };
