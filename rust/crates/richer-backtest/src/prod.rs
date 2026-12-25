@@ -1023,12 +1023,17 @@ pub struct ProdReplaySink {
     pub db: PostgrestBacktestClient,
     pub clock: Arc<dyn Clock>,
     pub logger: Arc<dyn Logger>,
-    buffer: Option<BacktestWriteBuffer<'static, PostgrestBacktestClient>>,
+    buffer: Option<Arc<BacktestWriteBuffer<'static, PostgrestBacktestClient>>>,
     /// Fire-and-forget blocked-signal INSERTs (JS `_persistFactorSellFilterSignal`
     /// is not awaited). Off by default so direct-write tests/fixtures stay
     /// deterministic; production CLI opts in.
     async_direct_signal_inserts: bool,
     direct_write_handles: Vec<std::thread::JoinHandle<()>>,
+    /// Fire-and-forget segment-boundary flush (JS `_writeBuffer.flush(...)`
+    /// without await at the 5000-tick boundary). Off by default so direct-write
+    /// tests/fixtures stay deterministic; production CLI opts in.
+    async_periodic_flush: bool,
+    flush_handles: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl ProdReplaySink {
@@ -1041,7 +1046,7 @@ impl ProdReplaySink {
         sleeper: Arc<dyn Sleeper>,
     ) -> Self {
         let buffer = if buffer_enabled {
-            Some(BacktestWriteBuffer::new_owned_with_obs_clock(
+            Some(Arc::new(BacktestWriteBuffer::new_owned_with_obs_clock(
                 Arc::new(db.clone()),
                 Some(logger.clone()),
                 Arc::new(BufferClockProd {
@@ -1052,7 +1057,7 @@ impl ProdReplaySink {
                 }),
                 sleeper,
                 crate::write_buffer::WriteBufferOptions::default(),
-            ))
+            )))
         } else {
             None
         };
@@ -1065,6 +1070,8 @@ impl ProdReplaySink {
             buffer,
             async_direct_signal_inserts: false,
             direct_write_handles: Vec::new(),
+            async_periodic_flush: false,
+            flush_handles: Vec::new(),
         }
     }
 
@@ -1073,6 +1080,55 @@ impl ProdReplaySink {
     pub fn with_async_direct_signal_inserts(mut self, enabled: bool) -> Self {
         self.async_direct_signal_inserts = enabled;
         self
+    }
+
+    /// Opt into JS fire-and-forget segment-boundary flush (production CLI only;
+    /// default stays synchronous for fixture/test determinism). The inner
+    /// `BacktestWriteBuffer` serializes flushes with its own gate, so an
+    /// in-flight background flush and the terminal synchronous `flush()` never
+    /// overlap their swap-and-write batches; the terminal `flush()` first joins
+    /// every background flush, then writes whatever accumulated since.
+    pub fn with_async_periodic_flush(mut self, enabled: bool) -> Self {
+        self.async_periodic_flush = enabled;
+        self
+    }
+
+    fn reap_finished_flushes(&mut self) {
+        if self.flush_handles.is_empty() {
+            return;
+        }
+        let handles = std::mem::take(&mut self.flush_handles);
+        let mut keep = Vec::with_capacity(handles.len());
+        for h in handles {
+            if h.is_finished() {
+                if h.join().is_err() {
+                    self.logger.log(
+                        LogLevel::Error,
+                        Some(&self.experiment_id),
+                        "BacktestEngine",
+                        "周期性 flush 线程异常",
+                    );
+                }
+            } else {
+                keep.push(h);
+            }
+        }
+        self.flush_handles = keep;
+    }
+
+    /// Wait for every in-flight background periodic flush to finish.
+    pub fn drain_background_flushes(&mut self) {
+        let handles = std::mem::take(&mut self.flush_handles);
+        for h in handles {
+            if h.join().is_err() {
+                self.logger.log(
+                    LogLevel::Error,
+                    Some(&self.experiment_id),
+                    "BacktestEngine",
+                    "周期性 flush 线程异常",
+                );
+            }
+        }
     }
 
     fn reap_finished_direct_writes(&mut self) {
@@ -1211,6 +1267,7 @@ impl ProdReplaySink {
 
 impl Drop for ProdReplaySink {
     fn drop(&mut self) {
+        self.drain_background_flushes();
         self.drain_direct_writes();
     }
 }
@@ -1301,6 +1358,10 @@ impl ReplaySink for ProdReplaySink {
     }
 
     fn flush(&mut self, experiment_id: &str) -> Result<(), String> {
+        // Join in-flight segment-boundary flushes first; then swap-and-write
+        // everything that accumulated since, mirroring JS `await _flushChain`
+        // followed by the final awaited flush.
+        self.drain_background_flushes();
         if let Some(b) = self.buffer.as_ref() {
             let stats = b.flush(experiment_id);
             if !stats.errors.is_empty() {
@@ -1311,7 +1372,36 @@ impl ReplaySink for ProdReplaySink {
     }
 
     fn periodic_flush(&mut self, experiment_id: &str) {
-        if let Some(b) = self.buffer.as_ref() {
+        if let Some(b) = self.buffer.clone() {
+            if self.async_periodic_flush {
+                self.reap_finished_flushes();
+                let bg = b.clone();
+                let exp = experiment_id.to_string();
+                let logger = self.logger.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("backtest-periodic-flush".to_string())
+                    .spawn(move || {
+                        let stats = bg.flush(&exp);
+                        if !stats.errors.is_empty() {
+                            logger.log(
+                                LogLevel::Error,
+                                Some(&exp),
+                                "BacktestEngine",
+                                &format!("周期性 flush 失败: {} errors", stats.errors.len()),
+                            );
+                        }
+                    });
+                match spawned {
+                    Ok(handle) => {
+                        self.flush_handles.push(handle);
+                        return;
+                    }
+                    Err(_) => {
+                        // Thread creation failed: fall back to the synchronous
+                        // path so the batch still lands before returning.
+                    }
+                }
+            }
             let stats = b.flush(experiment_id);
             if !stats.errors.is_empty() {
                 self.logger.log(
@@ -1361,6 +1451,10 @@ impl ReplaySink for ProdReplaySink {
 
     fn drain_direct_writes(&mut self) {
         ProdReplaySink::drain_direct_writes(self);
+    }
+
+    fn drain_background_flushes(&mut self) {
+        ProdReplaySink::drain_background_flushes(self);
     }
 
     fn add_signal_insert(&mut self, row: Value) {

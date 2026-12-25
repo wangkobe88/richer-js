@@ -249,11 +249,56 @@ impl JsVal {
     /// JS property read (null/undefined -> `Undefined` without throwing).
     pub fn prop(&self, key: &str) -> JsVal {
         match self {
-            JsVal::Object(entries) => entries
-                .iter()
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.clone())
-                .unwrap_or(JsVal::Undefined),
+            JsVal::Object(entries) => {
+                // O(1) fast path for the fixed-shape tick / wallet rows built
+                // by cheat & buy-point snapshots (`Tick::to_jsval`,
+                // `Wallet::to_jsval`), which otherwise pay a linear key scan on
+                // every field read in the 3k-line derived loops. The slot is
+                // accepted only when its key matches verbatim; every other
+                // object/key keeps the original first-match linear scan.
+                let idx = match key {
+                    "i" => 0,
+                    "dt" => 1,
+                    "side" => 2,
+                    "bnb" => 3,
+                    "tok" => 4,
+                    "priceBnb" => 5,
+                    "wallet" => 6,
+                    "tr" => 7,
+                    "se" => 8,
+                    "block" => 9,
+                    "txHash" => 10,
+                    "viaRouter" => 11,
+                    "outlier" => 12,
+                    "quote" => 13,
+                    "senderMissing" => 14,
+                    "w" => 0,
+                    "buyBnb" => 1,
+                    "buyN" => 2,
+                    "sellBnb" => 3,
+                    "sellN" => 4,
+                    "buyTok" => 5,
+                    "sellTok" => 6,
+                    "maxBuyBnb" => 7,
+                    "firstBuyDt" => 8,
+                    "firstSellDt" => 9,
+                    "lastActDt" => 10,
+                    "isCreator" => 11,
+                    _ => usize::MAX,
+                };
+                if idx != usize::MAX {
+                    if let Some((k, v)) = entries.get(idx) {
+                        if k == key {
+                            return v.clone();
+                        }
+                    }
+                }
+                entries
+                    .iter()
+                    .find(|(k, _)| k == key)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or(JsVal::Undefined)
+            }
             JsVal::Array(items) => {
                 if key == "length" {
                     JsVal::Number(items.len() as f64)

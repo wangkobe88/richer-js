@@ -3812,3 +3812,231 @@ fn prod_replay_sink_async_direct_insert_returns_before_http_and_drain_waits() {
     );
     assert_eq!(db2.rows("strategy_signals").len(), 1);
 }
+
+// ───────────────────── round4: async periodic flush tests ─────────────────────
+
+#[test]
+fn prod_replay_sink_async_periodic_flush_nonblocking_order_drain_and_drop() {
+    struct SlowTransport {
+        db: FakeDb,
+        delay_ms: u64,
+        on_request: Option<std::sync::mpsc::Sender<()>>,
+    }
+    impl RawHttpTransport for SlowTransport {
+        fn request(&mut self, req: &HttpRequest) -> Result<RawHttpResponse, String> {
+            if let Some(tx) = &self.on_request {
+                let _ = tx.send(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(self.delay_ms));
+            Ok(self.db.with(|s| handle_request(s, req)))
+        }
+    }
+    let db = FakeDb::new();
+    let (start_tx, start_rx) = std::sync::mpsc::channel::<()>();
+    let store = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db.clone(),
+            delay_ms: 300,
+            on_request: Some(start_tx),
+        }),
+    );
+    let client = PostgrestBacktestClient::new(store);
+    let clock = Arc::new(FixedClock(1_700_000_000_000));
+    let (logger, capture) = make_logger(&tmp_dir("logs-async-flush").display().to_string());
+    let mut sink = ProdReplaySink::new(
+        "exp1",
+        clock.clone(),
+        logger.clone(),
+        client,
+        true,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_periodic_flush(true);
+
+    // Background flush returns immediately even with a 300ms HTTP transport.
+    sink.add_trade_insert(json!({"id": "t1"}));
+    let t0 = std::time::Instant::now();
+    sink.periodic_flush("exp1");
+    let call_ms = t0.elapsed().as_millis();
+    assert!(
+        call_ms < 150,
+        "async periodic_flush must not block on HTTP (took {}ms)",
+        call_ms
+    );
+    assert!(
+        db.rows("trades").is_empty(),
+        "row should still be in flight before drain"
+    );
+    // Wait until t1's HTTP request is actually in flight before queueing t2;
+    // terminal flush() joins the background flush, then writes the remaining
+    // batch itself (two sequential ~300ms HTTP calls).
+    start_rx
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("background flush started");
+    sink.add_trade_insert(json!({"id": "t2"}));
+    sink.flush("exp1").unwrap();
+    assert!(
+        t0.elapsed().as_millis() >= 550,
+        "flush() must wait for background + remaining batches (took {}ms)",
+        t0.elapsed().as_millis()
+    );
+    let ids: Vec<String> = db
+        .rows("trades")
+        .iter()
+        .map(|r| r["id"].as_str().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(ids, vec!["t1".to_string(), "t2".to_string()]);
+    assert!(
+        !capture.all_log_text().contains("[ERROR]"),
+        "{}",
+        capture.all_log_text()
+    );
+
+    // drain_background_flushes waits without swapping a new batch.
+    let db2 = FakeDb::new();
+    let store2 = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db2.clone(),
+            delay_ms: 250,
+            on_request: None,
+        }),
+    );
+    let mut sink2 = ProdReplaySink::new(
+        "exp1",
+        clock.clone(),
+        logger.clone(),
+        PostgrestBacktestClient::new(store2),
+        true,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_periodic_flush(true);
+    sink2.add_trade_insert(json!({"id": "d1"}));
+    sink2.periodic_flush("exp1");
+    let t1 = std::time::Instant::now();
+    sink2.drain_background_flushes();
+    assert!(
+        t1.elapsed().as_millis() >= 200,
+        "drain_background_flushes must wait for the in-flight HTTP write"
+    );
+    assert_eq!(db2.rows("trades").len(), 1);
+    assert_eq!(db2.rows("trades")[0]["id"], "d1");
+
+    // Drop also joins an in-flight background flush.
+    let db3 = FakeDb::new();
+    let store3 = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db3.clone(),
+            delay_ms: 200,
+            on_request: None,
+        }),
+    );
+    let mut sink3 = ProdReplaySink::new(
+        "exp1",
+        clock,
+        logger,
+        PostgrestBacktestClient::new(store3),
+        true,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_periodic_flush(true);
+    sink3.add_trade_insert(json!({"id": "drop1"}));
+    sink3.periodic_flush("exp1");
+    drop(sink3);
+    assert_eq!(db3.rows("trades").len(), 1);
+    assert_eq!(db3.rows("trades")[0]["id"], "drop1");
+}
+
+#[test]
+fn prod_replay_sink_async_periodic_flush_errors_logged_and_default_stays_sync() {
+    struct SlowTransport {
+        db: FakeDb,
+        delay_ms: u64,
+    }
+    impl RawHttpTransport for SlowTransport {
+        fn request(&mut self, req: &HttpRequest) -> Result<RawHttpResponse, String> {
+            if self.delay_ms > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(self.delay_ms));
+            }
+            Ok(self.db.with(|s| handle_request(s, req)))
+        }
+    }
+    let db = FakeDb::new();
+    db.fail_request("POST", "trades", 400, "bad trade");
+    let store = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db.clone(),
+            delay_ms: 0,
+        }),
+    );
+    let clock = Arc::new(FixedClock(1_700_000_000_000));
+    let (logger, capture) = make_logger(&tmp_dir("logs-async-flush-err").display().to_string());
+    let mut sink = ProdReplaySink::new(
+        "exp1",
+        clock.clone(),
+        logger.clone(),
+        PostgrestBacktestClient::new(store),
+        true,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_periodic_flush(true);
+    sink.add_trade_insert(json!({"id": "bad1"}));
+    sink.periodic_flush("exp1");
+    sink.drain_background_flushes();
+    let logs = capture.all_log_text();
+    assert!(
+        logs.contains("批量插入 trades 失败: bad trade"),
+        "background flush error must log exactly like sync: {}",
+        logs
+    );
+    assert!(
+        logs.contains("单条插入 trades 失败: bad trade"),
+        "deterministic downgrade single-row failure must log: {}",
+        logs
+    );
+    assert!(db.rows("trades").is_empty());
+
+    // Default (async off): periodic_flush stays synchronous and deterministic.
+    let db2 = FakeDb::new();
+    let store2 = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db2.clone(),
+            delay_ms: 150,
+        }),
+    );
+    let mut sync_sink = ProdReplaySink::new(
+        "exp1",
+        clock,
+        logger,
+        PostgrestBacktestClient::new(store2),
+        true,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    );
+    sync_sink.add_trade_insert(json!({"id": "sync1"}));
+    let t0 = std::time::Instant::now();
+    sync_sink.periodic_flush("exp1");
+    assert!(
+        t0.elapsed().as_millis() >= 120,
+        "default periodic_flush must stay synchronous"
+    );
+    assert_eq!(db2.rows("trades").len(), 1, "row must land before return");
+}

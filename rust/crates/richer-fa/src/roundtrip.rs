@@ -120,12 +120,18 @@ pub fn round_trip_note_tick(
     let was_exact = rt_approx_eq(prev_b, prev_s);
     let nb = if is_buy { prev_b + token_amount } else { prev_b };
     let ns = if is_buy { prev_s } else { prev_s + token_amount };
-    state
-        ._rt_wallet_buy_tok
-        .insert(wallet_addr.to_string(), nb);
-    state
-        ._rt_wallet_sell_tok
-        .insert(wallet_addr.to_string(), ns);
+    match state._rt_wallet_buy_tok.get_mut(wallet_addr) {
+        Some(v) => *v = nb,
+        None => {
+            state._rt_wallet_buy_tok.insert(wallet_addr.to_string(), nb);
+        }
+    }
+    match state._rt_wallet_sell_tok.get_mut(wallet_addr) {
+        Some(v) => *v = ns,
+        None => {
+            state._rt_wallet_sell_tok.insert(wallet_addr.to_string(), ns);
+        }
+    }
     let is_exact = rt_approx_eq(nb, ns);
     if was_exact != is_exact {
         state._rt_wallet_exact_count += if is_exact { 1 } else { -1 };
@@ -161,7 +167,12 @@ pub fn round_trip_note_tick(
                 return;
             }
             let sells_may_change = !bk.sells.is_empty() && ord <= bk.max_sell_ord;
-            bk.buy_min.insert(wallet_addr.to_string(), ord);
+            match bk.buy_min.get_mut(wallet_addr) {
+                Some(v) => *v = ord,
+                None => {
+                    bk.buy_min.insert(wallet_addr.to_string(), ord);
+                }
+            }
             (prev_ord, sells_may_change)
         };
         if sells_may_change {
@@ -193,7 +204,27 @@ pub fn round_trip_note_tick(
                 }
             }
         } else if let Some(bk) = state._rt_amt_book.get_mut(&key) {
-            rt_book_refresh_min(bk);
+            // Incremental min1/w1/min2 update for an existing wallet whose ord
+            // decreased; equivalent to the full insertion-order rescan, but O(1).
+            if !ord.is_finite() || !bk.min1.is_finite() {
+                rt_book_refresh_min(bk);
+            } else {
+                let old_min1 = bk.min1;
+                let old_min2 = bk.min2;
+                if bk.w1.as_deref() == Some(wallet_addr) {
+                    bk.min1 = ord;
+                } else if ord < old_min1 {
+                    bk.min2 = old_min1;
+                    bk.min1 = ord;
+                    bk.w1 = Some(wallet_addr.to_string());
+                } else if ord == old_min1 {
+                    if old_min2 > old_min1 {
+                        bk.min2 = old_min1;
+                    }
+                } else if ord < old_min2 {
+                    bk.min2 = ord;
+                }
+            }
         }
     } else {
         let (same, cross, exact, own_ord_wave) = {

@@ -16,13 +16,15 @@
 //!
 //! No `FactorMap` / JSON reconstruction inside consumers; zero DB/clock.
 
+use std::borrow::Cow;
+
 use richer_fa::types::{FactorMap, FactorValue};
 use richer_strategy::{FactorObject, FactorResults, JsValue};
 
 /// Stable adapter entrypoint: convert a FA `FactorMap` into the strategy
 /// `FactorResults` object (insertion order preserved, no key reordering).
 pub fn adapter_for_frame(map: &FactorMap) -> FactorResults {
-    let mut entries: Vec<(String, JsValue)> = Vec::with_capacity(map.fields.len());
+    let mut entries: Vec<(Cow<'static, str>, JsValue)> = Vec::with_capacity(map.fields.len());
     for (key, value) in map.fields.iter() {
         let converted = match value {
             FactorValue::Number(n) => JsValue::Number(*n),
@@ -32,9 +34,15 @@ pub fn adapter_for_frame(map: &FactorMap) -> FactorResults {
             FactorValue::Null => JsValue::Null,
             FactorValue::Undefined => JsValue::Undefined,
         };
-        entries.push((key.as_ref().to_string(), converted));
+        // FactorMap keys are static `Cow::Borrowed` literals for every literal
+        // factor key: reuse them without allocating a String per key.
+        let k: Cow<'static, str> = match key {
+            Cow::Borrowed(s) => Cow::Borrowed(*s),
+            Cow::Owned(s) => Cow::Owned(s.clone()),
+        };
+        entries.push((k, converted));
     }
-    FactorResults::Object(FactorObject::from_entries(entries))
+    FactorResults::Object(FactorObject::from_cow_entries(entries))
 }
 
 /// Counter proving "exactly one conversion per evaluation frame".
@@ -205,7 +213,7 @@ pub fn factor_results_get<'a>(results: &'a FactorResults, key: &str) -> Option<&
 /// Ordered key list of a converted object (for key-order parity assertions).
 pub fn factor_results_keys(results: &FactorResults) -> Vec<String> {
     match results {
-        FactorResults::Object(obj) => obj.iter().map(|(k, _)| k.clone()).collect(),
+        FactorResults::Object(obj) => obj.iter().map(|(k, _)| k.to_string()).collect(),
         FactorResults::Map(entries) => entries
             .iter()
             .map(|(k, _)| match k {

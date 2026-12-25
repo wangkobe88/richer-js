@@ -1868,7 +1868,7 @@ pub fn factor_results_to_jsval(results: &FactorResults) -> JsVal {
     match results {
         FactorResults::Object(obj) => JsVal::object_from(
             obj.iter()
-                .map(|(k, v)| (k.clone(), JsVal::from_js_value(v)))
+                .map(|(k, v)| (k.as_ref().to_string(), JsVal::from_js_value(v)))
                 .collect(),
         ),
         FactorResults::Map(entries) => JsVal::object_from(
@@ -2436,6 +2436,56 @@ pub fn make_buy_state(
         buy_signal_at: buy_signal_at_ms,
         buy_executed_price_bnb,
     }
+}
+
+/// Minimal token view for `StrategyEngine::evaluate` / `mayTrigger` eligibility
+/// (`_isStrategyEligible` reads only `completedPairs.length` and
+/// `strategyExecutions[id].{count,lastExecuted}`). Building the full
+/// `pool_token_to_jsval` (name/symbol/raw_api_data/completedPairs payloads)
+/// for every cheap pre-screen fire is pure overhead; this projects exactly the
+/// two keys the eligibility predicate reads.
+pub fn pool_token_eligibility_jsval(token: &PoolToken) -> JsVal {
+    let completed = JsVal::array(vec![JsVal::Null; token.completed_pairs.len()]);
+    let execs: Vec<(String, JsVal)> = token
+        .strategy_executions
+        .iter()
+        .map(|(id, ex)| {
+            (
+                id.clone(),
+                JsVal::object_pairs([
+                    ("count", JsVal::Number(ex.count as f64)),
+                    (
+                        "lastExecuted",
+                        ex.last_executed
+                            .map(JsVal::Number)
+                            .unwrap_or(JsVal::Undefined),
+                    ),
+                ]),
+            )
+        })
+        .collect();
+    JsVal::object_pairs([
+        ("completedPairs", completed),
+        ("strategyExecutions", JsVal::object_from(execs)),
+    ])
+}
+
+/// Minimal token view for the factor-sell-filter path: it only reads
+/// `token` / `symbol` (`engine_factor_sell_filter_evaluate` + blocked signal
+/// shape), while the full `pool_token_to_jsval` also projects raw_api_data,
+/// all strategy executions and completed pairs.
+pub fn pool_token_fsf_jsval(token: &PoolToken) -> JsVal {
+    JsVal::object_pairs([
+        ("token", JsVal::String(token.token.clone())),
+        (
+            "symbol",
+            token
+                .symbol
+                .clone()
+                .map(JsVal::String)
+                .unwrap_or(JsVal::Null),
+        ),
+    ])
 }
 
 /// Expose `pool_token_to_jsval` (full token view used by sell/gate paths).

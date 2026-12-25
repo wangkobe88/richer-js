@@ -1149,6 +1149,8 @@ pub trait ReplaySink {
     /// Drain fire-and-forget direct writes (JS pending promises settle before
     /// process exit). Default: no-op for synchronous sinks/fixtures.
     fn drain_direct_writes(&mut self) {}
+    /// Wait for any background segment-boundary flushes (default no-op).
+    fn drain_background_flushes(&mut self) {}
     fn direct_signal_insert(&mut self, row: Value) {
         self.add_signal_insert(row);
     }
@@ -2030,37 +2032,69 @@ impl ReplayEngine {
     fn register_token(&mut self, tick: &ReplayTick) {
         let token_address = tick.token_address.clone();
         self.state.seen_tokens.insert(token_address.clone());
-        let meta = self.token_meta.get(&token_address).cloned();
-        let meta_ref = meta.as_ref();
-        let created_at_sec = meta_ref
-            .and_then(|m| m.get("createdAtSec"))
-            .map(|v| v.js_to_number())
-            .filter(|n| *n != 0.0 && !n.is_nan())
-            .unwrap_or_else(|| (tick.timestamp / 1000.0).floor());
-        let meta_str = |key: &str| -> Option<String> {
-            meta_ref
-                .and_then(|m| m.get(key))
-                .filter(|v| v.truthy())
-                .map(|v| v.js_to_string())
+        // Extract every meta-derived value while borrowing `self.token_meta`
+        // immutably; the previous `meta.clone()` deep-cloned the full meta
+        // JsonValue per token (15k tokens/window).
+        let (
+            created_at_sec,
+            total_supply,
+            grad,
+            launch,
+            symbol_meta,
+            name_meta,
+            creator_meta,
+            create_tx_meta,
+            platform_meta,
+            creator_raw,
+        ) = {
+            let meta_ref = self.token_meta.get(&token_address);
+            let created_at_sec = meta_ref
+                .and_then(|m| m.get("createdAtSec"))
+                .map(|v| v.js_to_number())
+                .filter(|n| *n != 0.0 && !n.is_nan())
+                .unwrap_or_else(|| (tick.timestamp / 1000.0).floor());
+            let meta_str = |key: &str| -> Option<String> {
+                meta_ref
+                    .and_then(|m| m.get(key))
+                    .filter(|v| v.truthy())
+                    .map(|v| v.js_to_string())
+            };
+            let total_supply = meta_ref
+                .and_then(|m| m.get("totalSupply"))
+                .map(|v| v.js_to_number())
+                .filter(|n| *n != 0.0 && !n.is_nan())
+                .unwrap_or(0.0);
+            let grad = meta_ref
+                .and_then(|m| m.get("graduationThresholdBnb"))
+                .and_then(|v| v.as_f64());
+            let launch = meta_ref
+                .and_then(|m| m.get("launchPriceBnb"))
+                .and_then(|v| v.as_f64());
+            let creator_raw = match meta_ref.and_then(|m| m.get("creator")) {
+                Some(v) if v.truthy() => Some(Some(v.js_to_string())),
+                Some(JsonValue::Null) => Some(None),
+                _ => None,
+            };
+            (
+                created_at_sec,
+                total_supply,
+                grad,
+                launch,
+                meta_str("symbol"),
+                meta_str("name"),
+                meta_str("creator"),
+                meta_str("createTxHash"),
+                meta_str("platform"),
+                creator_raw,
+            )
         };
-        let total_supply = meta_ref
-            .and_then(|m| m.get("totalSupply"))
-            .map(|v| v.js_to_number())
-            .filter(|n| *n != 0.0 && !n.is_nan())
-            .unwrap_or(0.0);
-        let grad = meta_ref
-            .and_then(|m| m.get("graduationThresholdBnb"))
-            .and_then(|v| v.as_f64());
-        let launch = meta_ref
-            .and_then(|m| m.get("launchPriceBnb"))
-            .and_then(|v| v.as_f64());
         let info = FaRegisterInfo {
             created_at_ms: created_at_sec * 1000.0,
             total_supply,
-            symbol: meta_str("symbol").unwrap_or_default(),
+            symbol: symbol_meta.clone().unwrap_or_default(),
             name: None,
-            creator_address: meta_str("creator"),
-            create_tx_hash: meta_str("createTxHash"),
+            creator_address: creator_meta.clone(),
+            create_tx_hash: create_tx_meta.clone(),
             platform: if tick.platform.is_empty() {
                 None
             } else {
@@ -2070,7 +2104,7 @@ impl ReplayEngine {
             launch_price_bnb: launch,
         };
         self.fa.register_token(&token_address, &info, tick.timestamp);
-        let platform = meta_str("platform")
+        let platform = platform_meta
             .or_else(|| {
                 if tick.platform.is_empty() {
                     None
@@ -2080,23 +2114,25 @@ impl ReplayEngine {
             })
             .or_else(|| self.config.platforms.first().cloned())
             .unwrap_or_else(|| "fourmeme".to_string());
+        let symbol = symbol_meta.unwrap_or_default();
+        let pool_name = name_meta.or_else(|| Some(symbol.clone())).unwrap_or_default();
         let pool_data = json!({
-            "token": token_address,
+            "token": token_address.clone(),
             "chain": "bsc",
-            "platform": platform,
+            "platform": platform.clone(),
             "data_source": "wss",
-            "name": meta_str("name").or_else(|| meta_str("symbol")).unwrap_or_default(),
-            "symbol": meta_str("symbol").unwrap_or_default(),
+            "name": pool_name,
+            "symbol": symbol.clone(),
             "created_at": created_at_sec,
             "current_price_usd": Value::Null,
-            "creator_address": meta_str("creator"),
+            "creator_address": creator_meta.clone(),
         });
         self.state.add_pool_token(&pool_data);
         // experiment_tokens INSERT (buffer or direct), exact row shape.
         let mut row = Map::new();
         row.insert("experiment_id".into(), Value::String(self.config.experiment_id.clone()));
         row.insert("token_address".into(), Value::String(token_address.clone()));
-        row.insert("token_symbol".into(), Value::String(meta_str("symbol").unwrap_or_default()));
+        row.insert("token_symbol".into(), Value::String(symbol));
         row.insert("blockchain".into(), Value::String("bsc".into()));
         row.insert("platform".into(), Value::String(platform.clone()));
         row.insert("data_source".into(), Value::String("wss".into()));
@@ -2125,17 +2161,17 @@ impl ReplayEngine {
                     .unwrap_or(Value::Null)
             },
         );
-        match meta_ref.and_then(|m| m.get("creator")) {
-            Some(v) if v.truthy() => {
-                raw.insert("creator".into(), Value::String(v.js_to_string()));
+        match creator_raw {
+            Some(Some(c)) => {
+                raw.insert("creator".into(), Value::String(c));
             }
-            Some(JsonValue::Null) => {
+            Some(None) => {
                 raw.insert("creator".into(), Value::Null);
             }
-            _ => {}
+            None => {}
         }
         row.insert("raw_api_data".into(), Value::Object(raw));
-        if let Some(c) = meta_str("creator") {
+        if let Some(c) = creator_meta {
             row.insert("creator_address".into(), Value::String(c));
         }
         if let Err(e) = self.sink.insert_token_row(Value::Object(row)) {
@@ -2399,6 +2435,7 @@ impl ReplayEngine {
         }
         // finally block
         self.fa.set_market_feed_enabled(false);
+        self.sink.drain_background_flushes();
         self.sink.drain_direct_writes();
         self.sink.destroy_tpa();
         let final_status = if completed_successfully && inner.is_ok() {
@@ -2555,11 +2592,12 @@ impl ReplayEngine {
                     {
                         self.last_fa_prune_ts = Some(tick_ts);
                         let protected = self.build_fa_prune_protected_set();
-                        match self.fa.prune_stale_tokens(
+                        let pruned_res = self.fa.prune_stale_tokens(
                             self.config.fa_prune_max_age_ms,
                             &protected,
                             tick_ts,
-                        ) {
+                        );
+                        match pruned_res {
                             Ok(pruned) => {
                                 if pruned > 0 {
                                     self.state.fa_pruned += pruned as u64;
@@ -2915,6 +2953,7 @@ impl ReplayEngine {
         if self.config.write_buffer_enabled && self.sink.pending_flush_count() > 0 {
             self.sink.flush(&self.config.experiment_id)?;
         }
+        self.sink.drain_background_flushes();
         self.buy_signal_throttle.clear();
         if self.is_stopped {
             return Ok(());

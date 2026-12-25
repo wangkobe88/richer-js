@@ -372,7 +372,7 @@ fn factors_with(factors: &FactorResults, extra: Vec<(String, JsValue)>) -> Facto
     let mut pairs: Vec<(String, JsValue)> = Vec::new();
     if let FactorResults::Object(obj) = factors {
         for (k, v) in obj.iter() {
-            pairs.push((k.clone(), v.clone()));
+            pairs.push((k.to_string(), v.clone()));
         }
     }
     for (k, v) in extra {
@@ -1316,8 +1316,8 @@ fn classify_snapshot_quirks_and_map_inputs() {
     if let FactorResults::Object(obj) = &steady_fr {
         let pairs: Vec<(String, JsValue)> = obj
             .iter()
-            .filter(|(k, _)| k.as_str() != "sinceLastFamousBigBuySec")
-            .map(|(k, v)| (k.clone(), v.clone()))
+            .filter(|(k, _)| k.as_ref() != "sinceLastFamousBigBuySec")
+            .map(|(k, v)| (k.to_string(), v.clone()))
             .collect();
         missing_fr = FactorResults::from_object_pairs(pairs);
     }

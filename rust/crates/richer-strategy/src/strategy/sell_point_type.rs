@@ -613,7 +613,7 @@ fn js_spread_into(entries: &mut Vec<(String, JsVal)>, v: &JsVal) {
         }
         JsVal::Object(obj) => {
             for (k, val) in obj.iter() {
-                upsert_entry(entries, k.clone(), val.clone());
+                upsert_entry(entries, k.to_string(), val.clone());
             }
         }
     }
