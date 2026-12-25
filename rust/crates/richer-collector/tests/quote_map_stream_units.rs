@@ -310,6 +310,74 @@ fn stream_error_schedules_retry_keeps_pending_and_retry_starts_new_stream() {
     assert_eq!(e.c.stats.pending_during_backfill, 0);
 }
 
+#[test]
+fn stream_error_backoff_escalates_30_60_120_240_300_and_resets() {
+    let mut e = make_env(Platform::Flap, base_section());
+    e.rpc.borrow_mut().block_number = Ok(300);
+    let (tx, handle) = stream_channel();
+    e.db.borrow_mut().quote_stream = Some(handle);
+    open_and_ack(&mut e.c);
+    assert!(e.c.quote_map_stream_active());
+
+    // Attempt 1 error: 0 -> next 30s.
+    tx.send(QuoteMapStreamMsg::Error("e1".into())).unwrap();
+    e.c.pump_ws(None);
+    assert!(e.logger.contains("TokenQuoteSet 启动回放失败(30s 后重试): QuoteSet 持久映射加载失败: e1"));
+    assert_eq!(e.c.quote_backfill_retry_due_at(), Some(e.clock.now_ms() + 30_000.0));
+
+    let expected = [
+        (30_000u64, 60u64, "e2"),
+        (60_000u64, 120u64, "e3"),
+        (120_000u64, 240u64, "e4"),
+        (240_000u64, 300u64, "e5"),
+        (300_000u64, 300u64, "e6"),
+    ];
+    for (advance_ms, expect_next_secs, msg) in expected {
+        // Before expiry no new stream is started.
+        e.clock.advance(advance_ms as f64 - 1.0);
+        e.c.pump_timers(None);
+        assert!(!e.c.quote_map_stream_active(), "stream must wait full backoff");
+        let (txn, handlen) = stream_channel();
+        e.db.borrow_mut().quote_stream = Some(handlen);
+        e.clock.advance(1.0);
+        e.c.pump_timers(None);
+        assert!(e.c.quote_map_stream_active(), "retry stream starts after {advance_ms}ms");
+        txn.send(QuoteMapStreamMsg::Error(msg.into())).unwrap();
+        e.c.pump_ws(None);
+        assert!(
+            e.logger.contains(&format!(
+                "TokenQuoteSet 启动回放失败({}s 后重试): QuoteSet 持久映射加载失败: {}",
+                expect_next_secs, msg
+            )),
+            "expected {}s backoff for {}; got log: {}",
+            expect_next_secs,
+            msg,
+            e.logger.messages().join(" | ")
+        );
+        assert_eq!(
+            e.c.quote_backfill_retry_due_at(),
+            Some(e.clock.now_ms() + (expect_next_secs as f64) * 1000.0)
+        );
+        drop(txn);
+    }
+    // Final retry succeeds: map loads, replay settles, pending not involved.
+    e.clock.advance(299_999.0);
+    e.c.pump_timers(None);
+    assert!(!e.c.quote_map_stream_active());
+    let (tx_ok, handle_ok) = stream_channel();
+    e.db.borrow_mut().quote_stream = Some(handle_ok);
+    e.clock.advance(1.0);
+    e.c.pump_timers(None);
+    assert!(e.c.quote_map_stream_active());
+    tx_ok
+        .send(QuoteMapStreamMsg::Summary { raw_rows: 1, valid_rows: 0, max_block: None })
+        .unwrap();
+    drop(tx_ok);
+    e.c.pump_ws(None);
+    assert!(!e.c.quote_map_stream_active());
+    assert!(e.c.quote_backfill_state().1);
+}
+
 fn legacy_loaded_collector(rows: Vec<Value>) -> Env {
     let mut e = make_env(Platform::Flap, base_section());
     e.rpc.borrow_mut().block_number = Ok(300);

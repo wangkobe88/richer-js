@@ -232,6 +232,9 @@ struct QuoteMapStreamState {
     raw_rows: i64,
     valid_rows: i64,
     max_block: Option<f64>,
+    /// Previous retry delay for 30s→60s→…→300s backoff escalation (same
+    /// semantics as the synchronous backfill path; 0 on first attempt).
+    retry_delay_ms: f64,
 }
 
 /// Production async stream workers + per-pump drain cap (keeps pump bounded).
@@ -3510,6 +3513,7 @@ impl Collector {
                     raw_rows: 0,
                     valid_rows: 0,
                     max_block: None,
+                    retry_delay_ms,
                 });
                 return;
             }
@@ -3595,7 +3599,7 @@ impl Collector {
         }
         if let Some(msg) = error {
             self.handle_quote_backfill_error(
-                0.0,
+                state.retry_delay_ms,
                 format!("QuoteSet 持久映射加载失败: {}", msg),
             );
             return;
@@ -3620,7 +3624,7 @@ impl Collector {
             ));
         }
         if let Err(err) = self.settle_quote_backfill(resolver.as_deref_mut()) {
-            self.handle_quote_backfill_error(0.0, err);
+            self.handle_quote_backfill_error(state.retry_delay_ms, err);
         }
     }
 
