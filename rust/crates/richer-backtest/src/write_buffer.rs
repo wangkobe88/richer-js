@@ -210,6 +210,21 @@ pub trait WriteSink: Send + Sync {
         updated_at: &str,
     ) -> Result<(), DbError>;
     fn upsert(&self, table: &str, rows: &[JsonValue], on_conflict: &str) -> Result<(), DbError>;
+    /// One attempt for a batch of independent signal UPDATEs, in input order.
+    /// Returns exactly one result per input item (same len/order). The default
+    /// issues `update_signal` per item; production overrides it to send the
+    /// whole batch through one HTTP connection batch (per-item errors stay
+    /// isolated). Retries/logging remain owned by the write buffer.
+    fn update_signals_batch(
+        &self,
+        ids: &[&JsonValue],
+        updates: &[&JsonValue],
+    ) -> Vec<Result<(), DbError>> {
+        ids.iter()
+            .zip(updates.iter())
+            .map(|(id, data)| self.update_signal(id, data))
+            .collect()
+    }
 }
 
 /// PostgREST-like client seam for the Supabase sink adapter (no real DB).
@@ -551,6 +566,64 @@ pub fn db_call_with_retry<F: Fn() -> Result<(), DbError>>(
     }
 }
 
+/// Finish one signal UPDATE after its (batched) first attempt: retry transient
+/// errors individually with the exact `db_call_with_retry` WARN/sleep schedule
+/// and log the same final ERROR text on failure. Returns true when updated.
+fn finish_signal_update<S: WriteSink>(
+    sink: &S,
+    logger: Option<&dyn Logger>,
+    sleeper: &dyn Sleeper,
+    opts: &WriteBufferOptions,
+    experiment_id: &str,
+    u: &SignalUpdate,
+    first: Result<(), DbError>,
+) -> bool {
+    let mut error = match first {
+        Ok(()) => return true,
+        Err(e) => e,
+    };
+    let mut attempts = 1usize;
+    loop {
+        if !is_transient_db_error(Some(&error)) || attempts >= opts.db_write_max_attempts {
+            break;
+        }
+        if let Some(l) = logger {
+            let msg = format!(
+                "更新信号 strategy_signals 瞬断重试 {}/{}: {}",
+                attempts, opts.db_write_max_attempts, error.message
+            );
+            l.log(LogLevel::Warn, Some(experiment_id), "BacktestWriteBuffer", &msg);
+        }
+        let delay = f64::min(
+            MAX_DB_WRITE_RETRY_DELAY_MS,
+            opts.db_write_retry_base_ms * 2f64.powi((attempts - 1) as i32),
+        );
+        if delay > 0.0 {
+            sleeper.sleep_ms(jsnum::round(delay) as u64);
+        }
+        attempts += 1;
+        match sink.update_signal(&u.signal_id, &u.update_data) {
+            Ok(()) => return true,
+            Err(e) => error = e,
+        }
+    }
+    if let Some(l) = logger {
+        let attempt_note = if attempts > 1 {
+            format!("（已尝试{}次）", attempts)
+        } else {
+            String::new()
+        };
+        let msg = format!(
+            "更新信号失败: {}, signalId={}{}",
+            error.message,
+            js_template_value(Some(&u.signal_id)),
+            attempt_note
+        );
+        l.log(LogLevel::Error, Some(experiment_id), "BacktestWriteBuffer", &msg);
+    }
+    false
+}
+
 // ── Buffer ──
 
 enum SinkRef<'a, S: WriteSink> {
@@ -622,6 +695,23 @@ pub struct BacktestWriteBuffer<'a, S: WriteSink> {
     /// Serializes concurrent flush calls (JS `_flushChain` queue semantics).
     flush_gate: Mutex<bool>,
     flush_cv: Condvar,
+}
+
+/// Releases the flush gate and notifies waiters on drop (including unwinds).
+struct FlushGateGuard<'a> {
+    flush_gate: &'a Mutex<bool>,
+    flush_cv: &'a Condvar,
+}
+
+impl Drop for FlushGateGuard<'_> {
+    fn drop(&mut self) {
+        let mut gate = self
+            .flush_gate
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        *gate = false;
+        self.flush_cv.notify_all();
+    }
 }
 
 impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
@@ -950,14 +1040,15 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             }
             *gate = true;
         }
+        // RAII guard: releases the gate and wakes waiters on every exit path,
+        // including an unwind inside `do_flush` (QA N7: a panic must not leave
+        // the gate permanently closed and deadlock later flushes).
+        let _gate_guard = FlushGateGuard {
+            flush_gate: &self.flush_gate,
+            flush_cv: &self.flush_cv,
+        };
         let batch = self.take_batch();
-        let stats = self.do_flush(&batch, experiment_id);
-        {
-            let mut gate = self.flush_gate.lock().unwrap_or_else(|e| e.into_inner());
-            *gate = false;
-            self.flush_cv.notify_all();
-        }
-        stats
+        self.do_flush(&batch, experiment_id)
     }
 
     pub fn flush_batch(&self, batch: &PendingBatch, experiment_id: &str) -> WriteBufferStats {
@@ -1191,49 +1282,48 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             .signal_update_concurrency
             .min(n)
             .max(1);
-        let next = AtomicUsize::new(0);
+        // Partition into `concurrency` contiguous chunks; each worker sends
+        // its chunk's first attempts as one sink batch (production: one curl
+        // process reusing one connection across the whole chunk), then runs
+        // the exact per-update retry/log sequence for any failures in input
+        // order. Signal ids are unique within a pending flush batch (updates
+        // for the same signal merge before flush), so batching cannot alter
+        // row-level ordering semantics; total attempts/errors/logs are
+        // unchanged.
+        let chunk = (n + concurrency - 1) / concurrency;
         let updated = AtomicUsize::new(0);
         let sink = self.sink();
         let logger = self.logger();
         let sleeper = self.sleeper();
         let opts = &self.opts;
         std::thread::scope(|scope| {
-            for _ in 0..concurrency {
-                scope.spawn(|| loop {
-                    let idx = next.fetch_add(1, Ordering::SeqCst);
-                    if idx >= n {
-                        break;
-                    }
-                    let u = &updates[idx];
-                    let r = db_call_with_retry(
-                        logger,
-                        sleeper,
-                        opts,
-                        experiment_id,
-                        "更新信号",
-                        "strategy_signals",
-                        || sink.update_signal(&u.signal_id, &u.update_data),
-                    );
-                    if r.ok {
-                        updated.fetch_add(1, Ordering::SeqCst);
-                    } else {
-                        if let Some(l) = logger {
-                            let err = r
-                                .error
-                                .clone()
-                                .unwrap_or_else(|| DbError::message("unknown"));
-                            let attempt_note = if r.attempts > 1 {
-                                format!("（已尝试{}次）", r.attempts)
-                            } else {
-                                String::new()
-                            };
-                            let msg = format!(
-                                "更新信号失败: {}, signalId={}{}",
-                                err.message,
-                                js_template_value(Some(&u.signal_id)),
-                                attempt_note
-                            );
-                            l.log(LogLevel::Error, Some(experiment_id), "BacktestWriteBuffer", &msg);
+            for worker in 0..concurrency {
+                let start = worker * chunk;
+                if start >= n {
+                    break;
+                }
+                let end = (start + chunk).min(n);
+                let slice = &updates[start..end];
+                let updated_ref = &updated;
+                scope.spawn(move || {
+                    let ids: Vec<&JsonValue> = slice.iter().map(|u| &u.signal_id).collect();
+                    let datas: Vec<&JsonValue> = slice.iter().map(|u| &u.update_data).collect();
+                    let first = sink.update_signals_batch(&ids, &datas);
+                    for (idx, u) in slice.iter().enumerate() {
+                        let first_result = match first.get(idx) {
+                            Some(r) => r.clone(),
+                            None => Err(DbError::message("批量更新缺少结果")),
+                        };
+                        if finish_signal_update(
+                            sink,
+                            logger,
+                            sleeper,
+                            opts,
+                            experiment_id,
+                            u,
+                            first_result,
+                        ) {
+                            updated_ref.fetch_add(1, Ordering::SeqCst);
                         }
                     }
                 });

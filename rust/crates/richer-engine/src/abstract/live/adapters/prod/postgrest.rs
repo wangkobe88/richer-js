@@ -488,6 +488,41 @@ impl PostgrestStore {
         }
     }
 
+    /// Execute independent request batch in input order, one result per
+    /// request. `PerRequest` builds one transport for the whole batch (same
+    /// as JS firing the requests on one keep-alive agent); `Shared` holds the
+    /// transport mutex for the batch. Transport may reuse connections across
+    /// items; failures stay isolated per item.
+    fn send_batch(
+        &self,
+        reqs: &[richer_supabase::HttpRequest],
+    ) -> Vec<Result<RawHttpResponse, StoreError>> {
+        if reqs.is_empty() {
+            return Vec::new();
+        }
+        match &self.transport {
+            TransportSlot::Shared(shared) => {
+                let mut guard = match shared.lock() {
+                    Ok(g) => g,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
+                guard
+                    .request_batch(reqs)
+                    .into_iter()
+                    .map(|r| r.map_err(StoreError::new))
+                    .collect()
+            }
+            TransportSlot::PerRequest(factory) => {
+                let mut transport = factory();
+                transport
+                    .request_batch(reqs)
+                    .into_iter()
+                    .map(|r| r.map_err(StoreError::new))
+                    .collect()
+            }
+        }
+    }
+
     pub fn select_rows(
         &self,
         table: &str,
@@ -792,6 +827,47 @@ impl PostgrestStore {
         } else {
             Ok(Vec::new())
         }
+    }
+
+    /// Batch version of [`update_rows`] with `returning=false`: each item is
+    /// exactly one `PATCH` request with its own filters/patch, executed in
+    /// input order on one transport batch (connection reuse possible).
+    /// Returns one result per item in input order; HTTP/transport errors are
+    /// mapped identically to `update_rows` and never abort sibling items.
+    pub fn update_rows_batch(
+        &self,
+        table: &str,
+        updates: &[(Vec<PgFilter>, Value)],
+    ) -> Vec<Result<(), StoreError>> {
+        if updates.is_empty() {
+            return Vec::new();
+        }
+        let prefer: Vec<String> = vec!["return=minimal".to_string()];
+        let reqs: Vec<richer_supabase::HttpRequest> = updates
+            .iter()
+            .map(|(filters, patch)| {
+                build_mutation_request(
+                    &self.cfg,
+                    "PATCH",
+                    table,
+                    filters,
+                    Some(patch),
+                    &prefer,
+                    None,
+                    self.timeout_ms,
+                )
+            })
+            .collect();
+        self.send_batch(&reqs)
+            .into_iter()
+            .map(|r| {
+                let resp = r?;
+                if !(200..300).contains(&resp.status) {
+                    return Err(parse_error_body(resp.status, &resp.body));
+                }
+                Ok(())
+            })
+            .collect()
     }
 
     pub fn delete_rows(&self, table: &str, filters: &[PgFilter]) -> Result<(), StoreError> {

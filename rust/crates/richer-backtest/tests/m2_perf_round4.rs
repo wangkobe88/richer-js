@@ -150,6 +150,62 @@ fn flap_p0_precompute_cache_hits_exact_fingerprint_and_falls_back_on_mismatch() 
 }
 
 #[test]
+fn flap_p0_precompute_seed_is_actually_consumed_on_exact_fingerprint_hit() {
+    // QA round4 N3: the numeric parity test cannot distinguish an exact
+    // fingerprint hit from an always-miss fallback (both yield the same P0).
+    // Mutate the seeded value by a sentinel factor: if the hit path is taken
+    // the token's launch_price_bnb must equal the sentinel bit-for-bit, and it
+    // must differ from the plain inline fit.
+    let token = "0xflap_sentinel";
+    let ticks: Vec<_> = (0..40).map(|i| replay_flap_tick(token, i, 1.0)).collect();
+    let meta = TokenMetaMap::new();
+    let params = richer_fa::FactorParams::default();
+    let mut seed = richer_backtest::flap_precompute::precompute_flap_p0_cache(
+        &ticks, &meta, &params, false, 2,
+    );
+    assert_eq!(seed.len(), 1, "one flap token with 35 reliable ticks");
+    let plain_p0 = *seed.values().next().expect("seeded p0");
+    assert!(plain_p0 > 0.0);
+    let sentinel = plain_p0 * 1.5;
+    for v in seed.values_mut() {
+        *v = sentinel;
+    }
+
+    let run = |seeded: bool| -> f64 {
+        let mut fa = make_fa(FaConfig::default());
+        if seeded {
+            fa.seed_flap_fit_cache(seed.clone());
+        }
+        register_flap(&mut fa, token);
+        for i in 0..40 {
+            let t = fa_flap_tick_from_replay(&ticks[i]);
+            fa.process_tick(
+                &t,
+                ProcessOptions {
+                    emit_factors: false,
+                    defer_wallet: false,
+                },
+            )
+            .unwrap();
+        }
+        fa.get_token_state(token).unwrap().launch_price_bnb
+    };
+    let hit_p0 = run(true);
+    let miss_p0 = run(false);
+    assert_eq!(
+        hit_p0.to_bits(),
+        sentinel.to_bits(),
+        "exact fingerprint seed must be consumed from the precompute map"
+    );
+    assert_ne!(
+        hit_p0.to_bits(),
+        miss_p0.to_bits(),
+        "sentinel hit must differ from the inline fit"
+    );
+    assert_eq!(miss_p0.to_bits(), plain_p0.to_bits());
+}
+
+#[test]
 fn token_meta_map_index_preserves_insertion_order_and_overwrite() {
     let jv = |s: &str| -> JsonValue { richer_backtest::js_json::parse_json(s).unwrap() };
     let mut m = TokenMetaMap::new();
