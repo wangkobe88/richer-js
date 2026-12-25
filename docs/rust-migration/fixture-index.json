@@ -1,35 +1,37 @@
 {
  "schemaVersion": 1,
- "generatedAt": "2026-12-25T01:34:45Z",
+ "generatedAt": "2026-12-25T03:21:32Z",
  "baselineCommit": "093732b3",
- "rule": "小型 fixture 放 rust/fixtures/ 进 git；大 fixture（tick 缓存/窗口元数据/graduation/语料）存 182 路径 + sha256 索引，不进 git。smallFixtures 逐文件登记 fixtureId/fixtureIds/slice/path/sha256/keyCount/requires/fixtureCount/opCount/expectCount/jsOnly；sha256 为实际文件字节（2026-12-25 UTC PM 同步 r5 全量重扫快照）；largeFixtures 仅列各 index/large-manifest 实际已登记项。",
+ "rule": "小型 fixture 放 rust/fixtures/ 进 git；大 fixture（tick 缓存/窗口元数据/graduation/语料）存 182 路径 + sha256 索引，不进 git。smallFixtures 逐文件登记 fixtureId/fixtureIds/slice/path/sha256/keyCount/requires/fixtureCount/opCount/expectCount/jsOnly；sha256 为实际文件字节（2026-12-25 UTC PM 同步 r6 全量重扫快照）；largeFixtures 仅列各 index/large-manifest 实际已登记项。",
  "notes": [
-  "smallFixtures 共 759 个文件（不进表的 meta 15 个：12 个 index.json（含 backtest/M2-T9/index.json、backtest/M2-T5T7-rows/index.json）+ backtest/fixture-index.json + external-market/large-manifest.json + engine/coverage.json）；所有条目 sha256/bytes 于 2026-12-25 PM 同步 r5 时对磁盘文件全量重算一致（合计 112228864 bytes / 12746 fixtureCount / 42212 ops）；pendingWipFixtures 为空。",
+  "smallFixtures 共 765 个文件（不进表的 meta 17 个：14 个 index.json（含 backtest/M2-T9/index.json、backtest/M2-T5T7-rows/index.json、backtest/M2-T9-idscript/index.json、backtest/M2-T9-gate-replay/index.json）+ backtest/fixture-index.json + external-market/large-manifest.json + engine/coverage.json）；所有条目 sha256/bytes 于 2026-12-25 PM 同步 r6 时对磁盘文件全量重算一致（合计 116795745 bytes / 12752 fixtureCount / 42212 ops）；pendingWipFixtures 为空。",
   "FA T4a–T4i 182 文件（每片 12–32）；T4g/T4h/T4i 的 scope/requires/integrationKeys 原样取自文件；T4a–T4f 记 scope=\"slice\"、requires=[]；T4i sliceKeyCount=0、keyCount=490(keyUniverse)。T4d 已于 2026-12-25 daily sybil roster 更新后重录（823 主名单 + 6 manual = 829，commit 2dc88c559），仅 sha/bytes 变化（22 文件，rosters-loader 字节数略变）。",
   "M6 web：w1 8 文件/324 cases、w2 6 文件/282 cases、w3 3 文件/505 cases、w4 3 文件/264 cases、w5 7 文件/223 cases、w6 9 文件/78 cases、w7 6 文件/171 cases、w8 9 文件/447 cases（N1/N2/N5-N7 fix c69126b28→24c0753e6，QA reverify 96860206b PASS；wallet_analysis 50→60、wallet_analysis_service 58→62）；合计 51 文件/2294 cases，均 QA PASS。",
   "M3 analysis-tools 全量 24 文件/535 ops/535 expectIds/180 CLI cases：12 个 ops 文件（535 ops）+ 12 个 cli-oracle 文件（180 cases）；golden_dog_cli rootPlaceholder=__ROOT__。QA PASS 分批：delivered subset 7 文件/234 ops/6 cases（reverify4 8d11096b）、batch2 2bf797e9、batch3 8b4cbf746、T9 case-sync 7d91508d0、T7 GMGN 82987ec7e、T13 daily/scan-copy 0223777f0/59f56c837（daily_parse 16→35、roster_pure 35→40、新增 copy_scan_pure 16 ops 与 scan_copy/sybil/machine CLI 15/10/7 cases）；specSha256 全站同步 d38aaa86f67ce1f0…（2026-12-25 元数据同步，`scripts/rust-parity/sync-m3-tools-specsha.cjs`：仅 specSha256/index sha/bytes 变更，cases/ops/expect/sourceSha256 等语义字段不变；PM r6 统一全量同步）；全部 tools fixtures 已迁；只读/写真实 PostgREST/DB 传输与 GMGN HTTP 已接并 QA PASS（范围限定，不构成 Gate 3）。",
   "M5-T9：207 engine fixtures（188 JS-oracle 生成 + 19 rust-spec：17 gate0 + e9 + default-projection-002；71b8ed571/cea21e63a，QA qa-m5-t9-harness-reverify.md PASS on 855933b96）；coverage diff=0 29/7/119/490（PT333/SPT8/FP183/CF1/AF3/BPF3）；scope=oracle（188，oracle=js）与 scope=skeleton（19，oracle=rust-spec）；index/coverage/逐项 sha 与磁盘一致；未录族（legacy-signing/balance-settle/quirk-base-trader/tx-seen-receipt/div-safety/recover-live-restore）仅 Rust 单测覆盖。",
-  "M2 backtest：旧 6 文件/35 fixtures（tick-cache 11、write-buffer 12、stats 7、hourly 2、runner 2、mem-pull 1）+ M2-T2/T3/T4 7 文件（bt-t2-source-meta-001、bt-quirk-window-absorb-order、bt-quirk-case-count-null、bt-quirk-grad-tie、bt-t3-strategy-assembly-001、bt-t1-gate0-failfast-001、bt-t4-loop-001）+ M2-T9 165 文件（bt-pt 29 / bt-spt 8 / bt-arm 119 / bt-key 2 / bt-t9 7；来源 rust/fixtures/backtest/M2-T9/index.json，165 条 sha256 与磁盘一致；commit 095fe9a95 / merge 5f1b7b868；QA qa-m2-t9-coverage-verification.md PASS（范围限定），m2-coverage-report.json status=COVERAGE_PASS_FULL_T9_INCOMPLETE、pass=true、coverageComplete=true、complete=false、fullGateComplete=false、fullGateStatus=INCOMPLETE；独立覆盖 29/7/119/490 diff=0；N1–N8 非阻断）+ M2-T5T7-rows 9 文件（bt-t5-row 3 / bt-t6-row 4 / bt-t7-row 2；来源 rust/fixtures/backtest/M2-T5T7-rows/index.json，9 条 sha256 与磁盘一致；commit 01679c505；QA qa-m2-t5t7-row-fixtures-verification.md 核心 PASS/录制器 B1/B2 FAIL → fix 890afd82a → qa-m2-t5t7-row-recorder-reverify.md PASS（范围限定）；N-新1..6 由 12e070583 + qa-m6-web-curl-safety-verification.md 闭合），合计 187 文件/216 fixtureCount；M2-T5/T6/T7 行级场景 fixtures 已补齐 9 个（独立 slice，不并入 M2-T9 165）；完整 M2-T9/完整 M2 Gate 仍 INCOMPLETE（182 大窗 warm/frozen、每臂完整 ReplayEngine、真实端到端、完整 IdKind/idScript）；源 backtest/fixture-index.json 已含 181 条（172+9），其 pendingPm/status 文本属 rust/fixtures 只读边界未改。",
-  "M2-T5T7-rows 9 文件（bt-t5-row 3 / bt-t6-row 4 / bt-t7-row 2；total 986040 bytes）：T5 买腿去抖/强平/余额不足、T6 卖腿 bypass/门层/确认窗/止损、T7 费用卡牌部分卖/多 token stats；文件与 rust/fixtures/backtest/M2-T5T7-rows/index.json 9 条 sha256 一致（index.json 为 meta 不入表）；QA 核心（fixtures + 两处 parity 修复）PASS，录制器 --only/--check --only B1/B2 FAIL -> fix 890afd82a -> 复验 PASS（范围限定，N-新1..6 非阻断）；N-新1..6 后续由 12e070583 收口并经 qa-m6-web-curl-safety-verification.md 复验；m2-coverage-report.json 仍 172（重跑 181，含这 9 条）待同步/说明，未改报告。",
+  "M2 backtest：旧 6 文件/35 fixtures（tick-cache 11、write-buffer 12、stats 7、hourly 2、runner 2、mem-pull 1）+ M2-T2/T3/T4 7 文件（bt-t2-source-meta-001、bt-quirk-window-absorb-order、bt-quirk-case-count-null、bt-quirk-grad-tie、bt-t3-strategy-assembly-001、bt-t1-gate0-failfast-001、bt-t4-loop-001）+ M2-T9 165 文件（bt-pt 29 / bt-spt 8 / bt-arm 119 / bt-key 2 / bt-t9 7；来源 rust/fixtures/backtest/M2-T9/index.json，165 条 sha256 与磁盘一致；commit 095fe9a95 / merge 5f1b7b868；QA qa-m2-t9-coverage-verification.md PASS（范围限定））+ M2-T5T7-rows 9 文件（bt-t5-row 3 / bt-t6-row 4 / bt-t7-row 2；01679c505；QA core PASS + recorder B1/B2 -> 890afd82a -> PASS scope-limited）+ M2-T9-idscript 4 文件（bt-idscript-*；556c31c99 / c035ccb4f；QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited）+ M2-T9-gate-replay 2 文件（bt-t9r-arm-replay-001 / bt-t9r-pointtype-replay-001；556c31c99 / c035ccb4f；QA 同上 PASS scope-limited），合计 193 文件/222 fixtureCount；源 backtest/fixture-index.json 现含 187 条（T2 4 / T3 2 / T4 1 / T9 165 / T5T7-rows 9 / idscript 4 / gate-replay 2，其 pendingPm/status 文本属 rust/fixtures 只读边界未改）；m2-coverage-report.json 仍 count 172 / m2T9Count 165（stale，未改；重跑 check-m2-coverage 报 187）且 status=COVERAGE_PASS_FULL_T9_INCOMPLETE、pass=true、coverageComplete=true、complete=false、fullGateComplete=false、fullGateStatus=INCOMPLETE；完整 M2-T9/完整 M2 Gate 仍 INCOMPLETE（182 多窗、真实 e2e、exact=0 时钟/ID 注入、性能收口）。",
+  "M2-T5T7-rows 9 文件（bt-t5-row 3 / bt-t6-row 4 / bt-t7-row 2；total 986040 bytes）：T5 买腿去抖/强平/余额不足、T6 卖腿 bypass/门层/确认窗/止损、T7 费用卡牌部分卖/多 token stats；文件与 rust/fixtures/backtest/M2-T5T7-rows/index.json 9 条 sha256 一致（index.json 为 meta 不入表）；QA 核心（fixtures + 两处 parity 修复）PASS，录制器 --only/--check --only B1/B2 FAIL -> fix 890afd82a -> 复验 PASS（范围限定，N-新1..6 非阻断）；N-新1..6 后续由 12e070583 收口并经 qa-m6-web-curl-safety-verification.md 复验；m2-coverage-report.json 仍 172（重跑 187，含这 9 条与后加 idscript 4 + gate-replay 2）待同步/说明，未改报告。",
   "M3 wallet-profile-scoring：1 文件/14 opsFixtures +21 cliFixtures +20 tickCacheFixtures（fixtureCount 55）、462 ops（454 runnable）+8 jsOnly、3,286,951 bytes；QA reverify 2 PASS 1014fdf2；DIV-M3-WALLET-004..011 已登记 24585387。",
   "analysis/cheat 9 文件/29 fixtures/595 ops/16 jsOnly（QA PASS 1f89ae8a）；factor-checks 11 文件/47 fixtures/1947 ops/1 jsOnly（QA PASS 2c0c1f4e）；external-market 8 文件/453 cases（QA PASS 60c5d221）。",
   "core/t3-extra.json（87 fixtures）已录制但当前 Rust 测试未引用（待接线）。",
   "largeFixtures 仅 2 条实际登记：external-market-large-replay-1500（182 远端 + large-manifest，合成确定性 1500 行）与 backtest bt.tick_cache.sample_js_base（182 模板路径）；FA fa-large-*、collector-core large/ 与 M5-T9 182 大 fixture 包尚未在 182 录制，不列此表。",
   "byCrate 按 fixture module / 归属统计（非目录）：factor-checks/module_registry.json 计 richer-strategy；external-market-wiring.json 计 richer-engine；tools 按实现 crate 分 richer-analysis（token_classifier/cheat_regression_lib/buy_point_lib/golden_dog_lib/buy_point_state/roster_pure/participant_profile/copy_scan_pure）、richer-strategy（strategy_tools_pure）与 richer-cli（其余 CLI）；wallet 计 richer-analysis；engine 207 计 richer-engine；M2 T2/T3/T4/T9 fixtures 计 richer-backtest。",
   "fixtureCount 语义：FA/point-type 每文件=1；buy-point/cheat/tpa/factor-checks/backtest 旧 6 文件取 index fixtureCount；collector-core 取文件 fixtures；external-market 取 cases；strategy/core 取 cases/fixtures；web 取 cases；wallet 取 14+21+20=55；tools 每文件=1（cli-oracle 另记 caseCount）；engine 207 每文件=1；M2 T2/T3/T4 与 M2-T9 每文件=1；sample anchor=0。",
-  "M2-T9 独立覆盖分类：bt-pt 29（29 pointType，每文件 hit+miss；171 cases）、bt-spt 8（7 sellPointType + active-fallback；覆盖声明 7 个 sellPointType，active-fallback 额外引用 low_cap/normal）、bt-arm 119（119 gateArms 一一对应）、bt-key 2（490 键有序 map + 类型映射，coverage 各引用 490 键）、bt-t9 7（base infrastructure fixtures，无覆盖声明）；合计 165 fixtures（目录 166 文件含 index.json），bytes 2,636,756。"
+  "M2-T9 独立覆盖分类：bt-pt 29（29 pointType，每文件 hit+miss；171 cases）、bt-spt 8（7 sellPointType + active-fallback；覆盖声明 7 个 sellPointType，active-fallback 额外引用 low_cap/normal）、bt-arm 119（119 gateArms 一一对应）、bt-key 2（490 键有序 map + 类型映射，coverage 各引用 490 键）、bt-t9 7（base infrastructure fixtures，无覆盖声明）；合计 165 fixtures（目录 166 文件含 index.json），bytes 2,636,756。",
+  "M2-T9-idscript 4 文件（bt-idscript-buy-fail-001 / bt-idscript-buy-sell-001 / bt-idscript-cards-partial-001 / bt-idscript-multi-token-001；total 480927 bytes）与 M2-T9-gate-replay 2 文件（bt-t9r-arm-replay-001 / bt-t9r-pointtype-replay-001；total 4085954 bytes；29 pointType + 119 gateArms [109 full-replay + 10 dormant]）：均与各自 index.json 条目 sha256 一致（index.json 为 meta 不入表），父 backtest/fixture-index.json 187 条与磁盘 sha 全一致；交付 556c31c99（分支 c035ccb4f）；独立 QA qa-m2-t9-idscript-gate-replay-verification.md PASS（范围限定；689 passed/0 failed/2 ignored；13/13 tamper；N1–N9）；Lead 随之关闭 DIV-M2-T9-KD-IDSCRIPT（5c8cc95fe）。",
+  "M2-T9-idscript/gate-replay 新增后 parent backtest/fixture-index.json = 187 条；check-m2-coverage.cjs 重跑报 M2 fixtures 187（M2-T9 165）、29/7/119/490 diff=0、consistency=OK、完整 Gate 仍 INCOMPLETE；m2-coverage-report.json 本文件未改（m2Fixtures.count=172 / m2T9Count=165 stale），待后续重生成同步。"
  ],
  "stats": {
-  "smallFixtureFiles": 759,
-  "smallFixtureBytes": 112228864,
-  "smallFixtureCases": 12746,
+  "smallFixtureFiles": 765,
+  "smallFixtureBytes": 116795745,
+  "smallFixtureCases": 12752,
   "smallFixtureOps": 42212,
   "byDirectory": {
-   "rust/fixtures/analysis": {
-    "files": 1,
-    "bytes": 3286951,
-    "fixtureCount": 55,
-    "opCount": 462
+   "rust/fixtures/analysis/tools": {
+    "files": 24,
+    "bytes": 4524192,
+    "fixtureCount": 24,
+    "opCount": 535
    },
    "rust/fixtures/analysis/buy-point": {
     "files": 24,
@@ -55,47 +57,17 @@
     "fixtureCount": 16,
     "opCount": 1116
    },
-   "rust/fixtures/analysis/tools": {
-    "files": 24,
-    "bytes": 4524192,
-    "fixtureCount": 24,
-    "opCount": 535
-   },
    "rust/fixtures/analysis/tpa-sell": {
     "files": 4,
     "bytes": 2598306,
     "fixtureCount": 34,
     "opCount": 811
    },
-   "rust/fixtures/backtest/M2-T2": {
-    "files": 4,
-    "bytes": 4716,
-    "fixtureCount": 4,
-    "opCount": 0
-   },
-   "rust/fixtures/backtest/M2-T3": {
-    "files": 2,
-    "bytes": 3288,
-    "fixtureCount": 2,
-    "opCount": 0
-   },
-   "rust/fixtures/backtest/M2-T4": {
+   "rust/fixtures/analysis": {
     "files": 1,
-    "bytes": 1511,
-    "fixtureCount": 1,
-    "opCount": 0
-   },
-   "rust/fixtures/backtest/M2-T5T7-rows": {
-    "files": 9,
-    "bytes": 986040,
-    "fixtureCount": 9,
-    "opCount": 0
-   },
-   "rust/fixtures/backtest/M2-T9": {
-    "files": 165,
-    "bytes": 2636756,
-    "fixtureCount": 165,
-    "opCount": 0
+    "bytes": 3286951,
+    "fixtureCount": 55,
+    "opCount": 462
    },
    "rust/fixtures/backtest/hourly": {
     "files": 1,
@@ -155,12 +127,6 @@
     "files": 13,
     "bytes": 3451151,
     "fixtureCount": 6710,
-    "opCount": 0
-   },
-   "rust/fixtures/engine/fixtures": {
-    "files": 207,
-    "bytes": 919176,
-    "fixtureCount": 207,
     "opCount": 0
    },
    "rust/fixtures/fa/t4a": {
@@ -277,16 +243,64 @@
     "fixtureCount": 85,
     "opCount": 0
    },
+   "rust/fixtures/web/w8/ave_client": {
+    "files": 5,
+    "bytes": 219490,
+    "fixtureCount": 181,
+    "opCount": 0
+   },
    "rust/fixtures/web/w8": {
     "files": 4,
     "bytes": 778058,
     "fixtureCount": 266,
     "opCount": 0
    },
-   "rust/fixtures/web/w8/ave_client": {
-    "files": 5,
-    "bytes": 219490,
-    "fixtureCount": 181,
+   "rust/fixtures/backtest/M2-T2": {
+    "files": 4,
+    "bytes": 4716,
+    "fixtureCount": 4,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T3": {
+    "files": 2,
+    "bytes": 3288,
+    "fixtureCount": 2,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T4": {
+    "files": 1,
+    "bytes": 1511,
+    "fixtureCount": 1,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T9": {
+    "files": 165,
+    "bytes": 2636756,
+    "fixtureCount": 165,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T5T7-rows": {
+    "files": 9,
+    "bytes": 986040,
+    "fixtureCount": 9,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T9-idscript": {
+    "files": 4,
+    "bytes": 480927,
+    "fixtureCount": 4,
+    "opCount": 0
+   },
+   "rust/fixtures/backtest/M2-T9-gate-replay": {
+    "files": 2,
+    "bytes": 4085954,
+    "fixtureCount": 2,
+    "opCount": 0
+   },
+   "rust/fixtures/engine/fixtures": {
+    "files": 207,
+    "bytes": 919176,
+    "fixtureCount": 207,
     "opCount": 0
    }
   },
@@ -298,9 +312,9 @@
     "opCount": 5029
    },
    "richer-backtest": {
-    "files": 187,
-    "bytes": 6134041,
-    "fixtureCount": 216,
+    "files": 193,
+    "bytes": 10700922,
+    "fixtureCount": 222,
     "opCount": 0
    },
    "richer-cli": {
@@ -357,7 +371,7 @@
   "core/pure-8": "QA PASS (M1-T3; report qa-m1-T3-verification.md, 331 cases/325 compared/6 jsOnly)",
   "core/leaves": "QA PASS (jsnum/launch-price/fa-shared-constants/fa-pure-monitors; report qa-m1-core-leaves-verification.md)",
   "core/t3-extra": "recorded only — not wired into Rust parity (待补)",
-  "backtest": "QA PASS (scope-limited): M2 batch1 195b815a + batch2 reverify 3 b851982a + T2/T3/T4 reverify 2 01da182ca (B1–B5/B2/N1 closed) + T5/T6/T7 reverify 3 PASS (ec043f56a / qa-m2-t5-t7-reverify3.md; 已交付切片) + T5/T6/T7 row-level fixtures core PASS + recorder FAIL B1/B2 -> 890afd82a -> qa-m2-t5t7-row-recorder-reverify.md PASS scope-limited (9 fixtures bt-t5-row 3/bt-t6-row 4/bt-t7-row 2; B1/B2 closed; N-新1..6 later closed 12e070583 / qa-m6-web-curl-safety-verification.md) + M2-T9 small oracle reverify PASS (83daede28 / qa-m2-t9-oracle-reverify.md) + M2-T9 independent coverage fixtures PASS scope-limited (095fe9a95/5f1b7b868; QA 5938d0ac2→0c2839db1 / qa-m2-t9-coverage-verification.md; 165 fixtures = 29 bt-pt / 8 bt-spt / 119 bt-arm / 2 bt-key / 7 bt-t9; 29/7/119/490 diff=0; m2-coverage-report.json status=COVERAGE_PASS_FULL_T9_INCOMPLETE complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE; N1–N8 non-blocking) + M2 production CLI/BacktestEngine FAIL B1/B2 (qa-m2-cli-prod-verification.md) -> fix eb3e27a23 -> reverify PASS scope-limited (qa-m2-cli-prod-reverify.md; 1030 passed/0 failed/2 ignored) + compare.cjs backtest PASS scope-limited (qa-m2-compare-backtest-verification.md) -> hardening f17bf21b3 -> reverify PASS (qa-m2-compare-backtest-reverify.md; N1–N8 closed; 26 checks); 187 files/216 fixtureCount total = old 6/35 + M2-T2/T3/T4 7 + M2-T9 165 + M2-T5T7-rows 9; full M2-T9/M2 Gate INCOMPLETE (182 big windows/per-arm full ReplayEngine/real e2e/IdKind/182 parity in progress); m2-coverage-report.json count 172 vs 181 stale (not changed); 3 knownDifferences pending Lead",
+  "backtest": "QA PASS (scope-limited): M2 batch1/batch2 + T2/T3/T4 reverify 2 + T5/T6/T7 delivered slice + T5/T6/T7 row-level 9 fixtures (01679c505 core PASS + recorder FAIL B1/B2 -> 890afd82a reverify PASS + N-新1..6 closed 12e070583) + M2-T9 independent coverage 165 (qa-m2-t9-coverage-verification.md PASS scope-limited; 29/7/119/490 diff=0) + M2-T9-idscript 4 (556c31c99; qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 689 passed; 13/13 tamper) + M2-T9-gate-replay 2 (29 PT / 119 arms; same QA PASS scope-limited) + M2 production CLI reverify PASS + compare backtest reverify PASS (26 checks) + M2 182 real-window parity report 4bf7023ec/89500e38e (signals 832 / trades 108 matched; exact diff 54723 = volatile 53235 + B1 1488; diagnostic ignoring volatile+B1 = 0; B1 fixed 01679c505; frozen load 22.0s vs warm 208.7s; replay ~17x slower than JS; rerun/perf WIP uncommitted, not delivered); 193 files/222 fixtureCount total = old 6/35 + M2-T2/T3/T4 7 + M2-T9 165 + M2-T5T7-rows 9 + idscript 4 + gate-replay 2; parent backtest/fixture-index.json 187; m2-coverage-report.json count 172 vs 187 stale (not changed; complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE); Lead: KD-STATUS/KD-BLOCKCLOCK-RAW accepted-lead, KD-IDSCRIPT closed-lead; full M2-T9/M2 Gate INCOMPLETE",
   "analysis/point-type": "QA PASS (impl 269b3b42→6c6d6700; report qa-m3-point-type-routing-verification.md 019681a7)",
   "analysis/tpa-sell": "QA PASS (impl d2ac71ec / 1fd6582c; report qa-m3-tpa-sell-gate-reverify.md b53b1594)",
   "analysis/buy-point": "QA PASS (impl 9a4c35c6→544d99eb; report qa-m3-buy-point-verification.md f51047fa)",
@@ -25151,6 +25165,144 @@
    "indexRecordedSha256": "6d1964cbf186737494d8f6775281b314cd48321d29f55774207d4a32a1ff0152",
    "sha256MatchesIndex": true,
    "note": "M2 T5/T6/T7 row-level scenario fixture (separate slice M2-T5T7-rows; recorded by record-backtest-rows.cjs; QA core PASS + recorder FAIL B1/B2 -> fix 890afd82a -> qa-m2-t5t7-row-recorder-reverify.md PASS scope-limited; N-新1..6 closed 12e070583 / qa-m6-web-curl-safety-verification.md)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-idscript/bt-idscript-buy-fail-001.json",
+   "fixtureId": "bt-idscript-buy-fail-001",
+   "fixtureIds": [
+    "bt-idscript-buy-fail-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-idscript",
+   "scope": "backtest",
+   "sha256": "0e379427cdcfb4efeb7e4e907837a50a84caab8f2b8fc64801675a5db8fe6c4d",
+   "bytes": 47929,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-idscript",
+   "indexRecordedSha256": "0e379427cdcfb4efeb7e4e907837a50a84caab8f2b8fc64801675a5db8fe6c4d",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 full-site IdKind/idScript row fixture (record-backtest-idscript.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 10 strict output sections + scripted IdKind queue exhaustion + clock sites; m2_t9_idscript_fixtures 4 tests)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-idscript/bt-idscript-buy-sell-001.json",
+   "fixtureId": "bt-idscript-buy-sell-001",
+   "fixtureIds": [
+    "bt-idscript-buy-sell-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-idscript",
+   "scope": "backtest",
+   "sha256": "018366bc1f897c76485a8dac5c892d93d64984a21ae502f6faee80bd64cd0984",
+   "bytes": 99552,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-idscript",
+   "indexRecordedSha256": "018366bc1f897c76485a8dac5c892d93d64984a21ae502f6faee80bd64cd0984",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 full-site IdKind/idScript row fixture (record-backtest-idscript.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 10 strict output sections + scripted IdKind queue exhaustion + clock sites; m2_t9_idscript_fixtures 4 tests)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-idscript/bt-idscript-cards-partial-001.json",
+   "fixtureId": "bt-idscript-cards-partial-001",
+   "fixtureIds": [
+    "bt-idscript-cards-partial-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-idscript",
+   "scope": "backtest",
+   "sha256": "4e8cb8382950b0fa32f17b3c4350bac94e25c2c84b713c1144389baffe47d7b2",
+   "bytes": 135951,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-idscript",
+   "indexRecordedSha256": "4e8cb8382950b0fa32f17b3c4350bac94e25c2c84b713c1144389baffe47d7b2",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 full-site IdKind/idScript row fixture (record-backtest-idscript.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 10 strict output sections + scripted IdKind queue exhaustion + clock sites; m2_t9_idscript_fixtures 4 tests)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-idscript/bt-idscript-multi-token-001.json",
+   "fixtureId": "bt-idscript-multi-token-001",
+   "fixtureIds": [
+    "bt-idscript-multi-token-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-idscript",
+   "scope": "backtest",
+   "sha256": "5aca08dc0eb414e15176f7cb0f610ed8680ab2bc04f3e375ac4b44927ff161b1",
+   "bytes": 197495,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-idscript",
+   "indexRecordedSha256": "5aca08dc0eb414e15176f7cb0f610ed8680ab2bc04f3e375ac4b44927ff161b1",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 full-site IdKind/idScript row fixture (record-backtest-idscript.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 10 strict output sections + scripted IdKind queue exhaustion + clock sites; m2_t9_idscript_fixtures 4 tests)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-gate-replay/bt-t9r-arm-replay-001.json",
+   "fixtureId": "bt-t9r-arm-replay-001",
+   "fixtureIds": [
+    "bt-t9r-arm-replay-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-gate-replay",
+   "scope": "backtest",
+   "sha256": "db615095d010cb01e929a1966bf96964f0d6dd079ab63c4a5a751905af98a76f",
+   "bytes": 3324704,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-gate-replay",
+   "indexRecordedSha256": "db615095d010cb01e929a1966bf96964f0d6dd079ab63c4a5a751905af98a76f",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 29 pointType / 119 arm ReplayEngine gate replay aggregate fixture (record-backtest-gate-replay.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 29 PT + 119 arms [109 full-replay + 10 dormant]; m2_t9_gate_replay_fixtures 4 tests)"
+  },
+  {
+   "path": "rust/fixtures/backtest/M2-T9-gate-replay/bt-t9r-pointtype-replay-001.json",
+   "fixtureId": "bt-t9r-pointtype-replay-001",
+   "fixtureIds": [
+    "bt-t9r-pointtype-replay-001"
+   ],
+   "crate": "richer-backtest",
+   "slice": "M2-T9-gate-replay",
+   "scope": "backtest",
+   "sha256": "f4d5816f46e57714e8b0e139fba3076939c690a7ecca330e1758b917e0acf493",
+   "bytes": 761250,
+   "module": "richer-backtest::engine",
+   "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md",
+   "fixtureCount": 1,
+   "opCount": null,
+   "expectCount": null,
+   "jsOnlyExpectIds": [],
+   "expectMode": "exact",
+   "kind": "bt-t9-gate-replay",
+   "indexRecordedSha256": "f4d5816f46e57714e8b0e139fba3076939c690a7ecca330e1758b917e0acf493",
+   "sha256MatchesIndex": true,
+   "note": "M2-T9 29 pointType / 119 arm ReplayEngine gate replay aggregate fixture (record-backtest-gate-replay.cjs; 556c31c99 / c035ccb4f; QA qa-m2-t9-idscript-gate-replay-verification.md PASS scope-limited; 29 PT + 119 arms [109 full-replay + 10 dormant]; m2_t9_gate_replay_fixtures 4 tests)"
   },
   {
    "path": "rust/fixtures/engine/fixtures/eng-arm-confirm_age_stale-001.json",
