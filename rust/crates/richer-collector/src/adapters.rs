@@ -365,20 +365,12 @@ pub fn default_rpc_url(env: &EnvConfig) -> String {
         .unwrap_or_else(|| BSC_DATASEED_RPC_URL.to_string())
 }
 
+/// Load `dotenv@16.6.1`-compatible `.env` values into `env` using fill-missing
+/// semantics (Node `dotenv.config()` default `override=false`): keys already
+/// present in `env` (process env) win over `.env`, while later duplicate keys
+/// within the file win over earlier ones (shared `richer_core::dotenv::parse`).
 pub fn load_dotenv_file(path: &std::path::Path, env: &mut EnvConfig) {
-    if let Ok(txt) = std::fs::read_to_string(path) {
-        for line in txt.lines() {
-            let t = line.trim();
-            if t.is_empty() || t.starts_with('#') {
-                continue;
-            }
-            if let Some((k, v)) = t.split_once('=') {
-                let key = k.trim();
-                let val = v.trim().trim_matches('"').trim_matches('\'');
-                env.vars.insert(key.to_string(), val.to_string());
-            }
-        }
-    }
+    let _ = richer_core::dotenv::load_file_fill_missing(path, &mut env.vars);
 }
 
 pub fn env_with_dotenv() -> EnvConfig {

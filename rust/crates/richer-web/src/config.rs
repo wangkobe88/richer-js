@@ -81,98 +81,14 @@ pub fn js_truthy(opt: Option<&str>) -> bool {
 
 /// Parse dotenv text following `dotenv@16.6.1` semantics.
 ///
-/// Supports `KEY=VALUE`, `KEY: VALUE`, optional `export ` prefix, single/double/
-/// backtick quoted values, `#` comments in unquoted values, CRLF normalization,
-/// and `\n`/`\r` expansion only inside double quotes.
+/// Delegates to the single shared implementation in `richer_core::dotenv`
+/// (BOM/CRLF, `export ` prefix, `=` / `: ` separators, single/double/backtick
+/// quotes, multiline quoted values, unclosed quotes, inline/trailing `#`
+/// comments, JS whitespace trim, `\n`/`\r` expansion only inside double
+/// quotes, later duplicate keys win). Returns `(key, value)` pairs in
+/// first-insertion order.
 pub fn parse_dotenv(src: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    let normalized = src.replace("\r\n", "\n").replace('\r', "\n");
-    for raw_line in normalized.split('\n') {
-        let line = raw_line.trim_start();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let mut rest = line;
-        if let Some(after_export) = rest.strip_prefix("export") {
-            let trimmed = after_export.trim_start();
-            if trimmed.len() < after_export.len() {
-                rest = trimmed;
-            }
-        }
-        let (key, value_rest) = match split_key_value(rest) {
-            Some(pair) => pair,
-            None => continue,
-        };
-        if key.is_empty() || !key.bytes().all(is_key_byte) {
-            continue;
-        }
-        let value = parse_dotenv_value(value_rest);
-        if let Some(entry) = out.iter_mut().find(|(k, _)| *k == key) {
-            entry.1 = value;
-        } else {
-            out.push((key.to_string(), value));
-        }
-    }
-    out
-}
-
-fn is_key_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'.' || b == b'-'
-}
-
-fn split_key_value(line: &str) -> Option<(&str, &str)> {
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'=' {
-            return Some((line[..i].trim(), &line[i + 1..]));
-        }
-        if b == b':' && i + 1 < bytes.len() && bytes[i + 1].is_ascii_whitespace() {
-            return Some((line[..i].trim(), &line[i + 1..]));
-        }
-        i += 1;
-    }
-    None
-}
-
-fn parse_dotenv_value(rest: &str) -> String {
-    let trimmed = rest.trim();
-    let mut chars = trimmed.chars();
-    let maybe_quote = chars.next();
-    if let Some(quote) = maybe_quote {
-        if quote == '\'' || quote == '"' || quote == '`' {
-            if let Some(end) = find_closing_quote(trimmed, quote) {
-                let inner = &trimmed[quote.len_utf8()..end];
-                if quote == '"' {
-                    return inner.replace("\\n", "\n").replace("\\r", "\r");
-                }
-                return inner.to_string();
-            }
-        }
-    }
-    let uncommented = match trimmed.find('#') {
-        Some(idx) => &trimmed[..idx],
-        None => trimmed,
-    };
-    uncommented.trim().to_string()
-}
-
-fn find_closing_quote(s: &str, quote: char) -> Option<usize> {
-    let bytes = s.as_bytes();
-    let mut i = quote.len_utf8();
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'\\' && quote != '\'' && i + 1 < bytes.len() {
-            i += 2;
-            continue;
-        }
-        if b == quote as u8 {
-            return Some(i);
-        }
-        i += 1;
-    }
-    None
+    richer_core::dotenv::parse(src)
 }
 
 /// Result of reading an env file: missing file is a no-op (dotenv behavior).

@@ -36,7 +36,7 @@ use richer_engine::traits::{
     PriceOracle, ProcessProbe, RepoError, RosterLoader, SignalRepo, SnapshotRepo, StrategyPackRepo, TokenRepo,
     TpaPreloadRepo, TradeRepo, TraderFactory, WalletDecryptor, WssEventRepo,
 };
-use richer_engine::r#abstract::gate_orchestrator::GateServices;
+use richer_engine::r#abstract::gate_orchestrator::{GateServices, GateServicesFactory};
 use richer_engine::r#abstract::live::adapters::prod::ProdTraderAdapter;
 use richer_engine::support::event::ExperimentEventService;
 use richer_engine::traits::{BuyTokenOptions, SellTokenOptions, Trader};
@@ -1296,6 +1296,138 @@ fn dotenv_file_never_overrides_process_env_b2() {
     assert_eq!(env.get_env("ONLY_IN_FILE").as_deref(), Some("second_wins"));
     // Process env still wins over a duplicate-only-in-file key.
     assert_eq!(env.get_env("PROC_DUP").as_deref(), Some("proc_wins"));
+}
+
+#[test]
+fn dotenv_file_matches_node_dotenv_16_6_1_b1_b2() {
+    let path = std::env::temp_dir().join(format!(
+        "rm-m5-prod-dotenv-parity-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(
+        &path,
+        concat!(
+            "\u{FEFF}BOM_FIRST=bom_value\r\n",
+            "ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA#\n",
+            "INLINE_COMMENT=abc # trailing comment\n",
+            "HASH_NO_SPACE=abc#def\n",
+            "COMMENT_ONLY_EMPTY= #comment\n",
+            "HASH_LEADING=#comment\n",
+            "QUOTED_TRAILING=\"hello\" # tail\n",
+            "export EXPORT_KEY=from_export\n",
+            "COLON_SEP: colon_value\n",
+            "UNCLOSED=\"unclosed\n",
+            "MULTI=\"line1\n",
+            "line2\"\n",
+            "DUP=first\n",
+            "DUP=second\n",
+            "PROC_WIN=file\n",
+            "ESCAPED=\"a\\nb\\rc\"\n",
+            "SINGLE='a\\nb'\n",
+        ),
+    )
+    .unwrap();
+    let env = StdEnvConfig::from_pairs(&[("PROC_WIN", "proc")])
+        .with_dotenv_file(&path.to_string_lossy());
+    let _ = std::fs::remove_file(&path);
+
+    // B1: unquoted `#` truncates (synthetic 26-char key + trailing `#`).
+    let key = env.get_env("ENCRYPTION_KEY").expect("ENCRYPTION_KEY present");
+    assert_eq!(key.len(), 26);
+    assert!(!key.ends_with('#'));
+    assert_eq!(key, "AAAAAAAAAAAAAAAAAAAAAAAAAA");
+
+    // B2: Node dotenv@16.6.1 edge semantics.
+    assert_eq!(env.get_env("BOM_FIRST").as_deref(), Some("bom_value"));
+    assert_eq!(env.get_env("INLINE_COMMENT").as_deref(), Some("abc"));
+    assert_eq!(env.get_env("HASH_NO_SPACE").as_deref(), Some("abc"));
+    assert_eq!(env.get_env("COMMENT_ONLY_EMPTY").as_deref(), Some(""));
+    assert_eq!(env.get_env("HASH_LEADING").as_deref(), Some(""));
+    assert_eq!(env.get_env("QUOTED_TRAILING").as_deref(), Some("hello"));
+    assert_eq!(env.get_env("EXPORT_KEY").as_deref(), Some("from_export"));
+    assert_eq!(env.get_env("export EXPORT_KEY"), None);
+    assert_eq!(env.get_env("COLON_SEP").as_deref(), Some("colon_value"));
+    assert_eq!(env.get_env("UNCLOSED").as_deref(), Some("\"unclosed"));
+    assert_eq!(env.get_env("MULTI").as_deref(), Some("line1\nline2"));
+    assert_eq!(env.get_env("DUP").as_deref(), Some("second"));
+    assert_eq!(env.get_env("PROC_WIN").as_deref(), Some("proc"));
+    assert_eq!(env.get_env("ESCAPED").as_deref(), Some("a\nb\rc"));
+    assert_eq!(env.get_env("SINGLE").as_deref(), Some("a\\nb"));
+}
+
+#[test]
+fn prod_gate_services_factory_create_forwards_jsval_modules_n2() {
+    use richer_strategy::JsVal;
+    let ws = json!({
+        "cheatCheck": {"enabled": false},
+        "buyPointCheck": {"enabled": false, "factorCheck": {}}
+    });
+    let t = SharedTransport::new(vec![]);
+    let factory = ProdGateServicesFactory {
+        store: store_with(&t),
+        dry_run: true,
+    };
+    let modules = JsVal::object_pairs([
+        ("cheatCheck", JsVal::str("v2")),
+        ("actFrontGate", JsVal::str("v2")),
+        ("buyPointCheck", JsVal::str("v2")),
+        ("factorCheck", JsVal::str("v2")),
+        ("ignoredUndefined", JsVal::Undefined),
+    ]);
+    let mut svc = factory.create(&ws, Some(&modules), &json!({})).expect("create");
+    // Enabled modules are observable: empty token reaches the enabled-path
+    // invalid_token validation rather than the `disabled` short-circuit.
+    let af = svc.evaluate_act_front("", &JsVal::Null, &JsVal::Null, &JsVal::Null);
+    assert_eq!(af.prop("status").as_str(), Some("invalid_token"));
+    let fp = svc
+        .evaluate_factor_pre_buy("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+        .expect("factor pre buy");
+    assert_eq!(fp.prop("status").as_str(), Some("error"));
+    assert_eq!(fp.prop("reason").as_str(), Some("invalid_token"));
+    assert!(t.requests().is_empty(), "dry-run create must not touch DB");
+
+    // Missing modules => disabled (tamper: dropping modules in create() fails here).
+    let mut svc_none = factory.create(&ws, None, &json!({})).expect("create none");
+    assert_eq!(
+        svc_none
+            .evaluate_act_front("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+            .prop("status")
+            .as_str(),
+        Some("disabled")
+    );
+    let fp_none = svc_none
+        .evaluate_factor_pre_buy("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+        .expect("factor pre buy none");
+    assert_eq!(fp_none.prop("status").as_str(), Some("disabled"));
+    assert_eq!(fp_none.prop("reason").as_str(), Some("factor_check_disabled"));
+
+    // JsVal::Undefined property is omitted by the JsVal -> JSON bridge, so
+    // factorCheck is absent while cheatCheck stays enabled.
+    let modules_undef = JsVal::object_pairs([
+        ("cheatCheck", JsVal::str("v2")),
+        ("buyPointCheck", JsVal::str("v2")),
+        ("factorCheck", JsVal::Undefined),
+    ]);
+    let mut svc_undef = factory
+        .create(&ws, Some(&modules_undef), &json!({}))
+        .expect("create undef");
+    assert_eq!(
+        svc_undef
+            .evaluate_act_front("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+            .prop("status")
+            .as_str(),
+        Some("invalid_token")
+    );
+    let fp_undef = svc_undef
+        .evaluate_factor_pre_buy("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+        .expect("factor pre buy undef");
+    assert_eq!(fp_undef.prop("status").as_str(), Some("disabled"));
+    assert_eq!(fp_undef.prop("reason").as_str(), Some("factor_check_disabled"));
+    assert!(t.requests().is_empty());
 }
 
 #[test]
