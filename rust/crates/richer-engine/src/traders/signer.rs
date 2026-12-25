@@ -11,7 +11,14 @@
 //!   (`v = 27 + recoveryParity`). Typed transactions are out of scope: every
 //!   live trader (FourMeme/Flap/PCS) signs legacy `type=0` transactions only.
 //! - Every failure is a loud `Err(String)`; no panics, no `unsafe`, no
-//!   randomness, no I/O, no secret material in error strings.
+//!   randomness, no I/O.
+//! - Error strings: legal-format range/length failures never echo the
+//!   private key; malformed-hex failures follow ethers v6's
+//!   `invalid BytesLike value (... value="<input>" ...)` text and therefore
+//!   echo the malformed input (documented ethers-parity contract; QA N1).
+//! - Not constant-time: modular inverse (branching binary extended GCD),
+//!   Jacobian double-and-add scalar multiplication and U256 comparisons are
+//!   variable-time. No constant-time guarantee is claimed (QA N7).
 
 use std::cmp::Ordering;
 
@@ -202,7 +209,9 @@ fn sub_mod(a: &U256, b: &U256, m: &U256) -> U256 {
 }
 
 /// Binary extended-GCD modular inverse for odd modulus `m` (HAC 14.61).
-/// Returns `None` when `a == 0` or `m` is not odd / not coprime with `a`.
+/// Returns `None` when `a == 0` or `m` is zero/even or `gcd(a, m) != 1`
+/// (including odd composite moduli that share a factor with `a`, e.g.
+/// `(3, 9)`). Always terminates for every `(a, m)` input. Not constant-time.
 pub fn mod_inverse(a: &U256, m: &U256) -> Option<U256> {
     if a.is_zero() || m.is_zero() || is_even(m) {
         return None;
@@ -228,20 +237,27 @@ pub fn mod_inverse(a: &U256, m: &U256) -> Option<U256> {
             v = shr1(&v);
             x2 = halve_mod(&x2, m);
         }
-        if u != U256::ONE && v != U256::ONE {
-            if !is_less(&u, &v) {
-                u = match u.checked_sub(&v) {
-                    Some(t) => t,
-                    None => return None,
-                };
-                x1 = sub_mod(&x1, &x2, m);
-            } else {
-                v = match v.checked_sub(&u) {
-                    Some(t) => t,
-                    None => return None,
-                };
-                x2 = sub_mod(&x2, &x1, m);
-            }
+        if u == U256::ONE || v == U256::ONE {
+            break;
+        }
+        // Both u and v are odd and > 1 here. Equal means gcd(a, m) = u > 1:
+        // the inverse does not exist, and subtracting would yield 0 and hang
+        // the inner halving loop (QA N2).
+        if u == v {
+            return None;
+        }
+        if !is_less(&u, &v) {
+            u = match u.checked_sub(&v) {
+                Some(t) => t,
+                None => return None,
+            };
+            x1 = sub_mod(&x1, &x2, m);
+        } else {
+            v = match v.checked_sub(&u) {
+                Some(t) => t,
+                None => return None,
+            };
+            x2 = sub_mod(&x2, &x1, m);
         }
     }
     if u == U256::ONE {
@@ -653,6 +669,11 @@ pub fn address_from_private_key(secret: &[u8; 32]) -> Result<String, String> {
 
 /// Parse a hex private key string. Accepts `0x` + 64 hex and bare 64 hex
 /// (matching `PureAddressCodec::parse_private_key`); enforces `0 < d < n`.
+/// Error text: wrong length -> fixed `Invalid private key length`; range
+/// errors -> fixed curve-order message (no key echo); malformed hex -> ethers
+/// v6 `invalid BytesLike value` text, which echoes the input (ethers parity;
+/// see `traders::util::validate_private_key_hex`). The decoded byte `Vec` is
+/// zeroized on both success and length-error paths.
 pub fn parse_private_key_str(s: &str) -> Result<[u8; 32], String> {
     let pk = if let Some(rest) = s.strip_prefix("0x") {
         if rest.len() != 64 {
@@ -679,6 +700,9 @@ pub fn parse_private_key_str(s: &str) -> Result<[u8; 32], String> {
 }
 
 /// Validate 32 raw private-key bytes (`0 < d < n`).
+/// Note: an invalid 32-byte input is copied into a stack buffer before the
+/// range check rejects it and that copy is not zeroized (QA N8; invalid-key
+/// material only). Valid keys are returned for the caller to own/zeroize.
 pub fn parse_private_key_bytes(bytes: &[u8]) -> Result<[u8; 32], String> {
     if bytes.len() != 32 {
         return Err("Invalid private key length".to_string());
@@ -1042,7 +1066,10 @@ pub fn encode_unsigned_legacy(tx: &LegacyTxData) -> Vec<u8> {
 }
 
 /// EIP-155 `v` (or pre-EIP-155 `27/28` when `chainId == 0`). Uses ethers'
-/// `recovery != 0` parity semantics.
+/// `recovery != 0` parity semantics (`recovery ? 0x1c : 0x1b`), NOT the low
+/// bit `recovery_id & 1`: for the unreachable `recovery_id ∈ {2, 3}` case
+/// (`R.x >= n`, probability `(p - n)/p ≈ 2^-128`) both Rust and ethers emit
+/// an odd parity bit (`+1`). Intentional ethers-parity alignment (QA N6).
 pub fn legacy_v(chain_id: u64, recovery_id: u8) -> u128 {
     let parity: u128 = if recovery_id != 0 { 1 } else { 0 };
     if chain_id == 0 {

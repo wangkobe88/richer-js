@@ -10,9 +10,9 @@ use richer_engine::r#abstract::live::adapters::prod::{
     ProdTraderFactory, Secp256k1WalletFactory, SignerWallet,
 };
 use richer_engine::r#abstract::live::adapters::{
-    ChainRpc, FeeData, LegacyTx, LiveClock, ManualLiveClock, PendingNonce,
-    RecordingLatencySink, RecordingLiveLogger, RpcError, TxReceipt, TxRequest, TxResponse,
-    Wallet, WalletFactory,
+    AddressCodec, ChainRpc, FeeData, LegacyTx, LiveClock, ManualLiveClock, PendingNonce,
+    PureAddressCodec, RecordingLatencySink, RecordingLiveLogger, RpcError, TxReceipt, TxRequest,
+    TxResponse, Wallet, WalletFactory,
 };
 use richer_engine::traders::signer::bytes_to_0x_hex;
 use richer_engine::traders::uint::U256;
@@ -295,4 +295,103 @@ fn prod_trader_factory_builds_fourmeme_flap_pcs_with_real_shared_signer() {
         Ok(_) => panic!("gang must stay unsupported"),
     };
     assert!(err.contains("不支持的交易器类型: gang"), "{err}");
+}
+
+#[test]
+fn production_signer_error_messages_match_documented_ethers_parity() {
+    // QA N1: all three production-facing key entry points must behave per the
+    // documented contract — malformed hex echoes input exactly like ethers
+    // v6.16.0 (`new ethers.Wallet` recorded in fixture `errorVectors`);
+    // out-of-range and wrong-length errors never echo the key material.
+    let v = vectors();
+    let errs = v["errorVectors"].as_array().expect("error vectors");
+    let case = |id: &str| -> &Value {
+        errs.iter()
+            .find(|c| c["id"].as_str() == Some(id))
+            .unwrap_or_else(|| panic!("missing error vector {id}"))
+    };
+    let rpc: Arc<dyn ChainRpc> = Arc::new(RecordingRpc::new("0x6000", 0));
+    let factory = Secp256k1WalletFactory::new();
+    let codec = PureAddressCodec;
+
+    // Malformed hex: factory.create, SignerWallet::from_private_key_str and
+    // PureAddressCodec::parse_private_key all echo the input per ethers.
+    for id in ["malformed_hex_0x", "malformed_hex_bare", "one_char_bad", "containing_space"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let ethers_err = c["ethersError"].as_str().expect("ethersError");
+        let factory_err = match factory.create(input, rpc.clone()) {
+            Err(e) => e,
+            Ok(_) => panic!("malformed key accepted by factory: {id}"),
+        };
+        assert_eq!(factory_err, ethers_err, "factory.create({id})");
+        let wallet_err = SignerWallet::from_private_key_str(input, rpc.clone())
+            .err()
+            .unwrap_or_else(|| panic!("malformed key accepted by wallet: {id}"));
+        assert_eq!(wallet_err, ethers_err, "SignerWallet::from_private_key_str({id})");
+        let codec_err = codec
+            .parse_private_key(input)
+            .err()
+            .unwrap_or_else(|| panic!("malformed key accepted by codec: {id}"));
+        assert_eq!(codec_err, ethers_err, "PureAddressCodec::parse_private_key({id})");
+    }
+
+    // Out-of-range keys: fixed curve-order error, no key echo, all 3 paths.
+    for id in ["zero", "order_n", "order_plus_1", "all_f"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let expected = "Expected valid bigint: 0 < bigint < curve.n";
+        assert_eq!(c["ethersError"].as_str().expect("ethersError"), expected);
+        let factory_err = match factory.create(input, rpc.clone()) {
+            Err(e) => e,
+            Ok(_) => panic!("invalid key accepted by factory: {id}"),
+        };
+        assert_eq!(factory_err, expected);
+        let wallet_err = SignerWallet::from_private_key_str(input, rpc.clone())
+            .err()
+            .unwrap_or_else(|| panic!("invalid key accepted by wallet: {id}"));
+        assert_eq!(wallet_err, expected);
+        let codec_err = codec
+            .parse_private_key(input)
+            .err()
+            .unwrap_or_else(|| panic!("invalid key accepted by codec: {id}"));
+        assert_eq!(codec_err, expected);
+        let body = input.strip_prefix("0x").unwrap_or(input);
+        for err in [&factory_err, &wallet_err, &codec_err] {
+            assert!(!err.contains(body), "range error must not echo key: {err}");
+        }
+    }
+
+    // Wrong-length keys: parse layers reject with the fixed length error
+    // (matching BaseTrader's pre-check); none echo the input; direct
+    // codec/factory calls take the redacted ethers `invalid private key` path
+    // only when the string is 0x-prefixed and wrong length.
+    for id in ["short_0x1234", "short_bare", "empty", "only_0x"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let ethers_err = c["ethersError"].as_str().expect("ethersError");
+        assert!(ethers_err.contains("value=\"[REDACTED]\""), "{ethers_err}");
+        let factory_err = match factory.create(input, rpc.clone()) {
+            Err(e) => e,
+            Ok(_) => panic!("short key accepted by factory: {id}"),
+        };
+        assert_eq!(factory_err, "Invalid private key length", "{id}");
+        let wallet_err = SignerWallet::from_private_key_str(input, rpc.clone())
+            .err()
+            .unwrap_or_else(|| panic!("short key accepted by wallet: {id}"));
+        assert_eq!(wallet_err, "Invalid private key length", "{id}");
+        let codec_err = codec
+            .parse_private_key(input)
+            .err()
+            .unwrap_or_else(|| panic!("short key accepted by codec: {id}"));
+        // Codec/factory length pre-checks fire before ethers validation for all
+        // wrong-length inputs (matching BaseTrader).
+        assert_eq!(codec_err, "Invalid private key length", "{id}");
+        if !input.is_empty() && input != "0x" {
+            let body = input.strip_prefix("0x").unwrap_or(input);
+            for err in [&factory_err, &wallet_err, &codec_err] {
+                assert!(!err.contains(body), "length error must not echo key: {err}");
+            }
+        }
+    }
 }

@@ -13,12 +13,12 @@ use richer_engine::traders::signer::{
     address_from_private_key, address_from_public_key, bytes_to_0x_hex, encode_unsigned_legacy,
     legacy_v, minimal_be_u256, minimal_be_u64, mod_inverse, parse_private_key_bytes,
     parse_private_key_str, public_key_compressed, public_key_uncompressed, recover_address,
-    recover_public_key, rfc6979_k, rlp_encode_list, rlp_encode_u256, rlp_encode_u64,
-    rlp_encode_u128, sign_digest, sign_legacy_tx, transaction_hash, LegacyTxData,
+    recover_public_key, rfc6979_k, rlp_encode_bytes, rlp_encode_list, rlp_encode_u256,
+    rlp_encode_u64, rlp_encode_u128, sign_digest, sign_legacy_tx, transaction_hash, LegacyTxData,
     RlpItem, SecpPoint, SECP256K1_FIELD_MODULUS, SECP256K1_ORDER,
 };
 use richer_engine::traders::uint::U256;
-use richer_engine::traders::util::{hex_decode, hex_encode_lower, keccak256};
+use richer_engine::traders::util::{hex_decode, hex_encode_lower, keccak256, validate_private_key_hex};
 use richer_engine::traders::signer::{field_add, field_inverse, field_mul, field_sub};
 
 const VECTORS_JSON: &str = include_str!("fixtures/m5_signer_vectors.json");
@@ -140,7 +140,17 @@ fn sha256_and_hmac_sha256_match_node_vectors() {
 fn private_key_vectors_derive_ethers_addresses_and_public_keys() {
     let v = vectors();
     let list = v["keyVectors"].as_array().expect("key vectors");
-    assert_eq!(list.len(), 7);
+    assert!(list.len() >= 8, "key vectors include the leading-zero-address key (N4)");
+    // N4: 20-byte address derivation must preserve leading zero bytes and
+    // still produce the EIP-55 checksummed form.
+    let lz = list
+        .iter()
+        .find(|k| k["address"].as_str().map(|a| a.starts_with("0x000")).unwrap_or(false))
+        .expect("leading-zero-address key vector present");
+    assert_eq!(
+        lz["address"].as_str().unwrap(),
+        "0x0002F330d7D8E33f0462cE2c79AC922dDC903377"
+    );
     for case in list {
         let pk = case["privateKey"].as_str().expect("privateKey");
         let key = parse_private_key_str(pk).unwrap();
@@ -181,12 +191,35 @@ fn private_key_vectors_derive_ethers_addresses_and_public_keys() {
 fn rlp_encoding_matches_ethers_vectors_and_boundaries() {
     let v = vectors();
     let list = v["rlpVectors"].as_array().expect("rlp vectors");
-    assert!(list.len() >= 14);
+    assert!(list.len() >= 18);
     for case in list {
         let item = rlp_item_from_json(&case["rlp"]);
         let expected = bytes_of(case["expect"].as_str().expect("expect"));
         assert_eq!(item.encode(), expected, "rlp={}", case["rlp"]);
     }
+    // N5: committed fixture covers 3-byte length prefixes (>= 65536 bytes)
+    // for both bytes and list payloads, alongside the 55/56 boundary above.
+    let has_prefix = |prefix: &str| {
+        list.iter()
+            .any(|c| c["expect"].as_str().map(|e| e.starts_with(prefix)).unwrap_or(false))
+    };
+    assert!(has_prefix("0xb9ffff"), "bytes(65535) 2-byte max length prefix");
+    assert!(has_prefix("0xba010000"), "bytes(65536) 3-byte length prefix");
+    assert!(has_prefix("0xba011170"), "bytes(70000) 3-byte length prefix");
+    assert!(has_prefix("0xfa010004"), "list payload 65540 3-byte length prefix");
+    // Programmatic boundary assertions (independent of fixture text).
+    let b65535 = rlp_encode_bytes(&vec![0xaau8; 65535]);
+    assert_eq!(&b65535[..3], &[0xb9, 0xff, 0xff]);
+    assert_eq!(b65535.len(), 3 + 65535);
+    let b65536 = rlp_encode_bytes(&vec![0xaau8; 65536]);
+    assert_eq!(&b65536[..4], &[0xba, 0x01, 0x00, 0x00]);
+    assert_eq!(b65536.len(), 4 + 65536);
+    let b70000 = rlp_encode_bytes(&vec![0xaau8; 70000]);
+    assert_eq!(&b70000[..4], &[0xba, 0x01, 0x11, 0x70]);
+    assert_eq!(b70000.len(), 4 + 70000);
+    let list_65536 = rlp_encode_list(&[RlpItem::Bytes(vec![0xaau8; 65536])]);
+    assert_eq!(&list_65536[..4], &[0xfa, 0x01, 0x00, 0x04]);
+    assert_eq!(list_65536.len(), 4 + 65540);
     // Integer minimal big-endian encoding.
     assert_eq!(rlp_encode_u64(0), vec![0x80]);
     assert_eq!(rlp_encode_u64(1), vec![0x01]);
@@ -214,7 +247,29 @@ fn rlp_encoding_matches_ethers_vectors_and_boundaries() {
 fn rfc6979_digest_signing_matches_ethers_vectors() {
     let v = vectors();
     let list = v["digestVectors"].as_array().expect("digest vectors");
-    assert!(list.len() >= 14);
+    assert!(list.len() >= 26);
+    // N3: committed fixture must exercise `digest_mod_n` (digest >= n) and
+    // the 0 / n-1 boundaries, not only digests below n.
+    let digests: Vec<&str> = list
+        .iter()
+        .map(|c| c["digest"].as_str().expect("digest"))
+        .collect();
+    let n = SECP256K1_ORDER;
+    let one = U256::from_u64(1);
+    for (label, value) in [
+        ("zero", U256::ZERO),
+        ("n_minus_1", n.checked_sub(&one).unwrap()),
+        ("n", n),
+        ("n_plus_1", n.checked_add(&one).unwrap()),
+        ("n_plus_12345", n.checked_add(&U256::from_u64(12345)).unwrap()),
+    ] {
+        let expected = hex32(&value);
+        assert!(digests.contains(&expected.as_str()), "missing digest boundary {label}");
+    }
+    assert!(
+        digests.contains(&format!("0x{}", "f".repeat(64)).as_str()),
+        "missing digest 2^256-1 boundary"
+    );
     let order_half = SECP256K1_ORDER.div_rem(&U256::from_u64(2)).expect("div").0;
     for case in list {
         let key = parse_private_key_str(case["privateKey"].as_str().expect("pk")).unwrap();
@@ -247,7 +302,20 @@ fn rfc6979_digest_signing_matches_ethers_vectors() {
 fn legacy_tx_signing_matches_ethers_byte_for_byte() {
     let v = vectors();
     let list = v["txVectors"].as_array().expect("tx vectors");
-    assert!(list.len() >= 12);
+    assert!(list.len() >= 14);
+    assert!(
+        list.iter().any(|t| t["to"].as_str() == Some("0x0002f330d7d8e33f0462ce2c79ac922ddc903377")),
+        "leading-zero `to` address tx vector present (N4)"
+    );
+    assert!(
+        list.iter().any(|t| {
+            t["data"]
+                .as_str()
+                .map(|d| d.len() == 2 + 2 * 70000)
+                .unwrap_or(false)
+        }),
+        "70000-byte calldata tx vector present (N5)"
+    );
     let order_half = SECP256K1_ORDER.div_rem(&U256::from_u64(2)).expect("div").0;
     let mut seen_chain_ids = std::collections::BTreeSet::new();
     let mut seen_contract_creation = false;
@@ -394,6 +462,27 @@ fn field_and_scalar_modular_arithmetic_boundaries() {
     assert_eq!(inv2.checked_mul(&two).unwrap(), n.checked_add(&one).unwrap());
     let half_n = n.div_rem(&two).unwrap().0;
     assert_eq!(half_n.checked_add(&half_n).unwrap().checked_add(&one).unwrap(), n);
+
+    // N2: non-coprime composite moduli must return None promptly (the old
+    // binary extended GCD looped forever when u == v > 1, e.g. (3, 9)).
+    assert!(mod_inverse(&U256::from_u64(3), &U256::from_u64(9)).is_none());
+    assert!(mod_inverse(&U256::from_u64(6), &U256::from_u64(9)).is_none());
+    assert!(mod_inverse(&U256::from_u64(9), &U256::from_u64(15)).is_none());
+    assert!(mod_inverse(&U256::from_u64(5), &U256::from_u64(10)).is_none());
+    assert!(mod_inverse(&U256::from_u64(2), &U256::from_u64(2)).is_none());
+    // Coprime composite moduli still invert correctly.
+    assert_eq!(mod_inverse(&U256::from_u64(2), &U256::from_u64(9)), Some(U256::from_u64(5)));
+    assert_eq!(mod_inverse(&U256::from_u64(4), &U256::from_u64(9)), Some(U256::from_u64(7)));
+    // a == m -> 0 -> None; a > m reduces modulo m.
+    assert!(mod_inverse(&n, &n).is_none());
+    assert_eq!(mod_inverse(&n.checked_add(&one).unwrap(), &n), Some(one));
+    // 2^256 - 1 is odd composite and divisible by 3: gcd(3, 2^256-1) = 3.
+    let max = U256([u64::MAX; 4]);
+    assert!(mod_inverse(&U256::from_u64(3), &max).is_none());
+    assert_eq!(
+        mod_inverse(&two, &max),
+        Some(U256([0, 0, 0, 0x8000_0000_0000_0000]))
+    );
 }
 
 #[test]
@@ -458,4 +547,82 @@ fn invalid_keys_and_signatures_fail_loud() {
     let mut wrong_prefix = public_key_uncompressed(&one_key).unwrap();
     wrong_prefix[0] = 0x05;
     assert!(address_from_public_key(&wrong_prefix).is_err());
+}
+
+#[test]
+fn private_key_error_messages_match_documented_ethers_parity() {
+    let v = vectors();
+    let errs = v["errorVectors"].as_array().expect("error vectors");
+    let case = |id: &str| -> &Value {
+        errs.iter()
+            .find(|c| c["id"].as_str() == Some(id))
+            .unwrap_or_else(|| panic!("missing error vector {id}"))
+    };
+    assert!(errs.len() >= 12);
+
+    // Malformed-hex keys: documented ethers-parity behavior (QA N1) — both
+    // `new ethers.Wallet` and the Rust paths echo the offending input string.
+    for id in ["malformed_hex_0x", "malformed_hex_bare", "one_char_bad", "containing_space"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let ethers_err = c["ethersError"].as_str().expect("ethersError");
+        assert_eq!(
+            parse_private_key_str(input).unwrap_err(),
+            ethers_err,
+            "parse_private_key_str({id}) must match ethers v6 text"
+        );
+        let normalized = if input.starts_with("0x") {
+            input.to_string()
+        } else {
+            format!("0x{}", input)
+        };
+        assert_eq!(
+            validate_private_key_hex(&normalized).unwrap_err(),
+            ethers_err,
+            "validate_private_key_hex({id}) must match ethers v6 text"
+        );
+        // The malformed input is echoed by design here (ethers parity).
+        assert!(ethers_err.contains(input.strip_prefix("0x").unwrap_or(input)));
+    }
+    // Direct util call without the 0x prefix also echoes the input (documented;
+    // production entry points always normalize to 0x first).
+    let bare_bad = "g".repeat(64);
+    let direct_err = validate_private_key_hex(&bare_bad).unwrap_err();
+    assert!(direct_err.contains(&bare_bad), "{direct_err}");
+
+    // Out-of-range keys: fixed message, never echoes the key material.
+    for id in ["zero", "order_n", "order_plus_1", "all_f"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let ethers_err = c["ethersError"].as_str().expect("ethersError");
+        assert_eq!(ethers_err, "Expected valid bigint: 0 < bigint < curve.n");
+        let err = parse_private_key_str(input).unwrap_err();
+        assert_eq!(err, "Expected valid bigint: 0 < bigint < curve.n");
+        assert_eq!(validate_private_key_hex(input).unwrap_err(), err);
+        let body = input.strip_prefix("0x").unwrap_or(input);
+        assert!(!err.contains(body), "range error must not echo the key: {err}");
+    }
+
+    // Wrong-length keys: fixed length error at parse layer, ethers' redacted
+    // `invalid private key` text at validate_private_key_hex layer.
+    for id in ["short_0x1234", "short_bare", "empty", "only_0x"] {
+        let c = case(id);
+        let input = c["input"].as_str().expect("input");
+        let ethers_err = c["ethersError"].as_str().expect("ethersError");
+        assert!(ethers_err.contains("value=\"[REDACTED]\""), "{id}: {ethers_err}");
+        assert_eq!(parse_private_key_str(input).unwrap_err(), "Invalid private key length");
+        let normalized = if input.starts_with("0x") {
+            input.to_string()
+        } else {
+            format!("0x{}", input)
+        };
+        let err = validate_private_key_hex(&normalized).unwrap_err();
+        assert_eq!(
+            err,
+            "invalid private key (argument=\"privateKey\", value=\"[REDACTED]\", code=INVALID_ARGUMENT, version=6.16.0)"
+        );
+        if !input.is_empty() && input != "0x" {
+            assert!(!err.contains(input.strip_prefix("0x").unwrap_or(input)));
+        }
+    }
 }

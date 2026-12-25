@@ -239,10 +239,16 @@ impl PendingNonce for ReadyPendingNonce {
 /// Raw wallet (JS `ethers.Wallet` + provider nonce access + legacy signing).
 pub trait Wallet: Send + Sync {
     fn address(&self) -> String;
+    /// Plaintext `0x`-hex private key (JS `wallet.privateKey` parity; required
+    /// by `BaseTrader` / shared-signer contracts). Returned `String` is NOT
+    /// zeroized (QA N8).
     fn private_key(&self) -> Option<String>;
     fn get_nonce(&self, block_tag: &str) -> Result<u64, String>;
     /// Starts `getNonce('pending')` and returns an immediately-available handle
     /// (the RPC itself may still be in flight). Synced on the same provider.
+    /// The production `SignerWallet` implementation is a synchronous blocking
+    /// seam (the RPC call completes before this method returns), unlike the JS
+    /// asynchronous `prefetchPendingNonce` (QA N8).
     fn begin_pending_nonce(&self) -> Arc<dyn PendingNonce>;
     fn sign_legacy_tx(&self, tx: &LegacyTx) -> Result<Vec<u8>, String>;
 }
@@ -261,7 +267,9 @@ pub trait WalletFactory: Send + Sync {
 pub trait AddressCodec: Send + Sync {
     fn get_address(&self, s: &str) -> Result<String, String>;
     /// Validate/normalize a private key (`0x` + 64 hex); errors follow ethers v6
-    /// plus BaseTrader's `Invalid private key length` pre-check.
+    /// plus BaseTrader's `Invalid private key length` pre-check. Malformed-hex
+    /// input echoes the input in ethers' `invalid BytesLike value` text
+    /// (ethers v6 parity, O-18, QA N1); range/length errors never echo it.
     fn parse_private_key(&self, s: &str) -> Result<String, String>;
     fn format_units(&self, value: &U256, decimals: u32) -> String;
     fn parse_units(&self, s: &str, decimals: u32) -> Result<U256, String>;
