@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "generatedAt": "2026-12-24T06:23:31.343Z",
  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
- "note": "M0 491 条 JS 测试初分类（tests 未变）+ r7 @ HEAD 51d1db6ef：纳入 M2 rerun+perf round1/2 QA PASS、M3 182 readonly smoke、M4 N-R1/R2 + 182 ANKR smoke + N3/N4/N8 fix in QA、M5 SIGINT QA + DIV-SIGNAL、M6 W4 shared + real-binary E2E QA、M7 prep；清除 r6 过时 WIP（M2 rerun/perf、W4、SIGINT 未实现、bridge/ANKR pending）；保留真实剩余（多窗/TPA active/~3.1x perf/exact volatile、Jev/写库真实 182、引擎+DB+外网 shadow/外盘 smoke、真实链上/live canary/OQ-M5-16、真实 DB/浏览器、M7 冻结/回滚/审批、ANKR N3/N4 QA 在途、perf round3 在途）",
+ "note": "M0 491 条 JS 测试初分类（tests 未变）+ r8 @ HEAD 36b07f3be：纳入 M2 TPA active E2E + N1-N3 QA PASS、M2 perf round3 QA PASS（126.884s 1.91x JS）、M2 multi-window prep QA PASS + 3/13 runs delivered 80f60b318（smoke-30m-a/w1/w2 PASS_DIAG_EQUAL；9 exp kept；gate2Complete=false；unQA；剩余 10 目标）、M3 182 readonly/dryrun/GMGN smokes QA PASS + tools specSha resync、M4 ANKR N3/N4/N8 QA PASS + external watcher tool/182 real smoke QA PASS + N1 fix merged unQA、M6 real Chrome DOM smoke QA PASS、M7 runbook/checklist refresh；清除 r7 过时在途（perf3/TPA active/外盘 watcher 182/ANKR QA 之前/M6 DOM）；保留诚实剩余（M2 多窗实跑/1.91x 性能决策/exact=0、M3 真实 --commit 写库/Jev exit 3、M4 引擎+DB+外网 shadow/外盘 N1 QA、M5 真实链上/live canary/OQ-M5-16/M5 live TPA 不扩展、M6 真实 DB/AVE/真实数据集 DOM、M7 冻结/回滚/审批、m2-coverage-report 172 vs 187、specSha 漂移、a0e2144d 锚、active-surface §2、collector/web 未分派、debug 二进过期）",
  "counts": {
   "total": 491,
   "excludedCandidate": 78,
@@ -4430,7 +4430,7 @@
    "owner": null
   }
  ],
- "updatedAt": "2026-12-25T04:24:26Z",
+ "updatedAt": "2026-12-25T05:38:11Z",
  "migrationProgress": {
   "M0": {
    "status": "approved",
@@ -4454,7 +4454,7 @@
    ]
   },
   "M2": {
-   "status": "in-progress-M2-T9-coverage-pass-idscript-gate-replay-pass-182-parity-rerun-perf2-pass-full-gate-incomplete-awaiting-Gate-2",
+   "status": "in-progress-M2-T9-coverage-pass-tpa-active-pass-perf3-pass-multiwindow-prep-pass-multiwindow-3of13-delivered-unQA-full-gate-incomplete-awaiting-Gate-2",
    "userApproved": false,
    "done": [
     "specs QA PASS: backtest-engine (current sha fb8e4d8e… after 92cfb1422 prod CLI anchor docs), tick-cache-writebuffer-stats (sha c2d59be4…)",
@@ -4472,23 +4472,28 @@
     "M2-T9 182 real-window JS<->Rust parity report 4bf7023ec / 89500e38e (window 2026-12-23T00:00Z~2026-12-24T04:40Z; 17298 tokens / 330590 ticks / 131882 blocks / 50 graduation; signals 832 / trades 108 / snapshots 3364 / tokenRows 15079 all matched; tradeSignalRef 216/0; exact diff 54723 = volatile 53235 + B1 1488; diagnostic ignoring volatile+B1 = 0; B1 fixed by 01679c505; warm vs frozen diagnostic diff=0, frozen load 22.0s vs warm 208.7s; Rust replay ~17x slower than JS [1132.9s vs 66.4s]; not M2-T9 full gate)",
     "Lead rulings (divergence.json): M2-T9-KD-STATUS accepted-lead, M2-T9-KD-BLOCKCLOCK-RAW accepted-lead (b6ce31771), M2-T9-KD-IDSCRIPT closed-lead after idscript QA PASS (5c8cc95fe)",
     "M2 182 B1-closed rerun + replay optimization 16507b52d / 852d55303 (branch feat/m2-182-rerun-b1-closed; report m2-182-parity-rerun-b1-closed.md + evidence) -> independent QA PASS scope-limited qa-m2-182-rerun-perf-verification.md (648e7c56b; N1–N8; 72 result lines 700 passed/0 failed/2 ignored; exact 53235 all volatile, B1 1488 cheatFamous* gone, diagnostic diff=0, all rows matched, tradeSignalRef 216/0, completeness 0/0/0; warm 45a54c75 load 239.8s/replay 1167.3s, frozen 57e1b9d1 load 20.5s/replay 1146.5s; optimization full frozen 276.9s 4.14x; vs JS 66.4s ~4.17x replay / ~4.41x warm load)",
-    "M2 perf round2 7253904cc / 5cc3d6999 / merge 42fdd4768 -> independent QA PASS scope-limited qa-m2-perf-round2-verification.md (51d1db6ef; N1–N10; 986 passed/0 failed/2 ignored; 10 probes/11 tamper; WriteBuffer Phase2 concurrency, per-request HTTP, warm load concurrency pools <=5, held/tick hot path; 182 warm 2cc810e9 load 68.9s [3.48x; JS 54.4s ~1.27x]/replay 205.2s [5.69x; JS 66.4s ~3.1x; flush 62x 52.1s], frozen 8d4167e9 load 14.0s/replay 206.6s; diagnostic diff=0 vs JS and warm-vs-frozen; PT333/FP183/SPT8 / v185; completeness 0/0/0)"
+    "M2 perf round2 7253904cc / 5cc3d6999 / merge 42fdd4768 -> independent QA PASS scope-limited qa-m2-perf-round2-verification.md (51d1db6ef; N1–N10; 986 passed/0 failed/2 ignored; 10 probes/11 tamper; WriteBuffer Phase2 concurrency, per-request HTTP, warm load concurrency pools <=5, held/tick hot path; 182 warm 2cc810e9 load 68.9s [3.48x; JS 54.4s ~1.27x]/replay 205.2s [5.69x; JS 66.4s ~3.1x; flush 62x 52.1s], frozen 8d4167e9 load 14.0s/replay 206.6s; diagnostic diff=0 vs JS and warm-vs-frozen; PT333/FP183/SPT8 / v185; completeness 0/0/0)",
+    "M2 TPA active parameterized E2E + 3 production TPA fixes 22487ec11 / merge 144de10ad (RichFa::fa_state_jsval TPA fields; AbstractEngine::fa_state_jsval + FaWalletState/EngineFa::wallet_state; RuntimeTpaPort::preload_token_profiles multi-chunk cache fix + logs; registry seam default unchanged) -> independent QA PASS scope-limited qa-m2-tpa-active-e2e-verification.md (fc2da5062/c39b793cc; 1478 passed/0 failed/2 ignored; 165 result lines; B=0 N-7; -D warnings 0; 9/9 tamper; 7 prod TPA E2Es; oracle 49 cases) + QA N-1..N-3 closed 0aa35a74a/merge ae06a290d (oracle registered rust/fixtures/analysis/tpa-sell/tpa-active-oracle.json; tpa-sell 5 files/83 fixtures/860 ops; fixture-index 766/12,801/42,261; N-2 multi-chunk cache + N-3 SharedEngineFa/fa_state merge/routed buy tests; 1203 passed/0 failed/2 ignored; tamper caught) + N-4..N-7 documented (legacy oracle inputs fixed, preload serial, registry dormant, env flake); production registry still 0 tpaCheck:active; no 182 big window; M5 live TPA tick buffer not expanded per user 2026-12-25 ruling; NOT Gate 2",
+    "M2 perf round3 860c1647f / merge 74695aead (report m2-perf-round3-report.md; ensure_pull_index O(N^2) -> HashMap; direct serde_json<->JsonValue; PoolToken clone reduction; plan cache reuse; factor_map_to_jsval single pass; opt-in async blocked-signal direct INSERT with Drop join + finally drain) -> independent QA PASS scope-limited qa-m2-perf-round3-verification.md (a145ada61/918b6949f; 1650 passed/0 failed/3 ignored; 173 Running + 7 doc = 180 result lines; B=0 N1-N9; 12 tamper; 5 probes) + 182 final 2baaee5c: frozen load 10.7s / replay 126.884s (round2 frozen 206.591s -> 1.63x; JS 66.432s -> 1.91x), flush 45.231s/62 (36%), diagnostic diff=0 (signals 832/trades 108/snapshots 3364/tokenRows 15079/...); exact 53235 volatile; completeness 0/0/0; 6 exp rows kept; residual 1.91x JS + flush sync + FA process_tick 27.8s + gate snapshot 7.07s + curl no keep-alive + LTO not tried; NOT Gate 2",
+    "M2 multi-window parity prep b7c5de782 / merge a9ebc2460 (planner scripts/rust-parity/plan-m2-multiwindow-parity.cjs + summarizer summarize-m2-multiwindow-parity.cjs + manifest 13 targets + gates/m2-multiwindow-parity-runbook.md + test/_test_rust_parity_multiwindow_plan.cjs) -> independent QA PASS scope-limited qa-m2-multiwindow-prep-m7-runbook-verification.md (3217273cb/d9c6ecb73; B=0 N1-N15; 12 tamper probes; dry-run zero side effects; clone/set-window via existing tools; gate2Complete=false; not executed); tools specSha drift N1 fixed d5ee16c9d (24 fixtures + index + fixture-index -> 9cbed7d5; --check OK)",
+    "M2 multi-window 182 parity runs 3/13 targets delivered 0ec1d01b1 / merge 80f60b318 (report m2-multiwindow-parity-run-report.md + run-evidence.json + smoke-30m-a/w1/w2 evidence JSON; manifest/runbook updated): smoke-30m-a 30m 1441 ticks/1 signal/0 trades; w1 44.68h 217,587 ticks/13,352 tokens/45 grad/58 tokens/695 signals/120 trades/+0.2814 BNB/2.43%; w2 40h 310,204 ticks/16,425 tokens/59 grad/84 tokens/1002 signals/176 trades/+2.0351 BNB/11.97%; all PASS_DIAG_EQUAL (diag diff=0; exact all volatile semanticCount=0; completeness 0/0/0; milestones 40/0 and 57/0); 9 new experiments completed kept; Rust frozen replay 2.34–2.54× JS (w1 82.3s vs 35.2s; w2 126.4s vs 49.7s); versions PT333/FP183/SPT8 / v185; gate2Complete=false; independent QA NOT YET (unQA); remaining 10 targets not run (w3/latest-w0..w4/golden-dog-68/golden-dog-big/smoke-30m-b)"
    ],
    "failNeedsFix": [],
    "inProgress": [
-    "Perf round 3 in flight: eval_buy_path / FA process_tick; branch feat/m2-perf-round3 at 51d1db6ef (0 commits ahead at sync time); no reports/QA; NOT delivered",
-    "Full M2-T9/M2 Gate remaining (m2-coverage-report.json complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE): multi-window 182 parity (w1~w4/golden-dog; only single representative window run 4 rounds), real M1-T4+M3+M5 end-to-end Gate, TPA active, exact=0 clock/Id injection beyond fixture-level IdKind, replay performance closure (still ~3.1x JS replay / ~1.27x warm load); per-arm replay uses injected FA seam",
-    "m2-coverage-report.json count stale: m2Fixtures.count=172 / m2T9Count=165 vs current parent backtest/fixture-index.json 187 (T5T7-rows 9 + idscript 4 + gate-replay 2 added; rerun check-m2-coverage reports 187); report NOT modified and remains INCOMPLETE (pending QA/PM sync)"
+    "M2 multi-window 3/13 targets delivered 80f60b318 — independent QA NOT YET (unQA; no QA report; 不标 PASS)；剩余 10 目标未执行（w3/latest-w0..w4/golden-dog-68/golden-dog-big/smoke-30m-b）",
+    "Full M2-T9/M2 Gate remaining (m2-coverage-report.json complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE): 多窗 3/13 已交付待独立 QA + 剩余 10 目标；real M1-T4+M3+M5 end-to-end Gate；exact=0 clock/Id injection beyond fixture-level IdKind；replay performance decision/closure (single window 1.91x JS; multi-window frozen 2.34–2.54x JS; flush sync 45.231s/36%; FA process_tick ~27.8s; LTO not tried); TPA active only parameterized E2E (registry 0 active; no 182 big window; M5 live TPA buffer not expanded per user ruling)",
+    "m2-coverage-report.json count stale: m2Fixtures.count=172 / m2T9Count=165 vs current parent backtest/fixture-index.json 187 (T5T7-rows 9 + idscript 4 + gate-replay 2); report NOT modified and remains INCOMPLETE"
    ],
    "pending": [
-    "perf round2 QA N1–N10 non-blocking (N2 trailing blank line; N3 conversion-count no committed test; N4 concurrent maxTickRows guard no committed test; N5 normalize blind spot; N6 concurrent log order; N7 still-slower sentence; N8 stale branch text; N9 per-request no own limit; N10 panic flush_gate latch pre-existing)",
-    "rerun QA N1–N8 non-blocking (N1 merged tree 16507b52d not re-run; N2 doc cheap_key_set; N3 numbers; N4 evidence fields; N5 host abs path; N6 no persistent unit test; N7 single measurement; N8 pub init/dead code)",
-    "M2 CLI reverify residuals (N-B2-1/N-R2/N-LOG/N-TPA/N6-8/N-LOG-ATTR/N-SPEC/N-CLAIM); compare reverify R1–R5; M2-T5/T6/T7 residuals (TPA active, T7 stats/N9/log N2, F8 independent re-QA); M2-T9 idscript N1–N9; specSha drift (backtest index 663febc2 vs current 85f2808f; point-type ba4dd47b vs daa2b6f4)",
+    "perf round3 QA N1-N9 non-blocking (N2 README trailing blank line fixed in r8; N4 128-depth JSON theoretical; N5 -0.0 unreachable + lowercase_key wording; N6 committed Drop/drain blind spot; N7 write_buffer truthy non-object metadata theoretical; N8 182 not independently rerun; N9 lowercase_key allocation wording)；multiwindow 3-window delivery QA pending (unQA; no QA report) and remaining 10 targets not run",
+    "multiwindow prep QA N1-N15 non-blocking (N1 fixed d5ee16c9d; N5 planner global running backtest only warning; N6 pair check excludes base; N7 error duplication; N8 verifyCreatedRows partial; N9 package version not in verdict; N10 summarizer exit 0 default without --require-pass; N11 5 tamper gaps in unit tests; N12 manifest DB state not locally verified; N13 existing rows not bound to commit; N14 16 zero-byte qa md counted; N15 TPA active post-report)",
+    "TPA QA N-4..N-7 documented (oracle legacy fixed inputs, preload serial/log/durationMs/pre-filter, registry dormant / no 182 / live TPA buffer not wired, env flake)",
+    "perf round2 QA N1-N10; rerun QA N1-N8; M2 CLI reverify residuals (N-B2-1/N-R2/N-LOG/N-TPA/N6-8/N-LOG-ATTR/N-SPEC/N-CLAIM); compare reverify R1-R5; M2-T5/T6/T7 residuals (T7 stats/N9/log N2, F8 independent re-QA); M2-T9 idscript N1-N9; specSha drift (backtest index 663febc2 vs current backtest-engine 0731c736 / tick-cache ec133572; point-type ba4dd47b vs daa2b6f4)",
     "用户 Gate 2 审批"
    ]
   },
   "M3": {
-   "status": "tools-all-batches+T13-pass-readonly-real-transport-pass-write-real-transport-pass-gmgn-http-pass-specsha-sync-pass-182-readonly-smoke-delivered-awaiting-Gate-3",
+   "status": "tools-all-batches+T13-pass-readonly-real-transport-pass-write-real-transport-pass-gmgn-http-pass-specsha-sync-pass-182-readonly-dryrun-gmgn-smokes-pass-awaiting-Gate-3",
    "userApproved": false,
    "done": [
     "7 specs QA PASS: point-type-routing 431b5064 / tpa-sell ce54a2c8 / buy-point ce7ca95f / cheat 3e9ff271 / factor-checks 91727f08 / wallet-profile-scoring 4565dcfa / analysis-tools 7e5dfa14",
@@ -4509,21 +4514,22 @@
     "M3 write/remaining real PostgREST transport 701086041 / merge bd3c852eb -> independent QA PASS scope-limited qa-m3-real-transport-write-verification.md (clone-experiment, exp-cleanup+legacy 4-step, strategy deploy/derive-pack/migrate-debounce, case-sync, backtest-token-case create; new tests m3_prod_write_gateways 15 + m3_prod_case_sync_e2e 4 + m3_prod_exp_cleanup_e2e 5; m3_prod_gateways 25 updated; QA measured 907 passed/0 failed/0 ignored [105 binaries+3 doc harness], probe 759/759, 13/13 tamper, N1–N11; N1 DIV-M3-TOOLS-005; N8 count diff 106/899 delivery vs 105/907 QA)",
     "M3 GMGN HTTP e98f3e1cd / merge 66952938e -> independent QA PASS scope-limited qa-m3-gmgn-http-verification.md (743 passed/0 failed/0 ignored; m3_gmgn_http 14, tools_cli13_gmgn 7, m3_prod_gateways 25; probe 78/78 + Rust 4/4 + JS 20; 10/10 tamper; N1–N8; N2 spec §2.7.3 dotenv wording updated)",
     "M3 tools fixtures specSha sync 80ad5f2b0 / merge f38944729 (24 tools fixtures specSha -> current spec d38aaa86…; tools index/fixture-index updated; new scripts/rust-parity/sync-m3-tools-specsha.cjs; DIV-M3-TOOLS-005 accepted-lead) -> independent QA PASS scope-limited qa-m3-specsha-sync-verification.md (452 passed/0 failed/0 ignored; 61 result lines; 16 tools binaries 100 tests; 0 JSON parse errors; fixture-index 759 entries then 0 mismatch)",
-    "M3 real 182 read-only smoke report 4aa3fee5a / merge 0ba2bd742 (4 read-only tools: exp-types / scan-unknown-factors / noconv-tokens / strategy migrate-debounce dry-run; real 182 PostgREST service key in isolated worktree; 3 tools byte-identical to JS, scan-unknown set-equal with documented ordering N1/DIV-M3-TOOLS-002; 0 B; zero writes; PT333/SPT8/FP183/v185; N1–N6; delivery report only — NO independent QA report)"
+    "M3 real 182 read-only smoke report 4aa3fee5a / merge 0ba2bd742 (4 read-only tools: exp-types / scan-unknown-factors / noconv-tokens / strategy migrate-debounce dry-run; real 182 PostgREST service key in isolated worktree; 3 tools byte-identical to JS, scan-unknown set-equal with documented ordering N1/DIV-M3-TOOLS-002; 0 B; zero writes; PT333/SPT8/FP183/v185; N1–N6; delivery report only — NO independent QA report)",
+    "M3 tools fixtures specSha resync d5ee16c9d (after GMGN readonly smoke report appended spec §9B.1; 24 tools fixtures + index + fixture-index -> current spec 9cbed7d5e45fa577…; sync-m3-tools-specsha --check OK; QA N1 of multiwindow-prep/m3 smokes)",
+    "M3 real 182 GMGN wallet_stats read-only smoke tool 006ca1769/merge 128802318 (report b5d1110f6; gmgn_readonly_smoke 9 tests; richer-cli 32 result lines 281 passed/0 failed/0 ignored; HTTP 200/code=0/attempts=1/293ms; data 14 keys; pnl_stat 8 keys; buy 6204/sell 8682/token_num 2000; 0 B; zero DB writes/orders; no key leak)",
+    "M3 182 smokes report/evidence set: readonly 4 tools 4aa3fee5a/merge 0ba2bd742; dryrun 5 tools/10 cases c84eb1f2b/merge 75de9e10c (all normalized sha Rust == JS; zero writes; 0 B; S1 case-sync --list sweep PATCH confirmed not run); GMGN readonly b5d1110f6/128802318 -> independent QA PASS scope-limited qa-m3-182-smokes-verification.md (1ef39dc48/bd6a61429; B=0 N=12; 3 reports audited; probe 47/47; 3/4 tamper; report errata aa16ad430; not Gate 3)"
    ],
    "failNeedsFix": [],
-   "inProgress": [
-    "M3 real 182 PostgREST write / GMGN smoke not run (readonly 4 tools done in 0ba2bd742; write/GMGN only loopback QA)"
-   ],
+   "inProgress": [],
    "pending": [
     "Jev entries exit 3 still not wired: cheat-regression / buy-point run (and gmgn / other exit-3 tools as applicable)",
-    "real 182 PostgREST write/GMGN smoke not run (read-only 4 tools covered by 0ba2bd742); no independent QA report for 0ba2bd742",
-    "non-blocking residuals: T13 gzip bytes/error text/walletsStat/OQ-7 run-daily; tools batch3 spec wording; T7 N1–N4; GMGN N1–N8; write N1–N11 (N1 DIV-M3-TOOLS-005 accepted-lead); readonly smoke N1–N6",
+    "real 182 PostgREST --commit write / .single() Accept object / case-sync sync path / GMGN --commit / --fetch-miss / real error paths not run (readonly 4 tools + dryrun 5 tools/10 cases + GMGN readonly QA PASS scope-limited)",
+    "non-blocking residuals: T13 gzip bytes/error text/walletsStat/OQ-7 run-daily; tools batch3 spec wording; T7 N1-N4; GMGN N1-N8; write N1-N11 (N1 DIV-M3-TOOLS-005 accepted-lead); smokes QA N1-N12 (GMGN command-block address/common 25->24 wording fixed aa16ad430; transient curl -K wording; cargo 3acc79c0c; dryrun guard lines/zSHEEP note; S1 sweep PATCH; base_host ?/# edge; N9 real write/errors not tested)",
     "用户 Gate 3 审批"
    ]
   },
   "M4": {
-   "status": "in-progress-collector-external-pass-prod-adapters-reverify-pass-residuals-pass-nr1r2-pass-182-ankr-smoke-pass-n3n4-qa-in-progress-awaiting-Gate-4",
+   "status": "in-progress-collector-external-pass-prod-adapters-reverify-pass-residuals-pass-nr1r2-pass-182-ankr-smoke-pass-n3n4-pass-external-watcher-182-pass-watcher-n1-qa-pass-awaiting-Gate-4",
    "userApproved": false,
    "done": [
     "collector-core spec PASS (70e75bed; sha 3a16e2b3…); impl PASS reverify 2 (51c1c5e4; report 5c6a3724; 167 fixtures/1998 ops/479 expectIds/1 jsOnly)",
@@ -4535,19 +4541,22 @@
     "Lead rulings: DIV-M4-004 accepted-lead, DIV-M4-005 accepted-lead (b6ce31771), DIV-M4-006 accepted-lead (add39bc13)",
     "M4 N-R1/R2 d3c500cd7 / merge 2eefce26e -> independent QA PASS scope-limited qa-m4-nr1-r2-verification.md (380af10c4; N1–N4; 70 result lines 656 passed/0 failed/0 ignored; curl_transport 14, prod_adapters 39, m5_prod_adapters 30; 3 tamper; curl parser follows any 3xx+Location per curl -L; RPC strict vs bare ABI doc/test lock); docs follow-up e5fd907e4",
     "M4 real 182 ANKR WSS read-only smoke d732a1434 / 25a3211d0 / merge 50012fd65 -> independent QA PASS scope-limited qa-m4-ankr-readonly-smoke-verification.md (192fe1aa8; B=0 N=12; collector 20 suites/164 passed; ankr_readonly_smoke 9 passed; 5/5 tamper; 182 30s FM 1/FL 201 logs decode_failed 0/unknown_topic0 0/field_valid_rate 1.0; zero DB/RPC/write; evidence 8,176 B sha256 6bb263b3…)",
-    "M4 ANKR N3/N4/N8 fix 3df0463ff / merge 845ee3ac8 (library-level secret scrub, non-object log decoder_failed count, token_valid test; spec §15.8; ankr_readonly_smoke 13 passed; collector 20 suites/168 passed) — independent QA reverify IN PROGRESS (no report yet; NOT PASS)",
-    "Lead rulings: DIV-M4-004/005/006 accepted-lead; DIV-M5-B1-ORDER closed-lead, DIV-M5-N7-SERVICEKEY accepted-lead (46950368b); DIV-M5-SIGNAL-001/002 accepted-lead (8c99abec4)"
+    "M4 external watcher N1 fix 7b509ba04 / merge 2bc75d544 (AnkrWsClient open_processed gate; add_subscription only sends when transport OPEN and on_open processed; reconnect/multi-sub semantics preserved; N4 Watch.discovery_source; N3/N12 docs; tests external_resubscribe_dedupe 7 + tests/external_watcher_smoke.rs slow-RPC/fallback-label (5->7); spec r10 5abddf55) -> r8 independent QA PASS scope-limited qa-m4-watcher-resubscribe-dedupe-verification.md (ff4253796/merge 36b07f3be; B=0 N=8; 667 passed/0 failed/0 ignored; N1/N4/N3/N12 closed; T3 committed blind spot N1 probe caught; not Gate 4)",
+    "Lead rulings: DIV-M4-004/005/006 accepted-lead; DIV-M5-B1-ORDER closed-lead, DIV-M5-N7-SERVICEKEY accepted-lead (46950368b); DIV-M5-SIGNAL-001/002 accepted-lead (8c99abec4)",
+    "M4 ANKR N3/N4/N8 fix 3df0463ff / merge 845ee3ac8 -> independent QA reverify PASS scope-limited qa-m4-ankr-n3n4-verification.md (ca195af69/64736a6c2; B=0; N3/N4 closed; 20 suites/168 passed/0 failed/0 ignored; ankr_readonly_smoke 13; N8/N7/N12 docs accurate; QA-N1..N3 residual; not Gate 4)",
+    "M4 external watcher read-only smoke tool 001bdaa77 / merge 3241ed735 (library + example + tests/external_watcher_smoke.rs initial 5; collector 173 passed) -> QA PASS scope-limited qa-m4-external-watcher-smoke-verification.md (93b3fb4c5/419b12722); real 182 run c523dc32f (report d62c06a7a; A graduated token factory_get_pair 8 logs/2 price events/4 raw swaps; B USDT/WBNB provided_pair 34 logs/9 price events/17 swaps; decode_errors 0; no secret leak; cleanup ok; evidence 12,942 B) -> QA update PASS scope-limited (3c13a6511/22bbf062e; B=0 N1-N13; collector 173 passed; workspace 2028 passed; 5 tamper; N1 duplicate eth_subscribe confirmed Rust-only window, judged N non-blocking)",
+    "M4 external watcher N1 fix 7b509ba04 / merge 2bc75d544 (AnkrWsClient open_processed gate; add_subscription only sends when transport OPEN and on_open processed; reconnect/multi-sub semantics preserved; N4 Watch.discovery_source; N3/N12 docs; tests external_resubscribe_dedupe 7 + tests/external_watcher_smoke.rs slow-RPC/fallback-label (5->7); spec r10 5abddf55) — MERGED, independent QA NOT YET (no QA report; unQA; NOT PASS)",
+    "M4 external watcher N1 resubscribe dedupe 7b509ba04 / merge 2bc75d544 -> independent QA PASS scope-limited qa-m4-watcher-resubscribe-dedupe-verification.md (ff4253796/merge 36b07f3be; B=0 N=8; 72 result lines 667 passed/0 failed/0 ignored; external_resubscribe_dedupe 7 + external_watcher_smoke 7 + prod_adapters 39 + collector_units 30 + m5_external_watcher_pump 4; probes P1-P5 + slow-RPC loopback; tamper T1/T2/T4 caught, T3 committed blind spot N1 probe caught; N1/N4/N3/N12 closed; N6 docs summary fixed by r8; not Gate 4)"
    ],
    "failNeedsFix": [],
    "pending": [
-    "M4 adapter residuals non-blocking: R2 legacy mask_url, R3 N4/N5/N8/N9(SubAck)/N11; $jsDecimal N2; N14 boundary; N-R1/R2 N-R2-A/N-MRG/N-DOC-GMGN/N-COV docs/test edge notes; ANKR smoke QA N1–N12 (N3/N4/N8 fix in QA)",
-    "real engine+DB+external-network shadow parity not done; external watcher real smoke not done; no real key/DB writes/orders",
+    "M4 adapter residuals non-blocking: R2 legacy mask_url, R3 N4/N5/N8/N9(SubAck)/N11; $jsDecimal N2; N14 boundary; N-R1/R2 N-R2-A/N-MRG/N-DOC-GMGN/N-COV docs/test edge notes; ANKR smoke QA N1-N12 + QA-N1..N3 residual; external watcher tool QA N1-N13 (N1 fixed 2bc75d544 and QA PASS 36b07f3be; N2 tamper blind spot; N3 wording; N5 counter/dead code; N6 short-connection race; N9 non-WBNB real network; N10 fetchTimeoutMs not passed; N13 evidence lacks raw duplicate counts); watcher dedupe QA N1–N8 (N1 committed T3 reconnect blind spot; N2 on_open not idempotent; N3 socket identity/generation; N4 base_report estimate; N5 request() behavior; N6 docs summary r8 fixed; N7/N8)",
+    "real engine+DB+external-network shadow parity not done; no real key/DB writes/orders; external watcher non-WBNB quote real network not triggered",
     "M5 bridge residual gaps: check_production_network_prereqs not wired CLI, TickHooks Noop/live TPA, wait_token_idle immediate, external SubAck no ClientEvent, N11 50ms polling timing unquantified; SIGINT/SIGTERM now implemented (a2aa0152a QA PASS scope-limited)",
+    "external-market fixture specSha drift: fixtures record r4 c8e653cd vs current spec r10 5abddf55 (fixture bytes unchanged); collector-core fixture record r5 3fc5b376 vs current 33e6d442",
     "用户 Gate 4 审批"
    ],
-   "inProgress": [
-    "M4 ANKR smoke N3/N4/N8 fix 845ee3ac8 QA reverify in progress (worktree /private/tmp/qa-ankr-n3n4 observed; no report; do not mark PASS)"
-   ]
+   "inProgress": []
   },
   "M5": {
    "status": "in-progress-M5-T9-pass-signer-dotenv-pass-bridge-closed-sigint-pass-awaiting-Gate-5",
@@ -4564,19 +4573,20 @@
     "residuals 1e0b40c08 (2db6d9261) -> QA reverify PASS qa-m5-residuals-reverify.md (dotenv N-a..N-d + signer N1-R/N2-a closed; 5,029-byte fuzz 0 diff; 127 targets/1145 passed/0 failed/1 ignored; N-1..N-4 residual)",
     "pure Rust secp256k1/RLP/EIP-155 legacy signer 29355b54f (be471c925) -> QA PASS scope-limited qa-m5-signer-verification.md (85 tx / 115 digest / 93 RLP / 15 keys / 32 field-scalar-point vs ethers 6.16.0; 605 passed/0 failed/1 ignored) -> hardening 34f6e8e73 (4a5dc40fc) -> QA reverify PASS qa-m5-signer-reverify.md (N1–N8 closed; 618 passed/0 failed/1 ignored; m5_signer 10, m5_prod_signer 4, m5_prod_adapters 29, m5_static_guard 1; new 696 assertions)",
     "M5 engine<->collector host bridge + external watcher event pump 56d2cd3fd / merge 9958be24e -> independent QA FAIL B1 + N1–N11 qa-m5-engine-collector-bridge-verification.md -> fix 772055e78 / merge ed46705a2 (unified ordered HostCycleEvent stream + token_buy_blocked_by_graduation; N1–N10) -> independent QA reverify qa-m5-engine-collector-bridge-reverify.md (B1/N1–N9/N11 closed; 97 suites/894 passed/0 failed/0 ignored; 13/13 tamper; FAIL only N10 README regression) -> docs fixes 04971dfca/2ad5b117e/cd567b59e/af64b26d1 -> docs-level reverify PASS qa-m5-bridge-docs-reverify.md (N-R1 closed; merge 199a52b50); still NOT Gate 4/5",
-    "M5 SIGINT/SIGTERM graceful shutdown b36cf27ed / merge a2aa0152a (richer-cli/src/signal.rs libc sigaction, atomic flag, second-signal 128+sig force exit, stop order preserved; m5_engine_cli 22->26; m5_signal_graceful 4; signal.rs 5 unit; libc 0.2.192 reused) -> independent QA PASS scope-limited qa-m5-sigint-graceful-verification.md (5a2175b8f; N1–N6; clean 916 passed/1 pre-existing tools_cli7 fixture failure -> 917 passed with untracked pack; delivery claimed 908 not reproduced); Lead accepted DIV-M5-SIGNAL-001/002 (8c99abec4)"
+    "M5 SIGINT/SIGTERM graceful shutdown b36cf27ed / merge a2aa0152a (richer-cli/src/signal.rs libc sigaction, atomic flag, second-signal 128+sig force exit, stop order preserved; m5_engine_cli 22->26; m5_signal_graceful 4; signal.rs 5 unit; libc 0.2.192 reused) -> independent QA PASS scope-limited qa-m5-sigint-graceful-verification.md (5a2175b8f; N1–N6; clean 916 passed/1 pre-existing tools_cli7 fixture failure -> 917 passed with untracked pack; delivery claimed 908 not reproduced); Lead accepted DIV-M5-SIGNAL-001/002 (8c99abec4)",
+    "r8 user ruling 2026-12-25: M5 live TPA tick buffer (initWalletTicksBuffer/preloadRecentWalletTicks/ingestWalletTick/trimWalletTicksBuffer) NOT expanded/wired — no scope expansion; documented in TPA QA N-6 and M7 runbook; not a Gate blocker"
    ],
    "failNeedsFix": [],
    "inProgress": [],
    "pending": [
-    "real ANKR WSS / external watcher real network, real chain broadcast/receipt, real live process/0.001 BNB canary, 182 shadow/large fixtures not done; typed tx not supported (legacy only)",
+    "real ANKR WSS / external watcher real network, real chain broadcast/receipt, real live process/0.001 BNB canary, 182 shadow/large fixtures not done; typed tx not supported (legacy only); M5 external watcher N1 fix 7b509ba04/2bc75d544 (collector client layer) independent QA pending",
     "remaining eng-* families unrecorded (legacy-signing/balance-settle/quirk-base-trader/tx-seen-receipt/div-safety/recover-live-restore only Rust unit tests); 182 large fixture pack pending",
-    "OQ-M5-16 OPEN (trendFactors/preBuy mapping); SIGINT QA N1–N6 non-blocking (N3 Drop-restore test blind spot; N2 50ms wording; N4 docs/--force/non-Unix; N5 tools_cli7 fixture dependency; N6 cross-compile not run); M5-T9 N1–N6 + traders/orchestration/live non-blocking; bridge residual gaps (preflight CLI, TickHooks Noop/live TPA, wait_token_idle immediate, external SubAck no ClientEvent, N11 50ms polling)",
+    "OQ-M5-16 OPEN (trendFactors/preBuy mapping); SIGINT QA N1-N6 non-blocking (N3 Drop-restore test blind spot; N2 50ms wording; N4 docs/--force/non-Unix; N5 tools_cli7 fixture dependency; N6 cross-compile not run); M5-T9 N1-N6 + traders/orchestration/live non-blocking; bridge residual gaps (preflight CLI, TickHooks Noop/live TPA, wait_token_idle immediate, external SubAck no ClientEvent, N11 50ms polling); M5 live TPA tick buffer not expanded per user ruling",
     "用户 Gate 5 审批"
    ]
   },
   "M6": {
-   "status": "waiting-Gate-6-W1-W8-ALL-PASS-web-curl-safety-pass-w4-shared-pass-real-binary-e2e-pass",
+   "status": "waiting-Gate-6-W1-W8-ALL-PASS-web-curl-safety-pass-w4-shared-pass-real-binary-e2e-pass-real-dom-smoke-pass",
    "userApproved": false,
    "done": [
     "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; current spec sha 825636e7…; report 8361b4b5; B9–B11/N6/N11 closed)",
@@ -4593,13 +4603,14 @@
     "web curl failure redaction (3 adapters) + recorder --only edge guards N-新1..6 12e070583 (80892cf44) -> independent QA PASS scope-limited qa-m6-web-curl-safety-verification.md (181 passed/0 failed/0 ignored; 32/32 probe; N-1..N-8 residuals; not Gate 6)",
     "Web N-2 NoNetworkHttp redaction verified in c99bc5003 / qa-m4-residuals-verification.md (PASS scope-limited)",
     "W4 web shared case_collection + W8/W6/W7 residuals 03f55ebc2 / merge eab098c04 -> independent QA PASS scope-limited qa-m6-w4-shared-case-collection-verification.md (c2c20e91a; B=0 N1–N6; 642 passed/0 failed/0 ignored [richer-web 187 + richer-analysis 196 + richer-cli 259]; 9/9 tamper; service.rs 1492->435, sync.rs 726->574; W8-R1/W8-N6/W6-N4/W6-N8/W7-N3 fixed; N1 service-layer DB serialization documented)",
-    "M6 real-binary loopback E2E ad3e528be / merge 485eea1d8 (w_e2e_binary 9 tests; 101 HTTP call points + 7 CLI spawns; 433 asserts; 0 production changes; no new crate) -> independent QA PASS scope-limited qa-m6-real-binary-smoke-verification.md (74abebee9; N-1..N-6; 196 passed/0 failed/0 ignored; 5/5 tamper; probe 28/28)"
+    "M6 real-binary loopback E2E ad3e528be / merge 485eea1d8 (w_e2e_binary 9 tests; 101 HTTP call points + 7 CLI spawns; 433 asserts; 0 production changes; no new crate) -> independent QA PASS scope-limited qa-m6-real-binary-smoke-verification.md (74abebee9; N-1..N-6; 196 passed/0 failed/0 ignored; 5/5 tamper; probe 28/28)",
+    "M6 real Chrome DOM smoke e80f5d5cd / merge c5f6d5d70 (report m6-real-dom-smoke-report.md; 0 production/Rust changes, 0 Cargo, 0 new crate, 0 QA original edits; famous Rust 14/14 + default static 13/13; signals fake PostgREST 8/8; leg-lookup fixture 6/6; Node stub five-layer 62/62; sell-gate 54 passed/4 legacy SPT7 assertions; cargo test -p richer-web --offline 196 passed/0 failed/0 ignored; 29 targets) -> independent QA PASS scope-limited qa-m6-real-dom-smoke-verification.md (951aca0e5/0c2c85fa7; B=0 N-1..N-9; probes 14/14 + 12/12; 5/5 tamper; not Gate 6)"
    ],
    "failNeedsFix": [],
    "inProgress": [],
    "pending": [
-    "real Supabase/PostgREST (RLS/real types/large batches), real AVE/apidance/GMGN/ANKR, real browser DOM smoke, 182/web instance acceptance not done",
-    "non-blocking residuals: web curl safety N-1..N-8; W8-N3/W8-N4/W8-N6 remaining; W7-N1/N2/N4..N12; W6 remaining; W4 N1 service-layer DB serialization (documented); real-binary E2E N-1 AVE body baseURL blind / N-2 purge keepHours blind / N-5 run_binary_once no timeout; W1/W2/W4/W5/W6/W7 text sync and spec/README sync (web-server-core current ee2b32e8 / ave-api-client 96d867bf vs web fixtures record 825636e7)",
+    "real Supabase/PostgREST (RLS/real types/large batches), real AVE/apidance/GMGN/ANKR, real dataset signals DOM 3 scripts (tmp-signals-window-ticks-smoke / tmp-signals-trade-focus-smoke / real strategy-pack leg-lookup; needs local/test PostgREST dataset or small read-only export), 182/web instance acceptance not done",
+    "non-blocking residuals: web curl safety N-1..N-8; W8-N3/W8-N4/W8-N6 remaining; W7-N1/N2/N4..N12; W6 remaining; W4 N1 service-layer DB serialization (documented); real-binary E2E N-1 AVE body baseURL blind / N-2 purge keepHours blind / N-5 run_binary_once no timeout; DOM QA N-1..N-9 (P4 12-point weak assertion, P6 404 count weak assertion, P8 cleanup assertion scope, N-4 twitterName wording, H0 granularity, R5 empty-pass, offline switches, fake PostgREST subset, spawn error handling); W1/W2/W4/W5/W6/W7 text sync and spec/README sync (web-server-core ee2b32e8 / ave-api-client 96d867bf / real-binary-e2e-smoke b56b34de vs web fixtures record 825636e7)",
     "用户 Gate 6 审批"
    ]
   },
@@ -4607,11 +4618,12 @@
    "status": "not-started-prep-ready",
    "userApproved": false,
    "done": [
-    "M7 prep 1681d9cf2 / merge 82bee2260: m7-final-runbook.md (577 lines) + m7-active-surface-freeze-checklist.md (218 lines) + README M7 section; workspace 1956 passed/0 failed/3 ignored (224 result lines; temp untracked strategy pack, removed after); -D warnings 0; Gate status unchanged (M0 approved; M1–M6 pending; M7 not started)"
+    "M7 prep 1681d9cf2 / merge 82bee2260: m7-final-runbook.md + m7-active-surface-freeze-checklist.md + README M7 section; workspace 1956 passed/0 failed/3 ignored (224 result lines; temp untracked strategy pack, removed after); -D warnings 0; Gate status unchanged (M0 approved; M1-M6 pending; M7 not started)",
+    "M7 runbook/checklist refresh 407fc03b8 / merge aa16ad430 to baseline c523dc32f: §6 inconsistencies re-marked (closed: W4 QA, SIGINT, perf2, divergence, tools specSha, TPA oracle registration; open: coverage 172 vs 187, a0e2144d anchor, active-surface §2 conflict, collector/web dispatch, debug binary, spec §9B.1 left untouched; new: case-sync --list non-zero-write, perf3 merged unQA (since QA PASS 918b6949f), external watcher 182 smoke, M7 baseline); M3/M6 smoke report errata (GMGN wallet mask/common 24/cargo/cwd wording; dryrun guard lines/zSHEEP; m6 twitterName); 16 zero-byte qa md noted; QA counts at refresh md 154/qa 129/json 9; still prep only, M7 not started"
    ],
    "pending": [
-    "Gate 1–6 user approvals; M7 not started",
-    "runbook §6 open facts: a0e2144d M5 live-slice anchor not main ancestor (Lead/QA re-anchor or re-verify), active-surface §2 narrative observation conflict vs Lead B3, richer-cli collector/web listed but not dispatched (exit 2), engine.rs stale comment, stale debug binary, m2-coverage-report 172 vs 187",
+    "Gate 1-6 user approvals; M7 not started",
+    "runbook §6 open facts: m2-coverage-report 172/165 vs 187 (report unmodified, INCOMPLETE), a0e2144d M5 live-slice anchor not main ancestor (Lead/QA re-anchor or re-verify), active-surface §2 narrative observation conflict vs Lead B3, richer-cli collector/web listed but not dispatched (exit 2) + status.migrationStage M3-real-transport-write + engine.rs stale comment, stale debug binary; runbook refresh baseline c523dc32f predates r8 perf3 QA/watcher N1 fix/TPA N1-N3/M6 DOM QA/M4 N3N4 QA",
     "freeze (tag/sha/assets), rollback drill, real external network/DB/browser/live 0.001 BNB canary evidence, user adjudication of must vs acceptable-legacy; 182 preflight script not executed"
    ]
   }
@@ -4651,7 +4663,9 @@
    "docs/rust-migration/gates/qa-m2-compare-backtest-verification.md",
    "docs/rust-migration/gates/qa-m2-first-batch-verification.md",
    "docs/rust-migration/gates/qa-m2-m5-spec-reverify.md",
+   "docs/rust-migration/gates/qa-m2-multiwindow-prep-m7-runbook-verification.md",
    "docs/rust-migration/gates/qa-m2-perf-round2-verification.md",
+   "docs/rust-migration/gates/qa-m2-perf-round3-verification.md",
    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
    "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
    "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md",
@@ -4667,9 +4681,11 @@
    "docs/rust-migration/gates/qa-m2-t9-coverage-verification.md",
    "docs/rust-migration/gates/qa-m2-t9-idscript-gate-replay-verification.md",
    "docs/rust-migration/gates/qa-m2-t9-oracle-reverify.md",
-   "docs/rust-migration/gates/qa-m2-t9-oracle-verification.md"
+   "docs/rust-migration/gates/qa-m2-t9-oracle-verification.md",
+   "docs/rust-migration/gates/qa-m2-tpa-active-e2e-verification.md"
   ],
   "M3": [
+   "docs/rust-migration/gates/qa-m3-182-smokes-verification.md",
    "docs/rust-migration/gates/qa-m3-analysis-tools-verification.md",
    "docs/rust-migration/gates/qa-m3-buy-point-verification.md",
    "docs/rust-migration/gates/qa-m3-cheat-analysis-verification.md",
@@ -4700,15 +4716,18 @@
    "docs/rust-migration/gates/qa-m3-wallet-profile-scoring-verification.md"
   ],
   "M4": [
+   "docs/rust-migration/gates/qa-m4-ankr-n3n4-verification.md",
    "docs/rust-migration/gates/qa-m4-ankr-readonly-smoke-verification.md",
    "docs/rust-migration/gates/qa-m4-collector-core-verification.md",
    "docs/rust-migration/gates/qa-m4-external-market-verification.md",
+   "docs/rust-migration/gates/qa-m4-external-watcher-smoke-verification.md",
    "docs/rust-migration/gates/qa-m4-nr1-r2-verification.md",
    "docs/rust-migration/gates/qa-m4-prod-adapters-reverify.md",
    "docs/rust-migration/gates/qa-m4-prod-adapters-verification.md",
    "docs/rust-migration/gates/qa-m4-residuals-verification.md",
    "docs/rust-migration/gates/qa-m4-spec-review-collector-core.md",
-   "docs/rust-migration/gates/qa-m4-spec-review-external-market.md"
+   "docs/rust-migration/gates/qa-m4-spec-review-external-market.md",
+   "docs/rust-migration/gates/qa-m4-watcher-resubscribe-dedupe-verification.md"
   ],
   "M5": [
    "docs/rust-migration/gates/qa-m5-bridge-docs-reverify.md",
@@ -4734,6 +4753,7 @@
   ],
   "M6": [
    "docs/rust-migration/gates/qa-m6-real-binary-smoke-verification.md",
+   "docs/rust-migration/gates/qa-m6-real-dom-smoke-verification.md",
    "docs/rust-migration/gates/qa-m6-w1-verification.md",
    "docs/rust-migration/gates/qa-m6-w2-reverify4.md",
    "docs/rust-migration/gates/qa-m6-w2-verification.md",
@@ -4802,29 +4822,42 @@
   "cargo test --manifest-path rust/Cargo.toml -p richer-cli --test m5_signal_graceful --test m5_engine_cli --offline  # 4 + 26 tests (M5 SIGINT QA PASS scope-limited; a2aa0152a)",
   "cargo test --manifest-path rust/Cargo.toml -p richer-web -p richer-analysis --offline  # W4 shared QA 642 passed (richer-web 187 + richer-analysis 196 + richer-cli 259); richer-web alone 196 passed after real-binary E2E",
   "cargo test --manifest-path rust/Cargo.toml -p richer-web --test w_e2e_binary --offline  # 9 tests (real-binary loopback E2E QA PASS scope-limited; 485eea1d8; 0 production changes)",
-  "node scripts/rust-parity/check-m2-coverage.cjs --report <tmp>  # r7 still reports 187 (report file 172/165 stale); 29/7/119/490 diff=0; fullGateStatus=INCOMPLETE (report NOT modified)"
+  "node scripts/rust-parity/check-m2-coverage.cjs --report <tmp>  # r7 still reports 187 (report file 172/165 stale); 29/7/119/490 diff=0; fullGateStatus=INCOMPLETE (report NOT modified)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-analysis -p richer-backtest -p richer-engine -p richer-cli --offline  # r8 TPA active N1-N3 QA: 1203 passed/0 failed/2 ignored; tpa_active_oracle 1; m5_tpa_fa_state 2; m2_cli_prod 32; m2_t5_buy_path 15",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-analysis -p richer-backtest -p richer-engine -p richer-cli -p richer-strategy -p richer-fa --offline  # TPA active QA: 1478 passed/0 failed/2 ignored (165 result lines)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-backtest -p richer-engine -p richer-fa -p richer-strategy -p richer-cli -p richer-analysis -p richer-core --offline  # M2 perf round3 QA: 1650 passed/0 failed/3 ignored (180 result lines); m2_perf_round3 4",
+  "node test/_test_rust_parity_multiwindow_plan.cjs  # M2 multi-window planner/summarizer unit tests (QA d9c6ecb73; 12 tamper probes; dry-run zero side effects)",
+  "node scripts/rust-parity/plan-m2-multiwindow-parity.cjs --manifest <manifest> --dry  # M2 multi-window plan (13 targets; dry-run zero DB/network/write)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-cli --offline  # M3 182 smokes QA: 32 result lines 281 passed/0 failed/0 ignored; gmgn_readonly_smoke 9/9",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-collector --offline  # r8: 20 suites 168 passed (ANKR N3/N4 QA PASS) -> 173 passed after external watcher smoke tool (QA PASS); N1 fix tests external_resubscribe_dedupe 7 + external_watcher_smoke 7 (unQA)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-collector --test external_watcher_smoke --test external_resubscribe_dedupe --offline  # 7 + 7 (external watcher N1 fix 2bc75d544 unQA; initial smoke 5 tested in QA 22bbf062e)",
+  "node scripts/rust-parity/sync-m3-tools-specsha.cjs --check  # r8 OK: 24 tools fixtures + index + fixture-index 766 entries sha/bytes match disk; spec 9cbed7d5",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-web --offline  # M6 real DOM QA: 196 passed/0 failed/0 ignored (29 targets); famous 14/14, signals fake 8/8, leg-lookup 6/6",
+  "node scripts/tmp-signals-rust-fake-smoke.cjs  # real richer-web binary + loopback fake PostgREST + Chrome DOM (8/8; requires cached Chrome profile + --no-external-net)"
  ],
  "blockers": [
-  "M1–M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 1/2/3/4/5/6 awaiting user approval; M7 not started (prep only)",
-  "M2: 182 single-window 4-round parity/rerun/perf2 delivered & QA PASS scope-limited (initial 4bf7023ec; B1-closed rerun 16507b52d [exact 53235 all volatile, diag 0, 4.14x]; perf round2 42fdd4768 [warm 205.2s ~3.1x JS, frozen 206.6s, diag 0]); FULL M2-T9/M2 Gate INCOMPLETE (multi-window w1~w4/golden-dog, real M1-T4+M3+M5 e2e, TPA active, exact=0 clock/Id injection, perf closure ~3.1x replay / ~1.27x warm load); perf round3 (eval_buy_path/FA process_tick) in flight (feat/m2-perf-round3 0 commits ahead; not delivered/QA); m2-coverage-report.json 172 vs 187 stale/not modified; old residuals (CLI N items, compare R1–R5, F8 independent re-QA, specSha drift backtest 663febc2 vs 85f2808f / point-type ba4dd47b vs daa2b6f4)",
-  "M3: Gate 3 awaiting user approval; read-only/write/GMGN/specSha QA PASS scope-limited; real 182 readonly smoke 0ba2bd742 delivered (4 tools, zero writes, 0 B; no independent QA report); remaining: Jev entries exit 3, real 182 write/GMGN smoke not run, non-blocking residuals",
-  "M4: Gate 4 awaiting user approval; N-R1/R2 QA PASS (656 passed); real 182 ANKR WSS readonly smoke QA PASS scope-limited (164 passed; 30s 0 decode errors); N3/N4/N8 fix 845ee3ac8 QA reverify in progress (no report; NOT PASS); remaining real engine+DB+external-network shadow parity, external watcher real smoke; adapter R2/R3, $jsDecimal N2, N14, bridge residuals",
-  "M5: Gate 5 awaiting user approval; SIGINT/SIGTERM a2aa0152a QA PASS scope-limited (916/1 pre-existing fixture -> 917/0/0; N1–N6); DIV-M5-SIGNAL-001/002 accepted-lead; DIV-M5-B1-ORDER closed-lead; DIV-M5-N7-SERVICEKEY accepted-lead; remaining real chain broadcast/receipt, real live 0.001 BNB canary, 182 shadow/large fixture, eng-* families, OQ-M5-16 OPEN, bridge residuals; no Gate 5",
-  "M6: Gate 6 awaiting user approval; W4 shared case_collection eab098c04 QA PASS scope-limited (642 passed); real-binary E2E 485eea1d8 QA PASS scope-limited (196 passed; N-1..N-6); remaining real Supabase/AVE/browser DOM smoke, residuals, spec/README sync; no Gate 6",
-  "M7: not started; prep only (runbook + freeze checklist; workspace 1956 passed); open facts a0e2144d anchor, active-surface conflict, collector/web dispatch gap, stale debug binary, m2-coverage-report 172 vs 187; no freeze/rollback/live canary"
+  "M1-M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 1/2/3/4/5/6 awaiting user approval; M7 not started (prep only)",
+  "M2: 182 single representative window completed 4 rounds QA PASS scope-limited (initial 4bf7023ec; B1-closed 16507b52d; perf2 42fdd4768; perf3 74695aead/918b6949f 126.884s = 1.91x JS 66.432s, diag diff=0, exact 53235 volatile, B=0 N1-N9); TPA active + N1-N3 QA PASS scope-limited (1478/1203 passed; registry 0 active; no 182 big window; M5 live TPA buffer not expanded); multi-window prep QA PASS scope-limited (d9c6ecb73; 13 targets); multi-window 3/13 targets delivered 80f60b318 (smoke-30m-a/w1/w2 PASS_DIAG_EQUAL; 9 exp rows kept; Rust frozen 2.34–2.54x JS; gate2Complete=false; independent QA NOT YET/unQA; remaining 10 targets); FULL M2-T9/M2 Gate INCOMPLETE (remaining 10 multi-window targets + QA, real M1-T4+M3+M5 e2e, exact=0 clock/Id injection, perf 1.91x/2.4–2.5x decision/closure: flush sync 45.231s/36%, FA process_tick 27.8s, LTO not tried); m2-coverage-report.json 172/165 vs 187 stale/not modified; specSha drift backtest index 663febc2 vs 0731c736/ec133572, point-type ba4dd47b vs daa2b6f4",
+  "M3: Gate 3 awaiting user approval; read-only/write/GMGN/specSha QA PASS scope-limited; tools specSha resync d5ee16c9d --check OK; 182 readonly 4 tools + dryrun 5 tools/10 cases + GMGN readonly QA PASS scope-limited (bd6a61429; B=0 N=12; 281 passed; S1 sweep PATCH confirmed; report errata aa16ad430); remaining: Jev entries exit 3, real 182 PostgREST --commit write/.single()/GMGN --commit/--fetch-miss/real error paths; non-blocking residuals",
+  "M4: Gate 4 awaiting user approval; N-R1/R2 QA PASS; 182 ANKR WSS smoke QA PASS; ANKR N3/N4/N8 fix QA reverify PASS scope-limited (64736a6c2; 168 passed; N3/N4 closed); external watcher tool+182 real smoke QA PASS scope-limited (22bbf062e; 173 passed collector; 2028 workspace; A 8 logs/2 price; B 34 logs/9 price/17 swaps; N1 duplicate eth_subscribe Rust-only N non-blocking); external watcher N1 fix 7b509ba04/merge 2bc75d544 QA PASS scope-limited (ff4253796/36b07f3be; 667 passed; B=0 N=8; N1/N4/N3/N12 closed); remaining real engine+DB+external-network shadow parity; adapter R2/R3, $jsDecimal N2, N14, bridge residuals; external-market fixture specSha r4 c8e653cd vs current r10 5abddf55",
+  "M5: Gate 5 awaiting user approval; SIGINT/SIGTERM a2aa0152a QA PASS scope-limited (916/1 pre-existing fixture -> 917/0/0; N1-N6); DIV-M5-SIGNAL-001/002 accepted-lead; DIV-M5-B1-ORDER closed-lead; DIV-M5-N7-SERVICEKEY accepted-lead; M5 live TPA tick buffer not expanded per user 2026-12-25 ruling; remaining real chain broadcast/receipt, real live 0.001 BNB canary, 182 shadow/large fixture, eng-* families, OQ-M5-16 OPEN, bridge residuals; no Gate 5",
+  "M6: Gate 6 awaiting user approval; W4 shared case_collection QA PASS scope-limited (642 passed); real-binary loopback E2E QA PASS scope-limited (196 passed); real Chrome DOM smoke QA PASS scope-limited (0c2c85fa7; 14/14, 8/8, 6/6, 13/13; 196 passed; N-1..N-9; 0 production changes); remaining real Supabase/PostgREST, real AVE/apidance/GMGN/ANKR, real dataset signals DOM 3 scripts, 182/web acceptance; residuals W1-W8/DOM N-1..N-9; spec/README sync (web-server-core ee2b32e8 / ave-api-client 96d867bf / real-binary-e2e-smoke b56b34de vs fixtures 825636e7)",
+  "M7: not started; prep only (runbook + freeze checklist; refresh aa16ad430 to c523dc32f; workspace 1956 passed); open: m2-coverage-report 172 vs 187, a0e2144d anchor not main ancestor, active-surface §2 conflict, richer-cli collector/web not dispatched + stale migrationStage/engine.rs, stale debug binary; runbook refresh predates r8 perf3/watcher N1/TPA N1-N3; no freeze/rollback drill/live canary",
+  "M1: Gate 1 awaiting user approval; core/t3-extra.json 87 fixtures not wired; point-type/backtest fixture-index specSha drift",
+  "In-flight / unQA: M2 multi-window 3/13 delivered 80f60b318 (independent QA not run; remaining 10 targets not run); all other r8 items QA PASS scope-limited"
  ],
  "nextSteps": [
-  "M2: await Gate 2; deliver/QA perf round3 (eval_buy_path/FA process_tick); multi-window w1~w4/golden-dog, real M1-T4+M3+M5 e2e, TPA active, exact=0 clock/Id injection; regenerate m2-coverage-report.json 172->187 while keeping INCOMPLETE/complete=false/fullGateComplete=false or document; close perf2 N1–N10, rerun N1–N8, CLI/compare/F8/specSha residuals",
-  "M3: await Gate 3; wire Jev exit 3 (cheat/buy-point); run real 182 write/GMGN smoke (readonly 4 tools done); close non-blocking residuals",
-  "M4: await Gate 4; complete ANKR N3/N4/N8 independent QA reverify; close adapter R2/R3, $jsDecimal N2, N14; advance real engine+DB+external network/external watcher shadow parity; bridge residual gaps",
-  "M5: await Gate 5; advance real ANKR WSS/external/chain broadcast/receipt, real live 0.001 BNB canary, 182 shadow/large fixtures; record eng-* families; close OQ-M5-16; clean SIGINT N1–N6 and bridge residuals",
-  "M6: await Gate 6; real Supabase/PostgREST, real AVE/GMGN, browser DOM smoke; handle/record residuals, real-binary E2E N-1/N-2/N-5 blind spots, W4 N1; clean W1–W7 non-blocking & spec/README sync",
-  "M7: after Gate 1–6 approvals follow m7-final-runbook; first resolve a0e2144d anchor inconsistency, active-surface conflict, collector/web dispatch gap, stale debug binary; complete freeze/rollback/live canary and user adjudication",
+  "M2: await Gate 2; run independent QA on 3-window multi-window delivery 80f60b318 and execute remaining 10 targets (w3/latest-w0..w4/golden-dog-68/golden-dog-big/smoke-30m-b), real M1-T4+M3+M5 e2e, exact=0 clock/Id injection; perf 1.91x (single) / 2.4–2.5x (multi frozen) decision/closure (flush async/persistent connection, FA process_tick, gate snapshot, LTO); regenerate m2-coverage-report.json 172->187 while keeping INCOMPLETE/complete=false/fullGateComplete=false or document; close perf3/multiwindow/perf2/rerun/CLI/compare/F8/specSha residuals",
+  "M3: await Gate 3; wire Jev exit 3 (cheat/buy-point); run real 182 --commit write/.single()/GMGN --commit/--fetch-miss smoke (readonly+dryrun+GMGN readonly already QA PASS); close non-blocking residuals",
+  "M4: await Gate 4; close adapter R2/R3, $jsDecimal N2/N14, external-market fixture specSha drift; advance real engine+DB+external network/external watcher shadow parity; bridge residual gaps; address watcher dedupe QA N1-N8 (T3 committed blind spot, on_open idempotence, socket identity, base_report estimate)",
+  "M5: await Gate 5; advance real ANKR WSS/external/chain broadcast/receipt, real live 0.001 BNB canary, 182 shadow/large fixtures; record eng-* families; close OQ-M5-16; clean SIGINT N1-N6 and bridge residuals (M5 live TPA buffer not expanded per user ruling)",
+  "M6: await Gate 6; real Supabase/PostgREST, real AVE/GMGN, real dataset signals DOM 3 scripts, 182/web acceptance; handle/record residuals, real-binary E2E N-1/N-2/N-5 blind spots, W4 N1, DOM QA N-1..N-9; clean W1-W7 non-blocking & spec/README sync",
+  "M7: after Gate 1-6 approvals refresh runbook with r8 facts (perf3 QA, watcher N1 fix, TPA N1-N3) and follow m7-final-runbook; first resolve a0e2144d anchor inconsistency, active-surface conflict, collector/web dispatch gap, stale debug binary; complete freeze/rollback/live canary and user adjudication",
   "M1: await Gate 1; wire t3-extra & clean spec/index sha drift"
  ],
  "rustTestFiles": {
-  "updatedAt": "2026-12-25T04:24:26Z",
-  "note": "Verified by read-only grep of #[test] / step() and QA report numbers; no recompilation or test rerun performed during PM sync r6 (only light JS compare unit tests + check-m2-coverage / parity checks executed). tests[] above remains M0 classification of 491 JS test files. r4 in newOrChangedAtR4; r5 in newOrChangedAtR5 (statuses updated after r6 QA); r6 additions/updates in newOrChangedAtR6 and qaTotals. | r7 @ 51d1db6ef: added newOrChangedAtR7 (M2 perf round2/rerun, M4 N-R1/R2 + ANKR smoke, M5 SIGINT, M6 W4 shared + real-binary E2E); qaTotals +9",
+  "updatedAt": "2026-12-25T05:32:13Z",
+  "note": "Verified by read-only grep of #[test] / step() and QA report numbers; no recompilation or test rerun performed during PM sync r6 (only light JS compare unit tests + check-m2-coverage / parity checks executed). tests[] above remains M0 classification of 491 JS test files. r4 in newOrChangedAtR4; r5 in newOrChangedAtR5 (statuses updated after r6 QA); r6 additions/updates in newOrChangedAtR6 and qaTotals. | r7 @ 51d1db6ef: added newOrChangedAtR7 (M2 perf round2/rerun, M4 N-R1/R2 + ANKR smoke, M5 SIGINT, M6 W4 shared + real-binary E2E); qaTotals +9 | r8 @ 2bc75d544: added newOrChangedAtR8 (TPA active oracle/tests, perf3, M3 GMGN readonly smoke, multiwindow planner JS tests, external watcher smoke + resubscribe dedupe, DOM smoke scripts, ANKR N3/N4 + M6 DOM QA totals); qaTotals updated for 7 new QA reports; no Rust test rerun during PM sync r8 (read-only QA report numbers).",
   "newOrChangedAtR4": [
    {
     "file": "rust/crates/richer-backtest/tests/m2_t9_fixtures.rs",
@@ -4970,7 +5003,7 @@
    },
    {
     "scope": "M4 182 ANKR WSS readonly smoke QA (qa-m4-ankr-readonly-smoke-verification.md, 192fe1aa8)",
-    "result": "PASS scope-limited; B=0 N=12; collector 20 suites/164 passed; ankr_readonly_smoke 9; 5/5 tamper + 3 blind spots N3; evidence 8,176 B sha 6bb263b3…; 182 30s decode_failed 0 / unknown_topic0 0 / field_valid_rate 1.0; N3/N4/N8 fix 845ee3ac8 QA reverify in progress (not counted as PASS)"
+    "result": "PASS scope-limited; B=0 N=12; collector 20 suites/164 passed; ankr_readonly_smoke 9; 5/5 tamper + 3 blind spots N3; evidence 8,176 B sha 6bb263b3…; 182 30s decode_failed 0 / unknown_topic0 0 / field_valid_rate 1.0; N3/N4/N8 fix 845ee3ac8 QA reverify PASS scope-limited (64736a6c2; 168 passed; N3/N4 closed)"
    },
    {
     "scope": "M5 SIGINT/SIGTERM QA (qa-m5-sigint-graceful-verification.md, 5a2175b8f)",
@@ -4983,6 +5016,42 @@
    {
     "scope": "M6 real-binary loopback E2E QA (qa-m6-real-binary-smoke-verification.md, 74abebee9)",
     "result": "PASS scope-limited; 196 passed/0 failed/0 ignored (187+9); 433 asserts; 101 HTTP call points + 7 CLI spawns; 5/5 tamper; probe 28/28; N-1..N-6"
+   },
+   {
+    "scope": "M2 TPA active E2E QA (qa-m2-tpa-active-e2e-verification.md, 144de10ad)",
+    "result": "PASS scope-limited; 6 crates 1478 passed/0 failed/2 ignored (165 result lines); tpa_active_oracle 1; m2_cli_prod 29; B=0 N-7; 9/9 tamper; -D warnings 0"
+   },
+   {
+    "scope": "M2 TPA N1-N3 addendum (0aa35a74a / ae06a290d)",
+    "result": "1203 passed/0 failed/2 ignored (140 result lines); oracle 49 cases registered; multi-chunk cache + live fa_state merge tests; 2 tamper caught; N-4..N-7 documented"
+   },
+   {
+    "scope": "M2 perf round3 QA (qa-m2-perf-round3-verification.md, 74695aead)",
+    "result": "PASS scope-limited; 7 crates 1650 passed/0 failed/3 ignored (180 result lines); 12 tamper; 5 probes; 182 126.884s 1.91x JS; diag diff=0; B=0 N1-N9"
+   },
+   {
+    "scope": "M2 multi-window prep + M7 runbook QA (qa-m2-multiwindow-prep-m7-runbook-verification.md, d9c6ecb73)",
+    "result": "PASS scope-limited; planner/summarizer unit + independent probes; 12 tamper probes; B=0 N1-N15; not executed; M7 docs audit"
+   },
+   {
+    "scope": "M3 182 smokes QA (qa-m3-182-smokes-verification.md, bd6a61429)",
+    "result": "PASS scope-limited; richer-cli 32 result lines 281 passed/0 failed/0 ignored; gmgn_readonly_smoke 9; probe 47/47; tamper 3/4 (T4 blind spot N4); 3 reports audited; B=0 N=12"
+   },
+   {
+    "scope": "M4 ANKR N3/N4/N8 reverify QA (qa-m4-ankr-n3n4-verification.md, 64736a6c2)",
+    "result": "PASS scope-limited; collector 20 suites 168 passed/0 failed/0 ignored; ankr_readonly_smoke 13; N3/N4 closed; B=0; QA-N1..N3 residual"
+   },
+   {
+    "scope": "M4 external watcher smoke QA (qa-m4-external-watcher-smoke-verification.md, 22bbf062e)",
+    "result": "PASS scope-limited; collector 173 passed/0 failed/0 ignored; tests/external_watcher_smoke 5; workspace 2028 passed/0 failed/3 ignored (234 result lines); 5 tamper; 182 A/B evidence audit; B=0 N1-N13"
+   },
+   {
+    "scope": "M6 real Chrome DOM smoke QA (qa-m6-real-dom-smoke-verification.md, 0c2c85fa7)",
+    "result": "PASS scope-limited; cargo -p richer-web 196 passed/0 failed/0 ignored (29 targets); famous Rust 14/14 + default 13/13; signals fake 8/8; leg-lookup 6/6; Node stub 62/62; sell-gate 54/4 legacy; probes 14/14 + 12/12; 5 tamper; B=0 N-1..N-9"
+   },
+   {
+    "scope": "M4 external watcher N1 resubscribe dedupe QA (qa-m4-watcher-resubscribe-dedupe-verification.md, 36b07f3be)",
+    "result": "PASS scope-limited; richer-collector+richer-engine 72 result lines 667 passed/0 failed/0 ignored; external_resubscribe_dedupe 7, external_watcher_smoke 7, prod_adapters 39, collector_units 30, m5_external_watcher_pump 4; probes P1-P5 + slow-RPC loopback; tamper T1/T2/T4 caught, T3 committed blind spot N1 probe caught; B=0 N=8"
    }
   ],
   "newOrChangedAtR5": [
@@ -5259,7 +5328,7 @@
     "file": "rust/crates/richer-collector/tests/ankr_readonly_smoke.rs",
     "testFns": 13,
     "commit": "d732a1434 / 50012fd65; 3df0463ff / 845ee3ac8",
-    "qaStatus": "9 passed in qa-m4-ankr-readonly-smoke-verification.md (PASS scope-limited; 164 passed overall; N3 tamper blind spots); 13 passed after N3/N4/N8 fix — fix QA reverify IN PROGRESS",
+    "qaStatus": "9 passed in qa-m4-ankr-readonly-smoke-verification.md (PASS scope-limited; 164 passed overall; N3 tamper blind spots); 13 passed after N3/N4/N8 fix — QA reverify PASS scope-limited qa-m4-ankr-n3n4-verification.md (64736a6c2; 168 passed; N3/N4 closed)",
     "coverage": "Production-shaped subscribe frames/whitelist, endpoint redaction/failure categories, FM/FL decode counts/latency/field validity, loopback WS/TLS/Ping, secret scrub (library-level after fix), non-object log & token_valid false"
    },
    {
@@ -5310,6 +5379,85 @@
     "commit": "03f55ebc2 / eab098c04",
     "qaStatus": "all passed in qa-m6-w4-shared-case-collection-verification.md (PASS scope-limited; 642 passed; 9/9 tamper)",
     "coverage": "W4 shared case_collection core (order_before_filters, find_tokens_by_tag insertion order, checked ToString, owned service dequeue/complete, sync lease/watermarks), W8-R1 nested param trim, W8-N6 experiment id types, W6-N4 0o Number/parseInt, W6-N8 wording, W7-N3 apidance parseInt/locale"
+   }
+  ],
+  "newOrChangedAtR8": [
+   {
+    "file": "rust/crates/richer-analysis/tests/tpa_active_oracle.rs",
+    "testFns": 1,
+    "commit": "22487ec11 / 144de10ad / 0aa35a74a",
+    "qaStatus": "1 passed in qa-m2-tpa-active-e2e-verification.md (PASS scope-limited; 49 cases; 1478 passed overall; N-1 registered); N-1..N-3 QA addendum 1203 passed",
+    "coverage": "JS oracle 49 cases from tpa-conviction.js + tpa-gate.js (conviction/gate/service/walletHistory/resolve_config)"
+   },
+   {
+    "file": "rust/crates/richer-engine/tests/m5_tpa_fa_state.rs (extended)",
+    "testFns": 2,
+    "commit": "22487ec11 / 0aa35a74a",
+    "qaStatus": "2 passed in qa-m2-tpa-active-e2e-verification.md / N1-N3 addendum (PASS scope-limited); N-3 SharedEngineFa + AbstractEngine::fa_state_jsval merge + routed buy coverage",
+    "coverage": "FactorAggregator wallet_state TPA inputs; SharedFa::engine_fa wallet_state; AbstractEngine fa_state_jsval merge/order/routed"
+   },
+   {
+    "file": "rust/crates/richer-backtest/tests/m2_t5_buy_path.rs (N2 added)",
+    "testFns": 15,
+    "commit": "0aa35a74a / ae06a290d",
+    "qaStatus": "15 passed in N1-N3 addendum (1203 passed overall); N-2 multi-success chunk cumulative cache regression + tamper caught",
+    "coverage": "RuntimeTpaPort preload 250-token 3-chunk cumulative cache success/mid-fail + logs"
+   },
+   {
+    "file": "rust/crates/richer-cli/tests/m2_cli_prod.rs (7 TPA E2E + N2 multi-chunk + 2 perf3 async)",
+    "testFns": 32,
+    "commit": "22487ec11 / 0aa35a74a / 860c1647f / 74695aead",
+    "qaStatus": "32 passed in qa-m2-perf-round3-verification.md (1650 passed overall) / TPA QA 1478 passed; multi-chunk cumulative cache E2E",
+    "coverage": "TPA active hit/pass/pruning/skip/insufficient/fail-open E2E; preload cumulative cache; async blocked-signal direct INSERT drain/warn/non-blocking"
+   },
+   {
+    "file": "rust/crates/richer-backtest/tests/m2_perf_round3.rs",
+    "testFns": 4,
+    "commit": "860c1647f / 74695aead",
+    "qaStatus": "4 passed in qa-m2-perf-round3-verification.md (PASS scope-limited; 1650 passed overall; B=0 N1-N9; 12 tamper)",
+    "coverage": "pull index direct JSON/JsVal parity + ensure_pull_index O(N^2) removal; direct conversion; plan cache; async blocked signal"
+   },
+   {
+    "file": "rust/crates/richer-backtest/src/backtest_runtime.rs (round3 runtime unit tests)",
+    "testFns": 2,
+    "commit": "860c1647f / 74695aead",
+    "qaStatus": "2 passed in qa-m2-perf-round3-verification.md",
+    "coverage": "round3 runtime tests (buy path/debounce clone/plan reuse)"
+   },
+   {
+    "file": "rust/crates/richer-cli/tests/gmgn_readonly_smoke.rs",
+    "testFns": 9,
+    "commit": "006ca1769 / 128802318",
+    "qaStatus": "9 passed in qa-m3-182-smokes-verification.md (PASS scope-limited; 281 passed richer-cli; probe 47/47; T4 tap blind spot N4)",
+    "coverage": "GMGN wallet_stats GET-only smoke: request shape/429/redaction/loopback curl/CLI zero-HTTP/JSON-human outputs"
+   },
+   {
+    "file": "rust/crates/richer-collector/tests/external_watcher_smoke.rs",
+    "testFns": 7,
+    "commit": "001bdaa77 / 3241ed735; 7b509ba04 / 2bc75d544",
+    "qaStatus": "initial 5 passed in qa-m4-external-watcher-smoke-verification.md (PASS scope-limited; collector 173 passed; workspace 2028; N1-N13); 7 passed after N1 fix in qa-m4-watcher-resubscribe-dedupe-verification.md (PASS scope-limited; 667 passed; B=0 N=8)",
+    "coverage": "production watcher stack loopback: pool discovery/swap decode/price events/ack timeout/errors/cleanup/redaction + slow-RPC single subscribe + discovery_source fallback label"
+   },
+   {
+    "file": "rust/crates/richer-collector/tests/external_resubscribe_dedupe.rs",
+    "testFns": 7,
+    "commit": "7b509ba04 / 2bc75d544",
+    "qaStatus": "7 passed in qa-m4-watcher-resubscribe-dedupe-verification.md (PASS scope-limited; ff4253796/36b07f3be; 667 passed; B=0 N=8; T3 reconnect reset committed blind spot N1)",
+    "coverage": "open-before-pump/subscription-before-open/after-open/post-pump/reconnect/teardown/multi-sub same-topic dedupe"
+   },
+   {
+    "file": "rust/crates/richer-collector/tests/ankr_readonly_smoke.rs (13 after fix)",
+    "testFns": 13,
+    "commit": "3df0463ff / 845ee3ac8",
+    "qaStatus": "13 passed in qa-m4-ankr-n3n4-verification.md (reverify PASS scope-limited; collector 168 passed; N3/N4 closed; QA-N1..N3 residual)",
+    "coverage": "non-object log by_type decoded_failed consistency + token_valid false + library secret scrub"
+   },
+   {
+    "file": "scripts/rust-parity test/_test_rust_parity_multiwindow_plan.cjs + scripts/tmp-signals-rust-fake-smoke.cjs / tmp-signals-rust-leg-lookup-fixture.cjs (JS/browser smoke; non-Rust tests)",
+    "testFns": null,
+    "commit": "b7c5de782 / a9ebc2460; e80f5d5cd / c5f6d5d70",
+    "qaStatus": "multiwindow plan unit PASS + probes (qa-m2-multiwindow-prep-m7-runbook-verification.md d9c6ecb73; N1-N15); DOM smoke 14/14, 8/8, 6/6, 13/13, 62/62, 54/4 legacy (qa-m6-real-dom-smoke-verification.md 0c2c85fa7; N-1..N-9)",
+    "coverage": "planner dry-run/commit mock/verifyCreatedRows/summarizer; real Chrome DOM against richer-web binary (famous tooltip, signals fake PostgREST, leg lookup)"
    }
   ]
  }
