@@ -1854,7 +1854,8 @@ pub fn jsval_to_json(v: &JsVal) -> Value {
 }
 
 /// Explicit snapshot template of JS `FactorBuilder.buildFactorValuesForTimeSeries`
-/// (source order; 410 unique keys; 47 direct + 359 `?? null` + 6 `?? 0` + 1 `?? 1`).
+/// (source order; 410 unique keys = 413 raw literal assignments minus 3 duplicate
+/// targets; 47 direct + 356 `?? null` + 6 `?? 0` + 1 `?? 1`).
 #[derive(Clone, Copy)]
 enum TplFallback {
     Direct,

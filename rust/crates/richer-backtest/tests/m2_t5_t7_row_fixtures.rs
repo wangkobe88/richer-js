@@ -783,11 +783,21 @@ fn m2_t5_t7_row_tamper_negative_controls() {
         let res = std::panic::catch_unwind(|| value_eq(a, b, label));
         assert!(res.is_err(), "{label}: value_eq must reject tampered expected field");
     }
+    // Full replay-path control: run the real fixture through `run_fixture` and
+    // compare the tampered expected section against actual rows; must panic.
+    fn rejects_via_replay(fx: &Value, section: &str, label: &str) {
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let actual = run_fixture(fx);
+            value_eq(&actual[section], &fx["expected"][section], label);
+        }));
+        assert!(res.is_err(), "{label}: replay comparison must reject tampered expected field");
+    }
     // Field tamper 1: T5 trades input_amount string (row-level trade row).
     let t5 = load_fixture("bt-t5-row-buy-force-sell-001.json");
     let mut t5m = t5.clone();
     t5m["expected"]["trades"][0]["input_amount"] = json!("0.11");
     rejects(&t5["expected"]["trades"][0], &t5m["expected"]["trades"][0], "t5 trade input_amount");
+    rejects_via_replay(&t5m, "trades", "t5 replay trade input_amount");
     // Field tamper 2: T6 sell signal sellPointType metadata bucket.
     let t6 = load_fixture("bt-t6-row-sell-gate-layer-001.json");
     let mut t6m = t6.clone();
@@ -797,6 +807,7 @@ fn m2_t5_t7_row_tamper_negative_controls() {
         &t6m["expected"]["signals"][1],
         "t6 sellPointType type",
     );
+    rejects_via_replay(&t6m, "signals", "t6 replay sellPointType type");
     // Field tamper 3: T7 stats calculatedAt timestamp (+1000ms must reject; integer/float exactness).
     let t7 = load_fixture("bt-t7-row-stats-multi-token-001.json");
     let mut t7m = t7.clone();
@@ -806,6 +817,7 @@ fn m2_t5_t7_row_tamper_negative_controls() {
         &t7m["expected"]["experimentStats"],
         "t7 stats calculatedAt",
     );
+    rejects_via_replay(&t7m, "experimentStats", "t7 replay stats calculatedAt");
     // Field tamper 4: numeric stats value tamper beyond 1e-9 tolerance.
     let mut t7n = t7.clone();
     t7n["expected"]["experimentStats"]["bnbChange"] = json!(0.05000001);
@@ -814,6 +826,7 @@ fn m2_t5_t7_row_tamper_negative_controls() {
         &t7n["expected"]["experimentStats"],
         "t7 stats bnbChange",
     );
+    rejects_via_replay(&t7n, "experimentStats", "t7 replay stats bnbChange");
 }
 
 #[test]

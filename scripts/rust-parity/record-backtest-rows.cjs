@@ -18,7 +18,14 @@
  *
  * Usage:
  *   node scripts/rust-parity/record-backtest-rows.cjs [--out <dir>]
- *        [--only <id|prefix>] [--check]
+ *        [--only <id|prefix>[,<id|prefix>...]] [--check]
+ * `--only` is repeatable and accepts comma-separated ids or unique prefixes;
+ * duplicate matches are deduplicated. Every selected scenario is always
+ * re-recorded and written (even when <out>/index.json already exists), with
+ * its index entry updated; non-selected entries/files are preserved. When
+ * <out> is the default dir, the parent fixture-index.json selected entries
+ * are synced too. `--check --only` verifies only the selected ids (fixture
+ * bytes + their index/parent entries) and fails on drift/missing/unknown id.
  * Default out: rust/fixtures/backtest/M2-T5T7-rows
  */
 process.env.TZ = 'UTC';
@@ -38,14 +45,20 @@ const VERSIONS = { PT: 'PT333', SPT: 'SPT8', FP: 'FP183', CF: 'CF1', AF: 'AF3', 
 const T0 = 1_700_000_000_000;
 
 function parseArgs(argv) {
-    const out = { out: DEFAULT_OUT, check: false, only: null };
+    const out = { out: DEFAULT_OUT, check: false, only: [] };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--check') out.check = true;
-        else if (a === '--out') out.out = path.resolve(argv[++i]);
-        else if (a === '--only') out.only = argv[++i];
-        else if (a === '--help' || a === '-h') {
-            console.log('usage: node scripts/rust-parity/record-backtest-rows.cjs [--out <dir>] [--only <id|prefix>] [--check]');
+        else if (a === '--out') {
+            const v = argv[++i];
+            if (!v || v.startsWith('--')) { console.error('--out requires a directory'); process.exit(2); }
+            out.out = path.resolve(v);
+        } else if (a === '--only') {
+            const v = argv[++i];
+            if (!v || v.startsWith('--')) { console.error('--only requires <id|prefix>'); process.exit(2); }
+            out.only.push(v);
+        } else if (a === '--help' || a === '-h') {
+            console.log('usage: node scripts/rust-parity/record-backtest-rows.cjs [--out <dir>] [--only <id|prefix>[,<id|prefix>...]] [--check]');
             process.exit(0);
         } else {
             console.error(`unknown argument: ${a}`);
@@ -55,6 +68,18 @@ function parseArgs(argv) {
     return out;
 }
 const ARGS = parseArgs(process.argv.slice(2));
+const ONLY_TOKENS = (() => {
+    const toks = [];
+    for (const raw of ARGS.only) {
+        for (const part of String(raw).split(',')) {
+            const t = part.trim();
+            if (!t) { console.error(`--only: empty id in "${raw}"`); process.exit(2); }
+            if (!toks.includes(t)) toks.push(t);
+        }
+    }
+    return toks;
+})();
+const HAS_ONLY = ONLY_TOKENS.length > 0;
 
 function sha256(buf) { return nodeCrypto.createHash('sha256').update(buf).digest('hex'); }
 function jsonText(v) { return JSON.stringify(v, null, 2) + '\n'; }
@@ -691,7 +716,11 @@ function buildScenarios() {
         list.push(sc);
     }
 
-    // T7-1: cards sizing + cooldown partial then full close.
+    // T7-1: cards sizing + cooldown partial then full close. Covers
+    // cardTrade/sellPercentage/cooldown/multi-leg partial sell; its only
+    // snapshot is at T0 (pre-trade total_value=100) so fees are not visible
+    // here (fee impact is covered by T7-2's second snapshot), and the round
+    // ledger/completedPairs is in-memory only (no DB row in any fixture).
     {
         const sc = baseScenario('bt-t7-row-fee-cards-partial-sell-001', 'T7 row-exact: cards 4 buy (perCardBNB 0.05), sell cards=2 cooldownSec=10 partial then full close (cardTrade metadata, fees, stats).');
         sc.positionManagement = { perCardBNB: 0.05 };
@@ -796,49 +825,56 @@ function baseDoc(sc, run) {
 
 async function main() {
     const scenarios = buildScenarios();
+    const scenarioIds = scenarios.map((sc) => sc.fixtureId);
+    const unmatched = ONLY_TOKENS.filter((t) => !scenarioIds.some((id) => id === t || id.startsWith(t)));
+    if (unmatched.length) {
+        console.error(`[record-backtest-rows] --only no match: ${unmatched.join(', ')}`);
+        process.exit(1);
+    }
+    const selectedScenarios = HAS_ONLY
+        ? scenarios.filter((sc) => ONLY_TOKENS.some((t) => sc.fixtureId === t || sc.fixtureId.startsWith(t)))
+        : scenarios;
     const docs = [];
     try {
-        for (const sc of scenarios) {
-            if (ARGS.only && sc.fixtureId !== ARGS.only && !sc.fixtureId.startsWith(ARGS.only)) continue;
+        for (const sc of selectedScenarios) {
             const run = await runScenario(sc, env);
             docs.push(baseDoc(sc, run));
         }
     } finally {
         env.uninstall();
     }
-    if (ARGS.only && docs.length === 0) {
-        console.error(`[record-backtest-rows] --only no match ${ARGS.only}`);
-        process.exit(1);
-    }
     const entries = docs.map((doc) => {
         const text = jsonText(doc);
-        return { doc, text, bytes: Buffer.from(text, 'utf8') };
-    }).sort((a, b) => (a.doc.fixtureId < b.doc.fixtureId ? -1 : a.doc.fixtureId > b.doc.fixtureId ? 1 : 0));
-    if (ARGS.only && fs.existsSync(path.join(ARGS.out, 'index.json'))) {
-        const prev = JSON.parse(fs.readFileSync(path.join(ARGS.out, 'index.json'), 'utf8'));
-        const merged = new Map((prev.fixtures || []).map((e) => [e.id, e]));
-        for (const e of entries) {
-            merged.set(e.doc.fixtureId, {
-                id: e.doc.fixtureId,
-                file: `${e.doc.fixtureId}.json`,
-                sha256: sha256(e.bytes),
-                slice: e.doc.slice,
-                expectMode: e.doc.expectMode,
-                coverage: e.doc.coverage,
-            });
+        const bytes = Buffer.from(text, 'utf8');
+        return {
+            doc,
+            text,
+            bytes,
+            meta: {
+                id: doc.fixtureId,
+                file: `${doc.fixtureId}.json`,
+                sha256: sha256(bytes),
+                slice: doc.slice,
+                expectMode: doc.expectMode,
+                coverage: doc.coverage,
+            },
+        };
+    }).sort((a, b) => (a.meta.id < b.meta.id ? -1 : a.meta.id > b.meta.id ? 1 : 0));
+
+    const indexPath = path.join(ARGS.out, 'index.json');
+    const existingIndex = HAS_ONLY && fs.existsSync(indexPath)
+        ? JSON.parse(fs.readFileSync(indexPath, 'utf8'))
+        : null;
+    let indexFixtures;
+    if (HAS_ONLY && existingIndex) {
+        const merged = new Map();
+        for (const e of entries) merged.set(e.meta.id, e.meta);
+        for (const prev of existingIndex.fixtures || []) {
+            if (prev && prev.id && !merged.has(prev.id)) merged.set(prev.id, prev);
         }
-        entries.splice(0, entries.length);
-        for (const e of [...merged.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-            const filePath = path.join(ARGS.out, e.file);
-            if (!fs.existsSync(filePath)) throw new Error(`--only: indexed fixture missing on disk: ${e.file}`);
-            const bytes = fs.readFileSync(filePath);
-            entries.push({
-                doc: { fixtureId: e.id },
-                text: bytes.toString('utf8'),
-                bytes,
-                oldEntry: e,
-            });
-        }
+        indexFixtures = [...merged.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    } else {
+        indexFixtures = entries.map((e) => e.meta);
     }
     const index = {
         schemaVersion: 1,
@@ -848,24 +884,21 @@ async function main() {
         locale: 'C.UTF-8',
         tz: 'UTC',
         versions: { ...VERSIONS },
-        fixtures: entries.map((e) => e.oldEntry || {
-            id: e.doc.fixtureId,
-            file: `${e.doc.fixtureId}.json`,
-            sha256: sha256(e.bytes),
-            slice: e.doc.slice,
-            expectMode: e.doc.expectMode,
-            coverage: e.doc.coverage,
-        }),
+        fixtures: indexFixtures,
     };
     const indexText = jsonText(index);
     const parentPath = path.join(ROOT, 'rust/fixtures/backtest/fixture-index.json');
-    function buildParentText() {
-        const parent = JSON.parse(fs.readFileSync(parentPath, 'utf8'));
-        const ids = new Set(index.fixtures.map((e) => e.id));
+    const isDefaultOut = ARGS.out === DEFAULT_OUT;
+    function readParent() {
+        return JSON.parse(fs.readFileSync(parentPath, 'utf8'));
+    }
+    function buildFullParentText() {
+        const parent = readParent();
+        const ids = new Set(indexFixtures.map((e) => e.id));
         parent.fixtures = (parent.fixtures || []).filter(
             (e) => e.slice !== 'M2-T5T7-rows' && e.id !== 'M2-T5T7-rows' && !ids.has(e.id),
         );
-        for (const e of index.fixtures) {
+        for (const e of indexFixtures) {
             parent.fixtures.push({
                 id: e.id,
                 file: `M2-T5T7-rows/${e.file}`,
@@ -878,39 +911,123 @@ async function main() {
         }
         return jsonText(parent);
     }
-    const checkParent = ARGS.out === DEFAULT_OUT && !ARGS.only;
+    // --only parent sync: update selected entries in place (no reordering, no
+    // touching other slices); append if the parent does not register them yet.
+    function buildOnlyParentText() {
+        const parent = readParent();
+        const fixtures = parent.fixtures || (parent.fixtures = []);
+        for (const e of entries.map((x) => x.meta)) {
+            const existing = fixtures.find((x) => x && x.id === e.id);
+            if (existing) {
+                existing.id = e.id;
+                existing.file = `M2-T5T7-rows/${e.file}`;
+                existing.sha256 = e.sha256;
+                existing.slice = e.slice;
+                existing.expectMode = e.expectMode;
+                existing.coverage = e.coverage;
+                if (existing.status === undefined) existing.status = 'pending-pm-registration';
+            } else {
+                fixtures.push({
+                    id: e.id,
+                    file: `M2-T5T7-rows/${e.file}`,
+                    sha256: e.sha256,
+                    slice: e.slice,
+                    expectMode: e.expectMode,
+                    coverage: e.coverage,
+                    status: 'pending-pm-registration',
+                });
+            }
+        }
+        return jsonText(parent);
+    }
+    function parentEntryErrors() {
+        const errs = [];
+        if (!fs.existsSync(parentPath)) return ['missing parent fixture-index.json'];
+        let parent;
+        try { parent = readParent(); } catch (err) { return [`invalid parent fixture-index.json: ${err.message}`]; }
+        const pfx = Array.isArray(parent.fixtures) ? parent.fixtures : [];
+        for (const e of entries.map((x) => x.meta)) {
+            const matches = pfx.filter((x) => x && x.id === e.id);
+            if (!matches.length) { errs.push(`parent fixture-index.json missing entry ${e.id}`); continue; }
+            if (matches.length > 1) errs.push(`parent fixture-index.json duplicate entry ${e.id}`);
+            const pe = matches[0];
+            const expectedFile = `M2-T5T7-rows/${e.file}`;
+            if (pe.file !== expectedFile) errs.push(`parent entry drift ${e.id}: file expected ${expectedFile} actual ${pe.file}`);
+            if (pe.sha256 !== e.sha256) errs.push(`parent entry drift ${e.id}: sha256 expected ${e.sha256} actual ${pe.sha256}`);
+            if (pe.slice !== e.slice) errs.push(`parent entry drift ${e.id}: slice expected ${e.slice} actual ${pe.slice}`);
+            if (pe.expectMode !== e.expectMode) errs.push(`parent entry drift ${e.id}: expectMode expected ${e.expectMode} actual ${pe.expectMode}`);
+            if (JSON.stringify(pe.coverage) !== JSON.stringify(e.coverage)) errs.push(`parent entry drift ${e.id}: coverage mismatch`);
+        }
+        return errs;
+    }
     if (ARGS.check) {
         const errs = [];
-        for (const e of entries) {
-            const p = path.join(ARGS.out, `${e.doc.fixtureId}.json`);
-            if (!fs.existsSync(p)) { errs.push(`missing ${e.doc.fixtureId}.json`); continue; }
-            if (!e.oldEntry && fs.readFileSync(p, 'utf8') !== e.text) errs.push(`drift ${e.doc.fixtureId}.json`);
+        if (HAS_ONLY) {
+            const idxP = indexPath;
+            let diskIndex = null;
+            if (!fs.existsSync(idxP)) errs.push('missing index.json');
+            else {
+                try { diskIndex = JSON.parse(fs.readFileSync(idxP, 'utf8')); }
+                catch (err) { errs.push(`invalid index.json: ${err.message}`); }
+            }
+            const diskById = diskIndex ? new Map((diskIndex.fixtures || []).filter(Boolean).map((e) => [e.id, e])) : null;
+            for (const e of entries) {
+                const m = e.meta;
+                const p = path.join(ARGS.out, m.file);
+                let diskSha = null;
+                if (!fs.existsSync(p)) {
+                    errs.push(`missing ${m.file}`);
+                } else {
+                    const diskBytes = fs.readFileSync(p);
+                    diskSha = sha256(diskBytes);
+                    if (diskBytes.toString('utf8') !== e.text) errs.push(`drift ${m.file}`);
+                }
+                if (!diskById) continue;
+                const ie = diskById.get(m.id);
+                if (!ie) { errs.push(`index.json missing entry ${m.id}`); continue; }
+                if (ie.file !== m.file) errs.push(`index entry drift ${m.id}: file expected ${m.file} actual ${ie.file}`);
+                if (ie.sha256 !== m.sha256) errs.push(`index entry drift ${m.id}: sha256 expected ${m.sha256} actual ${ie.sha256}`);
+                if (ie.slice !== m.slice) errs.push(`index entry drift ${m.id}: slice expected ${m.slice} actual ${ie.slice}`);
+                if (ie.expectMode !== m.expectMode) errs.push(`index entry drift ${m.id}: expectMode expected ${m.expectMode} actual ${ie.expectMode}`);
+                if (JSON.stringify(ie.coverage) !== JSON.stringify(m.coverage)) errs.push(`index entry drift ${m.id}: coverage mismatch`);
+                if (diskSha !== null && ie.sha256 !== diskSha) {
+                    errs.push(`index entry sha256 mismatch disk ${m.id}: index ${ie.sha256} disk ${diskSha}`);
+                }
+            }
+            if (isDefaultOut) errs.push(...parentEntryErrors());
+            if (errs.length) { console.error('[record-backtest-rows] --check FAILED:\n' + errs.map((x) => '  - ' + x).join('\n')); process.exit(1); }
+            const total = diskIndex && Array.isArray(diskIndex.fixtures)
+                ? diskIndex.fixtures.filter(Boolean).length : entries.length;
+            const ids = entries.map((e) => e.meta.id);
+            console.log(`[record-backtest-rows] --check OK: selected ${entries.length}/${total} fixtures (${ids.join(', ')}), index entries byte-identical${isDefaultOut ? ', parent fixture-index.json entries consistent' : ''}`);
+            return;
         }
-        const idxP = path.join(ARGS.out, 'index.json');
+        for (const e of entries) {
+            const p = path.join(ARGS.out, e.meta.file);
+            if (!fs.existsSync(p)) { errs.push(`missing ${e.meta.file}`); continue; }
+            if (fs.readFileSync(p, 'utf8') !== e.text) errs.push(`drift ${e.meta.file}`);
+        }
+        const idxP = indexPath;
         if (!fs.existsSync(idxP) || fs.readFileSync(idxP, 'utf8') !== indexText) errs.push('index.json drift');
-        if (!ARGS.only && fs.existsSync(ARGS.out)) {
-            const indexed = new Set(entries.map((e) => `${e.doc.fixtureId}.json`));
+        if (fs.existsSync(ARGS.out)) {
+            const indexed = new Set(entries.map((e) => e.meta.file));
             for (const f of fs.readdirSync(ARGS.out).filter((x) => x.endsWith('.json'))) {
                 if (f === 'index.json') continue;
                 if (!indexed.has(f)) errs.push(`unindexed fixture file: ${f}`);
             }
         }
-        if (checkParent && fs.readFileSync(parentPath, 'utf8') !== buildParentText()) {
+        if (isDefaultOut && fs.readFileSync(parentPath, 'utf8') !== buildFullParentText()) {
             errs.push('parent fixture-index.json drift');
         }
-        if (errs.length) { console.error('[record-backtest-rows] --check FAILED:\n' + errs.map((e) => '  - ' + e).join('\n')); process.exit(1); }
+        if (errs.length) { console.error('[record-backtest-rows] --check FAILED:\n' + errs.map((x) => '  - ' + x).join('\n')); process.exit(1); }
         console.log(`[record-backtest-rows] --check OK: ${entries.length} fixtures, index byte-identical`);
         return;
     }
     fs.mkdirSync(ARGS.out, { recursive: true });
-    for (const e of entries) {
-        if (e.oldEntry) continue;
-        fs.writeFileSync(path.join(ARGS.out, `${e.doc.fixtureId}.json`), e.text, 'utf8');
-    }
-    fs.writeFileSync(path.join(ARGS.out, 'index.json'), indexText, 'utf8');
-    if (checkParent) fs.writeFileSync(parentPath, buildParentText(), 'utf8');
-    const written = entries.filter((e) => !e.oldEntry).length;
-    console.log(`[record-backtest-rows] wrote ${written} fixtures + index (${entries.length} indexed) → ${path.relative(ROOT, ARGS.out)}/${checkParent ? ' (+ parent fixture-index.json)' : ''}`);
+    for (const e of entries) fs.writeFileSync(path.join(ARGS.out, e.meta.file), e.text, 'utf8');
+    fs.writeFileSync(indexPath, indexText, 'utf8');
+    if (isDefaultOut) fs.writeFileSync(parentPath, HAS_ONLY ? buildOnlyParentText() : buildFullParentText(), 'utf8');
+    console.log(`[record-backtest-rows] wrote ${entries.length} fixture${entries.length === 1 ? '' : 's'} + index (${indexFixtures.length} indexed) → ${path.relative(ROOT, ARGS.out)}/${isDefaultOut ? ' (+ parent fixture-index.json)' : ''}`);
 }
 
 main().catch((e) => {
