@@ -8,6 +8,17 @@
 const fs = require('fs');
 const path = require('path');
 
+if (require.main === module) {
+  const { runToolDispatch } = require('../lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'buy-point/build-set-signals.cjs',
+    wt: path.join(__dirname, '..', '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['buy-point', 'build-set-signals', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 const SETS_DIR = path.join(__dirname, 'sets');
 const args = process.argv.slice(2);
 const setName = (args[args.indexOf('--set') + 1] || '');

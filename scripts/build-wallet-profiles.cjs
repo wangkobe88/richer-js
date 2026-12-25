@@ -44,6 +44,17 @@ const readline = require('readline');
 const { pipeline } = require('stream/promises');
 const { Readable, once } = require('stream');
 
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'build-wallet-profiles',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['build-wallet-profiles', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '..', 'config', '.env') });
 
 const GlobalTickCache = require('./wallet-profiles/lib/tick-data-cache');

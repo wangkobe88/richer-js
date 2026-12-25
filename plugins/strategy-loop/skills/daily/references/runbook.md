@@ -52,6 +52,9 @@ ssh -i <KEY> -o StrictHostKeyChecking=no -o ConnectTimeout=15 <HOST> "
 
 注意：如果工作树已有已跟踪改动，先检查是否是并行会话的未提交内容，**不得 checkout -- 强丢**；停止并让用户处理。若工作树被旧跑批占用，等结束或换配置的新 WT。
 
+**Rust 工具默认（2026-12-25）**：本 runbook 的回测跑批与只读工具入口默认走 `richer-cli`（Rust）。工作树首次跑前建议预构建一次：
+`source ~/.cargo/env && cargo build --manifest-path rust/Cargo.toml --release --offline --locked -p richer-cli --bin richer-cli`（产物 `rust/target/release/richer-cli`；也可 `RICHER_CLI_BIN=<path>` 指定）。runner/工具缺失或源码更新时会自动离线构建（可能耗时数分钟，失败 fail-loud 不静默回退）；需回退 JS 时显式传 `--engine=js` / `ENGINE=js`（runner）或 `--engine=js` / `RICHER_TOOL_ENGINE=js`（工具）。完整工具映射与未切清单见插件 README 与 `docs/rust-migration/gates/agent-team-rust-tools-switch-report.md`。
+
 预检（读取基线模板、版本、是否有 backtest 在跑）：
 
 ```bash
@@ -89,6 +92,7 @@ ssh ... "cd <WT> && setsid nohup env EXPECT_FP=<FP> MAX_CONCURRENT=<n> FROZEN_MO
   > logs/run-parallel-<RUN_ID>.out 2>&1 < /dev/null &"
 ```
 
+- **引擎**：默认 `ENGINE=rust`（spawn `[<richer-cli>, backtest, -e <id>, --force]`）；done 文件/summary 追加 `ENGINE=rust`，并记录二进制路径/sha256/HEAD。回退 JS 传 `--engine=js` 或 `ENGINE=js`；Rust 二进制/构建失败直接 fail-loud（不会自动切 JS）。`RICHER_CLI_BIN` 优先，其次 `WT/rust/target/release/richer-cli`，缺失/过期自动离线构建。
 - `MAX_CONCURRENT` 取配置 `baseline.runner.maxConcurrent`（缺省 **2**；182 为 4 vCPU / 15GB，上限 **3**，严禁更高）；frozen 任务只读可并发，同 scope 首个 warm 仍由 planner 串行。
 - 写缓冲已加信号更新并发帽（8）+ 瞬断退避重试（`BacktestWriteBuffer`，2026-12-20 回测并发化 A）——这是并发 2 的前提；若运行日志有 `[ERROR]` / `WRITE_FAIL` 仍按闸门判失败，不得忽略。
 
@@ -130,6 +134,7 @@ node plugins/strategy-loop/scripts/run-state.cjs set --state strategy-loop-runs/
 ssh ... "cd <WT> && node scripts/golden-dog-miss/run.mjs --exp <baseline.expIds[wkey]> \
   --pack <pack.name> --min-gain <minGain> --exclude-cat <excludeCat> --deep"
 ```
+（`run.mjs` 默认转调 `richer-cli golden-dog-miss`；回退 JS 用 `--engine=js` 或 `RICHER_TOOL_ENGINE=js`。`build-token-profiles.cjs` 补 profile 默认转调 `richer-cli build-token-profiles`，输出协议行与 daily `parse.js` 同文。）
 
 输出目录会打印 `== 输出 == <WT>/scripts/golden-dog-miss/data/<ts>/`；把 `golden-dogs.json` 与 `report.md` 拉回 `strategy-loop-runs/<RUN_ID>/golden-dog-<wkey>/`：
 

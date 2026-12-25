@@ -36,6 +36,7 @@ Track A（已有 pointType 改进：收紧 + 误伤放宽）由 `loop-pointtype-
 node scripts/golden-dog-miss/run.mjs --exp <该窗基线实验 id> --pack <pack.name> \
   --min-gain <minGain> --exclude-cat <excludeCat> --deep
 ```
+（默认转调 `richer-cli golden-dog-miss`；`--engine=js` / `RICHER_TOOL_ENGINE=js` 回退 JS；二进制/自动构建规则同 runner。`scripts/build-token-profiles.cjs` 默认 Rust，`build-token-profiles --experiment <id>` 输出协议不变。）
 
 把产物 `golden-dogs.json` / `report.md` 拉到 `<RUN_DIR>/golden-dog-<wkey>/`。**必须用 `--exp`**（不要用 `--window`）。
 

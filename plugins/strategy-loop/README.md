@@ -165,6 +165,12 @@ claude --plugin-dir ./plugins/strategy-loop
 - `scripts/case-inspect.cjs`：实验 Case 数据包检查器（182 只读；买入记录/全部信号与门链/前期 ticks/1m/5m K 线/流动性阶段/参与结构/信号前后价格与 MFE/MAE）。
 - `scripts/live-supervisor.cjs`：实盘监督员核心（只读；持续/单次轮询当前 live 实验 trades，FIFO 回合归因检出已平仓损失票，落 case packet 并通过 team-bus 发 `loss_case_alert` 通知 `loop-case-analyst` 与 `loop-lead`；纯函数可零 DB 单测）。
 
+## 工具入口：Rust 默认（2026-12-25）
+
+- **回测跑批器** `scripts/run-backtests-parallel.cjs` / `scripts/tmp-run-backtests-serial.sh` 默认 `ENGINE=rust`（`richer-cli backtest -e <id> --force`）；显式 `--engine=js` 或 `ENGINE=js` 回退原 JS 引擎。二进制 `RICHER_CLI_BIN`（次选 `RICHER_BIN`）→ `<WT>/rust/target/release/richer-cli`；缺失或源码比二进制新时自动在 WT 内离线构建（`cargo build --release --offline --locked --manifest-path rust/Cargo.toml -p richer-cli --bin richer-cli`，尊重 `CARGO`/`CARGO_TARGET_DIR`），失败 fail-loud 不静默回退。runner 打印 `git rev-parse HEAD` + 二进制 sha256 审计，done/summary 追加 `ENGINE=...`。
+- **只读/确定性分析工具**默认转调 `richer-cli`（`--engine=js` 或 `RICHER_TOOL_ENGINE=js` 回退 JS；二进制/自动构建规则同上，共享 helper `scripts/lib/richer-tool-dispatch.cjs`）：`golden-dog-miss/run.mjs`（`golden-dog-miss`）、`cheat-detection/run.mjs`（`cheat-regression`：仅 `--list`/`--dry`/`--experiment --dry`；实时 Jev 的裸 run/`--add`/`--update-expect` 留 JS）、`scan-unknown-factor-conditions.cjs`（`scan-unknown-factors`）、`gmgn-token-forensics.cjs`（`gmgn-token-forensics`；`--fetch-miss` 留 JS）、`build-token-profiles.cjs`（`build-token-profiles`）、`build-wallet-profiles.cjs`（`build-wallet-profiles`）、`build-gmgn-wallet-profiles.cjs`（`build-gmgn-wallet-profiles`；`--commit` 留 JS）、`tmp-noconv-tokens.cjs`（`noconv-tokens`）、`tmp-noconv-exptypes.cjs`（`exp-types`）、`buy-point/build-set.mjs`（`buy-point build-set`）、`buy-point/build-set-signals.cjs`（`buy-point build-set-signals`）、`buy-point/run.mjs`（`buy-point run --dry`；非 dry 留 JS）。Rust 未覆盖的模式默认回落 JS 并在 stderr 明示 reason；显式指定 Rust 时 fail-loud exit 2。
+- **未切工具（仍 JS）**：`tmp-round-pnl.cjs`、`plugins/strategy-loop/scripts/analyze-windows.cjs` / `analyze-sell.cjs` / `case-inspect.cjs` / `golden-block-scan.cjs` / `golden-shape-scan.cjs` / `live-status.cjs` / `live-supervisor.cjs` / `inspect-baseline.cjs`（直接 JS DB 查询，无等价 Rust CLI）；`backtest-token-case.cjs`、`clone-experiment.cjs`、`tmp-mm-set-window.cjs`、`sync-case-collection.cjs`、`deploy-*`、`exp-cleanup.cjs`（写库/建行/删行工具留 JS）。完整映射、182 预构建与残余见 `docs/rust-migration/gates/agent-team-rust-tools-switch-report.md`。
+
 ## 纪律
 
 完整方法论与红线见 `docs/链上量化交易方法论.md` 与插件内 `skills/daily/SKILL.md` / `references/runbook.md`。要点：

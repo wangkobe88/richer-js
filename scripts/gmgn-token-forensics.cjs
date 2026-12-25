@@ -17,6 +17,24 @@
 'use strict';
 
 const path = require('path');
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  function _hasFetchMissFlag(args) {
+    const i = args.indexOf('--fetch-miss');
+    if (i < 0) return false;
+    const v = args[i + 1];
+    return v === undefined || v.startsWith('--');
+  }
+  const _dispatch = runToolDispatch({
+    name: 'gmgn-token-forensics',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => (_hasFetchMissFlag(args) ? null : ['gmgn-token-forensics', ...args]),
+    unsupportedReason: '--fetch-miss 走 GMGN HTTP + 写库，未在 182 实测（DB-only 只读已切 Rust）',
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '..', 'config', '.env') });
 
 function arg(name, def) {

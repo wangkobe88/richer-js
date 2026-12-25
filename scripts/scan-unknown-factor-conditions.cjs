@@ -11,6 +11,17 @@
 // 用法：node scripts/scan-unknown-factor-conditions.cjs   （本地/182 均可，小结果）
 // ============================================================================
 const path = require('path');
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'scan-unknown-factor-conditions',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['scan-unknown-factors', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '../config/.env') });
 
 const { ConditionEvaluator } = require('../src/strategies/ConditionEvaluator');

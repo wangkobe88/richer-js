@@ -25,7 +25,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 按 runbook「阶段 A」执行：
 1. A2：在 182 创建/复用隔离 worktree（按 commit；node_modules 软链主树；复制 config/.env；按配置软链 tick cache）→ 干净断言 → `git checkout --detach <commit>` + HEAD 硬断言 → `inspect-baseline.cjs` 预检（runningBacktests 为空、模板为 backtest、记录 PT/FP/SPT/主包版本、核对有效激活类型）。
 2. A3：逐窗 `clone-experiment.cjs` 克隆 5 条并 `tmp-mm-set-window.cjs` 写窗口（必须看到 `SET_WINDOW_OK`）；已建但未跑的 stopped 空行保留，不删除。
-3. A4：`run-backtests-parallel.cjs` 后台跑五条（setsid nohup，日志重定向），按短轮询等待 `PARALLEL_DONE`；逐条读 `*-done.txt` 硬断言：`RC=0`、`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`、有「收益统计已写入」、引擎横幅含期望 PT 与主包版本。
+3. A4：`run-backtests-parallel.cjs` 后台跑五条（setsid nohup，日志重定向），按短轮询等待 `PARALLEL_DONE`；逐条读 `*-done.txt` 硬断言：`RC=0`、`ERROR=0 WRITE_FAIL=0 GATE_EXC=0`、有「收益统计已写入」、引擎横幅含期望 PT 与主包版本、`ENGINE=rust`（默认引擎）。**默认 Rust**（`richer-cli backtest -e <id> --force`，二进制 `RICHER_CLI_BIN` → `WT/rust/target/release/richer-cli`，缺失/过期自动离线构建，失败 fail-loud）；需回退 JS 显式 `--engine=js`/`ENGINE=js`。工作树首次跑前可预构建 `cargo build --manifest-path rust/Cargo.toml --release --offline --locked -p richer-cli --bin richer-cli`（详见 runbook A2/A4 与 `docs/rust-migration/gates/agent-team-rust-tools-switch-report.md`）。
 4. A5：在 182 工作树运行 `analyze-windows.cjs all --ids ... --keys w0,w1,w2,w3,w4 --out ...`；把 analysis.json 拉到 `<RUN_DIR>/analysis.json`；核对每个实验 `reconcile.mismatchTokens===0 / officialErrors===0 / unmatchedBuyTrades===0 / unmatchedRounds===0`。
 
 ## 阶段 C：五窗 A/B（mode=ab）

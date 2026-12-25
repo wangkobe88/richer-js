@@ -49,6 +49,16 @@ import {
 // mine-ladder 是 ESM（export），须静态 import，不能 createRequire（require 只吃 CJS）
 import { mineLadderPoints } from '../buy-point/mine-ladder.mjs';
 
+// 默认转调 Rust（richer-cli golden-dog-miss）；--engine=js / RICHER_TOOL_ENGINE=js 走原 JS 实现。
+const { runToolDispatch } = require_('../lib/richer-tool-dispatch.cjs');
+const _dispatch = runToolDispatch({
+  name: 'golden-dog-miss',
+  wt: path.resolve(__dirname, '..', '..'),
+  argv: process.argv.slice(2),
+  rustArgs: (args) => ['golden-dog-miss', ...args],
+});
+if (_dispatch.handled) process.exit(_dispatch.exitCode);
+
 // dotenv 显式绝对路径加载（dbManager 内部 ./config/.env 依赖 CWD，这里兜底对齐 sibling 工具）
 require_('dotenv').config({ path: path.join(__dirname, '../../config/.env') });
 

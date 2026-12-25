@@ -36,6 +36,25 @@
 
 const path = require('path');
 
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  function _hasCommitFlag(args) {
+    const i = args.indexOf('--commit');
+    if (i < 0) return false;
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith('--')) return true;
+    return v === 'true';
+  }
+  const _dispatch = runToolDispatch({
+    name: 'build-gmgn-wallet-profiles',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => (_hasCommitFlag(args) ? null : ['build-gmgn-wallet-profiles', ...args]),
+    unsupportedReason: '--commit 走 GMGN HTTP + 写库，未在 182 实测（只读 dry-run 已切 Rust）',
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '..', 'config', '.env') });
 
 const PAGE_SIZE = 1000;   // PostgREST max-rows=1000 红线（keyset 分页）

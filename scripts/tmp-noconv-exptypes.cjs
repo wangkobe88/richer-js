@@ -6,6 +6,17 @@
 // 否则会出现「注册表关了、实验里还开着」的假零效应。有效表走引擎同款入口
 // resolvePointTypeOverride → effectivePointTypeActive（未列出的类型沿用注册表缺省）。
 const path = require('path');
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'tmp-noconv-exptypes',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['exp-types', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '..', 'config/.env') });
 const { dbManager } = require(path.join(__dirname, '..', 'src/services/dbManager.js'));
 const R = require(path.join(__dirname, '..', 'src/market-analysis/point-type-router.js'));
