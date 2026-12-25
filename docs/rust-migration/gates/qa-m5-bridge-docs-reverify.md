@@ -1,4 +1,4 @@
-# QA 独立文档级复验：M5 bridge N-R1 文档合并回归修复（轮次 1 `04971dfca` → 轮次 2 `2ad5b117e`）
+# QA 独立文档级复验：M5 bridge N-R1 文档合并回归修复（轮次 1 `04971dfca` → 轮次 2 `2ad5b117e` → 最终 `af64b26d1`）
 
 - 验证人：rm-qa
 - 日期：2026-12-25
@@ -7,7 +7,8 @@
 - 隔离快照：`git worktree add -b qa/m5-bridge-docs-reverify /private/tmp/qa-m5-bridge-docs-reverify 04971dfca`（只提交本报告，不 push，不改 main）
 - 范围与环境：仅文档级复验 N-R1；不重跑全量测试、不改代码、零 DB/网络。macOS Darwin arm64；git 2.39.3；node v23.4.0。复验时主仓 `main` 已由并行同步推进到 `f38944729`（含 `04971dfca`，后两个提交为 M3 tools specSha/文档小更新，未触及本报告发现的 collector-core / external-market / traders-live 位置）；本报告结论锚定被测提交 `04971dfca`。
 - **结论（轮次 1，对象 `04971dfca`）：FAIL（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）** —— 代码/测试/fixtures 未被改动、README M5 附录三节已恢复且标题已更新，但 N-R1 仍有未闭合的文档残留：前序报告点名的 `collector-core.md §15.7` N10「本 §15.5/15.6」未改；恢复后的 README M5 附录新增两处指向 `collector-core §15.6`（应为 §15.7）；附录残留句仍写「已修复待复验」；多处状态标题仍写「待复验」。
-- **最新复验（轮次 2，对象 main `2ad5b117e`，见 §4）：FAIL（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）** —— 轮次 1 的 N-R1-1/2/3 均已闭合；但 `2ad5b117e` 把 README M4 残余收口节两处应指向 collector-core §15.6 的引用误改为 §15.7（§15.6=M4 残余、§15.7=M5 bridge 修复），仍属 N-R1 同类的章节引用错位；其余 README 顶部 PM r5 陈旧项按约定属待 PM r6 同步、不阻断 N-R1。
+- **复验轮次 2（对象 main `2ad5b117e`，历史记录，见 §4）：FAIL（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）** —— 轮次 1 的 N-R1-1/2/3 均已闭合；但 `2ad5b117e` 把 README M4 残余收口节两处应指向 collector-core §15.6 的引用误改为 §15.7（§15.6=M4 残余、§15.7=M5 bridge 修复），仍属 N-R1 同类的章节引用错位；其余 README 顶部 PM r5 陈旧项按约定属待 PM r6 同步、不阻断 N-R1。
+- **最终复验（轮次 3，对象 main `af64b26d1`，见 §5）：PASS（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）** —— `cd567b59e` 已把 README M4 残余节两处引用改回 `collector-core §15.6`，`af64b26d1` 把 DIV-M4-006 README 状态同步为 `divergence.json` 的 accepted-lead；N-R1 全部残留项闭合，无新增文档回归，未改代码/测试/fixtures；PM r6 顶部陈旧项仍仅作非阻断记录。
 
 ## 1. 检查项与证据（轮次 1，对象 `04971dfca`）
 
@@ -69,4 +70,32 @@
 ### 4.4 轮次 2 修复建议与结论
 
 - 唯一 N-R1 本体缺口：`README.md:213`、`README.md:216` 两处「详见 collector-core §15.7」→「详见 collector-core §15.6」（纯文档两处，改后文档级复验即可判 PASS；其余 M5/15.5/15.7 引用与 M4 行状态已正确）。
-- **最终结论（对象 `2ad5b117e`）：FAIL（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）**。无代码/测试/fixtures 改动、无 Gate 宣称、零 DB/网络。
+- **复验轮次 2 结论（对象 `2ad5b117e`）：FAIL（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）**。无代码/测试/fixtures 改动、无 Gate 宣称、零 DB/网络。
+
+## 5. 复验轮次 3（最终）：对象 main `af64b26d1` — N-R1 闭合 PASS
+
+- 对象：main `af64b26d15274327545c37c3999e3927203de2f1`（父 `cd567b59e08e8ab8a1fb63eadce818101d414403`；复验分支已 rebase 至该提交）。
+- 增量：`cd567b59e`（`README.md` +1/-1：DIV-M4-006 与 M4 O1/O2 两处「详见 collector-core §15.7」→「§15.6」）；`af64b26d1`（`README.md` +1/-1：DIV-M4-006 README 状态「待 Lead/PM 裁定」→「`divergence.json` 已 accepted-lead，Lead ruling 2026-12-25」）。`git diff --name-status 2ad5b117e..af64b26d1` 仅 `docs/rust-migration/README.md`，无代码/测试/fixtures；零 DB/网络，未重跑测试。
+
+### 5.1 N-R1 逐项闭合核对
+
+| 项 | 状态 | 证据（@ `af64b26d1`） |
+|---|---|---|
+| 轮次 2 缺口 N-R1-5：README M4 残余节 §引用错位 | 闭合 | `README.md:213`（DIV-M4-006）与 `README.md:216`（M4 O1/O2）均已改回「详见 collector-core §15.6」；与 `collector-core.md:1359` §15.6（M4 残余收口）、`external-market.md:1368` r8 §15.6 一致 |
+| README M5 附录 §引用 | 闭合 | `README.md:208` 「列于 collector-core §15.7」+「详见 collector-core §15.7」；README 全文 §15.6 仅 213/216（M4 残余）正确命中，无 §15.5/15.6 残留 |
+| collector-core §15.5/§15.6/§15.7 | 闭合 | §15.5（1330）与 §15.7（1367）标题均标「已合并 `ed46705a2`；独立 QA 复验 B1/N1–N9/N11 闭合（文档 N-R1 已修）」；§15.6（1359）=M4 残余、§15.7（1367）=M5 B1+N 修复，15.1–15.7 编号唯一无冲突；§15.7 N10（1382）「本 §15.5/§15.7」 |
+| external-market / traders-live | 闭合 | r7（1363）与 §14（1712）标题已更新为已合并 `ed46705a2` + 复验闭合（文档 N-R1 已修）；external-market 1366、traders-live 1717/1718 均为 `collector-core §15.5/§15.7`；r8 §15.6（M4 残余）正确 |
+| README M5 附录标题/正文/状态 | 闭合 | 标题 202、第 208 行、第 209 行「独立 QA 首轮 FAIL 已修复并复验（B1/N1–N9/N11 闭合；文档 N-R1 已修）」一致；第 207/208/209 行三节齐全；附录无 `in_QA`/未开始；旧计数 5/2/21/839 仅在第 206 行且标注「交付自测数据，非独立 QA」；均不标 Gate |
+| README M4 行 / DIV-M4-006 状态与 divergence 一致 | 闭合 | 第 14 行已更新为 `ed46705a2` 修复 + 复验闭合；DIV-M4-006 README 状态 accepted-lead 与 `docs/rust-migration/divergence.json:358-362`（`status: accepted-lead (Lead ruling 2026-12-25 ...)`）一致 |
+| 代码/测试/fixtures 零改动 | PASS | 合并验证链 `2ad5b117e..af64b26d1` 仅 README；此前 `04971dfca` / `2ad5b117e` 亦仅文档提交 |
+| 不标 Gate | PASS | README 与三 spec 均明示不构成 Gate 4/5 / M4/M5 Gate；无 Gate 完成宣称 |
+
+### 5.2 PM r6 非阻断记录（按协调约定不计入 N-R1 判定）
+
+- README 第 4 行仍「PM sync r5」最后同步；第 15 行 M5 行正文仍「独立 QA 未开始/未 PASS（in_QA）」+ 旧 5/2/21/839 +「bridge 残余」（与左格已更新状态不一致）；第 22/23 行并行分支、43/44 行树、46 行 M5 engine CLI、89 行命令注记、170 行 WIP、178 行 M4 fix 注记仍有 bridge/M3 旧 in_QA 或旧计数描述；M4 残余节标题仍写「未合 main / 未 push」。均属已知待 PM r6 统一同步，不构成 N-R1 本体矛盾。
+- 另记非阻断历史措辞：`collector-core.md:1359` §15.6 标题「未改 `divergence.json`」为当时历史描述（DIV-M4-006 后续已 accepted-lead）；不影响当前引用正确性。
+
+### 5.3 最终结论
+
+- **最终结论（对象 main `af64b26d1`）：PASS（范围限定：仅 N-R1 文档级复验；不构成代码/测试/ Gate 结论）**。轮次 1/2 报告的 N-R1-1..N-R1-5 全部闭合；README M5 附录三节、标题/正文状态、§15.5/§15.6/§15.7 交叉引用、collector-core 编号与标题、M4 残余 §15.6 引用、DIV-M4-006 accepted-lead 一致性均核对通过；无代码/测试/fixtures 改动、无 Gate 宣称、零 DB/网络。
+- 残余仅 §5.2 所列 PM r6 顶部/周边陈旧同步项（非阻断）。本报告仅文档级复验；不构成 M4 Gate 4 / M5 Gate 5，无真实 ANKR/DB/发单/182 影子验证。
