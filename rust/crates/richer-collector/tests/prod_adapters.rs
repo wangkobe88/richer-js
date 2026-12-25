@@ -2898,6 +2898,52 @@ fn evm_rpc_string_and_address_ethers_parity_edges() {
 }
 
 #[test]
+fn bare_abi_decode_ignores_trailing_word_but_rpc_decoders_are_strict() {
+    // N-R2 distinction: ethers ignores trailing static words; so does the
+    // bare ABI codec. Strict word-count checks live in the RPC decoders.
+    let w = |n: u64| format!("{:064x}", n);
+    let two_words = format!("0x{}{}", w(42), w(7));
+    let vals = richer_collector::abi::abi_decode(
+        &[richer_collector::abi::AbiType::Uint256],
+        &two_words,
+    )
+    .expect("bare abi_decode ignores trailing static word like ethers");
+    assert_eq!(vals.len(), 1);
+    assert_eq!(vals[0].as_uint_dec(), Some("42"));
+
+    let three_words = format!("0x{}{}{}", w(1), w(2), w(3));
+    let vals = richer_collector::abi::abi_decode(
+        &[
+            richer_collector::abi::AbiType::Uint256,
+            richer_collector::abi::AbiType::Uint256,
+        ],
+        &three_words,
+    )
+    .expect("two typed words with one trailing word");
+    assert_eq!(vals.len(), 2);
+    assert_eq!(vals[0].as_uint_dec(), Some("1"));
+    assert_eq!(vals[1].as_uint_dec(), Some("2"));
+
+    // Non-word-aligned trailing bytes still fail the bare codec (ethers
+    // BUFFER_OVERRUN parity).
+    assert!(richer_collector::abi::abi_decode(
+        &[richer_collector::abi::AbiType::Uint256],
+        &format!("0x{}ff", w(42)),
+    )
+    .is_err());
+
+    // Fixed-word RPC decoders enforce exact word count: 64-byte balanceOf
+    // result is rejected (not silently decoded to the first word).
+    let pool = "0x00000000000000000000000000000000000000f2";
+    let owner = "0x00000000000000000000000000000000000000c2";
+    let (rpc, _seen) = rpc_with_scripted(vec![Ok(Value::String(two_words))]);
+    assert!(
+        EvmRpc::balance_of(&rpc, pool, owner, BlockTag::Latest).is_err(),
+        "RPC decoder must reject trailing word in balanceOf result"
+    );
+}
+
+#[test]
 fn collector_rpc_for_platform_dual_backfill_provider_resolution() {
     let key = "ankrkey01234567890123456789";
     let ankr_ws = format!("wss://rpc.ankr.com/bsc/ws/{key}");

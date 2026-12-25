@@ -4,6 +4,8 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -53,17 +55,76 @@ fn parse_returns_redirect_without_location_as_final_response() {
     assert_eq!(body, b"abc");
     assert!(headers.iter().any(|(k, v)| k == "location" && v.is_empty()));
 
-    // Non-redirect 3xx statuses are final as-is (curl -L does not follow).
-    for (code, raw) in [
-        (300u16, b"HTTP/1.1 300 Multiple Choices\r\nContent-Length: 3\r\n\r\nabc".to_vec()),
-        (304u16, b"HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n".to_vec()),
+    // Any 3xx without/empty Location is final as-is: curl 8.9.1 `-L` only
+    // follows 3xx codes that carry a non-empty Location header.
+    for raw in [
+        b"HTTP/1.1 300 Multiple Choices\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        b"HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 305 Use Proxy\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        b"HTTP/1.1 306 Switch Proxy\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        b"HTTP/1.1 308 Permanent Redirect\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        b"HTTP/1.1 399 Unknown\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
     ] {
-        let (status, _headers, body) = parse_curl_stdout(raw).expect("3xx non-followed final");
-        assert_eq!(status, code);
-        if code == 300 {
+        let expected = raw
+            .split(|&b| b == b' ')
+            .nth(1)
+            .and_then(|s| std::str::from_utf8(s).ok())
+            .and_then(|s| s.parse::<u16>().ok())
+            .expect("test status code");
+        let has_body = !raw.ends_with(b"\r\n\r\n");
+        let (status, _headers, body) = parse_curl_stdout(raw).expect("3xx no-Location final");
+        assert_eq!(status, expected);
+        assert_eq!(body, if has_body { b"abc".to_vec() } else { Vec::new() });
+    }
+
+    // Empty and whitespace-only Location values are not followed either.
+    for code in [300u16, 304, 305, 306, 308, 399] {
+        for loc in ["Location: ", "Location:    "] {
+            let raw = format!(
+                "HTTP/1.1 {code} X\r\n{loc}\r\nContent-Length: 3\r\n\r\nabc"
+            )
+            .into_bytes();
+            let (status, headers, body) =
+                parse_curl_stdout(raw).expect("3xx empty Location is final");
+            assert_eq!(status, code);
             assert_eq!(body, b"abc");
+            assert!(headers.iter().any(|(k, v)| k == "location" && v.is_empty()));
         }
     }
+}
+
+#[test]
+fn parse_follows_any_3xx_with_location_until_final_response() {
+    // curl 8.9.1 `-L` follows arbitrary 3xx with a non-empty Location
+    // (measured 300..=308 and 399), not just 301/302/303/307/308.
+    for code in [300u16, 301, 302, 303, 304, 305, 306, 307, 308, 399] {
+        let loc_header = if code == 300 { "LoCaTiOn" } else { "Location" };
+        let raw = format!(
+            "HTTP/1.1 {code} X\r\n{loc_header}: /next\r\nContent-Length: 0\r\n\r\n\
+HTTP/1.1 200 OK\r\nX-Final: yes\r\nContent-Length: 2\r\n\r\nok"
+        )
+        .into_bytes();
+        let (status, headers, body) =
+            parse_curl_stdout(raw).unwrap_or_else(|e| panic!("{code}+Location: {e}"));
+        assert_eq!(status, 200, "{code}+Location must follow to 200");
+        assert_eq!(body, b"ok", "{code}+Location");
+        assert!(
+            !headers.iter().any(|(k, _)| k == "location"),
+            "{code}+Location redirect headers must not leak"
+        );
+        assert!(headers.iter().any(|(k, v)| k == "x-final" && v == "yes"));
+    }
+
+    // Mixed multi-hop chain across non-standard 3xx codes.
+    let chain = b"HTTP/1.1 300 Multiple Choices\r\nLocation: /a\r\n\r\n\
+HTTP/1.1 304 Not Modified\r\nLocation: /b\r\n\r\n\
+HTTP/1.1 399 Unknown\r\nLocation: /c\r\n\r\n\
+HTTP/1.1 200 OK\r\nX-Final: yes\r\n\r\npayload"
+        .to_vec();
+    let (status, headers, body) = parse_curl_stdout(chain).expect("multi-hop 3xx chain");
+    assert_eq!(status, 200);
+    assert!(headers.iter().any(|(k, v)| k == "x-final" && v == "yes"));
+    assert_eq!(body, b"payload");
 }
 
 #[test]
@@ -91,6 +152,9 @@ fn parse_rejects_101_and_malformed_or_incomplete_output() {
     for raw in [
         b"HTTP/1.1 103 Early Hints\r\n\r\n".to_vec(),
         b"HTTP/1.1 302 Found\r\nLocation: /next\r\n\r\n".to_vec(),
+        b"HTTP/1.1 300 Multiple Choices\r\nLocation: /next\r\n\r\n".to_vec(),
+        b"HTTP/1.1 304 Not Modified\r\nLocation: /next\r\n\r\n".to_vec(),
+        b"HTTP/1.1 399 Unknown\r\nLocation: /next\r\n\r\n".to_vec(),
         b"HTTP/1.1 200 OK\r\nX-Test: no-terminator".to_vec(),
         b"".to_vec(),
         b"not-http\r\n\r\nbody".to_vec(),
@@ -244,6 +308,123 @@ fn curl_loopback_302_with_location_follows_to_200() {
     assert_eq!(reqs.len(), 2, "curl -L must follow Location");
     assert!(reqs[0].starts_with("GET /start "), "{}", reqs[0]);
     assert!(reqs[1].starts_with("GET /next "), "{}", reqs[1]);
+}
+
+#[test]
+fn curl_loopback_any_3xx_with_location_follows_to_200() {
+    check_curl_available().expect("system curl required");
+    for code in [300u16, 304, 305, 306, 308, 399] {
+        let (url, server) = serve_raw(vec![
+            format!("HTTP/1.1 {code} X\r\nLocation: /next\r\nContent-Length: 0\r\n\r\n")
+                .into_bytes(),
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+        ]);
+        let resp = run_curl_raw(&get_req(url), 3000)
+            .unwrap_or_else(|e| panic!("{code}+Location: run_curl_raw failed: {e}"));
+        assert_eq!(resp.status, 200, "{code}+Location must follow to 200");
+        assert_eq!(resp.body_string(), "ok", "{code}+Location");
+        let reqs = server.join().expect("server join");
+        assert_eq!(reqs.len(), 2, "{code}+Location: curl -L must follow");
+        assert!(reqs[0].starts_with("GET /start "), "{code}: {}", reqs[0]);
+        assert!(reqs[1].starts_with("GET /next "), "{code}: {}", reqs[1]);
+    }
+}
+
+#[test]
+fn curl_loopback_any_3xx_without_or_empty_location_is_final() {
+    check_curl_available().expect("system curl required");
+    for code in [300u16, 304, 305, 306, 308, 399] {
+        for (label, loc) in [("no-location", None), ("empty-location", Some(""))] {
+            let header = match loc {
+                Some(v) => format!("Location: {v}\r\n"),
+                None => String::new(),
+            };
+            // HTTP 304 never carries a body; curl omits it from stdout.
+            let expected_body = if code == 304 { "" } else { "abc" };
+            let raw = if code == 304 {
+                format!("HTTP/1.1 {code} X\r\n{header}Content-Length: 0\r\n\r\n").into_bytes()
+            } else {
+                format!("HTTP/1.1 {code} X\r\n{header}Content-Length: 3\r\n\r\nabc").into_bytes()
+            };
+            let (url, server) = serve_raw(vec![raw]);
+            let resp = run_curl_raw(&get_req(url), 3000)
+                .unwrap_or_else(|e| panic!("{code} {label}: run_curl_raw failed: {e}"));
+            assert_eq!(resp.status, code, "{code} {label} must be final");
+            assert_eq!(resp.body_string(), expected_body, "{code} {label}");
+            let reqs = server.join().expect("server join");
+            assert_eq!(reqs.len(), 1, "{code} {label}: curl -L must not follow");
+        }
+    }
+}
+
+#[test]
+fn curl_loopback_multi_hop_3xx_chain_follows_to_200() {
+    check_curl_available().expect("system curl required");
+    let (url, server) = serve_raw(vec![
+        b"HTTP/1.1 300 Multiple Choices\r\nLocation: /a\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 304 Not Modified\r\nLocation: /b\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 399 Unknown\r\nLocation: /c\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
+    ]);
+    let resp = run_curl_raw(&get_req(url), 3000).expect("multi-hop 3xx chain should parse");
+    assert_eq!(resp.status, 200);
+    assert_eq!(resp.body_string(), "ok");
+    let reqs = server.join().expect("server join");
+    assert_eq!(reqs.len(), 4, "all three redirect hops must be followed");
+    assert!(reqs[0].starts_with("GET /start "), "{}", reqs[0]);
+    assert!(reqs[1].starts_with("GET /a "), "{}", reqs[1]);
+    assert!(reqs[2].starts_with("GET /b "), "{}", reqs[2]);
+    assert!(reqs[3].starts_with("GET /c "), "{}", reqs[3]);
+}
+
+#[test]
+fn curl_loopback_redirect_loop_fails_loud_at_curl_cap() {
+    check_curl_available().expect("system curl required");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let addr = listener.local_addr().expect("addr");
+    listener.set_nonblocking(true).expect("nonblocking");
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_server = Arc::clone(&stop);
+    let server = thread::spawn(move || {
+        let mut count = 0usize;
+        while !stop_server.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    count += 1;
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                    let mut buf = Vec::new();
+                    let mut tmp = [0u8; 1024];
+                    loop {
+                        match stream.read(&mut tmp) {
+                            Ok(0) => break,
+                            Ok(n) => {
+                                buf.extend_from_slice(&tmp[..n]);
+                                if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                                    break;
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 300 Multiple Choices\r\nLocation: /loop\r\nContent-Length: 0\r\n\r\n",
+                    );
+                    let _ = stream.flush();
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(2));
+                }
+                Err(_) => break,
+            }
+        }
+        count
+    });
+    let url = format!("http://127.0.0.1:{}/loop", addr.port());
+    let err = run_curl_raw(&get_req(url), 5000).expect_err("redirect cap must fail loud");
+    stop.store(true, Ordering::SeqCst);
+    let count = server.join().expect("server join");
+    assert!(err.contains("curl"), "curl cap diagnostic expected: {err}");
+    assert!(count > 2, "expected multiple followed redirects, got {count}");
 }
 
 #[test]

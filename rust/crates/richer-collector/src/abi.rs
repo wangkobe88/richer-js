@@ -239,6 +239,14 @@ pub fn word_to_decimal(word: &[u8]) -> String {
 }
 
 /// `AbiCoder.decode(types, data)`.
+///
+/// Parity note: for static types (e.g. `Uint256`), trailing whole words are
+/// ignored and only the leading words required by `types` are decoded — same
+/// as ethers v6 `AbiCoder.decode` with default (`allowLoose=false`) settings.
+/// Exact word-count strictness (e.g. rejecting a 2-word `balanceOf` static
+/// result, or trailing garbage in `uint[]` / `slot0` / `observations`) lives
+/// in the RPC result decoders (`rpc.rs`: `require_abi_words`, `bytes.len()`
+/// checks, `decode_uint_array` exact end match), not in this bare codec.
 pub fn abi_decode(types: &[AbiType], data: &str) -> Result<Vec<AbiValue>, String> {
     let bytes = decode_hex(data)?;
     if bytes.len() % 32 != 0 {
