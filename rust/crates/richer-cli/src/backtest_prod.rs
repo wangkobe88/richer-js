@@ -550,6 +550,16 @@ impl BacktestEngineRun for ProdBacktestEngine {
             .map_err(|e| {
                 EngineStartError::new("BACKTEST_INIT_FAILED", format!("回测运行时构造失败: {}", e))
             })?;
+        {
+            let lc_raw = cfg_js.prop("tokenLifecycle");
+            let lc_json = jsval_to_serde(&lc_raw);
+            runtime.set_token_lifecycle_config(&lc_json).map_err(|e| {
+                EngineStartError::new(
+                    "BACKTEST_INIT_FAILED",
+                    format!("代币生命周期分类配置非法: {}", e),
+                )
+            })?;
+        }
         if let Some(entries) = &self.point_type_registry {
             runtime.set_point_type_registry(entries.clone());
         }

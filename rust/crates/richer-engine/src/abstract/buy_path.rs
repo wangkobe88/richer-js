@@ -357,7 +357,7 @@ impl AbstractEngine {
                 return PremiseConfirmGateOutcome::None;
             }
         };
-        let pt_info = self.classify_point_type_engine(factors);
+        let pt_info = self.classify_point_type_engine_at(factors, token_address);
         let stripped_policy: Option<JsVal> = match &pt_info {
             Some(info) => match strip_confirm_gate_skip_arms(&info.policy) {
                 Some(np) => Some(np),
@@ -550,6 +550,11 @@ impl AbstractEngine {
         let now = self.now_ms();
         self.metrics.last_factors_updated_at = Some(now);
         self.metrics.factors_updated_count += 1;
+
+        // 2b. 代币生命周期分类：每个新区块推进一次（同块/迟到旧块由 tracker 保持）
+        if self.token_lifecycle_config.is_some() {
+            self.observe_token_lifecycle_for_tick(token_address, tick, factors);
+        }
 
         // 3. token pool lookup
         let token = match self.get_token(token_address).cloned() {
@@ -1228,7 +1233,7 @@ impl AbstractEngine {
         let sg = strategy_js.prop("signalGate");
         let mut t189_sbw_burst = false;
         if sg.is_plain_object() {
-            let pt_info = self.classify_point_type_engine(factors);
+            let pt_info = self.classify_point_type_engine_at(factors, token_address);
             let pt_js = match &pt_info {
                 Some(info) => info.to_js_val(),
                 None => JsVal::Undefined,
@@ -1238,10 +1243,25 @@ impl AbstractEngine {
                     .metadata
                     .insert("pointType".into(), jsval_to_json(&pt_js));
             }
+            let lifecycle_meta = self.token_lifecycle_meta(token_address);
+            if let Some(lc) = &lifecycle_meta {
+                signal.metadata.insert("tokenLifecycle".into(), lc.clone());
+            }
             if let (Some(info), Some(sid)) = (&pt_info, signal_id.as_deref()) {
                 let meta = jsval_to_json(&info.to_js_val());
                 let mut update = Map::new();
                 update.insert("pointType".into(), meta);
+                if let Some(lc) = &lifecycle_meta {
+                    update.insert("tokenLifecycle".into(), lc.clone());
+                }
+                if self.is_live() {
+                    self.queue_signal_metadata_write(sid, Value::Object(update));
+                } else {
+                    self.update_signal_metadata(sid, &Value::Object(update), None);
+                }
+            } else if let (Some(sid), Some(lc)) = (signal_id.as_deref(), &lifecycle_meta) {
+                let mut update = Map::new();
+                update.insert("tokenLifecycle".into(), lc.clone());
                 if self.is_live() {
                     self.queue_signal_metadata_write(sid, Value::Object(update));
                 } else {

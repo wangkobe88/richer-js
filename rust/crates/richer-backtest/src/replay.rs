@@ -981,6 +981,28 @@ pub trait LoopRuntime {
     fn needs_buy_tick_json(&self) -> bool {
         true
     }
+    /// 代币生命周期分类：进入新区块前调用（用截至上一区块末的因子推进；默认 no-op）。
+    fn pre_lifecycle_tick(
+        &mut self,
+        _token_address: &str,
+        _block_number: i64,
+        _tick_ts: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) {
+    }
+    /// 代币生命周期分类：每笔 tick 后调用（首块播种；每 token 每新区块推进一次；默认 no-op）。
+    fn observe_lifecycle_tick(
+        &mut self,
+        _token_address: &str,
+        _block_number: i64,
+        _tick_ts: f64,
+        _ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) {
+    }
+    /// 回放收尾：把未闭合分类段落库（默认 no-op）。
+    fn finalize_lifecycle(&mut self, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
     fn run_buy_evaluation(
         &mut self,
         token_address: &str,
@@ -1157,6 +1179,20 @@ pub trait ReplaySink {
     fn add_trade_insert(&mut self, _row: Value) {}
     fn add_token_status_update_direct(&mut self, token_address: &str, status: &str) {
         self.add_token_status_update(token_address, status, "");
+    }
+    /// 代币生命周期分类 run：取或建 (experiment_id, classifier_version, source)。
+    fn ensure_lifecycle_run(
+        &mut self,
+        _experiment_id: &str,
+        _classifier_version: &str,
+        _definitions: &Value,
+        _source: &str,
+    ) -> Result<i64, String> {
+        Err("ReplaySink 不支持生命周期 run 落库".to_string())
+    }
+    /// 分类段幂等写入 (run_id, token_address, start_block)。
+    fn upsert_lifecycle_segments(&mut self, _run_id: i64, _rows: &[Value]) -> Result<(), String> {
+        Ok(())
     }
 }
 
@@ -1457,6 +1493,72 @@ impl ReplayEngine {
                 self.hooks
                     .run_buy_evaluation(&ev.token, ev.tick.as_ref(), fire_ts, &mut self.state);
             }
+        }
+    }
+
+    fn lifecycle_pre_call(&mut self, token_address: &str, block_number: i64, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_none() {
+            return;
+        }
+        let mut ctx = ReplayCtx {
+            fa: &mut *self.fa,
+            sink: &mut *self.sink,
+            clock: &*self.clock,
+            config: &self.config,
+            token_meta: &self.token_meta,
+            logger: &*self.logger,
+            buy_signal_throttle: &mut self.buy_signal_throttle,
+            sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+            ticks,
+            loop_count: self.loop_count as u64,
+        };
+        let state = &mut self.state;
+        if let Some(rt) = self.runtime.as_mut() {
+            rt.pre_lifecycle_tick(token_address, block_number, ts, &mut ctx, state);
+        }
+    }
+
+    fn lifecycle_observe_call(&mut self, token_address: &str, block_number: i64, ts: f64, ticks: &[ReplayTick]) {
+        if self.runtime.is_none() {
+            return;
+        }
+        let mut ctx = ReplayCtx {
+            fa: &mut *self.fa,
+            sink: &mut *self.sink,
+            clock: &*self.clock,
+            config: &self.config,
+            token_meta: &self.token_meta,
+            logger: &*self.logger,
+            buy_signal_throttle: &mut self.buy_signal_throttle,
+            sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+            ticks,
+            loop_count: self.loop_count as u64,
+        };
+        let state = &mut self.state;
+        if let Some(rt) = self.runtime.as_mut() {
+            rt.observe_lifecycle_tick(token_address, block_number, ts, &mut ctx, state);
+        }
+    }
+
+    fn lifecycle_finalize_call(&mut self, ticks: &[ReplayTick]) {
+        if self.runtime.is_none() {
+            return;
+        }
+        let mut ctx = ReplayCtx {
+            fa: &mut *self.fa,
+            sink: &mut *self.sink,
+            clock: &*self.clock,
+            config: &self.config,
+            token_meta: &self.token_meta,
+            logger: &*self.logger,
+            buy_signal_throttle: &mut self.buy_signal_throttle,
+            sell_confirm_debouncer: &mut self.sell_confirm_debouncer,
+            ticks,
+            loop_count: self.loop_count as u64,
+        };
+        let state = &mut self.state;
+        if let Some(rt) = self.runtime.as_mut() {
+            rt.finalize_lifecycle(&mut ctx, state);
         }
     }
 
@@ -2641,7 +2743,23 @@ impl ReplayEngine {
                 if self.config.dust_tick_gate && tick.bnb_amount < self.config.min_tick_bnb {
                     self.state.dust_ticks_skipped += 1;
                 } else {
+                    if tick.block_number.is_finite() {
+                        self.lifecycle_pre_call(
+                            &tick.token_address,
+                            tick.block_number as i64,
+                            tick.timestamp,
+                            &ticks_snapshot,
+                        );
+                    }
                     self.fa.process_tick(&tick)?;
+                    if tick.block_number.is_finite() {
+                        self.lifecycle_observe_call(
+                            &tick.token_address,
+                            tick.block_number as i64,
+                            tick.timestamp,
+                            &ticks_snapshot,
+                        );
+                    }
                 }
 
                 // ⑨ token pool lookup + build condition (borrow status; full
@@ -2845,6 +2963,8 @@ impl ReplayEngine {
                     }
                 }
             }
+
+            self.lifecycle_finalize_call(&ticks_snapshot);
 
             // ── post-loop finalization (inside try) ──
             let last_tick_ts = ticks_snapshot

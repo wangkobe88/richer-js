@@ -20,6 +20,7 @@ pub mod point_type;
 pub mod priority;
 pub mod sell_debounce_migration;
 pub mod sell_point_type;
+pub mod token_lifecycle;
 pub mod validate;
 pub mod value;
 
@@ -66,6 +67,7 @@ pub use gate_activation::{
 pub use point_type::{
     active_lookup, activity_lines_js, assert_leg_point_type_bindings, assert_point_types_valid,
     assert_point_types_valid_for, burst_lines_js, classify_point_type, classify_point_type_with,
+    classify_point_type_with_token_type, point_type_token_type_refs,
     condition_constant, condition_refs, derive_early_confirm_condition, early_pullback_hold_refined_condition,
     early_sell_absorption_rebound_condition, effective_point_type_active, epr_absorption_condition,
     high_momentum_cool_turnover_condition, is_premise_fail_leg, late_pit_shakeout_reclaim_condition,

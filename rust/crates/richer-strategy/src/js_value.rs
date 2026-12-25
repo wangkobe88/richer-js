@@ -724,6 +724,35 @@ impl FactorResults {
     pub fn empty_object() -> Self {
         FactorResults::Object(FactorObject::new())
     }
+
+    /// 返回附带 `tokenType` 字符串上下文的因子表副本（生命周期分类器产出）。
+    /// 不写回原因子表：`tokenType` 只作为点位判据的字符串条件存在。
+    pub fn with_token_type(&self, token_type: &str) -> Self {
+        let kv = (
+            "tokenType".to_string(),
+            JsValue::String(token_type.to_string()),
+        );
+        match self {
+            FactorResults::Object(obj) => {
+                let mut entries: Vec<(String, JsValue)> = obj
+                    .iter()
+                    .map(|(k, v)| (k.as_ref().to_string(), v.clone()))
+                    .collect();
+                if let Some(pos) = entries.iter().position(|(k, _)| k == "tokenType") {
+                    entries[pos] = kv;
+                } else {
+                    entries.push(kv);
+                }
+                FactorResults::Object(FactorObject::from_entries(entries))
+            }
+            FactorResults::Map(items) => {
+                let mut out = items.clone();
+                out.push((JsValue::String("tokenType".to_string()), JsValue::String(token_type.to_string())));
+                FactorResults::Map(out)
+            }
+            _ => FactorResults::Object(FactorObject::from_entries(vec![kv])),
+        }
+    }
 }
 
 /// JS `Set<JsValue>` used for `knownKeys` / `availableFactorIds` in the typed API.

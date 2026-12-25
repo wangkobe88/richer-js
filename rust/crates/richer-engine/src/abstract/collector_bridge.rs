@@ -94,6 +94,9 @@ pub struct SharedFa {
     /// instance (including test/direct feeders) and the engine port observe
     /// the same ordered stream.
     events: EventsQueue,
+    /// 每笔 tick 的轻量通知（token, block_number, timestamp_ms），独立于
+    /// factorsUpdated（preFilter 跳过构建时也要推进代币生命周期分类）。
+    lifecycle_ticks: Rc<RefCell<Vec<(String, i64, f64)>>>,
 }
 
 impl SharedFa {
@@ -107,6 +110,7 @@ impl SharedFa {
             clock,
             logger,
             events: Rc::new(RefCell::new(VecDeque::new())),
+            lifecycle_ticks: Rc::new(RefCell::new(Vec::new())),
         }
     }
 
@@ -114,6 +118,7 @@ impl SharedFa {
         Box::new(SharedEngineFa {
             inner: self.inner.clone(),
             events: self.events.clone(),
+            lifecycle_ticks: self.lifecycle_ticks.clone(),
         })
     }
 
@@ -123,6 +128,7 @@ impl SharedFa {
             clock: self.clock.clone(),
             logger: self.logger.clone(),
             events: self.events.clone(),
+            lifecycle_ticks: self.lifecycle_ticks.clone(),
         })
     }
 
@@ -151,6 +157,7 @@ impl SharedFa {
 pub struct SharedEngineFa {
     inner: Rc<RefCell<richer_fa::FactorAggregator>>,
     events: EventsQueue,
+    lifecycle_ticks: Rc<RefCell<Vec<(String, i64, f64)>>>,
 }
 
 impl EngineFa for SharedEngineFa {
@@ -350,6 +357,10 @@ impl EngineFa for SharedEngineFa {
         let mut q = self.events.borrow_mut();
         q.drain(..).collect()
     }
+    fn drain_lifecycle_ticks(&mut self) -> Vec<(String, i64, f64)> {
+        let mut q = self.lifecycle_ticks.borrow_mut();
+        q.drain(..).collect()
+    }
     fn stats(&self) -> Option<Value> {
         Some(self.inner.borrow().get_stats_json())
     }
@@ -468,6 +479,7 @@ pub struct BridgeFactorSink {
     clock: Rc<dyn CollectorClock>,
     logger: Rc<dyn CollectorLogger>,
     events: EventsQueue,
+    lifecycle_ticks: Rc<RefCell<Vec<(String, i64, f64)>>>,
 }
 
 impl BridgeFactorSink {
@@ -518,6 +530,11 @@ impl FactorSink for BridgeFactorSink {
             let emitted = richer_fa::FactorAggregator::drain_events(&mut fa);
             (res, emitted)
         };
+        if let Some(bn) = core_tick.block_number {
+            self.lifecycle_ticks
+                .borrow_mut()
+                .push((core_tick.token_address.clone(), bn, core_tick.timestamp.unwrap_or(0.0)));
+        }
         self.push_events(emitted);
         match res {
             Ok(Some(res)) => Some(FaResult {
@@ -1064,6 +1081,12 @@ impl AbstractEngine {
             for c in collectors.iter_mut() {
                 c.pump();
             }
+        }
+        // 代币生命周期分类：先按到达序消费每笔 tick 通知（不等 factorsUpdated，
+        // preFilter 跳过的老票也能按块推进）；随后再消费合并的 host 事件流。
+        let lc_ticks = self.ports.fa.drain_lifecycle_ticks();
+        for (token, block, ts) in lc_ticks {
+            self.observe_token_lifecycle_raw(&token, block, ts, None);
         }
         // Production bridge events (ops + FA factorsUpdated interleaved in
         // collector arrival order). Another collector wrapper shares the same

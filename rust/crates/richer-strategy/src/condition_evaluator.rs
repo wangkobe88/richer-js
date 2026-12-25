@@ -1791,10 +1791,13 @@ impl<'a> ParserImpl<'a> {
 
         self.skip_whitespace();
 
-        if self.pos < self.len() && self.input[self.pos] == '\'' {
+        if self.pos < self.len()
+            && (self.input[self.pos] == '\'' || self.input[self.pos] == '"')
+        {
+            let quote = self.input[self.pos];
             let close = self.input[self.pos + 1..]
                 .iter()
-                .position(|&c| c == '\'')
+                .position(|&c| c == quote)
                 .map(|rel| self.pos + 1 + rel);
             let Some(close) = close else {
                 return Err(ConditionError::unclosed_string_literal());

@@ -392,6 +392,9 @@ class ExperimentSignals {
     // 与引擎 holderCount 同口径；不再依赖已停写的 experiment_time_series_data 时序表）
     this.holderChart = null;
     this._lastHolderSeries = null; // 缓存 holder 序列（窗口切换不重新 fetch）
+    this.lifecycleChart = null;
+    this._lastLifecycle = null;    // 生命周期分类 API 返回（换票时清空）
+    this._lifecycleHoverTime = null;
 
     // 🔥 观察信号（OBSERVE）图表标注数据：per-token 单独拉取——列表 fetch 在默认/
     // action 筛选视图会排除 OBSERVE 行（防挤占 limit），标注不能依赖 this.signals
@@ -1503,9 +1506,11 @@ class ExperimentSignals {
       // observe=观察信号（OBSERVE 行时刻，图上标青虚线）；
       // cheats=反作弊判定行（G12：图上标判定时刻虚线+详情）、
       // narrative=叙事分析结论（token_narrative 最新行：分类/评级/理由/超级IP）
-      const [tickResponse, holderResponse, tradesData, roundsData, observeData, cheatData, narrativeDetail] = await Promise.all([
+      this._lastLifecycle = null;
+      const [tickResponse, holderResponse, lifecycleResponse, tradesData, roundsData, observeData, cheatData, narrativeDetail] = await Promise.all([
         this.fetchTickData(token.address),
         this.fetchHolderSeries(token.address),
+        this.fetchTokenLifecycle(token.address),
         this.fetchTokenTrades(token.address),
         this.fetchNarrativeRounds(token.address),
         this.fetchObserveSignals(token.address),
@@ -1521,6 +1526,9 @@ class ExperimentSignals {
       this._lastHolderSeries = (holderResponse?.success && Array.isArray(holderResponse.data))
         ? holderResponse.data
         : [];
+      this._lastLifecycle = (lifecycleResponse?.success && lifecycleResponse.data)
+        ? lifecycleResponse.data
+        : { available: false, reason: 'fetch_failed', segments: [] };
       this._lastTokenTrades = tradesData;
       this._lastNarrativeRounds = roundsData;
       this._lastObserveSignals = observeData;
@@ -1817,6 +1825,19 @@ class ExperimentSignals {
     } catch (error) {
       console.error('获取 Holder 序列失败:', error);
       return { success: false, data: [] };
+    }
+  }
+
+  /** 拉取代币生命周期分类段（实验级分类 run） */
+  async fetchTokenLifecycle(tokenAddress) {
+    try {
+      const params = new URLSearchParams({ token: tokenAddress });
+      const response = await fetch(`/api/experiment/${this.experimentId}/token-lifecycle?${params}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      console.error('获取生命周期分类失败:', error);
+      return { success: false, data: { available: false, reason: 'fetch_failed', segments: [] } };
     }
   }
 
@@ -2165,8 +2186,291 @@ class ExperimentSignals {
    * 用最近一次窗口（散点图/K线图同口径）渲染 Holder 走势图
    * 窗口外数据剔除，保持三图 X 轴显示范围一致；窗口内无点时回退全量
    */
+  _lifecycleColors() {
+    // 深色页面校验过的类别色（dataviz 参考深色步进）；只按家族固定取色，
+    // 同一家族永不因出现顺序或筛选而换色。颜色不单独承担类别识别：段内有文字、
+    // 图例和段表给出完整名称。
+    return ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+  }
+
+  _lifecycleColor(family) {
+    const colors = this._lifecycleColors();
+    const fixed = {
+      mm: 0, market_maker: 0, market_maker_regular: 0, strong_mm: 0,
+      heat: 1, hot: 1, high_heat: 1,
+      cold: 2, quiet: 2, low_activity: 2,
+      zhuang: 3, weak_zhuang: 3, holder: 4, high_hold: 4, famous: 4,
+      steady: 5, trend: 5, other: 6,
+    };
+    if (Object.prototype.hasOwnProperty.call(fixed, family)) return colors[fixed[family]];
+    let h = 0;
+    for (let i = 0; i < String(family || '').length; i++) h = (h * 31 + String(family)[i].charCodeAt(i)) >>> 0;
+    return colors[h % colors.length];
+  }
+
+  /**
+   * 代币生命周期类别带：X 轴与当前展示窗口一致（共享 _lastWindow），不重新计算窗口。
+   * 没有分类 run 时显示明确空态，不画假色带。
+   */
+  _renderLifecycleForWindow() {
+    if (!this._lastToken) return;
+    const wrapper = document.getElementById('lifecycle-chart-wrapper');
+    if (!wrapper) return;
+    wrapper.classList.remove('hidden');
+    const canvas = document.getElementById('lifecycle-chart');
+    const empty = document.getElementById('lifecycle-empty');
+    const tooltip = document.getElementById('lifecycle-tooltip');
+    const legend = document.getElementById('lifecycle-legend');
+    const versionEl = document.getElementById('lifecycle-version');
+    const tbody = document.getElementById('lifecycle-table-body');
+    const data = this._lastLifecycle;
+    const destroyChart = () => {
+      if (this.lifecycleChart) { try { this.lifecycleChart.destroy(); } catch (_e) { /* noop */ } this.lifecycleChart = null; }
+      this._lifecycleSegments = [];
+      this._lifecycleHoverTime = null;
+    };
+    const showEmpty = (msg) => {
+      destroyChart();
+      canvas.style.display = 'none';
+      empty.textContent = msg;
+      empty.classList.remove('hidden');
+      empty.style.display = 'flex';
+      legend.textContent = '';
+      if (tooltip) tooltip.classList.add('hidden');
+      tbody.textContent = '';
+      versionEl.textContent = '';
+    };
+
+    if (!data || !data.available || !Array.isArray(data.segments) || data.segments.length === 0) {
+      const reason = data && data.reason === 'no_run'
+        ? '此实验尚无代币生命周期分类数据（先用引擎运行或回填工具生成分类 run）'
+        : '暂无代币生命周期分类数据';
+      showEmpty(reason);
+      return;
+    }
+
+    const win = this._lastWindow;
+    let start = win ? win.trimStart : Math.min(...data.segments.map(s => s.startTime).filter(Number.isFinite));
+    let end = win ? win.trimEnd : Math.max(...data.segments.map(s => s.endTime ?? s.startTime).filter(Number.isFinite));
+    if (!(Number.isFinite(start) && Number.isFinite(end)) || end <= start) {
+      end = start + 60000;
+    }
+    const segs = data.segments
+      .map((s) => {
+        const rawEnd = s.endTime == null ? end : s.endTime;
+        return { ...s, rawEnd, displayStart: Math.max(start, s.startTime), displayEnd: Math.min(end, rawEnd) };
+      })
+      .filter(s => Number.isFinite(s.displayStart) && Number.isFinite(s.displayEnd) && s.displayEnd > s.displayStart)
+      .sort((a, b) => a.startTime - b.startTime);
+    if (!segs.length) {
+      showEmpty('当前展示窗口内没有分类段');
+      return;
+    }
+
+    const sigs = (this.signals || []).filter(s => (s.token_address || s.tokenAddress) === this._lastToken.address)
+      .map((s) => {
+        const t = new Date(s.timestamp || s.created_at).getTime();
+        return Number.isFinite(t) ? { ...s, _t: t } : null;
+      })
+      .filter(s => s && s._t >= start && s._t <= end);
+    this._lifecycleSignals = sigs;
+
+    versionEl.textContent = `分类版本 ${data.classifierVersion || '—'} · ${data.source === 'backfill' ? '离线回填' : '引擎运行'}`;
+    // 图例：只列窗口里实际出现过的类别；名称用文字，色块只是辅助
+    const present = new Map();
+    for (const s of segs) present.set(s.tokenType, s);
+    legend.textContent = '';
+    for (const s of present.values()) {
+      const item = document.createElement('span');
+      item.className = 'inline-flex items-center gap-1.5 whitespace-nowrap';
+      const sw = document.createElement('span');
+      sw.style.cssText = `width:10px;height:10px;border-radius:2px;background:${this._lifecycleColor(s.family)};display:inline-block`;
+      const tx = document.createElement('span');
+      tx.textContent = s.label || s.tokenType;
+      item.appendChild(sw); item.appendChild(tx); legend.appendChild(item);
+    }
+
+    // 段表（不依赖颜色的精确读法）
+    tbody.textContent = '';
+    for (const s of segs) {
+      const tr = document.createElement('tr');
+      tr.className = 'border-t border-gray-700/60';
+      const fmt = (ms) => ms == null ? '—' : new Date(ms).toLocaleString('zh-CN', { hour12: false });
+      const cells = [
+        fmt(s.startTime),
+        s.endTime == null ? '—' : fmt(s.endTime),
+        s.endBlock == null ? String(s.startBlock) : `${s.startBlock}–${s.endBlock}`,
+        s.label || s.tokenType,
+        s.endBlock == null ? '—' : String(Math.max(1, s.endBlock - s.startBlock + 1)),
+        s.rule || '—',
+      ];
+      for (const c of cells) {
+        const td = document.createElement('td');
+        td.className = 'py-1 pr-3 whitespace-nowrap';
+        td.textContent = c;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+
+    canvas.style.display = 'block';
+    empty.classList.add('hidden');
+    empty.style.display = 'none';
+    destroyChart();
+    this._lifecycleSegments = segs;
+    this._lifecycleWindow = { start, end };
+    const self = this;
+    const plugin = {
+      id: 'lifecycleBand',
+      afterDatasetsDraw(chart) { self._drawLifecycleBand(chart); },
+    };
+    this.lifecycleChart = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        datasets: [{
+          data: [{ x: start, y: 0 }, { x: end, y: 0 }],
+          borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, fill: false,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { left: 6, right: 6, top: 2, bottom: 0 } },
+        scales: {
+          x: {
+            type: 'time', min: start, max: end,
+            grid: { color: 'rgba(75,85,99,0.22)' },
+            ticks: { color: '#9ca3af', maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+          },
+          y: { display: false, min: -1, max: 1 },
+        },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        onHover: (event, _els, chart) => self._onLifecycleHover(event, chart),
+      },
+      plugins: [plugin],
+    });
+    canvas.onmouseleave = () => {
+      self._lifecycleHoverTime = null;
+      if (tooltip) tooltip.classList.add('hidden');
+      if (self.lifecycleChart) self.lifecycleChart.draw();
+    };
+  }
+
+  _drawLifecycleBand(chart) {
+    const area = chart.chartArea;
+    const x = chart.scales && chart.scales.x;
+    if (!area || !x) return;
+    const ctx = chart.ctx;
+    const top = area.top + 26;
+    const bottom = area.bottom - 8;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top); ctx.clip();
+    // 信号竖线在色带之下（细线，不遮类别）
+    for (const s of (this._lifecycleSignals || [])) {
+      const px = x.getPixelForValue(s._t);
+      if (px < area.left || px > area.right) continue;
+      ctx.strokeStyle = s.action === 'buy' ? 'rgba(52,211,153,0.55)' : 'rgba(248,113,113,0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, area.top + 2); ctx.lineTo(px, area.bottom); ctx.stroke();
+    }
+    for (const s of (this._lifecycleSegments || [])) {
+      const x0 = Math.max(area.left, x.getPixelForValue(s.displayStart));
+      const x1 = Math.min(area.right, x.getPixelForValue(s.displayEnd));
+      if (!(x1 > x0)) continue;
+      const color = this._lifecycleColor(s.family);
+      ctx.fillStyle = color;
+      // 2px 表面缝分隔相邻段；极窄段保留至少 1px 可见
+      const gap = (x1 - x0) > 4 ? 1 : 0;
+      ctx.fillRect(x0 + gap, top, Math.max(1, x1 - x0 - gap * 2), bottom - top);
+      if ((x1 - x0) > 62) {
+        ctx.font = '11px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = '#e5e7eb';
+        ctx.textBaseline = 'alphabetic';
+        const label = s.label || s.tokenType;
+        const maxW = (x1 - x0) - 8;
+        let text = label;
+        while (text.length > 1 && ctx.measureText(text).width > maxW) text = text.slice(0, -1);
+        if (text !== label) text = text.slice(0, -1) + '…';
+        ctx.fillText(text, x0 + 4, top - 7);
+      }
+    }
+    if (this._lifecycleHoverTime != null) {
+      const px = x.getPixelForValue(this._lifecycleHoverTime);
+      if (px >= area.left && px <= area.right) {
+        ctx.strokeStyle = 'rgba(229,231,235,0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _onLifecycleHover(event, chart) {
+    const tooltip = document.getElementById('lifecycle-tooltip');
+    const canvas = document.getElementById('lifecycle-chart');
+    const wrapper = document.getElementById('lifecycle-chart-wrapper');
+    if (!tooltip || !canvas || !wrapper || !event || event.x == null || !chart.scales || !chart.scales.x) return;
+    const t = chart.scales.x.getValueForPixel(event.x);
+    this._lifecycleHoverTime = t;
+    const segs = this._lifecycleSegments || [];
+    let idx = -1;
+    for (let i = 0; i < segs.length; i++) {
+      if (t >= segs[i].displayStart && t < segs[i].displayEnd) { idx = i; break; }
+    }
+    if (idx < 0) {
+      tooltip.classList.add('hidden');
+      chart.draw();
+      return;
+    }
+    const s = segs[idx];
+    const prev = idx > 0 ? segs[idx - 1] : null;
+    const fmt = (ms) => new Date(ms).toLocaleString('zh-CN', { hour12: false });
+    tooltip.textContent = '';
+    const line = (text, cls = '') => {
+      const div = document.createElement('div');
+      if (cls) div.className = cls;
+      div.textContent = text;
+      tooltip.appendChild(div);
+    };
+    const head = document.createElement('div');
+    head.className = 'font-semibold text-white mb-1 flex items-center gap-1.5';
+    const sw = document.createElement('span');
+    sw.style.cssText = `width:9px;height:9px;border-radius:2px;background:${this._lifecycleColor(s.family)};display:inline-block`;
+    head.appendChild(sw);
+    head.appendChild(document.createTextNode(s.label || s.tokenType));
+    tooltip.appendChild(head);
+    line(`${fmt(s.startTime)} → ${s.endTime == null ? '观察中' : fmt(s.endTime)}`);
+    line(`区块 ${s.startBlock}${s.endBlock == null ? '' : '–' + s.endBlock} · 持续 ${s.endBlock == null ? '—' : Math.max(1, s.endBlock - s.startBlock + 1)} 区块`);
+    if (prev) line(`上一个类别：${prev.label || prev.tokenType}`, 'text-gray-400');
+    line(`切换依据：${s.rule || '—'}`, 'text-gray-400');
+    const ev = s.evidence && typeof s.evidence === 'object' ? Object.entries(s.evidence) : [];
+    if (ev.length) {
+      const parts = ev.slice(0, 10).map(([k, v]) => `${k}=${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(2)) : String(v)}`);
+      line('因子：' + parts.join(' · '), 'text-gray-400 break-words');
+    }
+    const near = (this._lifecycleSignals || []).filter(sig => Math.abs(sig._t - t) <= 2500)
+      .sort((a, b) => Math.abs(a._t - t) - Math.abs(b._t - t))[0];
+    if (near) {
+      const meta = near.metadata || {};
+      const pt = meta.pointType && (meta.pointType.type || meta.pointType);
+      const _lc = meta.tokenLifecycle || (meta.pointType && meta.pointType.tokenLifecycle);
+      const lt = _lc && (_lc.tokenType || _lc.type);
+      line(`附近信号：${near.action === 'buy' ? '买入' : '卖出'}${pt ? ' · 点位 ' + pt : ''}${lt ? ' · 当时类别 ' + lt : ''}`, 'text-gray-300 mt-1');
+    }
+    tooltip.classList.remove('hidden');
+    const cr = canvas.getBoundingClientRect();
+    const wr = wrapper.getBoundingClientRect();
+    let left = cr.left - wr.left + event.x + 12;
+    let top = cr.top - wr.top + 4;
+    const tw = tooltip.offsetWidth || 220;
+    if (left + tw > wrapper.clientWidth - 8) left = Math.max(8, cr.left - wr.left + event.x - tw - 12);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${Math.max(4, top)}px`;
+    chart.draw();
+  }
+
   _renderHolderForWindow() {
     if (!this._lastToken) return;
+    this._renderLifecycleForWindow();
     const all = this._lastHolderSeries;
     if (!Array.isArray(all) || !all.length) {
       this.showHolderPlaceholder('暂无 Holder 数据');

@@ -174,6 +174,83 @@ impl SignalRepo for PostgrestStore {
     }
 }
 
+impl crate::traits::TokenLifecycleRepo for PostgrestStore {
+    fn ensure_lifecycle_run(
+        &self,
+        experiment_id: &str,
+        classifier_version: &str,
+        definitions: &Value,
+        source: &str,
+    ) -> RepoResult<i64> {
+        let spec = SelectSpec::new()
+            .columns("id")
+            .eq("experiment_id", experiment_id)
+            .eq("classifier_version", classifier_version)
+            .eq("source", source)
+            .limit(1);
+        let parse_id = |row: &Value| -> RepoResult<i64> {
+            match row.get("id") {
+                Some(Value::Number(n)) => n
+                    .as_i64()
+                    .ok_or_else(|| RepoError::Db("token_lifecycle_runs.id 非整数".into())),
+                Some(Value::String(s)) => s
+                    .parse::<i64>()
+                    .map_err(|_| RepoError::Db("token_lifecycle_runs.id 非整数".into())),
+                _ => Err(RepoError::Db("token_lifecycle_runs.id 缺失".into())),
+            }
+        };
+        if let Some(row) = self
+            .select_single("token_lifecycle_runs", &spec)
+            .map_err(db_err)?
+        {
+            return parse_id(&row);
+        }
+        let row = serde_json::json!({
+            "experiment_id": experiment_id,
+            "classifier_version": classifier_version,
+            "definitions": definitions,
+            "source": source,
+            "status": "active",
+        });
+        match self.insert_row("token_lifecycle_runs", &row, true, false, None) {
+            Ok(rows) => {
+                if let Some(r) = rows.first() {
+                    return parse_id(r);
+                }
+                Err(RepoError::Db("token_lifecycle_runs 插入无返回".into()))
+            }
+            Err(e) => {
+                // 23505 = unique_violation：并发建 run 时回读既有行。
+                if e.code.as_deref() == Some("23505") {
+                    if let Some(row) = self
+                        .select_single("token_lifecycle_runs", &spec)
+                        .map_err(db_err)?
+                    {
+                        return parse_id(&row);
+                    }
+                }
+                Err(db_err(e))
+            }
+        }
+    }
+
+    fn upsert_lifecycle_segments(&self, _run_id: i64, rows: &[Value]) -> RepoResult<()> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let payload = Value::Array(rows.to_vec());
+        self.upsert_row(
+            "token_lifecycle_segments",
+            &payload,
+            Some("run_id,token_address,start_block"),
+            false,
+            false,
+        )
+        .map(|_| ())
+        .map_err(db_err)
+    }
+}
+
 impl TradeRepo for PostgrestStore {
     fn get_trades(&self, experiment_id: &str, limit: usize) -> RepoResult<Vec<DbRow>> {
         let max_limit = limit.min(10_000);

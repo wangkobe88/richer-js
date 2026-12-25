@@ -19,8 +19,12 @@ use richer_engine::token_pool::PoolToken;
 use richer_strategy::condition_evaluator::KnownKeys;
 use richer_strategy::strategy::value::{JsVal, OrderedMap};
 use richer_strategy::strategy::{
-    classify_point_type, classify_point_type_with, EvalOptions, PointTypeEntry, PointTypeRuntime,
-    Strategy, StrategyEngine,
+    classify_point_type, classify_point_type_with, classify_point_type_with_token_type,
+    EvalOptions, PointTypeEntry, PointTypeRuntime, Strategy, StrategyEngine,
+};
+use richer_strategy::strategy::token_lifecycle::{
+    compile_token_lifecycle_config, validate_token_type_refs_against, LifecycleSegmentBuilder,
+    LifecycleSegment, TokenLifecycleConfig, TokenLifecycleTracker,
 };
 use richer_strategy::FactorKeySet;
 use serde_json::{json, Map, Value};
@@ -589,6 +593,12 @@ pub struct BacktestRuntime {
     pub buy_signal_rows: u64,
     pub gate_calls: u64,
     pub gate_skips: u64,
+    /// 代币生命周期分类（实验 config.tokenLifecycle；None=关闭）。
+    lifecycle_config: Option<TokenLifecycleConfig>,
+    lifecycle_tracker: TokenLifecycleTracker,
+    lifecycle_segments: LifecycleSegmentBuilder,
+    lifecycle_last: HashMap<String, (i64, f64)>,
+    lifecycle_run_id: Option<i64>,
 }
 
 impl BacktestRuntime {
@@ -668,7 +678,87 @@ impl BacktestRuntime {
             buy_signal_rows: 0,
             gate_calls: 0,
             gate_skips: 0,
+            lifecycle_config: None,
+            lifecycle_tracker: TokenLifecycleTracker::default(),
+            lifecycle_segments: LifecycleSegmentBuilder::default(),
+            lifecycle_last: HashMap::new(),
+            lifecycle_run_id: None,
         })
+    }
+
+    /// 装载实验级代币生命周期分类配置（`config.tokenLifecycle`）；未知因子或
+    /// 点位判据引用未定义类别时启动 fail-fast。
+    pub fn set_token_lifecycle_config(&mut self, raw: &Value) -> Result<(), String> {
+        let known_keys: HashSet<String> = richer_strategy::FactorKeySets::baseline()
+            .fa
+            .iter()
+            .filter_map(|v| match v {
+                richer_strategy::js_value::JsValue::String(s) => Some(s.to_string()),
+                _ => None,
+            })
+            .collect();
+        let cfg = compile_token_lifecycle_config(raw, Some(&known_keys))?;
+        if let Some(c) = cfg.as_ref() {
+            for t in richer_strategy::strategy::point_types() {
+                if let Some(expr) = &t.condition_v2 {
+                    validate_token_type_refs_against(c, &t.id, expr)?;
+                }
+            }
+        }
+        self.lifecycle_config = cfg;
+        self.lifecycle_tracker = TokenLifecycleTracker::default();
+        self.lifecycle_segments = LifecycleSegmentBuilder::default();
+        self.lifecycle_last.clear();
+        self.lifecycle_run_id = None;
+        Ok(())
+    }
+
+    pub fn token_lifecycle_meta(&self, token: &str) -> Option<Value> {
+        self.lifecycle_tracker.metadata_for(token)
+    }
+
+    fn persist_lifecycle(&mut self, segs: Vec<LifecycleSegment>, ctx: &mut ReplayCtx) {
+        if segs.is_empty() {
+            return;
+        }
+        let Some(cfg) = self.lifecycle_config.as_ref() else {
+            return;
+        };
+        if self.lifecycle_run_id.is_none() {
+            match ctx.sink.ensure_lifecycle_run(
+                &self.init.experiment_id,
+                &cfg.version,
+                &cfg.definitions_json(),
+                "engine",
+            ) {
+                Ok(id) => self.lifecycle_run_id = Some(id),
+                Err(e) => {
+                    ctx.logger.log(
+                        LogLevel::Warn,
+                        Some(&self.init.experiment_id),
+                        "TokenLifecycle",
+                        &format!("生命周期分类 run 初始化失败（不阻断回测）: {e}"),
+                    );
+                    return;
+                }
+            }
+        }
+        let run_id = self.lifecycle_run_id.unwrap_or(-1);
+        if run_id < 0 {
+            return;
+        }
+        let rows: Vec<Value> = segs
+            .iter()
+            .map(|s| lifecycle_segment_row(run_id, s))
+            .collect();
+        if let Err(e) = ctx.sink.upsert_lifecycle_segments(run_id, &rows) {
+            ctx.logger.log(
+                LogLevel::Warn,
+                Some(&self.init.experiment_id),
+                "TokenLifecycle",
+                &format!("生命周期分类段落库失败（不阻断回测）: {e}"),
+            );
+        }
     }
 
     pub fn has_gate_services(&self) -> bool {
@@ -726,12 +816,25 @@ impl BacktestRuntime {
     fn classify_point_type_current(
         &self,
         factors: &richer_strategy::FactorResults,
+        token: &str,
     ) -> Option<richer_strategy::strategy::PointTypeInfo> {
+        let tt = self
+            .lifecycle_tracker
+            .get(token)
+            .map(|s| s.token_type.as_str());
         match &self.point_type_runtime {
-            Some(rt) => {
-                classify_point_type_with(factors, self.init.point_type_active_by_id.as_ref(), rt)
-            }
-            None => classify_point_type(factors, self.init.point_type_active_by_id.as_ref()),
+            Some(rt) => classify_point_type_with_token_type(
+                factors,
+                self.init.point_type_active_by_id.as_ref(),
+                rt,
+                tt,
+            ),
+            None => classify_point_type_with_token_type(
+                factors,
+                self.init.point_type_active_by_id.as_ref(),
+                richer_strategy::strategy::point_type::point_type_runtime(),
+                tt,
+            ),
         }
     }
 
@@ -1162,7 +1265,7 @@ impl BacktestRuntime {
         // 11. pointType pre-classification
         let sg_leg_real = strategy.signal_gate.is_some() && self.init.signal_gate_real;
         let pt_info = if sg_leg_real && self.init.pack_point_type {
-            self.classify_point_type_current(&factor_results_current)
+            self.classify_point_type_current(&factor_results_current, token_address)
         } else {
             None
         };
@@ -1202,6 +1305,10 @@ impl BacktestRuntime {
             }
         }
         metadata.insert("trendFactors".into(), trend_factors.clone());
+        let lifecycle_meta = self.token_lifecycle_meta(token_address);
+        if let Some(lc) = &lifecycle_meta {
+            metadata.insert("tokenLifecycle".into(), lc.clone());
+        }
 
         let mut signal_id: Option<String> = None;
         if skip_normal_signal_write {
@@ -1239,11 +1346,18 @@ impl BacktestRuntime {
         if let Some(_sg) = &strategy.signal_gate {
             if self.init.signal_gate_real {
                 // pointType stamp
-                if let Some(pt) = &pt_info {
+                if pt_info.is_some() || lifecycle_meta.is_some() {
                     if let Some(sid) = &signal_id {
+                        let mut upd = Map::new();
+                        if let Some(pt) = &pt_info {
+                            upd.insert("pointType".into(), jsval_to_serde(&pt.to_js_val()));
+                        }
+                        if let Some(lc) = &lifecycle_meta {
+                            upd.insert("tokenLifecycle".into(), lc.clone());
+                        }
                         ctx.sink.add_signal_update(
                             Value::String(sid.clone()),
-                            json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
+                            json!({"metadata": Value::Object(upd)}),
                         );
                     }
                 }
@@ -2303,7 +2417,7 @@ impl BacktestRuntime {
         }
         // 4. re-evaluate unified gate layer (no anchorMs on retry)
         let pt_info = if self.init.pack_point_type {
-            self.classify_point_type_current(&fr)
+            self.classify_point_type_current(&fr, token_address)
         } else {
             None
         };
@@ -2312,11 +2426,20 @@ impl BacktestRuntime {
             .as_ref()
             .map(|p| p.to_js_val())
             .unwrap_or(JsVal::Null);
-        if let Some(pt) = pt_info.as_ref() {
-            ctx.sink.add_signal_update(
-                Value::String(signal_id.clone()),
-                json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
-            );
+        {
+            let mut upd = Map::new();
+            if let Some(pt) = pt_info.as_ref() {
+                upd.insert("pointType".into(), jsval_to_serde(&pt.to_js_val()));
+            }
+            if let Some(lc) = self.token_lifecycle_meta(token_address) {
+                upd.insert("tokenLifecycle".into(), lc);
+            }
+            if !upd.is_empty() {
+                ctx.sink.add_signal_update(
+                    Value::String(signal_id.clone()),
+                    json!({"metadata": Value::Object(upd)}),
+                );
+            }
         }
         let factors_js = factor_results_to_jsval(&fr);
         let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
@@ -3276,12 +3399,113 @@ impl BacktestRuntime {
     }
 }
 
+fn lifecycle_segment_row(run_id: i64, seg: &LifecycleSegment) -> Value {
+    let mut ev = Map::new();
+    for (k, v) in &seg.evidence {
+        ev.insert(k.clone(), v.clone());
+    }
+    json!({
+        "run_id": run_id,
+        "token_address": seg.token_address,
+        "token_type": seg.token_type,
+        "label": seg.label,
+        "family": seg.family,
+        "start_block": seg.start_block,
+        "start_time": richer_engine::traits::iso_from_ms(seg.start_time as f64),
+        "end_block": seg.end_block,
+        "end_time": richer_engine::traits::iso_from_ms(seg.end_time as f64),
+        "rule": seg.rule,
+        "evidence": Value::Object(ev),
+    })
+}
+
 impl LoopRuntime for BacktestRuntime {
     fn needs_buy_tick_json(&self) -> bool {
         // `run_buy_evaluation` passes the tick through to
         // `do_evaluate_buy_path`, which ignores it (`let _ = tick;`); the
         // JSON tick is never observed on this runtime.
         false
+    }
+
+    fn pre_lifecycle_tick(
+        &mut self,
+        token_address: &str,
+        block_number: i64,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) {
+        let Some(cfg) = self.lifecycle_config.clone() else {
+            return;
+        };
+        if block_number <= 0 {
+            return;
+        }
+        let Some((last_block, last_ts)) = self.lifecycle_last.get(token_address).copied() else {
+            return; // 首块等 tick 处理完再播种
+        };
+        if block_number <= last_block {
+            return;
+        }
+        // process_tick 之前重建上一 tick 时刻因子 = 截至上一区块末的快照（无本块前视）
+        let Some(fr) = ctx
+            .fa
+            .build_factor_map(token_address, last_ts)
+            .map(|m| adapter_for_frame(&m))
+        else {
+            return;
+        };
+        let st = self.lifecycle_tracker.observe(token_address, &cfg, block_number, &fr);
+        self.lifecycle_segments
+            .observe(token_address, block_number, tick_ts.round() as i64, &st);
+        self.lifecycle_last
+            .insert(token_address.to_string(), (block_number, tick_ts));
+        let mut segs = self.lifecycle_segments.take_completed();
+        if let Some(open) = self.lifecycle_segments.open_segment(token_address) {
+            segs.push(open);
+        }
+        self.persist_lifecycle(segs, ctx);
+    }
+
+    fn observe_lifecycle_tick(
+        &mut self,
+        token_address: &str,
+        block_number: i64,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) {
+        let Some(cfg) = self.lifecycle_config.clone() else {
+            return;
+        };
+        if block_number <= 0 {
+            return;
+        }
+        if self.lifecycle_last.contains_key(token_address) {
+            return; // 已有状态：区块推进在 pre_lifecycle_tick 完成
+        }
+        let Some(fr) = ctx
+            .fa
+            .build_factor_map(token_address, tick_ts)
+            .map(|m| adapter_for_frame(&m))
+        else {
+            return;
+        };
+        let st = self.lifecycle_tracker.observe(token_address, &cfg, block_number, &fr);
+        self.lifecycle_segments
+            .observe(token_address, block_number, tick_ts.round() as i64, &st);
+        self.lifecycle_last
+            .insert(token_address.to_string(), (block_number, tick_ts));
+        let mut segs = self.lifecycle_segments.take_completed();
+        if let Some(open) = self.lifecycle_segments.open_segment(token_address) {
+            segs.push(open);
+        }
+        self.persist_lifecycle(segs, ctx);
+    }
+
+    fn finalize_lifecycle(&mut self, ctx: &mut ReplayCtx, _state: &mut ReplayState) {
+        let segs = self.lifecycle_segments.close_all();
+        self.persist_lifecycle(segs, ctx);
     }
 
     fn run_buy_evaluation(

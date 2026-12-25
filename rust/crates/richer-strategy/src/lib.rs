@@ -25,7 +25,7 @@ pub use js_value::{FactorKeySet, FactorObject, FactorResults, JsValue};
 pub use strategy::{
     assert_gate0_jev_modules_allowed, assert_point_types_valid, assert_point_types_valid_for,
     assert_sell_point_types_valid, assert_sell_point_types_valid_for, classify_point_type,
-    classify_point_type_with, classify_sell_point_type, classify_sell_point_type_with,
+    classify_point_type_with, classify_point_type_with_token_type, point_type_token_type_refs, classify_sell_point_type, classify_sell_point_type_with,
     collect_gate0_jev_module_violations, effective_policy_object, fp_arm_blocks_code, parse_point_types_registry,
     fp_arm_policy, gate_usage, gate_usage_opt, resolve_gate_activation, resolve_strategy_pack_strict, sell_point_type_condition_text,
     ConditionState, Gate0JevModuleViolation, GateActivation, GateUsage, PointTypeInfo, PointTypeRuntime,

@@ -40,6 +40,7 @@ pub mod scan_copy;
 pub mod scan_unknown_factors;
 pub mod signal;
 pub mod strategy_tools;
+pub mod token_lifecycle_backfill;
 pub mod tools_json;
 pub mod wallet_profiles;
 
@@ -232,6 +233,9 @@ pub fn run_cli(args: &[String]) -> i32 {
             gmgn_wallet_profiles::run_cli_subcommand(&args[1..])
         }
         Some("gmgn-token-forensics") => gmgn_token_forensics::run_cli_subcommand(&args[1..]),
+        Some("token-lifecycle-backfill") => {
+            token_lifecycle_backfill::run_cli_subcommand(&args[1..])
+        }
         Some("exp-types") => exp_tools::run_exp_types_cli(&args[1..]),
         Some("exp-window") => exp_tools::run_exp_window_cli(&args[1..]),
         Some("buy-point") => buy_point::run_cli_subcommand(&args[1..]),

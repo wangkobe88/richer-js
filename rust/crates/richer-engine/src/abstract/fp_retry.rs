@@ -230,7 +230,7 @@ impl AbstractEngine {
             self.log_error(&tag, "FP Retry 需要 unified v2 门层（当前包模式不支持）");
             return FpRetryTickResult::Handled;
         }
-        let pt_info = self.classify_point_type_engine(factors);
+        let pt_info = self.classify_point_type_engine_at(factors, token_address);
         let policy = match &pt_info {
             Some(info) => info.policy.clone(),
             None => JsVal::Null,
@@ -364,5 +364,29 @@ impl AbstractEngine {
         }
         let fr = FactorResults::from_js_value(&factors.to_js_value());
         classify_point_type(&fr, self.point_types.point_type_active_by_id.as_ref())
+    }
+
+    /// 点位分类（读取当前区块生命周期类别作为 `tokenType` 上下文；未启用生命周期=同旧行为）。
+    pub fn classify_point_type_engine_at(
+        &self,
+        factors: &JsVal,
+        token: &str,
+    ) -> Option<PointTypeInfo> {
+        let resolved = self.strategy_resolved.as_ref()?;
+        let modules = resolved.prop("modules");
+        if !modules.prop("pointType").js_truthy() {
+            return None;
+        }
+        let fr = FactorResults::from_js_value(&factors.to_js_value());
+        let tt = self
+            .token_lifecycle_tracker
+            .get(token)
+            .map(|s| s.token_type.as_str());
+        richer_strategy::strategy::classify_point_type_with_token_type(
+            &fr,
+            self.point_types.point_type_active_by_id.as_ref(),
+            richer_strategy::strategy::point_type::point_type_runtime(),
+            tt,
+        )
     }
 }

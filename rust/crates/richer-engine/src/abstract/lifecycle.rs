@@ -28,6 +28,10 @@ use richer_strategy::strategy::{
     get_available_factor_ids_from, NormalizedPremise, OrderedMap, PremiseLegIds,
     ResolvedStrategyPack, StrategyEngine,
 };
+use richer_strategy::strategy::token_lifecycle::{
+    compile_token_lifecycle_config, validate_token_type_refs_against, LifecycleSegmentBuilder,
+    TokenLifecycleConfig, TokenLifecycleTracker,
+};
 use richer_strategy::FactorKeySet;
 use crate::r#abstract::strategy_pack::{
     assemble_buy_legs, assemble_sell_legs, build_strategy_config, resolve_strategy_pack_with_gate0,
@@ -209,6 +213,11 @@ pub trait EngineFa: PremiseState + HardExitView {
     fn drain_host_events(&mut self) -> Vec<crate::traits::HostCycleEvent> {
         Vec::new()
     }
+    /// 采集桥每笔 tick 的轻量通知 (token, block_number, timestamp_ms)，
+    /// 供生命周期分类在 factorsUpdated 被 preFilter 跳过时仍能按块推进。
+    fn drain_lifecycle_ticks(&mut self) -> Vec<(String, i64, f64)> {
+        Vec::new()
+    }
     /// `factorAggregator.getStats()` monitoring payload (optional).
     fn stats(&self) -> Option<Value> {
         None
@@ -363,6 +372,8 @@ pub struct EnginePorts {
     pub fa: Box<dyn EngineFa>,
     pub strategy_pack_repo: Option<Box<dyn StrategyPackRepo>>,
     pub signal_repo: Option<Box<dyn SignalRepo>>,
+    /// 生命周期分类段持久化（可选旁路；未注入时只内存分类不落表）。
+    pub lifecycle_repo: Option<Box<dyn crate::traits::TokenLifecycleRepo>>,
     pub trade_repo: Option<Box<dyn TradeRepo>>,
     pub token_repo: Option<Box<dyn TokenRepo>>,
     pub experiment_repo: Option<Box<dyn ExperimentRepo>>,
@@ -413,6 +424,7 @@ impl EnginePorts {
             fa,
             strategy_pack_repo: None,
             signal_repo: None,
+            lifecycle_repo: None,
             trade_repo: None,
             token_repo: None,
             experiment_repo: None,
@@ -539,6 +551,13 @@ pub struct AbstractEngine {
     pub strategy_definition: Option<JsVal>,
     pub strategy_resolved: Option<JsVal>,
     pub point_types: PointTypeRuntime,
+    /// 代币生命周期分类：实验 config.tokenLifecycle 解析产物（无配置=关闭）。
+    pub token_lifecycle_config: Option<TokenLifecycleConfig>,
+    pub token_lifecycle_tracker: TokenLifecycleTracker,
+    pub token_lifecycle_segments: LifecycleSegmentBuilder,
+    /// token → (last_block, last_tick_ts_ms)
+    pub token_lifecycle_last: HashMap<String, (i64, f64)>,
+    pub token_lifecycle_run_id: Option<i64>,
     pub premise_enabled: bool,
     pub premise_by_type: Vec<(String, NormalizedPremise)>,
     pub premise_leg_ids: PremiseLegIds,
@@ -675,6 +694,11 @@ impl AbstractEngine {
             strategy_definition: None,
             strategy_resolved: None,
             point_types: PointTypeRuntime::default(),
+            token_lifecycle_config: None,
+            token_lifecycle_tracker: TokenLifecycleTracker::default(),
+            token_lifecycle_segments: LifecycleSegmentBuilder::default(),
+            token_lifecycle_last: HashMap::new(),
+            token_lifecycle_run_id: None,
             premise_enabled: false,
             premise_by_type: Vec::new(),
             premise_leg_ids: PremiseLegIds::default(),
@@ -1191,6 +1215,34 @@ impl AbstractEngine {
             sell_point_type_active_by_id: Some(pack.sell_point_type_active_by_id.clone()),
             sell_point_type_policy_by_id: pack.sell_point_type_policy_by_id.clone(),
         };
+        // 代币生命周期分类配置（实验级 config.tokenLifecycle；缺段=关闭）。
+        // 已知因子键集来自基线可用因子集；未知因子/未定义 tokenType 引用启动 fail-fast。
+        let lifecycle_raw = self
+            .experiment_config
+            .get("tokenLifecycle")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let known_keys: HashSet<String> = richer_strategy::FactorKeySets::baseline()
+            .fa
+            .iter()
+            .filter_map(|v| match v {
+                richer_strategy::js_value::JsValue::String(s) => Some(s.to_string()),
+                _ => None,
+            })
+            .collect();
+        let lc_cfg = compile_token_lifecycle_config(&lifecycle_raw, Some(&known_keys))
+            .map_err(EngineError::new)?;
+        if let Some(cfg) = lc_cfg.as_ref() {
+            for (pt_id, expr) in point_type_entries_with_v2() {
+                validate_token_type_refs_against(cfg, &pt_id, &expr)
+                    .map_err(EngineError::new)?;
+            }
+        }
+        self.token_lifecycle_config = lc_cfg;
+        self.token_lifecycle_tracker = TokenLifecycleTracker::default();
+        self.token_lifecycle_segments = LifecycleSegmentBuilder::default();
+        self.token_lifecycle_last.clear();
+        self.token_lifecycle_run_id = None;
         self.premise_enabled = pack.premise_enabled;
         self.premise_by_type = pack.premise_by_type.clone();
         self.premise_leg_ids = pack.premise_leg_ids.clone();
@@ -1645,6 +1697,7 @@ impl AbstractEngine {
             return;
         }
         self.bridge_pump_halted = true;
+        self.flush_token_lifecycle_all();
         let tag = self.exp_tag();
         let handles: Vec<TimerHandle> = self.intervals.values().copied().collect();
         for h in handles {
@@ -2619,3 +2672,186 @@ pub fn parse_external_cfg(ws: &Value) -> Result<ExternalMarketConfig, String> {
 
 /// Unused HashSet import guard for trait object helpers.
 pub fn set_is_string_set(_s: &HashSet<String>) {}
+
+// ───────────────────────────── 代币生命周期分类（引擎侧） ─────────────────────────────
+
+fn point_type_entries_with_v2() -> Vec<(String, String)> {
+    richer_strategy::strategy::point_types()
+        .iter()
+        .filter_map(|t| {
+            t.condition_v2
+                .as_ref()
+                .map(|c| (t.id.clone(), c.clone()))
+        })
+        .collect()
+}
+
+fn lifecycle_segment_row(run_id: i64, seg: &richer_strategy::strategy::token_lifecycle::LifecycleSegment) -> Value {
+    let mut ev = Map::new();
+    for (k, v) in &seg.evidence {
+        ev.insert(k.clone(), v.clone());
+    }
+    serde_json::json!({
+        "run_id": run_id,
+        "token_address": seg.token_address,
+        "token_type": seg.token_type,
+        "label": seg.label,
+        "family": seg.family,
+        "start_block": seg.start_block,
+        "start_time": crate::traits::iso_from_ms(seg.start_time as f64),
+        "end_block": seg.end_block,
+        "end_time": crate::traits::iso_from_ms(seg.end_time as f64),
+        "rule": seg.rule,
+        "evidence": Value::Object(ev),
+    })
+}
+
+impl AbstractEngine {
+    /// 当前 token 的生命周期分类元数据（信号 metadata.tokenLifecycle 用）。
+    pub fn token_lifecycle_meta(&self, token: &str) -> Option<Value> {
+        self.token_lifecycle_tracker.metadata_for(token)
+    }
+
+    /// 进入新区块时推进一次生命周期分类（同块/迟到旧块由 tracker 保持）。
+    /// 进入区块 N 用截至 N-1 的因子快照：按上一 tick 时刻重建；首次观察（创建区块）
+    /// 用当前 tick 时刻因子播种。`fallback` 在 FA 重建失败时兜底。
+    pub fn observe_token_lifecycle_raw(
+        &mut self,
+        token: &str,
+        block: i64,
+        ts: f64,
+        fallback: Option<&JsVal>,
+    ) {
+        let Some(cfg) = self.token_lifecycle_config.clone() else {
+            return;
+        };
+        if block <= 0 {
+            return;
+        }
+        let build = |fa: &mut Box<dyn EngineFa>, at_ts: f64| -> Option<FactorResults> {
+            match fa.build_factor_map(token, at_ts) {
+                Some(map) => {
+                    let js = factor_map_to_jsval(&map);
+                    Some(FactorResults::from_js_value(&js.to_js_value()))
+                }
+                None => fallback.map(|f| FactorResults::from_js_value(&f.to_js_value())),
+            }
+        };
+        match self.token_lifecycle_last.get(token).copied() {
+            None => {
+                let Some(fr) = build(&mut self.ports.fa, ts) else {
+                    return;
+                };
+                let st = self.token_lifecycle_tracker.observe(token, &cfg, block, &fr);
+                self.token_lifecycle_segments
+                    .observe(token, block, ts as i64, &st);
+                self.token_lifecycle_last.insert(token.to_string(), (block, ts));
+            }
+            Some((last_block, last_ts)) => {
+                if block <= last_block {
+                    return;
+                }
+                let Some(fr) = build(&mut self.ports.fa, last_ts) else {
+                    return;
+                };
+                let st = self.token_lifecycle_tracker.observe(token, &cfg, block, &fr);
+                self.token_lifecycle_segments
+                    .observe(token, block, ts as i64, &st);
+                self.token_lifecycle_last.insert(token.to_string(), (block, ts));
+            }
+        }
+        let completed = self.token_lifecycle_segments.take_completed();
+        let open = self.token_lifecycle_segments.open_segment(token);
+        let mut segs = completed;
+        if let Some(o) = open {
+            segs.push(o);
+        }
+        self.persist_lifecycle_segments(segs);
+    }
+
+    pub fn observe_token_lifecycle_for_tick(
+        &mut self,
+        token: &str,
+        tick: Option<&Value>,
+        factors: &JsVal,
+    ) {
+        if self.token_lifecycle_config.is_none() {
+            return;
+        }
+        let Some(tick) = tick else { return };
+        let block = match tick.get("block_number") {
+            Some(Value::Number(n)) => n.as_i64(),
+            Some(Value::String(s)) => s.parse::<i64>().ok(),
+            _ => None,
+        };
+        let Some(block) = block else { return };
+        let ts = tick
+            .get("timestamp")
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.0);
+        self.observe_token_lifecycle_raw(token, block, ts, Some(factors));
+    }
+
+    fn persist_lifecycle_segments(
+        &mut self,
+        segs: Vec<richer_strategy::strategy::token_lifecycle::LifecycleSegment>,
+    ) {
+        if segs.is_empty() {
+            return;
+        }
+        let Some(cfg) = self.token_lifecycle_config.as_ref() else {
+            return;
+        };
+        if self.ports.lifecycle_repo.is_none() {
+            return;
+        }
+        if self.token_lifecycle_run_id.is_none() {
+            let res = match self.ports.lifecycle_repo.as_deref() {
+                Some(repo) => repo.ensure_lifecycle_run(
+                    &self.experiment_id,
+                    &cfg.version,
+                    &cfg.definitions_json(),
+                    "engine",
+                ),
+                None => return,
+            };
+            match res {
+                Ok(id) => self.token_lifecycle_run_id = Some(id),
+                Err(e) => {
+                    let tag = self.exp_tag();
+                    self.log_warn(
+                        &tag,
+                        &format!("生命周期分类 run 初始化失败（不阻断交易）: {e}"),
+                    );
+                    return;
+                }
+            }
+        }
+        let run_id = self.token_lifecycle_run_id.unwrap_or(-1);
+        if run_id < 0 {
+            return;
+        }
+        let rows: Vec<Value> = segs
+            .iter()
+            .map(|s| lifecycle_segment_row(run_id, s))
+            .collect();
+        let res = match self.ports.lifecycle_repo.as_deref() {
+            Some(repo) => repo.upsert_lifecycle_segments(run_id, &rows),
+            None => return,
+        };
+        if let Err(e) = res {
+            let tag = self.exp_tag();
+            self.log_warn(
+                &tag,
+                &format!("生命周期分类段落库失败（不阻断交易）: {e}"),
+            );
+        }
+    }
+
+    /// stop 收尾：把全部未闭合分类段落库（失败只告警）。
+    pub fn flush_token_lifecycle_all(&mut self) {
+        let segs = self.token_lifecycle_segments.close_all();
+        self.persist_lifecycle_segments(segs);
+    }
+}

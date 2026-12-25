@@ -253,6 +253,7 @@ fn apply_point_mutations(entries: &mut Vec<PointTypeEntry>, mutations: &Value) {
                     active,
                     label,
                     condition,
+                    condition_v2: None,
                     condition_raw,
                     policy,
                     premise,

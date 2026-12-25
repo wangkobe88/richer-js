@@ -13,6 +13,7 @@ pub mod buy_point_sets;
 pub mod charts;
 pub mod rosters;
 pub mod trader_trades;
+pub mod token_lifecycle;
 
 /// Build a JSON object preserving insertion order.
 pub fn obj_req(pairs: Vec<(&str, Value)>) -> Value {
@@ -51,6 +52,9 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         }
         if match_pattern(path, &["api", "rosters", "arb-bot-wallets"]).is_some() {
             return Some(rosters::arb_bot_wallets(state));
+        }
+        if let Some(resp) = token_lifecycle::route(state, req) {
+            return Some(resp);
         }
         if match_pattern(path, &["api", "tokens", "holder-series"]).is_some() {
             return Some(charts::holder_series_route(state, req));

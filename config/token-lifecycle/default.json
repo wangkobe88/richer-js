@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "fallback": "other",
+  "fallbackLabel": "未分类",
+  "classes": [
+    {
+      "id": "strong_market_maker",
+      "label": "强势做市币",
+      "family": "mm",
+      "enter": "tokenAgeSec >= 3 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 85 AND bundleBlockDensityPct >= 55 AND firstBlockBuyAmountSharePct < 25 AND tradedBlkCount >= 7 AND tradedBlkCount <= 20 AND minMaxBlockSpan >= 7 AND bundle2WalletBnbSharePct >= 60 AND launchBundleClusterSharePct <= 40 AND sinceLaunchTrades <= 80 AND famousBuySharePct <= 20 AND famousHoldSharePct <= 15 AND top1HolderSupplyPct <= 15 AND top2HolderCircPct <= 40 AND (devSelfBuySupplyPct IS NULL OR devSelfBuySupplyPct < 7.5 OR devHoldSupplyPct <= 0 OR devHoldSupplyPct IS NULL)",
+      "stay": "tradesPerSecSinceLaunch >= 1.0 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 50 AND top1HolderSupplyPct <= 25",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "market_maker_late",
+      "label": "后段做市币",
+      "family": "mm",
+      "enter": "tokenAgeSec >= 120 AND tokenAgeSec < 450 AND lifetimeTradeVolumeBnb >= 4.8 AND actTotalBnb >= 2.5 AND actTotalBnb30s >= 2.5 AND actTotalBnb60s >= 4 AND actTradesPerSec >= 2.5 AND actTradesPerSec30s >= 1.5 AND blockGapLe1Pct16 >= 80 AND blockGapLe1Pct64 >= 60 AND bundle2WalletBnbShareWin32Pct >= 60 AND firstBlockBuySupplyPct < 25 AND tradedBlkWin60s >= 16 AND minMaxBlockSpan >= 8",
+      "stay": "tokenAgeSec < 600 AND actTotalBnb >= 1.5 AND blockGapLe1Pct16 >= 65",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "market_maker_regular",
+      "label": "做市币",
+      "family": "mm",
+      "enter": "tokenAgeSec >= 3 AND actTotalBnb >= 2.5 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND tradedBlkCount >= 8 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 8",
+      "stay": "actTotalBnb >= 1.2 AND tradesPerSecSinceLaunch >= 1.0 AND blockGapLe1Pct16 >= 65",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "market_maker_early",
+      "label": "早段做市币",
+      "family": "mm",
+      "enter": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.5 AND blockGapLe1Pct16 >= 80 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND tradedBlkCount >= 5 AND tradedBlkCount <= 70 AND minMaxBlockSpan >= 5",
+      "stay": "actTotalBnb >= 1.0 AND tradesPerSecSinceLaunch >= 0.8 AND blockGapLe1Pct16 >= 65",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "suspected_market_maker",
+      "label": "疑似做市币",
+      "family": "mm",
+      "enter": "tokenAgeSec >= 3 AND actTotalBnb >= 1.2 AND tradesPerSecSinceLaunch >= 0.8 AND blockGapLe1Pct16 >= 70 AND bundle2WalletBnbSharePct >= 45",
+      "stay": "actTotalBnb >= 0.6 AND tradesPerSecSinceLaunch >= 0.5",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "hot",
+      "label": "高热币",
+      "family": "heat",
+      "enter": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.5 AND chg30Pct >= 175",
+      "stay": "actTotalBnb >= 1.0 AND tradesPerSecSinceLaunch >= 0.8",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "pullback_hold",
+      "label": "首波回落站住",
+      "family": "holder",
+      "enter": "tokenAgeSec >= 45 AND tokenAgeSec <= 1200 AND athVsFloorPct >= 100 AND maxDrawdownFromPeakPct >= 25 AND maxDrawdownFromPeakPct <= 60 AND mcapFromPeakPct >= 20 AND postPeakLowAgeSec >= 15 AND reboundFromPostPeakLowPct >= 2 AND upLegNetBnb >= 6 AND waveBuyerStillLongPct >= 65",
+      "stay": "athVsFloorPct >= 80 AND mcapFromPeakPct >= 15 AND upLegNetBnb >= 4",
+      "minDwellBlocks": 2
+    },
+    {
+      "id": "high_hold",
+      "label": "高点站住",
+      "family": "holder",
+      "enter": "tokenAgeSec >= 180 AND minMcap180s >= 10 AND marketCap <= 25 AND holdersExDust >= 15 AND (famousLifetimeBuyN >= 1 OR smartLifetimeBuyN >= 1) AND firstBlockBuySupplyPct < 29 AND (maxBlockBuyWallets < 15 OR maxBlockBuyCircPct < 50 OR postSweepMedBlockBuyBnb > 0.027 OR postSweepMedBlockBuyBnb IS NULL) AND actTotalBnb30s <= 4.5",
+      "stay": "tokenAgeSec >= 180 AND minMcap180s >= 8 AND marketCap <= 40 AND holdersExDust >= 10",
+      "minDwellBlocks": 3
+    },
+    {
+      "id": "quiet_hold",
+      "label": "安静站住低换手",
+      "family": "holder",
+      "enter": "tokenAgeSec >= 300 AND minMcap180s >= 10 AND actTotalBnb60s <= 1",
+      "stay": "tokenAgeSec >= 300 AND minMcap180s >= 8 AND actTotalBnb60s <= 1.5",
+      "minDwellBlocks": 3
+    },
+    {
+      "id": "weak_zhuang",
+      "label": "弱庄币",
+      "family": "zhuang",
+      "enter": "tokenAgeSec >= 60 AND actTotalBnb30s <= 1.9 AND actTotalBnb >= 0.1 AND athVsFloorPct < 150 AND priceMa60SlopePct >= 5 AND priceMa60SlopePct <= 60 AND chg10Pct >= 0",
+      "stay": "actTotalBnb30s <= 2.2 AND athVsFloorPct < 180",
+      "minDwellBlocks": 3
+    },
+    {
+      "id": "cold",
+      "label": "冷门币",
+      "family": "cold",
+      "enter": "tokenAgeSec >= 60 AND actTotalBnb30s < 0.49 AND tradeCount <= 35",
+      "stay": "actTotalBnb30s < 0.8 AND tradeCount <= 45",
+      "minDwellBlocks": 2
+    }
+  ]
+}

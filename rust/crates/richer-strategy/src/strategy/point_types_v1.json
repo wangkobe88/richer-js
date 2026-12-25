@@ -10,7 +10,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "stall_recovery_reentry",
@@ -23,7 +24,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "famous_holder_cold_pit",
@@ -43,7 +45,8 @@
       "cheatCheck": "g23NoSlowGrind",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "strongbacker_solo_dance",
@@ -58,7 +61,8 @@
         "oversell_residual"
       ]
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "suspected_weak_zhuang",
@@ -88,7 +92,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "smart_money_trend_climb",
@@ -118,7 +123,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "steady_trend_climb",
@@ -149,7 +155,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "market_maker_rhythm_pit",
@@ -170,7 +177,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"strong_market_maker\" AND (actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100) AND currentVsLaunchPct >= 212 AND currentVsLaunchPct <= 600 AND marketBnbPerWallet10m >= 0.26 AND (famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100 OR (blockLiquidityMedBnb >= 0.83 AND blockLiquidityCv <= 0.72))"
   },
   {
     "id": "market_maker_low_pit",
@@ -191,7 +199,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "mm_early_organic_momentum",
@@ -219,7 +228,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"market_maker_early\" AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND gmgnRouterBuySharePct <= 60 AND riseSpeed >= 450"
   },
   {
     "id": "high_momentum_cool_turnover",
@@ -249,7 +259,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"market_maker_early\" AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND chg30Pct >= 175 AND relTrades180s <= 70 AND buyCount <= 42"
   },
   {
     "id": "mm_early_organic_absorption",
@@ -277,7 +288,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "market_maker_regular_pit",
@@ -320,7 +332,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"market_maker_regular\" AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300"
   },
   {
     "id": "mm_early_sellpoint_block",
@@ -339,7 +352,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": null
   },
   {
     "id": "mm_early_sellpoint_famous",
@@ -358,7 +372,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": null
   },
   {
     "id": "mm_early_sellpoint_peakcap",
@@ -377,7 +392,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": null
   },
   {
     "id": "mm_early_sellpoint_effective_buy",
@@ -396,7 +412,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": null
   },
   {
     "id": "mm_early_absorption_rebound",
@@ -415,7 +432,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": "tokenType == \"market_maker_early\" AND tokenAgeSec >= 4 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND curBlockSellBundleDump == 0 AND peakMcapBnb <= 50 AND prevBlockSellSharePct >= 60 AND prevBlockChgPct <= -5 AND sellStreakBlocks >= 1 AND curBlockBuyBnb >= 0.2 AND curBlockSellSharePct <= 50 AND curBlockChgPct >= 5"
   },
   {
     "id": "mm_early_sellpoint",
@@ -437,7 +455,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": "tokenType == \"market_maker_early\" AND tokenAgeSec >= 4 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300 AND curBlockChgPct <= -8.5 AND curBlockTotalBnb >= 0.47 AND curBlockSellSharePct >= 51.8 AND curBlockSellSharePct <= 99 AND curBlockSellBundleDump == 0 AND peakMcapBnb <= 50"
   },
   {
     "id": "mm_early_confirm",
@@ -492,7 +511,8 @@
       "timeoutSec": 3,
       "confirmGate": false,
       "confirmCondition": "tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70"
-    }
+    },
+    "conditionV2": "tokenType == \"market_maker_early\" AND tokenAgeSec >= 4 AND currentVsLaunchPct >= 80 AND currentVsLaunchPct <= 300"
   },
   {
     "id": "late_pit_shakeout_reclaim",
@@ -513,7 +533,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "market_maker_late_pit",
@@ -538,7 +559,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"market_maker_late\" AND priceVsMean180Pct >= 10 AND chg30Pct >= 10 AND athVsLaunchPct <= 300 AND currentVsLaunchPct <= 300"
   },
   {
     "id": "unfired_low_activity",
@@ -555,7 +577,8 @@
         "spike_end_entry"
       ]
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "quiet_hold_low_turnover",
@@ -571,7 +594,8 @@
       "cheatCheck": "skip",
       "buyPoint": "skip"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"quiet_hold\""
   },
   {
     "id": "high_hold_retail",
@@ -606,7 +630,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"high_hold\" AND relTrades180s >= 6 AND anchorTickIsBuy == 1 AND chg5Pct >= 0 AND (fallLegSec < 15 OR fallLegSec IS NULL) AND riseLegAmplPct >= 7"
   },
   {
     "id": "epr_absorption",
@@ -624,7 +649,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"pullback_hold\" AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0"
   },
   {
     "id": "early_pullback_hold_refined",
@@ -645,7 +671,8 @@
         "epr_first_block_pump"
       ]
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": "tokenType == \"pullback_hold\" AND buyTickBnb >= 0.1 AND anchorTickIsBuy == 1"
   },
   {
     "id": "early_sell_absorption_rebound",
@@ -659,7 +686,8 @@
       "cheatCheck": "skip",
       "buyPoint": "stuffingOnly"
     },
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   },
   {
     "id": "normal",
@@ -667,6 +695,7 @@
     "label": "未归入任何类型（丢弃不交易）",
     "condition": null,
     "policy": {},
-    "premise": null
+    "premise": null,
+    "conditionV2": null
   }
 ]

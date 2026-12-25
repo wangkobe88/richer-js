@@ -264,6 +264,21 @@ pub trait ManualTradeRepo {
     ) -> RepoResult<Vec<String>>;
 }
 
+/// 代币生命周期分类派生事实（`token_lifecycle_runs` / `token_lifecycle_segments`）。
+/// 引擎持久化是旁路：失败只告警，绝不阻断交易（与 JS TokenLifecycleRuntime 同语义）。
+pub trait TokenLifecycleRepo {
+    /// 取或建 (experiment_id, classifier_version, source) 对应的 run 行，返回 run id。
+    fn ensure_lifecycle_run(
+        &self,
+        experiment_id: &str,
+        classifier_version: &str,
+        definitions: &Value,
+        source: &str,
+    ) -> RepoResult<i64>;
+    /// 按 (run_id, token_address, start_block) 幂等写入/更新分类段。
+    fn upsert_lifecycle_segments(&self, run_id: i64, rows: &[Value]) -> RepoResult<()>;
+}
+
 pub trait WssEventRepo {
     fn find_events(&self, token_address: &str, kinds: &[&str], limit: usize) -> RepoResult<Vec<DbRow>>;
 }

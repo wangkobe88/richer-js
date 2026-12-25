@@ -1615,6 +1615,83 @@ impl ReplaySink for ProdReplaySink {
     fn add_token_status_update_direct(&mut self, token_address: &str, status: &str) {
         self.add_token_status_update(token_address, status, "");
     }
+
+    fn ensure_lifecycle_run(
+        &mut self,
+        experiment_id: &str,
+        classifier_version: &str,
+        definitions: &Value,
+        source: &str,
+    ) -> Result<i64, String> {
+        let spec = SelectSpec::new()
+            .columns("id")
+            .eq("experiment_id", experiment_id)
+            .eq("classifier_version", classifier_version)
+            .eq("source", source)
+            .limit(1);
+        let parse_id = |row: &Value| -> Result<i64, String> {
+            match row.get("id") {
+                Some(Value::Number(n)) => n
+                    .as_i64()
+                    .ok_or_else(|| "token_lifecycle_runs.id 非整数".to_string()),
+                Some(Value::String(s)) => s
+                    .parse::<i64>()
+                    .map_err(|_| "token_lifecycle_runs.id 非整数".to_string()),
+                _ => Err("token_lifecycle_runs.id 缺失".to_string()),
+            }
+        };
+        if let Some(row) = self
+            .db
+            .store
+            .select_single("token_lifecycle_runs", &spec)
+            .map_err(|e| e.message)?
+        {
+            return parse_id(&row);
+        }
+        let row = json!({
+            "experiment_id": experiment_id,
+            "classifier_version": classifier_version,
+            "definitions": definitions,
+            "source": source,
+            "status": "active",
+        });
+        match self.db.store.insert_row("token_lifecycle_runs", &row, true, false, None) {
+            Ok(rows) => match rows.first() {
+                Some(r) => parse_id(r),
+                None => Err("token_lifecycle_runs 插入无返回".to_string()),
+            },
+            Err(e) => {
+                if e.code.as_deref() == Some("23505") {
+                    if let Some(row) = self
+                        .db
+                        .store
+                        .select_single("token_lifecycle_runs", &spec)
+                        .map_err(|e2| e2.message)?
+                    {
+                        return parse_id(&row);
+                    }
+                }
+                Err(e.message)
+            }
+        }
+    }
+
+    fn upsert_lifecycle_segments(&mut self, _run_id: i64, rows: &[Value]) -> Result<(), String> {
+        if rows.is_empty() {
+            return Ok(());
+        }
+        self.db
+            .store
+            .upsert_row(
+                "token_lifecycle_segments",
+                &Value::Array(rows.to_vec()),
+                Some("run_id,token_address,start_block"),
+                false,
+                false,
+            )
+            .map(|_| ())
+            .map_err(|e| e.message)
+    }
 }
 
 // ───────────────────────────── TPA preload port ─────────────────────────────

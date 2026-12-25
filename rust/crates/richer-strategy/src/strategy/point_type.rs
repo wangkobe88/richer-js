@@ -24,6 +24,8 @@ pub struct PointTypeEntry {
     pub active: bool,
     pub label: String,
     pub condition: Option<String>,
+    /// 拆分后的 v2 点位判据（可引用 `tokenType == "类别"`；实验启用 tokenLifecycle 时生效）。
+    pub condition_v2: Option<String>,
     /// Raw JS `condition` value override for injected registries (`None` = use `condition`).
     pub condition_raw: Option<JsVal>,
     pub policy: JsVal,
@@ -46,6 +48,7 @@ impl PointTypeEntry {
             active,
             label: label.into(),
             condition,
+            condition_v2: None,
             condition_raw: None,
             policy,
             premise,
@@ -129,6 +132,15 @@ pub fn parse_point_types_registry(text: &str) -> Result<Vec<PointTypeEntry>, Str
             JsVal::Null | JsVal::Undefined => (None, None),
             other => (None, Some(other)),
         };
+        let condition_v2 = match item.prop("conditionV2") {
+            JsVal::String(s) => Some(s),
+            JsVal::Null | JsVal::Undefined => None,
+            _ => {
+                return Err(format!(
+                    "point_types_v1.json 条目 {id} conditionV2 须为字符串或 null"
+                ))
+            }
+        };
         let policy_val = item.prop("policy");
         let policy = match &policy_val {
             JsVal::Object(_) => policy_val,
@@ -143,6 +155,7 @@ pub fn parse_point_types_registry(text: &str) -> Result<Vec<PointTypeEntry>, Str
             active,
             label: label.to_string(),
             condition,
+            condition_v2,
             condition_raw,
             policy,
             premise,
@@ -239,6 +252,22 @@ pub fn assert_point_types_valid_for(
                 t.id,
                 v.errors.join("；")
             ));
+        }
+        // v2 拆分判据允许 tokenType 字符串上下文（仅实验启用 tokenLifecycle 时求值）。
+        if let Some(cond_v2) = &t.condition_v2 {
+            let ast_v2 = evaluator
+                .parse_condition(cond_v2)
+                .map_err(|e| e.message().to_string())?;
+            let mut v2_keys = fa_keys.clone();
+            v2_keys.insert_str("tokenType");
+            let vv = evaluator.validate_condition(&ast_v2, &v2_keys);
+            if !vv.valid {
+                return Err(format!(
+                    "[pointType] 类型 {} conditionV2 非法：{}",
+                    t.id,
+                    vv.errors.join("；")
+                ));
+            }
         }
         if let Some(p) = &t.premise {
             let cc = p.prop("confirmCondition");
@@ -1120,6 +1149,11 @@ pub struct CompiledPointType {
     pub parse_error: Option<String>,
     pub refs: Vec<String>,
     plan: Option<Plan>,
+    /// 拆分后的 v2 判据（引用 tokenType；仅实验启用 tokenLifecycle 时使用）。
+    pub ast_v2: Option<Arc<Ast>>,
+    pub parse_error_v2: Option<String>,
+    pub refs_v2: Vec<String>,
+    plan_v2: Option<Plan>,
 }
 
 /// Runtime view derived from `&[PointTypeEntry]` (production: `point_types()`)
@@ -1152,18 +1186,39 @@ impl<'a> PointTypeRuntime<'a> {
         let evaluator = ConditionEvaluator::new();
         let mut compiled = Vec::with_capacity(entries.len());
         for t in entries {
+            let (ast_v2, parse_error_v2, refs_v2, plan_v2) = match &t.condition_v2 {
+                None => (None, None, Vec::new(), None),
+                Some(text) => {
+                    let refs = condition_refs(text);
+                    match evaluator.parse_condition(text) {
+                        Ok(ast) => {
+                            let plan = Plan::compile(ast.as_ref());
+                            (Some(ast), None, refs, Some(plan))
+                        }
+                        Err(e) => (None, Some(e.message().to_string()), refs, None),
+                    }
+                }
+            };
             match point_condition_state(t) {
                 ConditionState::Absent => compiled.push(CompiledPointType {
                     ast: None,
                     parse_error: None,
                     refs: Vec::new(),
                     plan: None,
+                    ast_v2,
+                    parse_error_v2,
+                    refs_v2,
+                    plan_v2,
                 }),
                 ConditionState::Error(msg) => compiled.push(CompiledPointType {
                     ast: None,
                     parse_error: Some(msg.to_string()),
                     refs: Vec::new(),
                     plan: None,
+                    ast_v2,
+                    parse_error_v2,
+                    refs_v2,
+                    plan_v2,
                 }),
                 ConditionState::Text(text) => {
                     let refs = condition_refs(text);
@@ -1175,6 +1230,10 @@ impl<'a> PointTypeRuntime<'a> {
                                 parse_error: None,
                                 refs,
                                 plan: Some(plan),
+                                ast_v2,
+                                parse_error_v2,
+                                refs_v2,
+                                plan_v2,
                             });
                         }
                         Err(e) => compiled.push(CompiledPointType {
@@ -1182,6 +1241,10 @@ impl<'a> PointTypeRuntime<'a> {
                             parse_error: Some(e.message().to_string()),
                             refs,
                             plan: None,
+                            ast_v2,
+                            parse_error_v2,
+                            refs_v2,
+                            plan_v2,
                         }),
                     }
                 }
@@ -1321,6 +1384,19 @@ pub fn classify_point_type_with(
     active_by_id: Option<&OrderedMap>,
     runtime: &PointTypeRuntime<'_>,
 ) -> Option<PointTypeInfo> {
+    classify_point_type_with_token_type(factors, active_by_id, runtime, None)
+}
+
+/// 点位分类（带生命周期分类器产出的 `tokenType` 字符串上下文）：
+/// 实验启用 tokenLifecycle 且条目有拆分判据 `conditionV2` 时走 v2（`tokenType == "类别"` + 点位条件），
+/// 否则回退 v1 `condition`（未配置生命周期的实验行为 bit 不变）。
+pub fn classify_point_type_with_token_type(
+    factors: &FactorResults,
+    active_by_id: Option<&OrderedMap>,
+    runtime: &PointTypeRuntime<'_>,
+    token_type: Option<&str>,
+) -> Option<PointTypeInfo> {
+    let augmented = token_type.map(|tt| factors.with_token_type(tt));
     for (idx, entry) in runtime.entries.iter().enumerate() {
         let active = match active_by_id.and_then(|m| m.get(&entry.id)) {
             Some(v) => matches!(v, JsVal::Bool(true)),
@@ -1341,6 +1417,25 @@ pub fn classify_point_type_with(
         let Some(comp) = runtime.compiled.get(idx) else {
             continue;
         };
+        let use_v2 = augmented.is_some() && entry.condition_v2.is_some();
+        if use_v2 {
+            let eval_factors = augmented.as_ref().unwrap();
+            let (plan, refs) = match (&comp.ast_v2, &comp.plan_v2) {
+                (Some(_), Some(plan)) => (plan, &comp.refs_v2),
+                _ => continue,
+            };
+            if matches!(eval_plan_bool(plan, eval_factors), Ok(true)) {
+                let snapshot = build_snapshot(refs, eval_factors);
+                return Some(PointTypeInfo {
+                    type_id: entry.id.clone(),
+                    label: entry.label.clone(),
+                    policy: entry.policy.clone(),
+                    version: POINT_TYPE_VERSION,
+                    snapshot,
+                });
+            }
+            continue;
+        }
         let hit = match (&comp.ast, &comp.plan) {
             (Some(_), Some(plan)) => matches!(eval_plan_bool(plan, factors), Ok(true)),
             _ => false,
@@ -1357,4 +1452,18 @@ pub fn classify_point_type_with(
         }
     }
     None
+}
+
+/// 提取全部条目 `conditionV2` 里 `tokenType` 引用的类别 id（启动校验用）。
+pub fn point_type_token_type_refs(entries: &[PointTypeEntry]) -> Vec<(String, Vec<String>)> {
+    let mut out = Vec::new();
+    for e in entries {
+        if let Some(expr) = &e.condition_v2 {
+            let ids = super::token_lifecycle::extract_token_type_ids(expr);
+            if !ids.is_empty() {
+                out.push((e.id.clone(), ids));
+            }
+        }
+    }
+    out
 }

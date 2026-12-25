@@ -2350,9 +2350,12 @@
         "conditionKind": "string"
       },
       "expect": {
-        "$jsThrow": {
-          "name": "Error",
-          "message": "期望右操作数"
+        "ast": {
+          "left": "a",
+          "operator": "==",
+          "right": "x",
+          "rightString": true,
+          "type": "COMPARISON"
         }
       }
     },
@@ -16055,10 +16058,9 @@
         "conditionKind": "string"
       },
       "expect": {
-        "$jsThrow": {
-          "name": "Error",
-          "message": "期望右操作数"
-        }
+        "keys": [
+          "a"
+        ]
       }
     },
     {

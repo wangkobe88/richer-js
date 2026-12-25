@@ -1205,6 +1205,7 @@ impl EnginePortsFactory for ProductionPortsFactory {
         );
         ports.strategy_pack_repo = Some(Box::new(self.store.clone()));
         ports.signal_repo = Some(Box::new(self.store.clone()));
+        ports.lifecycle_repo = Some(Box::new(self.store.clone()));
         ports.trade_repo = Some(Box::new(self.store.clone()));
         ports.token_repo = Some(Box::new(self.store.clone()));
         ports.experiment_repo = Some(Box::new(self.store.clone()));
