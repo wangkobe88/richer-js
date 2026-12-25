@@ -2,7 +2,9 @@
 //!
 //! - `curl_http`: safe `curl -K` 0600 HTTP transport (secrets never in argv).
 //! - `postgrest` / `postgrest_repos`: PostgREST client + repository traits.
-//! - `chain`: JSON-RPC `ChainRpc`, PCS V2 `PriceOracle`, fail-loud signer.
+//! - `chain`: JSON-RPC `ChainRpc` + PCS V2 `PriceOracle`.
+//! - `signer`: pure-Rust secp256k1 `WalletFactory` / `Wallet` (EIP-155 legacy
+//!   signing; no external crypto crate).
 //! - `trader_factory`: `TraderFactory` bridging `traders::{FourMeme,Flap,PCS}`.
 //! - `gate`: M3 gate services (`AnalysisGateServices`).
 //! - `system`: OS clock/ids/env/fs/probe/lock/logger/Telegram/sinks.
@@ -18,12 +20,12 @@ pub mod curl_http;
 pub mod gate;
 pub mod postgrest;
 pub mod postgrest_repos;
+pub mod signer;
 pub mod system;
 pub mod trader_factory;
 
-pub use chain::{
-    HttpChainRpc, RpcPriceOracle, UnavailableSignerWalletFactory, PCS_V2_ROUTER, USDT, WBNB,
-};
+pub use chain::{HttpChainRpc, RpcPriceOracle, PCS_V2_ROUTER, USDT, WBNB};
+pub use signer::{Secp256k1WalletFactory, SignerWallet};
 pub use curl_http::{
     build_curl_args, build_curl_config, check_curl_available, curl_config_quote, parse_curl_stdout,
     run_curl_raw, write_curl_config_file, CurlConfigFile, RawHttpResponse, RawHttpTransport,

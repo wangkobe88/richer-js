@@ -32,9 +32,10 @@
 //! trait-injected so tests stay zero-network/zero-DB): safe `curl -K` 0600 HTTP
 //! transport, PostgREST repositories, JSON-RPC `ChainRpc` + PCS V2 price oracle,
 //! trader factory bridging `traders::*`, M3 gate services, OS clock/ids/env/fs/
-//! lock/Telegram/sinks. Explicit fail-loud gaps (documented, never faked):
-//! real ANKR WSS collector/external watcher transport (`WSS_TRANSPORT_UNAVAILABLE`)
-//! and secp256k1 transaction signing (`SECP256K1_SIGNER_UNAVAILABLE`).
+//! lock/Telegram/sinks, plus a pure-Rust secp256k1 legacy-tx signer
+//! (`traders::signer` + `prod::signer`; RFC6979/low-S/RLP/EIP-155, no external
+//! crypto crate). Explicit fail-loud gap (documented, never faked): real ANKR
+//! WSS collector/external watcher transport (`WSS_TRANSPORT_UNAVAILABLE`).
 //! TrendFactors/preBuy whitelist pending OQ-M5-16.
 
 pub const CRATE_NAME: &str = "richer-engine";

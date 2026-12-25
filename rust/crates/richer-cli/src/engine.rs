@@ -25,10 +25,10 @@ use richer_core::timer::{normalize_timeout_delay, FiredTimer, TimerHandle, Timer
 use richer_core::timer::TimerScheduler;
 use richer_engine::r#abstract::live::adapters::prod::{
     CurlTelegramHttp, HttpChainRpc, PostgrestStore, ProdAlertSink, ProdEventSink,
-    ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle, SafeCurlTransport, StdConsole,
-    StdEnvConfig, StdLogger, StdThreeArgLogger, SystemEngineClock, SystemIdGenerator,
-    SystemLiveClock, SystemSleeper, UnavailableExternalMarketFactory,
-    UnavailableSignerWalletFactory, WSS_TRANSPORT_UNAVAILABLE,
+    ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle, SafeCurlTransport,
+    Secp256k1WalletFactory, StdConsole, StdEnvConfig, StdLogger, StdThreeArgLogger,
+    SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
+    UnavailableExternalMarketFactory, WSS_TRANSPORT_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::{ChainRpc, LatencySink, NoopLatencySink, ThreeArgLogger};
 use richer_engine::r#abstract::status::build_startup_failed_patch;
@@ -885,7 +885,7 @@ impl EnginePortsFactory for ProductionPortsFactory {
             live_clock.clone(),
             three_logger.clone(),
             latency,
-            Arc::new(UnavailableSignerWalletFactory),
+            Arc::new(Secp256k1WalletFactory::new()),
         );
         let price_oracle = RpcPriceOracle::new(adapters_rpc);
         let chain_rpc = HttpChainRpc::new(rpc_url, SafeCurlTransport::new(), live_clock.clone());

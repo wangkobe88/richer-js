@@ -4,8 +4,8 @@
 //!
 //! All chain access goes through an injected `adapters::ChainRpc` (production
 //! `HttpChainRpc` over the safe curl transport; fakes in tests). Wallet creation
-//! goes through an injected `WalletFactory` (production fail-loud placeholder
-//! because no secp256k1 backend is available offline).
+//! goes through an injected `WalletFactory` (production
+//! `Secp256k1WalletFactory` pure-Rust signer; fakes in tests).
 
 use std::sync::Arc;
 

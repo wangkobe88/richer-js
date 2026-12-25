@@ -18,7 +18,7 @@ use richer_engine::r#abstract::live::adapters::prod::{
     write_curl_config_file, CurlTelegramHttp, GateModuleFlags, HttpChainRpc, PgFilter,
     PostgrestStore, ProdTraderFactory, RawHttpResponse, RawHttpTransport, RpcPriceOracle,
     SafeCurlTransport, SelectSpec, StdEnvConfig, StdFileSystem, StdProcessProbe,
-    StdRosterLoader, SystemEngineClock, SystemIdGenerator, SystemLiveClock, UnavailableSignerWalletFactory,
+    Secp256k1WalletFactory, StdRosterLoader, SystemEngineClock, SystemIdGenerator, SystemLiveClock,
     WSS_TRANSPORT_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::prod::system::EngineLockManager;
@@ -885,17 +885,34 @@ fn prod_trader_factory_builds_real_traders_with_shared_signer() {
 }
 
 #[test]
-fn unavailable_signer_wallet_factory_fails_loud() {
+fn secp256k1_wallet_factory_derives_ethers_address_and_fails_loud_on_bad_key() {
     let stub: Arc<dyn AdapterChainRpc> = Arc::new(StubRpc {
         call_result: Vec::new(),
         calls: Mutex::new(Vec::new()),
     });
-    let err = match UnavailableSignerWalletFactory.create("0x11", stub) {
+    let factory = Secp256k1WalletFactory::new();
+    let pk = format!("0x{}", "0".repeat(63)) + "1";
+    let wallet = factory
+        .create(&pk, stub.clone())
+        .unwrap_or_else(|e| panic!("valid key rejected: {e}"));
+    assert_eq!(wallet.address(), "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf");
+    assert_eq!(wallet.private_key().as_deref(), Some(pk.as_str()));
+
+    let err = match factory.create("0x11", stub.clone()) {
         Err(e) => e,
-        Ok(_) => panic!("expected signer failure"),
+        Ok(_) => panic!("expected invalid key failure"),
     };
-    assert!(err.contains("SECP256K1_SIGNER_UNAVAILABLE"), "{err}");
-    assert!(err.contains("拒绝伪造签名"));
+    assert!(err.contains("Invalid private key length"), "{err}");
+    let err2 = match factory.create(&format!("0x{}", "0".repeat(64)), stub.clone()) {
+        Err(e) => e,
+        Ok(_) => panic!("expected zero key failure"),
+    };
+    assert!(err2.contains("Expected valid bigint: 0 < bigint < curve.n"), "{err2}");
+    let err3 = match factory.create(&format!("0x{}", "f".repeat(64)), stub) {
+        Err(e) => e,
+        Ok(_) => panic!("expected out-of-range key failure"),
+    };
+    assert!(err3.contains("Expected valid bigint: 0 < bigint < curve.n"), "{err3}");
 }
 
 // ───────────────────────────── gate / system / support ─────────────────────────────
