@@ -23,11 +23,12 @@
   "r7（HEAD 51d1db6ef）全量重扫 rust/fixtures/**：磁盘 782 文件 = 17 meta + 765 small fixtures，无新增 fixture/index meta；既有 765 条 sha256/bytes 逐条重算 0 错配；stats 不变（12,752 fixtureCount / 42,212 ops / 116,795,745 bytes）；parent backtest/fixture-index.json 187 条与磁盘 0 mismatch；tools 24 条 specSha = 当前 analysis-tools.md d38aaa86…；wallet 1 条 specSha = 当前 wallet-profile-scoring.md 04a3c463…；m2-coverage-report.json 仍未改（count 172 / m2T9Count 165 vs 当前 parent 187，stale；重跑 check-m2-coverage 报 187 / 29/7/119/490 diff=0 / fullGateStatus=INCOMPLETE）。r7 不新增 fixtures（新交付均为报告/代码/测试：M2 rerun+perf round2、M3 182 readonly smoke、M4 N-R1/R2 + 182 ANKR smoke、M5 SIGINT、M6 W4 shared + real-binary E2E、M7 prep）。",
   "M2 TPA active oracle 登记（QA N-1）：rust/fixtures/analysis/tpa-sell/tpa-active-oracle.json（49 cases / 101378 bytes / sha256 a47b00c2…；头补 baselineCommit=093732b3、nodeVersion=v23.4.0、spec、specSha256、sourceSha256）；tpa-sell 目录 5 文件 / 83 fixtures / 860 ops / 2699684 bytes；record-m3-tpa-sell-fixtures.cjs index 生成在文件存在时自动登记该项（临时 --out 无该文件则跳过）；N-2/N-3 测试补强见 gates/m2-tpa-active-e2e-n1n3-addendum.md。",
   "r8（HEAD 2bc75d544）全量重扫 rust/fixtures/**：磁盘 783 文件 = 17 meta + 766 small fixtures（无新增/无删除）；766 条 sha256/bytes 逐条重算 0 错配；missing 0 / extra 0；stats 116,897,123 bytes / 12,801 fixtureCount / 42,261 ops（byDirectory/byCrate 重算 0 差异）；parent backtest/fixture-index.json 187 条与磁盘 0 mismatch；tpa-sell/index.json 5 文件/83 fixtures/860 ops 与磁盘一致；tools 24 条 specSha = 当前 9cbed7d5…（d5ee16c9d 同步后；sync-m3-tools-specsha --check OK）；wallet 1 条 = 04a3c463…；external-market fixtures 记录 spec r4 c8e653cd… vs 当前 spec r10 5abddf55…（文档附录漂移，非 fixture 字节变化）；m2-coverage-report.json 未改（172/165 vs parent 187 stale，fullGateStatus=INCOMPLETE）。",
-  "M4 external watcher N1 resubscribe dedupe QA：qa-m4-watcher-resubscribe-dedupe-verification.md（ff4253796/merge 36b07f3be；PASS scope-limited；B=0 N=8；72 result lines 667 passed/0 failed/0 ignored；external_resubscribe_dedupe 7 / external_watcher_smoke 7；probes P1-P5 + slow-RPC loopback；T1/T2/T4 committed 捕获，T3 committed 盲区由 probe 捕获 → N1；N1/N4/N3/N12 闭合；N6 摘要文档 r8 已修；QA 报告 130→131；fixtures 统计不变 766/783/12,801/42,261/116,897,123）。"
+  "M4 external watcher N1 resubscribe dedupe QA：qa-m4-watcher-resubscribe-dedupe-verification.md（ff4253796/merge 36b07f3be；PASS scope-limited；B=0 N=8；72 result lines 667 passed/0 failed/0 ignored；external_resubscribe_dedupe 7 / external_watcher_smoke 7；probes P1-P5 + slow-RPC loopback；T1/T2/T4 committed 捕获，T3 committed 盲区由 probe 捕获 → N1；N1/N4/N3/N12 闭合；N6 摘要文档 r8 已修；QA 报告 130→131；fixtures 统计不变 766/783/12,801/42,261/116,897,123）。",
+  "specSha256 漂移元数据同步（2026-12-25，M7 冻结验证残余收口；仅元数据，非语义重录）：point-type 16 文件 spec sha=daa2b6f4…（原 ba4dd47b…）；collector-core 15 文件 spec sha=33e6d442…（原 3a16e2b3…，并按 recorder 重生成 index 移除已废弃 opCatalog.stub_sleep_noop 陈旧文档行）；external-market 8 文件 spec sha=5abddf55…（原 c8e653cd…；specNote 同步 r10 附录说明，bytes 942070→942854）；cases/ops/expect/sourceSha256 均未变；39 条 smallFixtures 条目 sha256/bytes/fixtureSha256/indexRecordedSha256 已重算，全量 766 条目 sha256/bytes 复核 0 错配，stats.smallFixtureBytes=116897907（原 116897123，+784 来自 external-market specNote 字数增长）；parent backtest/fixture-index.json 187 条未受影响。"
  ],
  "stats": {
   "smallFixtureFiles": 766,
-  "smallFixtureBytes": 116897123,
+  "smallFixtureBytes": 116897907,
   "smallFixtureCases": 12801,
   "smallFixtureOps": 42261,
   "byDirectory": {
@@ -117,7 +118,7 @@
    },
    "rust/fixtures/collector/external-market": {
     "files": 8,
-    "bytes": 942070,
+    "bytes": 942854,
     "fixtureCount": 453,
     "opCount": 0
    },
@@ -329,7 +330,7 @@
    },
    "richer-collector": {
     "files": 23,
-    "bytes": 4589686,
+    "bytes": 4590372,
     "fixtureCount": 532,
     "opCount": 1998
    },
@@ -341,7 +342,7 @@
    },
    "richer-engine": {
     "files": 208,
-    "bytes": 1041824,
+    "bytes": 1041922,
     "fixtureCount": 295,
     "opCount": 0
    },
@@ -1611,7 +1612,7 @@
    "crate": "richer-analysis",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/armed_regular_arm_block.json",
-   "sha256": "21770832a0021ac3b33a6ffe731244135f997153524ba31172f35f291ad949da",
+   "sha256": "7e35963b2dd59dd7a5aeeced1f9c91b246994b94ff31aa1839dea71bdd00a567",
    "bytes": 157024,
    "module": "richer-analysis::gate_layer::fp_arms",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -1625,7 +1626,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "f91ef026c0680c5452c3146ebe8d420e92b90a508de27fda34a7375f80720baf"
+   "fixtureSha256": "6c0678489c84aa3a722563a4734b4d6a5e7682b4d9ccc1c241d68ea36652bd60"
   },
   {
    "fixtureId": "m3-point-gate-activation-matrix",
@@ -1635,7 +1636,7 @@
    "crate": "richer-analysis",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/gate_activation_matrix.json",
-   "sha256": "4cab0cb126a2a7807031fe686075c24b5d216cb90f69c0871215cba660861ad1",
+   "sha256": "3f08cbbf245413dc9c36b8b879be412cfe898ac9a529a7503590daf7348a9c51",
    "bytes": 265540,
    "module": "richer-analysis::gate_layer::activation_matrix",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -1649,7 +1650,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "709769d98f0d099abb25a9a948c20c708ca820d14aadb4c464dea63ecf68ba45"
+   "fixtureSha256": "401d4835e963db790abbcd9a4d485d78c1e1b20f809a7afb9f8e20fa763c26c7"
   },
   {
    "fixtureId": "sell_gate_layer",
@@ -2169,7 +2170,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-backfill-core.json",
-   "sha256": "0dc50be36c270eddc05197f4993213de7b0dda6042aa02ed3592a1798d9f2fd0",
+   "sha256": "6a62e575905f874be8cab5bef84bd4a1533fa235e1d8d874cc9e9d2001949f46",
    "bytes": 87013,
    "module": "richer_collector::token_create_backfill",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2177,7 +2178,7 @@
    "opCount": 95,
    "expectCount": 79,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "0dc50be36c270eddc05197f4993213de7b0dda6042aa02ed3592a1798d9f2fd0",
+   "indexRecordedSha256": "6a62e575905f874be8cab5bef84bd4a1533fa235e1d8d874cc9e9d2001949f46",
    "sha256MatchesIndex": true
   },
   {
@@ -2196,7 +2197,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-cli-backfill.json",
-   "sha256": "b0c7671a24d4ba87573d3262edc156e63bd02d8353f306d43784eefe5e3e1efd",
+   "sha256": "e867d07aa3df9ab8a2c73994d9f86a2eebe1408f098bf2759bee7b547696fa5f",
    "bytes": 165205,
    "module": "richer_collector::cli",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2204,7 +2205,7 @@
    "opCount": 10,
    "expectCount": 10,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "b0c7671a24d4ba87573d3262edc156e63bd02d8353f306d43784eefe5e3e1efd",
+   "indexRecordedSha256": "e867d07aa3df9ab8a2c73994d9f86a2eebe1408f098bf2759bee7b547696fa5f",
    "sha256MatchesIndex": true
   },
   {
@@ -2223,7 +2224,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-config.json",
-   "sha256": "7b057fa0e79c9c839ddcf00a455ae7d856ac569ec9cd9e5b48979c5fd3c34ab1",
+   "sha256": "09456d886885e98d7577d57744bf9bbe0787cd790e9b46e7f4af4babf898fc09",
    "bytes": 73041,
    "module": "richer_collector::config",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2233,7 +2234,7 @@
    "jsOnlyExpectIds": [
     "gang_sections_jsOnly"
    ],
-   "indexRecordedSha256": "7b057fa0e79c9c839ddcf00a455ae7d856ac569ec9cd9e5b48979c5fd3c34ab1",
+   "indexRecordedSha256": "09456d886885e98d7577d57744bf9bbe0787cd790e9b46e7f4af4babf898fc09",
    "sha256MatchesIndex": true,
    "jsOnlyCount": 1
   },
@@ -2256,7 +2257,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-e2e-flap.json",
-   "sha256": "162c81c1e2141135e0767035b59a8dfae2fe79f36bc23ac2e14885ad9635ae4c",
+   "sha256": "c8e5b890825ffa3cb99f78fa2b5160b9fa319f96cad51cce64bbd10dbfea77d8",
    "bytes": 417773,
    "module": "richer_collector::flap",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2264,7 +2265,7 @@
    "opCount": 169,
    "expectCount": 24,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "162c81c1e2141135e0767035b59a8dfae2fe79f36bc23ac2e14885ad9635ae4c",
+   "indexRecordedSha256": "c8e5b890825ffa3cb99f78fa2b5160b9fa319f96cad51cce64bbd10dbfea77d8",
    "sha256MatchesIndex": true
   },
   {
@@ -2282,7 +2283,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-e2e-fourmeme.json",
-   "sha256": "ad7cea82f0e7bc0f0f7a9d53f5448a35981ec6b071e8f89ca95f7ee11fc65d8c",
+   "sha256": "933d90a34c280a578e8bbc475c6424de26e18008f04352be57e9a496343d3116",
    "bytes": 240679,
    "module": "richer_collector::fourmeme",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2290,7 +2291,7 @@
    "opCount": 124,
    "expectCount": 8,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "ad7cea82f0e7bc0f0f7a9d53f5448a35981ec6b071e8f89ca95f7ee11fc65d8c",
+   "indexRecordedSha256": "933d90a34c280a578e8bbc475c6424de26e18008f04352be57e9a496343d3116",
    "sha256MatchesIndex": true
   },
   {
@@ -2304,7 +2305,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-engine-hooks-fake.json",
-   "sha256": "4ac5542529eb6afe931987a47ebf96e0c6ca89d7c16632eee749e53a1caaf87e",
+   "sha256": "8fcec875f4615f4f42492f4918489d138e6bdbee015fcc2588a09359c7fec4a2",
    "bytes": 107551,
    "module": "richer_collector::engine_host_contract",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2312,7 +2313,7 @@
    "opCount": 60,
    "expectCount": 3,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "4ac5542529eb6afe931987a47ebf96e0c6ca89d7c16632eee749e53a1caaf87e",
+   "indexRecordedSha256": "8fcec875f4615f4f42492f4918489d138e6bdbee015fcc2588a09359c7fec4a2",
    "sha256MatchesIndex": true
   },
   {
@@ -2341,7 +2342,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-quote-math.json",
-   "sha256": "56c0caad8d9506c15264a4b5ef363ef59e24592bf9b083f66da69e521727a5b7",
+   "sha256": "c6440eed41be5e2668b21e2114d0909bf18222e9c5aa20f68106df4ccc69cb8a",
    "bytes": 329672,
    "module": "richer_collector::quote_rate",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2349,7 +2350,7 @@
    "opCount": 401,
    "expectCount": 69,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "56c0caad8d9506c15264a4b5ef363ef59e24592bf9b083f66da69e521727a5b7",
+   "indexRecordedSha256": "c6440eed41be5e2668b21e2114d0909bf18222e9c5aa20f68106df4ccc69cb8a",
    "sha256MatchesIndex": true
   },
   {
@@ -2363,7 +2364,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-quote-slow-then-next-log.json",
-   "sha256": "bdcb8fc9e007605f48c69859f0db45ad5a8155b89615d1b6d032122447b2602d",
+   "sha256": "181745fc8c74354e23a17e10cc2a7bb9b99e6b74cb9c768c45f31a4a05bb5c76",
    "bytes": 149946,
    "module": "richer_collector::quote_slow",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2371,7 +2372,7 @@
    "opCount": 83,
    "expectCount": 2,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "bdcb8fc9e007605f48c69859f0db45ad5a8155b89615d1b6d032122447b2602d",
+   "indexRecordedSha256": "181745fc8c74354e23a17e10cc2a7bb9b99e6b74cb9c768c45f31a4a05bb5c76",
    "sha256MatchesIndex": true
   },
   {
@@ -2392,7 +2393,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-ring.json",
-   "sha256": "0381fde91943295b9418a11fdbba3f38757d23c4609bacba929c08792ac06985",
+   "sha256": "fb23f54b49800288ac5a7324b0de2c26a524bf370471318497f75780cbe1a68c",
    "bytes": 205971,
    "module": "richer_collector::tick_ring",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2400,7 +2401,7 @@
    "opCount": 101,
    "expectCount": 23,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "0381fde91943295b9418a11fdbba3f38757d23c4609bacba929c08792ac06985",
+   "indexRecordedSha256": "fb23f54b49800288ac5a7324b0de2c26a524bf370471318497f75780cbe1a68c",
    "sha256MatchesIndex": true
   },
   {
@@ -2423,7 +2424,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-router-events.json",
-   "sha256": "eba47e0595b816488b0956c59eb6591d0ef304d7c308676180f6624361b7defc",
+   "sha256": "91fe1897ee9b70a5ceeb72addf0625513914f4047b67e1b57da9d6be81092efb",
    "bytes": 55513,
    "module": "richer_collector::router_events",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2431,7 +2432,7 @@
    "opCount": 44,
    "expectCount": 40,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "eba47e0595b816488b0956c59eb6591d0ef304d7c308676180f6624361b7defc",
+   "indexRecordedSha256": "91fe1897ee9b70a5ceeb72addf0625513914f4047b67e1b57da9d6be81092efb",
    "sha256MatchesIndex": true
   },
   {
@@ -2467,7 +2468,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-sender-resolver.json",
-   "sha256": "8e14704111ab4377a4a9ebc33e8b3e2cc51af58f2f4075ab06e70696eea0ad63",
+   "sha256": "f9691f26844d7886b91cc37aa4e34d3d1ddefba60f8bdc62bea083a05adc7517",
    "bytes": 357901,
    "module": "richer_collector::sender_resolver",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2475,7 +2476,7 @@
    "opCount": 362,
    "expectCount": 76,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "8e14704111ab4377a4a9ebc33e8b3e2cc51af58f2f4075ab06e70696eea0ad63",
+   "indexRecordedSha256": "f9691f26844d7886b91cc37aa4e34d3d1ddefba60f8bdc62bea083a05adc7517",
    "sha256MatchesIndex": true
   },
   {
@@ -2495,7 +2496,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-watermark.json",
-   "sha256": "88b00042b5f924ce4d4d50099d80a237f1092b58e5548cd42135066804a86eea",
+   "sha256": "de8afcc6ad6aaad1eb8a5dbf82b5d40470aad78fb9b893757f8c5008bcf8552f",
    "bytes": 844345,
    "module": "richer_collector::tick_pipeline::watermark",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2503,7 +2504,7 @@
    "opCount": 83,
    "expectCount": 22,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "88b00042b5f924ce4d4d50099d80a237f1092b58e5548cd42135066804a86eea",
+   "indexRecordedSha256": "de8afcc6ad6aaad1eb8a5dbf82b5d40470aad78fb9b893757f8c5008bcf8552f",
    "sha256MatchesIndex": true
   },
   {
@@ -2531,7 +2532,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-ws-transport.json",
-   "sha256": "48b9fb792bbba1d98f102c50e94b470434b6d0cb386bde63dbd88376fe6d91b3",
+   "sha256": "7b4c42bb79cda9229aeb709c0ba21303a720d872587b36e48e79bb53f865e3db",
    "bytes": 495611,
    "module": "richer_collector::ws_transport",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2539,7 +2540,7 @@
    "opCount": 315,
    "expectCount": 74,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "48b9fb792bbba1d98f102c50e94b470434b6d0cb386bde63dbd88376fe6d91b3",
+   "indexRecordedSha256": "7b4c42bb79cda9229aeb709c0ba21303a720d872587b36e48e79bb53f865e3db",
    "sha256MatchesIndex": true
   },
   {
@@ -2559,7 +2560,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/collector-wss-event-writer.json",
-   "sha256": "4b8bb84cdde0df76c94e447f8ac17010fe468ccc0975e0d551cfe36c654d9e57",
+   "sha256": "d254bb2c397e22fe01edfa3d85f7e3754f1e51db69cf79122b6a12fa001c309a",
    "bytes": 113242,
    "module": "richer_collector::wss_event_writer",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2567,7 +2568,7 @@
    "opCount": 93,
    "expectCount": 22,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "4b8bb84cdde0df76c94e447f8ac17010fe468ccc0975e0d551cfe36c654d9e57",
+   "indexRecordedSha256": "d254bb2c397e22fe01edfa3d85f7e3754f1e51db69cf79122b6a12fa001c309a",
    "sha256MatchesIndex": true
   },
   {
@@ -2578,7 +2579,7 @@
    "crate": "richer-collector",
    "slice": "M4-collector-core",
    "path": "rust/fixtures/collector/collector-core/fa-two-phase-reorder.json",
-   "sha256": "b9ebbc60189a4cfd1ff45a896d580cd4952bbada0ea8a5c1b053a6b88e6997e0",
+   "sha256": "f20fdc2372592a11139bded7ce7326fb4bd25b4ace3544e7422f2baca85c1103",
    "bytes": 123598,
    "module": "richer_collector::cross_fa_two_phase",
    "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
@@ -2586,7 +2587,7 @@
    "opCount": 1,
    "expectCount": 1,
    "jsOnlyExpectIds": [],
-   "indexRecordedSha256": "b9ebbc60189a4cfd1ff45a896d580cd4952bbada0ea8a5c1b053a6b88e6997e0",
+   "indexRecordedSha256": "f20fdc2372592a11139bded7ce7326fb4bd25b4ace3544e7422f2baca85c1103",
    "sha256MatchesIndex": true
   },
   {
@@ -2617,8 +2618,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-chain-config.json",
-   "sha256": "a9b7f8595cc3f2a7d7b129066a628cfb2dbc431dc20f5ffd67fb8541d57ccd4b",
-   "bytes": 20660,
+   "sha256": "36ce9e8a67bc3258f036291be7c5b07eed21f7cc051e221a5593a556e6be9f1e",
+   "bytes": 20758,
    "module": "richer-collector::chain_configs",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 21,
@@ -2626,7 +2627,7 @@
    "expectCount": 21,
    "jsOnlyExpectIds": [],
    "harness": "pure",
-   "indexRecordedSha256": "a9b7f8595cc3f2a7d7b129066a628cfb2dbc431dc20f5ffd67fb8541d57ccd4b",
+   "indexRecordedSha256": "36ce9e8a67bc3258f036291be7c5b07eed21f7cc051e221a5593a556e6be9f1e",
    "sha256MatchesIndex": true,
    "groups": {
     "constants": 1,
@@ -2635,7 +2636,7 @@
     "resolveAnkrUrls": 7,
     "drift": 1
    },
-   "fixtureSha256": "7bf91031d0df225a03296d8ff797c9979b68658df8cd8897123091e042cf1ded"
+   "fixtureSha256": "ca6f0eae5b934e0697b2730126eebc7752f554918975a5c6d05b731e4030af96"
   },
   {
    "fixtureId": "pool-discovery",
@@ -2719,8 +2720,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-pool-discovery.json",
-   "sha256": "fe2d18f4884891219e3a667014cc73642b6ff0fd3d70f7387c16067f3a46b91e",
-   "bytes": 257410,
+   "sha256": "3cf0b5371da2a578fde65a34c9921b2252b3351bca295835b0b70ba4395d1151",
+   "bytes": 257508,
    "module": "richer-collector::pool_discovery",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 75,
@@ -2728,7 +2729,7 @@
    "expectCount": 75,
    "jsOnlyExpectIds": [],
    "harness": "pool-discovery",
-   "indexRecordedSha256": "fe2d18f4884891219e3a667014cc73642b6ff0fd3d70f7387c16067f3a46b91e",
+   "indexRecordedSha256": "3cf0b5371da2a578fde65a34c9921b2252b3351bca295835b0b70ba4395d1151",
    "sha256MatchesIndex": true,
    "groups": {
     "constants": 1,
@@ -2744,7 +2745,7 @@
     "discoverNativeRate": 2,
     "createProvider": 2
    },
-   "fixtureSha256": "a4f0959041c2cb13e0298d90160984d4c3b7e706dbd189e942997b734f4f0276"
+   "fixtureSha256": "a3d661c0932065e634306f2db4c62ada46f09d960ad48d6ffe2676d3343fbcb0"
   },
   {
    "fixtureId": "swap-decode",
@@ -2849,8 +2850,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-swap-decode.json",
-   "sha256": "4ddbed9aa8181b7e7eb762d97781d50f945c307f9442d5417c42664b8b20a84f",
-   "bytes": 63882,
+   "sha256": "cc15a464981466d6360e6295f9ec07007787ef9bb32328b4ff71506889a584f9",
+   "bytes": 63980,
    "module": "richer-collector::swap_decoder",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 96,
@@ -2858,7 +2859,7 @@
    "expectCount": 96,
    "jsOnlyExpectIds": [],
    "harness": "pure",
-   "indexRecordedSha256": "4ddbed9aa8181b7e7eb762d97781d50f945c307f9442d5417c42664b8b20a84f",
+   "indexRecordedSha256": "cc15a464981466d6360e6295f9ec07007787ef9bb32328b4ff71506889a584f9",
    "sha256MatchesIndex": true,
    "groups": {
     "utils": 14,
@@ -2871,7 +2872,7 @@
     "decimal": 9,
     "source": 1
    },
-   "fixtureSha256": "9f14ee4d3d32e3a2a2ce8a8497df5b2a976de8494a305ab6826224dd1fb726c2"
+   "fixtureSha256": "40712bada0f80042294b3242bd53f187b13a677ea697c4fd2e5f06d6b678eb9e"
   },
   {
    "fixtureId": "t322-replay",
@@ -2881,8 +2882,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-t322-replay.json",
-   "sha256": "00406a93689e523d169b209e800dc63895ce7dfadfbef2ffcf29c23edd24112b",
-   "bytes": 5723,
+   "sha256": "12c90cbd13ea7d358c28b597a914f5632e9f8703a35e88f5cb22c1f5f3a4bf9b",
+   "bytes": 5821,
    "module": "richer-collector::external_market_t322_replay",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 1,
@@ -2890,12 +2891,12 @@
    "expectCount": 1,
    "jsOnlyExpectIds": [],
    "harness": "pure",
-   "indexRecordedSha256": "00406a93689e523d169b209e800dc63895ce7dfadfbef2ffcf29c23edd24112b",
+   "indexRecordedSha256": "12c90cbd13ea7d358c28b597a914f5632e9f8703a35e88f5cb22c1f5f3a4bf9b",
    "sha256MatchesIndex": true,
    "groups": {
     "t322": 1
    },
-   "fixtureSha256": "a26099bcf6c406cddee035a926b2fcd6955447ebed93bc64faffcf0220b9b892"
+   "fixtureSha256": "9d8e9210be3d48e651e299e40182975832a4bfbb1281be9bced07a375f040137"
   },
   {
    "fixtureId": "watcher",
@@ -2950,8 +2951,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-watcher.json",
-   "sha256": "d496a5cd9ca581b3d55e15752b8e9f58eecd3e92ff965207596099311787ee80",
-   "bytes": 255968,
+   "sha256": "83824ba7e0dfa62c04a8f3e27459d1a1812ab4e910340cc4e6d69a0ddc490d96",
+   "bytes": 256066,
    "module": "richer-collector::external_market_watcher",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 46,
@@ -2959,7 +2960,7 @@
    "expectCount": 46,
    "jsOnlyExpectIds": [],
    "harness": "watcher",
-   "indexRecordedSha256": "d496a5cd9ca581b3d55e15752b8e9f58eecd3e92ff965207596099311787ee80",
+   "indexRecordedSha256": "83824ba7e0dfa62c04a8f3e27459d1a1812ab4e910340cc4e6d69a0ddc490d96",
    "sha256MatchesIndex": true,
    "groups": {
     "ctor": 9,
@@ -2971,7 +2972,7 @@
     "race": 2,
     "quoteRate": 3
    },
-   "fixtureSha256": "3907def25262368d11561c57430e829798ee8ad2d3099f319a8bbdb5f0788745"
+   "fixtureSha256": "094028d4fd899f6333fa3059bf3716f29160d4689569eb6dab82d640c3366e3d"
   },
   {
    "fixtureId": "ws-client",
@@ -3015,8 +3016,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-ws-client.json",
-   "sha256": "177ce53de3336859d154d74e265d537bac7cc5d67aeb1eb0b759154ca3b912e9",
-   "bytes": 155499,
+   "sha256": "cfd086ef2c5b10956fbe6d5bd2d09915521b374c5112cb09dc914d9c33f63596",
+   "bytes": 155597,
    "module": "richer-collector::ankr_ws_client",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 35,
@@ -3026,7 +3027,7 @@
     "wsclient.parse_error_js_only"
    ],
    "harness": "ws-client",
-   "indexRecordedSha256": "177ce53de3336859d154d74e265d537bac7cc5d67aeb1eb0b759154ca3b912e9",
+   "indexRecordedSha256": "cfd086ef2c5b10956fbe6d5bd2d09915521b374c5112cb09dc914d9c33f63596",
    "sha256MatchesIndex": true,
    "groups": {
     "ctor": 3,
@@ -3039,7 +3040,7 @@
     "stop": 2,
     "quirk": 3
    },
-   "fixtureSha256": "c4a267edb14f307b640ca89a6ced03242754611d5e12fb38ba5591215e5e09b0"
+   "fixtureSha256": "da005a34a3cc41dcc0fc357d2aaed48e1af96716f0e43866deb0bfa3cc663eec"
   },
   {
    "fixtureId": "trailing-exit",
@@ -3139,8 +3140,8 @@
    "crate": "richer-collector",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-trailing-exit.json",
-   "sha256": "6cc57a5346c3582217449b83af0611f57a3f3c36cdfd6f9c095051b15a8e9fb1",
-   "bytes": 60280,
+   "sha256": "2b5e4acfa77ea505e37d45826ffbce95521faec986ea878241081fd302a00133",
+   "bytes": 60378,
    "module": "richer-collector::external_trailing_exit",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 91,
@@ -3148,7 +3149,7 @@
    "expectCount": 91,
    "jsOnlyExpectIds": [],
    "harness": "pure",
-   "indexRecordedSha256": "6cc57a5346c3582217449b83af0611f57a3f3c36cdfd6f9c095051b15a8e9fb1",
+   "indexRecordedSha256": "2b5e4acfa77ea505e37d45826ffbce95521faec986ea878241081fd302a00133",
    "sha256MatchesIndex": true,
    "groups": {
     "constants": 2,
@@ -3156,7 +3157,7 @@
     "decimal": 18,
     "source": 1
    },
-   "fixtureSha256": "92840e11a253e7907ab88ed515422f6454b47030e50e01e155250338a9ea934f"
+   "fixtureSha256": "e62c4c5133f27b36c502e1c3876d2422cc89ae0edb4f0333db58804ec5af0d96"
   },
   {
    "fixtureId": "ankr-bsc-ws-shape-anchor",
@@ -10106,7 +10107,7 @@
    "crate": "richer-core",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/mm_types_condition.json",
-   "sha256": "31136982b85fe4786c2b04db0035f641618acba7ea285a8b46fc7c3e60fe2ebf",
+   "sha256": "f69c93cd24d48529aebfef914dc1a2edcd7790615da851ac8fbc01038e030270",
    "bytes": 10090,
    "module": "richer-core::fa_shared_constants::market_maker_types",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -10118,7 +10119,7 @@
     "src/market-analysis/market-maker-types.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "71e06e51280086362bbf2d44cf8ae804e3cac41459493424b5a7cb7dd1bbb6ab"
+   "fixtureSha256": "5fc05284187f482aba9e00fe6291e2b1736ab9f1c3b271d849f820ed8feac0ae"
   },
   {
    "fixtureId": "engine-wiring",
@@ -10215,8 +10216,8 @@
    "crate": "richer-engine",
    "slice": "M4-external-market",
    "path": "rust/fixtures/collector/external-market/external-market-wiring.json",
-   "sha256": "963ff6070a736aa7c96965c4619b4431a255c26320110762d0fae8147412e038",
-   "bytes": 122648,
+   "sha256": "e13551ab17dcd6443b510368278ad350c08de9437e85d659857fd51c061ae942",
+   "bytes": 122746,
    "module": "richer-engine::external_market_wiring",
    "spec": "docs/rust-migration/specs/richer-collector/external-market.md",
    "fixtureCount": 88,
@@ -10224,7 +10225,7 @@
    "expectCount": 88,
    "jsOnlyExpectIds": [],
    "harness": "engine-wiring",
-   "indexRecordedSha256": "963ff6070a736aa7c96965c4619b4431a255c26320110762d0fae8147412e038",
+   "indexRecordedSha256": "e13551ab17dcd6443b510368278ad350c08de9437e85d659857fd51c061ae942",
    "sha256MatchesIndex": true,
    "divergenceCaseIds": [
     "emw.init_failure_missing_env_failclosed_div_001",
@@ -10257,7 +10258,7 @@
     "suppress": 17,
     "graduation": 7
    },
-   "fixtureSha256": "b96e92351fc089e496a2e663c79fb5943c0fc287d6d0e6835faf9ee1dde50de4"
+   "fixtureSha256": "69089ed2348a27956c0123f56f0727ace56602ec6521f7adfae3854aa8f31938"
   },
   {
    "fixtureId": "fa-t4a-accum-001",
@@ -16943,7 +16944,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/assert_validation_errors.json",
-   "sha256": "4bd594ac035057df6f955ce1cc1e3d494d5f2de0911b525ef88bd7a10f51b727",
+   "sha256": "55419c6b650fb16c89a18fbffb6d95580f8ee5e2c4495c241a795b12a88ce4cd",
    "bytes": 70416,
    "module": "richer-strategy::point_type::assert_validation",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -16957,7 +16958,7 @@
     "src/trading-engine/core/entry-premise.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "26516d180215056344a4073f80c68957904d535e51bd0cbb33961a8c74d79275"
+   "fixtureSha256": "a3fa08cdeef951283d0860cc404815c3ce9de62e8c95240fbff547c7bd6b51aa"
   },
   {
    "fixtureId": "m3-point-classify-bad-ast",
@@ -16967,7 +16968,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_bad_ast.json",
-   "sha256": "c6a7657117e02a6f6ce86a2bd4ba7084bc4299738c70281ffc40bf346c0090b5",
+   "sha256": "bfba8f3291cf48afb480092925ebe01796ddd654d555a1258e7ab8aaaf9812c4",
    "bytes": 62125,
    "module": "richer-strategy::point_type::classify_injected",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -16980,7 +16981,7 @@
     "src/market-analysis/sell-point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "0f6f2c8cddd937448e2fe5fce3ecd71c0a2893bfe0097013ecdf94e9acf3e06f"
+   "fixtureSha256": "eef8916b094147255036c8b2fdb8c1a51ff300bc5d1fd139b08e81805290094b"
   },
   {
    "fixtureId": "m3-point-classify-activation",
@@ -16990,7 +16991,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_point_activation.json",
-   "sha256": "687276dc0572352d1b41e05f131decefa7727cc26f2da6ec2bbf6702fdff24a1",
+   "sha256": "93de586c41c3c6d5753300e20a0c6e3051f8e549927948f5dc7639d140309368",
    "bytes": 186925,
    "module": "richer-strategy::point_type::classify",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17002,7 +17003,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "724719b37ccae16e9a544fdfa58915ef4e36e2529b45001151f6fa3ee0374ce9"
+   "fixtureSha256": "b3a3a747b1ced99a2cbb09dfb006d0bf5f124d8832b43326b98f0800afe98a73"
   },
   {
    "fixtureId": "m3-point-classify-ladder",
@@ -17012,7 +17013,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_point_ladder_order.json",
-   "sha256": "3dda7319df4b0f9851484f8d7090c4c0e10e9bb609e24f725ff36da5fc4b54cc",
+   "sha256": "63e39faa21884cd352e18931bd86783908d3e3b9b846697514b55537ddc2e7bb",
    "bytes": 133879,
    "module": "richer-strategy::point_type::classify",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17024,7 +17025,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "5515e62f867e7008da68b9cb7e28bcc3e8c762be20e40337333f7b590f4fe651"
+   "fixtureSha256": "40dec8551883d410b9910099bf0af178b6eed267fae25c3f5988641df4cb1bc9"
   },
   {
    "fixtureId": "m3-point-classify-snapshot",
@@ -17034,7 +17035,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_point_snapshot.json",
-   "sha256": "6ba37139179aa36c0522060c0157fad09ef9b7d6e63d38798e4b718f777f10d0",
+   "sha256": "26495181b852cbd3671ca1c1c575b83005c512793e452b65ba68c7363b02728a",
    "bytes": 81971,
    "module": "richer-strategy::point_type::refs_snapshot",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17047,7 +17048,7 @@
     "src/market-analysis/sell-point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "9a97fc3f3032b646b99ba4a0b45d4c912c397f9e29dc24704228747d84c718d2"
+   "fixtureSha256": "4b591f6b0ea1271d29869db3b76edf3a05f5121bdddabb284b1ddce476b33b91"
   },
   {
    "fixtureId": "m3-point-classify-truth",
@@ -17057,7 +17058,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_point_truth.json",
-   "sha256": "8c6072bb65d3ebaba9c4f48f50ddad72794f6b9b86dcc5922a4d0de33883d8f5",
+   "sha256": "7cf0caf2a982f0eb3596d11740a4cfb63f58e6eb7de60232a73c78ed0261c768",
    "bytes": 285955,
    "module": "richer-strategy::point_type::classify",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17070,7 +17071,7 @@
     "src/strategies/ConditionEvaluator.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "eccee664f5618ff06aab69cb48319a5ca51fecf47a5599a42bd91f154d575932"
+   "fixtureSha256": "3e2b6301b681a00cd146b42d926eb2a0045adcd890d1dc92c44be7c9be5e3def"
   },
   {
    "fixtureId": "m3-point-classify-prototype",
@@ -17080,7 +17081,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_prototype_js_only.json",
-   "sha256": "a85a987af6f4c1524dbb5933ea120b13aa86c5ed42217b89caf2b6bfe43f264c",
+   "sha256": "4153dd46bea0346aee8fa101b4e7bae00cf0b092c0c4eacb0a9e27df78e03bd3",
    "bytes": 50494,
    "module": "richer-strategy::point_type::classify",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17099,7 +17100,7 @@
     "src/market-analysis/sell-point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "3b4684647ec310558a789c0fe39f665adc753c00f2d46dfb1a3fe058d98ec0ad"
+   "fixtureSha256": "4d8cb52928584c4b730943cfb9050d6ba3be08c468c7f801c6493d8bc09ba4cd"
   },
   {
    "fixtureId": "m3-point-classify-sell-override",
@@ -17109,7 +17110,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_sell_override.json",
-   "sha256": "a8ea7f10ada7b5e5a0613fca90ba9c5221dc356709fbb0f87e92274f6abe532e",
+   "sha256": "37b4e2392fbcbb6762c7d8b9a8828ba0ef6fa38326ac120f1a112ebd1537205c",
    "bytes": 48898,
    "module": "richer-strategy::sell_point_type::override",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17137,7 +17138,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "2c17415341dc2b66f67c557c6d9fec6de55987f80da3ca2c64d3e5d7e5fada44"
+   "fixtureSha256": "d9ab2f67904c464dbdaaaf8ac8439e32424ba5e9b444eeaff5ca86d708833305"
   },
   {
    "fixtureId": "m3-point-classify-sell-truth",
@@ -17147,7 +17148,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/classify_sell_truth.json",
-   "sha256": "79eef8476ceb259b2e9995f022502bb2dbf64509ce2ea4153121266c7065266d",
+   "sha256": "7776f9d617b38349426ad9e098e554e3d93b1f0d356831b5ddfa97c25939bad0",
    "bytes": 55206,
    "module": "richer-strategy::sell_point_type::classify",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17160,7 +17161,7 @@
     "src/market-analysis/market-maker-types.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "10a5d47feb8135b9706cb52c6b58c77272d594d387facead92c592cc4ff32611"
+   "fixtureSha256": "662d86a6ea473bfec838732c721775f8ea07a0e8ab240de8947406f2cb37d577"
   },
   {
    "fixtureId": "m3-point-policy-dims-validation",
@@ -17170,7 +17171,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/policy_dims_validation.json",
-   "sha256": "4ddab1f5bfe0df6759f72eb73c3119df194b9873778a623c5c2d3d181da6f113",
+   "sha256": "472d6cd8518ee05052f33862c3b4d638b8856a53e4bb47aef976b452c46bbe5e",
    "bytes": 51449,
    "module": "richer-strategy::sell_point_type::validation",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17183,7 +17184,7 @@
     "src/market-analysis/point-type-router.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "cd58cb5f7d14637ce5cdebe1e4ca76c9eac958a8e861d3b0670835c43d5dfccc"
+   "fixtureSha256": "0e2e00bad89c5ba62e9f6c922022d307a45597380f32c086959754efe9578d39"
   },
   {
    "fixtureId": "m3-point-premise-derive",
@@ -17193,7 +17194,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/premise_derive.json",
-   "sha256": "38f83d07c402dd3d25e5e60300fcdd680721f71ecf0d18ed2b3d1fb5c3cb6d6f",
+   "sha256": "2952050aa569929d73c8e5ea4c1842f12d779cd1f6e2b1848ff1e215fc0aa123",
    "bytes": 13660,
    "module": "richer-strategy::point_type::premise",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17206,7 +17207,7 @@
     "src/trading-engine/core/entry-premise.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "e5367d7ad6895f32dc4e9f4afe31f2e3930435157c22a6eae469bc4bee947500"
+   "fixtureSha256": "14fb446286a8a3f3b2aa2ea7cfc70d35e27c95d3af172e6e7673b17223cbe0a7"
   },
   {
    "fixtureId": "m3-point-registry-pt333",
@@ -17216,7 +17217,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/registry_pt333.json",
-   "sha256": "f87ea40d0e81b762f2717751eb1b843b2d24208a2b08e53a486dffacda7718cf",
+   "sha256": "b01026c79ddab69addc89483ac15d663c700dd8aa5aaf295aa10dd25426fe092",
    "bytes": 65401,
    "module": "richer-strategy::point_type",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17230,7 +17231,7 @@
     "src/market-analysis/market-maker-types.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "c5d225b913e2374a2bad8272d6754409f30682f1a11a643dea7b7c6db6fa6c33"
+   "fixtureSha256": "1f559fd27bead95a76f0efbc6dbfae1911c05b13cdf3070429f0914c9d47deb0"
   },
   {
    "fixtureId": "m3-point-sell-registry-conditions",
@@ -17240,7 +17241,7 @@
    "crate": "richer-strategy",
    "slice": "M3-point-type",
    "path": "rust/fixtures/analysis/point-type/sell_registry_conditions.json",
-   "sha256": "0a12a20b8ed7e0097acf6a63d74e47db41558bd654856e4eee0e39a9fd8846ab",
+   "sha256": "786bf1f0631708dca5516783a2c11d05853d104c4b4a35a33a02f301bf23923d",
    "bytes": 18963,
    "module": "richer-strategy::sell_point_type",
    "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
@@ -17253,7 +17254,7 @@
     "src/market-analysis/market-maker-types.js"
    ],
    "sha256MatchesIndex": true,
-   "fixtureSha256": "e835de74147e257ceba44dd0a5b713648a75e90d75835e969107646b8e63d03e"
+   "fixtureSha256": "31e682fdaf173e21a999393e2391a4815ce2b065efc0bff0cb45765ed5e8288d"
   },
   {
    "path": "rust/fixtures/web/w1/auth.json",

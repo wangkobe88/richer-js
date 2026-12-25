@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
   "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
   "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
-  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "specSha256": "daa2b6f4b44cef92a3833cd18f762b312bdf72a71505e681f97dfad5ea540a36",
   "nodeVersion": "v23.4.0",
   "directoryConvention": {
     "chosen": "rust/fixtures/analysis/point-type/",
@@ -65,7 +65,7 @@
       "opCount": 3,
       "expectIdCount": 3,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "c5d225b913e2374a2bad8272d6754409f30682f1a11a643dea7b7c6db6fa6c33"
+      "fixtureSha256": "1f559fd27bead95a76f0efbc6dbfae1911c05b13cdf3070429f0914c9d47deb0"
     },
     {
       "fixtureId": "m3-point-classify-truth",
@@ -78,7 +78,7 @@
       "opCount": 177,
       "expectIdCount": 177,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "eccee664f5618ff06aab69cb48319a5ca51fecf47a5599a42bd91f154d575932"
+      "fixtureSha256": "3e2b6301b681a00cd146b42d926eb2a0045adcd890d1dc92c44be7c9be5e3def"
     },
     {
       "fixtureId": "m3-point-classify-activation",
@@ -90,7 +90,7 @@
       "opCount": 86,
       "expectIdCount": 86,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "724719b37ccae16e9a544fdfa58915ef4e36e2529b45001151f6fa3ee0374ce9"
+      "fixtureSha256": "b3a3a747b1ced99a2cbb09dfb006d0bf5f124d8832b43326b98f0800afe98a73"
     },
     {
       "fixtureId": "m3-point-classify-snapshot",
@@ -103,7 +103,7 @@
       "opCount": 49,
       "expectIdCount": 49,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "9a97fc3f3032b646b99ba4a0b45d4c912c397f9e29dc24704228747d84c718d2"
+      "fixtureSha256": "4b591f6b0ea1271d29869db3b76edf3a05f5121bdddabb284b1ddce476b33b91"
     },
     {
       "fixtureId": "m3-point-classify-prototype",
@@ -122,7 +122,7 @@
         "proto_sell_object_prototype_pollution",
         "proto_point_getter_throws"
       ],
-      "fixtureSha256": "3b4684647ec310558a789c0fe39f665adc753c00f2d46dfb1a3fe058d98ec0ad"
+      "fixtureSha256": "4d8cb52928584c4b730943cfb9050d6ba3be08c468c7f801c6493d8bc09ba4cd"
     },
     {
       "fixtureId": "m3-point-classify-ladder",
@@ -134,7 +134,7 @@
       "opCount": 37,
       "expectIdCount": 37,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "5515e62f867e7008da68b9cb7e28bcc3e8c762be20e40337333f7b590f4fe651"
+      "fixtureSha256": "40dec8551883d410b9910099bf0af178b6eed267fae25c3f5988641df4cb1bc9"
     },
     {
       "fixtureId": "m3-point-classify-bad-ast",
@@ -147,7 +147,7 @@
       "opCount": 7,
       "expectIdCount": 7,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "0f6f2c8cddd937448e2fe5fce3ecd71c0a2893bfe0097013ecdf94e9acf3e06f"
+      "fixtureSha256": "eef8916b094147255036c8b2fdb8c1a51ff300bc5d1fd139b08e81805290094b"
     },
     {
       "fixtureId": "m3-point-classify-sell-truth",
@@ -160,7 +160,7 @@
       "opCount": 81,
       "expectIdCount": 81,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "10a5d47feb8135b9706cb52c6b58c77272d594d387facead92c592cc4ff32611"
+      "fixtureSha256": "662d86a6ea473bfec838732c721775f8ea07a0e8ab240de8947406f2cb37d577"
     },
     {
       "fixtureId": "m3-point-classify-sell-override",
@@ -188,7 +188,7 @@
         "sell_eff_policy_ref_identity_normal",
         "sell_eff_policy_ref_not_identity_normal"
       ],
-      "fixtureSha256": "2c17415341dc2b66f67c557c6d9fec6de55987f80da3ca2c64d3e5d7e5fada44"
+      "fixtureSha256": "d9ab2f67904c464dbdaaaf8ac8439e32424ba5e9b444eeaff5ca86d708833305"
     },
     {
       "fixtureId": "m3-point-policy-dims-validation",
@@ -201,7 +201,7 @@
       "opCount": 113,
       "expectIdCount": 113,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "cd58cb5f7d14637ce5cdebe1e4ca76c9eac958a8e861d3b0670835c43d5dfccc"
+      "fixtureSha256": "0e2e00bad89c5ba62e9f6c922022d307a45597380f32c086959754efe9578d39"
     },
     {
       "fixtureId": "m3-point-assert-validation-errors",
@@ -215,7 +215,7 @@
       "opCount": 87,
       "expectIdCount": 87,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "26516d180215056344a4073f80c68957904d535e51bd0cbb33961a8c74d79275"
+      "fixtureSha256": "a3fa08cdeef951283d0860cc404815c3ce9de62e8c95240fbff547c7bd6b51aa"
     },
     {
       "fixtureId": "m3-point-armed-regular-arm-block",
@@ -229,7 +229,7 @@
       "opCount": 83,
       "expectIdCount": 83,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "f91ef026c0680c5452c3146ebe8d420e92b90a508de27fda34a7375f80720baf"
+      "fixtureSha256": "6c0678489c84aa3a722563a4734b4d6a5e7682b4d9ccc1c241d68ea36652bd60"
     },
     {
       "fixtureId": "m3-point-gate-activation-matrix",
@@ -243,7 +243,7 @@
       "opCount": 206,
       "expectIdCount": 206,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "709769d98f0d099abb25a9a948c20c708ca820d14aadb4c464dea63ecf68ba45"
+      "fixtureSha256": "401d4835e963db790abbcd9a4d485d78c1e1b20f809a7afb9f8e20fa763c26c7"
     },
     {
       "fixtureId": "m3-point-mm-types-condition",
@@ -255,7 +255,7 @@
       "opCount": 25,
       "expectIdCount": 25,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "71e06e51280086362bbf2d44cf8ae804e3cac41459493424b5a7cb7dd1bbb6ab"
+      "fixtureSha256": "5fc05284187f482aba9e00fe6291e2b1736ab9f1c3b271d849f820ed8feac0ae"
     },
     {
       "fixtureId": "m3-point-sell-registry-conditions",
@@ -268,7 +268,7 @@
       "opCount": 40,
       "expectIdCount": 40,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "e835de74147e257ceba44dd0a5b713648a75e90d75835e969107646b8e63d03e"
+      "fixtureSha256": "31e682fdaf173e21a999393e2391a4815ce2b065efc0bff0cb45765ed5e8288d"
     },
     {
       "fixtureId": "m3-point-premise-derive",
@@ -281,7 +281,7 @@
       "opCount": 18,
       "expectIdCount": 18,
       "jsOnlyExpectIds": [],
-      "fixtureSha256": "e5367d7ad6895f32dc4e9f4afe31f2e3930435157c22a6eae469bc4bee947500"
+      "fixtureSha256": "14fb446286a8a3f3b2aa2ea7cfc70d35e27c95d3af172e6e7673b17223cbe0a7"
     }
   ],
   "opCatalog": {

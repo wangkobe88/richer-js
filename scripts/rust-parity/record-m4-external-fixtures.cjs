@@ -37,7 +37,7 @@ const BASELINE_COMMIT = H.BASELINE_COMMIT;
 const BASELINE_COMMIT_SHORT = H.BASELINE_COMMIT_SHORT;
 const GENERATED_BY = 'scripts/rust-parity/record-m4-external-fixtures.cjs';
 const SPEC_SHA256 = sha256(fs.readFileSync(SPEC_ABS, 'utf8'));
-const SPEC_SHA_ASSERT = 'c8e653cd2e4c95f5abb99dafa3a21577f9a525c0973811c547fbe29a3e225ecc';
+const SPEC_SHA_ASSERT = '5abddf55ca87f360230bccde55b81b80a830da2005480fd917af0ae9c9937ca6';
 const QA_PASS_SPEC_SHA256 = '04214cd5a3ec4723825b8655a1b77e675b8d056d05c984fb1eaca042cbd3b94b';
 if (SPEC_SHA256 !== SPEC_SHA_ASSERT) {
     throw new Error(`spec sha256 不是已核对版本：${SPEC_SHA256}（期望 ${SPEC_SHA_ASSERT}）`);
@@ -2999,7 +2999,7 @@ function buildFileObject(meta, cases, extra = {}) {
         spec: SPEC_REL,
         specSha256: SPEC_SHA256,
         specQaPassSha256: QA_PASS_SPEC_SHA256,
-        specNote: 'r4 当前 spec sha=c8e653cd…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例（Decimal60 峰值重建 D20、discoverMainPool 空 caller 缓存共享）',
+        specNote: 'r10 当前 spec sha=5abddf55…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，r5–r10 为文末附录（落地现状/修复注记，不改正文语义与 fixture 契约），$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例（Decimal60 峰值重建 D20、discoverMainPool 空 caller 缓存共享）',
         sourceSha256: SOURCE_SHA256,
         sources: Object.keys(SOURCE_SHA256).map((p) => ({ path: p, sha256: SOURCE_SHA256[p] })),
         harness: meta.harness,
@@ -3473,7 +3473,7 @@ function buildIndex(results, sampleBuilt, largeManifest, largeBuilt) {
         spec: SPEC_REL,
         specSha256: SPEC_SHA256,
         specQaPassSha256: QA_PASS_SPEC_SHA256,
-        specNote: 'r4 当前 spec sha=c8e653cd…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例。',
+        specNote: 'r10 当前 spec sha=5abddf55…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，r5–r10 为文末附录（落地现状/修复注记，不改正文语义与 fixture 契约），$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例。',
         clockPolicy: 'fake',
         clock: { frozenNowMs: H.DEFAULT_START_MS, frozenNowIso: new Date(H.DEFAULT_START_MS).toISOString(), tz: 'UTC' },
         sourceSha256: SOURCE_SHA256,

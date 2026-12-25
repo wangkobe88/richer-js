@@ -9,7 +9,7 @@
   ],
   "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
   "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
-  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "specSha256": "daa2b6f4b44cef92a3833cd18f762b312bdf72a71505e681f97dfad5ea540a36",
   "nodeVersion": "v23.4.0",
   "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
   "sourceSha256": {
@@ -8480,5 +8480,5 @@
       "snapshot": {}
     }
   },
-  "fixtureSha256": "eccee664f5618ff06aab69cb48319a5ca51fecf47a5599a42bd91f154d575932"
+  "fixtureSha256": "3e2b6301b681a00cd146b42d926eb2a0045adcd890d1dc92c44be7c9be5e3def"
 }
