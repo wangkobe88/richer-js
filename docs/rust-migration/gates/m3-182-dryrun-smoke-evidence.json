@@ -1,0 +1,312 @@
+{
+  "date": "2026-12-25",
+  "actor": "rm-integration-dev/qa",
+  "targetCommit": "51d1db6ef8a6b84ba4b8658154b7f4f356d9aeac",
+  "targetRef": "origin/main (fetched on 182)",
+  "localBranch": "feat/m3-182-dryrun-smoke",
+  "notPushed": true,
+  "gate3Complete": false,
+  "worktrees": {
+    "local": "/private/tmp/rm-m3-182-dryrun",
+    "remote182": "/home/ubuntu/richer-js-m3dry",
+    "remote182Removed": true,
+    "mainTree182HeadBefore": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+    "mainTree182HeadAfter": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+    "mainTreeStatusLinesBefore": 746,
+    "mainTreeStatusLinesAfter": 746,
+    "mainTreeModified": false
+  },
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "mainPack": "trading-standard-v1",
+    "mainPackVersion": 185,
+    "mainPackId": "479f3109-41ac-4424-bb2b-5309c47ee88a",
+    "mainPackUpdatedAt": "2026-12-24T05:11:16.163+00:00",
+    "experimentsCountBefore": 285,
+    "strategyLibraryCount": 59,
+    "caseCollectionsCount": 4
+  },
+  "toolchain": {
+    "cargo": "1.100.1 (3acc79c0b 2026-11-05)",
+    "rustc": "1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "build": {
+    "command": "cargo build --manifest-path rust/Cargo.toml -p richer-cli --release --offline",
+    "offline": true,
+    "cargoFetchUsed": false,
+    "duration": "1m 49s",
+    "binaryBytes": 18291032,
+    "binarySha256": "15913146025e174898b5373827fccbc9a31618b540df7b55142d9fbb434f6c85",
+    "targetSize": "191M",
+    "targetCleaned": true
+  },
+  "envSetup": {
+    "dotenv": "copied main tree config/.env to isolated worktree (0600, not printed, removed with worktree)",
+    "strategyPackSnapshot": "generated in worktree via scripts/rust-parity/m3-tools-pack-snapshot.cjs (buy 22 / sell 40 legs, 181848 bytes); local file only; removed with worktree",
+    "runtime": "RJ_ROOT=$PWD from isolated worktree root; service key only",
+    "jsCounterpart": "same-commit isolated worktree scripts with NODE_PATH=/home/ubuntu/richer-js/node_modules (read-only resolution)"
+  },
+  "safetyAudit": [
+    {
+      "path": "clone-experiment --dry",
+      "ran": true,
+      "writeGates": "dry branch returns before gateway.insert_experiment (clone_experiment.rs:658-693)",
+      "methodsExecuted": "GET only (experiments limit 1, strategy_library by name/id)",
+      "commitFlagPassed": false
+    },
+    {
+      "path": "exp-cleanup --match (default dry-run)",
+      "ran": true,
+      "writeGates": "!commit returns before archive/delete (exp_cleanup.rs:942-950); no archive dir created",
+      "methodsExecuted": "GET experiments/trades + HEAD count strategy_signals/wss_price_ticks",
+      "commitFlagPassed": false
+    },
+    {
+      "path": "strategy migrate-debounce (default dry-run)",
+      "ran": true,
+      "writeGates": "!commit returns before logs/backup/write (strategy_tools.rs:178,317-326)",
+      "methodsExecuted": "GET strategy_library + experiments(id,config)",
+      "commitFlagPassed": false
+    },
+    {
+      "path": "strategy deploy (default dry-run)",
+      "ran": true,
+      "writeGates": "!commit returns before repo.list()/create/update (strategy_tools.rs:795-799)",
+      "methodsExecuted": "local pack file read + validatePack only; zero DB",
+      "commitFlagPassed": false
+    },
+    {
+      "path": "backtest-token-case --dry / --report",
+      "ran": true,
+      "writeGates": "create !commit returns before create_experiment (backtest_token_case.rs:641-643); report SELECT only",
+      "methodsExecuted": "GET experiments/wss_events token_create/strategy_library; report GET strategy_signals/trades",
+      "commitFlagPassed": false
+    },
+    {
+      "path": "case-sync --list",
+      "ran": false,
+      "reason": "NOT zero-write: JS CaseCollectionService.list() and Rust CaseCollectionService::list() call sweep first, issuing UPDATE/PATCH on case_collection_tokens (sync_state='syncing' -> 'failed' where sync_started_at < bootAt)",
+      "methodsExecuted": "none (excluded per safety rule)",
+      "commitFlagPassed": false
+    }
+  ],
+  "zeroWriteVerification": {
+    "experiments": {
+      "beforeCount": 285,
+      "afterCount": 286,
+      "beforeDigest": "1f70de9cf3ed52cf6afdd1cb1fc0a3f8",
+      "afterDigestExcludingForeignRow": "1f70de9cf3ed52cf6afdd1cb1fc0a3f8",
+      "foreignConcurrentRow": {
+        "id": "1b14f5db-68ea-4905-a5af-886c370be958",
+        "name": "m2perf3-rust-30m-base",
+        "createdAt": "2026-12-25T04:28:53.884919+00:00",
+        "attribution": "parallel session (richer-js-r3 build / run-backtests processes present); no experiment named m3dry"
+      }
+    },
+    "strategyLibrary": {
+      "countBefore": 59,
+      "countAfter": 59,
+      "digestBefore": "21c330740c06f3db7e2225223e2e874f",
+      "digestAfter": "21c330740c06f3db7e2225223e2e874f",
+      "mainPackVersionAfter": 185
+    },
+    "caseCollections": {
+      "countBefore": 4,
+      "countAfter": 4,
+      "digestBefore": "b29b8ac6f378ad50678ef3909cced09e",
+      "digestAfter": "b29b8ac6f378ad50678ef3909cced09e"
+    },
+    "archiveDirsCreated": 0
+  },
+  "tools": [
+    {
+      "name": "clone-experiment --dry",
+      "rustCommand": "richer-cli clone-experiment --src <expId> --name <name> --dry [flags]",
+      "jsCounterpart": "node scripts/clone-experiment.cjs <same args>",
+      "cases": [
+        {
+          "id": "C1",
+          "input": "--src e33754d5-8013-4d07-8445-43b1008a7eb8 --name m3dry-clone-basic --dry",
+          "rustRc": 0,
+          "rustMs": 325,
+          "rustBytes": 1400,
+          "jsRc": 0,
+          "jsMs": 420,
+          "jsBytes": 1455,
+          "normalizedSha256": "9f12e7d8a78ac6aa89721a10c6e247bde7433f8e26a9cf1e5fc81710330a3fa5",
+          "parity": "exact bytes (after removing JS DB init banner)"
+        },
+        {
+          "id": "C2",
+          "input": "--src e33754d5-8013-4d07-8445-43b1008a7eb8 --name m3dry-clone-flags --dry --pack trading-standard-v1 --point-types default --mode virtual",
+          "rustRc": 0,
+          "rustMs": 365,
+          "rustBytes": 2079,
+          "jsRc": 0,
+          "jsMs": 304,
+          "jsBytes": 2134,
+          "normalizedSha256": "622b28e675ad22851eea07a7c31ace474b173893bbf3b8e49dee7ccf8f6a1576",
+          "parity": "exact bytes (after removing JS DB init banner)"
+        }
+      ],
+      "summary": "pack trading-standard-v1 v185 (buy22/sell40); base m2parity-cleanopt-w1240-20261225; [dry] 未写库"
+    },
+    {
+      "name": "exp-cleanup (default dry-run)",
+      "rustCommand": "richer-cli exp-cleanup --match <regex>",
+      "jsCounterpart": "node scripts/exp-cleanup.cjs --match <regex>",
+      "cases": [
+        {
+          "id": "E1",
+          "input": "--match ^m2parity-cleanopt-w1240-20261225$",
+          "candidates": 1,
+          "candidateIds": ["e33754d5-8013-4d07-8445-43b1008a7eb8"],
+          "total": 285,
+          "tickRows": 0,
+          "rustRc": 0,
+          "rustMs": 594,
+          "jsRc": 0,
+          "jsMs": 697,
+          "normalizedSha256": "ccc017408a5b1c7e08d2c483fab68d6bdeed62f013de93218f257df6b97dce3c",
+          "parity": "exact bytes (banner + archive-dir timestamp normalized)"
+        },
+        {
+          "id": "E2",
+          "input": "--match ^m2perf2-",
+          "candidates": 2,
+          "candidateIds": [
+            "2cc810e9-07eb-4d04-9b0f-bd21398db9e7",
+            "8d4167e9-35fa-4029-95b4-75fee8f496b1"
+          ],
+          "total": 285,
+          "tickRows": 0,
+          "rustRc": 0,
+          "rustMs": 840,
+          "jsRc": 0,
+          "jsMs": 635,
+          "normalizedSha256": "b04595273578fa9d19d84c7864f6a4ef8f195e92a775d0ec9e348a4c987990ba",
+          "parity": "exact bytes (banner + archive-dir timestamp normalized)"
+        },
+        {
+          "id": "E3",
+          "input": "--match ^zzz-no-such-exp-zzz$",
+          "candidates": 0,
+          "rustRc": 0,
+          "rustMs": 258,
+          "jsRc": 0,
+          "jsMs": 503,
+          "normalizedSha256": "d68cc11911b3310df85cb5eb1fdbba18af20d42b7db5adc329b49717f686384d",
+          "parity": "exact bytes after banner removal"
+        }
+      ],
+      "commitFlagPassed": false
+    },
+    {
+      "name": "strategy migrate-debounce (default dry-run)",
+      "rustCommand": "richer-cli strategy migrate-debounce",
+      "jsCounterpart": "node scripts/migrate-sell-debounce-legs.cjs",
+      "rustRc": 0,
+      "rustMs": 3958,
+      "jsRc": 0,
+      "jsMs": 2665,
+      "lines": 119,
+      "normalizedSha256": "8323eb5b9611d1d6a3a2afb70b18dd739646349247edd27884e1bee0221dd7dc",
+      "parity": "exact bytes (after banner)",
+      "summary": "59 packages | processed 58 (main skipped) | no pending migration",
+      "commitFlagPassed": false
+    },
+    {
+      "name": "strategy deploy (default dry-run)",
+      "rustCommand": "richer-cli strategy deploy",
+      "jsCounterpart": "node scripts/deploy-trading-strategy.cjs",
+      "rustRc": 0,
+      "rustMs": 15,
+      "jsRc": 0,
+      "jsMs": 203,
+      "lines": 66,
+      "bytes": 9054,
+      "normalizedSha256": "2a2da9d9191811b81cb62064371e01f3e51ee86bb27eeff97a7b8e0ced7a6987",
+      "parity": "exact bytes (no DB banner on either side)",
+      "summary": "trading-standard-v1 buy 22 / sell 40 legs; validatePack ok; [dry] no DB access",
+      "commitFlagPassed": false
+    },
+    {
+      "name": "backtest-token-case",
+      "rustCommand": "richer-cli backtest-token-case --src <expId> --token <addr> | --report <expId> [--token <addr>]",
+      "jsCounterpart": "node scripts/backtest-token-case.cjs <same args>",
+      "cases": [
+        {
+          "id": "B1",
+          "input": "--src e33754d5-8013-4d07-8445-43b1008a7eb8 --token 0x014a71897ab02eb0ab01d3a6edc899da60e4ffff (create dry)",
+          "rustRc": 0,
+          "rustMs": 405,
+          "rustBytes": 3166,
+          "jsRc": 0,
+          "jsMs": 521,
+          "jsBytes": 3221,
+          "normalizedSha256": "5886c4d1d4cda6ebcdc2e7b69b85715ee0b46f0944d2d7ae579c26dca7422f2d",
+          "parity": "exact bytes (after banner)"
+        },
+        {
+          "id": "B2",
+          "input": "--report e33754d5-8013-4d07-8445-43b1008a7eb8 --token 0x014a71897ab02eb0ab01d3a6edc899da60e4ffff",
+          "rustRc": 0,
+          "rustMs": 410,
+          "rustBytes": 189,
+          "jsRc": 0,
+          "jsMs": 428,
+          "jsBytes": 244,
+          "normalizedSha256": "c1f04e9968d403089a41661c38a3d1e8e868473a42c705fedb0321a8adc5663a",
+          "parity": "exact bytes (after banner); no BUY signals"
+        },
+        {
+          "id": "B3",
+          "input": "--report e33754d5-8013-4d07-8445-43b1008a7eb8",
+          "rustRc": 0,
+          "rustMs": 565,
+          "rustBytes": 9745,
+          "jsRc": 0,
+          "jsMs": 758,
+          "jsBytes": 9800,
+          "normalizedSha256": "3109cfa893b31f5acd2216d22e58da62e74bddae322127cfd5193700ac78c29f",
+          "parity": "exact bytes (after banner); 70 BUY signals; buy 1 @0.2000 BNB / sell 1 @0.2868 BNB / net +0.0868"
+        }
+      ],
+      "commitFlagPassed": false
+    }
+  ],
+  "differences": {
+    "blocking": [],
+    "nonBlocking": [
+      "N1: JS DB init banner line on stdout (normalized)",
+      "N2: exp-cleanup DRY_RUN_OK default archive-dir timestamp differs by wall clock (normalized)",
+      "N3: concurrent foreign experiment m2perf3-rust-30m-base inserted by parallel session; removing it reproduces before digest exactly",
+      "N4: coverage gaps (exp-cleanup --before branch, clone live wallet branch, .single() Accept object, POST/PATCH/upsert/DELETE, all --commit/--run paths)",
+      "N5: 182 main tree HEAD 3edb9f6e behind origin/main 51d1db6ef; untouched",
+      "N6: 182 disk ~13-14G free; target cleaned"
+    ],
+    "safetyFindings": [
+      "S1: case-sync --list is not zero-write in both JS and Rust: list() invokes sweep UPDATE/PATCH on case_collection_tokens before SELECT; excluded and not run"
+    ]
+  },
+  "cleanup": {
+    "remoteWorktreeRemoved": true,
+    "remoteTempRemoved": true,
+    "remoteMainTreeHeadUnchanged": true,
+    "remoteMainTreeStatusLinesUnchanged": true,
+    "remoteEnvUnchanged": true,
+    "diskFreeAfter": "14G available on / (178G, 93% used)",
+    "localBranchCommitted": true,
+    "pushed": false
+  },
+  "residualUntested": [
+    "real write requests (POST/PATCH/upsert/DELETE) and all --commit/--run paths",
+    "exp-cleanup --before boundary path",
+    "clone-experiment live wallet/executor read path",
+    ".single() Accept object behavior on real PostgREST",
+    "case-sync sync path (and list path excluded due to sweep write)",
+    "GMGN/Jev external HTTP"
+  ]
+}
