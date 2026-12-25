@@ -1,7 +1,9 @@
-# richer-js 后端 Rust 迁移（M0–M7 已交付 · Gate 0–6 已签批，Gate 7 待 Lead 最终签批）
+# richer-js 后端 Rust 迁移（M0–M7 已交付 · Gate 0–7 已签批；生产 live/本地 Web 已切 Rust）
 
 > 完整方案：用户已批计划存档于对话计划文件；本目录是迁移过程资产与台账单一入口。
 > 最后同步：2026-12-25（UTC 2026-12-25T09:20Z；PM sync r10，事实基线 main HEAD `f9f05d102`（r9 基线 `4f80f561a` 后合入 Gate 1/2/3/4/6 签批、M5 B-LIVE-2 修复+QA、cutover prep、Agent Team 工具切 Rust、Rust-first 收拢、M2 perf round5+QA、wallet fixture 重录、M5 B-LIVE-1/R1 时序修复+QA、cleanup phase2、M5 生产 live 直切 Rust+真实买卖闭环报告），含 Gate 5 本轮签批（`gate5-approval.md`）、M7 最终收口报告（`m7-final-report.md`）、本地 Web 切 Rust（`richer-web` PID 21601 @ `127.0.0.1:3010`，运行态）、QA 137、fixtures 766/12,801/42,261/116,897,907、Gate 0–6 已签批 / Gate 7 待 Lead 最终签批；事实源：`git log`、`gates/qa-*.md` 最新结论、`rust/fixtures/**` 实际文件、`divergence.json`、`active-surface.md`）。
+
+> **r11（2026-12-25，Gate 7 最终签批）**：Gate 7 已由 Lead 按用户 2026-12-25 代理审批授权签批（`gates/gate7-approval.md`，范围限定、残余留档接受），**M7 完成、Gate 0–7 全部签批**。生产 live `a000d92c` 已由 Rust 独占运行并实测 2 轮真实买卖（CZbunny 0.004→0.0062403 BNB、HYbunny 0.004→0.0025109 BNB，均为 4 卡×0.001 BNB，tx 已落库），完整性 `ERROR/落库失败/因子门异常=0`；本地 Web 3010 为 Rust `richer-web`（PID 21601）；182 旧 JS 叙事 worker 已停（仅剩 Rust live）；JS 旧版已冻结 tag `legacy-js-final-20261225`（`legacy/README.md`），JS 运行时物理迁移第二阶段按 legacy §5 留作后续残余。后续发现问题按「发现问题再改」修复（残余清单见 `gate7-approval.md` / `m7-final-report.md` §10）。
 
 ## 现状一览
 
@@ -463,3 +465,10 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **Agent Team / Rust-first / cleanup phase2**：Agent Team 工具切 Rust `7431100e3`/合并 `3b996f18f`（runner 默认 `ENGINE=rust`、`RICHER_CLI_BIN`→WT release→自动离线构建、`--engine=js` 回退；12 工具 dispatch；`_test_agent_team_rust_switch` 123 断言）；Rust-first 收拢 `ddd1bec54`/合并 `64ad10c60`（`bin/richer-cli`/`bin/richer-web` 默认入口、`migrationStage=M7-rust-default`、`defaultLanguage=rust`、`web` 分派、`collector` 说明+exit 2、`legacy/README.md`+`manifest.json`+`d-tmp-zero-ref.txt`、**tag `legacy-js-final-20261225` 已创建**（annotated → `64ad10c60`，tag 对象 `1d3f65347`））；cleanup phase2 `5c431359e`/合并 `6c8f62564`（15 个近期工具 wrapper 默认 Rust、共 29 wrapper/跑批器；495 旧 JS 测试中 473+2 夹具→`legacy/js/test/`（475；`test/` 留 23）；584 零引用 tmp→`legacy/js/scripts-tmp/`（`scripts/tmp-*` 留 88）；本地旧日志删、tracked `*.log`=0；`package test`→cargo workspace、新增 `test:js-legacy`；`config/strategy-packs/trading-standard-v1.json` 入库）；5 个 strategy_loop 旧测版本断言漂移（0.2.24 vs 0.2.23）为既有基线失败留档。
 - **Web / 本地 Rust Web**：M6 全链 QA PASS（Gate 6 签批）；**本地 Web 已切 Rust**（`richer-web` PID 21601 @ `127.0.0.1:3010`，启动 08:38:53Z，`/health`/`/experiments`/`/api/experiments` 本轮只读实测 200；日志 `logs/web-server-rust-20261225.log` gitignored；旧 Node PID 44955 已停）；182 禁止 web；真实 DB/AVE/数据 DOM 三支仍未做。
 - **M7 收口 / 验证**：`m7-final-report.md` 汇总 M0–M7 交付、QA 137（M1 24/M2 30/M3 29/M4 12/M5 23/M6 19；16 份 0 字节 `qa-*.md` + `M0-report.md` = 17 个 0 字节文件）、fixtures 766（磁盘 783 = 17 meta + 766）、12,801/42,261/116,897,907、性能终报、采集/实盘/Web/收拢/残余清单；本轮最终验证结果见 `m7-final-report.md` §1；`ledger.json`/`test-matrix.json`/`fixture-index.json` 已同步（QA 137/137；HEAD `f9f05d102`；Gate 5 approved / Gate 7 pending；无 pending divergence）。**Gate 7 待 Lead 最终复核签批；JS 运行时物理迁移第二阶段未做。**
+
+## r11 同步增补（2026-12-25，Gate 7 最终签批 @ main 含 `080ca10e9` + `gate7-approval.md`）
+
+- **Gate 7 approved**：`gates/gate7-approval.md`（Lead 按用户 2026-12-25 代理审批授权；范围限定、残余留档接受）；`ledger.json`/`test-matrix.json` 的 M7/Gate 7 状态同步为 approved-2026-12-25。
+- **生产 live 持续验证**：Rust PID 4001849（`a000d92c`）运行正常，已完成 2 轮真实买卖（CZbunny、HYbunny，见 `gate7-approval.md` / `m5-prod-live-cutover-run-report.md`）；`[ERROR]/落库失败/因子门异常=0`。
+- **运行态**：本地 Rust web PID 21601（127.0.0.1:3010）继续运行；182 旧 JS narrative worker 已停止，182 上仅剩 Rust live 进程（+ 本轮启动 shell 父进程）；182 主树 HEAD 仍 `3edb9f6e3`，生产二进制来自隔离 worktree `085ee1212`（sha `cbf51d4f…`）。
+- **残余**：预热期 2–3min 滞后、G2/G3/G5/`latencyTrace`、生产 SIGTERM 演练、30min stats 后续观察、M2 剩余多窗/性能热点、M3 真实写库/Jev、M6 真实 DB/AVE/DOM、0 字节旧文件 17 个、5 个 strategy_loop 版本漂移旧测、JS 运行时物理迁移第二阶段（`legacy/README.md` §5）。
