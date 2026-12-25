@@ -7,8 +7,9 @@
 //! production ports factory fail-loud WSS gap.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -625,6 +626,26 @@ struct ManualTimerLoop {
     fired: Arc<AtomicUsize>,
 }
 
+/// Test loop that simulates a stop already executed inside the loop (e.g. a
+/// signal path that stopped the engine early): EngineApp then calls
+/// `engine.stop()` again and must stay idempotent.
+struct StopAlreadyDoneLoop;
+
+impl EngineRunLoop for StopAlreadyDoneLoop {
+    fn run(
+        &mut self,
+        engine: &mut richer_cli::engine::EngineHandle,
+        _max_runtime_ms: Option<u64>,
+    ) -> Result<(), String> {
+        engine.stop();
+        Ok(())
+    }
+
+    fn stop_signal(&self) -> Option<richer_cli::signal::StopSignal> {
+        Some(richer_cli::signal::StopSignal::SigInt)
+    }
+}
+
 impl EngineRunLoop for ManualTimerLoop {
     fn run(
         &mut self,
@@ -1047,16 +1068,207 @@ fn real_run_loop_pumps_collector_host_each_iteration() {
     let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
     let mut args = default_args();
     args.max_runtime_ms = Some(40);
-    let mut loop_ = richer_cli::engine::RealRunLoop {
-        timer: richer_cli::engine::SharedRealTimer::new(),
-        poll_interval_ms: 5,
-    };
+    let mut loop_ = richer_cli::engine::RealRunLoop::new(
+        richer_cli::engine::SharedRealTimer::new(),
+        5,
+    );
     let code = run_app(&mut h, &args, &mut loop_);
     assert_eq!(code, EXIT_OK);
     assert!(
         h.factory.collector_pumps.load(Ordering::SeqCst) > 0,
         "RealRunLoop must pump collectors via engine.pump_host each iteration"
     );
+    // max_runtime_ms contract unchanged: no signal => no graceful-signal log.
+    assert!(!h.output.out().contains("开始优雅停止"), "{}", h.output.out());
+    assert!(loop_.stop_signal().is_none());
+}
+
+#[test]
+fn real_run_loop_injected_stop_flag_gracefully_stops_in_red_line_order() {
+    // N4 signal path: injected stop flag -> RealRunLoop exits promptly ->
+    // EngineApp logs graceful shutdown, calls engine.stop() in red-line order
+    // (eventWriter -> senderResolver -> collectors), writes stopped status,
+    // releases lock and exits 0 (JS run-engine/main.js parity).
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    let mut args = default_args();
+    // Upper bound keeps the test non-hanging if graceful stop regresses:
+    // tamper (ignore stop flag) exits only at max_runtime (~3s) and fails the
+    // elapsed assertion below.
+    args.max_runtime_ms = Some(3000);
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let flag_setter = stop_flag.clone();
+    let setter = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(20));
+        flag_setter.store(true, Ordering::SeqCst);
+    });
+    let mut loop_ = richer_cli::engine::RealRunLoop {
+        timer: richer_cli::engine::SharedRealTimer::new(),
+        poll_interval_ms: 5,
+        stop_flag: Some(stop_flag),
+        stop_signal: Some(richer_cli::signal::StopSignal::SigTerm),
+    };
+    let started = Instant::now();
+    let code = run_app(&mut h, &args, &mut loop_);
+    let elapsed = started.elapsed();
+    setter.join().unwrap();
+    assert_eq!(code, EXIT_OK);
+    assert!(
+        elapsed < Duration::from_secs(1),
+        "RealRunLoop must exit on stop flag promptly (max-runtime is None); elapsed={elapsed:?}"
+    );
+    let out = h.output.out();
+    assert!(out.contains("收到 SIGTERM，开始优雅停止…"), "stdout={out}");
+    assert!(out.contains("优雅停止完成"), "stdout={out}");
+    let json_line = out
+        .lines()
+        .rev()
+        .find(|l| l.trim_start().starts_with('{'))
+        .expect("result json");
+    let parsed: Value = serde_json::from_str(json_line).unwrap();
+    assert_eq!(parsed["ok"], true);
+    assert_eq!(parsed["finalStatus"], "stopped");
+    assert_eq!(parsed["stoppedBySignal"], "SIGTERM");
+
+    // Stop order on the signal path must match the red line, exactly once.
+    let log = h.log.lock().unwrap().clone();
+    let ew: Vec<usize> = log
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.as_str() == "event_writer_stop")
+        .map(|(i, _)| i)
+        .collect();
+    let sr: Vec<usize> = log
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.as_str() == "sender_resolver_stop")
+        .map(|(i, _)| i)
+        .collect();
+    let cs: Vec<usize> = log
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.as_str() == "collector_stop:fourmeme")
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(ew.len(), 1, "eventWriter stop once: {log:?}");
+    assert_eq!(sr.len(), 1, "senderResolver stop once: {log:?}");
+    assert_eq!(cs.len(), 1, "collector stop once: {log:?}");
+    assert!(ew[0] < sr[0] && sr[0] < cs[0], "red-line order violated: {log:?}");
+    assert_eq!(h.factory.collector_starts.load(Ordering::SeqCst), 1);
+    assert_eq!(h.factory.collector_stops.load(Ordering::SeqCst), 1);
+    // Status: running pre-write + start running + stop stopped; lock released.
+    let ups = h.backend.updates();
+    assert_eq!(ups.len(), 3, "{ups:?}");
+    assert_eq!(ups[0].1["status"], "running");
+    assert_eq!(ups[1].1["status"], "running");
+    assert_eq!(ups[2].1["status"], "stopped");
+    assert!(h.lock_fs.keys().is_empty());
+    assert_eq!(h.backend.snapshots().len(), 1);
+}
+
+#[test]
+fn real_run_loop_pre_start_stop_flag_skips_start_and_releases_lock() {
+    // Signal arrived during startup (before start()): no running pre-write,
+    // no collectors started, lock released, graceful logs + exit 0. Mirrors
+    // run-engine.js signal-before-start engine.stop() no-op semantics.
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    let mut args = default_args();
+    args.max_runtime_ms = Some(500);
+    let mut loop_ = richer_cli::engine::RealRunLoop {
+        timer: richer_cli::engine::SharedRealTimer::new(),
+        poll_interval_ms: 5,
+        stop_flag: Some(Arc::new(AtomicBool::new(true))),
+        stop_signal: Some(richer_cli::signal::StopSignal::SigInt),
+    };
+    let code = run_app(&mut h, &args, &mut loop_);
+    assert_eq!(code, EXIT_OK);
+    assert_eq!(h.factory.built.load(Ordering::SeqCst), 1);
+    assert_eq!(h.factory.collector_starts.load(Ordering::SeqCst), 0);
+    assert_eq!(h.factory.collector_stops.load(Ordering::SeqCst), 0);
+    assert!(h.backend.updates().is_empty(), "{:?}", h.backend.updates());
+    assert!(h.lock_fs.keys().is_empty());
+    let out = h.output.out();
+    assert!(out.contains("收到 SIGINT，开始优雅停止…"), "stdout={out}");
+    assert!(out.contains("优雅停止完成"), "stdout={out}");
+    let parsed: Value = serde_json::from_str(out.lines().last().unwrap()).unwrap();
+    assert_eq!(parsed["ok"], true);
+    assert_eq!(parsed["finalStatus"], "stopped");
+    assert_eq!(parsed["stoppedBySignal"], "SIGINT");
+}
+
+#[test]
+fn engine_stop_is_idempotent_on_signal_path() {
+    // The loop already called engine.stop() once; EngineApp calls stop() again
+    // on return. Red-line stop steps must run exactly once (idempotent guard).
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    let mut args = default_args();
+    args.max_runtime_ms = Some(100);
+    let code = run_app(&mut h, &args, &mut StopAlreadyDoneLoop);
+    assert_eq!(code, EXIT_OK);
+    let log = h.log.lock().unwrap().clone();
+    assert_eq!(
+        log.iter().filter(|s| s.as_str() == "event_writer_stop").count(),
+        1,
+        "{log:?}"
+    );
+    assert_eq!(
+        log.iter().filter(|s| s.as_str() == "sender_resolver_stop").count(),
+        1,
+        "{log:?}"
+    );
+    assert_eq!(
+        log.iter().filter(|s| s.as_str() == "collector_stop:fourmeme").count(),
+        1,
+        "{log:?}"
+    );
+    let ups = h.backend.updates();
+    assert_eq!(
+        ups.iter().filter(|(_, p)| p["status"] == "stopped").count(),
+        1,
+        "{ups:?}"
+    );
+    assert!(h.lock_fs.keys().is_empty());
+    let out = h.output.out();
+    assert!(out.contains("收到 SIGINT，开始优雅停止…"), "{out}");
+    assert!(out.contains("优雅停止完成"), "{out}");
+}
+
+#[test]
+fn real_run_loop_stop_flag_without_collectors_cleans_up_and_exits_ok() {
+    // Signal path with zero collectors (e.g. collector missing / minimal
+    // wiring): engine.stop still stops eventWriter -> senderResolver and
+    // releases the lock cleanly (no panic, exit 0).
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    h.factory.with_collector = false;
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let flag_setter = stop_flag.clone();
+    let setter = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(15));
+        flag_setter.store(true, Ordering::SeqCst);
+    });
+    let mut args = default_args();
+    args.max_runtime_ms = Some(3000);
+    let mut loop_ = richer_cli::engine::RealRunLoop {
+        timer: richer_cli::engine::SharedRealTimer::new(),
+        poll_interval_ms: 5,
+        stop_flag: Some(stop_flag),
+        stop_signal: Some(richer_cli::signal::StopSignal::SigInt),
+    };
+    let started = Instant::now();
+    let code = run_app(&mut h, &args, &mut loop_);
+    let elapsed = started.elapsed();
+    setter.join().unwrap();
+    assert_eq!(code, EXIT_OK);
+    assert!(elapsed < Duration::from_secs(1), "elapsed={elapsed:?}");
+    assert_eq!(h.factory.collector_starts.load(Ordering::SeqCst), 0);
+    assert_eq!(h.factory.collector_stops.load(Ordering::SeqCst), 0);
+    let log = h.log.lock().unwrap().clone();
+    let ew = log.iter().position(|s| s == "event_writer_stop").unwrap();
+    let sr = log.iter().position(|s| s == "sender_resolver_stop").unwrap();
+    assert!(ew < sr, "{log:?}");
+    assert!(h.lock_fs.keys().is_empty());
+    let out = h.output.out();
+    assert!(out.contains("收到 SIGINT，开始优雅停止…"), "{out}");
+    assert!(out.contains("优雅停止完成"), "{out}");
 }
 
 #[test]

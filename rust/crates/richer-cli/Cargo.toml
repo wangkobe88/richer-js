@@ -13,6 +13,9 @@ path = "src/main.rs"
 name = "richer"
 path = "src/bin/richer.rs"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

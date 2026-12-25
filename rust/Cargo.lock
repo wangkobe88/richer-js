@@ -278,6 +278,7 @@ name = "richer-cli"
 version = "0.1.0"
 dependencies = [
  "indexmap",
+ "libc",
  "richer-analysis",
  "richer-backtest",
  "richer-collector",
