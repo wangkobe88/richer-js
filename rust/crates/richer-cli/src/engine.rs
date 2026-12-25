@@ -464,8 +464,12 @@ impl<'a> EngineApp<'a> {
     }
 
     fn print_startup_failure(&self, msg: &str) {
+        // QA N1-R: malformed private keys are echoed by the ethers-parity
+        // error text; redact before writing to stderr (production run-engine
+        // stderr is often redirected to a log file). Non-key errors unchanged.
+        let safe = richer_engine::r#abstract::live::redact_private_key_echo(msg);
         self.output
-            .stderr(&format!("\n❌ 启动失败: {}\n\n", msg));
+            .stderr(&format!("\n❌ 启动失败: {}\n\n", safe));
     }
 
     fn startup_fail(&self, id: &str, msg: &str, lock_held: bool) -> i32 {

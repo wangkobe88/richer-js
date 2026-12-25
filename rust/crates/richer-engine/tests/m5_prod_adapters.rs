@@ -1360,6 +1360,32 @@ fn dotenv_file_matches_node_dotenv_16_6_1_b1_b2() {
 }
 
 #[test]
+fn dotenv_file_non_utf8_bytes_decode_lossily_like_node_n_d() {
+    // QA N-d: Node `fs.readFileSync(path, 'utf8')` replaces invalid bytes with
+    // U+FFFD and still parses the file; the engine loader must do the same
+    // instead of ignoring the whole file on a UTF-8 error.
+    let path = std::env::temp_dir().join(format!(
+        "rm-m5-prod-dotenv-bytes-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let mut bytes: Vec<u8> = Vec::new();
+    bytes.extend_from_slice(b"A=\"x");
+    bytes.push(0xff);
+    bytes.extend_from_slice(b"y\"\r\nKEEP=file\r\nPROC=file\r\n");
+    std::fs::write(&path, &bytes).unwrap();
+    let env = StdEnvConfig::from_pairs(&[("KEEP", "proc")])
+        .with_dotenv_file(&path.to_string_lossy());
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get_env("A").as_deref(), Some("x\u{fffd}y"));
+    assert_eq!(env.get_env("KEEP").as_deref(), Some("proc"));
+    assert_eq!(env.get_env("PROC").as_deref(), Some("file"));
+}
+
+#[test]
 fn prod_gate_services_factory_create_forwards_jsval_modules_n2() {
     use richer_strategy::JsVal;
     let ws = json!({
@@ -1428,6 +1454,60 @@ fn prod_gate_services_factory_create_forwards_jsval_modules_n2() {
     assert_eq!(fp_undef.prop("status").as_str(), Some("disabled"));
     assert_eq!(fp_undef.prop("reason").as_str(), Some("factor_check_disabled"));
     assert!(t.requests().is_empty());
+
+    // Explicit `Null` module value is kept as JSON null by the bridge, and
+    // gate flags treat null the same as absent (`modules?.[m] != null`).
+    let modules_null = JsVal::object_pairs([
+        ("cheatCheck", JsVal::str("v2")),
+        ("factorCheck", JsVal::Null),
+    ]);
+    let mut svc_null = factory
+        .create(&ws, Some(&modules_null), &json!({}))
+        .expect("create null");
+    assert_eq!(
+        svc_null
+            .evaluate_act_front("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+            .prop("status")
+            .as_str(),
+        Some("invalid_token")
+    );
+    let fp_null = svc_null
+        .evaluate_factor_pre_buy("", &JsVal::Null, &JsVal::Null, &JsVal::Null)
+        .expect("factor pre buy null");
+    assert_eq!(fp_null.prop("status").as_str(), Some("disabled"));
+    assert_eq!(fp_null.prop("reason").as_str(), Some("factor_check_disabled"));
+    assert!(t.requests().is_empty());
+
+    // QA N-c: `Undefined` vs `Null` are distinct in the JsVal -> JSON bridge:
+    // object properties holding Undefined are omitted (JSON.stringify
+    // semantics), while Null is preserved as JSON null. This direct contract
+    // assertion catches a tamper that merely removes the Undefined skip (the
+    // gate-flag assertions above cannot distinguish, because null ≡ absent
+    // for `_packMod`).
+    use richer_engine::r#abstract::lifecycle::jsval_to_json;
+    let bridge = JsVal::object_pairs([
+        ("undef", JsVal::Undefined),
+        ("null", JsVal::Null),
+        ("str", JsVal::str("v")),
+        (
+            "nested",
+            JsVal::object_pairs([("u", JsVal::Undefined), ("n", JsVal::Null)]),
+        ),
+    ]);
+    let bridged = jsval_to_json(&bridge);
+    assert!(bridged.get("undef").is_none(), "Undefined property must be omitted");
+    assert_eq!(bridged.get("null"), Some(&Value::Null));
+    assert_eq!(bridged.get("str").and_then(|v| v.as_str()), Some("v"));
+    assert!(bridged["nested"].get("u").is_none());
+    assert_eq!(bridged["nested"].get("n"), Some(&Value::Null));
+    // Array slots: JSON.stringify maps undefined elements to null.
+    let arr = JsVal::array(vec![JsVal::Undefined, JsVal::Null, JsVal::str("x")]);
+    assert_eq!(jsval_to_json(&arr), json!([null, null, "x"]));
+    // Top-level undefined is normalized to JSON null by this DB-safe bridge.
+    assert_eq!(jsval_to_json(&JsVal::Undefined), Value::Null);
+    // Sanity: modules with an Undefined property lose that key before flags.
+    assert!(jsval_to_json(&modules_undef).get("factorCheck").is_none());
+    assert_eq!(jsval_to_json(&modules_null).get("factorCheck"), Some(&Value::Null));
 }
 
 #[test]

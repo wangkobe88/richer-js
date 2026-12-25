@@ -265,6 +265,31 @@ fn config_dotenv_matches_node_dotenv_16_6_1_edges() {
 }
 
 #[test]
+fn web_env_loader_non_utf8_bytes_are_lossily_decoded_n_d() {
+    // QA N-d: invalid UTF-8 bytes decode to U+FFFD like Node
+    // `fs.readFileSync(path, 'utf8')`; file is parsed rather than rejected.
+    let path = std::env::temp_dir().join(format!(
+        "richer-web-dotenv-bytes-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let mut bytes: Vec<u8> = Vec::new();
+    bytes.extend_from_slice(b"A=\"x");
+    bytes.push(0xff);
+    bytes.extend_from_slice(b"y\"\r\nKEEP=file\r\nWEB_PORT=3010\r\n");
+    std::fs::write(&path, &bytes).unwrap();
+    let mut env = env_with(&[("KEEP", "proc")]);
+    richer_web::config::load_env_file_into(&path, &mut env).expect("load bytes env");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get("A"), Some("x\u{fffd}y"));
+    assert_eq!(env.get("KEEP"), Some("proc"));
+    assert_eq!(env.get("WEB_PORT"), Some("3010"));
+}
+
+#[test]
 fn time_format_matches_js_dates() {
     assert_eq!(iso_from_ms(FIXED_MS as f64).expect("iso"), "2026-12-25T00:00:00.000Z");
     assert_eq!(

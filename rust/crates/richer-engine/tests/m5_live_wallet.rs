@@ -419,6 +419,84 @@ fn live_trader_for_routes_by_token_platform_and_fails_closed_when_unknown() {
 }
 
 #[test]
+fn malformed_private_key_echo_is_redacted_at_engine_boundary_n1_r() {
+    use richer_engine::r#abstract::live::redact_private_key_echo;
+    use richer_engine::traders::util::{get_address, validate_private_key_hex};
+    let bad = format!("0x{}g", "1".repeat(63));
+    let raw_signer = validate_private_key_hex(&bad).unwrap_err();
+    // Signer library layer keeps ethers v6 parity: malformed hex echoes input.
+    assert!(raw_signer.contains(&bad), "{raw_signer}");
+    assert!(
+        raw_signer.starts_with("invalid BytesLike value (argument=\"value\", value=\""),
+        "{raw_signer}"
+    );
+
+    // Boundary helper: only the echoed value is redacted; message stays clear
+    // and idempotent; unrelated errors are untouched.
+    let wrapped = format!("Failed to set wallet: {raw_signer}");
+    let redacted = redact_private_key_echo(&wrapped);
+    assert!(!redacted.contains(&bad), "{redacted}");
+    assert!(redacted.contains("Failed to set wallet: invalid BytesLike value"), "{redacted}");
+    assert!(redacted.contains("value=\"[REDACTED]\""), "{redacted}");
+    assert!(redacted.contains("code=INVALID_ARGUMENT"), "{redacted}");
+    assert_eq!(redact_private_key_echo(&redacted), redacted);
+    let length_err = "Failed to set wallet: Invalid private key length";
+    assert_eq!(redact_private_key_echo(length_err), length_err);
+    let range_err = "Failed to set wallet: Expected valid bigint: 0 < bigint < curve.n";
+    assert_eq!(redact_private_key_echo(range_err), range_err);
+    let addr_err = get_address("0xbad").unwrap_err();
+    assert_eq!(redact_private_key_echo(&addr_err), addr_err);
+    // A malformed input containing the suffix-like text (or a truncated
+    // message without the suffix) must never leak its remainder.
+    let tricky = "invalid BytesLike value (argument=\"value\", value=\"SECRET\", code=INVALID_ARGUMENT, version=6.16.0)LEAK\", code=INVALID_ARGUMENT, version=6.16.0)";
+    let tricky_safe = redact_private_key_echo(tricky);
+    assert!(!tricky_safe.contains("SECRET"), "{tricky_safe}");
+    assert!(!tricky_safe.contains("LEAK"), "{tricky_safe}");
+    assert!(tricky_safe.contains("value=\"[REDACTED]\""), "{tricky_safe}");
+    let truncated = "invalid BytesLike value (argument=\"value\", value=\"SECRET\", code=NO_SUFFIX";
+    let truncated_safe = redact_private_key_echo(truncated);
+    assert!(!truncated_safe.contains("SECRET"), "{truncated_safe}");
+    assert_eq!(truncated_safe, "invalid BytesLike value (argument=\"value\", value=\"[REDACTED]");
+
+    // initialize_live_trader: surfaced EngineError is redacted.
+    let mut w = wallet_engine(json!({
+        "wallet": {"address": FAKE_WALLET_ADDRESS, "privateKey": "enc:bad"}
+    }));
+    w.live
+        .lock()
+        .unwrap()
+        .domains
+        .entry("fourmeme".into())
+        .or_default()
+        .fail_set_wallet = Some(format!(
+            "Failed to set wallet: Failed to set wallet: {raw_signer}"
+        ));
+    let err = w.engine.initialize_live_trader().unwrap_err();
+    let msg = err.message();
+    assert!(!msg.contains(&bad), "engine error leaked malformed key: {msg}");
+    assert!(msg.contains("invalid BytesLike value"), "{msg}");
+    assert!(msg.contains("value=\"[REDACTED]\""), "{msg}");
+    assert!(msg.contains("code=INVALID_ARGUMENT"), "{msg}");
+    assert!(msg.contains("Failed to set wallet"), "{msg}");
+    assert!(w.engine.live_traders.is_empty());
+
+    // ensure_pcs_trader redacts its set_wallet failure path too.
+    let mut w = init_with_env(&[]);
+    {
+        let mut hub = w.live.lock().unwrap();
+        hub.domains
+            .entry("pancakeswap-v2".into())
+            .or_default()
+            .fail_set_wallet = Some(format!("Failed to set wallet: {raw_signer}"));
+    }
+    let err = w.engine.ensure_pcs_trader().unwrap_err();
+    let msg = err.message();
+    assert!(!msg.contains(&bad), "pcs error leaked malformed key: {msg}");
+    assert!(msg.contains("value=\"[REDACTED]\""), "{msg}");
+    assert!(msg.contains("code=INVALID_ARGUMENT"), "{msg}");
+}
+
+#[test]
 fn ensure_pcs_trader_lazy_singleton_shares_wallet_and_rpc() {
     let w = init_with_env(&[("ANKR_HTTP_RPC_URL", "https://ankr-http")]);
     let mut w = w;

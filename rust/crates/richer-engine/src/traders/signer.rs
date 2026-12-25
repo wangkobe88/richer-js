@@ -209,9 +209,11 @@ fn sub_mod(a: &U256, b: &U256, m: &U256) -> U256 {
 }
 
 /// Binary extended-GCD modular inverse for odd modulus `m` (HAC 14.61).
-/// Returns `None` when `a == 0` or `m` is zero/even or `gcd(a, m) != 1`
-/// (including odd composite moduli that share a factor with `a`, e.g.
-/// `(3, 9)`). Always terminates for every `(a, m)` input. Not constant-time.
+/// Returns `None` when `a == 0`, `m` is zero/even, `a mod m == 0` (which also
+/// covers the odd-modulus edge `m == 1`: `gcd` is 1 but there is no inverse
+/// residue below 1), or `gcd(a, m) != 1` (including odd composite moduli that
+/// share a factor with `a`, e.g. `(3, 9)`). Always terminates for every
+/// `(a, m)` input. Not constant-time.
 pub fn mod_inverse(a: &U256, m: &U256) -> Option<U256> {
     if a.is_zero() || m.is_zero() || is_even(m) {
         return None;

@@ -84,6 +84,19 @@ add('backtick_escape_close_backtrack', 'A=`a\\` # c\nB=2\n');
 add('multiline_double', 'MULTI="line1\nline2"\nAFTER=3\n');
 add('multiline_single', "MULTI='line1\nline2'\nAFTER=3\n");
 add('multiline_backtick', 'MULTI=`line1\nline2`\nAFTER=3\n');
+// QA N-a: quoted values containing CR / CRLF (and lone CR line separators)
+// lock pre-parse `\r\n?` -> `\n` normalization; disabling it leaves raw CR
+// inside quoted values. Without these vectors `dotenv_parity` stayed green
+// when CR normalization was removed.
+add('multiline_double_crlf', 'MULTI="a\r\nb"\r\nAFTER=3\r\n');
+add('multiline_double_cr_lf', 'MULTI="a\rb"\nAFTER=3\n');
+add('multiline_single_crlf', "MULTI='a\r\nb'\r\nAFTER=3\r\n");
+add('multiline_single_cr_lf', "MULTI='a\rb'\nAFTER=3\n");
+add('multiline_backtick_crlf', 'MULTI=`a\r\nb`\r\nAFTER=3\r\n');
+add('multiline_backtick_cr', 'MULTI=`a\rb`\rAFTER=3\r');
+add('quoted_crlf_comment_junk', 'A="x\r\ny" # c\r\nB="p\rq" junk\rC=3\r');
+add('quoted_escaped_cr_lf_no_expand_single', 'A="a\\r\\nb"\r\nB=\'a\\r\\nb\'\r\nC="a\rb"\r\n');
+add('multiline_crlf_empty', 'A="\r\n"\r\nB=2\r\n');
 add('multiline_comment_after', 'A="l1\nl2" # tail\nB=3\n');
 add('multiline_junk_fallback', 'A="l1\nl2" junk\nB=3\n');
 add('multiline_with_hash', 'A="l1#x\nl2"\nB=2\n');
@@ -237,14 +250,81 @@ for (let i = 0; i < 150; i++) {
   fuzz.push(parseCase(`fuzz_chars_${String(i).padStart(3, '0')}`, s));
 }
 
+// ── raw file-byte cases (QA N-d): Node `fs.readFileSync(path, 'utf8')` decodes
+// bytes with UTF-8 replacement (invalid sequences -> U+FFFD) before parse().
+// All byte sequences below are synthetic (no real secrets). Rust tests write
+// `bytesHex` verbatim to a temp file and compare the loaded map to `expected`.
+const fileByteCases = [];
+function addFileBytes(name, bytes) {
+  const buf = Buffer.from(bytes);
+  // Mirrors fs.readFileSync(path, 'utf8'): Buffer#toString('utf8') (does NOT
+  // strip a leading UTF-8 BOM; TextDecoder with default ignoreBOM would).
+  const text = buf.toString('utf8');
+  fileByteCases.push({
+    name,
+    bytesHex: buf.toString('hex'),
+    expected: dotenv.parse(text),
+  });
+}
+addFileBytes('utf8_bom_crlf', [
+  0xef, 0xbb, 0xbf, ...Buffer.from('A=1\r\nB=2\r\n'),
+]);
+addFileBytes('utf8_bom_only', [0xef, 0xbb, 0xbf]);
+addFileBytes('invalid_ff_in_double_quotes', [
+  ...Buffer.from('A="'), 0xff, ...Buffer.from('"\n'),
+]);
+addFileBytes('truncated_e2_before_quote', [
+  ...Buffer.from('A="'), 0xe2, 0x82, ...Buffer.from('"\n'),
+]);
+addFileBytes('truncated_e2_then_ascii', [
+  ...Buffer.from('A='), 0xe2, 0x82, 0x41, 0x0a,
+]);
+addFileBytes('truncated_e2_at_eof', [
+  ...Buffer.from('A='), 0xe2, 0x82,
+]);
+addFileBytes('overlong_c0_af', [
+  ...Buffer.from('A='), 0xc0, 0xaf, 0x0a,
+]);
+addFileBytes('surrogate_ed_a0_80', [
+  ...Buffer.from('A='), 0xed, 0xa0, 0x80, 0x0a,
+]);
+addFileBytes('invalid_continuation_80_81', [
+  ...Buffer.from('A='), 0x80, 0x81, 0x0a,
+]);
+addFileBytes('mixed_valid_invalid_double_quotes', [
+  ...Buffer.from('A="A'), 0xf0, 0x9f, 0x98, 0x80,
+  0xe2, 0x82, 0x42, 0xff, ...Buffer.from('"\n'),
+]);
+addFileBytes('invalid_unquoted_before_hash', [
+  ...Buffer.from('A='), 0xff, ...Buffer.from('#c\n'),
+]);
+addFileBytes('invalid_bytes_in_comment', [
+  ...Buffer.from('# '), 0xff, 0xfe, ...Buffer.from('\nA=1\n'),
+]);
+addFileBytes('invalid_bytes_plus_quoted_multiline_crlf', [
+  ...Buffer.from('MULTI="x'), 0xff, ...Buffer.from('y\r\nz"\r\nAFTER=3\r\n'),
+]);
+
 const fixture = {
   oracle: { package: 'dotenv', version, generator: 'scripts/rust-parity/gen-dotenv-vectors.cjs' },
   cases: explicit.concat(fuzz),
   populate_cases: populateCases,
+  file_byte_cases: fileByteCases,
 };
 
 const outPath = path.join(repoRoot, 'rust', 'crates', 'richer-core', 'tests', 'fixtures', 'dotenv_vectors.json');
-fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, JSON.stringify(fixture, null, 2) + '\n', 'utf8');
+const rendered = JSON.stringify(fixture, null, 2) + '\n';
+const check = process.argv.includes('--check');
+if (check) {
+  const existing = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  if (existing !== rendered) {
+    console.error(`fixture mismatch: ${path.relative(repoRoot, outPath)} is stale (re-run without --check)`);
+    process.exit(1);
+  }
+  console.log('fixture matches generator output');
+} else {
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, rendered, 'utf8');
+}
 console.log(`dotenv oracle version ${version} (${dotenvDir})`);
-console.log(`wrote ${fixture.cases.length} parse cases + ${fixture.populate_cases.length} populate cases -> ${path.relative(repoRoot, outPath)}`);
+console.log(`wrote ${fixture.cases.length} parse cases + ${fixture.populate_cases.length} populate cases + ${fixture.file_byte_cases.length} file-byte cases -> ${path.relative(repoRoot, outPath)}`);

@@ -160,9 +160,13 @@ impl StdEnvConfig {
         // - `parse()`: shared richer_core implementation (inline `#` truncation,
         //   `export ` prefix, `: ` separator, quoted/multiline values, BOM/CRLF,
         //   escapes, later duplicate keys in the same file win, `__proto__` ignored).
+        //   Results feed a `BTreeMap`, so `parse()`'s Vec insertion order vs JS
+        //   `Object.keys` integer-key enumeration order is not observable here.
         // - `populate()`: fill-missing (override=false), so process env / injected
         //   pairs always win over `.env` (safety lock: `RICHER_ENGINE_TEST_MODE`
         //   and `SUPABASE_*`/`ANKR_*` cannot be flipped by an env file).
+        // - File bytes decoded lossily as UTF-8 (invalid bytes -> U+FFFD) to
+        //   match Node `fs.readFileSync(path, 'utf8')` (QA N-d).
         let _ = richer_core::dotenv::load_file_fill_missing(
             std::path::Path::new(path),
             &mut self.vars,

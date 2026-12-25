@@ -26,6 +26,38 @@ use crate::traits::{
     BuyTokenOptions, BuyTokenResult, LogLevel, SellTokenOptions, SellTokenResult, Trader,
 };
 
+/// Redact a malformed-private-key input echoed by the ethers-parity error
+/// text `invalid BytesLike value (argument="value", value="<input>", ...)`
+/// at the CLI/engine boundary (QA N1-R).
+///
+/// The signer library (`traders::util::validate_private_key_hex`,
+/// `SignerWallet`, `PureAddressCodec`, `parse_private_key_str`) keeps its
+/// ethers v6.16.0 parity text verbatim (O-18); engine/CLI callers apply this
+/// helper before surfacing or logging an error so a mistyped key cannot leak
+/// to stderr/logs. Only the echoed `value="..."` payload of that specific
+/// error is replaced with `[REDACTED]`; every other error message (length,
+/// range, address, etc.) is returned unchanged. Idempotent.
+pub fn redact_private_key_echo(msg: &str) -> String {
+    const MARKER: &str = "invalid BytesLike value (argument=\"value\", value=\"";
+    const END: &str = "\", code=INVALID_ARGUMENT, version=6.16.0)";
+    let Some(idx) = msg.find(MARKER) else {
+        return msg.to_string();
+    };
+    let value_start = idx + MARKER.len();
+    let mut out = String::with_capacity(msg.len());
+    out.push_str(&msg[..value_start]);
+    out.push_str("[REDACTED]");
+    let after = &msg[value_start..];
+    // Ethers terminates the value with the exact END suffix. Use the last
+    // occurrence so a malformed input that itself contains that text cannot
+    // end redaction early and leak the remainder; if the suffix is absent,
+    // redact through end of string.
+    if let Some(end) = after.rfind(END) {
+        out.push_str(&after[end..]);
+    }
+    out
+}
+
 /// LAT-6 native balance prefetch slot (`_nativeBalancePrefetch`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NativeBalancePrefetch {
@@ -534,7 +566,9 @@ impl AbstractEngine {
                 .create_with_config(kind, ankr_http_rpc.as_deref(), &trader_cfg_val)
                 .map_err(EngineError::new)?;
             trader.set_tx_wait_timeout_ms(self.ws.live_tx_wait_timeout_ms);
-            trader.set_wallet(&private_key).map_err(EngineError::new)?;
+            trader
+                .set_wallet(&private_key)
+                .map_err(|e| EngineError::new(redact_private_key_echo(&e)))?;
             created.push((platform.clone(), trader));
         }
         if created.is_empty() {
@@ -638,7 +672,8 @@ impl AbstractEngine {
         let mut pcs = factory
             .create("pancakeswap-v2", rpc_url.as_deref())
             .map_err(EngineError::new)?;
-        pcs.set_wallet(&pk).map_err(EngineError::new)?;
+        pcs.set_wallet(&pk)
+            .map_err(|e| EngineError::new(redact_private_key_echo(&e)))?;
         {
             let first = self
                 .live_traders

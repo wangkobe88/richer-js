@@ -80,3 +80,24 @@ fn load_dotenv_file_missing_is_noop() {
     assert_eq!(env.vars.len(), 1);
     assert_eq!(env.get("KEEP"), Some("1"));
 }
+
+#[test]
+fn load_dotenv_file_non_utf8_bytes_are_lossily_decoded_n_d() {
+    // QA N-d: invalid UTF-8 bytes become U+FFFD (Node fs.readFileSync utf8
+    // parity) instead of causing the whole file to be ignored.
+    let path = tmp_path("bytes");
+    let mut bytes: Vec<u8> = vec![0xef, 0xbb, 0xbf];
+    bytes.extend_from_slice(b"A=\"x");
+    bytes.push(0xff);
+    bytes.extend_from_slice(b"y\"\r\nENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAA#\r\nKEEP=file\r\n");
+    std::fs::write(&path, &bytes).unwrap();
+    let mut env = EnvConfig::from_pairs(&[("KEEP", "proc")]);
+    load_dotenv_file(&path, &mut env);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get("A"), Some("x\u{fffd}y"));
+    assert_eq!(env.get("KEEP"), Some("proc"));
+    assert_eq!(
+        env.get("ENCRYPTION_KEY"),
+        Some("AAAAAAAAAAAAAAAAAAAAAAAAAA")
+    );
+}

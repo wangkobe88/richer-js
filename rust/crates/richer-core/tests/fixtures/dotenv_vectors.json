@@ -242,6 +242,80 @@
       }
     },
     {
+      "name": "multiline_double_crlf",
+      "input": "MULTI=\"a\r\nb\"\r\nAFTER=3\r\n",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_double_cr_lf",
+      "input": "MULTI=\"a\rb\"\nAFTER=3\n",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_single_crlf",
+      "input": "MULTI='a\r\nb'\r\nAFTER=3\r\n",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_single_cr_lf",
+      "input": "MULTI='a\rb'\nAFTER=3\n",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_backtick_crlf",
+      "input": "MULTI=`a\r\nb`\r\nAFTER=3\r\n",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "multiline_backtick_cr",
+      "input": "MULTI=`a\rb`\rAFTER=3\r",
+      "expected": {
+        "MULTI": "a\nb",
+        "AFTER": "3"
+      }
+    },
+    {
+      "name": "quoted_crlf_comment_junk",
+      "input": "A=\"x\r\ny\" # c\r\nB=\"p\rq\" junk\rC=3\r",
+      "expected": {
+        "A": "x\ny",
+        "B": "\"p",
+        "C": "3"
+      }
+    },
+    {
+      "name": "quoted_escaped_cr_lf_no_expand_single",
+      "input": "A=\"a\\r\\nb\"\r\nB='a\\r\\nb'\r\nC=\"a\rb\"\r\n",
+      "expected": {
+        "A": "a\r\nb",
+        "B": "a\\r\\nb",
+        "C": "a\nb"
+      }
+    },
+    {
+      "name": "multiline_crlf_empty",
+      "input": "A=\"\r\n\"\r\nB=2\r\n",
+      "expected": {
+        "A": "\n",
+        "B": "2"
+      }
+    },
+    {
       "name": "multiline_comment_after",
       "input": "A=\"l1\nl2\" # tail\nB=3\n",
       "expected": {
@@ -3687,6 +3761,99 @@
       "input": "EMPTY=\nNOEQ\n",
       "expected": {
         "EMPTY": ""
+      }
+    }
+  ],
+  "file_byte_cases": [
+    {
+      "name": "utf8_bom_crlf",
+      "bytesHex": "efbbbf413d310d0a423d320d0a",
+      "expected": {
+        "A": "1",
+        "B": "2"
+      }
+    },
+    {
+      "name": "utf8_bom_only",
+      "bytesHex": "efbbbf",
+      "expected": {}
+    },
+    {
+      "name": "invalid_ff_in_double_quotes",
+      "bytesHex": "413d22ff220a",
+      "expected": {
+        "A": "�"
+      }
+    },
+    {
+      "name": "truncated_e2_before_quote",
+      "bytesHex": "413d22e282220a",
+      "expected": {
+        "A": "�"
+      }
+    },
+    {
+      "name": "truncated_e2_then_ascii",
+      "bytesHex": "413de282410a",
+      "expected": {
+        "A": "�A"
+      }
+    },
+    {
+      "name": "truncated_e2_at_eof",
+      "bytesHex": "413de282",
+      "expected": {
+        "A": "�"
+      }
+    },
+    {
+      "name": "overlong_c0_af",
+      "bytesHex": "413dc0af0a",
+      "expected": {
+        "A": "��"
+      }
+    },
+    {
+      "name": "surrogate_ed_a0_80",
+      "bytesHex": "413deda0800a",
+      "expected": {
+        "A": "���"
+      }
+    },
+    {
+      "name": "invalid_continuation_80_81",
+      "bytesHex": "413d80810a",
+      "expected": {
+        "A": "��"
+      }
+    },
+    {
+      "name": "mixed_valid_invalid_double_quotes",
+      "bytesHex": "413d2241f09f9880e28242ff220a",
+      "expected": {
+        "A": "A😀�B�"
+      }
+    },
+    {
+      "name": "invalid_unquoted_before_hash",
+      "bytesHex": "413dff23630a",
+      "expected": {
+        "A": "�"
+      }
+    },
+    {
+      "name": "invalid_bytes_in_comment",
+      "bytesHex": "2320fffe0a413d310a",
+      "expected": {
+        "A": "1"
+      }
+    },
+    {
+      "name": "invalid_bytes_plus_quoted_multiline_crlf",
+      "bytesHex": "4d554c54493d2278ff790d0a7a220d0a41465445523d330d0a",
+      "expected": {
+        "MULTI": "x�y\nz",
+        "AFTER": "3"
       }
     }
   ]
