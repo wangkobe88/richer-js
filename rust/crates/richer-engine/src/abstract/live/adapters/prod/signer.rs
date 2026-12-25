@@ -36,6 +36,14 @@ fn parse_to_address(to: &str) -> Result<Option<[u8; 20]>, String> {
 
 /// Live wallet holding an in-memory 32-byte key (best-effort zeroized on
 /// drop) plus its derived EIP-55 address and injected RPC provider.
+///
+/// Secret-material caveats (QA N8): only `key` is zeroized in `Drop`.
+/// `private_key()` materializes a plaintext `0x`-hex `String` (required by the
+/// `BaseTrader` / `share_signer_from` contract, matching JS
+/// `wallet.privateKey`) and that `String` (and `BaseTrader.wallet_private_key`)
+/// is not zeroized. `begin_pending_nonce()` runs `get_nonce("pending")`
+/// synchronously inside the trait method and returns an already-ready handle
+/// (JS prefetches asynchronously and returns immediately).
 pub struct SignerWallet {
     key: [u8; 32],
     address: String,
@@ -112,8 +120,16 @@ impl Wallet for SignerWallet {
 }
 
 /// Pure-Rust production `WalletFactory`: validates the private key, derives the
-/// EIP-55 address and returns a `SignerWallet`. Invalid keys fail loud; the
-/// secret is never logged or embedded in error text.
+/// EIP-55 address and returns a `SignerWallet`. Invalid keys fail loud.
+///
+/// Error-text contract (ethers v6 parity, QA N1): wrong-length keys return
+/// `Invalid private key length` / `invalid private key (... value="[REDACTED]")`
+/// and out-of-range keys (`0` or `>= n`) return `Expected valid bigint: 0 <
+/// bigint < curve.n` — none of these echo the secret. Malformed-hex keys
+/// (non-hex characters) return ethers' `invalid BytesLike value (... value=
+/// "<input>" ...)` message, which echoes the malformed input exactly as
+/// `new ethers.Wallet` does; this error is never produced for a well-formed
+/// private key, and callers must not log it.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Secp256k1WalletFactory;
 

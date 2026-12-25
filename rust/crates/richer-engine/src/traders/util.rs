@@ -217,6 +217,16 @@ pub fn get_address(input: &str) -> Result<String, String> {
 
 /// `ethers.Wallet` private key validation messages (after BaseTrader prepends
 /// 0x and checks length == 66).
+///
+/// Secret handling (ethers v6.16.0 parity, QA N1):
+/// - length errors return `invalid private key (... value="[REDACTED]" ...)`
+///   and out-of-range values (`0` or `>= n`) return the fixed
+///   `Expected valid bigint: 0 < bigint < curve.n` — neither echoes the key;
+/// - malformed hex (non-hex characters, and a missing `0x` prefix on direct
+///   calls) returns ethers' `invalid BytesLike value (... value="<input>" ...)`
+///   text, which DOES echo the input string. This matches `new ethers.Wallet`
+///   for the same input (ethers-parity contract, O-18) and is locked by tests.
+///   Callers must not log this error for malformed keys.
 pub fn validate_private_key_hex(pk: &str) -> Result<(), String> {
     let body = pk.strip_prefix("0x").unwrap_or(pk);
     if pk.strip_prefix("0x").is_none() {
