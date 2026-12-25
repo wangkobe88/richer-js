@@ -1,6 +1,9 @@
 //! `scripts/clone-experiment.cjs` CLI shell (`clone-experiment`). Pure config
 //! transforms live in `richer-strategy::strategy::clone_config`; DB/files go
-//! through the injected [`CloneGateway`] + `config/default.json`.
+//! through the injected [`CloneGateway`] (binary: `ProdCloneGateway`, real
+//! PostgREST service-key; `--dry` performs zero writes) + `config/default.json`.
+//! The commit path only inserts a new `stopped` experiment row (never starts
+//! an engine).
 
 use std::fs;
 use std::path::PathBuf;
@@ -723,14 +726,16 @@ fn clone_inner(args: &[String], env: &mut CloneEnv) -> Result<(), String> {
     Ok(())
 }
 
-/// `richer clone-experiment <args>` (binary entry; real DB gateway unavailable).
+/// `richer clone-experiment <args>` (binary entry; real PostgREST gateway,
+/// service-key only; `--dry` performs zero writes).
 pub fn run_cli_subcommand(args: &[String]) -> i32 {
     let root = std::env::var("RJ_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = CloneEnv {
         root,
-        gateway: Box::new(UnavailableCloneGateway),
+        gateway: Box::new(crate::prod_gateways::ProdCloneGateway::new(store)),
         new_id: None,
         logs: Vec::new(),
         stderr: Vec::new(),

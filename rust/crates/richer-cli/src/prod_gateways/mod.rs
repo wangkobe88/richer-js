@@ -18,11 +18,14 @@
 //!   network, and any DB call without configuration returns a clear error.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use richer_engine::r#abstract::live::adapters::prod::{
-    build_mutation_request, clean_select_columns, encode_q, PgFilter, PostgrestStore,
-    SafeCurlTransport, SelectSpec, StdEnvConfig, SupabaseConfig,
+    build_mutation_request, build_select_request, clean_select_columns, encode_q,
+    parse_content_range_count, HttpRequest, PgFilter, PostgrestStore, SafeCurlTransport,
+    SelectSpec, StdEnvConfig, SupabaseConfig,
 };
+use richer_engine::r#abstract::live::adapters::StoreError;
 use richer_engine::traits::EnvConfig;
 use richer_strategy::JsVal;
 
@@ -30,8 +33,11 @@ use crate::tools_json::parse_ordered;
 
 pub mod backtest_token_case;
 pub mod buy_point;
+pub mod case_sync;
 pub mod cheat;
+pub mod clone;
 pub mod daily;
+pub mod exp_cleanup;
 pub mod exp_tools;
 pub mod gmgn;
 pub mod golden_dog;
@@ -39,12 +45,16 @@ pub mod noconv;
 pub mod profile;
 pub mod scan;
 pub mod scan_copy;
+pub mod strategy_library;
 pub mod wallet_profiles;
 
 pub use backtest_token_case::ProdBtcGateway;
 pub use buy_point::{ProdBuildSetGateway, ProdBuyPointGateway};
+pub use case_sync::ProdCaseCollectionRepo;
 pub use cheat::ProdCheatGateway;
+pub use clone::ProdCloneGateway;
 pub use daily::ProdMachineRosterGateway;
+pub use exp_cleanup::ProdExpCleanupGateway;
 pub use exp_tools::{ProdExpTypesGateway, ProdExpWindowGateway};
 pub use gmgn::{ProdGmgnForensicsGateway, ProdGmgnProfilesGateway};
 pub use golden_dog::ProdGoldenDogGateway;
@@ -52,11 +62,28 @@ pub use noconv::ProdNoconvGateway;
 pub use profile::ProdTokenProfileGateway;
 pub use scan::ProdScanGateway;
 pub use scan_copy::ProdCopyScanGateway;
+pub use strategy_library::ProdStrategyLibraryRepo;
 pub use wallet_profiles::ProdWalletProfileGateway;
 
 /// JS `dotenv.config({ path: './config/.env' })` location used by the CLI
 /// tools (relative to the process cwd, matching `backtest_prod`).
 pub const DEFAULT_DOTENV_PATH: &str = "config/.env";
+
+/// Dotenv path resolution (N8): JS tools rooted at `RJ_ROOT` (`exp-cleanup*`,
+/// `tmp-mm-set-window`) read `<RJ_ROOT>/config/.env`; when `RJ_ROOT` is not
+/// set fall back to the cwd-relative `config/.env` used by `dbManager`.
+pub fn dotenv_path_for_rj_root(rj_root: Option<&str>) -> PathBuf {
+    match rj_root.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(root) => PathBuf::from(root).join(DEFAULT_DOTENV_PATH),
+        None => PathBuf::from(DEFAULT_DOTENV_PATH),
+    }
+}
+
+/// Resolve the dotenv path from the process environment (`RJ_ROOT` first).
+pub fn dotenv_path_from_env() -> PathBuf {
+    let root = std::env::var("RJ_ROOT").ok();
+    dotenv_path_for_rj_root(root.as_deref())
+}
 
 /// Service-key-only PostgREST store shared by every M3 gateway.
 pub struct ProdStore {
@@ -66,8 +93,12 @@ pub struct ProdStore {
 impl ProdStore {
     /// Read `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` from the process env and
     /// `config/.env` (process env wins, matching `dotenv.config()` defaults).
+    /// The `.env` location follows `RJ_ROOT` when set (N8; JS `exp-cleanup*` /
+    /// `tmp-mm-set-window` use `<RJ_ROOT>/config/.env`), else `./config/.env`.
     pub fn from_env() -> Self {
-        let env = StdEnvConfig::from_process().with_dotenv_file(DEFAULT_DOTENV_PATH);
+        let dotenv = dotenv_path_from_env();
+        let env =
+            StdEnvConfig::from_process().with_dotenv_file(&dotenv.to_string_lossy());
         let mut map: BTreeMap<String, String> = BTreeMap::new();
         for key in ["SUPABASE_URL", "SUPABASE_SERVICE_KEY"] {
             if let Some(v) = env.get_env(key) {
@@ -97,7 +128,7 @@ impl ProdStore {
         Self { inner: Ok(store) }
     }
 
-    fn client(&self) -> Result<&PostgrestStore, String> {
+    pub(crate) fn client(&self) -> Result<&PostgrestStore, String> {
         match &self.inner {
             Ok(store) => Ok(store),
             Err(msg) => Err(format!("数据库配置错误: {}", msg)),
@@ -239,7 +270,7 @@ pub fn parse_rows_text(text: &str) -> Result<Vec<JsVal>, String> {
     }
 }
 
-fn jsval_to_json_value(v: &JsVal, label: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn jsval_to_json_value(v: &JsVal, label: &str) -> Result<serde_json::Value, String> {
     if matches!(v, JsVal::Undefined) {
         return Err(format!("{} 不能为 undefined", label));
     }
@@ -254,4 +285,187 @@ pub fn jsvals_to_json_values(rows: &[JsVal]) -> Result<Vec<serde_json::Value>, S
         out.push(jsval_to_json_value(row, "待写入行")?);
     }
     Ok(out)
+}
+
+// ─────────────────────── JS-faithful PostgREST wire helpers ───────────────────────
+//
+// The read-only slice helpers above predate the write gateways; the functions
+// below mirror `@supabase/postgrest-js` wire shapes more closely for the new
+// write transports (`.single()` Accept object, array-body `columns=`,
+// `Prefer` joined with `", "`, optional `maybeSingle` Accept, DELETE/PATCH
+// `select=` representations). Existing read-only gateways keep their audited
+// shapes (QA N1/N3 documented).
+
+/// `.single()` / `.maybeSingle()` / plain many-row select mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum JsFetchMode {
+    Many,
+    Single,
+    MaybeSingle,
+}
+
+pub(crate) const SINGLE_ACCEPT: &str = "application/vnd.pgrst.object+json";
+pub(crate) const PGRST116_MESSAGE: &str =
+    "JSON object requested, multiple (or no) rows returned";
+
+/// Build a GET/HEAD select request with JS header semantics.
+pub(crate) fn build_js_select_request(
+    store: &PostgrestStore,
+    table: &str,
+    spec: &SelectSpec,
+    count_exact: bool,
+    head: bool,
+    mode: JsFetchMode,
+) -> HttpRequest {
+    let mut req = build_select_request(&store.cfg, table, spec, store.timeout_ms);
+    if head {
+        req.method = "HEAD".to_string();
+        req.body = None;
+    }
+    if count_exact {
+        req.headers
+            .push(("Prefer".to_string(), "count=exact".to_string()));
+    }
+    match mode {
+        JsFetchMode::Single => req
+            .headers
+            .push(("Accept".to_string(), SINGLE_ACCEPT.to_string())),
+        JsFetchMode::MaybeSingle if !head => req
+            .headers
+            .push(("Accept".to_string(), "application/json".to_string())),
+        _ => {}
+    }
+    req
+}
+
+/// Execute a request built by the JS-faithful helpers and parse rows + count.
+/// Non-2xx responses map to `StoreError` preserving PostgREST `code`/`message`.
+pub(crate) fn fetch_js_rows(
+    store: &PostgrestStore,
+    req: &HttpRequest,
+    head: bool,
+) -> Result<(Vec<JsVal>, Option<i64>), StoreError> {
+    let resp = store.request_raw(req)?;
+    let count = parse_content_range_count(&resp.headers);
+    if head {
+        return Ok((Vec::new(), count));
+    }
+    let text = resp.body_string();
+    let rows = parse_rows_text(&text).map_err(StoreError::new)?;
+    Ok((rows, count))
+}
+
+/// Enforce `.single()` (exactly one row) / `.maybeSingle()` (at most one row)
+/// semantics on parsed response rows.
+pub(crate) fn validate_fetch_rows(
+    rows: Vec<JsVal>,
+    mode: JsFetchMode,
+) -> Result<Vec<JsVal>, StoreError> {
+    match mode {
+        JsFetchMode::Many => Ok(rows),
+        JsFetchMode::Single => {
+            if rows.len() == 1 {
+                Ok(rows)
+            } else {
+                Err(StoreError::with_code("PGRST116", PGRST116_MESSAGE))
+            }
+        }
+        JsFetchMode::MaybeSingle => {
+            if rows.len() > 1 {
+                Err(StoreError::with_code("PGRST116", PGRST116_MESSAGE))
+            } else {
+                Ok(rows)
+            }
+        }
+    }
+}
+
+/// supabase-js array-body `columns=` query parameter: flatten object keys
+/// across rows in encounter order, dedupe first-occurrence, quote keys.
+pub(crate) fn js_array_body_columns(rows: &[JsVal]) -> Option<String> {
+    let mut cols: Vec<String> = Vec::new();
+    for row in rows {
+        if let JsVal::Object(entries) = row {
+            for (k, _) in entries.iter() {
+                if !cols.iter().any(|c| c == k) {
+                    cols.push(k.clone());
+                }
+            }
+        }
+    }
+    if cols.is_empty() {
+        None
+    } else {
+        Some(
+            cols.iter()
+                .map(|c| format!("\"{c}\""))
+                .collect::<Vec<_>>()
+                .join(","),
+        )
+    }
+}
+
+/// Mutation request options mirroring postgrest-js mutation wire shape.
+pub(crate) struct JsMutationRequest<'a> {
+    pub method: &'a str,
+    pub table: &'a str,
+    pub filters: &'a [PgFilter],
+    pub body: Option<&'a serde_json::Value>,
+    pub on_conflict: Option<&'a str>,
+    pub columns_param: Option<&'a str>,
+    pub select: Option<&'a str>,
+    pub prefer: Vec<String>,
+    pub accept: Option<&'a str>,
+}
+
+/// Build a POST/PATCH/DELETE request with JS `columns=` / `select=` params,
+/// `Prefer` joined with `", "` and optional `Accept` single header.
+pub(crate) fn build_js_mutation_request(
+    store: &PostgrestStore,
+    opts: &JsMutationRequest<'_>,
+) -> HttpRequest {
+    let mut req = build_mutation_request(
+        &store.cfg,
+        opts.method,
+        opts.table,
+        opts.filters,
+        opts.body,
+        &[],
+        opts.on_conflict,
+        store.timeout_ms,
+    );
+    let mut extra: Vec<String> = Vec::new();
+    if let Some(cols) = opts.columns_param {
+        extra.push(format!("columns={}", encode_q(cols)));
+    }
+    if let Some(sel) = opts.select {
+        extra.push(format!(
+            "select={}",
+            encode_q(&clean_select_columns(sel))
+        ));
+    }
+    if !extra.is_empty() {
+        req.url
+            .push(if req.url.contains('?') { '&' } else { '?' });
+        req.url.push_str(&extra.join("&"));
+    }
+    if !opts.prefer.is_empty() {
+        req.headers
+            .push(("Prefer".to_string(), opts.prefer.join(", ")));
+    }
+    if let Some(accept) = opts.accept {
+        req.headers
+            .push(("Accept".to_string(), accept.to_string()));
+    }
+    req
+}
+
+/// Accept header for a mutation with select: `.single()` (and mutation
+/// `.maybeSingle()`) request an object; plain many-row updates keep default.
+pub(crate) fn mutation_accept_for(mode: JsFetchMode) -> Option<&'static str> {
+    match mode {
+        JsFetchMode::Single => Some(SINGLE_ACCEPT),
+        JsFetchMode::MaybeSingle => Some(SINGLE_ACCEPT),
+        JsFetchMode::Many => None,
+    }
 }

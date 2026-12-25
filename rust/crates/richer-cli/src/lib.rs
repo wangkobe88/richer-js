@@ -70,13 +70,13 @@ pub fn usage() -> String {
         "                           买点集合信号标记（sets/<set>-signals.json；DB=真实 PostgREST）",
         "  buy-point build-set ...  买点测试集构建（DB=真实 PostgREST；DIV-M3-TOOLS-001 definition.buyLegs）",
         "  buy-point run ...        --dry 确定性组装（非 dry → UNSUPPORTED_LIVE_LLM exit 3）",
-        "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；写库网关未接线）",
-        "  clone-experiment ...     实验克隆（纯配置变换 + 网关；写库未接线）",
+        "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；--commit 写库走真实 PostgREST service-key）",
+        "  clone-experiment ...     实验克隆（纯配置变换 + 真实 PostgREST；--dry 零写；只建行不启动）",
         "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB=真实 PostgREST）",
         "  case-sync (--collection <名|uuid> [--token 0x…] | --list)",
-        "                           Case 集合同步（复用 richer-analysis::case_collection；DB 网关由宿主注入）",
-        "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库；DB 网关未接线）",
-        "  backtest-token-case [args] 单 token 门链回测（dry-run/--run/--report 走真实 PostgREST；create --commit 未接线）",
+        "                           Case 集合同步（复用 richer-analysis::case_collection；二进制走真实 PostgREST service-key）",
+        "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库；DB=真实 PostgREST service-key）",
+        "  backtest-token-case [args] 单 token 门链回测（create --commit/--run/--report 走真实 PostgREST；--commit 只建行不启动）",
         "  build-sybil-clusters [args]  sybil 大簇名单构建（读 pair 缓存 gz；--commit 写 roster）",
         "  build-machine-wallets-roster [--write]  机器钱包名单回填（DB=真实 PostgREST）",
         "  scan-copy-trade-clusters [--from-cache] [--commit] [--help]",
@@ -95,7 +95,7 @@ pub fn status_json() -> serde_json::Value {
     serde_json::json!({
         "name": "richer-cli",
         "version": env!("CARGO_PKG_VERSION"),
-        "migrationStage": "M2-batch2",
+        "migrationStage": "M3-real-transport-write",
         "subcommands": [
             "backtest", "build-wallet-profiles", "scan-unknown-factors",
             "cheat-regression", "golden-dog-miss", "build-token-profiles",
@@ -106,7 +106,7 @@ pub fn status_json() -> serde_json::Value {
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
-        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) + M3 tools real PostgREST read/write gateways (service key; see docs/rust-migration/specs/tools/analysis-tools.md) implemented",
+        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) + M3 tools real PostgREST read/write gateways (service key; clone/strategy repo/case-sync/backtest-token-case create/exp-cleanup writes wired; see docs/rust-migration/specs/tools/analysis-tools.md §9) implemented",
     })
 }
 

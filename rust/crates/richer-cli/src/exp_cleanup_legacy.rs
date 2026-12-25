@@ -990,10 +990,11 @@ fn make_env() -> ExpCleanupEnv {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = ExpCleanupEnv::with_gateway(
         root,
         clock,
-        Box::new(crate::exp_cleanup::UnavailableExpCleanupGateway),
+        Box::new(crate::prod_gateways::ProdExpCleanupGateway::new(store)),
     );
     env.proc_probe = Box::new(crate::exp_cleanup::RealProcProbe::new());
     env.derived = Box::new(crate::exp_cleanup::RealDerivedRunner::new());
