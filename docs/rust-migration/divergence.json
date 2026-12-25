@@ -318,6 +318,48 @@
       "commit": "baseline 093732b3",
       "summary": "CaseCollectionService listTags/getCollectionTags 标签排序 JS `localeCompare` → Rust 确定性 UTF-16 码元序（DIV-M1-T3-001/DIV-M6-010 先例）；W4 JS oracle 150 cases 全量对拍通过；跨 locale 差异非契约",
       "status": "accepted-lead (Lead 2026-12-25, DIV-M6-010 precedent)"
+    },
+    {
+      "id": "DIV-M2-T9-KD-STATUS",
+      "module": "richer-backtest/ReplayEngine internal status",
+      "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
+      "summary": "M2-T9 knownDifference M2-T9-KD-STATUS: JS AbstractTradingEngine.start sets _status=RUNNING and _runMainLoop finally writes DB completed/failed but leaves _status=RUNNING (getStats().engine.status reports running); Rust ReplayEngine::run sets self.status=completed/failed. Observable DB experimentsWrites payloads/logs match; only internal getStats().engine.status differs; not compared in fixtures (bt-t9-mainloop-stages/graduation/failed); pending Lead decision/divergence registration, NOT self-registered as accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M2-T9-KD-BLOCKCLOCK-RAW",
+      "module": "richer-backtest/BlockClock.blockIntervalMs raw property type",
+      "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
+      "summary": "M2-T9 knownDifference M2-T9-KD-BLOCKCLOCK-RAW: JS BlockClock constructor stores raw value (numeric string remains string, e.g. \"250\"); Rust from_value coerces via ToNumber and stores f64. Numeric behavior, cadence, error messages and log text identical; raw property type differs (not exposed by Rust API); fixture bt-t9-block-clock-001 records both; pending Lead decision, NOT accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M2-T9-KD-IDSCRIPT",
+      "module": "richer-backtest/IdKind/idScript recording",
+      "commit": "baseline 093732b3 (report qa-m2-t9-coverage-verification.md knownDifferences)",
+      "summary": "M2-T9 knownDifference M2-T9-KD-IDSCRIPT: JS Math.random/uuid/crypto.randomUUID patched deterministically by recorder; no such calls in 7 small M2-T9 fixtures; Rust n/a (idScript={} asserted by tests). Recorder fail-fasts on random/UUID calls; full site-mapped IdKind/idScript recording remains an M2-T9 gap (WIP feat/m2-t9-idscript-replay); pending Lead decision, NOT accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M4-004",
+      "module": "richer-collector/WSS TLS transport adapter",
+      "commit": "cac308afb / 3cdf98c5e (candidate; collector-core spec §15.3 #3)",
+      "summary": "M4 production WSS adapter implements wss:// via system openssl s_client subprocess (offline workspace has no tokio-tungstenite/rustls dependency cache), analogous to accepted curl subprocess precedent (DIV-M6-008); no new cargo crate; interface/tests allow future replacement by O-15-approved network crate. Listed as divergence candidate in collector-core §15.3 #3; pending Lead registration, NOT accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M4-005",
+      "module": "richer-collector/external-market watcher client add_subscription semantics",
+      "commit": "cac308afb / 3cdf98c5e (candidate; external-market spec §15 appendix #3)",
+      "summary": "M4 external watcher client add_subscription is synchronous (enqueue send; failures recorded via ClientEvent::SubscribeError in errors queue; no async WsClientError return); JS Promise early-resolve semantics differ; candidate divergence to confirm at engine wiring (9958be24e pumps notifications + subscribed ack). Pending Lead ruling, NOT accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M4-006",
+      "module": "richer-collector/tm2_token_infos TokenManager2 address",
+      "commit": "cac308afb / 3cdf98c5e (candidate; collector-core spec §15.3 #4)",
+      "summary": "M4 adapter tm2_token_infos uses fixed default FM_DEFAULT_TOKEN_MANAGER_V2; experiment custom contracts.tokenManagerV2 needs explicit adapter config entry (current production default configuration matches). Listed under collector-core §15.3 unclosed gaps/divergence candidates; pending Lead ruling, NOT accepted.",
+      "status": "pending-lead (candidate; not approved; no Lead ruling)"
     }
   ]
 }
