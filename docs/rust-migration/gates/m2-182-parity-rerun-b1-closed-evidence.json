@@ -1,0 +1,1170 @@
+{
+ "targetCommit": "4bf7023ec32d1579f5dc93d465a260fc88f4987a",
+ "previousTargetCommit": "b0da6d05c4ea369183352554f1461a4499062318",
+ "b1FixCommits": [
+  "2991958b6",
+  "01679c505"
+ ],
+ "window": {
+  "start": "2026-12-23T00:00:00Z",
+  "end": "2026-12-24T04:40:00Z",
+  "hours": 28.67
+ },
+ "subWindow30m": {
+  "start": "2026-12-23T12:40:00Z",
+  "end": "2026-12-23T13:10:00Z"
+ },
+ "experiments": {
+  "jsWarmBaseline": "23460660-e661-40e8-ba1a-1bf57357c3de",
+  "rustRerunFrozen": "57e1b9d1-5f56-4640-8b97-3661eb320159",
+  "rustRerunWarm": "45a54c75-3498-4e42-85ca-ccd4341f173d",
+  "rustProf30mBaseline": "de6dabbb-8688-4929-b678-34e62a38b233",
+  "rustOpt30m": "4b130a0b-b614-4295-a495-aeb8041a6a40",
+  "rustCleanOpt30m": "e33754d5-8013-4d07-8445-43b1008a7eb8",
+  "rustOptFullFrozen": "ce55df11-40ac-45a6-b60d-11c02953fb3c",
+  "js30mReference": "3a151ab6-5a63-4902-a8df-fe97ff93df8f",
+  "extraRows": {
+   "js30mEarly": "8b1d19ee-f832-4532-8986-b45b1d5587e6",
+   "prof30mEarlyUnused": "8896476d-c578-4a71-87ef-c60b2dac78b0"
+  }
+ },
+ "compares": {
+  "cmp-rerun-exact-js-frozen.json": {
+   "equal": false,
+   "diffCount": 53235,
+   "shown": 53235,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 0,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {
+    "$.experimentStats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stopped_at | value-diff": 1,
+    "$.observation.durationMs | number-diff": 1,
+    "$.observation.maxYieldMs | number-diff": 1,
+    "$.observation.replayYields | number-diff": 1,
+    "$.signals[].id | value-diff": 832,
+    "$.snapshots[].created_at | value-diff": 3364,
+    "$.snapshots[].id | value-diff": 3364,
+    "$.tokenRows[].created_at | value-diff": 15079,
+    "$.tokenRows[].id | value-diff": 15079,
+    "$.tokenRows[].updated_at | value-diff": 15079,
+    "$.trades[].executed_at | value-diff": 108,
+    "$.trades[].id | value-diff": 108,
+    "$.trades[].metadata.signalId | value-diff": 108,
+    "$.trades[].signal_id | value-diff": 108
+   }
+  },
+  "cmp-rerun-diag-js-frozen.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 53233,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-rerun-exact-js-warm.json": {
+   "equal": false,
+   "diffCount": 53235,
+   "shown": 53235,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 0,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {
+    "$.experimentStats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stopped_at | value-diff": 1,
+    "$.observation.durationMs | number-diff": 1,
+    "$.observation.maxYieldMs | number-diff": 1,
+    "$.observation.replayYields | number-diff": 1,
+    "$.signals[].id | value-diff": 832,
+    "$.snapshots[].created_at | value-diff": 3364,
+    "$.snapshots[].id | value-diff": 3364,
+    "$.tokenRows[].created_at | value-diff": 15079,
+    "$.tokenRows[].id | value-diff": 15079,
+    "$.tokenRows[].updated_at | value-diff": 15079,
+    "$.trades[].executed_at | value-diff": 108,
+    "$.trades[].id | value-diff": 108,
+    "$.trades[].metadata.signalId | value-diff": 108,
+    "$.trades[].signal_id | value-diff": 108
+   }
+  },
+  "cmp-rerun-diag-js-warm.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 53233,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-rerun-exact-warm-frozen.json": {
+   "equal": false,
+   "diffCount": 53235,
+   "shown": 53235,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 0,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {
+    "$.experimentStats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stopped_at | value-diff": 1,
+    "$.observation.durationMs | number-diff": 1,
+    "$.observation.maxYieldMs | number-diff": 1,
+    "$.observation.replayYields | number-diff": 1,
+    "$.signals[].id | value-diff": 832,
+    "$.snapshots[].created_at | value-diff": 3364,
+    "$.snapshots[].id | value-diff": 3364,
+    "$.tokenRows[].created_at | value-diff": 15079,
+    "$.tokenRows[].id | value-diff": 15079,
+    "$.tokenRows[].updated_at | value-diff": 15079,
+    "$.trades[].executed_at | value-diff": 108,
+    "$.trades[].id | value-diff": 108,
+    "$.trades[].metadata.signalId | value-diff": 108,
+    "$.trades[].signal_id | value-diff": 108
+   }
+  },
+  "cmp-rerun-diag-warm-frozen.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 53233,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-w1240-js-prof.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 4,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 1549,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 70,
+     "rust": 70,
+     "matched": 70,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 60,
+     "rust": 60,
+     "matched": 60,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 2,
+     "rust": 2,
+     "matched": 2,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-w1240-js-opt.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 4,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 1549,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 70,
+     "rust": 70,
+     "matched": 70,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 60,
+     "rust": 60,
+     "matched": 60,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 2,
+     "rust": 2,
+     "matched": 2,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-w1240-prof-opt.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 4,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 1549,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 70,
+     "rust": 70,
+     "matched": 70,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 60,
+     "rust": 60,
+     "matched": 60,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 2,
+     "rust": 2,
+     "matched": 2,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-w1240-js-cleanopt.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 4,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 1549,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 70,
+     "rust": 70,
+     "matched": 70,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 60,
+     "rust": 60,
+     "matched": 60,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 2,
+     "rust": 2,
+     "matched": 2,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-w1240-prof-cleanopt.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 4,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 1549,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 70,
+     "rust": 70,
+     "matched": 70,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 60,
+     "rust": 60,
+     "matched": 60,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 449,
+     "rust": 449,
+     "matched": 449,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 2,
+     "rust": 2,
+     "matched": 2,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-diag-optfull-js.json": {
+   "equal": true,
+   "diffCount": 0,
+   "shown": 0,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 53233,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {}
+  },
+  "cmp-exact-optfull-js.json": {
+   "equal": false,
+   "diffCount": 53235,
+   "shown": 53235,
+   "relations": {
+    "tradeSignalRef": {
+     "checked": 216,
+     "diffs": 0
+    }
+   },
+   "ignoredHits": 0,
+   "rows": {
+    "experimentsWrites": {
+     "js": 1,
+     "rust": 1,
+     "matched": 1,
+     "missing": 0,
+     "extra": 0
+    },
+    "perToken": {
+     "js": 52,
+     "rust": 52,
+     "matched": 52,
+     "missing": 0,
+     "extra": 0
+    },
+    "signals": {
+     "js": 832,
+     "rust": 832,
+     "matched": 832,
+     "missing": 0,
+     "extra": 0
+    },
+    "snapshots": {
+     "js": 3364,
+     "rust": 3364,
+     "matched": 3364,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenRows": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "tokenStatuses": {
+     "js": 15079,
+     "rust": 15079,
+     "matched": 15079,
+     "missing": 0,
+     "extra": 0
+    },
+    "trades": {
+     "js": 108,
+     "rust": 108,
+     "matched": 108,
+     "missing": 0,
+     "extra": 0
+    }
+   },
+   "diffGroups": {
+    "$.experimentStats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+    "$.experimentsWrites[].stopped_at | value-diff": 1,
+    "$.observation.durationMs | number-diff": 1,
+    "$.observation.maxYieldMs | number-diff": 1,
+    "$.observation.replayYields | number-diff": 1,
+    "$.signals[].id | value-diff": 832,
+    "$.snapshots[].created_at | value-diff": 3364,
+    "$.snapshots[].id | value-diff": 3364,
+    "$.tokenRows[].created_at | value-diff": 15079,
+    "$.tokenRows[].id | value-diff": 15079,
+    "$.tokenRows[].updated_at | value-diff": 15079,
+    "$.trades[].executed_at | value-diff": 108,
+    "$.trades[].id | value-diff": 108,
+    "$.trades[].metadata.signalId | value-diff": 108,
+    "$.trades[].signal_id | value-diff": 108
+   }
+  }
+ },
+ "logs": {
+  "jsWarmBaseline": {
+   "file": "/home/ubuntu/richer-js-m2parity-b0da/logs/m2parity-js-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T00:52:36.099Z",
+    "durationMs": 66432,
+    "line": "[2026-12-25T00:52:36.099Z] [INFO][BacktestEngine][23460660-e661-40e8-ba1a-1bf57357c3de] ✅ 回放完成，耗时 66432ms | 初始 100 → 最终 102.4537 BNB | 收益 2.4537 (+2.45%) | 信号 692/108 | 交易 108（成功 108 失败 0）| debounceFired=229267 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=23581 | faPruned=16185 | 事件循环让出=6761次(最长占用201ms)"
+   },
+   "statsLine": "[2026-12-25T00:52:36.304Z] [INFO][BacktestEngine][23460660-e661-40e8-ba1a-1bf57357c3de] 📊 收益统计已写入: 52 票 | 胜率 63.5% | 净额 +2.5705 BNB | 收益率 +24.72%",
+   "load": {
+    "firstTs": "2026-12-25T00:50:35.233Z",
+    "replayReadyTs": "2026-12-25T00:51:29.386Z",
+    "startReplayTs": "2026-12-25T00:51:29.667Z"
+   },
+   "loadLines": [
+    "[2026-12-25T00:51:29.386Z] [INFO][BacktestEngine][23460660-e661-40e8-ba1a-1bf57357c3de] 📊 回放数据就绪: 330590 笔 tick，17298 个代币元数据"
+   ]
+  },
+  "rustRerunFrozen": {
+   "file": "logs/m2parity-rerun-rust-frozen.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T02:10:57.429Z",
+    "durationMs": 1146497,
+    "line": "[2026-12-25T02:10:57.429Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] ✅ 回放完成，耗时 1146497ms | 初始 100 → 最终 102.4537 BNB | 收益 2.4537 (+2.45%) | 信号 692/108 | 交易 108（成功 108 失败 0）| debounceFired=229267 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=23581 | faPruned=16185 | 事件循环让出=75859次(最长占用50374ms)"
+   },
+   "statsLine": "[2026-12-25T02:10:57.852Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] 📊 收益统计已写入: 52 票 | 胜率 63.5% | 净额 +2.5705 BNB | 收益率 +24.72%",
+   "load": {
+    "firstTs": "2026-12-25T01:51:30.475Z",
+    "replayReadyTs": "2026-12-25T01:51:48.454Z",
+    "startReplayTs": "2026-12-25T01:51:50.932Z"
+   },
+   "loadLines": [
+    "[2026-12-25T01:51:33.192Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] 🧊 token 元数据 frozen 快照命中: 17298 票（token-meta-c1f5a33e911626e1.json，零 DB 查询；savedAt=2026-12-25T01:03:48.262Z）",
+    "[2026-12-25T01:51:42.412Z] [INFO][BacktestTickCache][57e1b9d1-5f56-4640-8b97-3661eb320159] flap: frozen → 342124 行 / maxId=17241771 / 0.0s（只读快照，零探针/零拉取，含 delta 150 行）",
+    "[2026-12-25T01:51:42.689Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] flap: raw ticks 装载 source=frozen, 342124 行",
+    "[2026-12-25T01:51:43.119Z] [INFO][BacktestTickCache][57e1b9d1-5f56-4640-8b97-3661eb320159] fourmeme: frozen → 19980 行 / maxId=17240461 / 0.0s（只读快照，零探针/零拉取，含 delta 3 行）",
+    "[2026-12-25T01:51:43.126Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] fourmeme: raw ticks 装载 source=frozen, 19980 行",
+    "[2026-12-25T01:51:48.454Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] 🎓 graduation 事件装载: 50 个（token 集合 17298，窗口内；frozen 快照，零 DB 查询）",
+    "[2026-12-25T01:51:48.454Z] [INFO][BacktestEngine][57e1b9d1-5f56-4640-8b97-3661eb320159] 📊 回放数据就绪: 330590 笔 tick，17298 个代币元数据"
+   ]
+  },
+  "rustRerunWarm": {
+   "file": "logs/m2parity-rerun-rust-warm-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T03:26:43.620Z",
+    "durationMs": 1167307,
+    "line": "[2026-12-25T03:26:43.620Z] [INFO][BacktestEngine][45a54c75-3498-4e42-85ca-ccd4341f173d] ✅ 回放完成，耗时 1167307ms | 初始 100 → 最终 102.4537 BNB | 收益 2.4537 (+2.45%) | 信号 692/108 | 交易 108（成功 108 失败 0）| debounceFired=229267 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=23581 | faPruned=16185 | 事件循环让出=76172次(最长占用54010ms)"
+   },
+   "statsLine": "[2026-12-25T03:26:44.061Z] [INFO][BacktestEngine][45a54c75-3498-4e42-85ca-ccd4341f173d] 📊 收益统计已写入: 52 票 | 胜率 63.5% | 净额 +2.5705 BNB | 收益率 +24.72%",
+   "load": {
+    "firstTs": "2026-12-25T03:03:16.491Z",
+    "replayReadyTs": "2026-12-25T03:07:13.808Z",
+    "startReplayTs": "2026-12-25T03:07:16.313Z"
+   },
+   "loadLines": [
+    "[2026-12-25T03:07:13.808Z] [INFO][BacktestEngine][45a54c75-3498-4e42-85ca-ccd4341f173d] 📊 回放数据就绪: 330590 笔 tick，17298 个代币元数据"
+   ]
+  },
+  "rust30mBaselineProf": {
+   "file": "logs/m2parity-prof-rust-w1240-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T02:55:45.350Z",
+    "durationMs": 26499,
+    "line": "[2026-12-25T02:55:45.350Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] ✅ 回放完成，耗时 26499ms | 初始 100 → 最终 100.0844 BNB | 收益 0.0844 (+0.08%) | 信号 67/2 | 交易 2（成功 2 失败 0）| debounceFired=4141 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=909 | faPruned=0 | 事件循环让出=1394次(最长占用6204ms)"
+   },
+   "statsLine": "[2026-12-25T02:55:45.616Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] 📊 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.0868 BNB | 收益率 +43.40%",
+   "load": {
+    "firstTs": "2026-12-25T02:55:16.229Z",
+    "replayReadyTs": "2026-12-25T02:55:18.729Z",
+    "startReplayTs": "2026-12-25T02:55:18.851Z"
+   },
+   "loadLines": [
+    "[2026-12-25T02:55:16.232Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] 🧊 token 元数据 frozen 快照命中: 582 票（token-meta-c1a0eb3283181a88.json，零 DB 查询；savedAt=2026-12-25T02:55:04.770Z）",
+    "[2026-12-25T02:55:18.629Z] [INFO][BacktestTickCache][de6dabbb-8688-4929-b678-34e62a38b233] flap: frozen → 12357 行 / maxId=17256458 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T02:55:18.636Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] flap: raw ticks 装载 source=frozen, 12357 行",
+    "[2026-12-25T02:55:18.642Z] [INFO][BacktestTickCache][de6dabbb-8688-4929-b678-34e62a38b233] fourmeme: frozen → 390 行 / maxId=16838052 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T02:55:18.642Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] fourmeme: raw ticks 装载 source=frozen, 390 行",
+    "[2026-12-25T02:55:18.729Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] 🎓 graduation 事件装载: 3 个（token 集合 582，窗口内；frozen 快照，零 DB 查询）",
+    "[2026-12-25T02:55:18.729Z] [INFO][BacktestEngine][de6dabbb-8688-4929-b678-34e62a38b233] 📊 回放数据就绪: 8581 笔 tick，582 个代币元数据"
+   ]
+  },
+  "rust30mOpt": {
+   "file": "logs/m2parity-opt-rust-w1240-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T02:57:19.641Z",
+    "durationMs": 11273,
+    "line": "[2026-12-25T02:57:19.641Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] ✅ 回放完成，耗时 11273ms | 初始 100 → 最终 100.0844 BNB | 收益 0.0844 (+0.08%) | 信号 67/2 | 交易 2（成功 2 失败 0）| debounceFired=4141 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=909 | faPruned=0 | 事件循环让出=220次(最长占用5649ms)"
+   },
+   "statsLine": "[2026-12-25T02:57:19.872Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] 📊 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.0868 BNB | 收益率 +43.40%",
+   "load": {
+    "firstTs": "2026-12-25T02:57:05.841Z",
+    "replayReadyTs": "2026-12-25T02:57:08.227Z",
+    "startReplayTs": "2026-12-25T02:57:08.368Z"
+   },
+   "loadLines": [
+    "[2026-12-25T02:57:05.845Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] 🧊 token 元数据 frozen 快照命中: 582 票（token-meta-c1a0eb3283181a88.json，零 DB 查询；savedAt=2026-12-25T02:55:04.770Z）",
+    "[2026-12-25T02:57:08.123Z] [INFO][BacktestTickCache][4b130a0b-b614-4295-a495-aeb8041a6a40] flap: frozen → 12357 行 / maxId=17256458 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T02:57:08.130Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] flap: raw ticks 装载 source=frozen, 12357 行",
+    "[2026-12-25T02:57:08.136Z] [INFO][BacktestTickCache][4b130a0b-b614-4295-a495-aeb8041a6a40] fourmeme: frozen → 390 行 / maxId=16838052 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T02:57:08.136Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] fourmeme: raw ticks 装载 source=frozen, 390 行",
+    "[2026-12-25T02:57:08.227Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] 🎓 graduation 事件装载: 3 个（token 集合 582，窗口内；frozen 快照，零 DB 查询）",
+    "[2026-12-25T02:57:08.227Z] [INFO][BacktestEngine][4b130a0b-b614-4295-a495-aeb8041a6a40] 📊 回放数据就绪: 8581 笔 tick，582 个代币元数据"
+   ]
+  },
+  "rust30mCleanOpt": {
+   "file": "logs/m2parity-cleanopt-rust-w1240-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T03:28:24.726Z",
+    "durationMs": 13488,
+    "line": "[2026-12-25T03:28:24.726Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] ✅ 回放完成，耗时 13488ms | 初始 100 → 最终 100.0844 BNB | 收益 0.0844 (+0.08%) | 信号 67/2 | 交易 2（成功 2 失败 0）| debounceFired=4141 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=909 | faPruned=0 | 事件循环让出=314次(最长占用5779ms)"
+   },
+   "statsLine": "[2026-12-25T03:28:25.033Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] 📊 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.0868 BNB | 收益率 +43.40%",
+   "load": {
+    "firstTs": "2026-12-25T03:28:08.391Z",
+    "replayReadyTs": "2026-12-25T03:28:11.102Z",
+    "startReplayTs": "2026-12-25T03:28:11.238Z"
+   },
+   "loadLines": [
+    "[2026-12-25T03:28:08.396Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] 🧊 token 元数据 frozen 快照命中: 582 票（token-meta-c1a0eb3283181a88.json，零 DB 查询；savedAt=2026-12-25T02:55:04.770Z）",
+    "[2026-12-25T03:28:10.902Z] [INFO][BacktestTickCache][e33754d5-8013-4d07-8445-43b1008a7eb8] flap: frozen → 12357 行 / maxId=17256458 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T03:28:10.913Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] flap: raw ticks 装载 source=frozen, 12357 行",
+    "[2026-12-25T03:28:10.924Z] [INFO][BacktestTickCache][e33754d5-8013-4d07-8445-43b1008a7eb8] fourmeme: frozen → 390 行 / maxId=16838052 / 0.0s（只读快照，零探针/零拉取）",
+    "[2026-12-25T03:28:10.925Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] fourmeme: raw ticks 装载 source=frozen, 390 行",
+    "[2026-12-25T03:28:11.102Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] 🎓 graduation 事件装载: 3 个（token 集合 582，窗口内；frozen 快照，零 DB 查询）",
+    "[2026-12-25T03:28:11.102Z] [INFO][BacktestEngine][e33754d5-8013-4d07-8445-43b1008a7eb8] 📊 回放数据就绪: 8581 笔 tick，582 个代币元数据"
+   ]
+  },
+  "rustOptFullFrozen": {
+   "file": "logs/m2parity-opt-full-frozen-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T03:02:28.482Z",
+    "durationMs": 276940,
+    "line": "[2026-12-25T03:02:28.482Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] ✅ 回放完成，耗时 276940ms | 初始 100 → 最终 102.4537 BNB | 收益 2.4537 (+2.45%) | 信号 692/108 | 交易 108（成功 108 失败 0）| debounceFired=229267 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=23581 | faPruned=16185 | 事件循环让出=10210次(最长占用35898ms)"
+   },
+   "statsLine": "[2026-12-25T03:02:28.796Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] 📊 收益统计已写入: 52 票 | 胜率 63.5% | 净额 +2.5705 BNB | 收益率 +24.72%",
+   "load": {
+    "firstTs": "2026-12-25T02:57:38.844Z",
+    "replayReadyTs": "2026-12-25T02:57:50.024Z",
+    "startReplayTs": "2026-12-25T02:57:51.541Z"
+   },
+   "loadLines": [
+    "[2026-12-25T02:57:40.444Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] 🧊 token 元数据 frozen 快照命中: 17298 票（token-meta-c1f5a33e911626e1.json，零 DB 查询；savedAt=2026-12-25T01:03:48.262Z）",
+    "[2026-12-25T02:57:46.604Z] [INFO][BacktestTickCache][ce55df11-40ac-45a6-b60d-11c02953fb3c] flap: frozen → 342124 行 / maxId=17241771 / 0.0s（只读快照，零探针/零拉取，含 delta 150 行）",
+    "[2026-12-25T02:57:46.790Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] flap: raw ticks 装载 source=frozen, 342124 行",
+    "[2026-12-25T02:57:47.051Z] [INFO][BacktestTickCache][ce55df11-40ac-45a6-b60d-11c02953fb3c] fourmeme: frozen → 19980 行 / maxId=17240461 / 0.0s（只读快照，零探针/零拉取，含 delta 3 行）",
+    "[2026-12-25T02:57:47.054Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] fourmeme: raw ticks 装载 source=frozen, 19980 行",
+    "[2026-12-25T02:57:50.024Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] 🎓 graduation 事件装载: 50 个（token 集合 17298，窗口内；frozen 快照，零 DB 查询）",
+    "[2026-12-25T02:57:50.024Z] [INFO][BacktestEngine][ce55df11-40ac-45a6-b60d-11c02953fb3c] 📊 回放数据就绪: 330590 笔 tick，17298 个代币元数据"
+   ]
+  },
+  "js30mReference": {
+   "file": "logs/m2parity-js-w1240-run.out",
+   "ERROR": 0,
+   "WRITE_FAIL": 0,
+   "GATE_EXC": 0,
+   "replay": {
+    "ts": "2026-12-25T02:55:12.109Z",
+    "durationMs": 4716,
+    "line": "[2026-12-25T02:55:12.109Z] [INFO][BacktestEngine][3a151ab6-5a63-4902-a8df-fe97ff93df8f] ✅ 回放完成，耗时 4716ms | 初始 100 → 最终 100.0844 BNB | 收益 0.0844 (+0.08%) | 信号 67/2 | 交易 2（成功 2 失败 0）| debounceFired=4141 | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped=909 | faPruned=0 | 事件循环让出=347次(最长占用68ms)"
+   },
+   "statsLine": "[2026-12-25T02:55:12.186Z] [INFO][BacktestEngine][3a151ab6-5a63-4902-a8df-fe97ff93df8f] 📊 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.0868 BNB | 收益率 +43.40%",
+   "load": {
+    "firstTs": "2026-12-25T02:55:03.726Z",
+    "replayReadyTs": "2026-12-25T02:55:07.350Z",
+    "startReplayTs": "2026-12-25T02:55:07.393Z"
+   },
+   "loadLines": [
+    "[2026-12-25T02:55:07.350Z] [INFO][BacktestEngine][3a151ab6-5a63-4902-a8df-fe97ff93df8f] 📊 回放数据就绪: 8581 笔 tick，582 个代币元数据"
+   ]
+  }
+ },
+ "milestoneParity": {
+  "js_vs_rustFrozen": {
+   "common": 61,
+   "diffs": 0
+  },
+  "js_vs_rustWarm": {
+   "common": 61,
+   "diffs": 0
+  },
+  "rustFrozen_vs_rustWarm": {
+   "common": 61,
+   "diffs": 0
+  }
+ },
+ "profile": {
+  "rust30mBaselineProf": "R2PROF replay(ms)[0 loop+yield+stall,1 debounce_adv+dispatch,2 snap+prune,3 reg,4 scans,5 fa.process_tick,6 lookup+build/skip,7 held,8 unheld,9 stoploss_scan,10 grad,11 progress+flush,12 gap]: 0=46 1=15611 2=4 3=52 4=12 5=1176 6=133 7=438 8=149 9=1 10=3 11=6205 12=7 13=0 14=0 15=0 16=0 17=0 18=0 19=0 | dispatch_buy: 4141 calls 15537.063789ms | dispatch_sell: 0 calls 0.70666ms | cnt ticks=8581 held=58 pool_none=0 build_none=0 skip=909 unheld=7614 | rt runtime(ms)[0 cheap_lookup=0(0) 1 cheapbuild=408(4141) 2 adapter=22(4141) 3 excl_ids=9351(4141) 4 keyset=1115(4141) 5 may_trigger=71(4141) 6 triggerbuild=389(823) 7 eval_buy_path=3976(823) 8 other=0(0)]",
+  "rust30mOpt": "R2PROF replay(ms)[0 loop+yield+stall,1 debounce_adv+dispatch,2 snap+prune,3 reg,4 scans,5 fa.process_tick,6 lookup+build/skip,7 held,8 unheld,9 stoploss_scan,10 grad,11 progress+flush,12 gap]: 0=33 1=1722 2=2 3=32 4=7 5=915 6=75 7=311 8=99 9=0 10=2 11=5646 12=5 13=0 14=0 15=0 16=0 17=0 18=0 19=0 | dispatch_buy: 4141 calls 1663.475871ms | dispatch_sell: 0 calls 0.456079ms | cnt ticks=8581 held=58 pool_none=0 build_none=0 skip=909 unheld=7614 | rt runtime(ms)[0 cheap_lookup=0(0) 1 cheapbuild=173(4141) 2 adapter=14(4141) 3 excl_ids=6(4141) 4 keyset=0(4141) 5 may_trigger=35(4141) 6 triggerbuild=177(823) 7 eval_buy_path=1139(823) 8 do_eval_excl=2(823) 9 do_eval_adapter+pools=18(1646) 10 do_eval_strategy_eval=6(823) 11 other=0(0)]",
+  "rustOptFullFrozen": "R2PROF replay(ms)[0 loop+yield+stall,1 debounce_adv+dispatch,2 snap+prune,3 reg,4 scans,5 fa.process_tick,6 lookup+build/skip,7 held,8 unheld,9 stoploss_scan,10 grad,11 progress+flush,12 gap]: 0=2820 1=83434 2=4516 3=4314 4=371 5=26980 6=12532 7=23306 8=5486 9=21 10=116 11=112614 12=252 13=0 14=0 15=0 16=0 17=0 18=0 19=0 | dispatch_buy: 229267 calls 79423.166649ms | dispatch_sell: 27 calls 249.575382ms | cnt ticks=330590 held=9794 pool_none=0 build_none=0 skip=23581 unheld=297215 | rt runtime(ms)[0 cheap_lookup=0(0) 1 cheapbuild=8615(229267) 2 adapter=1151(229267) 3 excl_ids=228(229267) 4 keyset=12(229267) 5 may_trigger=1942(229267) 6 triggerbuild=3269(12816) 7 eval_buy_path=56758(12816) 8 do_eval_excl=18(12816) 9 do_eval_adapter+pools=514(25632) 10 do_eval_strategy_eval=94(12816) 11 other=0(0)]"
+ },
+ "optimization": {
+  "summary": "Two low-risk semantic-preserving hot-path fixes in richer-backtest/backtest_runtime.rs: (1) signal_gate_excluded_ids iterates StrategyEngine strategies directly and checks trigger_counts before any conversion (removed per-fire all_strategies_jsval + to_fixture_json/JsVal conversion); (2) cheap key set (FactorKeySet) precomputed once in RuntimeInit instead of rebuilt per buy fire.",
+  "files": [
+   "rust/crates/richer-backtest/src/backtest_runtime.rs"
+  ],
+  "smallWindow30m": {
+   "baselineReplayMs": 26499,
+   "optimizedReplayMs": 11273,
+   "cleanOptReplayMs": 13488,
+   "baselineDispatchBuyMs": 15537,
+   "optimizedDispatchBuyMs": 1663,
+   "baselineExclIdsMs": 9351,
+   "optimizedExclIdsMs": 6,
+   "baselineKeysetMs": 1115,
+   "optimizedKeysetMs": 0,
+   "parityDiagDiffVsJs": 0,
+   "parityDiagDiffVsBaseline": 0,
+   "cleanOptParityDiagDiffVsJs": 0,
+   "cleanOptParityDiagDiffVsBaseline": 0,
+   "unitTests": {
+    "m2_t5_buy_path": "14 passed; 0 failed",
+    "m2_t5_t7_row_fixtures": "3 passed; 0 failed",
+    "m2_t9_fixtures": "16 passed; 0 failed"
+   }
+  }
+ }
+}

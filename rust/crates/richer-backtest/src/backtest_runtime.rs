@@ -384,6 +384,9 @@ pub struct BacktestRuntime {
     pull_ready: bool,
     trigger_counts: HashMap<String, HashMap<String, u64>>,
     trigger_last_at: HashMap<String, HashMap<String, f64>>,
+    /// Precomputed `FactorKeySet` for `init.trigger_cheap_keys` (avoids rebuilding
+    /// a ~108-key HashSet on every buy fire in `run_buy_evaluation`).
+    cheap_key_set: Option<FactorKeySet>,
     pub buy_eval_count: u64,
     pub buy_skipped_cheap: u64,
     pub buy_signal_rows: u64,
@@ -416,6 +419,10 @@ impl BacktestRuntime {
             .as_ref()
             .map(ordered_map_to_js)
             .unwrap_or(JsVal::Null);
+        let cheap_key_set = init
+            .trigger_cheap_keys
+            .as_ref()
+            .map(|keys| FactorKeySet::from_strings(keys.iter().cloned()));
         let mut fsf = SellGateWrapper::new();
         let raw_cfg_js = init
             .factor_sell_filter
@@ -454,6 +461,7 @@ impl BacktestRuntime {
             pull_ready: false,
             trigger_counts: HashMap::new(),
             trigger_last_at: HashMap::new(),
+            cheap_key_set,
             buy_eval_count: 0,
             buy_skipped_cheap: 0,
             buy_signal_rows: 0,
@@ -607,6 +615,7 @@ impl BacktestRuntime {
         self.pull_ready = true;
     }
 
+    #[allow(dead_code)]
     fn all_strategies_jsval(&self) -> Vec<JsVal> {
         self.init
             .strategy_engine
@@ -617,37 +626,35 @@ impl BacktestRuntime {
     }
 
     fn signal_gate_excluded_ids(&self, token_address: &str, now_ms: f64) -> Option<Vec<String>> {
-        let strategies = self.all_strategies_jsval();
+        // Hot path (called on every buy fire): bail out on the trigger-count map
+        // BEFORE touching any leg metadata, and read normalized SignalGate fields
+        // straight from the loaded strategies instead of converting all strategies
+        // to JsVal (to_fixture_json) on every call.
         let counts = self.trigger_counts.get(token_address)?;
         if counts.is_empty() {
             return None;
         }
         let last_at = self.trigger_last_at.get(token_address);
         let mut out = Vec::new();
-        for s in &strategies {
-            let sg = s.prop("signalGate");
-            if !sg.is_plain_object() {
-                continue;
-            }
-            let id = match s.prop("id") {
+        for s in self.init.strategy_engine.strategies() {
+            let sg = match &s.signal_gate {
+                Some(sg) => sg,
+                None => continue,
+            };
+            let id = match &s.id {
                 JsVal::String(id) => id,
                 _ => continue,
             };
-            let max_triggers = match sg.prop("maxTriggers") {
-                JsVal::Null | JsVal::Undefined => 1.0,
-                JsVal::Number(n) => n,
-                _ => 1.0,
-            };
-            let count = counts.get(&id).copied().unwrap_or(0) as f64;
-            if count >= max_triggers {
-                out.push(id);
+            let count = counts.get(id.as_str()).copied().unwrap_or(0) as f64;
+            if count >= sg.max_triggers {
+                out.push(id.clone());
                 continue;
             }
-            let cd_sec = sg.prop("triggerCooldownSec").js_to_number();
+            let cd_sec = sg.trigger_cooldown_sec;
             if cd_sec.is_finite() && cd_sec > 0.0 && now_ms.is_finite() {
-                if let Some(last) = last_at.and_then(|m| m.get(&id)) {
+                if let Some(last) = last_at.and_then(|m| m.get(id.as_str())) {
                     if now_ms - *last < cd_sec * 1000.0 {
-                        out.push(id);
+                        out.push(id.clone());
                     }
                 }
             }
@@ -2960,7 +2967,14 @@ impl LoopRuntime for BacktestRuntime {
                 } else {
                     self.init.sg_excluded_ids.clone()
                 };
-                let key_set = FactorKeySet::from_strings(cheap.iter().cloned());
+                let key_set_owned;
+                let key_set: &FactorKeySet = match self.cheap_key_set.as_ref() {
+                    Some(s) => s,
+                    None => {
+                        key_set_owned = FactorKeySet::from_strings(cheap.iter().cloned());
+                        &key_set_owned
+                    }
+                };
                 let opts = excl.as_ref().filter(|v| !v.is_empty()).map(|v| {
                     EvalOptions::with_exclude_ids(v.clone())
                 });
@@ -2971,7 +2985,7 @@ impl LoopRuntime for BacktestRuntime {
                     Some(&token_js),
                     Some("buy"),
                     opts.as_ref(),
-                    KnownKeys::Set(&key_set),
+                    KnownKeys::Set(key_set),
                 );
                 if !possible {
                     self.buy_skipped_cheap += 1;
