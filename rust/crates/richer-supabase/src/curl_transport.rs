@@ -169,13 +169,18 @@ pub fn write_curl_config_file(req: &HttpRequest) -> Result<CurlConfigFile, Strin
 /// Parse `curl -i` stdout (possibly multiple header blocks from `-L`) into
 /// `(status, headers, body)`. Pure and unit-tested.
 ///
-/// Matches curl `-sS -i -L` behavior:
+/// Matches curl 8.9.1 `-sS -i -L` behavior:
 /// - all `1xx` interim blocks (`100`, `102`, `103`, ...) are skipped until the
 ///   final response block; `101 Switching Protocols` is rejected fail-loud
 ///   (plain HTTP curl transport does not support protocol upgrades);
-/// - followed redirect blocks (`301/302/303/307/308` with a non-empty
-///   `Location`) are skipped; a redirect without `Location` (or with an empty
-///   value) is not followed by curl and is returned as the final response;
+/// - followed redirect blocks are skipped. curl 8.9.1 `-L` follows **any**
+///   `3xx` (`300..=399`, measured 300..=308 and 399) carrying a non-empty
+///   `Location` header, so the parser skips every `3xx` block with a
+///   non-empty `Location`; a `3xx` without `Location` (or with an empty /
+///   whitespace-only value) is not followed by curl and is returned as the
+///   final response. curl's own redirect cap (`--max-redirs`, default 50)
+///   exits non-zero before the parser is reached, and a redirect-only stream
+///   without a final block is rejected fail-loud below;
 /// - after the final block is parsed, remaining bytes are body verbatim (so a
 ///   body starting with `HTTP/` is never mistaken for another header block);
 /// - missing/truncated final header block or malformed status line is an
@@ -223,13 +228,14 @@ pub fn parse_curl_stdout(mut data: Vec<u8>) -> Result<(u16, Vec<(String, String)
             // their header blocks before the final response.
             continue;
         }
-        if matches!(code, 301 | 302 | 303 | 307 | 308) {
+        if (300..=399).contains(&code) {
             let has_location = block_headers
                 .iter()
                 .any(|(k, v)| k == "location" && !v.trim().is_empty());
             if has_location {
-                // `curl -L` followed this redirect; the next header block is
-                // the response (or another redirect) from the new target.
+                // curl 8.9.1 `-L` follows any 3xx with a non-empty Location
+                // (measured 300..=308 and 399); the next header block is the
+                // response (or another redirect) from the new target.
                 continue;
             }
         }
