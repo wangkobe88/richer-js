@@ -12,6 +12,7 @@ pub mod collector_host;
 pub mod config;
 pub mod event_decode;
 pub mod external_market;
+pub mod external_watcher_smoke;
 pub mod external_trailing_exit;
 pub mod quote_rate;
 pub mod rpc;
