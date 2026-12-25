@@ -397,30 +397,107 @@ pub fn load_wss_ticks<C: TickQueryClient + ?Sized>(
     let mut pdp: usize = 0;
     let mut raw: Vec<TickRow> = Vec::new();
 
+    // Platform-level concurrency (JS `Promise.all(this._platforms.map(...))`):
+    // only production per-request stores return clones; fake/fixture clients
+    // return None and keep the exact serial loop/log/query order below.
+    let n_platforms = config.platforms.len();
     if !config.cache_enabled {
-        // Prefetch head anchors for all platforms first (matches JS Promise.all query order).
-        let mut heads: Vec<f64> = Vec::new();
-        for _p in &config.platforms {
-            heads.push(fetch_head_prefetch(client, case_ref, sleeper)?);
-        }
-        let mut order: Vec<usize> = (0..config.platforms.len()).collect();
+        let mut platform_workers = if n_platforms > 1 {
+            client.parallel_clones(n_platforms)
+        } else {
+            None
+        };
+        let mut order: Vec<usize> = (0..n_platforms).collect();
         order.reverse();
-        for idx in order {
-            let platform = &config.platforms[idx];
-            let mut src = DbTickSource::new(
-                client,
-                config.addresses.clone(),
-                platform.clone(),
-                config.case_collection_id.clone(),
-                0,
-                max_rows,
-                sleeper,
-            );
-            src.logger = Some(logger);
-            src.experiment_id = exp_id.map(|s| s.to_string());
-            let rows = src.fetch_rows_with_head(0.0, heads[idx])?;
-            pdp += src.processed_data_points;
-            raw.extend(rows);
+        if let Some(workers) = platform_workers
+            .as_mut()
+            .filter(|w| w.len() >= n_platforms)
+        {
+            let mut slots: Vec<Option<(Vec<TickRow>, usize)>> =
+                (0..n_platforms).map(|_| None).collect();
+            let mut errors: Vec<Option<TickCacheError>> = (0..n_platforms).map(|_| None).collect();
+            std::thread::scope(|scope| {
+                let mut handles: Vec<
+                    Option<std::thread::ScopedJoinHandle<'_, (Vec<TickRow>, usize, Result<(), TickCacheError>)>>,
+                > = (0..n_platforms).map(|_| None).collect();
+                for (idx, worker) in workers.iter_mut().enumerate().take(n_platforms) {
+                    let platform = config.platforms[idx].clone();
+                    let addresses = config.addresses.clone();
+                    let case_id = config.case_collection_id.clone();
+                    let exp_id_owned = exp_id.map(|s| s.to_string());
+                    handles[idx] = Some(scope.spawn(move || {
+                        let head_res = fetch_head_prefetch(
+                            worker.as_mut(),
+                            case_id.as_deref(),
+                            sleeper,
+                        );
+                        let mut src = DbTickSource::new(
+                            worker.as_mut(),
+                            addresses,
+                            platform,
+                            case_id,
+                            0,
+                            max_rows,
+                            sleeper,
+                        );
+                        src.logger = Some(logger);
+                        src.experiment_id = exp_id_owned;
+                        let res = match head_res {
+                            Ok(head) => src.fetch_rows_with_head(0.0, head),
+                            Err(e) => Err(e),
+                        };
+                        let processed = src.processed_data_points;
+                        match res {
+                            Ok(rows) => (rows, processed, Ok(())),
+                            Err(e) => (Vec::new(), processed, Err(e)),
+                        }
+                    }));
+                }
+                for (idx, slot) in handles.into_iter().enumerate() {
+                    let Some(handle) = slot else { continue };
+                    let (rows, processed, r) = match handle.join() {
+                        Ok(v) => v,
+                        Err(p) => std::panic::resume_unwind(p),
+                    };
+                    match r {
+                        Ok(()) => slots[idx] = Some((rows, processed)),
+                        Err(e) => errors[idx] = Some(e),
+                    }
+                }
+            });
+            for idx in &order {
+                if let Some(e) = errors[*idx].take() {
+                    return Err(e);
+                }
+                if let Some((rows, processed)) = slots[*idx].take() {
+                    pdp += processed;
+                    raw.extend(rows);
+                }
+            }
+        } else {
+            // Serial fallback (`parallel_clones` is None).
+            // Prefetch head anchors for all platforms first (matches JS Promise.all query order).
+            let mut heads: Vec<f64> = Vec::new();
+            for _p in &config.platforms {
+                heads.push(fetch_head_prefetch(client, case_ref, sleeper)?);
+            }
+            for idx in order {
+                let platform = &config.platforms[idx];
+                let mut src = DbTickSource::new(
+                    client,
+                    config.addresses.clone(),
+                    platform.clone(),
+                    config.case_collection_id.clone(),
+                    0,
+                    max_rows,
+                    sleeper,
+                );
+                src.logger = Some(logger);
+                src.experiment_id = exp_id.map(|s| s.to_string());
+                let rows = src.fetch_rows_with_head(0.0, heads[idx])?;
+                pdp += src.processed_data_points;
+                raw.extend(rows);
+            }
         }
         raw = filter_tick_rows_by_token_set(raw, config.token_address_filter.as_deref());
     } else {
@@ -451,57 +528,169 @@ pub fn load_wss_ticks<C: TickQueryClient + ?Sized>(
         }
         let mut order: Vec<usize> = (0..config.platforms.len()).collect();
         order.reverse();
-        for idx in order {
-            let platform = &config.platforms[idx];
-            let mut src = DbTickSource::new(
-                client,
-                config.addresses.clone(),
-                platform.clone(),
-                config.case_collection_id.clone(),
-                0,
-                max_rows,
-                sleeper,
-            );
-            src.logger = Some(logger);
-            src.experiment_id = exp_id.map(|s| s.to_string());
-            src.prefetched_head = heads[idx];
-            let args = GetOrFetchArgs {
-                source_experiment_id: &scope,
-                platform,
-                addresses: Some(config.addresses.as_slice()),
-                columns_tag: Some(codec::TICK_SELECT_COLUMNS),
-                force_refresh: config.force_refresh_cache,
-                frozen,
-            };
-            let outcome = cache.get_or_fetch(&args, &mut src)?;
-            let kept = filter_tick_rows_by_token_set(outcome.rows.clone(), config.token_address_filter.as_deref());
-            if matches!(outcome.source, CacheSource::Fresh | CacheSource::Frozen) {
-                pdp += kept.len();
-            } else {
-                pdp += src.processed_data_points;
+        let mut platform_workers = if n_platforms > 1 {
+            client.parallel_clones(n_platforms)
+        } else {
+            None
+        };
+        if let Some(workers) = platform_workers
+            .as_mut()
+            .filter(|w| w.len() >= n_platforms)
+        {
+            let force_refresh = config.force_refresh_cache;
+            let mut slots: Vec<Option<(Vec<TickRow>, usize)>> =
+                (0..n_platforms).map(|_| None).collect();
+            let mut errors: Vec<Option<TickCacheError>> = (0..n_platforms).map(|_| None).collect();
+            std::thread::scope(|scope_ref| {
+                let mut handles: Vec<
+                    Option<std::thread::ScopedJoinHandle<'_, (Vec<TickRow>, usize, Result<(), TickCacheError>)>>,
+                > = (0..n_platforms).map(|_| None).collect();
+                for (idx, worker) in workers.iter_mut().enumerate().take(n_platforms) {
+                    let platform = config.platforms[idx].clone();
+                    let addresses = config.addresses.clone();
+                    let case_id = config.case_collection_id.clone();
+                    let exp_id_owned = exp_id.map(|s| s.to_string());
+                    let scope_owned = scope.clone();
+                    let filter = config.token_address_filter.clone();
+                    let head = heads[idx];
+                    let cache_ref = &cache;
+                    handles[idx] = Some(scope_ref.spawn(move || {
+                        let mut src = DbTickSource::new(
+                            worker.as_mut(),
+                            addresses.clone(),
+                            platform.clone(),
+                            case_id,
+                            0,
+                            max_rows,
+                            sleeper,
+                        );
+                        src.logger = Some(logger);
+                        src.experiment_id = exp_id_owned.clone();
+                        src.prefetched_head = head;
+                        let args = GetOrFetchArgs {
+                            source_experiment_id: &scope_owned,
+                            platform: &platform,
+                            addresses: Some(addresses.as_slice()),
+                            columns_tag: Some(codec::TICK_SELECT_COLUMNS),
+                            force_refresh,
+                            frozen,
+                        };
+                        match cache_ref.get_or_fetch(&args, &mut src) {
+                            Ok(outcome) => {
+                                let total_len = outcome.rows.len();
+                                let kept = filter_tick_rows_by_token_set(
+                                    outcome.rows.clone(),
+                                    filter.as_deref(),
+                                );
+                                let processed = if matches!(
+                                    outcome.source,
+                                    CacheSource::Fresh | CacheSource::Frozen
+                                ) {
+                                    kept.len()
+                                } else {
+                                    src.processed_data_points
+                                };
+                                let extra = if kept.len() != total_len {
+                                    format!(
+                                        "（token 集限定过滤 {} → {}）",
+                                        total_len,
+                                        kept.len()
+                                    )
+                                } else {
+                                    String::new()
+                                };
+                                logger.log(
+                                    LogLevel::Info,
+                                    exp_id_owned.as_deref(),
+                                    "BacktestEngine",
+                                    &format!(
+                                        "{}: raw ticks 装载 source={}, {} 行{}",
+                                        platform,
+                                        outcome.source.as_str(),
+                                        kept.len(),
+                                        extra
+                                    ),
+                                );
+                                (kept, processed, Ok(()))
+                            }
+                            Err(e) => (Vec::new(), 0, Err(e)),
+                        }
+                    }));
+                }
+                for (idx, slot) in handles.into_iter().enumerate() {
+                    let Some(handle) = slot else { continue };
+                    let (rows, processed, r) = match handle.join() {
+                        Ok(v) => v,
+                        Err(p) => std::panic::resume_unwind(p),
+                    };
+                    match r {
+                        Ok(()) => slots[idx] = Some((rows, processed)),
+                        Err(e) => errors[idx] = Some(e),
+                    }
+                }
+            });
+            for idx in &order {
+                if let Some(e) = errors[*idx].take() {
+                    return Err(e);
+                }
+                if let Some((rows, processed)) = slots[*idx].take() {
+                    pdp += processed;
+                    raw.extend(rows);
+                }
             }
-            let extra = if kept.len() != outcome.rows.len() {
-                format!(
-                    "（token 集限定过滤 {} → {}）",
-                    outcome.rows.len(),
-                    kept.len()
-                )
-            } else {
-                String::new()
-            };
-            logger.log(
-                LogLevel::Info,
-                exp_id,
-                "BacktestEngine",
-                &format!(
-                    "{}: raw ticks 装载 source={}, {} 行{}",
+        } else {
+            for idx in order {
+                let platform = &config.platforms[idx];
+                let mut src = DbTickSource::new(
+                    client,
+                    config.addresses.clone(),
+                    platform.clone(),
+                    config.case_collection_id.clone(),
+                    0,
+                    max_rows,
+                    sleeper,
+                );
+                src.logger = Some(logger);
+                src.experiment_id = exp_id.map(|s| s.to_string());
+                src.prefetched_head = heads[idx];
+                let args = GetOrFetchArgs {
+                    source_experiment_id: &scope,
                     platform,
-                    outcome.source.as_str(),
-                    kept.len(),
-                    extra
-                ),
-            );
-            raw.extend(kept);
+                    addresses: Some(config.addresses.as_slice()),
+                    columns_tag: Some(codec::TICK_SELECT_COLUMNS),
+                    force_refresh: config.force_refresh_cache,
+                    frozen,
+                };
+                let outcome = cache.get_or_fetch(&args, &mut src)?;
+                let kept = filter_tick_rows_by_token_set(outcome.rows.clone(), config.token_address_filter.as_deref());
+                if matches!(outcome.source, CacheSource::Fresh | CacheSource::Frozen) {
+                    pdp += kept.len();
+                } else {
+                    pdp += src.processed_data_points;
+                }
+                let extra = if kept.len() != outcome.rows.len() {
+                    format!(
+                        "（token 集限定过滤 {} → {}）",
+                        outcome.rows.len(),
+                        kept.len()
+                    )
+                } else {
+                    String::new()
+                };
+                logger.log(
+                    LogLevel::Info,
+                    exp_id,
+                    "BacktestEngine",
+                    &format!(
+                        "{}: raw ticks 装载 source={}, {} 行{}",
+                        platform,
+                        outcome.source.as_str(),
+                        kept.len(),
+                        extra
+                    ),
+                );
+                raw.extend(kept);
+            }
         }
     }
 

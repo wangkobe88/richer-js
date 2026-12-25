@@ -15,7 +15,8 @@ use crate::runtime::Sleeper;
 use crate::time_iso;
 use crate::tick_cache::codec::{self, TickCacheError};
 use crate::tick_cache::sidecar::{
-    self, GradEvent, GraduationSource, TokenCreateSource, WindowCreateTrace, WindowEventRow,
+    self, GradEvent, GradRow, GraduationSource, TokenCreateSource, WindowCreateTrace,
+    WindowEventRow,
 };
 use crate::tick_cache::store;
 
@@ -660,9 +661,71 @@ pub fn load_graduation_events(
         .chunks(GRAD_BATCH)
         .map(|b| b.to_vec())
         .collect();
-    let results = map_pool(&batches, crate::tick_source::LOAD_POOL_CONCURRENCY, |_i, batch| {
-        sidecar::fetch_grad_retry(source, cfg.sleeper, cfg.case_collection_id, batch)
-    })?;
+    let n_workers = crate::tick_source::LOAD_POOL_CONCURRENCY.min(batches.len());
+    let mut worker_clones = if n_workers > 1 {
+        source.parallel_clones(n_workers)
+    } else {
+        None
+    };
+    let results = match worker_clones.as_mut() {
+        Some(workers) if workers.len() > 1 => {
+            // True concurrent batch fetch (JS `_mapPool(batches, 5, ...)`):
+            // rounds of in-flight batches; on error finish the current round,
+            // keep the first error in input order, stop dispatching new rounds.
+            let limit = workers.len().min(crate::tick_source::LOAD_POOL_CONCURRENCY);
+            let mut slots: Vec<Option<Vec<GradRow>>> = (0..batches.len()).map(|_| None).collect();
+            let mut first_err: Option<TickCacheError> = None;
+            let mut pos = 0usize;
+            while pos < batches.len() && first_err.is_none() {
+                let end = (pos + limit).min(batches.len());
+                let round = &batches[pos..end];
+                let case_collection_id = cfg.case_collection_id;
+                let sleeper = cfg.sleeper;
+                let round_res: Vec<Result<Vec<GradRow>, TickCacheError>> =
+                    std::thread::scope(|scope| {
+                        let handles: Vec<_> = round
+                            .iter()
+                            .zip(workers.iter_mut())
+                            .map(|(batch, client)| {
+                                scope.spawn(move || {
+                                    sidecar::fetch_grad_retry(
+                                        client.as_mut(),
+                                        sleeper,
+                                        case_collection_id,
+                                        batch,
+                                    )
+                                })
+                            })
+                            .collect();
+                        handles
+                            .into_iter()
+                            .map(|h| match h.join() {
+                                Ok(r) => r,
+                                Err(p) => std::panic::resume_unwind(p),
+                            })
+                            .collect()
+                    });
+                for (offset, r) in round_res.into_iter().enumerate() {
+                    match r {
+                        Ok(rows) => slots[pos + offset] = Some(rows),
+                        Err(e) => {
+                            if first_err.is_none() {
+                                first_err = Some(e);
+                            }
+                        }
+                    }
+                }
+                pos = end;
+            }
+            match first_err {
+                Some(e) => Err(e),
+                None => Ok(slots.into_iter().flatten().collect()),
+            }
+        }
+        _ => map_pool(&batches, crate::tick_source::LOAD_POOL_CONCURRENCY, |_i, batch| {
+            sidecar::fetch_grad_retry(source, cfg.sleeper, cfg.case_collection_id, batch)
+        }),
+    }?;
     for (i, rows) in results.into_iter().enumerate() {
         let mut batch_rows = Vec::new();
         for row in rows {

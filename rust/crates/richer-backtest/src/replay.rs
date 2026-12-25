@@ -1000,6 +1000,34 @@ pub trait LoopRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) -> bool;
+
+    /// Run the hard-exit predicate chain in strict order (firstBlock → noBuy →
+    /// slamNoCover → postFillWash → postFillRtWave → stopLoss) and return the
+    /// first hit. Default delegates to `hard_exit_hit`; runtimes may override
+    /// to share per-tick conversion work across kinds (semantics identical).
+    fn hard_exit_hit_chain(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> Option<HardExitKind> {
+        for kind in [
+            HardExitKind::FirstBlock,
+            HardExitKind::NoBuy,
+            HardExitKind::SlamNoCover,
+            HardExitKind::PostFillWash,
+            HardExitKind::PostFillRtWave,
+            HardExitKind::StopLoss,
+        ] {
+            if self.hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, ctx, state) {
+                return Some(kind);
+            }
+        }
+        None
+    }
     fn emit_hard_exit_sell(
         &mut self,
         kind: HardExitKind,
@@ -1495,15 +1523,14 @@ impl ReplayEngine {
             .premise_confirm_gate(token, factors, tick_ts, &mut self.state)
     }
 
-    fn hard_exit_hit_call(
+    fn hard_exit_hit_chain_call(
         &mut self,
-        kind: HardExitKind,
         token_address: &str,
         factors: &FactorMap,
         tick_ts: f64,
         tick_now: f64,
         ticks: &[ReplayTick],
-    ) -> bool {
+    ) -> Option<HardExitKind> {
         if self.runtime.is_some() {
             let mut ctx = ReplayCtx {
                 fa: &mut *self.fa,
@@ -1519,11 +1546,32 @@ impl ReplayEngine {
             };
             let state = &mut self.state;
             if let Some(rt) = self.runtime.as_mut() {
-                return rt.hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, &mut ctx, state);
+                return rt.hard_exit_hit_chain(
+                    token_address,
+                    factors,
+                    tick_ts,
+                    tick_now,
+                    &mut ctx,
+                    state,
+                );
             }
         }
-        self.hooks
-            .hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, &mut self.state)
+        for kind in [
+            HardExitKind::FirstBlock,
+            HardExitKind::NoBuy,
+            HardExitKind::SlamNoCover,
+            HardExitKind::PostFillWash,
+            HardExitKind::PostFillRtWave,
+            HardExitKind::StopLoss,
+        ] {
+            if self
+                .hooks
+                .hard_exit_hit(kind, token_address, factors, tick_ts, tick_now, &mut self.state)
+            {
+                return Some(kind);
+            }
+        }
+        None
     }
 
     fn emit_hard_exit_sell_call(
@@ -2421,7 +2469,7 @@ impl ReplayEngine {
         let mut processed: usize = 0;
         let result = (|| -> Result<(), String> {
             for i in 0..ticks_snapshot.len() {
-                let tick = ticks_snapshot[i].clone();
+                let tick = &ticks_snapshot[i];
                 let tick_ts = tick.timestamp;
                 let tick_now = tick.vt.unwrap_or(tick_ts);
 
@@ -2523,16 +2571,15 @@ impl ReplayEngine {
                     self.fa.process_tick(&tick)?;
                 }
 
-                // ⑨ token pool lookup + build condition
-                let token_opt = self
+                // ⑨ token pool lookup + build condition (borrow status; full
+                // PoolToken clone only on branches that actually need &token)
+                let held_tick = match self
                     .state
                     .get_pool_token(&tick.token_address, Some("bsc"))
-                    .cloned();
-                let token = match token_opt {
-                    Some(t) => t,
+                {
+                    Some(t) => t.status == "bought",
                     None => continue,
                 };
-                let held_tick = token.status == "bought";
                 let mut factors_opt: Option<FactorMap>;
                 if held_tick || !self.config.tick_build_skip {
                     factors_opt = self.fa.build_factor_map(&tick.token_address, tick.timestamp);
@@ -2550,6 +2597,13 @@ impl ReplayEngine {
 
                 // ⑩ branch routing
                 if held_tick && !self.state.buying_tokens.contains(&tick.token_address) {
+                    let Some(token) = self
+                        .state
+                        .get_pool_token(&tick.token_address, Some("bsc"))
+                        .cloned()
+                    else {
+                        continue;
+                    };
                     let mut factors = factors_opt.take();
                     let mut premise_skip_sell = false;
                     if self.config.premise_enabled {
@@ -2601,35 +2655,27 @@ impl ReplayEngine {
                     }
                     if !premise_skip_sell {
                         if let Some(factors) = factors.as_ref() {
-                            let chain = [
-                                (HardExitKind::FirstBlock, tick_ts),
-                                (HardExitKind::NoBuy, tick_ts),
-                                (HardExitKind::SlamNoCover, tick_ts),
-                                (HardExitKind::PostFillWash, tick_ts),
-                                (HardExitKind::PostFillRtWave, tick_now),
-                                (HardExitKind::StopLoss, tick_ts),
-                            ];
                             let mut handled = false;
-                            for (kind, now_ts) in chain {
-                                if self.hard_exit_hit_call(
+                            if let Some(kind) = self.hard_exit_hit_chain_call(
+                                &tick.token_address,
+                                factors,
+                                tick_ts,
+                                tick_now,
+                                &ticks_snapshot,
+                            ) {
+                                let now_ts = match kind {
+                                    HardExitKind::PostFillRtWave => tick_now,
+                                    _ => tick_ts,
+                                };
+                                let _ = self.emit_hard_exit_sell_call(
                                     kind,
-                                    &tick.token_address,
+                                    &token,
                                     factors,
-                                    tick_ts,
-                                    tick_now,
+                                    now_ts,
+                                    Some(&tick),
                                     &ticks_snapshot,
-                                ) {
-                                    let _ = self.emit_hard_exit_sell_call(
-                                        kind,
-                                        &token,
-                                        factors,
-                                        now_ts,
-                                        Some(&tick),
-                                        &ticks_snapshot,
-                                    );
-                                    handled = true;
-                                    break;
-                                }
+                                );
+                                handled = true;
                             }
                             if !handled {
                                 let _ = self.evaluate_sell_path_call(
@@ -2641,9 +2687,7 @@ impl ReplayEngine {
                             }
                         }
                     }
-                } else if !self.state.buying_tokens.contains(&tick.token_address)
-                    && token.status != "bought"
-                {
+                } else if !self.state.buying_tokens.contains(&tick.token_address) {
                     // FP retry pending tickCheck (takes over this tick, no debounce touch).
                     // JS only builds factors when pendingOf && tickCheck hit.
                     if self.fp_retry_due_call(&tick.token_address, tick_now, &ticks_snapshot) {
@@ -2653,14 +2697,21 @@ impl ReplayEngine {
                             None
                         };
                         let factors_for_retry = factors_opt.as_ref().or(extra.as_ref());
-                        let retried = self.try_fp_retry_call(
-                            &tick.token_address,
-                            &token,
-                            factors_for_retry,
-                            &tick,
-                            tick_now,
-                            &ticks_snapshot,
-                        );
+                        let mut retried = false;
+                        if let Some(token) = self
+                            .state
+                            .get_pool_token(&tick.token_address, Some("bsc"))
+                            .cloned()
+                        {
+                            retried = self.try_fp_retry_call(
+                                &tick.token_address,
+                                &token,
+                                factors_for_retry,
+                                &tick,
+                                tick_now,
+                                &ticks_snapshot,
+                            );
+                        }
                         if retried {
                             continue;
                         }

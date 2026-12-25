@@ -2053,20 +2053,76 @@ fn fixtures_write_buffer_scenarios() {
                 }
             }
         };
+        // Phase-2 table inserts run concurrently in Rust (JS Promise.all): the
+        // interleaving across trades / portfolio_snapshots / experiment_tokens
+        // is timing-dependent. Canonicalize each contiguous phase-2 insert run
+        // by (table, per-table callIndex) on both sides, preserving phase
+        // boundaries (all inserts before updates before token-status updates)
+        // and per-table batch order.
+        let normalize_phase2_inserts = |v: &mut Value, is_calls: bool| {
+            if let Some(arr) = v.as_array_mut() {
+                let is_p2_insert = |item: &Value| -> bool {
+                    let op_key = if is_calls { "kind" } else { "op" };
+                    item.get(op_key).and_then(|x| x.as_str()) == Some("insert")
+                        && item.get("table").and_then(|x| x.as_str()) != Some("strategy_signals")
+                };
+                let mut i = 0usize;
+                while i < arr.len() {
+                    if !is_p2_insert(&arr[i]) {
+                        i += 1;
+                        continue;
+                    }
+                    let mut j = i;
+                    while j < arr.len() && is_p2_insert(&arr[j]) {
+                        j += 1;
+                    }
+                    if j - i > 1 {
+                        let mut items: Vec<(String, i64, usize, Value)> = arr[i..j]
+                            .iter()
+                            .enumerate()
+                            .map(|(pos, item)| {
+                                let table = item
+                                    .get("table")
+                                    .and_then(|x| x.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let ci = item
+                                    .get("callIndex")
+                                    .and_then(|x| x.as_u64())
+                                    .map(|n| n as i64)
+                                    .unwrap_or(0);
+                                (table, ci, pos, item.clone())
+                            })
+                            .collect();
+                        items.sort_by(|a, b| {
+                            (a.0.as_str(), a.1, a.2).cmp(&(b.0.as_str(), b.1, b.2))
+                        });
+                        for (offset, (_, _, _, item)) in items.into_iter().enumerate() {
+                            arr[i + offset] = item;
+                        }
+                    }
+                    i = j;
+                }
+            }
+        };
         if let Some(aobj) = actual.as_object_mut() {
             if let Some(c) = aobj.get_mut("calls") {
                 normalize_update_order(c, "calls");
+                normalize_phase2_inserts(c, true);
             }
             if let Some(w) = aobj.get_mut("writes") {
                 normalize_update_order(w, "writes");
+                normalize_phase2_inserts(w, false);
             }
         }
         if let Some(eobj) = expected.as_object_mut() {
             if let Some(c) = eobj.get_mut("calls") {
                 normalize_update_order(c, "calls");
+                normalize_phase2_inserts(c, true);
             }
             if let Some(w) = eobj.get_mut("writes") {
                 normalize_update_order(w, "writes");
+                normalize_phase2_inserts(w, false);
             }
         }
         if fid == "bt.write_buffer.update_pool" {

@@ -904,44 +904,61 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             stats.signals_inserted =
                 self.batch_insert("strategy_signals", &batch.signal_inserts, experiment_id);
         }
-        // Phase 2: remaining INSERTs (JS Promise.all; tables independent).
-        // Deterministic round-robin across tables: first batch of each table in
-        // launch order (trades, portfolio_snapshots, experiment_tokens), then next
-        // batches — matches the JS async mock call sequence in fixtures.
+        // Phase 2: remaining INSERTs (JS `Promise.all(insertTasks)`): the three
+        // independent tables run concurrently (one worker per non-empty table,
+        // each table's batches stay sequential in input order). JS
+        // `_batchInsert` never throws (transient retries + deterministic
+        // per-row downgrade, all logged), so result order across tables does
+        // not affect any state; counts merge by table.
         {
             let tables: [(&str, &[JsonValue]); 3] = [
                 ("trades", &batch.trade_inserts),
                 ("portfolio_snapshots", &batch.snapshot_inserts),
                 ("experiment_tokens", &batch.token_inserts),
             ];
-            let max_batches = tables
+            let active: Vec<(&str, &[JsonValue])> = tables
                 .iter()
-                .map(|(t, rows)| {
-                    let limit = batch_limit_for(t);
-                    if rows.is_empty() {
-                        0
-                    } else {
-                        (rows.len() + limit - 1) / limit
-                    }
+                .filter(|(_, rows)| !rows.is_empty())
+                .map(|(table, rows)| (*table, *rows))
+                .collect();
+            let counts: Vec<usize> = if active.len() <= 1 {
+                active
+                    .iter()
+                    .map(|(table, rows)| self.batch_insert(table, rows, experiment_id))
+                    .collect()
+            } else {
+                std::thread::scope(|scope| {
+                    let handles: Vec<(&str, std::thread::ScopedJoinHandle<'_, usize>)> = active
+                        .iter()
+                        .map(|(table, rows)| {
+                            let table_ref = *table;
+                            let rows_ref = *rows;
+                            (
+                                table_ref,
+                                scope.spawn(move || {
+                                    self.batch_insert(table_ref, rows_ref, experiment_id)
+                                }),
+                            )
+                        })
+                        .collect();
+                    handles
+                        .into_iter()
+                        .map(|(table, handle)| match handle.join() {
+                            Ok(n) => n,
+                            Err(panic) => {
+                                let _ = table;
+                                std::panic::resume_unwind(panic)
+                            }
+                        })
+                        .collect()
                 })
-                .max()
-                .unwrap_or(0);
-            for b in 0..max_batches {
-                for (table, rows) in tables.iter() {
-                    let limit = batch_limit_for(table);
-                    let start = b * limit;
-                    if start >= rows.len() {
-                        continue;
-                    }
-                    let end = (start + limit).min(rows.len());
-                    let inserted =
-                        self.insert_batch(table, &rows[start..end], b + 1, experiment_id);
-                    match *table {
-                        "trades" => stats.trades_inserted += inserted,
-                        "portfolio_snapshots" => stats.snapshots_inserted += inserted,
-                        "experiment_tokens" => stats.tokens_inserted += inserted,
-                        _ => {}
-                    }
+            };
+            for ((table, _), inserted) in active.iter().zip(counts.into_iter()) {
+                match *table {
+                    "trades" => stats.trades_inserted += inserted,
+                    "portfolio_snapshots" => stats.snapshots_inserted += inserted,
+                    "experiment_tokens" => stats.tokens_inserted += inserted,
+                    _ => {}
                 }
             }
         }
