@@ -228,6 +228,7 @@ pub trait IdGenerator: Send + Sync {
 struct ScriptedClockState {
     queues: HashMap<ClockSite, VecDeque<i64>>,
     observation_fallback: Option<i64>,
+    exhausted: Vec<String>,
 }
 
 /// Deterministic per-site script. `ObservationOnly` may be backed by a wildcard
@@ -261,6 +262,15 @@ impl ScriptedClock {
         match self.state.lock() {
             Ok(st) => st.queues.get(&site).map(|q| q.len()).unwrap_or(0),
             Err(_) => 0,
+        }
+    }
+
+    /// Calls that requested a site without a scripted value (exhausted queue or
+    /// missing site). Tests assert this is empty to catch swallowed clock errors.
+    pub fn exhausted_calls(&self) -> Vec<String> {
+        match self.state.lock() {
+            Ok(st) => st.exhausted.clone(),
+            Err(_) => Vec::new(),
         }
     }
 
@@ -305,6 +315,7 @@ impl Clock for ScriptedClock {
             if let Some(v) = q.pop_front() {
                 return Ok(v);
             }
+            st.exhausted.push(format!("exhausted:{}", site.name()));
             return Err(ClockError(format!(
                 "scripted clock exhausted for site {}",
                 site.name()
@@ -315,6 +326,7 @@ impl Clock for ScriptedClock {
                 return Ok(v);
             }
         }
+        st.exhausted.push(format!("missing:{}", site.name()));
         Err(ClockError(format!(
             "scripted clock has no script for site {}",
             site.name()
@@ -326,6 +338,7 @@ impl Clock for ScriptedClock {
 struct ScriptedIdState {
     ids: HashMap<IdKind, VecDeque<String>>,
     u64s: HashMap<IdKind, VecDeque<u64>>,
+    exhausted: Vec<String>,
 }
 
 pub struct ScriptedIdGenerator {
@@ -357,6 +370,16 @@ impl ScriptedIdGenerator {
         match self.state.lock() {
             Ok(st) => st.ids.get(&kind).map(|q| q.len()).unwrap_or(0),
             Err(_) => 0,
+        }
+    }
+
+    /// Calls that requested an id/u64 without a scripted value (exhausted queue
+    /// or missing kind). Tests assert this is empty so adapter error-swallowing
+    /// (`EngineIdsAdapter` returns String) cannot hide a consumption mismatch.
+    pub fn exhausted_calls(&self) -> Vec<String> {
+        match self.state.lock() {
+            Ok(st) => st.exhausted.clone(),
+            Err(_) => Vec::new(),
         }
     }
 
@@ -401,10 +424,14 @@ impl IdGenerator for ScriptedIdGenerator {
             .map_err(|_| ClockError("scripted id generator poisoned".into()))?;
         match st.ids.get_mut(&kind).and_then(|q| q.pop_front()) {
             Some(v) => Ok(v),
-            None => Err(ClockError(format!(
-                "scripted id generator exhausted for kind {}",
-                kind.name()
-            ))),
+            None => {
+                st.exhausted
+                    .push(format!("id-exhausted:{}", kind.name()));
+                Err(ClockError(format!(
+                    "scripted id generator exhausted for kind {}",
+                    kind.name()
+                )))
+            }
         }
     }
 
@@ -415,10 +442,14 @@ impl IdGenerator for ScriptedIdGenerator {
             .map_err(|_| ClockError("scripted id generator poisoned".into()))?;
         match st.u64s.get_mut(&kind).and_then(|q| q.pop_front()) {
             Some(v) => Ok(v),
-            None => Err(ClockError(format!(
-                "scripted id generator u64 exhausted for kind {}",
-                kind.name()
-            ))),
+            None => {
+                st.exhausted
+                    .push(format!("u64-exhausted:{}", kind.name()));
+                Err(ClockError(format!(
+                    "scripted id generator u64 exhausted for kind {}",
+                    kind.name()
+                )))
+            }
         }
     }
 }
