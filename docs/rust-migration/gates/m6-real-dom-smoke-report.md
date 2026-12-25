@@ -1,6 +1,6 @@
 # 真实浏览器 DOM 冒烟缺口补齐报告：`richer-web`（M6 Gate 6 前置，零 DB/外网可执行部分）
 
-- **角色**：rm-integration-dev / qa（交付自测，**未独立 QA**）
+- **角色**：rm-integration-dev / qa（交付自测；独立 QA 结论见 §7 补记）
 - **日期**：2026-12-25
 - **分支 / 基线**：`feat/m6-real-dom-smoke`（worktree `/private/tmp/rm-m6-dom`），基于 main HEAD `51d1db6ef8a6b84ba4b8658154b7f4f356d9aeac`；未改 main、未 push、未碰 Desktop 仓库。
 - **范围**：按 `docs/rust-migration/specs/richer-web/real-binary-e2e-smoke.md` §5 评估，补齐零 DB/零真实外网可执行的真实浏览器 DOM 冒烟；评估其余 `tmp-signals-*` 真实数据集脚本的条件。**不构成 Gate 6 完成**。
@@ -58,7 +58,7 @@ FB_SHOT_DIR=<tmp> node scripts/tmp-famous-group-tooltip-realdom.cjs \
 - 信号页 `/experiment/<uuid>/signals`（Rust 模板 + `/static`，`/api` 页面桩）：
   - `S1` 脚本顺序 `famous_behavior.js?v=1 → sell_debounce.js?v=3 → experiment_signals.js?v=531`，`window.FamousBehavior` 在场；
   - `S2` 分组查询表：swing 钱包 → 中短波段；unknown 钱包 → 样本不足；非名单钱包 → null；
-  - `S3` 散点气泡图真实鼠标悬停中短波段钱包点 → 浮框亮、唯一「分组: 中短波段」且在 `@推特名` 之后、`钱包:` 之前；画布位图整幅变化，浮框盒子区域 **99.8%** 像素变化（`boxDiff`）；
+  - `S3` 散点气泡图真实鼠标悬停中短波段钱包点 → 浮框亮、唯一「分组: 中短波段」且在身份行（`twitterName` 显示名，如 `西瓜🔶BNB`，无 `@` 前缀；脚本仅在身份行以 `@` 开头时才校验顺序，本例为显示名）之后、`钱包:` 之前；画布位图整幅变化，浮框盒子区域 **99.8%** 像素变化（`boxDiff`）；
   - `S4` 区块 K 线悬停同点 → 该 famous 段唯一「分组: 中短波段」；同屏带出的极短收割卖出段 → 唯一「分组: 极短收割」；盒子区域 **99.9%** 像素变化；
   - `S3b` 极短收割钱包卖点浮框 → 「分组: 极短收割」；
   - `S5` 普通气泡无分组行；
@@ -162,3 +162,12 @@ node --check <changed/new scripts>                   : OK
 - **真实数据集 signals 三支脚本未跑**（window-ticks / trade-focus / 真实 leg-lookup 包腿）；需本地/测试 DB 数据集与 Gate 6 前环境步骤（§2.4）。未连 182，未重查询 182 生产库。
 - **不改 QA 报告原文 / `divergence.json` 既有项**；不标 Gate 6；未做 182 验收、未做真实 TLS/代理/外部 provider。
 - Gate 6 仍需：独立 QA、W4 web shared case_collection 交付/QA、W8/W6/W7 残余处置、spec/README 文本收口、真实数据集浏览器 DOM 冒烟与真实 DB/182 测试环境步骤。
+
+---
+
+## 7. 文档刷新补记（2026-12-25；仅文档修正，不改脚本/测试）
+
+- **独立 QA**：`docs/rust-migration/gates/qa-m6-real-dom-smoke-verification.md`（`951aca0e5`/`0c2c85fa7`）**PASS（范围限定；N-1..N-9；不构成 Gate 6）**；同批 W4 共享 `case_collection` 已由 `qa-m6-w4-shared-case-collection-verification.md` QA PASS（范围限定）。
+- **N-4 措辞修正**：famous 浮框身份行是 `twitterName` 显示名（如 `西瓜🔶BNB`，无 `@` 前缀），不是 `@推特名`；§2.1 的 S3 描述已按实测更正（证据 JSON 行序为 `西瓜🔶BNB` → `分组: 中短波段` → `钱包:`，观察结论不变）。
+- **N-1 / N-2 弱断言留待后续**：QA 指出 `tmp-signals-rust-fake-smoke.cjs` P4 未锁定点数 12（仅断言 `>0`）、P6 未锁定预期叙事 404 条数（仅断言未预期异常为 0）。本次仅文档修正，**不改脚本/测试**；后续收紧脚本断言时再通过 QA 复验。
+- **真实数据集仍待做**：`tmp-signals-window-ticks-smoke.cjs`、`tmp-signals-trade-focus-smoke.cjs`、真实策略包 `leg-lookup` 数据集与真实 Supabase/AVE/GMGN/apidance 测试环境均未做（如实留档，不构成 Gate 6）。

@@ -16,7 +16,7 @@
 | 182 隔离 worktree | `/home/ubuntu/richer-js-m3smoke-m3a`，`HEAD=82bee22606e4671242b539c7d153119acac27609`，`git status --porcelain` 0 行 |
 | 复制配置 | 仅复制 `config/.env` 到隔离 worktree（`0600`；不打印、不提交；随 worktree 删除）；未复制 `config/strategy-packs`（本次所选工具不需要） |
 | 生效版本（worktree 内打印） | `PT=PT333`、`SPT=SPT8`、`FP=FP183`；主包 `trading-standard-v1` **v185**（id `479f3109-41ac-4424-bb2b-5309c47ee88a`）；DB 行数 `experiments=283`、`strategy_library=59` |
-| Rust 工具链 | `cargo 1.100.1 (3acc79c0b 2026-11-05)` / `rustc 1.100.1 (20ddd0171 2026-11-25)`（`source ~/.cargo/env`） |
+| Rust 工具链 | `cargo 1.100.1 (3acc79c0c 2026-11-05)` / `rustc 1.100.1 (20ddd0171 2026-11-25)`（`source ~/.cargo/env`） |
 | 构建 | `cargo build --manifest-path rust/Cargo.toml -p richer-cli --release --offline`；**离线成功，无需 `cargo fetch`**；`Finished release profile [optimized] target(s) in 3m 10s` |
 | 二进制 | `rust/target/release/richer-cli`，18,134,136 bytes，sha256 `e43f389709e666cc54f082921ba507e548aef2acb83c25596d740aa24330115e` |
 | 运行时配置 | 在隔离 worktree 根以 `RJ_ROOT=$PWD` 运行（`ProdStore` 解析 `<RJ_ROOT>/config/.env`，仅读取 `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`；未打印任何 key） |

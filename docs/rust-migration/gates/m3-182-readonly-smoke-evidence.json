@@ -25,7 +25,7 @@
     "strategyLibraryCount": 59
   },
   "toolchain": {
-    "cargo": "1.100.1 (3acc79c0b 2026-11-05)",
+    "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
     "rustc": "1.100.1 (20ddd0171 2026-11-25)"
   },
   "build": {

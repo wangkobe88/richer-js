@@ -17,7 +17,7 @@
 | 复制配置 | 仅复制主树 `config/.env` 到隔离 worktree（`chmod 600`；不打印、不提交；随 worktree 删除）；另在 worktree 内用 `scripts/rust-parity/m3-tools-pack-snapshot.cjs` 生成 `config/strategy-packs/trading-standard-v1.json`（buy 22 / sell 40 腿，181,848 bytes；仅本地文件，随 worktree 删除） |
 | 生效版本（worktree 内打印） | `PT=PT333`、`SPT=SPT8`、`FP=FP183`；主包 `trading-standard-v1` **v185**（id `479f3109-41ac-4424-bb2b-5309c47ee88a`，`updated_at=2026-12-24T05:11:16.163+00:00`） |
 | 真实 DB 规模（只读小查询） | `experiments=285`、`strategy_library=59`、`case_collections=4`（测试前快照） |
-| Rust 工具链 | `cargo 1.100.1 (3acc79c0b 2026-11-05)` / `rustc 1.100.1 (20ddd0171 2026-11-25)`（`source ~/.cargo/env`） |
+| Rust 工具链 | `cargo 1.100.1 (3acc79c0c 2026-11-05)` / `rustc 1.100.1 (20ddd0171 2026-11-25)`（`source ~/.cargo/env`） |
 | 构建 | `cargo build --manifest-path rust/Cargo.toml -p richer-cli --release --offline`；**离线成功，未 fetch**；`Finished release profile [optimized] target(s) in 1m 49s` |
 | 二进制 | `rust/target/release/richer-cli`，18,291,032 bytes，sha256 `15913146025e174898b5373827fccbc9a31618b540df7b55142d9fbb434f6c85`；`target` 191M，测后随 worktree 删除 |
 | 运行时配置 | 在隔离 worktree 根以 `RJ_ROOT=$PWD` 运行（Rust `ProdStore` 读取 `<RJ_ROOT>/config/.env` 的 URL + service key；未打印 key） |
@@ -27,11 +27,11 @@
 
 | # | 工具 / 路径 | 实际执行方法（真实 PostgREST / 外部） | 零写依据 | 是否运行 |
 |---|---|---|---|---|
-| 1 | `clone-experiment --dry` | `experiments` GET（limit 1）、`strategy_library` GET（by name/id）；`--mode virtual` 仅读取本地 `config/default.json` | `dry` 分支在所有 `insert_experiment` 之前 return（代码 `clone_experiment.rs:658-693`）；无 POST/PATCH/DELETE | **运行**（2 用例） |
-| 2 | `exp-cleanup --match …`（缺省 dry-run，**未传 `--commit`**） | `experiments` 全量分页 GET（285 行，单页）、`trades` GET limit 5000、`strategy_signals` HEAD count、`wss_price_ticks` HEAD count `.in` | `!commit` 在归档/删除之前 return（`exp_cleanup.rs:942-950`）；dry 路径只 GET/HEAD，不建归档目录 | **运行**（3 用例） |
-| 3 | `strategy migrate-debounce`（缺省 dry-run，**未传 `--commit`**） | `strategy_library` GET + `experiments(id,config)` GET（usageCount） | `!commit` 在日志目录/备份文件/写库之前 return（`strategy_tools.rs:178,317-326`） | **运行** |
+| 1 | `clone-experiment --dry` | `experiments` GET（limit 1）、`strategy_library` GET（by name/id）；`--mode virtual` 仅读取本地 `config/default.json` | `dry` 分支在所有 `insert_experiment` 之前 return（代码 `clone_experiment.rs:658-694`，`if dry` 658 / return 694）；无 POST/PATCH/DELETE | **运行**（2 用例） |
+| 2 | `exp-cleanup --match …`（缺省 dry-run，**未传 `--commit`**） | `experiments` 全量分页 GET（285 行，单页）、`trades` GET limit 5000、`strategy_signals` HEAD count、`wss_price_ticks` HEAD count `.in` | `!commit` 在归档/删除之前 return（`exp_cleanup.rs:947-953`，`if !commit` 947 / return 953 / 归档 `create_dir_all` 957）；dry 路径只 GET/HEAD，不建归档目录 | **运行**（3 用例） |
+| 3 | `strategy migrate-debounce`（缺省 dry-run，**未传 `--commit`**） | `strategy_library` GET + `experiments(id,config)` GET（usageCount） | `!commit` 在日志目录/备份文件/写库之前 return（`strategy_tools.rs:136,145,317-326`，`repo.list()` 136 / 解析 `--commit` 145 / `if !commit` 317 / return 326） | **运行** |
 | 4 | `strategy deploy`（缺省 dry-run，**未传 `--commit`**） | 仅读本地 `config/strategy-packs/trading-standard-v1.json` + `validatePack`；**不触碰 DB** | `!commit` 在 `repo.list()/create/update` 之前 return（`strategy_tools.rs:795-799`） | **运行** |
-| 5 | `backtest-token-case --src --token`（缺省 dry-run，**未传 `--commit`**）与 `--report` | create dry：`experiments` GET、`wss_events` token_create GET limit 1、`strategy_library` GET；report：`experiments`/`strategy_signals`/`trades` GET | create `!commit` 在 `create_experiment` 之前 return（`backtest_token_case.rs:641-643`）；report 仅 SELECT | **运行**（3 用例） |
+| 5 | `backtest-token-case --src --token`（缺省 dry-run，**未传 `--commit`**）与 `--report` | create dry：`experiments` GET、`wss_events` token_create GET limit 1、`strategy_library` GET；report：`experiments`/`strategy_signals`/`trades` GET | create `!commit` 在 `create_experiment` 之前 return（`backtest_token_case.rs:639-643`，`if !a.commit` 639 / return 643）；report 仅 SELECT | **运行**（3 用例） |
 | 6 | `case-sync --list` | **未运行（安全排除）**：JS `CaseCollectionService.list()` 先 `_ensureSweep()`；Rust `CaseCollectionService::list()` 先 `ensure_sweep()`；两者都会发 `UPDATE case_collection_tokens SET sync_state='failed', sync_error=… WHERE sync_state='syncing' AND sync_started_at < bootAt`（PostgREST PATCH） | **不是零写路径**：即使通常 0 行命中，仍是写请求（PATCH）；按任务规则禁止运行 | **未运行**（见 S1） |
 
 四个“写库工具域”的 dry-run / 清单 / report 路径均无 POST/PATCH/DELETE/upsert 执行；未启动引擎/回测/web server；未调用外网 GMGN/Jev；未传任何 `--commit`。
@@ -90,6 +90,8 @@ E1 输出摘要：`候选 1 行｜实验行共 285｜保留 284 行｜非回测 
 | B1 `--dry` (create) | `--src e33754d5… --token 0x014a71897ab02eb0ab01d3a6edc899da60e4ffff` | rc=0，405ms（32 行 / 3166 B） | rc=0，521ms（33 行 / 3221 B 含横幅） | `5886c4d1d4cda6ebcdc2e7b69b85715ee0b46f0944d2d7ae579c26dca7422f2d` | **逐字节一致**（stderr 均空） |
 | B2 `--report` 单票 | `--report e33754d5… --token 0x014a7189…` | rc=0，410ms（4 行 / 189 B） | rc=0，428ms（5 行 / 244 B 含横幅） | `c1f04e9968d403089a41661c38a3d1e8e868473a42c705fedb0321a8adc5663a` | **逐字节一致**（无 BUY 信号） |
 | B3 `--report` 全票 | `--report e33754d5…` | rc=0，565ms（201 行 / 9745 B） | rc=0，758ms（202 行 / 9800 B 含横幅） | `3109cfa893b31f5acd2216d22e58da62e74bddae322127cfd5193700ac78c29f` | **逐字节一致**（70 条 BUY 信号渲染 + `成交: 买 1 笔 0.2000 BNB / 卖 1 笔 0.2868 BNB → 净 +0.0868`） |
+
+> 覆盖说明：B1（create `--dry`）与 B2（`--report --token 0x014a7189…`）使用的 token `0x014a…` 在源实验 `e33754d5` 中无 BUY 信号/成交（B2 输出为「无 BUY 信号」，属空结果边角）；源实验唯一成交 token 为 zSHEEP（由 B3 全票与 E1 覆盖：70 条 BUY 信号、买 1 笔 0.2000 BNB / 卖 1 笔 0.2868 BNB、净 +0.0868 BNB）。因此 B1/B2 未覆盖源实验实际成交 token，但不影响 dry-run/report 路径逐字节对照结论。
 
 B1 输出摘要（双方相同）：`== 基底 == m2parity-cleanopt-w1240-20261225 (e33754d5)`；`== token == 0x014a7189… | 创建锚 2026-12-23T12:45:27.000Z`；窗口 `2026-12-23T12:30:27.000Z → 2026-12-23T13:15:27.000Z`（前 15min/后 30min）；`== 策略包 == trading-standard-v1 v185（买22/卖40 腿，modules=…）`；`== 帽 == buySignalMaxPerToken = 22 | signalGateReal = true | 门链=策略包 modules（cheat/BP=true/true）`；`[dry-run] 未建实验；加 --commit 真建`。覆盖真实 PostgREST 的 experiments 单行、`wss_events` token_create 最早行、`strategy_library` by name 读取，以及 report 的 `strategy_signals`/`trades` 读取。
 
