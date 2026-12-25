@@ -29,7 +29,6 @@ use crate::instance_lock::{
     LockProcess,
 };
 use crate::logger::{FileLogger, LogOutput};
-use crate::runner::dispatch::resolve_richer_bin;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BacktestArgs {
@@ -260,10 +259,16 @@ pub trait ExperimentRepository: Send + Sync {
     fn update_status(&self, id: &str, update: &StatusUpdate) -> Result<(), String>;
     fn load_strategy_pack(&self, strategy_id: &str) -> Result<Option<PackRow>, String>;
     /// Best-effort `config.strategyResolved` audit writeback (non-fatal).
+    ///
+    /// Mirrors JS `ExperimentFactory.updateConfig(expId, merged)`:
+    /// `exists()` pre-check first (any error => false => `实验不存在`), then
+    /// PATCH `{config, updated_at}` where `updated_at` is `new Date().toISOString()`
+    /// read from the injected Clock (`ClockSite::ExperimentConfigUpdatedAt`).
     fn update_config(
         &self,
         _id: &str,
         _config: &serde_json::Value,
+        _clock: &dyn Clock,
     ) -> Result<(), String> {
         Ok(())
     }
@@ -820,9 +825,31 @@ impl ExperimentRepository for PostgrestExperimentRepository {
         &self,
         id: &str,
         config: &serde_json::Value,
+        clock: &dyn Clock,
     ) -> Result<(), String> {
-        use richer_engine::traits::ExperimentRepo;
-        ExperimentRepo::update_config(&self.store, id, config).map_err(|e| e.to_string())
+        use richer_engine::r#abstract::live::adapters::prod::{PgFilter, SelectSpec};
+        // JS `ExperimentFactory.exists(id)`: `select('id').eq('id', id).single()`
+        // — any query error (including row missing / multiple rows) => false.
+        let exists = match self.store.select_single(
+            "experiments",
+            &SelectSpec::new().columns("id").eq("id", id).limit(1),
+        ) {
+            Ok(Some(_)) => true,
+            _ => false,
+        };
+        if !exists {
+            return Err("实验不存在".to_string());
+        }
+        // JS `updated_at: new Date().toISOString()` evaluated only after the
+        // exists check (missing experiment consumes zero Clock sites).
+        let updated_at = clock
+            .now_iso(ClockSite::ExperimentConfigUpdatedAt)
+            .map_err(|e| e.0)?;
+        let patch = serde_json::json!({ "config": config, "updated_at": updated_at });
+        self.store
+            .update_rows("experiments", &[PgFilter::eq("id", id)], &patch, false)
+            .map(|_| ())
+            .map_err(|e| e.message)
     }
 
     fn load_strategy_pack(&self, strategy_id: &str) -> Result<Option<PackRow>, String> {
@@ -892,7 +919,6 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let _ = resolve_richer_bin(None);
     let clock = SystemSiteClock;
     let clock_arc: Arc<dyn Clock> = Arc::new(SystemSiteClock);
     let ids: Arc<dyn IdGenerator> = Arc::new(SystemIdGenerator);

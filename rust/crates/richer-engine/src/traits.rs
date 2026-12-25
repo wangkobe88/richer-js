@@ -202,7 +202,13 @@ pub type RepoResult<T> = Result<T, RepoError>;
 
 pub trait ExperimentRepo {
     fn load(&self, experiment_id: &str) -> RepoResult<DbRow>;
-    fn update_config(&self, experiment_id: &str, config: &Value) -> RepoResult<()>;
+    /// JS `ExperimentFactory.updateConfig` payload: `{config, updated_at}`.
+    fn update_config(
+        &self,
+        experiment_id: &str,
+        config: &Value,
+        updated_at: &str,
+    ) -> RepoResult<()>;
     fn update_status(&self, experiment_id: &str, patch: &Value) -> RepoResult<()>;
     fn update_stats(&self, experiment_id: &str, stats: &Value) -> RepoResult<()>;
 }

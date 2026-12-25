@@ -412,11 +412,14 @@ pub fn parse_famous_behavior_section(
     parse_famous_behavior_section_full(raw, roster_path, famous_wallets).map(|p| p.map)
 }
 
-pub fn load_famous_behavior_groups(
+pub fn load_famous_behavior_groups_with_warnings(
     shared: &mut SharedFaState,
-) -> Result<IndexMap<String, String>, RosterError> {
+) -> Result<ParsedBehaviorSection, RosterError> {
     if let Some(existing) = &shared.famous_behavior_groups {
-        return Ok(existing.clone());
+        return Ok(ParsedBehaviorSection {
+            map: existing.clone(),
+            warns: Vec::new(),
+        });
     }
     let path = shared.roster_loader.path(FAMOUS_COPY_FILE);
     let parsed = match shared.roster_loader.read_json(FAMOUS_COPY_FILE) {
@@ -425,7 +428,10 @@ pub fn load_famous_behavior_groups(
             if is_enoent(&e) {
                 let empty = IndexMap::new();
                 shared.famous_behavior_groups = Some(empty.clone());
-                return Ok(empty);
+                return Ok(ParsedBehaviorSection {
+                    map: empty,
+                    warns: Vec::new(),
+                });
             }
             return Err(e);
         }
@@ -439,9 +445,15 @@ pub fn load_famous_behavior_groups(
         None
     };
     let famous = shared.famous_copy_wallets.as_ref();
-    let m = parse_famous_behavior_section(raw, &path, famous)?;
-    shared.famous_behavior_groups = Some(m.clone());
-    Ok(m)
+    let parsed = parse_famous_behavior_section_full(raw, &path, famous)?;
+    shared.famous_behavior_groups = Some(parsed.map.clone());
+    Ok(parsed)
+}
+
+pub fn load_famous_behavior_groups(
+    shared: &mut SharedFaState,
+) -> Result<IndexMap<String, String>, RosterError> {
+    load_famous_behavior_groups_with_warnings(shared).map(|p| p.map)
 }
 
 pub fn load_notorious_wallets(

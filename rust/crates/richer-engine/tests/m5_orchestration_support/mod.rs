@@ -755,7 +755,12 @@ impl ExperimentRepo for FakeExperimentRepo {
         }
         st.row.clone().ok_or(RepoError::NotFound)
     }
-    fn update_config(&self, _experiment_id: &str, _config: &Value) -> RepoResult<()> {
+    fn update_config(
+        &self,
+        _experiment_id: &str,
+        _config: &Value,
+        _updated_at: &str,
+    ) -> RepoResult<()> {
         Ok(())
     }
     fn update_status(&self, experiment_id: &str, patch: &Value) -> RepoResult<()> {
