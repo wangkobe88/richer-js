@@ -123,7 +123,7 @@ node plugins/strategy-loop/scripts/case-inspect.cjs \
 - `ticks.summary`、`earlyTicks.rows`（前期 ticks，默认 120，含时间/价/BNB/买卖/钱包/块/logIndex/txHash）、`klines.kline1m` / `kline5m`（全生命周期 OHLCV + 买卖额 + 钱包/块数）、`volumePhases`（前 60s / 1-3min / 3-10min / 10min+）、`participation`（first60s / first180s / all：钱包数、买额分档、等额簇 `sameAmountGroups`、买入最集中区块 `topBlocks`、top wallets）、`signalContexts`（每条信号前 10/30/60s 成交与价格、后 5s/10s/30s/60s/300s 价格、之后 MFE/MAE）；
 - `shapeProfile`（首 60s + 1m/5m 趋势形态）与 `dataWarnings`。
 
-其它只读工具（按需）：`scripts/backtest-token-case.cjs`（单票门链回测，182；核查「现行代码下会不会买/买哪」）、`scripts/golden-dog-miss/run.mjs --deep`、`scripts/buy-point/`、`182` 上 `logs/experiment-<id>.log`（触发/冷却/配额/门层的真实日志）。**重查询/重放只在 182 跑**。
+其它只读工具（按需）：`scripts/backtest-token-case.cjs`（单票门链回测，182；核查「现行代码下会不会买/买哪」）、`scripts/golden-dog-miss/run.mjs --deep`、`scripts/buy-point/`（`build-set`/`build-set-signals`/`run --dry` 默认 Rust；`run` 非 dry 需 Jev 留 JS）、`182` 上 `logs/experiment-<id>.log`（触发/冷却/配额/门层的真实日志）。只读工具默认转调 `richer-cli`，回退 `--engine=js`/`RICHER_TOOL_ENGINE=js`；`case-inspect.cjs`/`analyze-windows.cjs`/`tmp-round-pnl.cjs` 仍 JS（无等价 Rust CLI）。**重查询/重放只在 182 跑**。
 
 ## 工作步骤（每个 Case 必做）
 

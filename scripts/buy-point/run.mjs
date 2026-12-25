@@ -30,6 +30,17 @@ const DATA_DIR = resolve(HERE, 'data');
 const PROMPT_DIR = resolve(HERE, 'data', 'prompts');
 
 const require_ = createRequire(import.meta.url);
+
+// 默认转调 Rust（richer-cli buy-point run --dry 确定性组装）；非 dry 需实时 Jev → 回落 JS。
+const { runToolDispatch } = require_('../lib/richer-tool-dispatch.cjs');
+const _dispatch = runToolDispatch({
+  name: 'buy-point/run.mjs',
+  wt: resolve(HERE, '..', '..'),
+  argv: process.argv.slice(2),
+  rustArgs: (args) => (args.includes('--dry') ? ['buy-point', 'run', ...args] : null),
+  unsupportedReason: '非 --dry 需实时 Jev/LLM（Rust CLI 仅支持 --dry 确定性路径）',
+});
+if (_dispatch.handled) process.exit(_dispatch.exitCode);
 const { buildBuyPointSnapshot } = require_('../../src/market-analysis/buy-point-snapshot.js');
 const { buildBuyPointState } = require_('../../src/market-analysis/buy-point-state-builder.js');
 const { buildBuyPointObservation } = require_('../../src/market-analysis/buy-point-result-mapper.js');

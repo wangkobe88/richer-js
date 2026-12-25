@@ -3,11 +3,19 @@
  * 并行回测跑批器（2026-12-17 装载提速 + 并行跑多路；182 工作树内使用）
  *
  * 用法（在目标工作树内）：
- *   [MAX_CONCURRENT=2] [EXPECT_FP=FP102] [FROZEN_MODE=auto|all|off] \
- *     node scripts/run-backtests-parallel.cjs <须是 HEAD 祖先的提交> <标签> <超时秒> <期望 PT…> <期望主包版本 v…> <实验id> [<实验id> …]
+ *   [ENGINE=rust|js] [MAX_CONCURRENT=2] [EXPECT_FP=FP102] [FROZEN_MODE=auto|all|off] \
+ *     node scripts/run-backtests-parallel.cjs [--engine=rust|js] <须是 HEAD 祖先的提交> <标签> <超时秒> <期望 PT…> <期望主包版本 v…> <实验id> [<实验id> …]
  * 后台跑批示例：
  *   setsid nohup env EXPECT_FP=FP102 MAX_CONCURRENT=2 node scripts/run-backtests-parallel.cjs \
  *     2eca8e3b w48p 3600 PT192 v134 <ids…> > logs/run-parallel-w48p.out 2>&1 &
+ *
+ * 引擎（默认 Rust，保留 JS 回退）：
+ *   - ENGINE/--engine 缺省 `rust`：spawn `[<richer-cli>, backtest, -e <id>, --force]`（cwd=WT、frozen env 同款）；
+ *     JS 回退显式 `--engine=js` 或 `ENGINE=js`（原命令 `node main.js start-experiment -e <id> --force`）。
+ *   - 二进制：RICHER_CLI_BIN（次选 RICHER_BIN）→ `WT/rust/target/release/richer-cli`；缺失/源码比二进制新时
+ *     自动在 WT 内执行 `cargo build --release --offline --locked --manifest-path rust/Cargo.toml -p richer-cli --bin richer-cli`
+ *     （尊重 CARGO/CARGO_TARGET_DIR；构建/二进制失败 fail-loud，绝不静默回退 JS）。
+ *     日志打印 `git rev-parse HEAD` + 二进制 sha256 供审计；done/summary 追加 `ENGINE=...`。
  *
  * 闸门（红线 15，同 serial）：指定提交是 HEAD 祖先 ∧ 工作树已跟踪文件干净 ∧ 树内版本断言
  * （期望 PT / FP / 普通做市币激活；T362 起强势做市币可激活，不再要求其停用）∧ 当前无任何回测在跑（DB running/initializing
@@ -36,16 +44,44 @@ process.chdir(WT);
 const LOG_DIR = path.join(WT, 'logs');
 
 const { computeTaskScope, createPlanner } = require('./lib/backtest-parallel-plan.cjs');
+const { parseBacktestLog } = require('./lib/backtest-task-result.cjs');
+const {
+  resolveEngine,
+  resolveRicherCliBin,
+  buildTaskCommand,
+  buildTaskEnv,
+} = require('./lib/richer-tool-dispatch.cjs');
 
-const argv = process.argv.slice(2);
+function usage() {
+  return [
+    '用法：node scripts/run-backtests-parallel.cjs [--engine=rust|js] <ancestor提交> <标签> <超时秒> <期望PT> <期望主包版本> <实验id> [<实验id>…]',
+    '  --engine=rust|js  引擎选择（也可用环境变量 ENGINE；缺省 rust；显式 js 回退旧 JS 引擎）',
+    '  二进制：RICHER_CLI_BIN（次选 RICHER_BIN）或 WT/rust/target/release/richer-cli；缺失/过期自动离线构建',
+    '  环境：MAX_CONCURRENT=2 EXPECT_FP=FP75 FROZEN_MODE=auto|all|off',
+  ].join('\n');
+}
+const rawArgv = process.argv.slice(2);
+if (rawArgv.includes('--help') || rawArgv.includes('-h')) {
+  console.log(usage());
+  process.exit(0);
+}
+const engineRes = resolveEngine({ argv: rawArgv, env: process.env, envKey: 'ENGINE', defaultEngine: 'rust' });
+if (!engineRes.ok) {
+  console.error(`ENGINE 参数不合法：${engineRes.error}`);
+  console.error(usage());
+  process.exit(1);
+}
+const ENGINE = engineRes.engine;
+const argv = engineRes.cleanArgv;
 if (argv.length < 6) {
-  console.error('用法：node scripts/run-backtests-parallel.cjs <ancestor提交> <标签> <超时秒> <期望PT> <期望主包版本> <实验id> [<实验id>…]');
+  console.error(usage());
   process.exit(1);
 }
 const [ANCESTOR, TAG, TIMEOUT_RAW, EXPECT_PT, EXPECT_PACK, ...IDS] = argv;
 const TIMEOUT_S = Number(TIMEOUT_RAW);
 if (!ANCESTOR || !TAG || !Number.isFinite(TIMEOUT_S) || TIMEOUT_S <= 0 || !EXPECT_PT || !EXPECT_PACK || !IDS.length) {
   console.error('参数不合法（ancestor/标签/超时秒/期望PT/期望主包版本/实验id 必填）');
+  console.error(usage());
   process.exit(1);
 }
 if (new Set(IDS).size !== IDS.length) {
@@ -153,24 +189,6 @@ process.exit(ok?0:3);
   return tasks;
 }
 
-function countLinesWith(lines, sub) {
-  let n = 0;
-  for (const l of lines) if (l.includes(sub)) n++;
-  return n;
-}
-function lastLineWith(lines, sub) {
-  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].includes(sub)) return lines[i];
-  return '';
-}
-function afterLastMarker(line, marker) {
-  const i = line.lastIndexOf(marker);
-  return i >= 0 ? line.slice(i + marker.length) : line;
-}
-function afterLastBracket(line) {
-  const i = line.lastIndexOf('] ');
-  return i >= 0 ? line.slice(i + 2) : line;
-}
-
 function collectTaskResult(task, frozen, code, signal, timedOut, t0, outPath) {
   const elapsed = Math.round((Date.now() - t0) / 1000);
   if (timedOut) note(`FAIL ${task.id} 超时 ${TIMEOUT_S}s，已 kill`);
@@ -190,20 +208,8 @@ function collectTaskResult(task, frozen, code, signal, timedOut, t0, outPath) {
     return { ok: false, doneText: `EXP=${task.id}\nHEAD=${execSync('git rev-parse --short HEAD', { cwd: WT, encoding: 'utf8' }).trim()}\nRC=${rcStr}\nMODE=${frozen ? 'frozen' : 'warm'}\nSCOPE=${task.scope}\nLOG=NONE\n` };
   }
   const content = fs.readFileSync(logPath, 'utf8');
-  const lines = content.split('\n');
-  const E = countLinesWith(lines, '[ERROR]');
-  const W = countLinesWith(lines, '落库失败');
-  const G = countLinesWith(lines, '因子门异常');
-  const stats = afterLastMarker(lastLineWith(lines, '收益统计已写入'), '📊 ');
-  const replay = afterLastMarker(lastLineWith(lines, '回放完成'), '✅ ');
-  const packLine = afterLastBracket(lastLineWith(lines, '策略包解析')).slice(0, 260);
-  const ptLine = afterLastBracket(lastLineWith(lines, 'pointType 模块启用')).slice(0, 200);
-  const typeLines = lines
-    .filter((l) => (l.includes('点位类型') || l.includes('pointType'))
-      && (l.includes('激活') || l.includes('不激活') || l.includes('停用')))
-    .slice(0, 4)
-    .map((l) => afterLastBracket(l).slice(0, 300))
-    .join('\n');
+  const parsed = parseBacktestLog(content, { expectPack: EXPECT_PACK, expectPt: EXPECT_PT });
+  const { E, W, G, stats, replay, packLine, ptLine, typeLines } = parsed;
   const doneText = [
     `EXP=${task.id}`,
     `HEAD=${execSync('git rev-parse --short HEAD', { cwd: WT, encoding: 'utf8' }).trim()}`,
@@ -217,25 +223,26 @@ function collectTaskResult(task, frozen, code, signal, timedOut, t0, outPath) {
     `PACK=${packLine}`,
     `PT=${ptLine}`,
     `TYPES=${typeLines}`,
+    `ENGINE=${ENGINE}`,
   ].join('\n') + '\n';
   let ok = true;
   if (code !== 0 || timedOut) {
     note(`FAIL ${task.id} 引擎退出码 ${rcStr}（见 ${path.relative(WT, outPath)} 尾部）`);
     ok = false;
   }
-  if (!(E === 0 && W === 0 && G === 0)) {
+  if (!parsed.integrityZero) {
     note(`FAIL ${task.id} 完整性三条不为 0（ERROR=${E} WRITE_FAIL=${W} GATE_EXC=${G}）`);
     ok = false;
   }
-  if (!content.includes('收益统计已写入')) {
+  if (!parsed.hasStats) {
     note(`FAIL ${task.id} 日志无「收益统计已写入」`);
     ok = false;
   }
-  if (!content.includes(EXPECT_PACK)) {
+  if (!parsed.hasPack) {
     note(`FAIL ${task.id} 引擎横幅没有主包 ${EXPECT_PACK}`);
     ok = false;
   }
-  if (!content.includes(EXPECT_PT)) {
+  if (!parsed.hasPt) {
     note(`FAIL ${task.id} 引擎横幅没有 ${EXPECT_PT}`);
     ok = false;
   }
@@ -244,8 +251,27 @@ function collectTaskResult(task, frozen, code, signal, timedOut, t0, outPath) {
 
 async function main() {
   const rawTasks = await gateAndPlan();
+  let rustBin = null;
+  if (ENGINE === 'rust') {
+    note('━━ 闸门④ Rust 引擎二进制解析（RICHER_CLI_BIN → WT/rust/target/release/richer-cli；缺失/过期自动离线构建）');
+    const bin = resolveRicherCliBin({
+      wt: WT,
+      env: process.env,
+      note: (msg) => note(msg),
+      output: (s) => {
+        const t = String(s || '').replace(/\n+$/, '');
+        if (t) note(t);
+      },
+    });
+    if (!bin.ok) fail(`Rust 引擎二进制不可用: ${bin.error}`);
+    rustBin = bin.path;
+    note(`Rust 二进制审计: PATH=${bin.path} SHA256=${bin.sha256} HEAD=${bin.head || '?'} SOURCE=${bin.source} BUILT=${bin.built ? '1' : '0'} ASSERT=${bin.asserted ? 'WT-COMMIT' : 'EXTERNAL'}`);
+  } else {
+    note('引擎：JS 回退（node main.js start-experiment；ENGINE=js / --engine=js）');
+  }
+  process.env.ENGINE = ENGINE;
   const plan = createPlanner(rawTasks, FROZEN_MODE);
-  note(`◆ 并行跑批标签=${TAG} | MAX_CONCURRENT=${MAX_CONCURRENT} | FROZEN_MODE=${FROZEN_MODE} | 任务 ${rawTasks.length} 个`);
+  note(`◆ 并行跑批标签=${TAG} | ENGINE=${ENGINE} | MAX_CONCURRENT=${MAX_CONCURRENT} | FROZEN_MODE=${FROZEN_MODE} | 任务 ${rawTasks.length} 个`);
   for (const t of rawTasks) {
     note(`  · ${t.id} scope=${t.scope}${t.freezable ? '' : '（不可冻结：cacheEnabled=false）'} name=${t.name}`);
   }
@@ -269,10 +295,14 @@ async function main() {
   function launch(task, frozen) {
     const outPath = path.join(LOG_DIR, `run-parallel-${TAG}-${task.id}.out`);
     const fd = fs.openSync(outPath, 'w');
-    const env = { ...process.env };
-    if (frozen) env.BACKTEST_TICK_CACHE_FROZEN = '1';
-    else delete env.BACKTEST_TICK_CACHE_FROZEN;
-    const child = spawn(process.execPath, ['main.js', 'start-experiment', '-e', task.id, '--force'], {
+    const env = buildTaskEnv(process.env, { frozen, engine: ENGINE });
+    const cmd = buildTaskCommand({
+      engine: ENGINE,
+      nodePath: process.execPath,
+      rustBin,
+      taskId: task.id,
+    });
+    const child = spawn(cmd.program, cmd.args, {
       cwd: WT, env, stdio: ['ignore', fd, fd],
     });
     const t0 = Date.now();
@@ -283,7 +313,7 @@ async function main() {
       try { child.kill('SIGTERM'); } catch (_) { /* ignore */ }
       entry.killTimer = setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) { /* ignore */ } }, 10000);
     }, TIMEOUT_S * 1000);
-    note(`━━ ${task.id} 开始（MODE=${frozen ? 'frozen 只读快照' : 'warm 正常预热'}，scope=${task.scope}）`);
+    note(`━━ ${task.id} 开始（ENGINE=${ENGINE}，MODE=${frozen ? 'frozen 只读快照' : 'warm 正常预热'}，scope=${task.scope}）`);
     child.on('close', (code, signal) => {
       if (entry.done) return;
       entry.done = true;

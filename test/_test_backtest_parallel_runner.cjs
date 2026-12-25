@@ -26,6 +26,10 @@ function ok(cond, label) { assert.ok(cond, label); passed++; console.log(`  ✓ 
 
 const RUNNER_PATH = path.join(__dirname, '..', 'scripts', 'run-backtests-parallel.cjs');
 const runnerSrc = fs.readFileSync(RUNNER_PATH, 'utf8');
+const PARSER_PATH = path.join(__dirname, '..', 'scripts', 'lib', 'backtest-task-result.cjs');
+const parserSrc = fs.readFileSync(PARSER_PATH, 'utf8');
+const DISPATCH_PATH = path.join(__dirname, '..', 'scripts', 'lib', 'richer-tool-dispatch.cjs');
+const dispatchSrc = fs.readFileSync(DISPATCH_PATH, 'utf8');
 
 console.log('A. computeTaskScope 与引擎缓存键同口径');
 {
@@ -152,14 +156,27 @@ console.log('E. runner 脚本源码锁');
   ok(runnerSrc.includes("R.POINT_TYPE_VERSION===process.argv[2]") && runnerSrc.includes("FP.FACTOR_PREBUY_VERSION===process.argv[3]"),
     'E3 闸门：树内 PT/FP 版本断言');
   ok(runnerSrc.includes("row.trading_mode !== 'backtest'"), 'E4 目标实验须为 backtest 模式');
-  ok(runnerSrc.includes("countLinesWith(lines, '[ERROR]')") && runnerSrc.includes("'落库失败'") && runnerSrc.includes("'因子门异常'"),
-    'E5 完整性三条逐行计数');
-  ok(runnerSrc.includes("content.includes('收益统计已写入')") && runnerSrc.includes('content.includes(EXPECT_PACK)') && runnerSrc.includes('content.includes(EXPECT_PT)'),
+  ok(runnerSrc.includes('parseBacktestLog(content') && parserSrc.includes("countLinesWith(lines, '[ERROR]')")
+    && parserSrc.includes("'落库失败'") && parserSrc.includes("'因子门异常'"),
+    'E5 完整性三条逐行计数（纯解析模块）');
+  ok(parserSrc.includes("text.includes('收益统计已写入')") && parserSrc.includes('text.includes(expectPack)') && parserSrc.includes('text.includes(expectPt)')
+    && runnerSrc.includes('parsed.hasStats') && runnerSrc.includes('parsed.hasPack') && runnerSrc.includes('parsed.hasPt'),
     'E6 完成/横幅版本断言');
-  ok(runnerSrc.includes("env.BACKTEST_TICK_CACHE_FROZEN = '1'"), 'E7 frozen 任务注入 env');
+  ok(dispatchSrc.includes("env.BACKTEST_TICK_CACHE_FROZEN = '1'") && runnerSrc.includes('buildTaskEnv(process.env'),
+    'E7 frozen 任务注入 env（helper 统一构造）');
   ok(runnerSrc.includes('`PARALLEL_DONE ${TAG} rc='), 'E8 汇总终态行 PARALLEL_DONE');
   ok(runnerSrc.includes("require('./lib/backtest-parallel-plan.cjs')"), 'E9 使用纯调度模块');
   ok(runnerSrc.includes('new Set(IDS).size !== IDS.length'), 'E10 重复实验 id 拒启');
+  // ── 引擎切换（2026-12-25）：默认 rust / 显式 js / 二进制审计 / done ENGINE ──
+  ok(runnerSrc.includes("defaultEngine: 'rust'") && runnerSrc.includes('resolveEngine({ argv: rawArgv'), 'E11 默认 ENGINE=rust 且解析 --engine/env');
+  ok(runnerSrc.includes('resolveRicherCliBin({') && runnerSrc.includes('Rust 二进制审计:'), 'E12 Rust 二进制解析/自动构建/审计');
+  ok(runnerSrc.includes('buildTaskCommand(') && dispatchSrc.includes("['backtest', '-e', taskId, '--force']")
+    && dispatchSrc.includes("['main.js', 'start-experiment', '-e', taskId, '--force']"),
+    'E13 spawn 命令按 engine 分派（Rust backtest -e id --force / JS 原命令）');
+  ok(dispatchSrc.includes('RICHER_CLI_BIN') && dispatchSrc.includes('--offline')
+    && dispatchSrc.includes('--locked') && dispatchSrc.includes('sha256File'),
+    'E14 二进制优先级 RICHER_CLI_BIN + 离线 locked 构建 + sha256 审计');
+  ok(runnerSrc.includes('`ENGINE=${ENGINE}`') && runnerSrc.includes('ENGINE=${ENGINE} | MAX_CONCURRENT'), 'E15 done/summary 含 ENGINE 审计字段');
 }
 
 console.log(`\n全部通过：${passed} 断言`);

@@ -41,6 +41,31 @@ const PROMPT_DIR = resolve(HERE, 'data', 'prompts');
 const PULL_LIMIT = 3000; // 与 CheatCheckService 默认 pullLimit 一致（--add 全量帽）
 
 const require_ = createRequire(import.meta.url);
+
+// 默认转调 Rust（richer-cli cheat-regression）覆盖只读/确定性模式（--list / --dry / --experiment --dry）；
+// 实时 Jev 模式（裸 run、--add、--experiment 非 dry）与写 fixtures 的 --update-expect 留原 JS。
+const { runToolDispatch } = require_('../lib/richer-tool-dispatch.cjs');
+function _cheatRustArgs(args) {
+  const has = (k) => args.includes(k);
+  const val = (k) => { const i = args.indexOf(k); if (i < 0) return undefined; return args[i + 1] === undefined ? '' : args[i + 1]; };
+  if (has('--list')) return ['cheat-regression', ...args];
+  if (has('--add')) return null;
+  if (has('--experiment') && val('--experiment')) return has('--dry') ? ['cheat-regression', ...args] : null;
+  if (has('--update-expect')) return null;
+  if (has('--dry')) return ['cheat-regression', ...args];
+  return null;
+}
+const _dispatch = runToolDispatch({
+  name: 'cheat-detection/run.mjs',
+  wt: resolve(HERE, '..', '..'),
+  argv: process.argv.slice(2),
+  rustArgs: _cheatRustArgs,
+  unsupportedReason: (args) => (args.includes('--add') ? '--add 需实时 Jev + 写 fixtures'
+    : args.includes('--update-expect') ? '--update-expect 写 fixtures（留 JS）'
+    : args.includes('--experiment') ? '--experiment 非 --dry 需实时 Jev'
+    : '默认 run 需实时 Jev（Rust CLI 仅支持 --dry/--list/replay）'),
+});
+if (_dispatch.handled) process.exit(_dispatch.exitCode);
 // 与实时 service 同一组装路径（CJS 纯函数复用=口径单点）
 const { buildSnapshotFromRows } = require_('../../src/market-analysis/cheat-snapshot.js');
 // G1 分级门对拍同源（gradeObservation=生产 gate 同款纯函数；anchorSellCount 与

@@ -33,6 +33,17 @@
 // ============================================================================
 const path = require('path');
 const fs = require('fs');
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'build-token-profiles',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['build-token-profiles', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '../', 'config/.env') });
 const { classifyToken, computeFirstIdleVisibleAt, mapDbTickRow, CLASSIFIER_VERSION } = require('./shared/token-classifier');
 const { DEFAULT_SCORING_PARAMS } = require('./shared/classifier-constants');

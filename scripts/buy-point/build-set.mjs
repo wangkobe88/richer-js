@@ -38,6 +38,16 @@ const SETS_DIR = resolve(HERE, 'sets');
 
 const require_ = createRequire(import.meta.url);
 
+// 默认转调 Rust（richer-cli buy-point build-set；DB 只读 + 本地 set/ticks 文件写入）。
+const { runToolDispatch } = require_('../lib/richer-tool-dispatch.cjs');
+const _dispatch = runToolDispatch({
+  name: 'buy-point/build-set.mjs',
+  wt: resolve(HERE, '..', '..'),
+  argv: process.argv.slice(2),
+  rustArgs: (args) => ['buy-point', 'build-set', ...args],
+});
+if (_dispatch.handled) process.exit(_dispatch.exitCode);
+
 const TICK_COLS = 'id,block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token,token_address';
 const TICK_PAGE = 4000;   // id 水位翻页页大小（mcap-floor-sell-replay 同款）
 const TICK_PAGES_MAX = 15; // 6 万行帽（超=capped，宁截声明不静默）

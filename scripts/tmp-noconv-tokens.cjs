@@ -10,6 +10,17 @@
 // 用法：node scripts/tmp-noconv-tokens.cjs <expId> [<expId> ...]      输出每实验一行 TOKENS_RESULT=<json>（形状同原脚本）
 'use strict';
 const path = require('path');
+if (require.main === module) {
+  const { runToolDispatch } = require('./lib/richer-tool-dispatch.cjs');
+  const _dispatch = runToolDispatch({
+    name: 'tmp-noconv-tokens',
+    wt: path.join(__dirname, '..'),
+    argv: process.argv.slice(2),
+    rustArgs: (args) => ['noconv-tokens', ...args],
+  });
+  if (_dispatch.handled) process.exit(_dispatch.exitCode);
+}
+
 require('dotenv').config({ path: path.join(__dirname, '../config/.env') });
 const { dbManager } = require('../src/services/dbManager');
 const { ExperimentStatsService } = require('../src/web/services/ExperimentStatsService');
