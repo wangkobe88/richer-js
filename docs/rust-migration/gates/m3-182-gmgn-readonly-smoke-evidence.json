@@ -1,0 +1,324 @@
+{
+  "tool": "gmgn_readonly_smoke",
+  "schema": "m3-gmgn-readonly-smoke-v1",
+  "date": "2026-12-25",
+  "actor": "rm-integration-dev/qa",
+  "gate3Complete": false,
+  "notPushed": true,
+  "scope": "real 182 read-only GMGN GET /v1/user/wallet_stats smoke using production CurlGmgnTransport + real config/.env key; zero DB writes, zero orders, zero files written; not Gate 3 completion",
+  "commit": {
+    "branch": "feat/m3-gmgn-readonly-smoke",
+    "codeCommit": "006ca1769d99a93f1ad8bd39e1b08b26c9b2ea5c",
+    "baseMain": "75de9e10ca6499713eecc5d2e59b119b8fa5b7e4"
+  },
+  "gates": {
+    "worktreeHead": "006ca1769d99a93f1ad8bd39e1b08b26c9b2ea5c",
+    "worktreeCleanBeforeRun": true,
+    "mainTreeHeadBefore": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+    "mainTreeHeadAfter": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+    "mainTreeModified": false,
+    "mainTreePorcelainLines": 746,
+    "versions": {
+      "POINT_TYPE_VERSION": "PT333",
+      "FACTOR_PREBUY_VERSION": "FP183",
+      "SELL_POINT_TYPE_VERSION": "SPT8",
+      "mainPack": "trading-standard-v1",
+      "mainPackVersion": 185,
+      "mainPackId": "479f3109-41ac-4424-bb2b-5309c47ee88a"
+    },
+    "toolchain": {
+      "rustc": "1.100.1 (20ddd0171 2026-11-25)",
+      "cargo": "1.100.1 (3acc79c0c 2026-11-05)"
+    },
+    "diskAvailableBefore": "13G (93% used)",
+    "diskAvailableAfterCleanup": "14G (93% used)"
+  },
+  "env": {
+    "source": "read-only copy of 182 main-tree config/.env (mode 600, not printed, removed with worktree)",
+    "gmgnApiKeyPresent": true,
+    "keyPrinted": false
+  },
+  "build": {
+    "command": "cargo build --manifest-path rust/Cargo.toml -p richer-cli --example gmgn_readonly_smoke --release --offline",
+    "offline": true,
+    "cargoFetchUsed": false,
+    "duration": "1m 38s",
+    "binaryBytes": 2130320,
+    "binarySha256": "3f6ce0a353fe49a4cd7a9774923facbeb7667b7644ca1072fc9a6eb537262c5c",
+    "targetSize": "158M",
+    "targetCleaned": true
+  },
+  "request": {
+    "method": "GET",
+    "path": "/v1/user/wallet_stats",
+    "baseHost": "openapi.gmgn.ai",
+    "chain": "bsc",
+    "period": "30d",
+    "walletMasked": "0xa83b73…8811",
+    "walletSource": "config/rosters/famous-copy-wallets.json index 0",
+    "timeoutMs": 15000,
+    "timestampSec": 1798173397,
+    "timestampIso": "2026-12-25T04:36:37Z",
+    "queryKeys": [
+      "chain",
+      "wallet_address",
+      "period",
+      "timestamp",
+      "client_id"
+    ],
+    "queryKeyOrderMatches": true,
+    "headerNames": [
+      "X-APIKEY"
+    ],
+    "hasApikeyHeader": true,
+    "apikeyInUrl": false,
+    "queryContainsApikeyParam": false,
+    "clientIdUuidV4Shape": true
+  },
+  "rustRun": {
+    "exitCode": 0,
+    "wallMs": 296,
+    "stderrBytes": 0,
+    "stdoutBytes": 3126,
+    "outputSha256": "f8ec8978511d3c77e2dc8a1d721f0e2fe5fdae727cd3e9ee93c30e4a1e67b83c",
+    "http": {
+      "attempts": 1,
+      "status": 200,
+      "statuses": [
+        200
+      ],
+      "elapsed_ms": 293.447354
+    },
+    "response": {
+      "jsonParseOk": true,
+      "bodyLen": 1680,
+      "topLevelKeys": [
+        "code",
+        "data",
+        "message",
+        "reason"
+      ],
+      "code": 0.0,
+      "codeIsZero": true,
+      "dataType": "object",
+      "dataTopKeys": [
+        "wallet_address",
+        "native_balance",
+        "realized_profit",
+        "realized_profit_pnl",
+        "buy",
+        "sell",
+        "bought_cost",
+        "bought_fee",
+        "sold_income",
+        "sold_fee",
+        "total_cost",
+        "last_timestamp",
+        "pnl_stat",
+        "common"
+      ],
+      "nestedObjectKeys": {
+        "pnl_stat": [
+          "token_num",
+          "winrate",
+          "pnl_lt_nd5_num",
+          "pnl_nd5_0x_num",
+          "pnl_0x_2x_num",
+          "pnl_2x_5x_num",
+          "pnl_gt_5x_num",
+          "avg_holding_period"
+        ],
+        "common": [
+          "avatar",
+          "name",
+          "ens",
+          "tag",
+          "tags",
+          "tag_rank",
+          "nick_name",
+          "created_at",
+          "twitter_name",
+          "twitter_username",
+          "is_blue_verified",
+          "twitter_bind",
+          "twitter_fans_num",
+          "twitter_description",
+          "followers_count",
+          "follow_count",
+          "remark_count",
+          "created_token_count",
+          "fund_from",
+          "fund_from_ts",
+          "fund_tx_hash",
+          "wallet_address",
+          "fund_from_address",
+          "fund_amount"
+        ]
+      },
+      "dataSummary": {
+        "buy": 6204.0,
+        "sell": 8682.0,
+        "realized_profit": "73669.44692828334064545173",
+        "last_timestamp": 1798171460.0,
+        "pnl_stat.token_num": 2000.0,
+        "pnl_stat.winrate": 0.395821242019733,
+        "common.created_at": 1747830461.0,
+        "common.fund_from_address_masked": "0xd838da…d000",
+        "common.tags_count": 8,
+        "common.tags": [
+          "app_smart_money",
+          "wash_trader",
+          "kol",
+          "axiom",
+          "gmgn_go",
+          "gmgn",
+          "top_followed",
+          "top_renamed"
+        ]
+      }
+    },
+    "error": null
+  },
+  "jsComparison": {
+    "command": "NODE_PATH=<182 main-tree node_modules> node /tmp/m3gmgn-js-compare.cjs <wallet> 30d (GMGNPortfolioAPI.getWalletStats; timeout 15000; same key/wallet/period)",
+    "exitCode": 0,
+    "elapsedMs": 297,
+    "outputBytes": 1200,
+    "outputSha256": "748b5bf5a6991198ccc6e7914065f32d1c527696205d8a5777d2a95f2d044720",
+    "ok": true,
+    "dataKeys": [
+      "wallet_address",
+      "native_balance",
+      "realized_profit",
+      "realized_profit_pnl",
+      "buy",
+      "sell",
+      "bought_cost",
+      "bought_fee",
+      "sold_income",
+      "sold_fee",
+      "total_cost",
+      "last_timestamp",
+      "pnl_stat",
+      "common"
+    ],
+    "nestedObjectKeys": {
+      "pnl_stat": [
+        "token_num",
+        "winrate",
+        "pnl_lt_nd5_num",
+        "pnl_nd5_0x_num",
+        "pnl_0x_2x_num",
+        "pnl_2x_5x_num",
+        "pnl_gt_5x_num",
+        "avg_holding_period"
+      ],
+      "common": [
+        "avatar",
+        "name",
+        "ens",
+        "tag",
+        "tags",
+        "tag_rank",
+        "nick_name",
+        "created_at",
+        "twitter_name",
+        "twitter_username",
+        "is_blue_verified",
+        "twitter_bind",
+        "twitter_fans_num",
+        "twitter_description",
+        "followers_count",
+        "follow_count",
+        "remark_count",
+        "created_token_count",
+        "fund_from",
+        "fund_from_ts",
+        "fund_tx_hash",
+        "wallet_address",
+        "fund_from_address",
+        "fund_amount"
+      ]
+    },
+    "dataSummary": {
+      "buy": 6204,
+      "sell": 8682,
+      "realized_profit": "73669.44692828334064545173",
+      "last_timestamp": 1798171460,
+      "native_balance": "60.255686603262548287",
+      "pnl_stat.token_num": 2000,
+      "pnl_stat.winrate": 0.395821242019733,
+      "common.created_at": 1747830461,
+      "common.fund_from_address_masked": "0xd838da…d000",
+      "common.tags_count": 8,
+      "common.tags": [
+        "app_smart_money",
+        "wash_trader",
+        "kol",
+        "axiom",
+        "gmgn_go",
+        "gmgn",
+        "top_followed",
+        "top_renamed"
+      ]
+    },
+    "equalFields": {
+      "data_top_keys": true,
+      "nested_object_keys": true,
+      "buy": true,
+      "sell": true,
+      "realized_profit": true,
+      "last_timestamp": true,
+      "pnl_stat.token_num": true,
+      "pnl_stat.winrate": true,
+      "common.created_at": true,
+      "common.fund_from_address_masked": true,
+      "common.tags_count": true,
+      "common.tags": true
+    },
+    "notes": [
+      "Rust data_summary intentionally emits selected documented public fields only; native_balance is present in data_top_keys on both sides and returned as a string \"60.255686603262548287\" by JS (not included in Rust scalar summary list).",
+      "Response top-level keys observed: code, data, message, reason (spec §9B example was illustrative; actual data field set is larger, including native_balance/realized_profit_pnl/bought_cost/sold_income/total_cost and richer common/pnl_stat objects).",
+      "Both calls returned identical values for the compared fields (two calls back-to-back)."
+    ]
+  },
+  "secretLeakCheck": {
+    "method": "in-memory comparison of resolved GMGN_API_KEY against all four outputs on 182 (key not printed)",
+    "gmgnKeyLengthObserved": 37,
+    "containsKeyRustStdout": false,
+    "containsKeyRustStderr": false,
+    "containsKeyJsStdout": false,
+    "containsKeyJsStderr": false
+  },
+  "failureClassificationNotObserved": [
+    "real 182 request succeeded (HTTP 200, code 0) on first attempt; no real 401/403/429/network failure observed",
+    "error mapping/redaction and 429 retry semantics are covered by zero-external-network loopback tests (9 tests total)",
+    "182 missing-key fail-loud verified: exit 1, stdout 0 bytes, stderr \"Error: GMGN_API_KEY 缺失（config/.env）\" (no HTTP)"
+  ],
+  "notTested": [
+    "build-gmgn-wallet-profiles --commit real GMGN stage-3 + DB upsert write",
+    "gmgn-token-forensics --fetch-miss real HTTP + single-row upsert",
+    "real 401/403/429 responses and GMGN proxy/DNS pre-resolve (not implemented)",
+    "any DB write, experiment row change, order or web/live process",
+    "Gate 3 completion (not claimed)"
+  ],
+  "cleanup": {
+    "remoteWorktreeRemoved": true,
+    "remoteTargetRemoved": true,
+    "remoteBundleRemoved": true,
+    "remoteTempOutputsRemoved": true,
+    "envCopyRemovedWithWorktree": true,
+    "experimentsOrDataDeleted": false
+  },
+  "localTests": {
+    "command": "cargo test --manifest-path rust/Cargo.toml -p richer-cli --offline",
+    "resultLines": 32,
+    "passed": 281,
+    "failed": 0,
+    "ignored": 0,
+    "newTestBinary": "tests/gmgn_readonly_smoke.rs",
+    "newTestsPassed": 9,
+    "note": "first run failed only existing tools_cli7 strategy_cli_js_oracle_parity because untracked config/strategy-packs/trading-standard-v1.json is absent in isolated worktree; copied from main temporarily for verification then removed (not committed)",
+    "warningsCheck": "RUSTFLAGS=\"-D warnings\" cargo check -p richer-cli --tests --examples --offline -> exit 0, 0 warnings"
+  }
+}

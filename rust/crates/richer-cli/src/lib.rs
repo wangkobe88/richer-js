@@ -19,6 +19,7 @@ pub mod exp_cleanup_legacy;
 pub mod exp_cleanup_pure;
 pub mod exp_tools;
 pub mod gmgn_client;
+pub mod gmgn_readonly_smoke;
 pub mod gmgn_token_forensics;
 pub mod gmgn_wallet_profiles;
 pub mod golden_dog_miss;
