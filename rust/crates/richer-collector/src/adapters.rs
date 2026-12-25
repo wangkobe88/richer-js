@@ -7,7 +7,7 @@
 //! core remains zero-network testable through injected traits.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
 use richer_supabase::curl_transport::{RawHttpTransport, SafeCurlTransport};
@@ -16,6 +16,7 @@ use richer_supabase::{
 };
 
 use crate::config::{EnvConfig, BSC_DATASEED_RPC_URL};
+use crate::quote_map::{QuoteMapEntry, QuoteMapStreamHandle, QuoteMapStreamMsg};
 use crate::sinks::{DbClient, DbError, SelectQuery, Sleeper};
 use crate::types::{js_number_of, js_string_of};
 
@@ -92,6 +93,271 @@ impl SupabaseDbClient {
     }
 }
 
+const QUOTE_STREAM_PAGE_SIZE: usize = 1000;
+const QUOTE_STREAM_ENTRY_CHUNK: usize = 1024;
+const QUOTE_STREAM_MAX_WORKERS: usize = 64;
+const QUOTE_STREAM_CHANNEL_CAP: usize = 32;
+
+#[derive(Clone)]
+struct BestQuote {
+    block_number: f64,
+    log_index: f64,
+    /// `None` == ZERO_ADDRESS (BNB quote); avoids storing 42-byte zero strings
+    /// for the ~80% BNB-quote tokens while the worker accumulates final state.
+    quote: Option<String>,
+}
+
+fn quote_stream_client(cfg: &SupabaseConfig) -> PostgrestClient {
+    PostgrestClient::new(cfg.clone(), Box::new(SafeCurlTransport::new()))
+}
+
+fn quote_stream_worker(
+    cfg: SupabaseConfig,
+    tx: std::sync::mpsc::SyncSender<QuoteMapStreamMsg>,
+    lo: f64,
+    hi: Option<f64>,
+) {
+    let mut client = quote_stream_client(&cfg);
+    let mut states: HashMap<String, BestQuote> = HashMap::new();
+    let mut raw_rows: i64 = 0;
+    let mut valid_rows: i64 = 0;
+    let mut max_block: Option<f64> = None;
+    let mut after = lo;
+    loop {
+        let gt_val = value_to_filter_string(&crate::types::f64_json(after));
+        let page = match client
+            .select("wss_events")
+            .columns("id,payload")
+            .eq("kind", "token_quote_set")
+            .eq("platform", "flap")
+            .gt("id", gt_val)
+            .order("id", true)
+            .limit(QUOTE_STREAM_PAGE_SIZE)
+            .execute()
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                let _ = tx.send(QuoteMapStreamMsg::Error(e.message));
+                return;
+            }
+        };
+        if page.is_empty() {
+            break;
+        }
+        let mut hit_hi = false;
+        let mut page_last: Option<f64> = None;
+        for row in &page {
+            let id = js_number_of(row.get("id"));
+            if !id.is_finite() {
+                let _ = tx.send(QuoteMapStreamMsg::Error(
+                    "QuoteSet 分页行缺少有效 id".to_string(),
+                ));
+                return;
+            }
+            if let Some(prev) = page_last {
+                if id <= prev {
+                    let _ = tx.send(QuoteMapStreamMsg::Error(
+                        "QuoteSet keyset 分页未按 id 升序".to_string(),
+                    ));
+                    return;
+                }
+            }
+            page_last = Some(id);
+            if let Some(h) = hi {
+                if id > h {
+                    // Boundary page may include the next range's rows (no `<=`
+                    // filter in the query builder); ignore them without counting.
+                    hit_hi = true;
+                    continue;
+                }
+            }
+            raw_rows += 1;
+            if let Some(entry) = crate::quote_map::parse_quote_set_row(row) {
+                valid_rows += 1;
+                max_block = Some(match max_block {
+                    Some(m) if m >= entry.block_number => m,
+                    _ => entry.block_number,
+                });
+                match states.get_mut(&entry.token) {
+                    Some(best) => {
+                        if entry.block_number > best.block_number
+                            || (entry.block_number == best.block_number
+                                && entry.log_index > best.log_index)
+                        {
+                            best.block_number = entry.block_number;
+                            best.log_index = entry.log_index;
+                            best.quote = if entry.quote == crate::config::ZERO_ADDRESS {
+                                None
+                            } else {
+                                Some(entry.quote)
+                            };
+                        }
+                    }
+                    None => {
+                        let quote = if entry.quote == crate::config::ZERO_ADDRESS {
+                            None
+                        } else {
+                            Some(entry.quote)
+                        };
+                        states.insert(
+                            entry.token,
+                            BestQuote {
+                                block_number: entry.block_number,
+                                log_index: entry.log_index,
+                                quote,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        if hit_hi {
+            break;
+        }
+        let last = match page_last {
+            Some(x) => x,
+            None => break,
+        };
+        if last <= after {
+            let _ = tx.send(QuoteMapStreamMsg::Error(
+                "QuoteSet keyset 分页停滞（id 未推进）".to_string(),
+            ));
+            return;
+        }
+        after = last;
+        if let Some(h) = hi {
+            if after >= h {
+                break;
+            }
+        }
+    }
+    let mut chunk: Vec<QuoteMapEntry> = Vec::with_capacity(QUOTE_STREAM_ENTRY_CHUNK);
+    for (token, best) in states.drain() {
+        chunk.push(QuoteMapEntry {
+            token,
+            quote: best
+                .quote
+                .unwrap_or_else(|| crate::config::ZERO_ADDRESS.to_string()),
+            block_number: best.block_number,
+            log_index: best.log_index,
+        });
+        if chunk.len() >= QUOTE_STREAM_ENTRY_CHUNK {
+            let out = std::mem::replace(&mut chunk, Vec::with_capacity(QUOTE_STREAM_ENTRY_CHUNK));
+            if tx.send(QuoteMapStreamMsg::Entries(out)).is_err() {
+                return;
+            }
+        }
+    }
+    if !chunk.is_empty() && tx.send(QuoteMapStreamMsg::Entries(chunk)).is_err() {
+        return;
+    }
+    let _ = tx.send(QuoteMapStreamMsg::Summary {
+        raw_rows,
+        valid_rows,
+        max_block,
+    });
+}
+
+/// Controller: discover max id, split `(0, max_id]` into independent id ranges,
+/// spawn one keyset worker per range, then drop its sender. Receiver sees
+/// `Disconnected` once all workers finish.
+fn run_quote_map_stream(
+    cfg: SupabaseConfig,
+    workers: usize,
+    tx: std::sync::mpsc::SyncSender<QuoteMapStreamMsg>,
+) {
+    let max_id = {
+        let mut client = quote_stream_client(&cfg);
+        let res = match client
+            .select("wss_events")
+            .columns("id")
+            .eq("kind", "token_quote_set")
+            .eq("platform", "flap")
+            .order("id", false)
+            .limit(1)
+            .execute()
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                let _ = tx.send(QuoteMapStreamMsg::Error(e.message));
+                return;
+            }
+        };
+        match res.first() {
+            Some(row) => {
+                let id = js_number_of(row.get("id"));
+                if id.is_finite() && id > 0.0 {
+                    id
+                } else {
+                    return;
+                }
+            }
+            None => return,
+        }
+    };
+    let max_i = max_id.trunc() as i64;
+    if max_i <= 0 {
+        return;
+    }
+    let w = workers.max(1) as i64;
+    let mut prev = 0i64;
+    for i in 0..workers.max(1) {
+        let hi: Option<i64> = if i + 1 == workers.max(1) {
+            None
+        } else {
+            Some(((max_i as f64) * ((i + 1) as f64) / (w as f64)).trunc() as i64)
+        };
+        if let Some(h) = hi {
+            if h <= prev {
+                continue;
+            }
+        }
+        let c = cfg.clone();
+        let t = tx.clone();
+        let lo_f = prev as f64;
+        let hi_f = hi.map(|h| h as f64);
+        let spawned = std::thread::Builder::new()
+            .name("quote-map-worker".to_string())
+            .spawn(move || quote_stream_worker(c, t, lo_f, hi_f));
+        if spawned.is_err() {
+            let _ = tx.send(QuoteMapStreamMsg::Error(
+                "QuoteSet 流式加载 worker 线程启动失败".to_string(),
+            ));
+            return;
+        }
+        prev = hi.unwrap_or(max_i);
+    }
+}
+
+impl SupabaseDbClient {
+    /// Production asynchronous QuoteSet map loader (M5 B1). Returns `None`
+    /// only if the controller thread cannot be spawned; callers may then fall
+    /// back to the legacy synchronous loader.
+    pub fn spawn_quote_map_stream(&mut self, workers: usize) -> Option<QuoteMapStreamHandle> {
+        let cfg = self.client.cfg.clone();
+        let workers = workers.max(1).min(QUOTE_STREAM_MAX_WORKERS);
+        let (tx, rx) = std::sync::mpsc::sync_channel::<QuoteMapStreamMsg>(
+            QUOTE_STREAM_CHANNEL_CAP,
+        );
+        let fail_tx = tx.clone();
+        match std::thread::Builder::new()
+            .name("quote-map-stream".to_string())
+            .spawn(move || run_quote_map_stream(cfg, workers, tx))
+        {
+            Ok(_handle) => {
+                drop(fail_tx);
+                Some(QuoteMapStreamHandle::new(rx))
+            }
+            Err(_) => {
+                let _ = fail_tx.send(QuoteMapStreamMsg::Error(
+                    "QuoteSet 流式加载控制线程启动失败".to_string(),
+                ));
+                Some(QuoteMapStreamHandle::new(rx))
+            }
+        }
+    }
+}
+
 impl DbClient for SupabaseDbClient {
     fn insert(&mut self, table: &str, rows: &[serde_json::Value]) -> Result<(), DbError> {
         self.client
@@ -137,6 +403,10 @@ impl DbClient for SupabaseDbClient {
             b = b.limit(lim);
         }
         b.execute().map_err(Self::map_err)
+    }
+
+    fn start_quote_map_stream(&mut self, workers: usize) -> Option<QuoteMapStreamHandle> {
+        self.spawn_quote_map_stream(workers)
     }
 }
 

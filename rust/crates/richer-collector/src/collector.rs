@@ -22,6 +22,7 @@ use crate::event_decode::{
     decode_fm_trade_stop, decode_stash_token, parse_fl_token_created_info,
     parse_fm_token_create_info,
 };
+use crate::quote_map::QuoteMapStreamMsg;
 use crate::quote_rate::{
     fetch_quote_rate_from_rpc, fetch_quote_rate_from_rpc_after_v2, fetch_quote_rate_multihop,
     fetch_quote_rate_v2, fetch_quote_rate_v2_after_pair, fetch_quote_rate_v3, p0_bnb,
@@ -224,6 +225,18 @@ struct PendingBackfill {
     log_entry: Value,
     block_time_sec: f64,
 }
+
+/// Incremental QuoteSet persistence-map load state (M5 B1 async stream).
+struct QuoteMapStreamState {
+    rx: std::sync::mpsc::Receiver<QuoteMapStreamMsg>,
+    raw_rows: i64,
+    valid_rows: i64,
+    max_block: Option<f64>,
+}
+
+/// Production async stream workers + per-pump drain cap (keeps pump bounded).
+const QUOTE_MAP_STREAM_WORKERS: usize = 16;
+const QUOTE_MAP_STREAM_BATCHES_PER_POLL: usize = 8;
 
 #[derive(Debug, Clone)]
 struct RpcPending {
@@ -460,6 +473,9 @@ pub struct Collector {
     quote_set_blocks: IndexMap<String, (f64, f64)>,
     quote_backfilled: bool,
     quote_backfill_settled: bool,
+    quote_map_stream: Option<QuoteMapStreamState>,
+    quote_map_db_loaded: bool,
+    quote_map_watermark: Option<f64>,
     pending_during_backfill: Vec<PendingBackfill>,
     session_created_tokens: IndexSet<String>,
     unknown_topic0_counts: IndexMap<String, i64>,
@@ -572,6 +588,9 @@ impl Collector {
             quote_set_blocks: IndexMap::new(),
             quote_backfilled: false,
             quote_backfill_settled: true,
+            quote_map_stream: None,
+            quote_map_db_loaded: false,
+            quote_map_watermark: None,
             pending_during_backfill: Vec::new(),
             session_created_tokens: IndexSet::new(),
             unknown_topic0_counts: IndexMap::new(),
@@ -857,6 +876,7 @@ impl Collector {
         self.flush_tick_buffer();
 
         // 5) FL pending-during-backfill discard before ring clear
+        self.quote_map_stream = None;
         if self.platform == Platform::Flap
             && !self.quote_backfill_settled
             && !self.pending_during_backfill.is_empty()
@@ -969,6 +989,7 @@ impl Collector {
         &mut self,
         mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
     ) {
+        self.poll_quote_map_stream(resolver.as_deref_mut());
         loop {
             let ev = match self.ws.poll_event() {
                 Some(e) => e,
@@ -985,6 +1006,7 @@ impl Collector {
                 WsEvent::Error(msg) => self.on_ws_error(&msg),
             }
         }
+        self.poll_quote_map_stream(resolver.as_deref_mut());
     }
 
     pub fn on_ws_open(&mut self, resolver: Option<&mut crate::sender_resolver::SenderResolver>) {
@@ -3466,28 +3488,139 @@ impl Collector {
         retry_delay_ms: f64,
         mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
     ) {
-        match self.backfill_quote_sets(resolver.as_deref_mut()) {
-            Ok(()) => {}
-            Err(err) => {
-                let next_delay = if retry_delay_ms == 0.0 {
-                    30000.0
-                } else {
-                    let d = retry_delay_ms * 2.0;
-                    if d < 300000.0 {
-                        d
-                    } else {
-                        300000.0
-                    }
-                };
-                let secs = js_num_to_string(jsnum::round(next_delay / 1000.0));
-                self.log_warn(&format!(
-                    "TokenQuoteSet 启动回放失败({}s 后重试): {}",
-                    secs, err
+        if self.quote_map_stream.is_some() {
+            return;
+        }
+        if self.platform == Platform::Flap && !self.quote_map_db_loaded {
+            // M5 B1: production DbClient streams QuoteSet rows from background
+            // workers (keyset pagination + id-range partitions). The pump only
+            // drains batches incrementally, so WSS frames / wssDownGuard keep
+            // advancing while historical rows load.
+            if let Some(handle) = self
+                .db
+                .as_mut()
+                .and_then(|db| db.start_quote_map_stream(QUOTE_MAP_STREAM_WORKERS))
+            {
+                self.log_info(&format!(
+                    "QuoteSet 持久映射加载(异步流式): workers={} 页大小=1000",
+                    QUOTE_MAP_STREAM_WORKERS
                 ));
-                let due = self.now() + next_delay;
-                self.trace_schedule("quote_retry", "timeout", next_delay, due);
-                self.quote_backfill_retry_due = Some((due, next_delay));
+                self.quote_map_stream = Some(QuoteMapStreamState {
+                    rx: handle.rx,
+                    raw_rows: 0,
+                    valid_rows: 0,
+                    max_block: None,
+                });
+                return;
             }
+        }
+        let r = if self.quote_map_db_loaded {
+            self.settle_quote_backfill(resolver.as_deref_mut())
+        } else {
+            self.backfill_quote_sets(resolver.as_deref_mut())
+        };
+        if let Err(err) = r {
+            self.handle_quote_backfill_error(retry_delay_ms, err);
+        }
+    }
+
+    fn handle_quote_backfill_error(&mut self, retry_delay_ms: f64, err: String) {
+        let next_delay = if retry_delay_ms == 0.0 {
+            30000.0
+        } else {
+            let d = retry_delay_ms * 2.0;
+            if d < 300000.0 {
+                d
+            } else {
+                300000.0
+            }
+        };
+        let secs = js_num_to_string(jsnum::round(next_delay / 1000.0));
+        self.log_warn(&format!(
+            "TokenQuoteSet 启动回放失败({}s 后重试): {}",
+            secs, err
+        ));
+        let due = self.now() + next_delay;
+        self.trace_schedule("quote_retry", "timeout", next_delay, due);
+        self.quote_backfill_retry_due = Some((due, next_delay));
+    }
+
+    /// Drain a bounded number of async QuoteSet stream messages per pump call.
+    /// When the stream disconnects cleanly, finish the DB-map log bookkeeping
+    /// and run the existing replay/flush settlement (same semantics as the
+    /// synchronous path).
+    fn poll_quote_map_stream(
+        &mut self,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        let mut state = match self.quote_map_stream.take() {
+            Some(s) => s,
+            None => return,
+        };
+        let mut done = false;
+        let mut error: Option<String> = None;
+        let mut handled = 0usize;
+        while handled < QUOTE_MAP_STREAM_BATCHES_PER_POLL {
+            match state.rx.try_recv() {
+                Ok(QuoteMapStreamMsg::Entries(entries)) => {
+                    for e in entries {
+                        self.apply_quote_set(&e.token, &e.quote, e.block_number, e.log_index);
+                    }
+                }
+                Ok(QuoteMapStreamMsg::Summary {
+                    raw_rows,
+                    valid_rows,
+                    max_block,
+                }) => {
+                    state.raw_rows += raw_rows;
+                    state.valid_rows += valid_rows;
+                    state.max_block = match (state.max_block, max_block) {
+                        (Some(a), Some(b)) => Some(if a >= b { a } else { b }),
+                        (None, Some(b)) => Some(b),
+                        (Some(a), None) => Some(a),
+                        (None, None) => None,
+                    };
+                }
+                Ok(QuoteMapStreamMsg::Error(msg)) => {
+                    error = Some(msg);
+                    break;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    done = true;
+                    break;
+                }
+            }
+            handled += 1;
+        }
+        if let Some(msg) = error {
+            self.handle_quote_backfill_error(
+                0.0,
+                format!("QuoteSet 持久映射加载失败: {}", msg),
+            );
+            return;
+        }
+        if !done {
+            self.quote_map_stream = Some(state);
+            return;
+        }
+        self.quote_map_db_loaded = true;
+        self.quote_map_watermark = state.max_block;
+        self.stats.quote_set_persist_loaded = state.valid_rows;
+        if state.raw_rows > 0 {
+            let wm_str = match state.max_block {
+                Some(w) => js_num_to_string(w),
+                None => "null".to_string(),
+            };
+            self.log_info(&format!(
+                "QuoteSet 持久映射加载: {} 条 → 非BNB计价={} 水位={}",
+                state.valid_rows,
+                self.non_bnb_quote_tokens.len(),
+                wm_str
+            ));
+        }
+        if let Err(err) = self.settle_quote_backfill(resolver.as_deref_mut()) {
+            self.handle_quote_backfill_error(0.0, err);
         }
     }
 
@@ -3502,6 +3635,30 @@ impl Collector {
         let watermark = self
             .load_quote_map_from_db()
             .map_err(|e| format!("QuoteSet 持久映射加载失败: {}", e))?;
+        self.run_quote_backfill_replay(&rpc_url, to_block, watermark, resolver.as_deref_mut())
+    }
+
+    /// Async-stream settlement after DB map is loaded (`quote_map_watermark`
+    /// holds the persisted watermark). Skips the legacy DB `select` loop.
+    fn settle_quote_backfill(
+        &mut self,
+        resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) -> Result<(), String> {
+        let rpc_url = self
+            .resolve_backfill_rpc_url()
+            .unwrap_or_else(|| BSC_DATASEED_RPC_URL.to_string());
+        let to_block = self.rpc.quote_backfill_block_number()? as f64;
+        let watermark = self.quote_map_watermark;
+        self.run_quote_backfill_replay(&rpc_url, to_block, watermark, resolver)
+    }
+
+    fn run_quote_backfill_replay(
+        &mut self,
+        rpc_url: &str,
+        to_block: f64,
+        watermark: Option<f64>,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) -> Result<(), String> {
         let from_block = match watermark {
             Some(w) => js_max2(0.0, w - 100.0),
             None => {
@@ -3512,9 +3669,6 @@ impl Collector {
                 js_max2(0.0, to_block - window)
             }
         };
-        if from_block < 0.0 || to_block < from_block {
-            // Loop below naturally produces no logs; keep JS shape.
-        }
         let from_i = jsnum::floor(from_block);
         let to_i = jsnum::floor(to_block);
         let logs = if to_i >= from_i {
@@ -3527,7 +3681,7 @@ impl Collector {
             Some(w) => format!("（水位={} 增量）", js_num_to_string(w)),
             None => "（DB空·全量窗）".to_string(),
         };
-        let host = host_of_url(&rpc_url);
+        let host = host_of_url(rpc_url);
         self.log_info(&format!(
             "TokenQuoteSet 启动回放完成: blocks {}→{}{} events={} applied后非BNB计价={} rpc={}",
             js_num_to_string(from_i),
@@ -3542,7 +3696,17 @@ impl Collector {
     }
 
     fn load_quote_map_from_db(&mut self) -> Result<Option<f64>, String> {
-        let mut rows: Vec<Value> = Vec::new();
+        // Compact streaming page parse (M5 B1 memory fix): never retain the
+        // serde_json row Vec across pages; exact legacy ordering
+        // (blockNumber, logIndex stable sort over id order) is preserved.
+        struct CompactRow {
+            token: String,
+            quote: String,
+            bn: f64,
+            li: f64,
+        }
+        let mut rows: Vec<CompactRow> = Vec::new();
+        let mut raw_rows: i64 = 0;
         let mut after_id: f64 = 0.0;
         let db = match self.db.as_mut() {
             Some(d) => d,
@@ -3565,64 +3729,42 @@ impl Collector {
                 .map(|v| js_number_of(Some(v)))
                 .unwrap_or(after_id);
             let page_len = page.len();
-            rows.extend(page);
+            raw_rows += page_len as i64;
+            for row in &page {
+                if let Some(e) = crate::quote_map::parse_quote_set_row(row) {
+                    rows.push(CompactRow {
+                        token: e.token,
+                        quote: e.quote,
+                        bn: e.block_number,
+                        li: e.log_index,
+                    });
+                }
+            }
             after_id = last_id;
             if page_len < 1000 {
                 break;
             }
         }
-        if rows.is_empty() {
+        if raw_rows == 0 {
             return Ok(None);
         }
-        let mut sorted: Vec<(String, String, f64, f64)> = Vec::new();
-        for row in &rows {
-            let p = match row.get("payload") {
-                Some(Value::Object(_)) => row.get("payload").cloned().unwrap_or(Value::Null),
-                _ => Value::Null,
-            };
-            let pob = p.as_object();
-            let token_v = pob.and_then(|o| o.get("token"));
-            let quote_v = pob.and_then(|o| o.get("quoteToken"));
-            let bn_v = pob.and_then(|o| o.get("blockNumber"));
-            let li_v = pob.and_then(|o| o.get("logIndex"));
-            if !truthy(token_v) || !truthy(quote_v) {
-                continue;
-            }
-            let bn = match bn_v {
-                Some(Value::Number(n)) => match n.as_f64() {
-                    Some(x) if x.is_finite() => x,
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            let li = match li_v {
-                Some(Value::Number(n)) => match n.as_f64() {
-                    Some(x) if x.is_finite() => x,
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            let token = js_string_of(token_v).to_lowercase();
-            let quote = js_string_of(quote_v).to_lowercase();
-            sorted.push((token, quote, bn, li));
-        }
-        sorted.sort_by(|a, b| {
-            a.2.partial_cmp(&b.2)
+        rows.sort_by(|a, b| {
+            a.bn.partial_cmp(&b.bn)
                 .unwrap_or(std::cmp::Ordering::Equal)
-                .then(a.3.partial_cmp(&b.3).unwrap_or(std::cmp::Ordering::Equal))
+                .then(a.li.partial_cmp(&b.li).unwrap_or(std::cmp::Ordering::Equal))
         });
-        for (token, quote, bn, li) in &sorted {
-            self.apply_quote_set(token, quote, *bn, *li);
+        for r in &rows {
+            self.apply_quote_set(&r.token, &r.quote, r.bn, r.li);
         }
-        self.stats.quote_set_persist_loaded = sorted.len() as i64;
-        let watermark = sorted.last().map(|x| x.2);
+        self.stats.quote_set_persist_loaded = rows.len() as i64;
+        let watermark = rows.last().map(|x| x.bn);
         let wm_str = match watermark {
             Some(w) => js_num_to_string(w),
             None => "null".to_string(),
         };
         self.log_info(&format!(
             "QuoteSet 持久映射加载: {} 条 → 非BNB计价={} 水位={}",
-            sorted.len(),
+            rows.len(),
             self.non_bnb_quote_tokens.len(),
             wm_str
         ));
@@ -4524,6 +4666,14 @@ impl Collector {
 
     pub fn load_quote_map_from_db_public(&mut self) -> Result<Option<f64>, String> {
         self.load_quote_map_from_db()
+    }
+
+    pub fn quote_map_stream_active(&self) -> bool {
+        self.quote_map_stream.is_some()
+    }
+
+    pub fn quote_map_db_loaded_public(&self) -> bool {
+        self.quote_map_db_loaded
     }
 
     pub fn backfill_quote_sets_public(

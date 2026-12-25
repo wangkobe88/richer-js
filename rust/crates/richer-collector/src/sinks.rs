@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
+use crate::quote_map::QuoteMapStreamHandle;
 use crate::types::TickRow;
 
 // ── Clock ──────────────────────────────────────────────────────────────
@@ -261,6 +262,16 @@ pub trait DbClient {
         ignore_duplicates: bool,
     ) -> Result<(), DbError>;
     fn select(&mut self, query: &SelectQuery) -> Result<Vec<Value>, DbError>;
+
+    /// Optional asynchronous QuoteSet persistence-map loader (M5 B1).
+    ///
+    /// When `Some(handle)`, the collector pump drains stream messages
+    /// incrementally (non-blocking) instead of calling the legacy synchronous
+    /// `load_quote_map_from_db` / paged `select` loop. Default `None` keeps
+    /// the legacy synchronous path bit-identical (fixtures / fake DBs).
+    fn start_quote_map_stream(&mut self, _workers: usize) -> Option<QuoteMapStreamHandle> {
+        None
+    }
 }
 
 /// DB client that always fails (used when supabase is not configured; lazy
