@@ -506,7 +506,15 @@ impl EventSink for ProdEventSink {
 /// in this offline workspace. DIV-M4-001 degraded retry path handles the error.
 pub struct UnavailableExternalMarketFactory;
 
-pub const WSS_TRANSPORT_UNAVAILABLE: &str = "WSS_TRANSPORT_UNAVAILABLE: richer-collector 真实 ANKR WSS / 外盘 WS 传输未实现（offline workspace 无 tokio-tungstenite 依赖）；拒绝伪装为已连接采集";
+pub const WSS_TRANSPORT_UNAVAILABLE: &str = "WSS_TRANSPORT_UNAVAILABLE: 引擎侧外盘/采集接线未完成（richer-collector 已提供 ThreadedWsTransport + safe-curl JSON-RPC + prod WatcherClientHandle；但引擎 ExternalMarketWatcher trait 无价格事件泵出口、Collector trait 无宿主 pump/回调桥）；拒绝伪装为已连接采集";
+
+/// Explicit remaining M5 wiring gap: engines' `Collector` trait objects are
+/// created by `ProductionPortsFactory`, but `AbstractEngine` owns FA/TokenPool
+/// and engine callbacks are only available after engine construction; no
+/// collector host pump interval/ownership bridge exists yet. Transports and
+/// `richer_collector::collector_host::CollectorRuntime` are implemented and
+/// tested; this error prevents pretending collectors are running.
+pub const ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE: &str = "ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE: 真实 ANKR WSS/HTTP 传输已实现（richer-collector::ws_transport::ThreadedWsTransport / rpc::CurlRpc / collector_host::CollectorRuntime），但引擎侧尚未接线：ProductionPortsFactory 无法与 AbstractEngine 共享 FA/TokenPool/Callbacks 与主循环 pump（Collector trait 无 pump 出口）；拒绝伪装为已连接采集";
 
 impl crate::traits::ExternalMarketFactory for UnavailableExternalMarketFactory {
     fn create(

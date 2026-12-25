@@ -34,8 +34,11 @@
 //! trader factory bridging `traders::*`, M3 gate services, OS clock/ids/env/fs/
 //! lock/Telegram/sinks, plus a pure-Rust secp256k1 legacy-tx signer
 //! (`traders::signer` + `prod::signer`; RFC6979/low-S/RLP/EIP-155, no external
-//! crypto crate). Explicit fail-loud gap (documented, never faked): real ANKR
-//! WSS collector/external watcher transport (`WSS_TRANSPORT_UNAVAILABLE`).
+//! crypto crate). Explicit fail-loud gaps (documented, never faked):
+//! engine-side collector host / external watcher event-pump wiring; the M4
+//! production transports (ThreadedWsTransport / CurlRpc / CollectorRuntime)
+//! live in `richer-collector` (`ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` /
+//! `WSS_TRANSPORT_UNAVAILABLE` remain explicit fail-loud gaps).
 //! TrendFactors/preBuy whitelist pending OQ-M5-16.
 
 pub const CRATE_NAME: &str = "richer-engine";

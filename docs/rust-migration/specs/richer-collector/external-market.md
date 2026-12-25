@@ -1340,3 +1340,20 @@ richer-collector/src/
 | **K8-3** 依赖清单措辞统一 | 统一 `alloy` 仅 live adapter（签名/RPC/ABI）、`axum`/`tower-http` 仅 M6 `richer-web`、`tokio`/`tokio-tungstenite`/`reqwest`(或 hyper)/`scrypt`/`aes`/`cbc`/`zeroize`/`base64`/`hex` 仅生产 adapter/support 层；纯逻辑 crate 禁异步/网络/EVM/加密；三档（本文件/traders-live/abstract r5）与 core 一致 | §8.1/§8.4 item3 |
 | **K8-4** 验收/历史表清理 | §10.2 item1 改「O-15 CLOSED 裁定核对（无待评审签字）」；§10.2 checklist 改 O-15 CLOSED 核对（方案 A/自研 U256）；§13 B1/非阻断 #9/#10 同步更新，消除同文件旧双方案/依赖闸门矛盾 | §10.2/§13 |
 | **K5/K8-5** fixture 路径对齐实录音 | §7.3/§7.4 全部路径统一为已录制实路径 `rust/fixtures/collector/external-market/**`（8 文件/450 cases，commit `8a6a7bf2`；含 `external-market-wiring.json` 88 cases、`samples/ankr-bsc-ws-shape-anchor.json`、`large-manifest.json`）；明确 collector schema（`schemaVersion:1 + cases/expected`）非 `m5-engine-case/v1`，M5 接线不重录、不建 `eng-external-*`；M5 自有 engine fixture 按 traders-live §8.4 录制 | 头部修订记录/§7.3/§7.4 |
+
+---
+
+## 15. r5 附录：外盘生产 adapter 落地现状（2026-12-25，分支 `feat/m4-prod-adapters`）
+
+> 仅记当前落地状态/缺口/divergence 候选；不改本 spec 主体语义，不修改 `divergence.json`。
+
+- **复用同一 WSS/HTTP 传输**：`rust/crates/richer-collector/src/external_market/prod.rs`
+  - `AnkrWsSocketTransport` 实现 `ankr_ws_client::WsTransport`（create_socket/attach_handlers/ready_state/send/ping/close/terminate/remove_all_listeners），每个 socket id 持有 `ThreadedWsTransport`（与 collector core 共用 RFC6455 协议层/`openssl s_client` 安全 TLS 传输；key 不进 argv/日志）。
+  - `AnkrWatcherClient` = 纯状态机 `AnkrWsClient` + `AnkrWsSocketTransport` + `SimpleTimer`（`ankr_ws_client::Timer`，deadline = 注入 `Clock.now_ms()+delay`，绝对时刻 pop_due）；`pump(now_ms)` 按序：drain transport 事件→`on_open`/`on_message`/`on_socket_error`/`on_socket_close`→drain `ClientEvent`（`Notification` 入队）→到期 timer actions（Ping/Heartbeat/Reconnect/RpcTimeout/SubAck）→再 drain；`ClientEvent::Notification(name, log)` 经 `WatcherClientHandle::pump(now)` 返回给 host 喂 `watcher.on_client_notification(name,&log)`（`feed_watcher_notifications` 便捷函数）。
+  - `WatcherClientHandle`（`Rc<RefCell<AnkrWatcherClient>>` 克隆共享）实现 `WatcherWsClient`：`connect/stop/is_open/add_subscription/remove_subscription` 直连 `AnkrWsClient`；订阅 JSON 仍 `eth_subscribe` + pool 名 `pool:<pair>`，sub ack→sub_id 映射与 notification 分派由 `AnkrWsClient` 完成（订阅 ack 超时/重连退避/心跳保持 spec 语义）。
+  - `prod_evm_rpc(http_url)` 返回 `Rc<CurlRpc>`（实现 `EvmRpc`，safe-curl JSON-RPC HTTP，secret 进 `0600 -K` 文件不进 argv）；`resolve_prod_watcher_urls(cfg,env)` 对齐 `WatcherConfig.resolve`/`resolveAnkrUrls`（显式 `wsUrl`/`endpoint`/`httpUrl` + `ANKR_WS_URL`/`ANKR_HTTP_RPC_URL`，错误文案使用 `mask_ws_url` 不含 key）；`build_production_watcher(cfg,env,exp_id,clock,logger,on_price)` 一条龙构造 `ExternalMarketWatcher + WatcherClientHandle`。
+- **测试**：`rust/crates/richer-collector/tests/prod_adapters.rs::external_watcher_client_loopback_subscribe_notification`（loopback `ws://`：connect→Open→add_subscription(pool:<pair>)→服务器 ack+notification→pump 收到 `(pool:0xpair, log)`；`SimpleTimer` 绝对时刻调度断言）与 `threaded_ws_transport_tls_loopback_with_openssl_s_client`（TLS 共享传输）；零真实外网/真实 key。
+- **未闭合缺口 / divergence 候选**（未改 `divergence.json`）：
+  1. 引擎侧 `ExternalMarketWatcher` trait 无事件出口、`ExternalMarketFactory::create` 无价格回调注入点，`ProductionPortsFactory` 仍返回 `UnavailableExternalMarketFactory`（`WSS_TRANSPORT_UNAVAILABLE` 文案改为引擎事件泵缺口）；生产 watcher 需宿主显式周期调用 `WatcherClientHandle::pump(clock.now_ms())` 并喂 `on_client_notification`（或在后续切片增加引擎 watcher 事件泵/回调接口）。
+  2. `AnkrWatcherClient` 直接使用生产 `ThreadedWsTransport`（系统 `openssl s_client` 子进程）而非 tokio-tungstenite；若后续引入 O-15 批准 crate 可替换传输内部实现，`AnkrWsClient`/`WatcherWsClient` 契约不变。
+  3. 订阅 `add_subscription` 为同步返回（入队发送，失败通过 `ClientEvent::SubscribeError` 记录到 errors 队列；不接受 `WsClientError` 异步返回）；与 JS Promise 提前 resolve 语义的差异需在后续接线时确认（候选 divergence）。

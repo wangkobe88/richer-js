@@ -14,8 +14,12 @@
 //!
 //! Engine logic is built from injected `EnginePorts`; production wiring uses
 //! `richer_engine::r#abstract::live::adapters::prod` (safe curl PostgREST, RPC,
-//! trader factory, gate services, Telegram/sinks) and fails loud when the real
-//! ANKR WSS transport is missing instead of pretending collectors are running.
+//! trader factory, gate services, Telegram/sinks). The M4 production
+//! transports (ThreadedWsTransport / safe-curl JSON-RPC / CollectorRuntime)
+//! are implemented in `richer-collector`; non-dry-run still fails loud with
+//! `ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` until the engine-side collector host
+//! pump / FA+TokenPool+callbacks bridge is wired, instead of pretending
+//! collectors are running.
 
 use std::sync::{Arc, Mutex};
 
@@ -28,7 +32,7 @@ use richer_engine::r#abstract::live::adapters::prod::{
     ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle, SafeCurlTransport,
     Secp256k1WalletFactory, StdConsole, StdEnvConfig, StdLogger, StdThreeArgLogger,
     SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
-    UnavailableExternalMarketFactory, WSS_TRANSPORT_UNAVAILABLE,
+    UnavailableExternalMarketFactory, ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::{ChainRpc, LatencySink, NoopLatencySink, ThreeArgLogger};
 use richer_engine::r#abstract::status::build_startup_failed_patch;
@@ -851,7 +855,7 @@ impl EnginePortsFactory for ProductionPortsFactory {
             .unwrap_or_else(|| Value::Object(Map::new()));
         if !self.dry_run {
             return Err(format!(
-                "{WSS_TRANSPORT_UNAVAILABLE}：无法为实验 {experiment_id} 创建实时 collector（platform 需要 fourmeme/flap ANKR WSS）；可使用 --dry-run 仅做初始化校验或注入测试 collector"
+                "{ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE}（实验 {experiment_id}）；可使用 --dry-run 仅做初始化校验或注入测试 collector"
             ));
         }
         // Dry-run build is side-effect free: no curl spawn / no extra DB GET.

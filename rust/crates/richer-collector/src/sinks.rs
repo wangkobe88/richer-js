@@ -493,12 +493,28 @@ pub const WS_OPEN: u8 = 1;
 pub const WS_CLOSING: u8 = 2;
 pub const WS_CLOSED: u8 = 3;
 
+/// Transport-level WebSocket event delivered to the collector host loop.
+/// Production transports expose events through `WsTransport::poll_event`;
+/// fixture/in-memory transports may keep returning `None` and be driven
+/// directly via `Collector::on_ws_*`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WsEvent {
+    Open,
+    Text(String),
+    Close { code: i64, reason: String },
+    Error(String),
+}
+
 pub trait WsTransport {
     fn connect(&mut self, url: &str);
     fn send_text(&mut self, text: &str);
     fn ping(&mut self);
     fn close(&mut self);
     fn terminate(&mut self);
+    /// Non-blocking dequeue of the next transport event (production hosts).
+    fn poll_event(&mut self) -> Option<WsEvent> {
+        None
+    }
 }
 
 pub struct NoopWs;

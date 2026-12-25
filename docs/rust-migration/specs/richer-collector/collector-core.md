@@ -1267,3 +1267,45 @@ bin/backfill_token_creates.rs // S6 CLI 薄壳
 ---
 
 > 附：本 spec 所有行号基于基线 `093732b3`（`src/collectors`/`src/services/FourMemeFactorAggregator.js`/`src/trading-engine/implementations/FourMemeWssTradingEngine.js`/`config/default.json`/`scripts/backfill-token-creates.cjs` 零差异）；Node 探针与测试在本机 Node v23.4.0 复测（§11.1/§11.2）。
+
+---
+
+## 15. 附录：M4 生产 adapter 落地现状（2026-12-25，分支 `feat/m4-prod-adapters`）
+
+> 仅记当前落地状态/安全措施/未闭合缺口与 divergence 候选；不修改 `divergence.json`，不改变本 spec 主体语义与 fixture 契约。
+
+### 15.1 已落地（零新 cargo 依赖；沿用 O-15 允许的 adapter-only 边界）
+- **共享安全 HTTP 传输**：`rust/crates/richer-supabase/src/curl_transport.rs`（`SafeCurlTransport`/`RawHttpTransport`/`RawHttpResponse`/`build_curl_config`/`build_curl_args`/`write_curl_config_file`/`check_curl_available`）；`richer-engine::abstract::live::adapters::prod::curl_http` 改为 re-export（DIV-M6-008 安全先例下沉，collector 不反向依赖 engine）。URL/header/API key 只写 `0600` `curl -K` 临时文件（create_new + Drop 删除），不进 argv；body 走 stdin；exit 28→超时文案；无 shell 插值。
+- **JSON-RPC HTTP adapter**：`rust/crates/richer-collector/src/rpc.rs`
+  - `JsonRpcTransport`（可注入）→ `HttpJsonRpcTransport<T: RawHttpTransport>`（默认 `SafeCurlTransport`）→ `RpcClient`（JSON-RPC 2.0 编解码、HTTP 非 2xx/JSON-RPC error/超时 fail-loud、错误不泄露 URL）。
+  - `HttpRpcProvider` 实现 `sender_resolver::SrProvider`；`http_provider_factory()` 为 SenderResolver 每个 RPC URL 注入安全 curl provider（`eth_getTransactionByHash` / `eth_getBlockByNumber` 等原样经 `RpcClient::call`，保留 resolver core 的裸 verbose block 形状校验/failover/熔断/0x 解析）。
+  - `CurlRpc` 实现 `sinks::ChainRpc` **与** 外盘 `EvmRpc`：ether 兼容 ABI calldata/result 编解码（`getTokenInfo`/`_tokenInfos`/`getPair`/`getReserves`/`token0`/`getPool`/`liquidity`/`slot0`/`decimals`/`getAmountsOut`/`balanceOf`/`symbol`/`slot0`/`observations`）；`eth_getLogs` 编码（`address` 数组经 `get_logs`、单地址经 `get_logs_single`、`fromBlock`/`toBlock` 0x hex、`topics:[topic0]`，0x 块号/timestamp 解析）。
+  - **ANKR HTTP 路由**：`collector_rpc_from_env` 主 quote/PCS 读走 dataseed（对齐 JS `_pcsProvider`），`helper getTokenInfo` 与 `eth_getLogs`/回填 `eth_getBlockByNumber` 走 ANKR HTTP（`ANKR_WS_URL` 尾 key/`ANKR_API_KEY`）；实验级 `tokenCreateBackfill.rpcUrl` 经 `collector_rpc_for_platform` 优先覆盖 logs 端点（对齐 JS `_resolveTokenCreateBackfillRpcUrl`）。原 `backfill-token-creates` 二进制与 `token_create_backfill` 纯逻辑直接复用该 `ChainRpc`（chunk/maxBlocks/overlap/3 次重试/全成全写/错误 fail-loud 不变）。
+- **WebSocket 协议层**：`rust/crates/richer-collector/src/ws_protocol.rs` 纯 Rust RFC 6455：HTTP Upgrade 请求构造/响应校验、SHA-1 + base64 `Sec-WebSocket-Accept`、客户端掩码帧编码、服务端帧解析（7/16/64 位长度、分片重组、控制帧限制、ping/pong/close、UTF-8 校验、消息上限 16MiB 防 DoS）、`/dev/urandom` 密钥/掩码 fail-closed。
+- **生产 WSS 传输**：`rust/crates/richer-collector/src/ws_transport.rs` `ThreadedWsTransport` 实现 `sinks::WsTransport`（新增默认方法 `poll_event` 与 `sinks::WsEvent`，core 仅增量新增 `Collector::pump_ws` 分发 open/text/close/error，不改既有语义）：
+  - `ws://` 直连 `TcpStream`（loopback/测试）；`wss://` 通过系统 `openssl s_client` 子进程 TLS。
+  - **API key 不进 argv**：openssl argv 仅 `s_client -quiet -connect host:port -servername host -verify 5 -verify_return_error -verify_hostname host [-CAfile ...]`（纯 host/port/SNI，可加测试/私 CA 文件）；完整握手请求含 `/ws/<key>` 路径经 **stdin**（TLS）或 TCP 字节流发送；传输层不记录 URL，错误文案不含 path/key。
+  - 帧泵：掩码发送、自动 ping→pong、分片文本组装、close 回显与 code/reason 事件、connect 超时 watchdog（15s 默认，TLS 管道无 read timeout 时由 watchdog kill 子进程）、连接断开 emit Error+Close 由 collector core 原有重连退避重连；`close/terminate/Drop` 均 kill+wait 子进程/shutdown socket，无孤儿/僵尸进程；无 shell。
+  - 启动预检 `check_openssl_available()`：验证 `openssl version` 且 `s_client -help` 含 `-verify_hostname`/`-verify_return_error`（要求 OpenSSL 1.1.1+/3.x，失败显式报错）。
+  - 订阅仍由 collector core 发出（`newHeads` + `logs` 地址与 FM/FL topic0 白名单 + router 订阅），解码/两阶段 FA/SenderResolver/WssEventWriter 链路未改。
+- **生产 host 装配**：`rust/crates/richer-collector/src/collector_host.rs` `CollectorRuntime`（`RuntimeDeps` 可注入各 sink/transport）按平台构造 collector、共享 `SenderResolver`/`WssEventWriter`/`SharedDbClient`；`start/pump/stop/force_reconnect_all`；`pump` 顺序=transport 事件→collector 定时器→resolver 定时器+跨 collector 路由→eventWriter 重试；`stop` 保持红线顺序 eventWriter→resolver→collectors；`production_ws_factory`/`production_rpc_factory`/`production_db_factory_from_env` 提供默认生产实现。
+- **M5 侧**：`richer-engine::abstract::live::adapters::prod` 重新导出 `ProdCollectorRuntime`/`ProdCollectorRuntimeDeps`/`ProdSharedDbClient`/`ProdEventWriterHandle`，新增 `check_production_network_prereqs()`（curl + openssl 预检，不回显 URL/key）；`richer-cli` `ProductionPortsFactory` 非 dry-run 仍 fail-loud，但错误改为 `ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE`（明确剩余缺口：`AbstractEngine` 持有 FA/TokenPool/Callbacks 且 `Collector` trait 无宿主 pump 出口，引擎侧未接线）；`UnavailableExternalMarketFactory` 仍返回 `WSS_TRANSPORT_UNAVAILABLE` 但文案更新为引擎外盘事件泵缺口。
+
+### 15.2 测试（零真实外网 / 真实 key）
+- `rust/crates/richer-collector/tests/prod_adapters.rs`（15 用例，loopback 127.0.0.1 + 录制帧）：
+  - 协议/URL/安全 argv（`ws_protocol_sha1_accept_frames_and_validation`、`ws_url_security_and_openssl_args`）；
+  - `ThreadedWsTransport` loopback `ws://` 握手、分片、ping→pong、close、cleanup、重连（`threaded_ws_transport_loopback_roundtrip_and_cleanup`、`threaded_ws_transport_reconnect_after_peer_close`）；
+  - `wss://` 真实 TLS（本地自签 CA + python3 TLS WebSocket 服务，`openssl s_client` 子进程）：正常握手/收发/close + **无 CA 时证书校验必须失败且不泄露 key**（`threaded_ws_transport_tls_loopback_with_openssl_s_client`；若 runner 无 `openssl`/`python3` 则跳过）；
+  - CollectorRuntime + 生产 WS 端到端：订阅 `newHeads`+topic0 白名单 `logs`、TokenCreate+Purchase 经解码/回调/FA/TokenPool/hook（`collector_runtime_production_ws_end_to_end`）；Flap Portal 订阅地址/FL topic0 白名单 + TokenCreated/TokenBought 端到端（`collector_runtime_production_ws_flap_portal_subscription_end_to_end`）；SenderResolver 同连接 WSS bridge（id≥100 `eth_getTransactionByHash`）+ defer 两阶段 FA wallet 段（`collector_runtime_production_ws_sender_resolver_bridge_and_two_phase_fa`）；
+  - `CurlRpc` loopback HTTP：`eth_blockNumber`/`eth_getLogs`/`eth_getBlockByNumber`/helper/TM2/PCS V2+V3/router 全方法、`eth_call` blockTag、secret 不进 argv、`-K` 文件 0600 且 Drop 删除（`curl_rpc_loopback_end_to_end`）；
+  - 回填 chunks + 回调 + DB 去重（`backfill_curl_rpc_getlogs_chunks_loopback`）；
+  - SenderResolver `http_provider_factory` loopback `eth_getTransactionByHash` 解析（`sender_resolver_http_provider_loopback`）；`eth_getBlockByNumber(hex, true)` 裸 verbose 块预取形状退化 failover→单行 tx 反查（`sender_resolver_http_block_prefetch_shape_failover_loopback`）；
+  - JSON-RPC error/HTTP 502 fail-loud 映射（`http_json_rpc_transport_maps_errors_loopback`、`rpc_client_injected_transport_error_mapping`）。
+- 既有 collector fixtures/单测、engine 全部测试保持通过；`RUSTFLAGS="-D warnings" cargo check -p richer-collector -p richer-engine --offline` 0 warning；生产 src 禁用模式扫描 0 命中；`cargo test -p richer-cli` 中 `tools_cli7` 因基线树缺 `config/strategy-packs`（未跟踪）失败，与本切片无关。
+
+### 15.3 未闭合缺口 / divergence 候选（未改 `divergence.json`）
+1. **引擎 collector 宿主接线缺失**（`ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE`）：真实传输与 `CollectorRuntime` 已可构造并测试，但 `AbstractEngine` 与 `ProductionPortsFactory` 之间尚无共享 FA/TokenPool/Callbacks 的对象所有权方案与主循环 pump 定时器；生产非 dry-run 仍显式 fail-loud，不伪装已连接。后续切片需设计 collector host 与 engine 的共享/回调桥并补 pump interval（或改 engine 主循环 tick）。
+2. **外盘引擎事件泵缺失**（`WSS_TRANSPORT_UNAVAILABLE` 文案已更新）：`richer-collector::external_market::prod` 已提供生产 watcher/client（见 external-market spec 附录），但引擎 `ExternalMarketWatcher` trait 无事件/通知出口、`ExternalMarketFactory::create` 不接收价格回调，`ProductionPortsFactory` 仍使用 `UnavailableExternalMarketFactory`。
+3. **TLS adapter 采用系统 `openssl s_client` 子进程**（因 offline workspace 无可用的 tokio-tungstenite/rustls 依赖缓存；与 M5/M6 已接受的 `curl` 子进程先例一致）：后续若引入 O-15 批准的网络 crate，可用同 trait 替换 `ThreadedWsTransport` 内部实现，接口/测试保持。需在 divergence 台账登记候选（安全审计项见 §15.1）。
+4. **`tm2_token_infos` 固定使用默认 TokenManager2 地址**（`FM_DEFAULT_TOKEN_MANAGER_V2`）；实验自定义 `contracts.tokenManagerV2` 时需要 adapter 显式配置入口（当前生产默认配置一致）。
+5. **测试用 TLS loopback 依赖 runner 的 `openssl` + `python3`**（缺失则跳过，其余 loopback 测试不依赖外部工具）。新增外部命令仅 `openssl`（`curl` 已为 M5 依赖）；无新 cargo crate、无新环境变量/真实 key。
