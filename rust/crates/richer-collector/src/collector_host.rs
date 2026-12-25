@@ -272,8 +272,9 @@ impl CollectorRuntime {
         std::mem::take(&mut self.swallowed_resolved)
     }
 
-    /// Stop in red-line order: eventWriter -> senderResolver -> collectors.
-    pub fn stop(&mut self) {
+    /// Stop step 1 (red-line order): eventWriter. Idempotent (`WssEventWriter::stop`
+    /// guards `stopped`), flushes pending retry queue using the shared DB.
+    pub fn stop_event_writer(&mut self) {
         let now = self.clock.now_ms();
         if let Some(handle) = &self.event_writer {
             let mut db = handle.db.clone();
@@ -283,13 +284,30 @@ impl CollectorRuntime {
                 handle.logger.as_ref(),
             );
         }
-        let mut resolver = self.resolver.take();
-        if let Some(r) = resolver.as_mut() {
+    }
+
+    /// Stop step 2 (red-line order): senderResolver. Stops the shared resolver,
+    /// routes residual/in-flight resolved rows into their owning collectors
+    /// (which feed FA wallet + tick buffer) and leaves the (stopped) resolver in
+    /// place so step 3 `stop_collectors` can pass it to `Collector::stop`.
+    pub fn stop_sender_resolver(&mut self) {
+        if let Some(r) = self.resolver.as_mut() {
             r.stop();
             let rows = r.drain_resolved();
-            let unmatched = Collector::route_resolved_rows_to_collectors(&mut self.collectors, rows);
-            self.absorb_unmatched(unmatched);
-            self.route_unmatched();
+            if !rows.is_empty() {
+                let unmatched =
+                    Collector::route_resolved_rows_to_collectors(&mut self.collectors, rows);
+                self.absorb_unmatched(unmatched);
+                self.route_unmatched();
+            }
+        }
+    }
+
+    /// Stop step 3 (red-line order): collectors. Each collector flushes its tick
+    /// buffer after draining residual resolver rows.
+    pub fn stop_collectors(&mut self) {
+        let mut resolver = self.resolver.take();
+        if let Some(r) = resolver.as_mut() {
             for c in self.collectors.iter_mut() {
                 c.stop(Some(r));
             }
@@ -301,6 +319,13 @@ impl CollectorRuntime {
         self.collectors.clear();
         self.resolver = None;
         self.started = false;
+    }
+
+    /// Stop in red-line order: eventWriter -> senderResolver -> collectors.
+    pub fn stop(&mut self) {
+        self.stop_event_writer();
+        self.stop_sender_resolver();
+        self.stop_collectors();
     }
 
     pub fn is_started(&self) -> bool {
@@ -325,6 +350,62 @@ impl CollectorRuntime {
             }
         }
         0.0
+    }
+
+    pub fn collector_for_platform(&self, platform: Platform) -> Option<&Collector> {
+        self.collectors.iter().find(|c| c.platform == platform)
+    }
+
+    pub fn collector_for_platform_mut(&mut self, platform: Platform) -> Option<&mut Collector> {
+        self.collectors.iter_mut().find(|c| c.platform == platform)
+    }
+
+    pub fn get_last_message_at_for(&self, platform: Platform) -> Option<f64> {
+        self.collector_for_platform(platform)
+            .and_then(|c| c.get_last_message_at())
+    }
+
+    pub fn get_bnb_usd_for(&self, platform: Platform) -> f64 {
+        self.collector_for_platform(platform)
+            .map(|c| c.get_bnb_usd())
+            .unwrap_or(0.0)
+    }
+
+    pub fn get_stats_for(&self, platform: Platform) -> Option<Value> {
+        self.collector_for_platform(platform).map(|c| c.get_stats())
+    }
+
+    pub fn get_start_time_for(&self, platform: Platform) -> Option<f64> {
+        self.collector_for_platform(platform)
+            .and_then(|c| c.stats.start_time)
+    }
+
+    /// Force reconnect only the collector for `platform` (engine WSS down guard
+    /// operates per platform); pumps immediately so the reconnect is pushed out.
+    pub fn force_reconnect_platform(&mut self, platform: Platform) {
+        let mut need_pump = false;
+        if let Some(r) = self.resolver.as_mut() {
+            for c in self.collectors.iter_mut() {
+                if c.platform == platform {
+                    let _ = c.force_reconnect(Some(r));
+                    need_pump = true;
+                }
+            }
+        } else {
+            for c in self.collectors.iter_mut() {
+                if c.platform == platform {
+                    let _ = c.force_reconnect(None);
+                    need_pump = true;
+                }
+            }
+        }
+        if need_pump {
+            for c in self.collectors.iter_mut() {
+                if c.platform == platform {
+                    c.pump_ws(self.resolver.as_mut());
+                }
+            }
+        }
     }
 
     pub fn force_reconnect_all(&mut self) {

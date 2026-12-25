@@ -276,6 +276,7 @@ pub struct AnkrWatcherClient {
     pub timer: SimpleTimer,
     clock: Rc<dyn Clock>,
     notifications: Arc<Mutex<VecDeque<(String, Value)>>>,
+    subscribed: Arc<Mutex<VecDeque<String>>>,
     errors: Arc<Mutex<VecDeque<String>>>,
     last_now: f64,
 }
@@ -309,6 +310,7 @@ impl AnkrWatcherClient {
             timer,
             clock,
             notifications: Arc::new(Mutex::new(VecDeque::new())),
+            subscribed: Arc::new(Mutex::new(VecDeque::new())),
             errors: Arc::new(Mutex::new(VecDeque::new())),
             last_now: 0.0,
         })
@@ -320,6 +322,10 @@ impl AnkrWatcherClient {
 
     pub fn errors_queue(&self) -> Arc<Mutex<VecDeque<String>>> {
         self.errors.clone()
+    }
+
+    pub fn subscribed_queue(&self) -> Arc<Mutex<VecDeque<String>>> {
+        self.subscribed.clone()
     }
 
     fn push_transport_events(&mut self) {
@@ -358,6 +364,13 @@ impl AnkrWatcherClient {
                 ClientEvent::Notification(name, log) => {
                     if let Ok(mut q) = self.notifications.lock() {
                         q.push_back((name, log));
+                    }
+                }
+                ClientEvent::Subscribed(name, _result) => {
+                    // JS wsClient 'subscribed' event -> watcher.handleSubscribed(name)
+                    // (re-anchors cursor on reconnect/subscribe ack).
+                    if let Ok(mut q) = self.subscribed.lock() {
+                        q.push_back(name);
                     }
                 }
                 ClientEvent::Error { name, message } => {
@@ -427,6 +440,16 @@ impl AnkrWatcherClient {
         out
     }
 
+    pub fn drain_subscribed(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(mut q) = self.subscribed.lock() {
+            while let Some(name) = q.pop_front() {
+                out.push(name);
+            }
+        }
+        out
+    }
+
     pub fn clock_now(&self) -> f64 {
         self.clock.now_ms()
     }
@@ -437,14 +460,17 @@ impl AnkrWatcherClient {
 pub struct WatcherClientHandle {
     inner: Rc<RefCell<AnkrWatcherClient>>,
     notifications: Arc<Mutex<VecDeque<(String, Value)>>>,
+    subscribed: Arc<Mutex<VecDeque<String>>>,
 }
 
 impl WatcherClientHandle {
     pub fn new(inner: Rc<RefCell<AnkrWatcherClient>>) -> Self {
         let notifications = inner.borrow().notifications_queue();
+        let subscribed = inner.borrow().subscribed_queue();
         Self {
             inner,
             notifications,
+            subscribed,
         }
     }
 
@@ -516,6 +542,18 @@ impl WatcherClientHandle {
         if let Ok(mut q) = self.notifications.lock() {
             while let Some(item) = q.pop_front() {
                 out.push(item);
+            }
+        }
+        out
+    }
+
+    /// Drain subscription-ack names (`ClientEvent::Subscribed`) so the host can
+    /// call `ExternalMarketWatcher::handle_subscribed` after `pump`.
+    pub fn drain_subscribed(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(mut q) = self.subscribed.lock() {
+            while let Some(name) = q.pop_front() {
+                out.push(name);
             }
         }
         out

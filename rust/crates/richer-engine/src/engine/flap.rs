@@ -55,6 +55,11 @@ impl FlapWssTradingEngine {
         self.inner.on_factors_updated(token_address, factors, tick);
     }
 
+    /// Host pump cycle (collectors -> bridge ops -> external watcher -> FA events).
+    pub fn pump_host(&mut self) {
+        self.inner.pump_host_cycle();
+    }
+
     pub fn drain_fa_events(&mut self) {
         let events = self.inner.ports.fa.drain_events();
         for ev in events {

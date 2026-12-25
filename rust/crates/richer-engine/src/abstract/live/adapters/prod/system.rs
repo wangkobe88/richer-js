@@ -181,6 +181,13 @@ impl StdEnvConfig {
         }
         Self { vars }
     }
+
+    /// Collector crate `EnvConfig` mirror (same resolved env incl. dotenv fill).
+    pub fn to_collector_env(&self) -> richer_collector::config::EnvConfig {
+        richer_collector::config::EnvConfig {
+            vars: self.vars.clone(),
+        }
+    }
 }
 
 impl EnvConfig for StdEnvConfig {
@@ -510,6 +517,9 @@ impl EventSink for ProdEventSink {
 /// in this offline workspace. DIV-M4-001 degraded retry path handles the error.
 pub struct UnavailableExternalMarketFactory;
 
+/// Legacy fail-loud placeholder retained for explicit fallback callers/tests;
+/// production `ProductionPortsFactory` now wires the real
+/// `ProdExternalMarketFactory` (`build_production_watcher` + host pump).
 pub const WSS_TRANSPORT_UNAVAILABLE: &str = "WSS_TRANSPORT_UNAVAILABLE: 引擎侧外盘/采集接线未完成（richer-collector 已提供 ThreadedWsTransport + safe-curl JSON-RPC + prod WatcherClientHandle；但引擎 ExternalMarketWatcher trait 无价格事件泵出口、Collector trait 无宿主 pump/回调桥）；拒绝伪装为已连接采集";
 
 /// Explicit remaining M5 wiring gap: engines' `Collector` trait objects are
@@ -519,6 +529,11 @@ pub const WSS_TRANSPORT_UNAVAILABLE: &str = "WSS_TRANSPORT_UNAVAILABLE: 引擎�
 /// `richer_collector::collector_host::CollectorRuntime` are implemented and
 /// tested; this error prevents pretending collectors are running.
 pub const ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE: &str = "ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE: 真实 ANKR WSS/HTTP 传输已实现（richer-collector::ws_transport::ThreadedWsTransport / rpc::CurlRpc / collector_host::CollectorRuntime），但引擎侧尚未接线：ProductionPortsFactory 无法与 AbstractEngine 共享 FA/TokenPool/Callbacks 与主循环 pump（Collector trait 无 pump 出口）；拒绝伪装为已连接采集";
+
+/// Explicit fail-loud error for missing/invalid collector DB configuration in
+/// production non-dry-run startup (never silently degrade to `UnavailableDb`:
+/// tick/event writes would pile up and token_create rows would be lost).
+pub const COLLECTOR_HOST_DB_CONFIG_ERROR: &str = "COLLECTOR_HOST_DB_CONFIG_ERROR: collector 持久化 DB 配置缺失/非法（需 SUPABASE_URL + SUPABASE_SERVICE_KEY/ANON_KEY）；拒绝以 UnavailableDb 降级启动";
 
 impl crate::traits::ExternalMarketFactory for UnavailableExternalMarketFactory {
     fn create(

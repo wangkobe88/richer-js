@@ -24,7 +24,7 @@ use richer_core::timer::{FakeScheduler, FiredTimer, TimerHandle, TimerKind, Time
 use richer_engine::r#abstract::lifecycle::{EngineMode, EnginePorts};
 use richer_engine::r#abstract::live::adapters::prod::{
     HttpRequest, PostgrestStore, RawHttpResponse, RawHttpTransport, StdEnvConfig, SupabaseConfig,
-    ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
+    COLLECTOR_HOST_DB_CONFIG_ERROR,
 };
 use richer_engine::r#abstract::live::adapters::ManualTradeStore;
 use richer_engine::traits::{
@@ -341,6 +341,7 @@ struct FakeCollector {
     log: Arc<Mutex<Vec<String>>>,
     starts: Arc<AtomicUsize>,
     stops: Arc<AtomicUsize>,
+    pumps: Arc<AtomicUsize>,
 }
 
 impl Collector for FakeCollector {
@@ -377,6 +378,9 @@ impl Collector for FakeCollector {
     }
     fn platform_label(&self) -> &str {
         &self.label
+    }
+    fn pump(&mut self) {
+        self.pumps.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -524,6 +528,7 @@ struct FakePortsFactory {
     log: Arc<Mutex<Vec<String>>>,
     collector_starts: Arc<AtomicUsize>,
     collector_stops: Arc<AtomicUsize>,
+    collector_pumps: Arc<AtomicUsize>,
     built: Arc<AtomicUsize>,
     fail: Arc<Mutex<Option<String>>>,
     with_collector: bool,
@@ -543,6 +548,7 @@ impl FakePortsFactory {
             log,
             collector_starts: Arc::new(AtomicUsize::new(0)),
             collector_stops: Arc::new(AtomicUsize::new(0)),
+            collector_pumps: Arc::new(AtomicUsize::new(0)),
             built: Arc::new(AtomicUsize::new(0)),
             fail: Arc::new(Mutex::new(None)),
             with_collector: true,
@@ -590,6 +596,7 @@ impl EnginePortsFactory for FakePortsFactory {
                 log: self.log.clone(),
                 starts: self.collector_starts.clone(),
                 stops: self.collector_stops.clone(),
+                pumps: self.collector_pumps.clone(),
             }));
         }
         ports.event_writer = Some(Box::new(FakeEventWriter {
@@ -1029,6 +1036,23 @@ fn virtual_run_timer_loop_fires_snapshot_interval() {
 }
 
 #[test]
+fn real_run_loop_pumps_collector_host_each_iteration() {
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    let mut args = default_args();
+    args.max_runtime_ms = Some(40);
+    let mut loop_ = richer_cli::engine::RealRunLoop {
+        timer: richer_cli::engine::SharedRealTimer::new(),
+        poll_interval_ms: 5,
+    };
+    let code = run_app(&mut h, &args, &mut loop_);
+    assert_eq!(code, EXIT_OK);
+    assert!(
+        h.factory.collector_pumps.load(Ordering::SeqCst) > 0,
+        "RealRunLoop must pump collectors via engine.pump_host each iteration"
+    );
+}
+
+#[test]
 fn run_engine_alias_virtual_writes_running_once_via_start() {
     let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
     let mut args = default_args();
@@ -1093,7 +1117,7 @@ impl RawHttpTransport for NoopTransport {
 }
 
 #[test]
-fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
+fn production_ports_factory_dry_run_zero_io_and_real_collector_host_wiring() {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let store = PostgrestStore::new(
         SupabaseConfig {
@@ -1113,9 +1137,9 @@ fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
     let factory = ProductionPortsFactory {
         store: store.clone(),
         base_root: json!({"fourmemeWs": {"signalDebounceMs": 1500}}),
-        env,
+        env: env.clone(),
         dry_run: true,
-        timer,
+        timer: timer.clone(),
     };
     let ports = factory
         .build(&row, EngineMode::Virtual, EngineKind::FourMeme)
@@ -1141,21 +1165,104 @@ fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
     assert!(ports.event_sink.is_some());
     assert!(ports.alert_sink.is_some());
     assert!(ports.collectors.is_empty());
-    assert!(requests.lock().unwrap().is_empty(), "build must be zero-I/O");
+    assert!(ports.event_writer.is_none());
+    assert!(ports.sender_resolver.is_none());
+    assert!(requests.lock().unwrap().is_empty(), "dry-run build must be zero-I/O");
 
-    // Non-dry-run production start fails loud on the missing ANKR WSS transport.
-    let factory_live = ProductionPortsFactory {
-        store,
+    // Non-dry-run real production wiring: builds the collector host (construction
+    // only, zero network/curl spawn) with shared writer/resolver/collectors and
+    // the production external watcher factory.
+    let env_with_db = StdEnvConfig::from_pairs(&[
+        ("SUPABASE_URL", "http://127.0.0.1:1"),
+        ("SUPABASE_SERVICE_KEY", "svc-test"),
+        ("ANKR_WS_URL", "ws://127.0.0.1:1/ws/LOOPBACKSECRET"),
+    ]);
+    let base_root = json!({
+        "fourmemeWs": {"signalDebounceMs": 1500},
+        "senderResolve": {"enabled": true}
+    });
+    let factory_real = ProductionPortsFactory {
+        store: store.clone(),
+        base_root: base_root.clone(),
+        env: env_with_db.clone(),
+        dry_run: false,
+        timer: timer.clone(),
+    };
+    let mut ports = factory_real
+        .build(&row, EngineMode::Virtual, EngineKind::FourMeme)
+        .expect("non-dry-run production ports build");
+    assert_eq!(ports.collectors.len(), 1, "fourmeme collector host must be wired");
+    assert_eq!(ports.collectors[0].platform_label(), "fourmeme");
+    assert!(ports.event_writer.is_some(), "shared WssEventWriter adapter missing");
+    assert!(ports.sender_resolver.is_some(), "shared SenderResolver adapter missing");
+    assert!(ports.external_market_factory.is_some());
+    assert!(requests.lock().unwrap().is_empty(), "build must not perform DB HTTP");
+    // External factory constructs a production watcher from explicit config
+    // without connecting/curling (start/pump drive I/O later).
+    let mut ext_factory = ports.external_market_factory.take().unwrap();
+    let watcher = ext_factory
+        .create(
+            "exp-prod",
+            &json!({
+                "enabled": true,
+                "drawdownSellPct": 25,
+                "wsUrl": "ws://127.0.0.1:1/ws/LOOPBACKSECRET",
+                "httpUrl": "http://127.0.0.1:1/"
+            }),
+        )
+        .expect("production watcher factory create without network");
+    assert!(!watcher.is_watching("0xabc"));
+
+    // Both-platform experiment wires both collectors sharing one runtime.
+    let row_both = json!({
+        "id": "exp-both",
+        "config": {"platform": "both", "tradeAmount": 0.1, "strategyId": "pack-prod"}
+    });
+    let ports_both = factory_real
+        .build(&row_both, EngineMode::Virtual, EngineKind::FourMeme)
+        .expect("both platforms collector host build");
+    let labels: Vec<String> = ports_both
+        .collectors
+        .iter()
+        .map(|c| c.platform_label().to_string())
+        .collect();
+    assert_eq!(labels, vec!["fourmeme".to_string(), "flap".to_string()]);
+
+    // Flap-only experiment selects flap collector and engine.
+    let row_flap = json!({
+        "id": "exp-flap",
+        "config": {"platform": "flap", "tradeAmount": 0.1, "strategyId": "pack-prod"}
+    });
+    let ports_flap = factory_real
+        .build(&row_flap, EngineMode::Virtual, EngineKind::Flap)
+        .expect("flap collector host build");
+    assert_eq!(ports_flap.collectors.len(), 1);
+    assert_eq!(ports_flap.collectors[0].platform_label(), "flap");
+
+    // Missing collector DB config fails loud (never degrade to UnavailableDb).
+    let factory_bad_env = ProductionPortsFactory {
+        store: store.clone(),
         base_root: json!({}),
         env: StdEnvConfig::from_pairs(&[]),
         dry_run: false,
-        timer: richer_cli::engine::SharedRealTimer::new(),
+        timer: timer.clone(),
     };
-    let err = match factory_live.build(&row, EngineMode::Virtual, EngineKind::FourMeme) {
+    let err = match factory_bad_env.build(&row, EngineMode::Virtual, EngineKind::FourMeme) {
         Err(e) => e,
-        Ok(_) => panic!("expected WSS unavailable error"),
+        Ok(_) => panic!("expected explicit DB config error"),
     };
-    assert!(err.contains(ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE), "{err}");
+    assert!(err.contains(COLLECTOR_HOST_DB_CONFIG_ERROR), "{err}");
+
+    // gang platform is explicitly rejected at collector host build.
+    let row_gang = json!({
+        "id": "exp-gang",
+        "config": {"platform": "gang", "tradeAmount": 0.1, "strategyId": "pack-prod"}
+    });
+    let err = match factory_real.build(&row_gang, EngineMode::Virtual, EngineKind::FourMeme) {
+        Err(e) => e,
+        Ok(_) => panic!("expected gang platform rejection"),
+    };
+    assert!(err.contains("COLLECTOR_HOST_PLATFORM_ERROR"), "{err}");
 }
 
 // ───────────────────────────── backtest production repo ─────────────────────────────

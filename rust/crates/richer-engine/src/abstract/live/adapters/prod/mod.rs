@@ -17,6 +17,7 @@ pub use richer_supabase::{HttpRequest, SupabaseConfig};
 pub mod analysis_db;
 pub mod chain;
 pub mod curl_http;
+pub mod external_market;
 pub mod gate;
 pub mod postgrest;
 pub mod postgrest_repos;
@@ -44,14 +45,18 @@ pub use system::{
     CurlTelegramHttp, EngineLockManager, ProdAlertSink, ProdEventSink, StdConsole, StdEnvConfig,
     StdFileSystem, StdLogger, StdProcessProbe, StdRosterLoader, StdThreeArgLogger,
     SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
-    UnavailableExternalMarketFactory, ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
-    WSS_TRANSPORT_UNAVAILABLE,
+    UnavailableExternalMarketFactory, COLLECTOR_HOST_DB_CONFIG_ERROR,
+    ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE, WSS_TRANSPORT_UNAVAILABLE,
 };
 pub use richer_collector::collector_host::{
     CollectorRuntime as ProdCollectorRuntime, EventWriterHandle as ProdEventWriterHandle,
     RuntimeDeps as ProdCollectorRuntimeDeps, SharedDbClient as ProdSharedDbClient,
 };
 pub use trader_factory::{ProdTraderAdapter, ProdTraderFactory};
+pub use external_market::{
+    collector_env_from_std, watcher_config_from_external_market, EngineProdExternalMarketWatcher,
+    ProdExternalMarketFactory, WatcherClockFromEngine,
+};
 
 /// Production startup preflight for the M4 network adapters (safe curl +
 /// strict openssl s_client). Not called on `--dry-run` (zero-spawn contract).

@@ -20,6 +20,7 @@
 //! secp256k1 signing remain explicit fail-loud gaps.
 
 pub mod buy_path;
+pub mod collector_bridge;
 pub mod external;
 pub mod fp_retry;
 pub mod gate_orchestrator;

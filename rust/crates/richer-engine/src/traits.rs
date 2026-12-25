@@ -345,6 +345,53 @@ pub struct PulledTicks {
     pub partial: bool,
 }
 
+/// Ordered host-bridge operation produced by the collector host (production
+/// `CollectorRuntime` bridge). Drained by `AbstractEngine::pump_host_cycle`
+/// after pumping collectors and applied in order before FA `factorsUpdated`
+/// events are drained:
+/// - `TokenPool*` mirror JS shared `this._tokenPool` mutations (collector
+///   `_handleTokenCreate` addToken / `_emitTick` updatePrice) because the
+///   engine owns `TokenPool` by value;
+/// - `TokenCreate` / `BackfillTokenCreate` / `Graduation` / `QuoteSet` mirror
+///   the JS collector callbacks (`onTokenCreate` -> eventWriter enqueue +
+///   `_handleNewToken`, etc.).
+#[derive(Debug, Clone, PartialEq)]
+pub enum CollectorHostOp {
+    TokenPoolAdd {
+        token: String,
+        chain: String,
+        platform: String,
+        data_source: String,
+        name: String,
+        symbol: String,
+        created_at: f64,
+        current_price_usd: Option<f64>,
+        creator_address: String,
+    },
+    TokenPoolUpdatePrice {
+        token: String,
+        chain: String,
+        price_usd: f64,
+        received_at_ms: f64,
+    },
+    TokenCreate {
+        platform: String,
+        info: Value,
+    },
+    BackfillTokenCreate {
+        platform: String,
+        info: Value,
+    },
+    Graduation {
+        platform: String,
+        info: Value,
+    },
+    QuoteSet {
+        platform: String,
+        info: Value,
+    },
+}
+
 /// Collector handle (M4 implementation injected).
 pub trait Collector {
     fn start(&mut self) -> Result<(), String>;
@@ -363,6 +410,15 @@ pub trait Collector {
     }
     fn force_reconnect(&mut self) -> Result<(), String>;
     fn platform_label(&self) -> &str;
+    /// Host pump tick (production bridge drives `CollectorRuntime::pump`:
+    /// transport events -> collector timers -> shared resolver -> writer retry).
+    /// Default no-op for injected fakes/tests.
+    fn pump(&mut self) {}
+    /// Drain ordered host-bridge operations accumulated since the last call.
+    /// Default empty for injected fakes/tests.
+    fn drain_host_ops(&mut self) -> Vec<CollectorHostOp> {
+        Vec::new()
+    }
 }
 
 pub trait SenderResolverHandle {
@@ -561,6 +617,15 @@ pub trait ExternalMarketWatcher {
             .map_err(WatchError::message)
     }
     fn unwatch(&mut self, token_address: &str);
+    /// Host pump tick for watcher clients that own a transport/timer pump
+    /// (production `WatcherClientHandle::pump(now)` + `on_client_notification`
+    /// feeding). Default no-op for injected fakes/tests.
+    fn pump(&mut self) {}
+    /// Drain engine-facing price events emitted by the watcher since the last
+    /// call (production `on_price` queue). Default empty for injected fakes.
+    fn drain_price_events(&mut self) -> Vec<ExternalPriceEvent> {
+        Vec::new()
+    }
 }
 
 /// DIV-M4-001: constructs a fresh watcher when the initial construction failed
