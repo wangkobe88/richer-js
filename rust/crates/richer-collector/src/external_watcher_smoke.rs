@@ -15,10 +15,13 @@
 //!   buy/sell counts, price/amount ranges, watcher price events, decode/errors,
 //!   reconnect/subscribe-ack counters).
 //! - **Zero side effects**: no DB client, no `WssEventWriter`, no sender
-//!   resolver, no experiment changes, no orders, no files written. The only
-//!   network traffic is the read-only JSON-RPC HTTP calls made by the
-//!   production watcher during pool discovery/anchor/quote-rate resolution and
-//!   the single pool-level WSS session.
+//!   resolver, no experiment changes, no orders, no persistent product files
+//!   written. (Production `CurlRpc` → `SafeCurlTransport` writes a transient
+//!   0600 `curl -K` config per HTTP JSON-RPC call and removes it via RAII; the
+//!   smoke tool itself writes no files.) The only network traffic is the
+//!   read-only JSON-RPC HTTP calls made by the production watcher during pool
+//!   discovery/anchor/quote-rate resolution and the single pool-level WSS
+//!   session.
 //! - Secrets: endpoints are never printed in full. Reports carry only
 //!   [`RedactedEndpoint`] (`mask_ws_url` + host) and the HTTP host (no path or
 //!   query); error/detail/logger strings are scrubbed with URL secret
@@ -1260,8 +1263,8 @@ fn pump_once(
 /// Run one read-only external-market watcher smoke session.
 ///
 /// Network traffic: production `CurlRpc` JSON-RPC calls for discovery/anchor
-/// and a single pool-level `logs` WSS subscription. No DB/order/file side
-/// effects.
+/// and a single pool-level `logs` WSS subscription. No DB/order/persistent-file
+/// side effects (transient 0600 `curl -K` config is removed via RAII).
 pub fn run_watcher_smoke(
     request: &WatcherSmokeRequest,
     env: &EnvConfig,
@@ -1594,11 +1597,7 @@ pub fn run_watcher_smoke(
         platform: watch.platform.clone(),
         endpoint: Some(endpoint),
         http_host,
-        discovery_mode: if pair_req.is_some() {
-            "provided_pair".to_string()
-        } else {
-            "factory_get_pair".to_string()
-        },
+        discovery_mode: watch.discovery_source.to_string(),
         duration_requested_ms: opts.duration_ms,
         session_elapsed_ms,
         connect_elapsed_ms: state.connect_elapsed_ms,

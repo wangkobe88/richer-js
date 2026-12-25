@@ -6,7 +6,7 @@
 - 工具代码提交：`001bdaa77ff0c4f9b6fa629e423dc30323fb3122`（`feat(richer-collector): M4 external watcher read-only smoke tool (library + example + loopback tests)`）；并行 QA 已将其合入 main（合并提交 `3241ed73518dc2cbee819b41561c94e910c0998d`，其第二父为初始代码提交，第一父 `d5ee16c9d`）
 - 本地报告/证据提交：本分支 docs 提交（`git log -- docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md`）
 - 182 实测被测快照：**最新 main `ae06a290d015e44d783ab8b82b5721ed20c166a6`**（含本工具代码，隔离 worktree `/home/ubuntu/richer-js-m4watcher`；`git status --porcelain` 0 行）
-- **结论：182 真实外网只读烟测成功（范围限定）**——生产 `build_production_watcher` / `AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport`（`openssl s_client` 严格 TLS）+ 安全 curl `CurlRpc` 真实连接 `rpc.ankr.com:443`，完成一个已毕业代币池的 `factory.getPair` 发现 + 单池 `Swap`/`Sync` 订阅 + 30s 实时解码（2 笔真实买入），以及一个高活跃 PCS V2 控制池的 20s 实时解码（真实买/卖）；零 DB/零发单/零写文件/无密钥泄露。同时发现 1 项非阻断诊断（启动后未 pump 即 watch 导致重复 `eth_subscribe` 与重复通知，watcher stale 去重后价格事件正确）。**不构成 M4 Gate 4 完成，不标 Gate 4 通过。**
+- **结论：182 真实外网只读烟测成功（范围限定）**——生产 `build_production_watcher` / `AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport`（`openssl s_client` 严格 TLS）+ 安全 curl `CurlRpc` 真实连接 `rpc.ankr.com:443`，完成一个已毕业代币池的 `factory.getPair` 发现 + 单池 `Swap`/`Sync` 订阅 + 30s 实时解码（2 笔真实买入），以及一个高活跃 PCS V2 控制池的 20s 实时解码（真实买/卖）；零 DB/零发单/无持久化产物文件写入（生产 `CurlRpc` 每次 HTTP JSON-RPC 写瞬时 0600 `curl -K` 配置，RAII 删除；工具本身不写文件）/无密钥泄露。同时发现 1 项非阻断诊断（启动后未 pump 即 watch 导致重复 `eth_subscribe` 与重复通知，watcher stale 去重后价格事件正确）。**不构成 M4 Gate 4 完成，不标 Gate 4 通过。**
 
 ## 1. 182 环境、首次跳过与最终执行闸门
 
@@ -29,7 +29,7 @@
 
 - `rust/crates/richer-collector/src/external_watcher_smoke.rs`（库）：`run_watcher_smoke(&WatcherSmokeRequest, &EnvConfig, &WatcherSmokeOptions)` 用生产 `resolve_prod_watcher_urls` + `build_production_watcher`（`AnkrWatcherClient` / `WatcherClientHandle` / `ThreadedWsTransport` / `CurlRpc` + `ExternalMarketWatcher`）；`token` 必填，`pair`/`quote`/`platform` 可选（缺省 `factory.getPair(token, quote ?? WBNB)` 发现；给 pair 走 `dexPool` 校验）；只创建 `pool:<pair>` 的 `eth_subscribe ["logs", {"address": pair, "topics": [[V2_SWAP, V2_SYNC]]}]`（绝不订阅全局 factory/router）；`pump` 复刻引擎桥顺序（`handle.pump` → 先 `drain_subscribed` 喂 `handle_subscribed` → 再喂 `on_client_notification` → `drain_errors` 按 close/error 喂 `on_client_close`/`on_client_error`）。
 - 计数两路：① watcher `on_price` 回调（total/by_kind/swap buy·sell/price_quote·price_bnb 范围/末值/distinct tx·block/区块范围/脱敏样本）；② 喂 watcher 前用生产 `swap_decoder`（`decode_v2_swap`/`swap_from_v2`/`decode_v2_sync_data`/`classify_topic0`）独立统计 sync/swap/buy/sell、成交额与价格范围、decode failed、zero token swap、unknown topic、foreign drop、脱敏样本（tx 仅 `mask_hex` 8+4）。镜像 `WatcherStats`/`ClientStats`；fail-loud 分类 `missing_url`/`invalid_url`/`config_error`/`invalid_address`/`watch_failed`（带生产 `WatchError.code`）/`ws_not_opened`/`subscribe_not_acked`；结束统一 `watcher.stop()` 并记录 `active_sockets_after_stop`。
-- 零副作用：无 DB 客户端、无 `WssEventWriter`、无 sender resolver、无实验/订单/文件写入；网络仅生产 watcher 的 JSON-RPC（发现/重锚/报价率）与单池 WSS。
+- 零副作用：无 DB 客户端、无 `WssEventWriter`、无 sender resolver、无实验/订单/持久化产物文件写入（生产 `CurlRpc` → `SafeCurlTransport` 每次 HTTP JSON-RPC 写瞬时 0600 `curl -K` 配置，RAII 删除；工具本身不写文件）；网络仅生产 watcher 的 JSON-RPC（发现/重锚/报价率）与单池 WSS。
 - 脱敏：`collect_watcher_secrets` 收 env（`ANKR_WS_URL`/`ANKR_API_KEY`/`ANKR_HTTP_RPC_URL`）与配置 URL 秘密候选；报告仅含 `RedactedEndpoint`（`mask_ws_url` + host/tls/port）与 HTTP host；错误/日志/decode 样本经 `sanitize_error_text_with_secrets`。
 - `rust/crates/richer-collector/examples/external_watcher_smoke.rs`（薄 CLI）：`--token/--pair/--quote/--platform/--duration-sec(30,1..=600)/--poll-interval-ms(20)/--connect-timeout-ms(15000)/--subscribe-timeout-ms(15000)/--env-file/--config-file/--json/--help`；输出 JSON 再按 secrets `scrub_secrets` 二次清洗；退出码 0=连接+订阅+跑满窗口，1=失败，2=参数/配置错误。
 - `rust/crates/richer-collector/tests/external_watcher_smoke.rs`（5 个零外网 loopback 测试，见 §3）。
@@ -101,6 +101,8 @@
 | N5 | 范围 | 只读单池、短时窗口（30s/20s）；未接引擎桥 `EngineProdExternalMarketWatcher::pump`、未写 DB、无实时 JS↔Rust shadow、无发单/实验改动 | 不构成 Gate 4；影子对拍另立 |
 | N6 | 证据 | 输出未记录启动/结束精确时间戳，窗口时间为文件 mtime ± session 估算；JS 对照仅 DB graduation `dexPool` 一致，无逐帧对拍 | 不影响本地/182 连通性证据；后续影子阶段补时间对齐与逐事件对拍 |
 | N7 | 环境 | 182 主树 HEAD `3edb9f6e` 落后于最新 main `ae06a290d`；实测用隔离 worktree 锚定 `ae06a290d` 并打印 PT333/FP183/SPT8；期间有其他会话启动 `m2mw` cargo 构建（我们清理后才出现） | 未改主树；隔离执行 |
+
+- **N1 后续修复注记（不改变本次 182 实测数据）**：分支 `fix/m4-watcher-resubscribe-dedupe` 在 `AnkrWsClient` 客户端层加 `open_processed` 门控（`add_subscription` 不在 raw transport OPEN 上抢发，统一由 `on_open → resubscribe_all` 发一次；`connect`/`teardown` 重置），并补 `tests/external_resubscribe_dedupe.rs` + slow-RPC loopback 回归；同时 `Watch.discovery_source` 修正 `discovery_mode` 回退标注（N4）；详见 spec r10 注记。
 
 ## 6. 清理状态与诚实边界
 

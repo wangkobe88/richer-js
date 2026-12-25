@@ -186,6 +186,13 @@ pub struct AnkrWsClient {
     subs: IndexMap<String, SubEntry>,
     sub_by_id: IndexMap<String, (Value, String)>,
     stopped: bool,
+    /// Whether the current socket's transport `Open` event has been handled by
+    /// `on_open` on this host pump. `add_subscription` must not send on a raw
+    /// transport OPEN before `on_open` has run, otherwise the subsequent
+    /// `on_open -> resubscribe_all` would send the same subscription a second
+    /// time (duplicate `eth_subscribe` / duplicate notifications). Reset on
+    /// `connect` and `teardown_socket` so reconnect resubscribes exactly once.
+    open_processed: bool,
     pub stats: ClientStats,
     promises: IndexMap<u64, PromiseState>,
     waiter_promises: IndexMap<u64, u64>,
@@ -268,6 +275,7 @@ impl AnkrWsClient {
             subs: IndexMap::new(),
             sub_by_id: IndexMap::new(),
             stopped: false,
+            open_processed: false,
             stats: ClientStats::default(),
             promises: IndexMap::new(),
             waiter_promises: IndexMap::new(),
@@ -309,6 +317,7 @@ impl AnkrWsClient {
             return;
         }
         self.connecting_since = self.clock.now_ms();
+        self.open_processed = false;
         let id = ws.create_socket(&self.config.url);
         ws.attach_handlers(id);
         self.ws_id = Some(id);
@@ -428,7 +437,12 @@ impl AnkrWsClient {
             });
         }
         self.waiter_promises.insert(waiter_id, promise);
+        // Mirror JS reachability: only send once `on_open` has been processed
+        // for this socket. On a raw transport OPEN (before the host pump runs
+        // `on_open`), the subscription stays registered and is sent exactly once
+        // by `on_open -> resubscribe_all`.
         let should_send = self.is_open(ws)
+            && self.open_processed
             && self
                 .subs
                 .get(name)
@@ -512,6 +526,7 @@ impl AnkrWsClient {
     }
 
     pub fn on_open(&mut self, ws: &mut dyn WsTransport, timer: &mut dyn Timer) {
+        self.open_processed = true;
         self.stats.connects += 1;
         self.reconnect_delay = self.config.reconnect_min_ms;
         if let Some(h) = self.ping_timer.take() {
@@ -650,6 +665,7 @@ impl AnkrWsClient {
     }
 
     fn teardown_socket(&mut self, ws: &mut dyn WsTransport, timer: &mut dyn Timer) {
+        self.open_processed = false;
         if let Some(h) = self.ping_timer.take() {
             timer.clear(h);
         }
