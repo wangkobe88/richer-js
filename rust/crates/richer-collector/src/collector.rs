@@ -4819,7 +4819,7 @@ fn data_string(v: Option<&Value>) -> Result<String, String> {
 /// Log-safe WebSocket URL mask: keeps `scheme://host[:port]` and `/ws` marker
 /// only; strips userinfo, query, fragment and any non-`/ws/` path (which may
 /// carry an API key or secret path).
-fn mask_ws_url(url: &str) -> String {
+pub(crate) fn mask_ws_url(url: &str) -> String {
     let (scheme, rest) = match url.find("://") {
         Some(p) => (&url[..p + 3], &url[p + 3..]),
         None => ("", url),
@@ -4845,7 +4845,7 @@ fn mask_ws_url(url: &str) -> String {
     format!("{scheme}{hostpart}{masked_path}")
 }
 
-fn host_of_url(u: &str) -> String {
+pub(crate) fn host_of_url(u: &str) -> String {
     let without = match u.find("://") {
         Some(p) => &u[p + 3..],
         None => u,

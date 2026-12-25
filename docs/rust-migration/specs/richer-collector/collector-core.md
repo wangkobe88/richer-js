@@ -1384,3 +1384,12 @@ bin/backfill_token_creates.rs // S6 CLI 薄壳
 - **N11（留档）**：`RealRunLoop` 50ms 轮询 + 先 timers 后 pump_host 的批次时序与 JS 事件驱动仍有最多 ~50ms 差异，无真实 ANKR/DB/182 影子/时延实测；本修复未改变轮询频率，留待 Gate/影子阶段量化。
 - **测试与 tamper 反证**：三 crate 全量 **93 suites / 877 passed / 0 failed / 0 ignored**（+14 新例；`m5_collector_bridge` 14、`m5_external_watcher_pump` 4、`m5_engine_cli` 22、`collector_units` 30、`writer_backfill_units` 11、`prod_adapters` 35、`m5_prod_adapters` 30、`m5_live_wallet` 15、orchestration 131）；`RUSTFLAGS="-D warnings" cargo check --tests --offline` 0 warning；无新外部 crate；生产新/改文件禁用模式 0 命中（`richer-supabase/src/lib.rs` 命中仅在既有 `#[cfg(test)]` 模块）。tamper 11 项全部被 committed 测试捕获：① pump 旧序（ops 先于 FA）→ B1 测试 FAIL；② both 双 pump → N1 测试 FAIL；③ `started` 先置 → N2 双重 start 测试 FAIL；④ stop 后仍投递 → N4 测试 FAIL；⑤ anon 接受 → N7 测试 FAIL；⑥ `defer_wallet` 恒 false → N9 sink 测试 FAIL；⑦ 外盘通知先于 ack → N6 顺序测试 FAIL；⑧ 买侧毕业守卫移除 → stale tick 测试 FAIL；⑨ writer stop→start 不重开 → writer 重启测试 FAIL；⑩ TokenPool forget no-op → N5 测试 FAIL；⑪ `run_main_loop` 吞 collector start 错误 → CLI 测试 FAIL。
 - **仍留档（不伪装完整）**：`check_production_network_prereqs` 未接 CLI；collector `TickHooks` Noop（无 live TPA `_onTickBuffered`/TxSeenSignal）；`SenderResolverHandle::wait_token_idle` 立即检查且引擎未消费；外盘 SubAck 超时不发 `ClientEvent`（M4 既有）；`UnavailableExternalMarketFactory` dry-run live 初始化仍走既有 degraded 日志；无真实外网/DB/真实 key/真实发单/182 影子；不构成 M4/M5 Gate。
+
+
+### 15.8 M4 真实 ANKR WSS 只读烟测入口（2026-12-25，分支 `feat/m4-ankr-readonly-smoke` @ `d732a1434`；不改生产 CLI/行为；不标 Gate 4）
+
+- **定位**：只读诊断工具（`src/ankr_readonly_smoke.rs` + `examples/ankr_readonly_smoke.rs`），为 M4 Gate 4 真实外网证据提供；不接入生产 CLI/引擎/DB。
+- **连接与订阅**：读取 `config/.env`（`ANKR_WS_URL` / `ANKR_API_KEY`）或 `--config-file` 覆盖；`wss://` 经生产 `ThreadedWsTransport`（系统 `openssl s_client` 严格校验）连接；发送与 `Collector::on_ws_open` 同形的 id=1 `newHeads` + id=2 `logs`（平台地址集 + 生产 topic0 白名单）；不订阅 id=3 聚合路由事件。
+- **统计/解码**：复用生产 `topic0`/`event_decode` 解码；仅内存计数与脱敏摘要（事件类型/字段合法率/解码失败/未知 topic0/延迟/掩码样本）；无 DB、无 JSON-RPC、无 `WssEventWriter`、无 `SenderResolver`；错误分类 fail-loud 且不含 key，URL 仅输出 `wss://host/ws/***`。
+- **测试**：`tests/ankr_readonly_smoke.rs` 9 例零外网（含 loopback `ws://` 生产 transport 端到端 Ping/Pong、连接拒绝、缺 logs ack、loopback TLS `wss://` 自签 CA 正负例）；`richer-collector` 全 crate 164 passed / 0 failed。
+- **182 实测**：`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-report.md`（+ 脱敏 evidence JSON）：30s 窗口 fourmeme 1 条 / flap 201 条真实日志全部解码有效、0 失败、无密钥泄露、零写库；**不等于 Gate 4 完成**（未接 DB/引擎/外盘 watcher/shadow 对拍）。

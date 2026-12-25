@@ -276,3 +276,12 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **验证（交付自测）**：`cargo test -p richer-web --offline` **196 passed / 0 failed / 0 ignored**（既有 187 + 新增 9）；`RUSTFLAGS="-D warnings" cargo check --tests -p richer-web --offline` 0 warning；生产源禁用模式扫描 0 命中；无遗留进程/临时目录；**4/4 tamper 被捕获**（去 `apikey` header / 静态处理短路 / 上游错误 500→503 / AVE 错误文案改短）恢复后全绿；未发现真实 binary 与进程内测试行为不一致（0 生产修复）。
 - **未做/诚实边界**：真实 DB（Supabase/PostgREST）未测（fake 仅 PostgREST 子集，无 RLS/复杂聚合/大批量语义）；真实外网/真实 key 未测（`api-status` 仅无 key 短路路径）；真实浏览器 DOM 冒烟未跑（现有 `scripts/tmp-signals-*.cjs` 需本机 Chrome + 真实实验数据；`tmp-famous-group-tooltip-realdom.cjs` 可零 DB 反代 Rust 模板/静态，运行指引见 spec §5）；182 未跑；**不标 Gate 6 完成**，Gate 6 仍需独立 QA、W4 shared case_collection 交付/QA、W8/W6/W7 残余与真实 DB/浏览器冒烟。
 
+
+
+## M4 真实 ANKR WSS 只读烟测交付附录（2026-12-25，分支 `feat/m4-ankr-readonly-smoke`，基线 `0ba2bd742` / commit `d732a1434`；未合 main / 未 push；不构成 Gate 4）
+
+- 新增 `richer-collector` 只读烟测入口（`src/ankr_readonly_smoke.rs` + `examples/ankr_readonly_smoke.rs` + `tests/ankr_readonly_smoke.rs`）：生产 `ThreadedWsTransport`（`openssl s_client` 严格校验）真实连接 ANKR WSS，发送生产同形 `newHeads` + 白名单 `logs` 订阅，用生产解码器仅做内存计数/脱敏摘要；零 DB/零 RPC/零写库/零发单；端点/密钥仅输出掩码。
+- 本地：新测试 9 passed；`richer-collector` 全量 20 suites / 164 passed / 0 failed / 0 ignored；`RUSTFLAGS=-D warnings cargo check -p richer-collector --tests --examples --offline` 0 警告；无新依赖。
+- 182 实测：隔离 worktree `d732a1434`（版本闸门 PT333/FP183/SPT8），离线 release 构建 41.95s；真实连接 `rpc.ankr.com:443`（masked `wss://rpc.ankr.com/bsc/ws/***`），30s 窗口两平台 ack 正常，fourmeme 1 条 TokenPurchase / flap 201 条（TokenBought 140 / TokenSold 61），decode_failed 0、unknown_topic0 0、字段合法率 1.0、无 RPC/传输错误、无密钥泄露；与同刻 JS live 日志大致一致（同期无 TokenCreate；同一 `0x949259…7777` 活跃）。
+- 报告/证据：`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-report.md`、`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-evidence.json`；采集器 spec §15.8 同步；**不构成 M4 Gate 4 完成**（未接 DB/引擎桥/外盘 watcher/shadow 对拍）。
+

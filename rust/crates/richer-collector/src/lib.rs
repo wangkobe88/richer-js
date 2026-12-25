@@ -5,6 +5,7 @@
 
 pub mod abi;
 pub mod adapters;
+pub mod ankr_readonly_smoke;
 pub mod cli;
 pub mod collector;
 pub mod collector_host;
