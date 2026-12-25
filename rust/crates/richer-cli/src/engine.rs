@@ -1217,6 +1217,14 @@ impl EnginePortsFactory for ProductionPortsFactory {
         ports.env = Some(Box::new(self.env.clone()));
         ports.executor_repo = Some(Box::new(self.store.clone()));
         ports.manual_store = Some(Box::new(self.store.clone()));
+        // B-LIVE-2: stats interval / stop-exit timer needs a production
+        // `StatsProvider` (JS `_calculateAndSaveStats` builds
+        // `ExperimentStatsService` on demand; leaving this `None` makes every
+        // stats tick log `[ERROR] 计算统计数据失败: 统计服务未注入`).
+        ports.stats_provider = Some(Box::new(crate::engine_stats::ProdStatsProvider::new(
+            self.store.clone(),
+            engine_clock_rc,
+        )));
         ports.base_root = self.base_root.clone();
         Ok(ports)
     }

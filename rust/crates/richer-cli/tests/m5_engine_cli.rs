@@ -1404,6 +1404,9 @@ fn production_ports_factory_dry_run_zero_io_and_real_collector_host_wiring() {
     assert!(ports.wallet_decryptor.is_some());
     assert!(ports.executor_repo.is_some());
     assert!(ports.manual_store.is_some());
+    // B-LIVE-2: production stats provider must be injected (JS builds
+    // ExperimentStatsService on demand; None logs 统计服务未注入 at stop).
+    assert!(ports.stats_provider.is_some());
     assert!(ports.event_sink.is_some());
     assert!(ports.alert_sink.is_some());
     assert!(ports.collectors.is_empty());
