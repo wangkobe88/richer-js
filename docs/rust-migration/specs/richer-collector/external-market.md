@@ -1343,7 +1343,7 @@ richer-collector/src/
 
 ---
 
-## 15. r5 附录：外盘生产 adapter 落地现状（2026-12-25，分支 `feat/m4-prod-adapters`）
+## 15. r5 附录：外盘生产 adapter 落地现状（2026-12-25，分支 `feat/m4-prod-adapters` 已合入 `cac308afb`；QA M4 修复 r6 见文末 `fix/m4-prod-adapters-b1b5` @ `db78850f6`）
 
 > 仅记当前落地状态/缺口/divergence 候选；不改本 spec 主体语义，不修改 `divergence.json`。
 
@@ -1351,9 +1351,11 @@ richer-collector/src/
   - `AnkrWsSocketTransport` 实现 `ankr_ws_client::WsTransport`（create_socket/attach_handlers/ready_state/send/ping/close/terminate/remove_all_listeners），每个 socket id 持有 `ThreadedWsTransport`（与 collector core 共用 RFC6455 协议层/`openssl s_client` 安全 TLS 传输；key 不进 argv/日志）。
   - `AnkrWatcherClient` = 纯状态机 `AnkrWsClient` + `AnkrWsSocketTransport` + `SimpleTimer`（`ankr_ws_client::Timer`，deadline = 注入 `Clock.now_ms()+delay`，绝对时刻 pop_due）；`pump(now_ms)` 按序：drain transport 事件→`on_open`/`on_message`/`on_socket_error`/`on_socket_close`→drain `ClientEvent`（`Notification` 入队）→到期 timer actions（Ping/Heartbeat/Reconnect/RpcTimeout/SubAck）→再 drain；`ClientEvent::Notification(name, log)` 经 `WatcherClientHandle::pump(now)` 返回给 host 喂 `watcher.on_client_notification(name,&log)`（`feed_watcher_notifications` 便捷函数）。
   - `WatcherClientHandle`（`Rc<RefCell<AnkrWatcherClient>>` 克隆共享）实现 `WatcherWsClient`：`connect/stop/is_open/add_subscription/remove_subscription` 直连 `AnkrWsClient`；订阅 JSON 仍 `eth_subscribe` + pool 名 `pool:<pair>`，sub ack→sub_id 映射与 notification 分派由 `AnkrWsClient` 完成（订阅 ack 超时/重连退避/心跳保持 spec 语义）。
-  - `prod_evm_rpc(http_url)` 返回 `Rc<CurlRpc>`（实现 `EvmRpc`，safe-curl JSON-RPC HTTP，secret 进 `0600 -K` 文件不进 argv）；`resolve_prod_watcher_urls(cfg,env)` 对齐 `WatcherConfig.resolve`/`resolveAnkrUrls`（显式 `wsUrl`/`endpoint`/`httpUrl` + `ANKR_WS_URL`/`ANKR_HTTP_RPC_URL`，错误文案使用 `mask_ws_url` 不含 key）；`build_production_watcher(cfg,env,exp_id,clock,logger,on_price)` 一条龙构造 `ExternalMarketWatcher + WatcherClientHandle`。
-- **测试**：`rust/crates/richer-collector/tests/prod_adapters.rs::external_watcher_client_loopback_subscribe_notification`（loopback `ws://`：connect→Open→add_subscription(pool:<pair>)→服务器 ack+notification→pump 收到 `(pool:0xpair, log)`；`SimpleTimer` 绝对时刻调度断言）与 `threaded_ws_transport_tls_loopback_with_openssl_s_client`（TLS 共享传输）；零真实外网/真实 key。
+  - `prod_evm_rpc(http_url)` 返回 `Rc<CurlRpc>`（实现 `EvmRpc`，safe-curl JSON-RPC HTTP，secret 进 `0600 -K` 文件不进 argv）；`resolve_prod_watcher_urls(cfg,env)` 对齐 `WatcherConfig.resolve`/`resolveAnkrUrls`（显式 `wsUrl`/`endpoint`/`httpUrl` + `ANKR_WS_URL`/`ANKR_HTTP_RPC_URL`；**错误文案不回显任何 URL/path/query/userinfo/key**，仅固定说明）；`build_production_watcher(cfg,env,exp_id,clock,logger,on_price)` 一条龙构造 `ExternalMarketWatcher + WatcherClientHandle`；`WatcherConfig` 透传 `heartbeatMs`/`rpcTimeoutMs`/`subAckMs`/`reconnectMinMs`/`reconnectMaxMs` 到 `AnkrWsClientConfig`（`production_with_watcher_config`）。
+- **测试**：`rust/crates/richer-collector/tests/prod_adapters.rs::external_watcher_client_loopback_subscribe_notification`（loopback `ws://`：connect→Open→add_subscription(pool:<pair>)→服务器 ack+notification→pump 收到 `(pool:0xpair, log)`；`SimpleTimer` 绝对时刻调度断言）与 `threaded_ws_transport_tls_loopback_with_openssl_s_client`（TLS 共享传输）；零真实外网/真实 key。QA M4 修复后新增：`prod_watcher_url_error_does_not_leak_secret_urls`、`watcher_prod_forwards_tunables_and_builds_without_network`（tunables 透传 + 不触网构造）、`threaded_ws_transport_tls_hostname_mismatch_rejected`（证书 SAN 不等于连接 host 时无 Open）、`threaded_ws_transport_tls_argv_flags_and_child_reap`（wrapper 记录 openssl argv 无 secret/path 且含严格校验标志；drop 后子进程已 kill+reap）。
 - **未闭合缺口 / divergence 候选**（未改 `divergence.json`）：
   1. 引擎侧 `ExternalMarketWatcher` trait 无事件出口、`ExternalMarketFactory::create` 无价格回调注入点，`ProductionPortsFactory` 仍返回 `UnavailableExternalMarketFactory`（`WSS_TRANSPORT_UNAVAILABLE` 文案改为引擎事件泵缺口）；生产 watcher 需宿主显式周期调用 `WatcherClientHandle::pump(clock.now_ms())` 并喂 `on_client_notification`（或在后续切片增加引擎 watcher 事件泵/回调接口）。
   2. `AnkrWatcherClient` 直接使用生产 `ThreadedWsTransport`（系统 `openssl s_client` 子进程）而非 tokio-tungstenite；若后续引入 O-15 批准 crate 可替换传输内部实现，`AnkrWsClient`/`WatcherWsClient` 契约不变。
   3. 订阅 `add_subscription` 为同步返回（入队发送，失败通过 `ClientEvent::SubscribeError` 记录到 errors 队列；不接受 `WsClientError` 异步返回）；与 JS Promise 提前 resolve 语义的差异需在后续接线时确认（候选 divergence）。
+
+- **r6 修复注记（2026-12-25，`fix/m4-prod-adapters-b1b5`）**：B3 `resolve_prod_watcher_urls` 错误不再回显 `mask_ws_url`（非 `/ws/` 形状原样泄露 secret）；N1 host 提取剥离 query/userinfo；N9 tunables 已透传。残余仍留档：SubAck 超时仅 settle promise 不发 `ClientEvent`（JS fixture parity 锁定 events 数组）；TLS 失败文案笼统（openssl stderr 按 B4/安全原则不读取回显）；`ws://` 未限制 host（保持 JS 行为）；close 帧后立即 abort 的 TLS 转发竞态（N11）。
