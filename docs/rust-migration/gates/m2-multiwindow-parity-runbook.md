@@ -225,7 +225,8 @@ node scripts/rust-parity/export-backtest-parity.cjs --exp <rustFrozenId> \
 # 方式 1（推荐）：summarizer 自动计算 exact + diagnostic 并输出小 evidence
 node scripts/rust-parity/summarize-m2-multiwindow-parity.cjs \
   --manifest scripts/rust-parity/m2-multiwindow-manifest.json --runs-dir $OUT --target w1 \
-  --target-commit $(git rev-parse --short HEAD) --out $OUT/evidence-w1.json
+  --target-commit $(git rev-parse --short HEAD) --out $OUT/evidence-w1.json --require-pass
+# 注（N10）：默认 FAIL/INCOMPLETE 仍 exit 0，脚本/自动化调用务必带 --require-pass（非零退出）
 # 方式 2：显式 compare（可用于复核/把 compare JSON 留给 summarizer 汇总）
 node scripts/rust-parity/compare.cjs --module backtest \
   --js $OUT/m2mw-w1-js.json --rust $OUT/m2mw-w1-rustfrozen.json \
@@ -303,3 +304,23 @@ done
 - [ ] 每窗：`summarize` verdict=`PASS_DIAG_EQUAL`；diag diff=0；exact 全 volatile 且归因完整；完整性 0/0/0；terminal completed；里程碑 diffs=0；版本横幅含期望 PT/FP/SPT 与包版本
 - [ ] 小 evidence JSON 与报告提交到 `docs/rust-migration/gates/`；报告明示 `gate2Complete=false` 及残余缺口（TPA active、真实 e2e、exact=0、性能、per-type 矩阵）
 - [ ] 清理完成：进程退出、target/大 JSON 删除、.env 副本与 node_modules 链接删除、主树未改动、实验行保留、DB running=0
+
+---
+
+## 7. 已执行记录（2026-12-25，部分执行；**gate2Complete=false**）
+
+> 报告全文：`docs/rust-migration/gates/m2-multiwindow-parity-run-report.md`；合并 evidence：`docs/rust-migration/gates/m2-multiwindow-parity-run-evidence.json`（各窗原始 evidence：`m2-multiwindow-parity-<target>-evidence.json`）。
+> 目标提交 `419b12722e9afe25bd0ff8c510b65771e02a18ca`（含 perf3）；182 隔离工作树 `richer-js-m2mw-419b1272`（测后删除）；run-tag `20261225T0515Z`；基底 `ba669d12`（`479f3109` v185）；版本闸门实测 `PT333 / FP183 / SPT8`（Rust 常量对齐；横幅 `CF1 AF3 BPF3`）。
+
+- 已执行 3 个窗口（每窗 JS + Rust warm + Rust frozen，共 9 个新实验行，全部 completed 且**保留不删**；`--check-db` 无 errors、每次启动前人工断言 DB running backtest=0；summarizer 带 `--require-pass`，三窗 rc=0）：
+
+| target | 实验 id（js / rustWarm / rustFrozen） | 行匹配 | diag diff | exact（volatile/semantic） | 完整性 | 里程碑 | verdict |
+|---|---|---|---|---|---|---|---|
+| `smoke-30m-a` | `bda3eb72…` / `9df3dbad…` / `ead20666…` | 1 sig / 0 trades / 50 snap / 133 tokRows | 0 | 506（506/0，complete） | 0/0/0 | 0/0 | PASS_DIAG_EQUAL |
+| `w1` | `d7fa2b3f…` / `dfcdc7e6…` / `57184c3f…` | 695 sig / 120 trades / 5014 snap / 11421 tokRows / 58 perToken | 0 | 45472（45472/0，complete） | 0/0/0 | 40/0 | PASS_DIAG_EQUAL |
+| `w2` | `d6a8fcf1…` / `9798571d…` / `7bd96dd8…` | 1002 sig / 176 trades / 4638 snap / 13628 tokRows / 84 perToken | 0 | 51872（51872/0，complete） | 0/0/0 | 57/0 | PASS_DIAG_EQUAL |
+
+- 完整 id 与耗时/缓存/sidecar 细节见报告与 manifest `executedRuns` / `targets[].executed`。
+- 未执行（10/13）：`w3`、`latest-w0..latest-w4`、`golden-dog-68`、`golden-dog-big`、`smoke-30m-b`。§6 验收清单**未整体勾选**，不构成 M2-T9 / Gate 2 完成。
+- 已知观测告警归因：三窗 summarizer `versions.match=false` 为 JS 日志描述性文本含 `AF1/FP30/SPT2` 字样导致的提取误报（实际横幅两侧一致）；`ignoredHits` 比 exact diff 少 2 系 `$.observation` 对象级 ignore 计一次所致。
+- 清理：回测进程全部退出、DB running backtest=[]、隔离 worktree/target/大导出/`.env` 副本已删、182 主树 HEAD 仍 `3edb9f6e3`、实验行保留。

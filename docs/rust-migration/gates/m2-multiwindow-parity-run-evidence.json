@@ -1,0 +1,685 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25T05:35:00Z",
+  "runTag": "20261225T0515Z",
+  "targetCommit": "419b12722e9afe25bd0ff8c510b65771e02a18ca",
+  "targetCommitShort": "419b12722",
+  "host": "182 (43.153.196.182)",
+  "isolatedWorktree": "/home/ubuntu/richer-js-m2mw-419b1272 (detached at target; removed after runs)",
+  "gate2Complete": false,
+  "scope": "M2 Gate 2 multi-window JS<->Rust backtest parity: 3 windows actually executed (smoke-30m-a, w1, w2). Not all 13 targets; does NOT mark M2-T9 / M2 Gate 2 complete.",
+  "versionGate": {
+    "pointType": "PT333",
+    "factorPreBuy": "FP183",
+    "actFrontGate": "AF3",
+    "sellPointType": "SPT8",
+    "cheatCheck": "CF1",
+    "buyPointCheck": "BPF3",
+    "strategyPack": "trading-standard-v1",
+    "packVersion": 185,
+    "packId": "479f3109-41ac-4424-bb2b-5309c47ee88a",
+    "baseExperimentId": "ba669d12-4bbc-4877-9001-d0b81bf0f5c8",
+    "rustConstantsMatch": true,
+    "jsVersionPrint": "PT=PT333 FP=FP183 SPT=SPT8"
+  },
+  "windows": [
+    {
+      "id": "smoke-30m-a",
+      "title": "30m 子窗 smoke A（12-23 00:00~00:30；快速工具链验证）",
+      "window": {
+        "start": "2026-12-23T00:00:00Z",
+        "end": "2026-12-23T00:30:00Z"
+      },
+      "baseExperimentId": "ba669d12-4bbc-4877-9001-d0b81bf0f5c8",
+      "cacheScope": "win-20261223t000000000z_20261223t003000000z",
+      "experiments": {
+        "js": {
+          "id": "bda3eb72-dbe3-4154-a388-d94525c755fd",
+          "name": "m2mw-smoke-30m-a-js-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustWarm": {
+          "id": "9df3dbad-ec72-4983-83ef-b4700f2b9312",
+          "name": "m2mw-smoke-30m-a-rustwarm-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustFrozen": {
+          "id": "ead20666-ccc3-4969-8c8b-5cab6f8ab6e5",
+          "name": "m2mw-smoke-30m-a-rustfrozen-20261225T0515Z",
+          "setWindowOk": true
+        }
+      },
+      "createdVerification": {
+        "count": 3,
+        "allOk": true
+      },
+      "cacheEvidence": {
+        "source": "read-only copy from /home/ubuntu/richer-js-m2parity-rerun (1MB); main-tree cache untouched",
+        "jsWarm": "fourmeme fresh 22 rows; flap stale -> 9400 rows (delta +4); replay 1441 ticks / 141 tokens; graduation 0",
+        "frozen": "read-only frozen cache + token-meta-*.json (141 tokens) + graduation sidecar"
+      },
+      "runs": {
+        "warm": {
+          "rustReplayMs": 521,
+          "integrity": "0/0/0",
+          "terminal": "completed",
+          "headline": "信号 1/0 交易 0; identical stats/metrics to JS/frozen"
+        },
+        "frozen": {
+          "loadMs": 2492,
+          "replayMs": 616,
+          "totalMs": 3528
+        },
+        "js": {
+          "loadMs": 1675,
+          "replayMs": 847,
+          "totalMs": 2633
+        }
+      },
+      "headline": "signals rows 1 / trades 0 / snapshots 50 / tokenRows 133 / perToken 0; 0 tokens; +0.0000 BNB (0.00%)",
+      "comparison": {
+        "verdict": "PASS_DIAG_EQUAL",
+        "diag": {
+          "equal": true,
+          "diffCount": 0,
+          "rows": {
+            "experimentsWrites": {
+              "js": 1,
+              "rust": 1,
+              "matched": 1,
+              "missing": 0,
+              "extra": 0
+            },
+            "perToken": {
+              "js": 0,
+              "rust": 0,
+              "matched": 0,
+              "missing": 0,
+              "extra": 0
+            },
+            "signals": {
+              "js": 1,
+              "rust": 1,
+              "matched": 1,
+              "missing": 0,
+              "extra": 0
+            },
+            "snapshots": {
+              "js": 50,
+              "rust": 50,
+              "matched": 50,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenRows": {
+              "js": 133,
+              "rust": 133,
+              "matched": 133,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenStatuses": {
+              "js": 133,
+              "rust": 133,
+              "matched": 133,
+              "missing": 0,
+              "extra": 0
+            },
+            "trades": {
+              "js": 0,
+              "rust": 0,
+              "matched": 0,
+              "missing": 0,
+              "extra": 0
+            }
+          },
+          "relations": {
+            "tradeSignalRef": {
+              "checked": 0,
+              "diffs": 0
+            }
+          },
+          "ignoredHits": 504,
+          "attribution": {
+            "complete": true,
+            "semanticCount": 0,
+            "volatileCount": 0
+          }
+        },
+        "exact": {
+          "diffCount": 506,
+          "shown": 506,
+          "attribution": {
+            "total": 506,
+            "shown": 506,
+            "complete": true,
+            "volatileCount": 506,
+            "semanticCount": 0,
+            "semanticGroups": {},
+            "volatileGroups": {
+              "$.experimentStats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stopped_at | value-diff": 1,
+              "$.observation.durationMs | number-diff": 1,
+              "$.observation.maxYieldMs | number-diff": 1,
+              "$.observation.replayYields | number-diff": 1,
+              "$.signals[].id | value-diff": 1,
+              "$.snapshots[].created_at | value-diff": 50,
+              "$.snapshots[].id | value-diff": 50,
+              "$.tokenRows[].created_at | value-diff": 133,
+              "$.tokenRows[].id | value-diff": 133,
+              "$.tokenRows[].updated_at | value-diff": 133
+            }
+          }
+        },
+        "milestones": {
+          "jsCount": 0,
+          "rustCount": 0,
+          "parity": {
+            "common": 0,
+            "diffs": 0,
+            "mismatches": [],
+            "jsCount": 0,
+            "rustCount": 0
+          }
+        },
+        "completeness": {
+          "js": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "rust": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "countsOk": true,
+          "terminalOk": true,
+          "ok": true
+        },
+        "statsMatch": true,
+        "metricsMatch": true,
+        "versions": {
+          "js": [
+            "AF1",
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "FP30",
+            "PT333",
+            "SPT2",
+            "SPT8"
+          ],
+          "rust": [
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "PT333",
+            "SPT8"
+          ],
+          "match": false
+        },
+        "warnings": [
+          "版本 token 不一致（js=AF1,AF3,BPF3,CF1,FP183,FP30,PT333,SPT2,SPT8 rust=AF3,BPF3,CF1,FP183,PT333,SPT8）"
+        ],
+        "errors": [],
+        "evidenceFile": "docs/rust-migration/gates/m2-multiwindow-parity-smoke-30m-a-evidence.json"
+      }
+    },
+    {
+      "id": "w1",
+      "title": "CLAUDE 主测窗口 w1（断流前）",
+      "window": {
+        "start": "2026-12-05T03:19:14Z",
+        "end": "2026-12-07T00:00:00Z"
+      },
+      "baseExperimentId": "ba669d12-4bbc-4877-9001-d0b81bf0f5c8",
+      "cacheScope": "win-20261205t031914000z_20261207t000000000z",
+      "experiments": {
+        "js": {
+          "id": "d7fa2b3f-9208-4a89-8957-b491b3068e0a",
+          "name": "m2mw-w1-js-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustWarm": {
+          "id": "dfcdc7e6-0c29-430d-95c9-f20eb24d8110",
+          "name": "m2mw-w1-rustwarm-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustFrozen": {
+          "id": "57184c3f-c07b-4653-8186-83109d72a790",
+          "name": "m2mw-w1-rustfrozen-20261225T0515Z",
+          "setWindowOk": true
+        }
+      },
+      "createdVerification": {
+        "count": 3,
+        "allOk": true
+      },
+      "cacheEvidence": {
+        "source": "read-only copy from /home/ubuntu/richer-js/data/tick-cache/backtest (28MB); main-tree cache untouched",
+        "jsWarm": "flap stale cacheMax=13413306 -> probeObserved=17233979, +1261 -> 220147 rows (delta sidecar); fourmeme stale cacheMax=13427053 -> probeObserved=15712052, +58 -> 18423 rows; replay 217587 ticks / 13352 tokens; graduation 45; sidecars token-meta + graduation written",
+        "frozen": "read-only frozen cache (flap 220147 / fourmeme 18423) + token-meta + graduation sidecar, zero DB"
+      },
+      "runs": {
+        "warm": {
+          "rustReplayMs": 87541,
+          "integrity": "0/0/0",
+          "terminal": "completed",
+          "headline": "信号 577/120 交易 120（成功 120 失败 0）; 58 票 胜率 39.7% 净额 +0.2814 BNB 收益率 +2.43%（与 JS/frozen 同）"
+        },
+        "frozen": {
+          "loadMs": 8604,
+          "replayMs": 82300,
+          "totalMs": 92313
+        },
+        "js": {
+          "loadMs": 12859,
+          "replayMs": 35165,
+          "totalMs": 48518
+        }
+      },
+      "headline": "signals rows 695 / trades 120 / snapshots 5014 / tokenRows 11421 / tokenStatuses 11421 / perToken 58; 58 票 胜率 39.7% 净额 +0.2814 BNB 收益率 +2.43%; metrics signalCount=577 signalExecuted=120 trades=120",
+      "comparison": {
+        "verdict": "PASS_DIAG_EQUAL",
+        "diag": {
+          "equal": true,
+          "diffCount": 0,
+          "rows": {
+            "experimentsWrites": {
+              "js": 1,
+              "rust": 1,
+              "matched": 1,
+              "missing": 0,
+              "extra": 0
+            },
+            "perToken": {
+              "js": 58,
+              "rust": 58,
+              "matched": 58,
+              "missing": 0,
+              "extra": 0
+            },
+            "signals": {
+              "js": 695,
+              "rust": 695,
+              "matched": 695,
+              "missing": 0,
+              "extra": 0
+            },
+            "snapshots": {
+              "js": 5014,
+              "rust": 5014,
+              "matched": 5014,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenRows": {
+              "js": 11421,
+              "rust": 11421,
+              "matched": 11421,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenStatuses": {
+              "js": 11421,
+              "rust": 11421,
+              "matched": 11421,
+              "missing": 0,
+              "extra": 0
+            },
+            "trades": {
+              "js": 120,
+              "rust": 120,
+              "matched": 120,
+              "missing": 0,
+              "extra": 0
+            }
+          },
+          "relations": {
+            "tradeSignalRef": {
+              "checked": 240,
+              "diffs": 0
+            }
+          },
+          "ignoredHits": 45470,
+          "attribution": {
+            "complete": true,
+            "semanticCount": 0,
+            "volatileCount": 0
+          }
+        },
+        "exact": {
+          "diffCount": 45472,
+          "shown": 45472,
+          "attribution": {
+            "total": 45472,
+            "shown": 45472,
+            "complete": true,
+            "volatileCount": 45472,
+            "semanticCount": 0,
+            "semanticGroups": {},
+            "volatileGroups": {
+              "$.experimentStats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stopped_at | value-diff": 1,
+              "$.observation.durationMs | number-diff": 1,
+              "$.observation.maxYieldMs | number-diff": 1,
+              "$.observation.replayYields | number-diff": 1,
+              "$.signals[].id | value-diff": 695,
+              "$.snapshots[].created_at | value-diff": 5014,
+              "$.snapshots[].id | value-diff": 5014,
+              "$.tokenRows[].created_at | value-diff": 11421,
+              "$.tokenRows[].id | value-diff": 11421,
+              "$.tokenRows[].updated_at | value-diff": 11421,
+              "$.trades[].executed_at | value-diff": 120,
+              "$.trades[].id | value-diff": 120,
+              "$.trades[].metadata.signalId | value-diff": 120,
+              "$.trades[].signal_id | value-diff": 120
+            }
+          }
+        },
+        "milestones": {
+          "jsCount": 40,
+          "rustCount": 40,
+          "parity": {
+            "common": 40,
+            "diffs": 0,
+            "mismatches": [],
+            "jsCount": 40,
+            "rustCount": 40
+          }
+        },
+        "completeness": {
+          "js": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "rust": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "countsOk": true,
+          "terminalOk": true,
+          "ok": true
+        },
+        "statsMatch": true,
+        "metricsMatch": true,
+        "versions": {
+          "js": [
+            "AF1",
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "FP30",
+            "PT333",
+            "SPT2",
+            "SPT8"
+          ],
+          "rust": [
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "PT333",
+            "SPT8"
+          ],
+          "match": false
+        },
+        "warnings": [
+          "版本 token 不一致（js=AF1,AF3,BPF3,CF1,FP183,FP30,PT333,SPT2,SPT8 rust=AF3,BPF3,CF1,FP183,PT333,SPT8）"
+        ],
+        "errors": [],
+        "evidenceFile": "docs/rust-migration/gates/m2-multiwindow-parity-w1-evidence.json"
+      }
+    },
+    {
+      "id": "w2",
+      "title": "CLAUDE 主测窗口 w2（断流前）",
+      "window": {
+        "start": "2026-12-07T00:00:00Z",
+        "end": "2026-12-08T16:00:00Z"
+      },
+      "baseExperimentId": "ba669d12-4bbc-4877-9001-d0b81bf0f5c8",
+      "cacheScope": "win-20261207t000000000z_20261208t160000000z",
+      "experiments": {
+        "js": {
+          "id": "d6a8fcf1-e3d6-4e44-9a7f-0401c1cc9011",
+          "name": "m2mw-w2-js-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustWarm": {
+          "id": "9798571d-4dbf-411a-a5db-a512ea3edfea",
+          "name": "m2mw-w2-rustwarm-20261225T0515Z",
+          "setWindowOk": true
+        },
+        "rustFrozen": {
+          "id": "7bd96dd8-411d-45d3-9d4a-dced4e022924",
+          "name": "m2mw-w2-rustfrozen-20261225T0515Z",
+          "setWindowOk": true
+        }
+      },
+      "createdVerification": {
+        "count": 3,
+        "allOk": true
+      },
+      "cacheEvidence": {
+        "source": "read-only copy from /home/ubuntu/richer-js/data/tick-cache/backtest (51MB); main-tree cache untouched",
+        "jsWarm": "flap stale cacheMax=13698692 -> probeObserved=17220462, +3188 -> 316075 rows; fourmeme stale cacheMax=13696039 -> probeObserved=17312956, +3015 -> 33449 rows; replay 310204 ticks / 16425 tokens; graduation 59; sidecars token-meta + graduation written",
+        "frozen": "read-only frozen cache (flap 316075 / fourmeme 33449) + token-meta + graduation sidecar, zero DB"
+      },
+      "runs": {
+        "warm": {
+          "rustReplayMs": 129265,
+          "integrity": "0/0/0",
+          "terminal": "completed",
+          "headline": "信号 845/176 交易 176（成功 176 失败 0）; 84 票 胜率 46.4% 净额 +2.0351 BNB 收益率 +11.97%（与 JS/frozen 同）"
+        },
+        "frozen": {
+          "loadMs": 13637,
+          "replayMs": 126416,
+          "totalMs": 142002
+        },
+        "js": {
+          "loadMs": 14090,
+          "replayMs": 49744,
+          "totalMs": 64377
+        }
+      },
+      "headline": "signals rows 1002 / trades 176 / snapshots 4638 / tokenRows 13628 / tokenStatuses 13628 / perToken 84; 84 票 胜率 46.4% 净额 +2.0351 BNB 收益率 +11.97%; metrics signalCount=845 signalExecuted=176 trades=176",
+      "comparison": {
+        "verdict": "PASS_DIAG_EQUAL",
+        "diag": {
+          "equal": true,
+          "diffCount": 0,
+          "rows": {
+            "experimentsWrites": {
+              "js": 1,
+              "rust": 1,
+              "matched": 1,
+              "missing": 0,
+              "extra": 0
+            },
+            "perToken": {
+              "js": 84,
+              "rust": 84,
+              "matched": 84,
+              "missing": 0,
+              "extra": 0
+            },
+            "signals": {
+              "js": 1002,
+              "rust": 1002,
+              "matched": 1002,
+              "missing": 0,
+              "extra": 0
+            },
+            "snapshots": {
+              "js": 4638,
+              "rust": 4638,
+              "matched": 4638,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenRows": {
+              "js": 13628,
+              "rust": 13628,
+              "matched": 13628,
+              "missing": 0,
+              "extra": 0
+            },
+            "tokenStatuses": {
+              "js": 13628,
+              "rust": 13628,
+              "matched": 13628,
+              "missing": 0,
+              "extra": 0
+            },
+            "trades": {
+              "js": 176,
+              "rust": 176,
+              "matched": 176,
+              "missing": 0,
+              "extra": 0
+            }
+          },
+          "relations": {
+            "tradeSignalRef": {
+              "checked": 352,
+              "diffs": 0
+            }
+          },
+          "ignoredHits": 51870,
+          "attribution": {
+            "complete": true,
+            "semanticCount": 0,
+            "volatileCount": 0
+          }
+        },
+        "exact": {
+          "diffCount": 51872,
+          "shown": 51872,
+          "attribution": {
+            "total": 51872,
+            "shown": 51872,
+            "complete": true,
+            "volatileCount": 51872,
+            "semanticCount": 0,
+            "semanticGroups": {},
+            "volatileGroups": {
+              "$.experimentStats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stats.calculatedAt | value-diff": 1,
+              "$.experimentsWrites[].stopped_at | value-diff": 1,
+              "$.observation.durationMs | number-diff": 1,
+              "$.observation.maxYieldMs | number-diff": 1,
+              "$.observation.replayYields | number-diff": 1,
+              "$.signals[].id | value-diff": 1002,
+              "$.snapshots[].created_at | value-diff": 4638,
+              "$.snapshots[].id | value-diff": 4638,
+              "$.tokenRows[].created_at | value-diff": 13628,
+              "$.tokenRows[].id | value-diff": 13628,
+              "$.tokenRows[].updated_at | value-diff": 13628,
+              "$.trades[].executed_at | value-diff": 176,
+              "$.trades[].id | value-diff": 176,
+              "$.trades[].metadata.signalId | value-diff": 176,
+              "$.trades[].signal_id | value-diff": 176
+            }
+          }
+        },
+        "milestones": {
+          "jsCount": 57,
+          "rustCount": 57,
+          "parity": {
+            "common": 57,
+            "diffs": 0,
+            "mismatches": [],
+            "jsCount": 57,
+            "rustCount": 57
+          }
+        },
+        "completeness": {
+          "js": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "rust": {
+            "ERROR": 0,
+            "WRITE_FAIL": 0,
+            "GATE_EXC": 0,
+            "terminal": "completed"
+          },
+          "countsOk": true,
+          "terminalOk": true,
+          "ok": true
+        },
+        "statsMatch": true,
+        "metricsMatch": true,
+        "versions": {
+          "js": [
+            "AF1",
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "FP30",
+            "PT333",
+            "SPT2",
+            "SPT8"
+          ],
+          "rust": [
+            "AF3",
+            "BPF3",
+            "CF1",
+            "FP183",
+            "PT333",
+            "SPT8"
+          ],
+          "match": false
+        },
+        "warnings": [
+          "版本 token 不一致（js=AF1,AF3,BPF3,CF1,FP183,FP30,PT333,SPT2,SPT8 rust=AF3,BPF3,CF1,FP183,PT333,SPT8）"
+        ],
+        "errors": [],
+        "evidenceFile": "docs/rust-migration/gates/m2-multiwindow-parity-w2-evidence.json"
+      }
+    }
+  ],
+  "notes": [
+    "PLAN/EVIDENCE ONLY: this run document does NOT mark M2-T9 / M2 Gate 2 complete (gate2Complete=false).",
+    "All 3 windows: verdict=PASS_DIAG_EQUAL; diagnostic diff=0; exact diff volatile-only with complete attribution (semanticCount=0); completeness three lines 0/0/0; terminal completed; stats/metrics identical.",
+    "exact diffs are expected without IdKind/Clock injection (random UUIDs, wall-clock timestamps, observation timings): signal/snapshot/tokenRow/trade ids, created_at/updated_at, executed_at, signal_id/metadata.signalId, calculatedAt/stopped_at, observation duration/yields.",
+    "versions.match=false on each run is a log-regex artifact (N9): the JS log contains incidental descriptive mentions AF1 (前置门), FP30 (arm name), SPT2 (T183 note), not banner tokens. Both engine banners report PT333/CF1/FP183/AF3/BPF3/SPT8 / trading-standard-v1 v185 (verified from logs and versions.rust).",
+    "ignoredHits is 1-2 lower than exact diff count because $.observation is ignored at the object path once rather than once per child diff (w1 45470 vs 45472; w2 51870 vs 51872; smoke 504 vs 506).",
+    "Rust warm outputs were not separately exported/diffed; warm/frozen headline counts+stats+integrity matched (runbook parity side is JS vs rustFrozen).",
+    "planner --commit only created new stopped/backtest rows cloned from base ba669d12 and changed windows via tmp-mm-set-window.cjs; 9 new rows all completed and retained (not deleted). Global running backtests stayed [] and were rechecked before each window."
+  ],
+  "remainingGaps": [
+    "Not executed: w3, latest-w0..latest-w4, golden-dog-68, golden-dog-big, smoke-30m-b (10 of 13 manifest targets remain).",
+    "gate2Complete=false; M2-T9 / Gate 2 final acceptance still requires user approval.",
+    "Known pre-existing gaps unchanged: exact=0 not achieved; no per-pointType/arm full ReplayEngine matrix; no real M1-T4+M3+M5 end-to-end; default registry still has 0 tpaCheck=active types; performance only measured on these 3 windows."
+  ],
+  "cleanup": {
+    "processesStopped": true,
+    "dbRunningBacktests": [],
+    "experimentRowsRetained": 9,
+    "isolatedWorktreeRemoved": true,
+    "cargoTargetRemoved": true,
+    "largeExportsRemoved": true,
+    "mainTreeHeadUnchanged": "3edb9f6e3",
+    "mainTreeTrackedClean": true,
+    "mainTreeOriginMainFetched": "419b12722",
+    "smallOutDirOn182": "/home/ubuntu/m2mw-out/20261225T0515Z (136KB: plan/commit/evidence/summarize text only)"
+  }
+}
