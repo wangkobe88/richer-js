@@ -267,3 +267,11 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 > - **`docs/rust-migration/gates/m7-final-runbook.md`**（草案）：当前 Rust 入口清单与状态（`richer-cli` / `backfill-token-creates` / `richer-web`，含 `collector`/`web` 子命令未分派实测缺口与真实外网边界）、182 部署/切换 runbook 草案（构建/版本闸门、env 键名要求、启动命令矩阵、单写者先影子后 canary 切换、stop 顺序红线、监控/日志/完整性三条、回滚与演练清单）、Gate 7 最终验收 checklist（M1–M6 未闭合项逐条「必须 / 可接受遗留（需用户裁定）」+ 证据要求）、未迁移/剔除模块核对与 JS oracle 冻结方案、README/ledger 与 main 事实差异备忘、182 只读预检脚本草案。
 > - **`docs/rust-migration/gates/m7-active-surface-freeze-checklist.md`**（草案）：冻结前验证命令清单（cargo workspace --offline、JS parity 单测、check/recorder 脚本、182 多窗/影子计划），逐项标注「本轮已跑·通过 / 历史 QA 已跑 / 待跑 / 环境前提」，并实录本轮本地只读验证结果。
 > - 与 r6 同步（`a62f8996b`）的事实差异（如 M2 182 rerun/perf 已合并并 QA PASS `qa-m2-182-rerun-perf-verification.md`、W4 shared `eab098c04` 已合 main 但缺独立 QA、DIV-M5-B1-ORDER/N7 已裁、QA 报告 118 份/文档 129 份、`m2-coverage-report.json` 172 vs 187、M5 live 复验锚定的 `a0e2144d` 非 main 祖先、`active-surface.md` 叙事观察信号口径与 Lead B3 不一致）均汇总在 runbook §6；本任务未改旧台账，待 PM/Lead 收口。
+
+
+## M4 真实 ANKR WSS 只读烟测交付附录（2026-12-25，分支 `feat/m4-ankr-readonly-smoke`，基线 `0ba2bd742` / commit `d732a1434`；未合 main / 未 push；不构成 Gate 4）
+
+- 新增 `richer-collector` 只读烟测入口（`src/ankr_readonly_smoke.rs` + `examples/ankr_readonly_smoke.rs` + `tests/ankr_readonly_smoke.rs`）：生产 `ThreadedWsTransport`（`openssl s_client` 严格校验）真实连接 ANKR WSS，发送生产同形 `newHeads` + 白名单 `logs` 订阅，用生产解码器仅做内存计数/脱敏摘要；零 DB/零 RPC/零写库/零发单；端点/密钥仅输出掩码。
+- 本地：新测试 9 passed；`richer-collector` 全量 20 suites / 164 passed / 0 failed / 0 ignored；`RUSTFLAGS=-D warnings cargo check -p richer-collector --tests --examples --offline` 0 警告；无新依赖。
+- 182 实测：隔离 worktree `d732a1434`（版本闸门 PT333/FP183/SPT8），离线 release 构建 41.95s；真实连接 `rpc.ankr.com:443`（masked `wss://rpc.ankr.com/bsc/ws/***`），30s 窗口两平台 ack 正常，fourmeme 1 条 TokenPurchase / flap 201 条（TokenBought 140 / TokenSold 61），decode_failed 0、unknown_topic0 0、字段合法率 1.0、无 RPC/传输错误、无密钥泄露；与同刻 JS live 日志大致一致（同期无 TokenCreate；同一 `0x949259…7777` 活跃）。
+- 报告/证据：`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-report.md`、`docs/rust-migration/gates/m4-182-ankr-readonly-smoke-evidence.json`；采集器 spec §15.8 同步；**不构成 M4 Gate 4 完成**（未接 DB/引擎桥/外盘 watcher/shadow 对拍）。

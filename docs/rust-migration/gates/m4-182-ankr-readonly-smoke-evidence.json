@@ -1,0 +1,291 @@
+{
+  "tool": "ankr_readonly_smoke",
+  "schema": "m4-ankr-readonly-smoke-v1",
+  "ok": true,
+  "scope": "read-only ANKR WSS smoke: no DB, no JSON-RPC, no WssEventWriter, no sender resolver, no orders",
+  "env_file_loaded": true,
+  "duration_sec": 30,
+  "platforms": [
+    {
+      "platform": "fourmeme",
+      "ok": true,
+      "failure": null,
+      "endpoint": {
+        "masked_url": "wss://rpc.ankr.com/bsc/ws/***",
+        "host": "rpc.ankr.com",
+        "tls": true,
+        "port": 443
+      },
+      "duration_requested_ms": 30000,
+      "session_elapsed_ms": 30002,
+      "connect_elapsed_ms": 50,
+      "opened": true,
+      "subscriptions": {
+        "new_heads_acked": true,
+        "logs_acked": true,
+        "head_sub_id": "0xdc46d5ceb6ddc9f9df7127cfecffbbf9",
+        "log_sub_id": "0x8485e0cc290611ad05bbbd087bd496c5",
+        "log_addresses": [
+          "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+        ],
+        "topic_whitelist_count": 5
+      },
+      "transport": {
+        "messages_total": 69,
+        "json_parse_failed": 0,
+        "non_object_frames": 0,
+        "rpc_results": 2,
+        "rpc_errors": 0,
+        "rpc_error_samples": [],
+        "head_pushes": 66,
+        "malformed_heads": 0,
+        "subscription_pushes_unknown": 0,
+        "malformed_subscription_pushes": 0,
+        "unknown_frames": 0,
+        "pings_sent": 2,
+        "reconnects": 0,
+        "graceful_close_sent": true,
+        "transport_errors": [],
+        "close_events": []
+      },
+      "events": {
+        "logs_received": 1,
+        "decoded_ok": 1,
+        "decode_failed": 0,
+        "metadata_valid_logs": 1,
+        "field_valid_logs": 1,
+        "field_valid_rate": 1.0,
+        "decode_ok_rate": 1.0,
+        "field_validity": {
+          "address": 1,
+          "topics": 1,
+          "tx_hash": 1,
+          "block_number": 1,
+          "log_index": 1,
+          "data": 1,
+          "token_address": 1
+        },
+        "by_type": {
+          "TokenPurchase": {
+            "total": 1,
+            "decoded_ok": 1,
+            "decoded_failed": 0,
+            "field_valid": 1
+          }
+        },
+        "unknown_topic0": {},
+        "distinct_tokens": 1,
+        "distinct_txs": 1,
+        "distinct_blocks": 1,
+        "block_min": 141341878,
+        "block_max": 141341878,
+        "decode_failed_samples": [],
+        "samples": [
+          {
+            "event": "TokenPurchase",
+            "token": "0x2751bf…ffff",
+            "block_number": 141341878,
+            "log_index": 603,
+            "tx": "0x632a39…782b",
+            "decode_ok": true,
+            "metadata_valid": true
+          }
+        ]
+      },
+      "latency": {
+        "definition": "receipt_wall_ms - block_timestamp_sec*1000 (block ts 1s resolution)",
+        "head": {
+          "count": 66,
+          "min_ms": 215.0,
+          "median_ms": 725.5,
+          "p95_ms": 1122.0,
+          "max_ms": 1216.0
+        },
+        "log": {
+          "count": 1,
+          "min_ms": 598.0,
+          "median_ms": 598.0,
+          "p95_ms": 598.0,
+          "max_ms": 598.0
+        },
+        "pending_log_latency_unresolved": 0
+      },
+      "warnings": []
+    },
+    {
+      "platform": "flap",
+      "ok": true,
+      "failure": null,
+      "endpoint": {
+        "masked_url": "wss://rpc.ankr.com/bsc/ws/***",
+        "host": "rpc.ankr.com",
+        "tls": true,
+        "port": 443
+      },
+      "duration_requested_ms": 30000,
+      "session_elapsed_ms": 30002,
+      "connect_elapsed_ms": 56,
+      "opened": true,
+      "subscriptions": {
+        "new_heads_acked": true,
+        "logs_acked": true,
+        "head_sub_id": "0xbcf2c5f83339f610121b735dee7b6b2f",
+        "log_sub_id": "0x43b9c628bdede0ad2ab18fac05e01c2c",
+        "log_addresses": [
+          "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+        ],
+        "topic_whitelist_count": 5
+      },
+      "transport": {
+        "messages_total": 269,
+        "json_parse_failed": 0,
+        "non_object_frames": 0,
+        "rpc_results": 2,
+        "rpc_errors": 0,
+        "rpc_error_samples": [],
+        "head_pushes": 66,
+        "malformed_heads": 0,
+        "subscription_pushes_unknown": 0,
+        "malformed_subscription_pushes": 0,
+        "unknown_frames": 0,
+        "pings_sent": 2,
+        "reconnects": 0,
+        "graceful_close_sent": true,
+        "transport_errors": [],
+        "close_events": []
+      },
+      "events": {
+        "logs_received": 201,
+        "decoded_ok": 201,
+        "decode_failed": 0,
+        "metadata_valid_logs": 201,
+        "field_valid_logs": 201,
+        "field_valid_rate": 1.0,
+        "decode_ok_rate": 1.0,
+        "field_validity": {
+          "address": 201,
+          "topics": 201,
+          "tx_hash": 201,
+          "block_number": 201,
+          "log_index": 201,
+          "data": 201,
+          "token_address": 201
+        },
+        "by_type": {
+          "TokenBought": {
+            "total": 140,
+            "decoded_ok": 140,
+            "decoded_failed": 0,
+            "field_valid": 140
+          },
+          "TokenSold": {
+            "total": 61,
+            "decoded_ok": 61,
+            "decoded_failed": 0,
+            "field_valid": 61
+          }
+        },
+        "unknown_topic0": {},
+        "distinct_tokens": 28,
+        "distinct_txs": 199,
+        "distinct_blocks": 57,
+        "block_min": 141341856,
+        "block_max": 141341921,
+        "decode_failed_samples": [],
+        "samples": [
+          {
+            "event": "TokenSold",
+            "token": "0x949259…7777",
+            "block_number": 141341856,
+            "log_index": 91,
+            "tx": "0x52f232…81db",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenSold",
+            "token": "0x949259…7777",
+            "block_number": 141341856,
+            "log_index": 122,
+            "tx": "0xfd4a86…a19a",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenBought",
+            "token": "0x838284…7777",
+            "block_number": 141341856,
+            "log_index": 193,
+            "tx": "0x76ecf7…94c0",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenSold",
+            "token": "0x949259…7777",
+            "block_number": 141341857,
+            "log_index": 32,
+            "tx": "0xc42b24…b4d6",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenBought",
+            "token": "0x1fe1ad…7777",
+            "block_number": 141341857,
+            "log_index": 270,
+            "tx": "0xa75fd9…78bf",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenBought",
+            "token": "0xba5d6d…7777",
+            "block_number": 141341858,
+            "log_index": 29,
+            "tx": "0x792216…3fc7",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenBought",
+            "token": "0x490058…7777",
+            "block_number": 141341858,
+            "log_index": 77,
+            "tx": "0xfc3be5…61a9",
+            "decode_ok": true,
+            "metadata_valid": true
+          },
+          {
+            "event": "TokenSold",
+            "token": "0x020a5f…7777",
+            "block_number": 141341858,
+            "log_index": 319,
+            "tx": "0xa981c0…a536",
+            "decode_ok": true,
+            "metadata_valid": true
+          }
+        ]
+      },
+      "latency": {
+        "definition": "receipt_wall_ms - block_timestamp_sec*1000 (block ts 1s resolution)",
+        "head": {
+          "count": 66,
+          "min_ms": 215.0,
+          "median_ms": 728.0,
+          "p95_ms": 1122.0,
+          "max_ms": 1211.0
+        },
+        "log": {
+          "count": 201,
+          "min_ms": 225.0,
+          "median_ms": 619.0,
+          "p95_ms": 1124.0,
+          "max_ms": 1222.0
+        },
+        "pending_log_latency_unresolved": 0
+      },
+      "warnings": []
+    }
+  ]
+}
