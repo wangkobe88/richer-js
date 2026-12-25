@@ -4,7 +4,7 @@
   "baselineCommit": "093732b3",
   "nodeVersion": "v23.4.0",
   "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
-  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "specSha256": "33e6d442f5af187b3fe27e1728256c72701b978c26bef5cbb6b5ca3232dd1105",
   "sourceSha256": {
     "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
     "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",
@@ -38,7 +38,7 @@
       "expectIds": 40,
       "jsOnly": 0,
       "bytes": 55513,
-      "sha256": "eba47e0595b816488b0956c59eb6591d0ef304d7c308676180f6624361b7defc"
+      "sha256": "91fe1897ee9b70a5ceeb72addf0625513914f4047b67e1b57da9d6be81092efb"
     },
     {
       "file": "collector-backfill-core.json",
@@ -48,7 +48,7 @@
       "expectIds": 79,
       "jsOnly": 0,
       "bytes": 87013,
-      "sha256": "0dc50be36c270eddc05197f4993213de7b0dda6042aa02ed3592a1798d9f2fd0"
+      "sha256": "6a62e575905f874be8cab5bef84bd4a1533fa235e1d8d874cc9e9d2001949f46"
     },
     {
       "file": "collector-cli-backfill.json",
@@ -58,7 +58,7 @@
       "expectIds": 10,
       "jsOnly": 0,
       "bytes": 165205,
-      "sha256": "b0c7671a24d4ba87573d3262edc156e63bd02d8353f306d43784eefe5e3e1efd"
+      "sha256": "e867d07aa3df9ab8a2c73994d9f86a2eebe1408f098bf2759bee7b547696fa5f"
     },
     {
       "file": "collector-config.json",
@@ -68,7 +68,7 @@
       "expectIds": 26,
       "jsOnly": 1,
       "bytes": 73041,
-      "sha256": "7b057fa0e79c9c839ddcf00a455ae7d856ac569ec9cd9e5b48979c5fd3c34ab1"
+      "sha256": "09456d886885e98d7577d57744bf9bbe0787cd790e9b46e7f4af4babf898fc09"
     },
     {
       "file": "collector-watermark.json",
@@ -78,7 +78,7 @@
       "expectIds": 22,
       "jsOnly": 0,
       "bytes": 844345,
-      "sha256": "88b00042b5f924ce4d4d50099d80a237f1092b58e5548cd42135066804a86eea"
+      "sha256": "de8afcc6ad6aaad1eb8a5dbf82b5d40470aad78fb9b893757f8c5008bcf8552f"
     },
     {
       "file": "collector-wss-event-writer.json",
@@ -88,7 +88,7 @@
       "expectIds": 22,
       "jsOnly": 0,
       "bytes": 113242,
-      "sha256": "4b8bb84cdde0df76c94e447f8ac17010fe468ccc0975e0d551cfe36c654d9e57"
+      "sha256": "d254bb2c397e22fe01edfa3d85f7e3754f1e51db69cf79122b6a12fa001c309a"
     },
     {
       "file": "collector-ring.json",
@@ -98,7 +98,7 @@
       "expectIds": 23,
       "jsOnly": 0,
       "bytes": 205971,
-      "sha256": "0381fde91943295b9418a11fdbba3f38757d23c4609bacba929c08792ac06985"
+      "sha256": "fb23f54b49800288ac5a7324b0de2c26a524bf370471318497f75780cbe1a68c"
     },
     {
       "file": "collector-quote-math.json",
@@ -108,7 +108,7 @@
       "expectIds": 69,
       "jsOnly": 0,
       "bytes": 329672,
-      "sha256": "56c0caad8d9506c15264a4b5ef363ef59e24592bf9b083f66da69e521727a5b7"
+      "sha256": "c6440eed41be5e2668b21e2114d0909bf18222e9c5aa20f68106df4ccc69cb8a"
     },
     {
       "file": "collector-ws-transport.json",
@@ -118,7 +118,7 @@
       "expectIds": 74,
       "jsOnly": 0,
       "bytes": 495611,
-      "sha256": "48b9fb792bbba1d98f102c50e94b470434b6d0cb386bde63dbd88376fe6d91b3"
+      "sha256": "7b4c42bb79cda9229aeb709c0ba21303a720d872587b36e48e79bb53f865e3db"
     },
     {
       "file": "collector-e2e-fourmeme.json",
@@ -128,7 +128,7 @@
       "expectIds": 8,
       "jsOnly": 0,
       "bytes": 240679,
-      "sha256": "ad7cea82f0e7bc0f0f7a9d53f5448a35981ec6b071e8f89ca95f7ee11fc65d8c"
+      "sha256": "933d90a34c280a578e8bbc475c6424de26e18008f04352be57e9a496343d3116"
     },
     {
       "file": "collector-e2e-flap.json",
@@ -138,7 +138,7 @@
       "expectIds": 24,
       "jsOnly": 0,
       "bytes": 417773,
-      "sha256": "162c81c1e2141135e0767035b59a8dfae2fe79f36bc23ac2e14885ad9635ae4c"
+      "sha256": "c8e5b890825ffa3cb99f78fa2b5160b9fa319f96cad51cce64bbd10dbfea77d8"
     },
     {
       "file": "collector-sender-resolver.json",
@@ -148,7 +148,7 @@
       "expectIds": 76,
       "jsOnly": 0,
       "bytes": 357901,
-      "sha256": "8e14704111ab4377a4a9ebc33e8b3e2cc51af58f2f4075ab06e70696eea0ad63"
+      "sha256": "f9691f26844d7886b91cc37aa4e34d3d1ddefba60f8bdc62bea083a05adc7517"
     },
     {
       "file": "collector-quote-slow-then-next-log.json",
@@ -158,7 +158,7 @@
       "expectIds": 2,
       "jsOnly": 0,
       "bytes": 149946,
-      "sha256": "bdcb8fc9e007605f48c69859f0db45ad5a8155b89615d1b6d032122447b2602d"
+      "sha256": "181745fc8c74354e23a17e10cc2a7bb9b99e6b74cb9c768c45f31a4a05bb5c76"
     },
     {
       "file": "collector-engine-hooks-fake.json",
@@ -168,7 +168,7 @@
       "expectIds": 3,
       "jsOnly": 0,
       "bytes": 107551,
-      "sha256": "4ac5542529eb6afe931987a47ebf96e0c6ca89d7c16632eee749e53a1caaf87e"
+      "sha256": "8fcec875f4615f4f42492f4918489d138e6bdbee015fcc2588a09359c7fec4a2"
     },
     {
       "file": "fa-two-phase-reorder.json",
@@ -178,7 +178,7 @@
       "expectIds": 1,
       "jsOnly": 0,
       "bytes": 123598,
-      "sha256": "b9ebbc60189a4cfd1ff45a896d580cd4952bbada0ea8a5c1b053a6b88e6997e0"
+      "sha256": "f20fdc2372592a11139bded7ce7326fb4bd25b4ace3544e7422f2baca85c1103"
     }
   ],
   "stats": {
@@ -246,7 +246,6 @@
       "resolver_set_router": "resolver.setRouterEventUser(txHash,user)。",
       "attach_wss_stub": "直接给 resolver.attachWss 注入脚本化 fn。",
       "quote_rate_stub": "直接设当前 collector._fetchQuoteRateFromRpc 返回 value/sequence 或抛错。",
-      "stub_sleep_noop": "把 collector._sleep 换成记录调用、零等待。",
       "fa_stub": "调整当前 collector 的假 FA 行为（outlierTokens/outlierSeq/priceAccepted/throwOnApply）。",
       "ring_bulk": "批量生成行并真实调用 collector._ringPush（可选先 _handleTokenCreate 播种；记录对象引用）。",
       "ring_push_one": "真实调用 _ringPush 单行（可乱序 block/log）。",

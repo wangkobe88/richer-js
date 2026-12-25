@@ -12,7 +12,7 @@
   "nodeVersion": "v23.4.0",
   "generatedBy": "scripts/rust-parity/record-m4-collector-fixtures.cjs",
   "spec": "docs/rust-migration/specs/richer-collector/collector-core.md",
-  "specSha256": "3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d",
+  "specSha256": "33e6d442f5af187b3fe27e1728256c72701b978c26bef5cbb6b5ca3232dd1105",
   "sourceSha256": {
     "src/collectors/fourmeme-ankr-ws-collector.js": "37ccbc1b311f88a874c48b5cd4bca5bbd52ab10fc1d5b2b3db43342dc2e7e50c",
     "src/collectors/flap-ankr-ws-collector.js": "7baba057fd00969bdb576c7f994f83e1930e07554fdc9156932f859c21517811",

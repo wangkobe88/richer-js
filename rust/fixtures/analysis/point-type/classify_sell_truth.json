@@ -9,7 +9,7 @@
   ],
   "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
   "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
-  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "specSha256": "daa2b6f4b44cef92a3833cd18f762b312bdf72a71505e681f97dfad5ea540a36",
   "nodeVersion": "v23.4.0",
   "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
   "sourceSha256": {
@@ -1889,5 +1889,5 @@
       "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
     }
   },
-  "fixtureSha256": "10a5d47feb8135b9706cb52c6b58c77272d594d387facead92c592cc4ff32611"
+  "fixtureSha256": "662d86a6ea473bfec838732c721775f8ea07a0e8ab240de8947406f2cb37d577"
 }
