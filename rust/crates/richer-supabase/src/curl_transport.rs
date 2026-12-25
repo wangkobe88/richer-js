@@ -11,12 +11,12 @@
 
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(unix)]
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 
 use crate::{HttpRequest, HttpResponse, HttpTransport};
 
@@ -48,6 +48,15 @@ impl RawHttpResponse {
 /// transport can live behind `Arc` / `Mutex` on multi-thread callers.
 pub trait RawHttpTransport: Send {
     fn request(&mut self, req: &HttpRequest) -> Result<RawHttpResponse, String>;
+    /// Execute independent requests sequentially, returning one result per
+    /// request in input order. The default implementation issues `request`
+    /// for each item; the production system-curl transport overrides this to
+    /// batch all items into one curl process (one TLS handshake / connection
+    /// reused across transfers via `--next`) while keeping per-request HTTP
+    /// semantics, timeout, error mapping and result order identical.
+    fn request_batch(&mut self, reqs: &[HttpRequest]) -> Vec<Result<RawHttpResponse, String>> {
+        reqs.iter().map(|r| self.request(r)).collect()
+    }
 }
 
 /// Quote a value for a `curl -K` config line; rejects control characters.
@@ -326,6 +335,214 @@ pub fn run_curl_raw(req: &HttpRequest, timeout_ms: u64) -> Result<RawHttpRespons
     })
 }
 
+/// RAII handle to a per-batch `0700` temp directory holding `0600` curl
+/// configs, request bodies and response files; removed on every exit path.
+struct CurlBatchDir {
+    path: PathBuf,
+}
+
+impl Drop for CurlBatchDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+fn create_curl_batch_dir() -> Result<CurlBatchDir, String> {
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    for attempt in 0..100u32 {
+        let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = dir.join(format!("richer-curl-batch-{pid}-{seq}-{attempt}"));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        builder.mode(0o700);
+        match builder.create(&path) {
+            Ok(()) => return Ok(CurlBatchDir { path }),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(format!("curl batch temp dir create failed: {err}")),
+        }
+    }
+    Err("curl batch temp dir create failed: exhausted temp names".to_string())
+}
+
+fn write_private_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut file = opts
+        .open(path)
+        .map_err(|e| format!("curl batch temp file create failed: {e}"))?;
+    file.write_all(bytes)
+        .map_err(|e| format!("curl batch temp file write failed: {e}"))?;
+    file.flush()
+        .map_err(|e| format!("curl batch temp file flush failed: {e}"))?;
+    Ok(())
+}
+
+/// Run multiple independent HTTP requests through ONE `curl` process.
+///
+/// Each item keeps the exact semantics of [`run_curl_raw`]: per-request
+/// `0600` config (URL + headers, never argv), per-request body bytes, own
+/// `--max-time`, redirects (`-L`), `-i` header+body output parsed by
+/// [`parse_curl_stdout`], and per-request curl exit-code mapping through
+/// [`curl_failure_message`]. Items are executed sequentially by curl in
+/// input order; libcurl keeps its connection cache across the `--next`
+/// operations, so repeated requests to the same origin reuse one TLS
+/// connection instead of spawning a new process + handshake per request.
+/// Transfer failures are isolated per item (curl continues to later items).
+/// `timeout_ms == 0` falls back to 72s per request, like `run_curl_raw`.
+///
+/// Returns one result per item, in input order (empty input -> empty output).
+pub fn run_curl_batch(items: &[(&HttpRequest, u64)]) -> Vec<Result<RawHttpResponse, String>> {
+    if items.is_empty() {
+        return Vec::new();
+    }
+    if items.len() == 1 {
+        return vec![run_curl_raw(items[0].0, items[0].1)];
+    }
+    let dir = match create_curl_batch_dir() {
+        Ok(d) => d,
+        Err(e) => return (0..items.len()).map(|_| Err(e.clone())).collect(),
+    };
+    let mut args: Vec<String> = Vec::with_capacity(items.len() * 22);
+    let mut ops: Vec<(usize, PathBuf, u64)> = Vec::with_capacity(items.len());
+    let mut pre_errors: Vec<Option<String>> = vec![None; items.len()];
+    for (i, (req, timeout_ms)) in items.iter().enumerate() {
+        let effective_timeout = if *timeout_ms == 0 { 72_000 } else { *timeout_ms };
+        let secs = (effective_timeout as f64 / 1000.0).ceil().max(1.0) as u64;
+        let config_content = match build_curl_config(req) {
+            Ok(c) => c,
+            Err(e) => {
+                pre_errors[i] = Some(e);
+                continue;
+            }
+        };
+        let config_path = dir.path.join(format!("cfg-{i}.conf"));
+        if let Err(e) = write_private_bytes(&config_path, config_content.as_bytes()) {
+            pre_errors[i] = Some(e);
+            continue;
+        }
+        let out_path = dir.path.join(format!("out-{i}"));
+        let mut body_path: Option<PathBuf> = None;
+        if req.method != "HEAD" {
+            if let Some(body) = &req.body {
+                let p = dir.path.join(format!("body-{i}"));
+                if let Err(e) = write_private_bytes(&p, body.as_bytes()) {
+                    pre_errors[i] = Some(e);
+                    continue;
+                }
+                body_path = Some(p);
+            }
+        }
+        if !ops.is_empty() {
+            args.push("--next".to_string());
+        }
+        args.push("-sS".to_string());
+        args.push("-L".to_string());
+        args.push("--noproxy".to_string());
+        args.push("*".to_string());
+        args.push("-m".to_string());
+        args.push(secs.to_string());
+        args.push("-K".to_string());
+        args.push(config_path.to_string_lossy().to_string());
+        args.push("-i".to_string());
+        args.push("-o".to_string());
+        args.push(out_path.to_string_lossy().to_string());
+        if req.method == "HEAD" {
+            args.push("--head".to_string());
+        } else {
+            args.push("-X".to_string());
+            args.push(req.method.clone());
+            if let Some(p) = &body_path {
+                args.push("--data-binary".to_string());
+                args.push(format!("@{}", p.to_string_lossy()));
+            }
+        }
+        args.push("-w".to_string());
+        args.push(format!("\n__RICHER_CURL_SEQ_{i}__%{{exitcode}}\n"));
+        ops.push((i, out_path, effective_timeout));
+    }
+    let mut results: Vec<Result<RawHttpResponse, String>> =
+        (0..items.len()).map(|_| Err(String::new())).collect();
+    for (i, pre) in pre_errors.into_iter().enumerate() {
+        if let Some(e) = pre {
+            results[i] = Err(e);
+        }
+    }
+    if ops.is_empty() {
+        return results;
+    }
+    let mut cmd = Command::new("curl");
+    cmd.args(&args);
+    cmd.stdin(Stdio::null());
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+    let child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            let msg = format!("curl spawn failed: {e}");
+            for (i, _, _) in &ops {
+                results[*i] = Err(msg.clone());
+            }
+            return results;
+        }
+    };
+    let out = match child.wait_with_output() {
+        Ok(o) => o,
+        Err(e) => {
+            let msg = format!("curl wait failed: {e}");
+            for (i, _, _) in &ops {
+                results[*i] = Err(msg.clone());
+            }
+            return results;
+        }
+    };
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let mut exits: Vec<Option<i32>> = vec![None; items.len()];
+    for line in stdout.split('\n') {
+        let Some(rest) = line.strip_prefix("__RICHER_CURL_SEQ_") else {
+            continue;
+        };
+        let Some((idx_s, code_s)) = rest.split_once("__") else {
+            continue;
+        };
+        let Ok(idx) = idx_s.parse::<usize>() else {
+            continue;
+        };
+        if idx < exits.len() {
+            if let Ok(code) = code_s.trim().parse::<i32>() {
+                exits[idx] = Some(code);
+            }
+        }
+    }
+    for (i, out_path, effective_timeout) in ops {
+        results[i] = match exits[i] {
+            None => Err(format!(
+                "curl batch 输出缺少请求 #{} 退出码",
+                i
+            )),
+            Some(0) => match std::fs::read(&out_path) {
+                Ok(bytes) => parse_curl_stdout(bytes).map(|(status, headers, body)| {
+                    RawHttpResponse {
+                        status,
+                        headers,
+                        body,
+                    }
+                }),
+                Err(e) => Err(format!("curl batch 响应读取失败: {e}")),
+            },
+            Some(code) => Err(curl_failure_message(
+                Some(code),
+                effective_timeout,
+                "",
+            )),
+        };
+    }
+    drop(dir);
+    results
+}
+
 /// Production transport (safe `curl -K` config, `0600`, RAII cleanup).
 pub struct SafeCurlTransport {
     pub timeout_ms: u64,
@@ -355,6 +572,22 @@ impl RawHttpTransport for SafeCurlTransport {
             req.timeout_ms
         };
         run_curl_raw(req, timeout)
+    }
+
+    fn request_batch(&mut self, reqs: &[HttpRequest]) -> Vec<Result<RawHttpResponse, String>> {
+        let default_timeout = self.timeout_ms;
+        let items: Vec<(&HttpRequest, u64)> = reqs
+            .iter()
+            .map(|req| {
+                let timeout = if req.timeout_ms == 0 {
+                    default_timeout
+                } else {
+                    req.timeout_ms
+                };
+                (req, timeout)
+            })
+            .collect();
+        run_curl_batch(&items)
     }
 }
 

@@ -1654,3 +1654,8 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - `ProdReplaySink` 新增 opt-in 后台周期 flush（见 backtest-engine round4 附录）；flush 统计/行内容/键序/日志格式不变；`BacktestWriteBuffer` 的 flush gate 保证后台周期 flush 与终态 flush 串行，`drain_background_flushes`/Drop 确保全部批次落地后才停止/退出。
 - `add_signal_update` metadata 合并新增 `obj_spread_with_metadata`（避免深克隆随后被覆盖的 metadata）与 accumulator 为空时一次拷贝快路径；base-only key、覆盖优先级、同批/跨批键序与旧 `obj_spread+obj_set` 语义逐位一致（`m2_write_buffer::metadata_acc_preserves_base_only_keys_on_same_batch_merge` 锁定）。
 - 新增测试：`m2_perf_round4` 6 项（flap 预计算命中/miss、TokenMetaMap 索引、FA prune 顺序、eligibility 差分、run/stop drain 顺序）；`m2_cli_prod` +2（异步定期 flush 非阻塞/顺序/drain/Drop/错误日志/默认同步）；`m2_write_buffer` +1。详见 `gates/m2-perf-round4-report.md`。
+
+## 附录：M2 perf round 5 写缓冲/传输注记（2026-12-25；不改变 §3/§4 语义）
+
+- 写缓冲 Phase 3 信号 UPDATE 改按 `signalUpdateConcurrency` 连续分块后经 `WriteSink::update_signals_batch` 批量首试（其余 phase/批次切分 100/500/相位顺序/串行 tokenStatus 不变）；瞬断重试/退避/日志/计数与旧 `db_call_with_retry` 逐项一致（`m2_perf_round5` 锁定）。错误语义：插入/更新失败仍只记 ERROR 日志，`WriteBufferStats.errors` 保持 `[]`，同步/异步 flush 均返回 `Ok(())`；后台周期 flush 改单 `FlushWorker`（queued ≤1 合并 + drain 关闭通道 + Drop join），`flush_gate` RAII 释放。
+- 传输层 `run_curl_batch`：单 curl 进程 `--next` 多请求复用连接，临时 config/body/out 文件均 `0600`（目录 `0700`、RAII 清理）；单请求与多请求响应解析/错误映射/超时/重定向语义一致。详见 `gates/m2-perf-round5-report.md` 与 backtest-engine round5 附录。

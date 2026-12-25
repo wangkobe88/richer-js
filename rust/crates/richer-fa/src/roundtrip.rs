@@ -367,3 +367,125 @@ pub fn note_same_block_eq_bnb_pair(
         });
     }
 }
+
+#[cfg(test)]
+mod round5_rt_min_tests {
+    use super::*;
+    use crate::state::TokenState;
+    use crate::types::FaTick;
+    use serde_json::json;
+
+    fn buy_tick(block: i64, log_index: i64, token_amount: f64) -> FaTick {
+        FaTick::from_json(&json!({
+            "token_address": "0xtok",
+            "trade_type": "buy",
+            "trader_address": "0xtrader",
+            "sender_address": "0xtrader",
+            "price_bnb": 5e-9,
+            "bnb_amount": 0.1,
+            "token_amount": token_amount,
+            "block_number": block,
+            "timestamp": 1_700_000_000_000.0 + (block as f64) * 1000.0,
+            "tx_hash": "0xtx",
+            "log_index": log_index,
+            "platform": "flap"
+        }))
+    }
+
+    fn sell_tick(block: i64, log_index: i64, token_amount: f64) -> FaTick {
+        FaTick::from_json(&json!({
+            "token_address": "0xtok",
+            "trade_type": "sell",
+            "trader_address": "0xtrader",
+            "sender_address": "0xtrader",
+            "price_bnb": 5e-9,
+            "bnb_amount": 0.1,
+            "token_amount": token_amount,
+            "block_number": block,
+            "timestamp": 1_700_000_000_000.0 + (block as f64) * 1000.0,
+            "tx_hash": "0xtx",
+            "log_index": log_index,
+            "platform": "flap"
+        }))
+    }
+
+    fn assert_bucket_matches_rescan(state: &TokenState, key: &str, label: &str) -> RtAmountBucket {
+        let Some(bk) = state._rt_amt_book.get(key) else {
+            assert!(false, "{label}: bucket missing");
+            return RtAmountBucket::new();
+        };
+        let mut rescan = bk.clone();
+        rt_book_refresh_min(&mut rescan);
+        assert_eq!(bk.min1.to_bits(), rescan.min1.to_bits(), "{label}: min1");
+        assert_eq!(bk.min2.to_bits(), rescan.min2.to_bits(), "{label}: min2");
+        let stored_c = rt_book_contribution(bk);
+        assert_eq!(bk.c, stored_c, "{label}: stored contribution stale");
+        assert_eq!(
+            rt_book_contribution(&rescan),
+            stored_c,
+            "{label}: rescan contribution differs"
+        );
+        bk.clone()
+    }
+
+    /// QA round4 N4: committed regression for the out-of-order existing-wallet
+    /// branch (`ord < old_min1`), which previously survived mutation because
+    /// t4e_units/fixtures never exercised it.
+    #[test]
+    fn incremental_min_matches_rescan_when_existing_wallet_decreases_below_min1() {
+        let mut state = TokenState::new("0xtok".to_string(), 1_700_000_000_000.0);
+        let token_amount = 1000.0;
+        let key = rt_amount_key(token_amount);
+        // A@5, B@4, A@3: the third buy decreases an existing wallet below min1
+        // (and below min2), exercising the incremental min1/min2/w1 update.
+        round_trip_note_tick(&mut state, "A", true, token_amount, Some(1), &buy_tick(1, 5, token_amount));
+        assert_bucket_matches_rescan(&state, &key, "after A@5");
+        round_trip_note_tick(&mut state, "B", true, token_amount, Some(1), &buy_tick(1, 4, token_amount));
+        assert_bucket_matches_rescan(&state, &key, "after B@4");
+        round_trip_note_tick(&mut state, "A", true, token_amount, Some(1), &buy_tick(1, 3, token_amount));
+        let bk = assert_bucket_matches_rescan(&state, &key, "after A@3");
+        let ord_a: f64 = 1e7 + 3.0;
+        let ord_b: f64 = 1e7 + 4.0;
+        assert_eq!(bk.min1.to_bits(), ord_a.to_bits(), "min1 must move to A@3");
+        assert_eq!(bk.min2.to_bits(), ord_b.to_bits(), "min2 must be old min1 B@4");
+        assert_eq!(bk.w1.as_deref(), Some("A"));
+        assert_eq!(
+            bk.buy_min.get("A").copied().map(f64::to_bits),
+            Some(ord_a.to_bits())
+        );
+
+        // Continue with sells and more out-of-order decreases; both the stored
+        // counters and the rescan contribution must match at every step.
+        // Sell at block 2 log 10 (ord 2e7+10): A (own ord 3) and B (other min2=4)
+        // both precede -> same/cross/exact increment as rescan predicts.
+        round_trip_note_tick(&mut state, "A", false, token_amount, Some(2), &sell_tick(2, 10, token_amount));
+        assert_bucket_matches_rescan(&state, &key, "after sell A@2:10");
+        // B decreases to 2 (below min1=1e7+3) -> B becomes w1.
+        round_trip_note_tick(&mut state, "B", true, token_amount, Some(1), &buy_tick(1, 2, token_amount));
+        let bk = assert_bucket_matches_rescan(&state, &key, "after B@2");
+        assert_eq!(bk.min1.to_bits(), (1e7_f64 + 2.0).to_bits());
+        assert_eq!(bk.min2.to_bits(), ord_a.to_bits());
+        assert_eq!(bk.w1.as_deref(), Some("B"));
+        // A decreases again to 2 (tie with B) -> min1 stays, min2 stays, w1 may
+        // differ on ties; min1/min2 and contribution must still match rescan.
+        round_trip_note_tick(&mut state, "A", true, token_amount, Some(1), &buy_tick(1, 2, token_amount));
+        assert_bucket_matches_rescan(&state, &key, "after A@2 tie");
+        // C appears at 1.5e7 (smaller than all) then sell C.
+        round_trip_note_tick(&mut state, "C", true, token_amount, Some(1), &buy_tick(1, 1, token_amount));
+        assert_bucket_matches_rescan(&state, &key, "after C@1");
+        for (bn, li) in [(3, 1), (3, 2), (4, 0)] {
+            round_trip_note_tick(
+                &mut state,
+                if li % 2 == 0 { "B" } else { "A" },
+                false,
+                token_amount,
+                Some(bn),
+                &sell_tick(bn, li, token_amount),
+            );
+            assert_bucket_matches_rescan(&state, &key, &format!("after sell b{bn} l{li}"));
+        }
+        let bk = assert_bucket_matches_rescan(&state, &key, "final");
+        assert_eq!(bk.c, rt_book_contribution(&bk));
+        assert_eq!(state._rt_total_sells, 4);
+    }
+}

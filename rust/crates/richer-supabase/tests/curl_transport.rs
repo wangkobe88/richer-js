@@ -4,7 +4,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -453,4 +453,338 @@ fn curl_loopback_101_fails_loud() {
     );
     let reqs = server.join().expect("server join");
     assert_eq!(reqs.len(), 1);
+}
+
+// ───────────────────── run_curl_batch (one process, reused connection) ─────────────────────
+
+use richer_supabase::curl_transport::{run_curl_batch, SafeCurlTransport};
+use richer_supabase::curl_transport::RawHttpTransport;
+use std::sync::Mutex;
+
+#[derive(Debug, Clone)]
+struct BatchSeen {
+    conn_id: usize,
+    line: String,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+struct BatchServer {
+    port: u16,
+    seen: Arc<Mutex<Vec<BatchSeen>>>,
+    conns: Arc<AtomicUsize>,
+    stop: Arc<AtomicBool>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl BatchServer {
+    fn start(mode: &'static str) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let port = listener.local_addr().expect("addr").port();
+        listener.set_nonblocking(true).expect("nonblocking");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let conns = Arc::new(AtomicUsize::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
+        let seen_s = seen.clone();
+        let conns_s = conns.clone();
+        let stop_s = stop.clone();
+        let handle = thread::spawn(move || {
+            while !stop_s.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let _ = stream.set_nonblocking(false);
+                        let cid = conns_s.fetch_add(1, Ordering::SeqCst) + 1;
+                        let seen_c = seen_s.clone();
+                        let stop_c = stop_s.clone();
+                        thread::spawn(move || handle_batch_conn(stream, cid, seen_c, stop_c, mode));
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(2));
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+        });
+        Self {
+            port,
+            seen,
+            conns,
+            stop,
+            handle: Some(handle),
+        }
+    }
+    fn url(&self, path: &str) -> String {
+        format!("http://127.0.0.1:{}{}", self.port, path)
+    }
+    fn request(&self, method: &str, path: &str, headers: Vec<(&str, &str)>, body: Option<&str>) -> HttpRequest {
+        HttpRequest {
+            method: method.to_string(),
+            url: self.url(path),
+            headers: headers
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            body: body.map(|s| s.to_string()),
+            timeout_ms: 5000,
+        }
+    }
+}
+
+impl Drop for BatchServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn handle_batch_conn(
+    mut stream: std::net::TcpStream,
+    cid: usize,
+    seen: Arc<Mutex<Vec<BatchSeen>>>,
+    stop: Arc<AtomicBool>,
+    mode: &'static str,
+) {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    let mut buf: Vec<u8> = Vec::new();
+    let mut tmp = [0u8; 4096];
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        // Extract one complete request if available.
+        let parsed = loop {
+            if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                let head = String::from_utf8_lossy(&buf[..pos]).to_string();
+                let content_len = head
+                    .lines()
+                    .find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        if k.eq_ignore_ascii_case("content-length") {
+                            v.trim().parse::<usize>().ok()
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(0);
+                if buf.len() >= pos + 4 + content_len {
+                    let body = String::from_utf8_lossy(&buf[pos + 4..pos + 4 + content_len]).to_string();
+                    let start = pos + 4 + content_len;
+                    buf = buf[start..].to_vec();
+                    break Some((head, body));
+                }
+            }
+            match stream.read(&mut tmp) {
+                Ok(0) => break None,
+                Ok(n) => buf.extend_from_slice(&tmp[..n]),
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    if stop.load(Ordering::SeqCst) {
+                        break None;
+                    }
+                    continue;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break None,
+            }
+        };
+        let Some((head, body)) = parsed else {
+            break;
+        };
+        let mut lines = head.lines();
+        let line = lines.next().unwrap_or("").to_string();
+        let headers: Vec<(String, String)> = lines
+            .filter_map(|l| {
+                let (k, v) = l.split_once(':')?;
+                Some((k.trim().to_ascii_lowercase(), v.trim().to_string()))
+            })
+            .collect();
+        seen.lock().expect("seen lock").push(BatchSeen {
+            conn_id: cid,
+            line: line.clone(),
+            headers: headers.clone(),
+            body: body.clone(),
+        });
+        let path = line.split_whitespace().nth(1).unwrap_or("/");
+        let (status_line, extra_headers, resp_body): (&str, &str, Vec<u8>) = match (mode, path) {
+            ("errors", "/slow") => {
+                thread::sleep(Duration::from_millis(1300));
+                ("HTTP/1.1 200 OK", "", b"late".to_vec())
+            }
+            ("errors", "/500") => (
+                "HTTP/1.1 500 Internal Server Error",
+                "",
+                b"{\"code\":\"XX000\",\"message\":\"boom\"}".to_vec(),
+            ),
+            ("keepalive", "/redir") => (
+                "HTTP/1.1 302 Found",
+                "Location: /final\r\n",
+                Vec::new(),
+            ),
+            ("keepalive", "/final") => (
+                "HTTP/1.1 200 OK",
+                "X-Final: yes\r\n",
+                b"final-body".to_vec(),
+            ),
+            (_, p) => {
+                let payload = format!("resp:{}:{}", p, body);
+                (
+                    "HTTP/1.1 200 OK",
+                    "X-Echo: 1\r\n",
+                    payload.into_bytes(),
+                )
+            }
+        };
+        let head = format!(
+            "{status_line}\r\n{extra_headers}Content-Type: text/plain\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+            resp_body.len()
+        );
+        if stream.write_all(head.as_bytes()).is_err() {
+            break;
+        }
+        if stream.write_all(&resp_body).is_err() {
+            break;
+        }
+        let _ = stream.flush();
+    }
+}
+
+#[test]
+fn run_curl_batch_reuses_one_connection_and_preserves_requests_and_responses() {
+    check_curl_available().expect("system curl required");
+    let server = BatchServer::start("keepalive");
+    let r1 = server.request("POST", "/a", vec![("X-Test", "one"), ("apikey", "k1")], Some("{\"a\":1}"));
+    let r2 = server.request("PATCH", "/b?x=1", vec![("apikey", "k1")], Some("{\"b\":2}"));
+    let r3 = server.request("GET", "/c", vec![("apikey", "k1")], None);
+    let r4 = server.request("GET", "/redir", vec![("apikey", "k1")], None);
+    let r5 = server.request("HEAD", "/h", vec![("apikey", "k1")], Some("ignored-for-head"));
+    let items: Vec<(&HttpRequest, u64)> = vec![(&r1, 5000), (&r2, 5000), (&r3, 5000), (&r4, 5000), (&r5, 5000)];
+    let res = run_curl_batch(&items);
+    assert_eq!(res.len(), 5, "one result per item");
+    let ok = |i: usize| res[i].as_ref().unwrap_or_else(|e| panic!("item {i}: {e}"));
+    let a = ok(0);
+    assert_eq!(a.status, 200);
+    assert_eq!(a.body, b"resp:/a:{\"a\":1}");
+    assert_eq!(a.header("x-echo"), Some("1"));
+    let b = ok(1);
+    assert_eq!(b.status, 200);
+    assert_eq!(b.body, b"resp:/b?x=1:{\"b\":2}");
+    let c = ok(2);
+    assert_eq!(c.body, b"resp:/c:");
+    let d = ok(3);
+    assert_eq!(d.status, 200, "redirect followed to /final");
+    assert_eq!(d.body, b"final-body");
+    assert_eq!(d.header("x-final"), Some("yes"));
+    assert!(d.header("location").is_none(), "redirect block headers must not leak");
+    let h = ok(4);
+    assert_eq!(h.status, 200);
+    assert!(h.body.is_empty(), "HEAD has no body");
+
+    let conns = server.conns.load(Ordering::SeqCst);
+    assert_eq!(conns, 1, "all transfers must share one TCP/TLS connection (connections={conns})");
+    let seen = server.seen.lock().expect("seen").clone();
+    // 5 items + one followed redirect = 6 requests on the single connection.
+    assert_eq!(seen.len(), 6, "seen={:?}", seen);
+    assert!(seen.iter().all(|s| s.conn_id == 1), "every request must be on connection 1: {:?}", seen);
+    assert!(seen[0].line.starts_with("POST /a "), "{:?}", seen[0]);
+    assert_eq!(seen[0].body, "{\"a\":1}");
+    assert!(seen[0].headers.iter().any(|(k, v)| k == "x-test" && v == "one"));
+    assert!(seen[0].headers.iter().any(|(k, v)| k == "apikey" && v == "k1"));
+    assert!(seen[1].line.starts_with("PATCH /b?x=1 "), "{:?}", seen[1]);
+    assert_eq!(seen[1].body, "{\"b\":2}");
+    assert!(seen[2].line.starts_with("GET /c "), "{:?}", seen[2]);
+    assert_eq!(seen[2].body, "");
+    assert!(seen[3].line.starts_with("GET /redir "), "{:?}", seen[3]);
+    assert!(seen[4].line.starts_with("GET /final "), "{:?}", seen[4]);
+    assert!(seen[5].line.starts_with("HEAD /h "), "{:?}", seen[5]);
+    assert_eq!(seen[5].body, "", "HEAD must not send a body");
+}
+
+#[test]
+fn run_curl_batch_isolates_network_timeout_and_http_errors_per_item() {
+    check_curl_available().expect("system curl required");
+    let server = BatchServer::start("errors");
+    // Reserve a port that is immediately closed -> connection refused.
+    let dead_port = {
+        let l = TcpListener::bind("127.0.0.1:0").expect("bind");        let p = l.local_addr().expect("addr").port();
+        drop(l);
+        p
+    };
+    let dead = HttpRequest {
+        method: "GET".to_string(),
+        url: format!("http://127.0.0.1:{dead_port}/dead"),
+        headers: vec![],
+        body: None,
+        timeout_ms: 0,
+    };
+    let slow = server.request("GET", "/slow", vec![], None);
+    let e500 = server.request("GET", "/500", vec![], None);
+    let good = server.request("POST", "/ok", vec![], Some("after"));
+    let items: Vec<(&HttpRequest, u64)> = vec![
+        (&dead, 5000),
+        (&slow, 250),
+        (&e500, 5000),
+        (&good, 5000),
+    ];
+    let res = run_curl_batch(&items);
+    assert_eq!(res.len(), 4);
+    match &res[0] {
+        Err(e) => assert!(e.contains("curl") && e.contains("exit 7"), "dead port error: {e}"),
+        Ok(r) => panic!("dead port must fail, got status {}", r.status),
+    }
+    match &res[1] {
+        Err(e) => assert!(e.contains("请求超时") && e.contains("0.25"), "timeout error: {e}"),
+        Ok(r) => panic!("slow request must time out, got status {}", r.status),
+    }
+    let five = res[2].as_ref().unwrap_or_else(|e| panic!("500 item transport failed: {e}"));
+    assert_eq!(five.status, 500, "HTTP 500 is a valid response, not a transport error");
+    assert_eq!(five.body, b"{\"code\":\"XX000\",\"message\":\"boom\"}");
+    let ok = res[3].as_ref().unwrap_or_else(|e| panic!("item after failures: {e}"));
+    assert_eq!(ok.status, 200);
+    assert_eq!(ok.body, b"resp:/ok:after");
+    // Item 3 was still sent (failures isolated). Item 1 timed out client-side.
+    let seen = server.seen.lock().expect("seen").clone();
+    assert!(seen.iter().any(|s| s.line.starts_with("GET /500 ")), "500 request seen: {:?}", seen);
+    assert!(seen.iter().any(|s| s.line.starts_with("POST /ok ")), "post-failure request seen: {:?}", seen);
+}
+
+#[test]
+fn run_curl_batch_single_item_and_empty_match_existing_semantics() {
+    check_curl_available().expect("system curl required");
+    let empty: Vec<(&HttpRequest, u64)> = Vec::new();
+    assert!(run_curl_batch(&empty).is_empty());
+
+    let server = BatchServer::start("keepalive");
+    let req = server.request("PATCH", "/only", vec![("X-One", "1")], Some("{\"z\":9}"));
+    let batch = run_curl_batch(&[(&req, 5000)]);
+    assert_eq!(batch.len(), 1);
+    let lone = run_curl_raw(&req, 5000).expect("single run_curl_raw");
+    let batched = batch[0].as_ref().expect("single item batch");
+    assert_eq!(batched.status, lone.status);
+    assert_eq!(batched.headers, lone.headers);
+    assert_eq!(batched.body, lone.body);
+    assert_eq!(batched.body, b"resp:/only:{\"z\":9}");
+    let seen = server.seen.lock().expect("seen").clone();
+    assert_eq!(seen.len(), 2);
+    assert!(seen[0].line.starts_with("PATCH /only ") && seen[0].body == "{\"z\":9}");
+    assert!(seen[1].line.starts_with("PATCH /only ") && seen[1].body == "{\"z\":9}");
+}
+
+#[test]
+fn safe_curl_transport_request_batch_uses_per_request_timeout_and_returns_in_order() {
+    check_curl_available().expect("system curl required");
+    let server = BatchServer::start("keepalive");
+    let mut transport = SafeCurlTransport::new().with_timeout_ms(5000);
+    let mut r1 = server.request("POST", "/x", vec![], Some("one"));
+    r1.timeout_ms = 0; // falls back to transport default, like request()
+    let r2 = server.request("GET", "/y", vec![], None);
+    let res = transport.request_batch(&[r1, r2]);
+    assert_eq!(res.len(), 2);
+    assert_eq!(res[0].as_ref().expect("r1").body, b"resp:/x:one");
+    assert_eq!(res[1].as_ref().expect("r2").body, b"resp:/y:");
 }

@@ -893,6 +893,28 @@ impl WriteSink for PostgrestBacktestClient {
             .map_err(db_error_from_store)
     }
 
+    fn update_signals_batch(
+        &self,
+        ids: &[&JsonValue],
+        updates: &[&JsonValue],
+    ) -> Vec<Result<(), DbError>> {
+        let n = ids.len().min(updates.len());
+        let mut items: Vec<(Vec<PgFilter>, Value)> = Vec::with_capacity(n);
+        for i in 0..n {
+            let id = match ids[i] {
+                JsonValue::String(s) => s.clone(),
+                other => other.js_to_string(),
+            };
+            let data = js_to_serde(updates[i]);
+            items.push((vec![PgFilter::eq("id", id)], data));
+        }
+        self.store
+            .update_rows_batch("strategy_signals", &items)
+            .into_iter()
+            .map(|r| r.map_err(db_error_from_store))
+            .collect()
+    }
+
     fn update_token_status(
         &self,
         experiment_id: &JsonValue,
@@ -1033,7 +1055,15 @@ pub struct ProdReplaySink {
     /// without await at the 5000-tick boundary). Off by default so direct-write
     /// tests/fixtures stay deterministic; production CLI opts in.
     async_periodic_flush: bool,
-    flush_handles: Vec<std::thread::JoinHandle<()>>,
+    /// Single background flush worker (QA N7: bounded thread usage; periodic
+    /// boundaries coalesce into at most one in-flight + one queued flush
+    /// instead of spawning one OS thread per boundary).
+    flush_worker: Option<FlushWorker>,
+}
+
+struct FlushWorker {
+    tx: Option<std::sync::mpsc::SyncSender<String>>,
+    handle: Option<std::thread::JoinHandle<()>>,
 }
 
 impl ProdReplaySink {
@@ -1071,7 +1101,7 @@ impl ProdReplaySink {
             async_direct_signal_inserts: false,
             direct_write_handles: Vec::new(),
             async_periodic_flush: false,
-            flush_handles: Vec::new(),
+            flush_worker: None,
         }
     }
 
@@ -1093,40 +1123,52 @@ impl ProdReplaySink {
         self
     }
 
-    fn reap_finished_flushes(&mut self) {
-        if self.flush_handles.is_empty() {
-            return;
-        }
-        let handles = std::mem::take(&mut self.flush_handles);
-        let mut keep = Vec::with_capacity(handles.len());
-        for h in handles {
-            if h.is_finished() {
-                if h.join().is_err() {
-                    self.logger.log(
-                        LogLevel::Error,
-                        Some(&self.experiment_id),
-                        "BacktestEngine",
-                        "周期性 flush 线程异常",
-                    );
-                }
-            } else {
-                keep.push(h);
-            }
-        }
-        self.flush_handles = keep;
+    fn log_flush_thread_panic(&self) {
+        self.logger.log(
+            LogLevel::Error,
+            Some(&self.experiment_id),
+            "BacktestEngine",
+            "周期性 flush 线程异常",
+        );
     }
 
-    /// Wait for every in-flight background periodic flush to finish.
+    fn spawn_flush_worker(&self, buffer: Arc<BacktestWriteBuffer<'static, PostgrestBacktestClient>>) -> Option<FlushWorker> {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<String>(1);
+        let logger = self.logger.clone();
+        let spawned = std::thread::Builder::new()
+            .name("backtest-periodic-flush".to_string())
+            .spawn(move || {
+                while let Ok(exp) = rx.recv() {
+                    let stats = buffer.flush(&exp);
+                    if !stats.errors.is_empty() {
+                        logger.log(
+                            LogLevel::Error,
+                            Some(&exp),
+                            "BacktestEngine",
+                            &format!("周期性 flush 失败: {} errors", stats.errors.len()),
+                        );
+                    }
+                }
+            });
+        match spawned {
+            Ok(handle) => Some(FlushWorker {
+                tx: Some(tx),
+                handle: Some(handle),
+            }),
+            Err(_) => None,
+        }
+    }
+
+    /// Wait for every in-flight / queued background periodic flush to finish.
     pub fn drain_background_flushes(&mut self) {
-        let handles = std::mem::take(&mut self.flush_handles);
-        for h in handles {
-            if h.join().is_err() {
-                self.logger.log(
-                    LogLevel::Error,
-                    Some(&self.experiment_id),
-                    "BacktestEngine",
-                    "周期性 flush 线程异常",
-                );
+        if let Some(mut worker) = self.flush_worker.take() {
+            // Closing the channel lets the worker drain already-queued flush
+            // requests and exit; no new requests can arrive after this point.
+            worker.tx.take();
+            if let Some(h) = worker.handle.take() {
+                if h.join().is_err() {
+                    self.log_flush_thread_panic();
+                }
             }
         }
     }
@@ -1374,33 +1416,57 @@ impl ReplaySink for ProdReplaySink {
     fn periodic_flush(&mut self, experiment_id: &str) {
         if let Some(b) = self.buffer.clone() {
             if self.async_periodic_flush {
-                self.reap_finished_flushes();
-                let bg = b.clone();
-                let exp = experiment_id.to_string();
-                let logger = self.logger.clone();
-                let spawned = std::thread::Builder::new()
-                    .name("backtest-periodic-flush".to_string())
-                    .spawn(move || {
-                        let stats = bg.flush(&exp);
-                        if !stats.errors.is_empty() {
-                            logger.log(
-                                LogLevel::Error,
-                                Some(&exp),
-                                "BacktestEngine",
-                                &format!("周期性 flush 失败: {} errors", stats.errors.len()),
-                            );
+                // Reap an unexpectedly-finished worker (e.g. panic) so the
+                // next send does not hit a dead channel; log like before.
+                let worker_finished = self
+                    .flush_worker
+                    .as_ref()
+                    .map(|w| {
+                        w.handle
+                            .as_ref()
+                            .map(|h| h.is_finished())
+                            .unwrap_or(true)
+                    })
+                    .unwrap_or(false);
+                if worker_finished {
+                    if let Some(mut w) = self.flush_worker.take() {
+                        w.tx.take();
+                        if let Some(h) = w.handle.take() {
+                            if h.join().is_err() {
+                                self.log_flush_thread_panic();
+                            }
                         }
-                    });
-                match spawned {
-                    Ok(handle) => {
-                        self.flush_handles.push(handle);
-                        return;
-                    }
-                    Err(_) => {
-                        // Thread creation failed: fall back to the synchronous
-                        // path so the batch still lands before returning.
                     }
                 }
+                if self.flush_worker.is_none() {
+                    self.flush_worker = self.spawn_flush_worker(b.clone());
+                }
+                if let Some(w) = self.flush_worker.as_ref() {
+                    if let Some(tx) = &w.tx {
+                        match tx.try_send(experiment_id.to_string()) {
+                            Ok(()) => return,
+                            Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                                // A queued flush will run soon and swaps all
+                                // pending rows at execution time; coalescing
+                                // this boundary loses no rows.
+                                return;
+                            }
+                            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                                // Worker died: join/log, clear, fall through to
+                                // synchronous flush so rows still land now.
+                                if let Some(mut w) = self.flush_worker.take() {
+                                    w.tx.take();
+                                    if let Some(h) = w.handle.take() {
+                                        if h.join().is_err() {
+                                            self.log_flush_thread_panic();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Spawn failed or worker dead: fall back to synchronous path.
             }
             let stats = b.flush(experiment_id);
             if !stats.errors.is_empty() {
