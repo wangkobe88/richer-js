@@ -133,6 +133,11 @@ pub fn js_number(v: Option<&Value>) -> f64 {
                     .map(|v| v as f64)
                     .unwrap_or(f64::NAN);
             }
+            if let Some(oct) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
+                return u64::from_str_radix(oct, 8)
+                    .map(|v| v as f64)
+                    .unwrap_or(f64::NAN);
+            }
             t.parse::<f64>().unwrap_or(f64::NAN)
         }
     }

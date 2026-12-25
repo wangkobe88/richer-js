@@ -118,7 +118,7 @@ pub fn apply_token_filter(doc: &mut Value, token_filter: &str) -> Result<String,
                 out
             }
             _ => {
-                return Err("(intermediate value).filter is not a function".to_string());
+                return Err("(doc.points || []).filter is not a function".to_string());
             }
         },
         _ => Vec::new(),

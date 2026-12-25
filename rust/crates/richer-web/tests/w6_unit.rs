@@ -778,3 +778,22 @@ fn trader_trades_pagination_and_truncation_boundaries() {
         .unwrap();
     assert_eq!(last, (9000, 9999));
 }
+
+
+#[test]
+fn w6_js_number_octal_and_bps_points_wording() {
+    use richer_web::js;
+    assert_eq!(js::js_number(Some(&json!("0o17"))), 15.0);
+    assert_eq!(js::js_number(Some(&json!("0O10"))), 8.0);
+    assert!(js::js_number(Some(&json!("0o8"))).is_nan());
+    assert!(js::js_number(Some(&json!("0o"))).is_nan());
+    assert_eq!(js::js_number(Some(&json!("0x10"))), 16.0);
+    assert_eq!(js::js_number(Some(&json!("0b101"))), 5.0);
+    // parseInt(radix None) still ignores 0o (returns 0).
+    assert_eq!(js::js_parse_int(Some(&json!("0o17")), None), 0.0);
+
+    let mut doc = json!({"points": {"a": 1}});
+    let err = richer_web::services::buy_point_sets::apply_token_filter(&mut doc, "0xabc")
+        .expect_err("non-array points");
+    assert_eq!(err, "(doc.points || []).filter is not a function");
+}

@@ -420,8 +420,14 @@ impl WalletAnalysisService {
     }
 
     /// `_getExperimentTokens(experimentId)` (errors swallowed → `[]`; `57014`
-    /// returns the partial rows gathered so far).
+    /// returns the partial rows gathered so far). `experimentId` is passed to
+    /// the query as the raw JS value (`.eq('experiment_id', experimentId)`).
     pub fn get_experiment_tokens(&self, experiment_id: &str) -> Vec<Value> {
+        self.get_experiment_tokens_typed(&Value::String(experiment_id.to_string()))
+    }
+
+    fn get_experiment_tokens_typed(&self, experiment_id: &Value) -> Vec<Value> {
+        let label = js::to_string_js(experiment_id);
         let mut all_tokens: Vec<Value> = Vec::new();
         let mut page: i64 = 0;
         let page_size: i64 = 100;
@@ -432,7 +438,7 @@ impl WalletAnalysisService {
                 "experiment_tokens",
                 "token_address, token_symbol, blockchain, human_judges",
             )
-            .eq_str("experiment_id", experiment_id)
+            .eq("experiment_id", experiment_id.clone())
             .not_is_null("human_judges")
             .range(page * page_size, (page + 1) * page_size - 1);
             match repo::exec(self.db.as_ref(), q) {
@@ -453,7 +459,7 @@ impl WalletAnalysisService {
                         self.logger.warn(
                             "WalletAnalysis",
                             &format!(
-                                "实验 {experiment_id} 查询超时，已获取 {} 条",
+                                "实验 {label} 查询超时，已获取 {} 条",
                                 all_tokens.len()
                             ),
                         );
@@ -468,7 +474,7 @@ impl WalletAnalysisService {
 
     fn annotated_token_row(
         row: &Value,
-        exp_id: Option<&str>,
+        exp_id: Option<&Value>,
     ) -> Option<(String, Value)> {
         let judges = row.get("human_judges")?;
         if !js::truthy(judges) {
@@ -509,7 +515,7 @@ impl WalletAnalysisService {
             map.insert("note".to_string(), note);
         }
         if let Some(id) = exp_id {
-            map.insert("experimentId".to_string(), Value::String(id.to_string()));
+            map.insert("experimentId".to_string(), id.clone());
         }
         Some((key, Value::Object(map)))
     }
@@ -547,14 +553,14 @@ impl WalletAnalysisService {
             while i < experiments.len() {
                 let batch_end = (i + batch_size).min(experiments.len());
                 for exp in &experiments[i..batch_end] {
-                    let exp_id = exp
-                        .get("id")
-                        .map(js::to_string_js)
-                        .unwrap_or_else(|| "undefined".to_string());
-                    let tokens = self.get_experiment_tokens(&exp_id);
+                    // JS `.eq('experiment_id', exp.id)` passes the raw value
+                    // (missing → null-ish filter); response `experimentId`
+                    // keeps the raw `exp.id` (undefined → property omitted).
+                    let exp_id_value = exp.get("id").cloned().unwrap_or(Value::Null);
+                    let tokens = self.get_experiment_tokens_typed(&exp_id_value);
                     for token in &tokens {
                         if let Some((key, value)) =
-                            Self::annotated_token_row(token, Some(&exp_id))
+                            Self::annotated_token_row(token, exp.get("id"))
                         {
                             insert(key, value);
                         }

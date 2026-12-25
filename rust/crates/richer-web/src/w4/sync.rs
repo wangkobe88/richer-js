@@ -1,19 +1,29 @@
-//! Case collection serial sync executor (`CaseSyncRunner`) + in-process
-//! single-worker queue runtime (spec §6.2 / OQ-7).
+//! W4 Case collection serial sync runtime: drives the shared
+//! `richer-analysis::case_collection` service (`enqueueSync` queue,
+//! `_running` dedupe set, sweep/watermarks/lease/reconcile live in the shared
+//! core). This module only owns the web-specific pieces: the `WebDb` →
+//! `CaseCollectionRepo` adapter, the single background worker thread
+//! (per-process FIFO queue), and the `Arc<Log>`/`Arc<WebClock>` seams.
 //!
 //! JS baseline: `CaseCollectionService.enqueueSync` schedules tasks onto a
 //! single promise chain (`_chain`); tasks never run concurrently because
 //! `case_ticks.id` is an IDENTITY cursor for backtest headAnchor. Rust keeps a
-//! per-process FIFO queue drained by exactly one worker thread (lazy-started
-//! on first enqueue), with the same `_running` dedupe set, lease guard,
-//! dual watermarks and reconcile guards.
+//! per-process single worker thread (lazy-started on first enqueue) draining
+//! the shared service queue; the worker executes `_syncToken` without
+//! holding the service lock so status/list reads stay responsive.
 
-use std::collections::{BTreeSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 use serde_json::{Map, Value};
+
+use richer_analysis::case_collection::{
+    CaseCollectionError, CaseCollectionLogger, CaseCollectionRepo, CaseCollectionService,
+    Filter, InsertSpec, OwnedCaseCollectionService, QueryFilters, SelectMode, SelectResult,
+    SelectSpec, UpdateSpec, UpsertSpec,
+};
+use richer_core::Clock;
+use richer_strategy::JsVal;
 
 use crate::db::WebDb;
 use crate::js;
@@ -21,20 +31,173 @@ use crate::logger::Log;
 use crate::repo::{self, Query};
 use crate::time_fmt::{iso_now, WebClock};
 
-use super::service::{
-    js_number_value, SYNC_EVENT_LIMIT, SYNC_LEASE_MS, SYNC_MAX_ROWS_PER_RUN, SYNC_TICK_PAGE,
-};
-use super::service::js_slice_utf16;
+/// `WebClock` → `richer_core::Clock` adapter for the shared service.
+struct CoreClock {
+    clock: Arc<dyn WebClock>,
+}
 
-struct SyncJob {
-    collection_id: Value,
-    token_address: String,
-    key: String,
+impl Clock for CoreClock {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms()
+    }
+}
+
+fn jsv(v: &JsVal) -> Value {
+    js::jsval_to_value(v).unwrap_or(Value::Null)
+}
+
+fn repo_err(err: crate::db::DbError) -> richer_analysis::case_collection::RepoError {
+    richer_analysis::case_collection::RepoError {
+        message: err.message,
+        code: err.code,
+    }
+}
+
+fn apply_filters(mut q: Query, filters: &QueryFilters) -> Query {
+    for filter in &filters.ops {
+        q = match filter {
+            Filter::Eq(col, v) => q.eq(col, jsv(v)),
+            Filter::Gt(col, v) => q.gt(col, jsv(v)),
+            Filter::Gte(col, v) => q.gte(col, jsv(v)),
+            Filter::Lt(col, v) => q.lt(col, jsv(v)),
+            Filter::Lte(col, v) => q.lte(col, jsv(v)),
+            Filter::In(col, vals) => q.in_list(col, vals.iter().map(jsv).collect()),
+        };
+    }
+    q
+}
+
+/// `CaseCollectionRepo` over the web `WebDb` injection surface. Every query
+/// shape (filters/order/limit/count/single/body) mirrors the recorded W4
+/// fixtures call for call.
+struct WebDbRepo {
+    db: Arc<dyn WebDb>,
+}
+
+impl CaseCollectionRepo for WebDbRepo {
+    fn select(&mut self, spec: &SelectSpec) -> Result<SelectResult, richer_analysis::case_collection::RepoError> {
+        let mut q = if spec.head {
+            Query::count_head_columns(&spec.table, &spec.columns)
+        } else if spec.count_exact {
+            Query::select_count(&spec.table, &spec.columns)
+        } else {
+            Query::select(&spec.table, &spec.columns)
+        };
+        if spec.order_before_filters {
+            if let Some((col, asc)) = &spec.order {
+                q = q.order(col, *asc);
+            }
+            q = apply_filters(q, &spec.filters);
+        } else {
+            q = apply_filters(q, &spec.filters);
+            if let Some((col, asc)) = &spec.order {
+                q = q.order(col, *asc);
+            }
+        }
+        if let Some(limit) = spec.limit {
+            q = q.limit(limit);
+        }
+        match spec.mode {
+            SelectMode::Single => q = q.single(),
+            SelectMode::MaybeSingle => q = q.maybe_single(),
+            SelectMode::Many => {}
+        }
+        let resp = repo::exec(self.db.as_ref(), q).map_err(repo_err)?;
+        Ok(SelectResult {
+            rows: resp.rows.iter().map(JsVal::from_json_value).collect(),
+            count: resp.count,
+        })
+    }
+
+    fn insert(&mut self, spec: &InsertSpec) -> Result<SelectResult, richer_analysis::case_collection::RepoError> {
+        let body = if spec.object_body {
+            spec.rows.first().map(jsv).unwrap_or(Value::Null)
+        } else {
+            Value::Array(spec.rows.iter().map(jsv).collect())
+        };
+        let mut q = Query::insert(&spec.table, body);
+        if let Some(cols) = &spec.returning {
+            q = q.select_after(cols);
+        }
+        match spec.mode {
+            SelectMode::Single => q = q.single(),
+            SelectMode::MaybeSingle => q = q.maybe_single(),
+            SelectMode::Many => {}
+        }
+        let resp = repo::exec(self.db.as_ref(), q).map_err(repo_err)?;
+        Ok(SelectResult {
+            rows: resp.rows.iter().map(JsVal::from_json_value).collect(),
+            count: resp.count,
+        })
+    }
+
+    fn upsert(&mut self, spec: &UpsertSpec) -> Result<(), richer_analysis::case_collection::RepoError> {
+        let body = if spec.object_body {
+            spec.rows.first().map(jsv).unwrap_or(Value::Null)
+        } else {
+            Value::Array(spec.rows.iter().map(jsv).collect())
+        };
+        let q = Query::upsert_conflict(
+            &spec.table,
+            body,
+            &spec.on_conflict,
+            spec.ignore_duplicates,
+        );
+        repo::exec(self.db.as_ref(), q).map_err(repo_err)?;
+        Ok(())
+    }
+
+    fn update(&mut self, spec: &UpdateSpec) -> Result<SelectResult, richer_analysis::case_collection::RepoError> {
+        let q = Query::update(&spec.table, jsv(&spec.values));
+        let mut q = apply_filters(q, &spec.filters);
+        if let Some(cols) = &spec.returning {
+            q = q.select_after(cols);
+        }
+        match spec.mode {
+            SelectMode::Single => q = q.single(),
+            SelectMode::MaybeSingle => q = q.maybe_single(),
+            SelectMode::Many => {}
+        }
+        let resp = repo::exec(self.db.as_ref(), q).map_err(repo_err)?;
+        Ok(SelectResult {
+            rows: resp.rows.iter().map(JsVal::from_json_value).collect(),
+            count: resp.count,
+        })
+    }
+
+    fn delete(&mut self, table: &str, filters: &QueryFilters) -> Result<(), richer_analysis::case_collection::RepoError> {
+        let q = apply_filters(Query::delete(table), filters);
+        repo::exec(self.db.as_ref(), q).map_err(repo_err)?;
+        Ok(())
+    }
+}
+
+/// `CaseCollectionLogger` over `Arc<dyn Log>`: keeps the baseline web log
+/// shape (component `CaseCollectionService`, message without the prefix that
+/// the shared core prepends for CLI stdout/stderr).
+struct WebLogger {
+    log: Arc<dyn Log>,
+}
+
+fn strip_component_prefix(message: &str) -> &str {
+    message
+        .strip_prefix("[CaseCollectionService] ")
+        .unwrap_or(message)
+}
+
+impl CaseCollectionLogger for WebLogger {
+    fn info(&mut self, message: &str) {
+        self.log
+            .info("CaseCollectionService", strip_component_prefix(message));
+    }
+    fn warn(&mut self, message: &str) {
+        self.log
+            .warn("CaseCollectionService", strip_component_prefix(message));
+    }
 }
 
 struct RuntimeState {
-    running: BTreeSet<String>,
-    queue: VecDeque<SyncJob>,
+    service: OwnedCaseCollectionService,
     executing: bool,
     worker_started: bool,
     inline_fallback: bool,
@@ -50,11 +213,12 @@ struct RuntimeShared {
     clock: Arc<dyn WebClock>,
 }
 
-/// Per-`WebAppState` case-collection runtime state: one-shot restart sweep
-/// flag + serial sync queue. Holding the last clone drops the worker thread.
+/// Per-`WebAppState` case-collection runtime state: shared
+/// `CaseCollectionService` (one-shot sweep flag + serial sync queue +
+/// `_running` set) and the background worker thread. Holding the last clone
+/// drops the worker thread.
 pub struct CaseCollectionRuntime {
     pub boot_at: String,
-    swept: AtomicBool,
     shared: Arc<RuntimeShared>,
     worker: Mutex<Option<JoinHandle<()>>>,
 }
@@ -99,13 +263,15 @@ impl CaseCollectionRuntime {
         db: Arc<dyn WebDb>,
         logger: Arc<dyn Log>,
     ) -> Self {
+        let core_clock: Arc<dyn Clock + Send + Sync> = Arc::new(CoreClock {
+            clock: clock.clone(),
+        });
+        let service = OwnedCaseCollectionService::new_with_boot_at(core_clock, boot_at.clone());
         Self {
             boot_at,
-            swept: AtomicBool::new(false),
             shared: Arc::new(RuntimeShared {
                 state: Mutex::new(RuntimeState {
-                    running: BTreeSet::new(),
-                    queue: VecDeque::new(),
+                    service,
                     executing: false,
                     worker_started: false,
                     inline_fallback: false,
@@ -121,55 +287,93 @@ impl CaseCollectionRuntime {
         }
     }
 
-    /// `_ensureSweep()`: process-boot leftover `syncing` rows (< bootAt) →
-    /// `failed` (retryable, watermarks idempotent). Runs once; query errors
-    /// are ignored and `_swept` stays true, mirroring the real JS baseline
-    /// (supabase-js returns `{error}` without throwing; see spec §6.2 N5
-    /// erratum and fixture `w4-sync-sweep-error-ignored`).
-    pub fn ensure_sweep(&self, db: &dyn WebDb, logger: &dyn Log) {
-        if self.swept.load(Ordering::SeqCst) {
+    /// Run one shared-core service operation against the web DB adapter.
+    /// The service state lock is held during the operation; if the operation
+    /// enqueued sync jobs, the worker is spawned/woken after the lock is
+    /// released.
+    pub fn with_service<T>(
+        &self,
+        f: impl FnOnce(
+            &mut OwnedCaseCollectionService,
+            &mut dyn CaseCollectionRepo,
+            &mut dyn CaseCollectionLogger,
+        ) -> T,
+    ) -> T {
+        let result = {
+            let mut state = lock_state(&self.shared);
+            let mut repo = WebDbRepo {
+                db: self.shared.db.clone(),
+            };
+            let mut logger = WebLogger {
+                log: self.shared.logger.clone(),
+            };
+            f(&mut state.service, &mut repo, &mut logger)
+        };
+        self.after_service_call();
+        result
+    }
+
+    fn after_service_call(&self) {
+        let has_pending = {
+            let state = lock_state(&self.shared);
+            state.service.pending_queue_len() > 0
+        };
+        if !has_pending {
             return;
         }
-        self.swept.store(true, Ordering::SeqCst);
-        let q = Query::update(
-            "case_collection_tokens",
-            super::obj_req(vec![
-                ("sync_state", Value::String("failed".to_string())),
-                (
-                    "sync_error",
-                    Value::String("web-server 重启中断（可重试）".to_string()),
-                ),
-            ]),
-        )
-        .eq_str("sync_state", "syncing")
-        .lt("sync_started_at", Value::String(self.boot_at.clone()));
-        // supabase-js resolves query errors as `{error}` (not a throw); the JS
-        // catch block only fires if `_client()` itself throws (e.g. missing DB
-        // env). With an injected client the query error is ignored — `_swept`
-        // stays true (baseline quirk locked by w4-sync-sweep-error-ignored).
-        let _ = logger;
-        let _ = repo::exec(db, q);
+        self.maybe_spawn_worker();
+        self.shared.cv.notify_all();
+        let inline_fallback = {
+            let state = lock_state(&self.shared);
+            state.inline_fallback
+        };
+        if inline_fallback {
+            drain_inline(&self.shared);
+        }
     }
 
     pub fn running_snapshot(&self) -> Vec<String> {
         let guard = lock_state(&self.shared);
-        let mut keys: Vec<String> = guard.running.iter().cloned().collect();
-        keys.sort_by(|a, b| js::string_cmp_js(a, b));
-        keys
+        guard.service.running_snapshot()
     }
 
     pub fn is_running(&self, key: &str) -> bool {
         let guard = lock_state(&self.shared);
-        guard.running.contains(key)
+        guard.service.is_running(key)
+    }
+
+    pub fn enqueue_sync_value(
+        &self,
+        collection_id: &Value,
+        token_address: &Value,
+    ) -> EnqueueResult {
+        let (mut results, _) = enqueue_batch(self, &[(collection_id.clone(), token_address.clone())]);
+        results.pop().unwrap_or(EnqueueResult {
+            queued: false,
+            key: String::new(),
+        })
+    }
+
+    pub fn enqueue_sync_many_values(
+        &self,
+        items: &[(Value, Value)],
+    ) -> (Vec<EnqueueResult>, Vec<String>) {
+        enqueue_batch(self, items)
     }
 
     fn maybe_spawn_worker(&self) {
-        let mut guard = lock_state(&self.shared);
-        if guard.worker_started || guard.queue.is_empty() || guard.shutdown {
+        let start = {
+            let mut guard = lock_state(&self.shared);
+            if guard.worker_started || guard.service.pending_queue_len() == 0 || guard.shutdown {
+                false
+            } else {
+                guard.worker_started = true;
+                true
+            }
+        };
+        if !start {
             return;
         }
-        guard.worker_started = true;
-        drop(guard);
         let shared = self.shared.clone();
         let builder = std::thread::Builder::new().name("richer-web-case-sync".to_string());
         match builder.spawn(move || worker_loop(shared)) {
@@ -216,10 +420,10 @@ fn worker_loop(shared: Arc<RuntimeShared>) {
         let job = {
             let mut state = lock_state(&shared);
             loop {
-                if state.shutdown && state.queue.is_empty() {
+                if state.shutdown && state.service.pending_queue_len() == 0 {
                     return;
                 }
-                if let Some(job) = state.queue.pop_front() {
+                if let Some(job) = state.service.dequeue_job() {
                     state.executing = true;
                     break job;
                 }
@@ -235,7 +439,7 @@ fn drain_inline(shared: &Arc<RuntimeShared>) {
     loop {
         let job = {
             let mut state = lock_state(shared);
-            match state.queue.pop_front() {
+            match state.service.dequeue_job() {
                 Some(job) => {
                     state.executing = true;
                     job
@@ -251,23 +455,28 @@ fn drain_inline(shared: &Arc<RuntimeShared>) {
     }
 }
 
-fn run_job_and_notify(shared: &Arc<RuntimeShared>, job: SyncJob) {
-    let outcome = sync_token(
-        shared.db.as_ref(),
-        shared.logger.as_ref(),
-        shared.clock.as_ref(),
+fn run_job_and_notify(shared: &Arc<RuntimeShared>, job: richer_analysis::case_collection::SyncJob) {
+    // Execute the shared `_syncToken` without holding the service lock so
+    // `syncStatus` / CRUD remain responsive while a large copy is running.
+    let core_clock = CoreClock {
+        clock: shared.clock.clone(),
+    };
+    let mut executor = CaseCollectionService::new(&core_clock);
+    let mut repo = WebDbRepo {
+        db: shared.db.clone(),
+    };
+    let mut logger = WebLogger {
+        log: shared.logger.clone(),
+    };
+    let outcome = executor.sync_token(
+        &mut repo,
+        &mut logger,
         &job.collection_id,
         &job.token_address,
     );
-    if let Err(message) = &outcome {
-        shared.logger.warn(
-            "CaseCollectionService",
-            &format!("同步任务异常退出（{}）: {}", job.key, message),
-        );
-    }
     let mut state = lock_state(shared);
+    state.service.complete_job(&job, outcome, &mut logger);
     state.executing = false;
-    state.running.remove(&job.key);
     shared.cv.notify_all();
 }
 
@@ -294,37 +503,22 @@ pub fn enqueue_batch(
     runtime: &CaseCollectionRuntime,
     items: &[(Value, Value)],
 ) -> (Vec<EnqueueResult>, Vec<String>) {
-    let mut results = Vec::with_capacity(items.len());
-    let snapshot;
-    {
+    let (results, snapshot) = {
         let mut state = lock_state(&runtime.shared);
+        let mut results = Vec::with_capacity(items.len());
         for (collection_id, token_address) in items {
-            let addr = js::to_string_js(token_address).to_lowercase();
-            let key = format!("{}::{}", js::to_string_js(collection_id), addr);
-            if state.running.contains(&key) {
-                results.push(EnqueueResult { queued: false, key });
-                continue;
-            }
-            state.running.insert(key.clone());
-            state.queue.push_back(SyncJob {
-                collection_id: collection_id.clone(),
-                token_address: addr,
-                key: key.clone(),
+            let collection_js = JsVal::from_json_value(collection_id);
+            let addr = js::to_string_js(token_address);
+            let r = state.service.enqueue_sync(collection_js, &addr);
+            results.push(EnqueueResult {
+                queued: r.queued,
+                key: r.key,
             });
-            results.push(EnqueueResult { queued: true, key });
         }
-        let mut keys: Vec<String> = state.running.iter().cloned().collect();
-        keys.sort_by(|a, b| js::string_cmp_js(a, b));
-        snapshot = keys;
-    }
-    runtime.maybe_spawn_worker();
-    // Wake an already-running idle worker (`worker_started` short-circuits
-    // spawn; without this notify a second batch would sit queued forever).
-    runtime.shared.cv.notify_all();
-    let inline_fallback = lock_state(&runtime.shared).inline_fallback;
-    if inline_fallback {
-        drain_inline(&runtime.shared);
-    }
+        let snapshot = state.service.running_snapshot();
+        (results, snapshot)
+    };
+    runtime.after_service_call();
     (results, snapshot)
 }
 
@@ -334,51 +528,23 @@ pub fn enqueue_one(
     collection_id: Value,
     token_address: Value,
 ) -> EnqueueResult {
-    let (mut results, _) = enqueue_batch(runtime, &[(collection_id, token_address)]);
-    match results.pop() {
-        Some(r) => r,
-        None => EnqueueResult {
-            queued: false,
-            key: String::new(),
-        },
-    }
+    runtime.enqueue_sync_value(&collection_id, &token_address)
 }
 
 /// Block until the serial queue is empty and no job is executing/registered.
 pub fn wait_idle(runtime: &CaseCollectionRuntime) {
     let mut state = lock_state(&runtime.shared);
-    while !state.queue.is_empty() || state.executing || !state.running.is_empty() {
+    while state.service.pending_queue_len() > 0
+        || state.executing
+        || !state.service.running_snapshot().is_empty()
+    {
         state = wait_cv(&runtime.shared.cv, state);
     }
 }
 
-fn clock_iso(clock: &dyn WebClock) -> Result<String, String> {
-    iso_now(clock).map_err(|err| err.message().to_string())
-}
-
-fn js_max_ignore_nan(values: &[f64]) -> f64 {
-    let mut any_nan = false;
-    let mut out = f64::NEG_INFINITY;
-    for &v in values {
-        if v.is_nan() {
-            any_nan = true;
-            break;
-        }
-        if v > out {
-            out = v;
-        }
-    }
-    if any_nan {
-        f64::NAN
-    } else {
-        out
-    }
-}
-
-/// Reusable copy executor (`CaseCollectionService._syncToken`) for the web
-/// process and future `richer-cli case-sync` (OQ-7). Returns `Err(message)`
-/// after persisting `sync_state='failed'` + `sync_error` (watermarks retained
-/// for resume).
+/// Reusable copy executor (`CaseCollectionService._syncToken`) over the web
+/// DB injection surface (mirrors the retired direct implementation; delegates
+/// to the shared core).
 pub struct CaseSyncRunner {
     db: Arc<dyn WebDb>,
     logger: Arc<dyn Log>,
@@ -391,336 +557,18 @@ impl CaseSyncRunner {
     }
 
     pub fn sync_token(&self, collection_id: &Value, addr: &str) -> Result<(), String> {
-        sync_token(
-            self.db.as_ref(),
-            self.logger.as_ref(),
-            self.clock.as_ref(),
-            collection_id,
-            addr,
-        )
-    }
-}
-
-/// Core copy executor (`CaseCollectionService._syncToken`).
-pub fn sync_token(
-    db: &dyn WebDb,
-    logger: &dyn Log,
-    clock: &dyn WebClock,
-    collection_id: &Value,
-    addr: &str,
-) -> Result<(), String> {
-    sync_token_inner(db, logger, clock, collection_id, addr)
-}
-
-fn sync_token_inner(
-    db: &dyn WebDb,
-    logger: &dyn Log,
-    clock: &dyn WebClock,
-    collection_id: &Value,
-    addr: &str,
-) -> Result<(), String> {
-    let member_q = Query::select(
-        "case_collection_tokens",
-        "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
-    )
-    .eq("collection_id", collection_id.clone())
-    .eq_str("token_address", addr)
-    .single();
-    let token = match repo::exec(db, member_q) {
-        Ok(mut resp) => match resp.rows.pop() {
-            Some(row) if js::truthy(&row) => row,
-            _ => return Ok(()),
-        },
-        Err(_) => return Ok(()),
-    };
-    // Lease guard: active syncing lease from another worker → yield silently.
-    let sync_state = js::prop(Some(&token), "sync_state");
-    let is_syncing = matches!(sync_state, Some(Value::String(s)) if s == "syncing");
-    let started_raw = js::prop(Some(&token), "sync_started_at");
-    if is_syncing && js::truthy_opt(started_raw) {
-        let started_ms = js::date_get_time(started_raw);
-        let lease_age = clock.now_ms() - started_ms;
-        if lease_age >= 0.0 && lease_age < SYNC_LEASE_MS {
-            let rounded = richer_core::js::js_math_round(lease_age / 1000.0);
-            logger.warn(
-                "CaseCollectionService",
-                &format!(
-                    "同步租约冲突让位（{}@{}，租约 {}s）",
-                    addr,
-                    js::to_string_js(collection_id),
-                    richer_core::jsnum::number_to_string(rounded)
-                ),
-            );
-            return Ok(());
-        }
-    }
-    // `new Date().toISOString()` in the syncing update is evaluated BEFORE the
-    // JS try-block, so an invalid clock rejects without flipping `failed`.
-    let syncing_started = match clock_iso(clock) {
-        Ok(v) => v,
-        Err(msg) => return Err(msg),
-    };
-    let set_syncing = Query::update(
-        "case_collection_tokens",
-        super::obj_req(vec![
-            ("sync_state", Value::String("syncing".to_string())),
-            ("sync_started_at", Value::String(syncing_started)),
-            ("sync_error", Value::Null),
-        ]),
-    )
-    .eq("collection_id", collection_id.clone())
-    .eq_str("token_address", addr);
-    let _ = repo::exec(db, set_syncing);
-
-    let result = sync_token_body(db, logger, clock, collection_id, addr, &token);
-    if let Err(message) = &result {
-        let err_text = if message.is_empty() {
-            "Error".to_string()
-        } else {
-            message.clone()
+        let core_clock = CoreClock {
+            clock: self.clock.clone(),
         };
-        let sliced = js_slice_utf16(&err_text, 0, 500);
-        let failed_q = Query::update(
-            "case_collection_tokens",
-            super::obj_req(vec![
-                ("sync_state", Value::String("failed".to_string())),
-                ("sync_error", Value::String(sliced)),
-            ]),
-        )
-        .eq("collection_id", collection_id.clone())
-        .eq_str("token_address", addr);
-        let _ = repo::exec(db, failed_q);
-        return Err(err_text);
-    }
-    result
-}
-
-fn sync_token_body(
-    db: &dyn WebDb,
-    logger: &dyn Log,
-    clock: &dyn WebClock,
-    collection_id: &Value,
-    addr: &str,
-    token: &Value,
-) -> Result<(), String> {
-    let tick_watermark0 = js::js_number(js::prop(Some(token), "tick_watermark_id"));
-    let tick_watermark0 = if tick_watermark0.is_nan() || tick_watermark0 == 0.0 {
-        0.0
-    } else {
-        tick_watermark0
-    };
-    let event_watermark0 = js::js_number(js::prop(Some(token), "event_watermark_id"));
-    let event_watermark0 = if event_watermark0.is_nan() || event_watermark0 == 0.0 {
-        0.0
-    } else {
-        event_watermark0
-    };
-
-    // ── Events step: 3 low-frequency event kinds, count reconcile ──
-    let ev_q = Query::select_count(
-        "wss_events",
-        "id, kind, platform, payload, block_time",
-    )
-    .eq_str("token_address", addr)
-    .in_strs("kind", &["token_create", "graduation", "token_quote_set"])
-    .gt("id", js_number_value(event_watermark0))
-    .limit(SYNC_EVENT_LIMIT);
-    let ev_resp = repo::exec(db, ev_q).map_err(|e| format!("事件步查询失败: {}", e.message))?;
-    let ev_rows = ev_resp.rows;
-    let ev_count = ev_resp.count;
-    if let Some(count) = ev_count {
-        if count > SYNC_EVENT_LIMIT {
-            return Err(format!(
-                "事件行 {} 超上限 {}（数据形状异常，宁拒不漏）",
-                count, SYNC_EVENT_LIMIT
-            ));
-        }
-    }
-    let displayed_count = match ev_count {
-        Some(c) => c,
-        None => 0,
-    };
-    if ev_rows.len() as i64 != displayed_count {
-        let count_text = match ev_count {
-            Some(c) => c.to_string(),
-            None => "null".to_string(),
+        let mut svc = CaseCollectionService::new(&core_clock);
+        let mut repo = WebDbRepo {
+            db: self.db.clone(),
         };
-        return Err(format!(
-            "事件步对账失配（无序页 {} ≠ count {}）",
-            ev_rows.len(),
-            count_text
-        ));
+        let mut logger = WebLogger {
+            log: self.logger.clone(),
+        };
+        let id_js = JsVal::from_json_value(collection_id);
+        svc.sync_token(&mut repo, &mut logger, &id_js, addr)
+            .map_err(|err: CaseCollectionError| err.message)
     }
-    if !ev_rows.is_empty() {
-        let mut ev_insert: Vec<Value> = Vec::with_capacity(ev_rows.len());
-        for row in &ev_rows {
-            let mut map = Map::new();
-            map.insert(
-                "source_event_id".to_string(),
-                js_number_value(js::js_number(js::prop(Some(row), "id"))),
-            );
-            map.insert("collection_id".to_string(), collection_id.clone());
-            map.insert("token_address".to_string(), Value::String(addr.to_string()));
-            map.insert(
-                "kind".to_string(),
-                js::prop(Some(row), "kind").cloned().unwrap_or(Value::Null),
-            );
-            map.insert(
-                "platform".to_string(),
-                js::prop(Some(row), "platform").cloned().unwrap_or(Value::Null),
-            );
-            map.insert(
-                "payload".to_string(),
-                js::prop(Some(row), "payload").cloned().unwrap_or(Value::Null),
-            );
-            map.insert(
-                "block_time".to_string(),
-                js::prop(Some(row), "block_time").cloned().unwrap_or(Value::Null),
-            );
-            ev_insert.push(Value::Object(map));
-        }
-        let ins_q = Query::insert("case_events", Value::Array(ev_insert));
-        repo::exec(db, ins_q).map_err(|e| format!("case_events 写入失败: {}", e.message))?;
-        let mut ids: Vec<f64> = Vec::with_capacity(ev_rows.len());
-        for row in &ev_rows {
-            ids.push(js::js_number(js::prop(Some(row), "id")));
-        }
-        let ev_max = js_max_ignore_nan(&ids);
-        let upd_q = Query::update(
-            "case_collection_tokens",
-            super::obj_req(vec![("event_watermark_id", js_number_value(ev_max))]),
-        )
-        .eq("collection_id", collection_id.clone())
-        .eq_str("token_address", addr);
-        let _ = repo::exec(db, upd_q);
-    }
-
-    // ── Ticks step: single-token equality keyset, 500/page ──
-    let platform = js::prop(Some(token), "platform")
-        .cloned()
-        .unwrap_or(Value::Null);
-    let mut watermark = tick_watermark0;
-    let mut copied: i64 = 0;
-    loop {
-        let ticks_q = Query::select(
-            "wss_price_ticks",
-            "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
-        )
-        .eq_str("token_address", addr)
-        .eq("platform", platform.clone())
-        .gt("id", js_number_value(watermark))
-        .order("id", true)
-        .limit(SYNC_TICK_PAGE);
-        let resp = repo::exec(db, ticks_q)
-            .map_err(|e| format!("ticks 拉取失败: {}", e.message))?;
-        let batch = resp.rows;
-        if batch.is_empty() {
-            break;
-        }
-        let mut rows: Vec<Value> = Vec::with_capacity(batch.len());
-        for r in &batch {
-            let mut map = Map::new();
-            map.insert(
-                "source_tick_id".to_string(),
-                js_number_value(js::js_number(js::prop(Some(r), "id"))),
-            );
-            map.insert("collection_id".to_string(), collection_id.clone());
-            map.insert("token_address".to_string(), Value::String(addr.to_string()));
-            for col in [
-                "tx_hash",
-                "log_index",
-                "trade_type",
-                "trader_address",
-                "sender_address",
-                "price_bnb",
-                "price_usd",
-                "bnb_amount",
-                "token_amount",
-                "price_outlier",
-                "block_number",
-                "block_time",
-                "received_at",
-                "platform",
-                "quote_token",
-            ] {
-                map.insert(
-                    col.to_string(),
-                    js::prop(Some(r), col).cloned().unwrap_or(Value::Null),
-                );
-            }
-            rows.push(Value::Object(map));
-        }
-        let up_q = Query::upsert_conflict(
-            "case_ticks",
-            Value::Array(rows),
-            "collection_id,tx_hash,log_index",
-            true,
-        );
-        repo::exec(db, up_q).map_err(|e| format!("case_ticks 写入失败: {}", e.message))?;
-        let last = batch.last().and_then(|r| js::prop(Some(r), "id"));
-        watermark = js::js_number(last);
-        copied += batch.len() as i64;
-        let upd_q = Query::update(
-            "case_collection_tokens",
-            super::obj_req(vec![("tick_watermark_id", js_number_value(watermark))]),
-        )
-        .eq("collection_id", collection_id.clone())
-        .eq_str("token_address", addr);
-        let _ = repo::exec(db, upd_q);
-        if (copied as f64) >= SYNC_MAX_ROWS_PER_RUN {
-            return Err(format!(
-                "单次同步护栏 {} 行已复制 {} 行——置 failed 保留进度，再次点击同步续传",
-                SYNC_MAX_ROWS_PER_RUN as i64, copied
-            ));
-        }
-        if batch.len() < SYNC_TICK_PAGE as usize {
-            break;
-        }
-    }
-
-    // ── Reconcile final counts + mark synced ──
-    let tk_q = Query::count_head_columns("case_ticks", "id")
-        .eq("collection_id", collection_id.clone())
-        .eq_str("token_address", addr);
-    let tk = repo::exec(db, tk_q)
-        .map_err(|e| format!("tick_count 对账失败: {}", e.message))?
-        .count
-        .unwrap_or(0);
-    let ec_q = Query::count_head_columns("case_events", "id")
-        .eq("collection_id", collection_id.clone())
-        .eq_str("token_address", addr);
-    let ec = repo::exec(db, ec_q)
-        .map_err(|e| format!("event_count 对账失败: {}", e.message))?
-        .count
-        .unwrap_or(0);
-    let last_synced = match clock_iso(clock) {
-        Ok(v) => v,
-        Err(msg) => return Err(msg),
-    };
-    let done_q = Query::update(
-        "case_collection_tokens",
-        super::obj_req(vec![
-            ("sync_state", Value::String("synced".to_string())),
-            ("sync_error", Value::Null),
-            ("sync_started_at", Value::Null),
-            ("last_synced_at", Value::String(last_synced)),
-            ("tick_count", Value::from(tk)),
-            ("event_count", Value::from(ec)),
-        ]),
-    )
-    .eq("collection_id", collection_id.clone())
-    .eq_str("token_address", addr);
-    let _ = repo::exec(db, done_q);
-    logger.info(
-        "CaseCollectionService",
-        &format!(
-            "同步完成: {}@{} ticks={} events={}（本次复制 {}）",
-            addr,
-            js::to_string_js(collection_id),
-            tk,
-            ec,
-            copied
-        ),
-    );
-    Ok(())
 }

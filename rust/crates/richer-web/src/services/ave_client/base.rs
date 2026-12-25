@@ -775,7 +775,18 @@ fn push_scalar_param(key: String, value: &JsVal, out: &mut Vec<(String, String)>
     }
 }
 
-fn visit_param_entry(value: &JsVal, key: &str, path: &[String], out: &mut Vec<(String, String)>) {
+/// `visitor` mirror of axios `toFormData`: `key` is trimmed for string keys
+/// (`utils.isString(key) ? key.trim() : key`), while recursion appends the
+/// **raw** key to `path` (`build(el, path ? path.concat(key) : [key])`), so a
+/// nested parent key with surrounding whitespace stays raw inside brackets
+/// while the leaf/root key is trimmed.
+fn visit_param_entry(
+    value: &JsVal,
+    key: &str,
+    raw_key: &str,
+    path: &[String],
+    out: &mut Vec<(String, String)>,
+) {
     if matches!(value, JsVal::Undefined | JsVal::Null) {
         return;
     }
@@ -796,7 +807,7 @@ fn visit_param_entry(value: &JsVal, key: &str, path: &[String], out: &mut Vec<(S
     }
     if is_visitable(value) {
         let mut next: Vec<String> = path.to_vec();
-        next.push(key.to_string());
+        next.push(raw_key.to_string());
         visit_param_build(value, &next, out);
         return;
     }
@@ -808,12 +819,13 @@ fn visit_param_build(value: &JsVal, path: &[String], out: &mut Vec<(String, Stri
     match value {
         JsVal::Object(entries) => {
             for (k, v) in entries.iter() {
-                visit_param_entry(v, crate::services::js_trim(k), path, out);
+                visit_param_entry(v, crate::services::js_trim(k), k, path, out);
             }
         }
         JsVal::Array(items) => {
             for (i, v) in items.iter().enumerate() {
-                visit_param_entry(v, &i.to_string(), path, out);
+                let idx = i.to_string();
+                visit_param_entry(v, &idx, &idx, path, out);
             }
         }
         _ => {}
@@ -825,7 +837,7 @@ pub fn serialize_params(params: &[(String, JsVal)]) -> String {
     let mut pairs: Vec<(String, String)> = Vec::new();
     for (k, v) in params {
         let key = crate::services::js_trim(k);
-        visit_param_entry(v, key, &[], &mut pairs);
+        visit_param_entry(v, key, k, &[], &mut pairs);
     }
     pairs
         .into_iter()
@@ -1226,6 +1238,44 @@ mod tests {
         assert_eq!(
             serialize_params(&params),
             "a%5B0%5D%5B0%5D=1&a%5B0%5D%5B1%5D=2&a%5B1%5D%5B0%5D=3&b%5B0%5D%5Bx%5D=1&b%5B1%5D%5By%5D%5B0%5D=2&b%5B1%5D%5By%5D%5B1%5D=3&c%5Bd%5D%5Be%5D=f&k%5B%5D=a&k%5B%5D=b"
+        );
+    }
+
+    #[test]
+    fn params_serialization_keeps_raw_parent_keys_in_nested_path() {
+        let nested = js_obj(vec![(" b ", js_num(1.0))]);
+        assert_eq!(
+            serialize_params(&vec![(" a ".to_string(), nested)]),
+            "+a+%5Bb%5D=1"
+        );
+        let deep = js_obj(vec![(
+            " b ",
+            js_obj(vec![(" c ", js_num(1.0))]),
+        )]);
+        assert_eq!(
+            serialize_params(&vec![("a".to_string(), deep)]),
+            "a%5B+b+%5D%5Bc%5D=1"
+        );
+        // Root scalar / root flat array keep trimmed root key.
+        assert_eq!(
+            serialize_params(&vec![(" a ".to_string(), js_num(1.0))]),
+            "a=1"
+        );
+        assert_eq!(
+            serialize_params(&vec![(
+                " a ".to_string(),
+                JsVal::array(vec![js_num(1.0), js_num(2.0)])
+            )]),
+            "a%5B%5D=1&a%5B%5D=2"
+        );
+        // Nested array under a spaced parent key keeps the raw parent token.
+        let arr = js_obj(vec![(
+            " b ",
+            JsVal::array(vec![js_num(1.0), js_num(2.0)]),
+        )]);
+        assert_eq!(
+            serialize_params(&vec![("a".to_string(), arr)]),
+            "a%5B+b+%5D%5B0%5D=1&a%5B+b+%5D%5B1%5D=2"
         );
     }
 

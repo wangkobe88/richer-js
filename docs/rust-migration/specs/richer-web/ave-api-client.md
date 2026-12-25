@@ -384,3 +384,4 @@ services/ave_client/
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | rv1 | 2026-12-25 | 初稿：按 QA M6 B7/OQ-18 补 `src/core/ave-api/*` 完整内部契约（BaseAveAPI/错误分类/4 类客户端全部方法/字段映射/边界/getEarlyTraders 调用链）+ Rust 结构与 stub HTTP fixture 录制清单。同步 `web-server-core.md` rv2 §10.2/§10.3。 |
+| rv1-note | 2026-12-25 | 实现注记（分支 `feat/m6-w4-shared-case-collection`，待 QA）：**W8-R1 已修**——嵌套对象参数父键空白 trim 对齐 axios `toFormData`（visitor 当前键 trim、递归 path 追加原始键：`{" a ":{" b ":1}}`→`+a+%5Bb%5D=1`）；**W8-N3 留档**——上游响应 JSON 含 `1e400` 等非有限数字字面量时 JS `JSON.parse`→Infinity 与 Rust serde_json 拒绝解析的差异（4 例：base 1 + token 3），属上游违约数据，需整链 JsVal/Infinity 改造，建议并入 DIV-M6-005 注记口径；**W8-N4 留档**——`/api/wallet/query` 顺序调用（JS `Promise.all` 并发），发起顺序/成功响应/错误优先级保持，改并发会与 FakeAveHttp 固定 stub 顺序冲突；**W8-N6 客户端三项已闭合**（`tokenIds` 严格 `===0`、`points.length` JS 关系比较、字符串响应 UTF-16 迭代），余 `stats` 原型键/primitive 元素索引键字节序属合成域留档。 |
