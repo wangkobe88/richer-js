@@ -6987,6 +6987,132 @@
         "factorKeys": {}
       },
       "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t5-row-buy-debounce-fire-001",
+      "file": "M2-T5T7-rows/bt-t5-row-buy-debounce-fire-001.json",
+      "sha256": "ba0e68b1990c805de3715269dabcb4ee4cf6ee324ceb52d13d12c849525054fc",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t5-row-buy-fail-insufficient-balance-001",
+      "file": "M2-T5T7-rows/bt-t5-row-buy-fail-insufficient-balance-001.json",
+      "sha256": "6fa0a165736d51f54659b13cfd183626e7aa015740d5a3c338c6a27cf4aee50e",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t5-row-buy-force-sell-001",
+      "file": "M2-T5T7-rows/bt-t5-row-buy-force-sell-001.json",
+      "sha256": "d2c380956f1b4f21faca17e9ca0841219a34bd701bc8db1dff5c71f2b0a504ee",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t6-row-sell-bypass-001",
+      "file": "M2-T5T7-rows/bt-t6-row-sell-bypass-001.json",
+      "sha256": "223373e85508836632155acfc32481dab22fd798df1d79e06a5c4aa6c671dfb7",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t6-row-sell-gate-layer-001",
+      "file": "M2-T5T7-rows/bt-t6-row-sell-gate-layer-001.json",
+      "sha256": "c0daaee5cd12968ad89b002ac6618ff7e72d9823028556be7d79e175a68e07c2",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t6-row-sell-window-001",
+      "file": "M2-T5T7-rows/bt-t6-row-sell-window-001.json",
+      "sha256": "0914de979f53147b6b5ecb4ee99d8fcf01aa6c01f7d8dbd4526f7c0f859b4bfb",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t6-row-stop-loss-001",
+      "file": "M2-T5T7-rows/bt-t6-row-stop-loss-001.json",
+      "sha256": "7d7168ff9a0e241152ca4290f9c61c79eba56e5a393dfd8d6aa64cc3c3692b15",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t7-row-fee-cards-partial-sell-001",
+      "file": "M2-T5T7-rows/bt-t7-row-fee-cards-partial-sell-001.json",
+      "sha256": "34ac5d337814473d8696177e7278ba5e2f02f8081f2a13a588e55bc329d86703",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t7-row-stats-multi-token-001",
+      "file": "M2-T5T7-rows/bt-t7-row-stats-multi-token-001.json",
+      "sha256": "6d1964cbf186737494d8f6775281b314cd48321d29f55774207d4a32a1ff0152",
+      "slice": "M2-T5T7-rows",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
     }
   ]
 }

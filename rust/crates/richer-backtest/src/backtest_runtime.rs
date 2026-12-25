@@ -3500,11 +3500,7 @@ impl LoopRuntime for BacktestRuntime {
             .map(|f| factor_results_to_jsval(&adapter_for_frame(f)))
             .unwrap_or(JsVal::Object(Arc::new(Vec::new())));
         let trend = build_factor_values_for_time_series(&factors_val);
-        if let Some(t) = trend.as_object() {
-            for (k, v) in t {
-                metadata.insert(k.clone(), v.clone());
-            }
-        }
+        metadata.insert("trendFactors".into(), trend);
         let symbol = if request.symbol.is_empty() {
             addr.clone()
         } else {
