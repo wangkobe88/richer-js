@@ -11,10 +11,10 @@ use super::gate0::assert_gate0_jev_modules_allowed;
 use super::module_registry::{resolve_modules, ModuleVersionProvider};
 use super::normalize::{normalize_sell_kind, normalize_sell_leg_debounce};
 use super::point_type::{
-    active_lookup, assert_leg_point_type_bindings, assert_point_types_valid,
-    effective_point_type_active, is_premise_fail_leg, resolve_engine_premise,
-    resolve_point_type_card_quota, resolve_point_type_override, resolve_premise_leg_ids,
-    NormalizedPremise, PremiseLegIds,
+    active_lookup, assert_leg_point_type_bindings_for, assert_point_types_valid_for,
+    effective_point_type_active_for, is_premise_fail_leg, point_type_ids_for, point_types,
+    resolve_engine_premise_for, resolve_point_type_card_quota_for, resolve_point_type_override_for,
+    resolve_premise_leg_ids, NormalizedPremise, PointTypeEntry, PremiseLegIds,
 };
 use super::sell_point_type::{
     effective_sell_point_type_active, resolve_sell_point_type_override,
@@ -83,11 +83,27 @@ pub fn resolve_strategy_pack(
     experiment_id: &JsVal,
     deps: &PackResolveDeps,
 ) -> Result<ResolvedStrategyPack, StrategyError> {
+    resolve_strategy_pack_with_registry(cfg_in, experiment_id, deps, None)
+}
+
+/// Injectable-registry form of `resolve_strategy_pack` (test/experiment
+/// parameterization seam; `None` = embedded production registry `point_types()`).
+pub fn resolve_strategy_pack_with_registry(
+    cfg_in: &JsVal,
+    experiment_id: &JsVal,
+    deps: &PackResolveDeps,
+    point_type_registry: Option<&[PointTypeEntry]>,
+) -> Result<ResolvedStrategyPack, StrategyError> {
     let cfg = if cfg_in.js_truthy() {
         cfg_in.clone()
     } else {
         JsVal::object()
     };
+    let registry: &[PointTypeEntry] = match point_type_registry {
+        Some(r) => r,
+        None => point_types(),
+    };
+    let known_type_ids = point_type_ids_for(registry);
 
     // 1. Sell point type override resolution (before strategyId branches).
     let cfg_sell_pt = cfg.prop("sellPointTypes");
@@ -213,7 +229,7 @@ pub fn resolve_strategy_pack(
     let point_type_module_on =
         modules_val.js_truthy() && modules_val.prop("pointType").js_truthy();
     if point_type_module_on {
-        assert_point_types_valid(&deps.fa_keys).map_err(StrategyError::error)?;
+        assert_point_types_valid_for(registry, &deps.fa_keys).map_err(StrategyError::error)?;
     }
 
     // 8. T242 pointType activation.
@@ -223,15 +239,19 @@ pub fn resolve_strategy_pack(
             "[pointType] 实验 config.pointTypes 在场但策略包未启用 modules.pointType——点位类型激活覆盖无消费点，拒启（请换用启用 pointType 的策略包或删除该段）",
         ));
     }
-    let leg_bindings = assert_leg_point_type_bindings(&buy_legs, point_type_module_on)
-        .map_err(StrategyError::error)?;
+    let leg_bindings = assert_leg_point_type_bindings_for(
+        &buy_legs,
+        point_type_module_on,
+        &known_type_ids,
+    )
+    .map_err(StrategyError::error)?;
     let mut point_type_audit: Option<JsVal> = None;
     if point_type_module_on {
-        let override_map =
-            resolve_point_type_override(&cfg_point_types).map_err(StrategyError::error)?;
-        let active = effective_point_type_active(override_map.as_ref());
-        let card_quota =
-            resolve_point_type_card_quota(&cfg_point_types).map_err(StrategyError::error)?;
+        let override_map = resolve_point_type_override_for(&cfg_point_types, &known_type_ids)
+            .map_err(StrategyError::error)?;
+        let active = effective_point_type_active_for(registry, override_map.as_ref());
+        let card_quota = resolve_point_type_card_quota_for(&cfg_point_types, &known_type_ids)
+            .map_err(StrategyError::error)?;
         let disabled: Vec<JsVal> = leg_bindings
             .iter()
             .filter(|b| active_lookup(&active, &b.point_type) == Some(false))
@@ -302,8 +322,8 @@ pub fn resolve_strategy_pack(
         .unwrap_or(false);
     if point_type_module_on {
         let active_opt = state.point_type_active_by_id.as_ref();
-        let (enabled, by_type) =
-            resolve_engine_premise(active_opt, &buy_legs).map_err(StrategyError::error)?;
+        let (enabled, by_type) = resolve_engine_premise_for(registry, active_opt, &buy_legs)
+            .map_err(StrategyError::error)?;
         if enabled {
             let leg_ids = resolve_premise_leg_ids(&buy_legs, active_opt, &by_type);
             state.premise_leg_ids = leg_ids;

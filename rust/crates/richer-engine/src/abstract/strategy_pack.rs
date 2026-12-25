@@ -18,8 +18,8 @@ use richer_strategy::strategy::gate0::collect_gate0_jev_module_violations;
 use richer_strategy::strategy::pack::{PackResolveDeps, PackRow, ResolvedStrategyPack};
 use richer_strategy::strategy::value::JsVal;
 use richer_strategy::strategy::{
-    resolve_strategy_pack, StrategyError, BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY,
-    GATE0_JEV_MODULES,
+    resolve_strategy_pack, resolve_strategy_pack_with_registry, PointTypeEntry, StrategyError,
+    BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY, GATE0_JEV_MODULES,
 };
 
 use crate::traits::{RepoError, StrategyPackRepo};
@@ -851,6 +851,26 @@ pub fn resolve_strategy_pack_with_gate0(
     repo: &dyn StrategyPackRepo,
     config_input: &Gate0ConfigInput<'_>,
 ) -> Result<ResolvedPackWithMode, PackResolveError> {
+    resolve_strategy_pack_with_gate0_registry(
+        cfg,
+        experiment_id,
+        resolved_at,
+        repo,
+        config_input,
+        None,
+    )
+}
+
+/// Injectable-registry form of `resolve_strategy_pack_with_gate0` (test/experiment
+/// parameterization seam; `None` = embedded production registry).
+pub fn resolve_strategy_pack_with_gate0_registry(
+    cfg: &JsVal,
+    experiment_id: &JsVal,
+    resolved_at: &str,
+    repo: &dyn StrategyPackRepo,
+    config_input: &Gate0ConfigInput<'_>,
+    point_type_registry: Option<&[PointTypeEntry]>,
+) -> Result<ResolvedPackWithMode, PackResolveError> {
     // ① experiment config checks first (no DB read / no service construction).
     if let Err(e) = assert_config_gate0(config_input) {
         return Err(PackResolveError::from_gate0(e));
@@ -910,8 +930,13 @@ pub fn resolve_strategy_pack_with_gate0(
     // ⑤ pure resolve (resolveModules + pointType + sell-leg + debounce checks).
     let mut deps = PackResolveDeps::new(pack_row, resolved_at);
     deps.pack_error = pack_error;
-    let pack = resolve_strategy_pack(cfg, experiment_id, &deps)
-        .map_err(PackResolveError::from_strategy)?;
+    let pack = match point_type_registry {
+        Some(registry) => {
+            resolve_strategy_pack_with_registry(cfg, experiment_id, &deps, Some(registry))
+        }
+        None => resolve_strategy_pack(cfg, experiment_id, &deps),
+    }
+    .map_err(PackResolveError::from_strategy)?;
 
     // ⑥ E3/E4 leg field checks (after standard validation).
     if let Some(def) = &definition_opt {

@@ -72,7 +72,7 @@ use richer_fa::types::{
 use serde_json::{json, Value};
 
 use crate::r#abstract::hard_exit::HardExitView;
-use crate::r#abstract::lifecycle::{AbstractEngine, EngineFa, FaTokenSnapshot};
+use crate::r#abstract::lifecycle::{AbstractEngine, EngineFa, FaTokenSnapshot, FaWalletState};
 use crate::r#abstract::premise::PremiseState;
 use crate::traits::{
     Collector, CollectorHostOp, EventWriterHandle, HostCycleEvent, SenderResolverHandle,
@@ -169,6 +169,24 @@ impl EngineFa for SharedEngineFa {
             creator_address: st.creator_address.clone(),
             quote_token: st.quote_token.clone(),
             tick_count: st.tick_count,
+        })
+    }
+    fn wallet_state(&self, token: &str) -> Option<FaWalletState> {
+        let g = self.inner.borrow();
+        let st = richer_fa::FactorAggregator::get_token_state(&g, token)?;
+        Some(FaWalletState {
+            total_buy_tokens: st.total_buy_tokens,
+            total_sell_tokens: st.total_sell_tokens,
+            wallet_net_tokens: st
+                ._wallet_net_tokens
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect(),
+            wallet_routed_buy_bnb: st
+                ._wallet_routed_buy_bnb
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect(),
         })
     }
     fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64) {

@@ -48,8 +48,8 @@ pub use normalize::{
 };
 pub use pack::{
     apply_strategy_resolved_writeback, build_strategy_config_without_pack, resolve_strategy_pack,
-    resolve_strategy_pack_strict, ConfigUpdateOutcome, PackResolveDeps, PackRow,
-    ResolvedStrategyPack, WritebackOutcome,
+    resolve_strategy_pack_strict, resolve_strategy_pack_with_registry, ConfigUpdateOutcome,
+    PackResolveDeps, PackRow, ResolvedStrategyPack, WritebackOutcome,
 };
 pub use gate0::{
     assert_gate0_jev_modules_allowed, collect_gate0_jev_module_violations,

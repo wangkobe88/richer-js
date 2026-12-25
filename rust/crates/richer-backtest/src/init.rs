@@ -16,8 +16,8 @@ use richer_core::sell_debounce::{max_sell_debounce_ms, summarize_sell_leg_deboun
 use richer_engine::r#abstract::hard_exit::is_stall_sell_leg;
 use richer_engine::r#abstract::strategy_pack::{
     assemble_backtest_strategy_array, build_strategy_config, cumulative_loss_lock_pct,
-    resolve_strategy_pack_with_gate0, Gate0ConfigInput, PackResolveError, ResolvedPackWithMode,
-    UnifiedV2Mode,
+    resolve_strategy_pack_with_gate0_registry, Gate0ConfigInput, PackResolveError,
+    ResolvedPackWithMode, UnifiedV2Mode,
 };
 use richer_engine::traits::StrategyPackRepo;
 use richer_fa::prefilter::AgeRange as FaAgeRange;
@@ -113,17 +113,47 @@ pub fn build_backtest_strategy_bundle(
     fa_pre_filter: bool,
     fa_extra_keys: Option<&[String]>,
 ) -> Result<BacktestStrategyBundle, EngineError> {
+    build_backtest_strategy_bundle_with_registry(
+        cfg_js,
+        experiment_id,
+        resolved_at,
+        repo,
+        resolved_platforms,
+        token_meta_platforms,
+        signal_gate_real,
+        fa_pre_filter,
+        fa_extra_keys,
+        None,
+    )
+}
+
+/// Injectable-registry form of `build_backtest_strategy_bundle`
+/// (test/experiment parameterization seam; `None` = embedded production registry).
+#[allow(clippy::too_many_arguments)]
+pub fn build_backtest_strategy_bundle_with_registry(
+    cfg_js: &JsVal,
+    experiment_id: &str,
+    resolved_at: &str,
+    repo: &dyn StrategyPackRepo,
+    resolved_platforms: Option<Vec<String>>,
+    token_meta_platforms: &[String],
+    signal_gate_real: bool,
+    fa_pre_filter: bool,
+    fa_extra_keys: Option<&[String]>,
+    point_type_registry: Option<&[richer_strategy::strategy::PointTypeEntry]>,
+) -> Result<BacktestStrategyBundle, EngineError> {
     let config_input = Gate0ConfigInput {
         experiment_config: cfg_js,
         resolved_platforms,
         token_meta_platforms,
     };
-    let resolved = resolve_strategy_pack_with_gate0(
+    let resolved = resolve_strategy_pack_with_gate0_registry(
         cfg_js,
         &JsVal::String(experiment_id.to_string()),
         resolved_at,
         repo,
         &config_input,
+        point_type_registry,
     )
     .map_err(|e| pack_error_to_engine(e))?;
     let ResolvedPackWithMode { pack, mode, definition } = resolved;
@@ -320,7 +350,10 @@ pub fn build_backtest_strategy_bundle(
     let tpa_load_active = pure::is_tpa_gate_active_for_load(
         point_type_module_on,
         active_by_id.as_deref(),
-        point_type::point_types(),
+        match point_type_registry {
+            Some(r) => r,
+            None => point_type::point_types(),
+        },
     );
 
     let strategy_resolved = pack.strategy_resolved.unwrap_or(JsVal::Undefined);
