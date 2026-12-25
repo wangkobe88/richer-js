@@ -1,0 +1,1095 @@
+//! Production JSON-RPC over HTTP for `richer-collector` (M4 adapters).
+//!
+//! - `JsonRpcTransport`: injectable transport seam (fake in tests; safe
+//!   `curl -K` in production via `richer_supabase::curl_transport`).
+//! - `RpcClient`: JSON-RPC 2.0 request/response encoding + error mapping.
+//! - `HttpRpcProvider`: `SenderResolver` `SrProvider` backed by JSON-RPC HTTP.
+//! - `CurlRpc`: `sinks::ChainRpc` (+ external-market `EvmRpc`) backed by
+//!   JSON-RPC HTTP with ethers-compatible ABI calldata encoding.
+//!
+//! Security: endpoints (which may carry API keys) are only passed to the
+//! injected transport; with the default `SafeCurlTransport` they are written
+//! to a `0600` `curl -K` config file and never appear in argv. This module
+//! never logs URLs.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use serde_json::{json, Value};
+
+use richer_supabase::curl_transport::{RawHttpTransport, SafeCurlTransport};
+use richer_supabase::HttpRequest;
+
+use crate::abi::{abi_decode, keccak256, parse_biguint, AbiType, AbiValue};
+use crate::config::{BSC_DATASEED_RPC_URL, PCS_V2_FACTORY, PCS_V3_FACTORY, TOKEN_MANAGER_HELPER3};
+use crate::external_market::pool_discovery::{
+    BlockTag, EvmRpc, Observations, RpcError, Slot0,
+};
+use crate::external_market::u256::U256;
+use crate::sinks::{
+    ChainRpc, HelperTokenInfo, RawLog, Tm2TokenInfo, V3Slot0,
+};
+use crate::types::{js_number_of, parse_int_hex};
+
+// ───────────────────────────── JSON-RPC transport ─────────────────────────────
+
+/// Low-level JSON-RPC call transport (method + params -> `result` value).
+/// Implementations must map HTTP/transport failures and JSON-RPC `error`
+/// objects to `Err` (fail-loud, never fabricate a result).
+pub trait JsonRpcTransport: Send {
+    fn call(
+        &mut self,
+        url: &str,
+        method: &str,
+        params: &Value,
+        timeout_ms: u64,
+    ) -> Result<Value, String>;
+}
+
+/// HTTP JSON-RPC transport over an injected `RawHttpTransport`.
+pub struct HttpJsonRpcTransport<T: RawHttpTransport> {
+    pub timeout_ms: u64,
+    transport: T,
+    next_id: AtomicU64,
+}
+
+impl<T: RawHttpTransport> HttpJsonRpcTransport<T> {
+    pub fn new(transport: T) -> Self {
+        Self {
+            timeout_ms: 8_000,
+            transport,
+            next_id: AtomicU64::new(1),
+        }
+    }
+
+    pub fn with_timeout_ms(mut self, timeout_ms: u64) -> Self {
+        self.timeout_ms = timeout_ms;
+        self
+    }
+}
+
+impl<T: RawHttpTransport> JsonRpcTransport for HttpJsonRpcTransport<T> {
+    fn call(
+        &mut self,
+        url: &str,
+        method: &str,
+        params: &Value,
+        timeout_ms: u64,
+    ) -> Result<Value, String> {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let body = json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": method,
+            "params": params,
+        });
+        let effective_timeout = if timeout_ms == 0 {
+            self.timeout_ms
+        } else {
+            timeout_ms
+        };
+        let req = HttpRequest {
+            method: "POST".to_string(),
+            url: url.to_string(),
+            headers: vec![(
+                "Content-Type".to_string(),
+                "application/json".to_string(),
+            )],
+            body: Some(body.to_string()),
+            timeout_ms: effective_timeout,
+        };
+        let resp = self.transport.request(&req)?;
+        let text = resp.body_string();
+        let parsed: Result<Value, _> = serde_json::from_str(&text);
+        if !(200..300).contains(&resp.status) {
+            if let Ok(v) = &parsed {
+                if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
+                    return Err(json_rpc_error_message(err));
+                }
+            }
+            return Err(format!(
+                "RPC HTTP {}: {}",
+                resp.status,
+                if text.is_empty() { "empty body" } else { &text }
+            ));
+        }
+        let v = parsed.map_err(|e| format!("RPC JSON invalid: {e}"))?;
+        if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
+            return Err(json_rpc_error_message(err));
+        }
+        Ok(v.get("result").cloned().unwrap_or(Value::Null))
+    }
+}
+
+fn json_rpc_error_message(err: &Value) -> String {
+    if let Some(msg) = err.get("message").and_then(|m| m.as_str()) {
+        return msg.to_string();
+    }
+    if let Some(s) = err.as_str() {
+        return s.to_string();
+    }
+    err.to_string()
+}
+
+/// Parse a JSON-RPC quantity: hex strings ("0x...") use parseInt base 16,
+/// decimal numbers/strings use JS Number() semantics (fake transports).
+fn parse_quantity(v: Option<&Value>) -> f64 {
+    match v {
+        Some(Value::String(s)) if s.trim_start().starts_with("0x") || s.trim_start().starts_with("0X") => {
+            parse_int_hex(v)
+        }
+        Some(Value::String(_)) => js_number_of(v),
+        Some(Value::Number(_)) => js_number_of(v),
+        _ => parse_int_hex(v),
+    }
+}
+
+/// Production transport: system `curl -K` (0600 config, secrets out of argv).
+pub fn curl_json_rpc_transport(timeout_ms: u64) -> HttpJsonRpcTransport<SafeCurlTransport> {
+    HttpJsonRpcTransport::new(SafeCurlTransport::new()).with_timeout_ms(timeout_ms)
+}
+
+/// JSON-RPC 2.0 client over an injected transport. All methods take `&self` so
+/// the same client can back `ChainRpc` (`&mut self` methods) and `EvmRpc`
+/// (`&self` methods).
+pub struct RpcClient {
+    pub url: String,
+    pub timeout_ms: u64,
+    transport: Mutex<Box<dyn JsonRpcTransport>>,
+}
+
+impl RpcClient {
+    pub fn new(url: impl Into<String>, transport: Box<dyn JsonRpcTransport>) -> Self {
+        Self {
+            url: url.into(),
+            timeout_ms: 8_000,
+            transport: Mutex::new(transport),
+        }
+    }
+
+    pub fn with_curl(url: impl Into<String>) -> Self {
+        Self::new(url, Box::new(curl_json_rpc_transport(8_000)))
+    }
+
+    pub fn with_timeout_ms(mut self, timeout_ms: u64) -> Self {
+        self.timeout_ms = timeout_ms;
+        self
+    }
+
+    pub fn call(&self, method: &str, params: Value) -> Result<Value, String> {
+        let mut guard = match self.transport.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.call(&self.url, method, &params, self.timeout_ms)
+    }
+}
+
+// ───────────────────────────── SenderResolver provider ─────────────────────────────
+
+/// `SrProvider` backed by JSON-RPC HTTP. `host()` mirrors the resolver's
+/// URL-host extraction (never logs full URL / API key).
+pub struct HttpRpcProvider {
+    client: RpcClient,
+    host: String,
+}
+
+impl HttpRpcProvider {
+    pub fn new(url: impl Into<String>, transport: Box<dyn JsonRpcTransport>) -> Self {
+        let url_s = url.into();
+        let host = host_of_url(&url_s);
+        Self {
+            client: RpcClient::new(url_s, transport),
+            host,
+        }
+    }
+    pub fn with_curl(url: impl Into<String>) -> Self {
+        let url_s = url.into();
+        let host = host_of_url(&url_s);
+        Self {
+            client: RpcClient::with_curl(url_s),
+            host,
+        }
+    }
+    pub fn with_timeout_ms(mut self, timeout_ms: u64) -> Self {
+        self.client.timeout_ms = timeout_ms;
+        self
+    }
+}
+
+fn host_of_url(u: &str) -> String {
+    let without_scheme = match u.find("://") {
+        Some(p) => &u[p + 3..],
+        None => u,
+    };
+    let host = without_scheme.split('/').next().unwrap_or("");
+    if host.is_empty() {
+        "unknown".to_string()
+    } else {
+        host.to_string()
+    }
+}
+
+impl crate::sender_resolver::SrProvider for HttpRpcProvider {
+    fn host(&self) -> String {
+        self.host.clone()
+    }
+    fn request(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        self.client.call(method, params.clone())
+    }
+}
+
+/// Default production `SrProviderFactory`: every resolved URL gets its own
+/// `HttpRpcProvider` over the safe curl transport.
+pub fn http_provider_factory() -> crate::sender_resolver::SrProviderFactory {
+    Box::new(|url: &str| -> Box<dyn crate::sender_resolver::SrProvider> {
+        Box::new(HttpRpcProvider::with_curl(url))
+    })
+}
+
+// ───────────────────────────── ABI calldata encode/decode helpers ─────────────────────────────
+
+fn fn_selector(signature: &str) -> [u8; 4] {
+    let h = keccak256(signature.as_bytes());
+    [h[0], h[1], h[2], h[3]]
+}
+
+fn bytes_to_hex(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 2 + 2);
+    s.push_str("0x");
+    for b in bytes {
+        s.push_str(&format!("{:02x}", b));
+    }
+    s
+}
+
+fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+    let body = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
+    if body.len() % 2 != 0 {
+        return Err("invalid hex data length".to_string());
+    }
+    let bytes = body.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    let mut i = 0;
+    while i < bytes.len() {
+        let hi = hex_nibble(bytes[i]).ok_or_else(|| "invalid hex data".to_string())?;
+        let lo = hex_nibble(bytes[i + 1]).ok_or_else(|| "invalid hex data".to_string())?;
+        out.push((hi << 4) | lo);
+        i += 2;
+    }
+    Ok(out)
+}
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn encode_address_word(addr: &str) -> Result<[u8; 32], String> {
+    let raw = addr.trim();
+    let body = raw
+        .strip_prefix("0x")
+        .or_else(|| raw.strip_prefix("0X"))
+        .ok_or_else(|| format!("invalid address: {addr}"))?;
+    if body.len() != 40 {
+        return Err(format!("invalid address: {addr}"));
+    }
+    let bytes = hex_decode(body)?;
+    let mut word = [0u8; 32];
+    word[12..].copy_from_slice(&bytes);
+    Ok(word)
+}
+
+fn decimal_to_be32(dec: &str) -> Result<[u8; 32], String> {
+    let mut v = parse_biguint(dec).ok_or_else(|| format!("invalid uint: {dec}"))?;
+    let mut word = [0u8; 32];
+    for i in (0..32).rev() {
+        let (next, rem) = v.div_rem_small(256);
+        word[i] = rem as u8;
+        v = next;
+    }
+    if !v.is_zero() {
+        return Err(format!("uint overflow 256 bits: {dec}"));
+    }
+    Ok(word)
+}
+
+fn encode_u256_str(s: &str) -> Result<[u8; 32], String> {
+    let t = s.trim();
+    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        let bytes = hex_decode(hex)?;
+        if bytes.len() > 32 {
+            return Err(format!("uint overflow 256 bits: {s}"));
+        }
+        let mut word = [0u8; 32];
+        let off = 32 - bytes.len();
+        word[off..].copy_from_slice(&bytes);
+        Ok(word)
+    } else {
+        decimal_to_be32(t)
+    }
+}
+
+fn encode_u256_u64(v: u64) -> [u8; 32] {
+    let mut word = [0u8; 32];
+    word[24..].copy_from_slice(&v.to_be_bytes());
+    word
+}
+
+fn calldata(signature: &str, words: &[[u8; 32]]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4 + words.len() * 32);
+    out.extend_from_slice(&fn_selector(signature));
+    for w in words {
+        out.extend_from_slice(w);
+    }
+    out
+}
+
+fn eth_call_data(
+    client: &RpcClient,
+    to: &str,
+    data: &[u8],
+    block_tag: Option<&str>,
+) -> Result<String, String> {
+    let mut tx = serde_json::Map::new();
+    tx.insert("to".to_string(), Value::String(to.to_string()));
+    tx.insert("data".to_string(), Value::String(bytes_to_hex(data)));
+    let tag = block_tag.unwrap_or("latest");
+    let res = client.call("eth_call", json!([Value::Object(tx), tag]))?;
+    match res {
+        Value::String(s) if !s.is_empty() => Ok(s),
+        other => Err(format!("invalid eth_call result: {other}")),
+    }
+}
+
+fn block_tag_hex(block: u64) -> String {
+    format!("0x{:x}", block)
+}
+
+fn block_tag_str(block: BlockTag) -> String {
+    match block {
+        BlockTag::Latest => "latest".to_string(),
+        BlockTag::Number(n) => block_tag_hex(n),
+    }
+}
+
+fn decode_address_result(data: &str) -> Result<String, String> {
+    let vals = abi_decode(&[AbiType::Address], data)?;
+    match vals.first() {
+        Some(AbiValue::Address(a)) => Ok(a.clone()),
+        _ => Err("invalid address result".to_string()),
+    }
+}
+
+fn decode_uint_result(data: &str) -> Result<String, String> {
+    let vals = abi_decode(&[AbiType::Uint256], data)?;
+    match vals.first() {
+        Some(AbiValue::Uint(u)) => Ok(u.clone()),
+        _ => Err("invalid uint result".to_string()),
+    }
+}
+
+fn decode_bool_result(data: &str) -> Result<bool, String> {
+    let vals = abi_decode(&[AbiType::Bool], data)?;
+    match vals.first() {
+        Some(AbiValue::Bool(b)) => Ok(*b),
+        _ => Err("invalid bool result".to_string()),
+    }
+}
+
+fn data_bytes(data: &str) -> Result<Vec<u8>, String> {
+    hex_decode(data)
+}
+
+fn word_at(bytes: &[u8], idx: usize) -> Option<&[u8]> {
+    let start = idx.checked_mul(32)?;
+    let end = start.checked_add(32)?;
+    bytes.get(start..end)
+}
+
+fn word_to_u256_word(w: &[u8]) -> U256 {
+    let mut s = String::with_capacity(64);
+    for b in w {
+        s.push_str(&format!("{:02x}", b));
+    }
+    U256::from_hex_str(&s).unwrap_or_else(U256::zero)
+}
+
+fn word_to_dec(w: &[u8]) -> String {
+    crate::abi::word_to_decimal(w)
+}
+
+fn word_to_low_u64(w: &[u8]) -> u64 {
+    if w.len() < 32 {
+        return 0;
+    }
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&w[24..32]);
+    u64::from_be_bytes(b)
+}
+
+fn decode_uint_array(data: &str) -> Result<Vec<String>, String> {
+    let bytes = data_bytes(data)?;
+    if bytes.len() < 64 {
+        return Err("invalid uint[] result".to_string());
+    }
+    let offset = word_to_low_u64(&bytes[..32]) as usize;
+    let len_end = offset
+        .checked_add(32)
+        .ok_or_else(|| "uint[] offset overflow".to_string())?;
+    if len_end > bytes.len() {
+        return Err("invalid uint[] offset".to_string());
+    }
+    let len = word_to_low_u64(&bytes[offset..len_end]) as usize;
+    let mut out = Vec::with_capacity(len);
+    for i in 0..len {
+        let w = word_at(&bytes, (len_end / 32) + i)
+            .ok_or_else(|| "invalid uint[] length".to_string())?;
+        out.push(word_to_dec(w));
+    }
+    Ok(out)
+}
+
+fn decode_slot0(data: &str) -> Result<Slot0, String> {
+    let bytes = data_bytes(data)?;
+    if bytes.len() < 7 * 32 {
+        return Err("invalid slot0 result".to_string());
+    }
+    let sqrt = word_to_u256_word(&bytes[0..32]);
+    // int24 sign-extended word: low 4 bytes interpreted as i32.
+    let tick_raw = u32::from_be_bytes([
+        bytes[28], bytes[29], bytes[30], bytes[31],
+    ]);
+    let tick = tick_raw as i32 as i64;
+    let observation_index = word_to_low_u64(&bytes[64..96]) as u16;
+    let observation_cardinality = word_to_low_u64(&bytes[96..128]) as u16;
+    let observation_cardinality_next = word_to_low_u64(&bytes[128..160]) as u16;
+    let fee_protocol = word_to_low_u64(&bytes[160..192]) as u8;
+    let unlocked = word_to_low_u64(&bytes[192..224]) != 0;
+    Ok(Slot0 {
+        sqrt_price_x96: sqrt,
+        tick,
+        observation_index,
+        observation_cardinality,
+        observation_cardinality_next,
+        fee_protocol,
+        unlocked,
+    })
+}
+
+fn decode_observations(data: &str) -> Result<Observations, String> {
+    let bytes = data_bytes(data)?;
+    if bytes.len() < 4 * 32 {
+        return Err("invalid observations result".to_string());
+    }
+    Ok(Observations {
+        block_timestamp: word_to_low_u64(&bytes[0..32]) as u32,
+        tick_cumulative: word_to_low_u64(&bytes[32..64]),
+        seconds_per_liquidity_cumulative_x128: word_to_low_u64(&bytes[64..96]),
+        initialized: word_to_low_u64(&bytes[96..128]) != 0,
+    })
+}
+
+// ───────────────────────────── ChainRpc / EvmRpc adapter ─────────────────────────────
+
+/// Production `sinks::ChainRpc` + external-market `EvmRpc` adapter over
+/// JSON-RPC HTTP (ethers-compatible calldata/result encoding).
+///
+/// `rpc_url` is used for quote math / PCS reads (JS: dataseed); `helper_url`
+/// is used for `TokenManagerHelper3.getTokenInfo` (JS: ANKR HTTP) when set.
+pub struct CurlRpc {
+    pub rpc_url: String,
+    pub helper_url: Option<String>,
+    pub logs_url: Option<String>,
+    client: RpcClient,
+    helper_client: Option<RpcClient>,
+    logs_client: Option<RpcClient>,
+}
+
+impl CurlRpc {
+    /// Default production constructor: primary URL `url`; helper calls use the
+    /// same URL unless `with_helper_url` is called.
+    pub fn new(url: &str) -> Self {
+        Self {
+            rpc_url: url.to_string(),
+            helper_url: None,
+            client: RpcClient::with_curl(url),
+            helper_client: None,
+            logs_url: None,
+            logs_client: None,
+        }
+    }
+
+    pub fn with_transport(
+        url: impl Into<String>,
+        transport: Box<dyn JsonRpcTransport>,
+    ) -> Self {
+        let url_s = url.into();
+        Self {
+            rpc_url: url_s.clone(),
+            helper_url: None,
+            client: RpcClient::new(url_s, transport),
+            helper_client: None,
+            logs_url: None,
+            logs_client: None,
+        }
+    }
+
+    /// Route `TokenManagerHelper3.getTokenInfo` to `helper_url` (e.g. ANKR
+    /// HTTP archive endpoint) while PCS reads stay on `rpc_url`.
+    pub fn with_helper_url(mut self, helper_url: impl Into<String>) -> Self {
+        let h = helper_url.into();
+        self.helper_client = Some(RpcClient::with_curl(h.clone()));
+        self.helper_url = Some(h);
+        self
+    }
+
+    pub fn with_helper_transport(
+        mut self,
+        helper_url: impl Into<String>,
+        transport: Box<dyn JsonRpcTransport>,
+    ) -> Self {
+        let h = helper_url.into();
+        self.helper_client = Some(RpcClient::new(h.clone(), transport));
+        self.helper_url = Some(h);
+        self
+    }
+
+    /// Route `eth_getLogs` / backfill block timestamps to `logs_url`
+    /// (JS backfill/quote-set replay use the ANKR HTTP endpoint).
+    pub fn with_logs_url(mut self, logs_url: impl Into<String>) -> Self {
+        let u = logs_url.into();
+        // Backfill getLogs chunks can span thousands of blocks; keep the
+        // original CLI adapter's 72s request timeout.
+        self.logs_client = Some(RpcClient::with_curl(u.clone()).with_timeout_ms(72_000));
+        self.logs_url = Some(u);
+        self
+    }
+
+    pub fn with_logs_transport(
+        mut self,
+        logs_url: impl Into<String>,
+        transport: Box<dyn JsonRpcTransport>,
+    ) -> Self {
+        let u = logs_url.into();
+        self.logs_client =
+            Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
+        self.logs_url = Some(u);
+        self
+    }
+
+    fn helper(&self) -> &RpcClient {
+        match &self.helper_client {
+            Some(c) => c,
+            None => &self.client,
+        }
+    }
+
+    fn logs(&self) -> &RpcClient {
+        match &self.logs_client {
+            Some(c) => c,
+            None => &self.client,
+        }
+    }
+
+    pub fn rpc_call(&self, method: &str, params: Value) -> Result<Value, String> {
+        self.client.call(method, params)
+    }
+
+    fn call_data(
+        &self,
+        to: &str,
+        data: &[u8],
+        block_tag: Option<&str>,
+    ) -> Result<String, String> {
+        eth_call_data(&self.client, to, data, block_tag)
+    }
+
+    fn call_helper_data(
+        &self,
+        to: &str,
+        data: &[u8],
+        block_tag: Option<&str>,
+    ) -> Result<String, String> {
+        eth_call_data(self.helper(), to, data, block_tag)
+    }
+
+    fn evm_call(&self, to: &str, data: &[u8], block: BlockTag) -> Result<String, String> {
+        let tag = block_tag_str(block);
+        self.call_data(to, data, Some(&tag))
+    }
+
+    /// Raw JSON-RPC helper for host adapters/tests (same transport).
+    pub fn get_transaction_by_hash(&self, hash: &str) -> Result<Value, String> {
+        self.client
+            .call("eth_getTransactionByHash", json!([hash]))
+    }
+
+    /// Raw `eth_getBlockByNumber(block, true)` helper (verbose tx objects,
+    /// matching SenderResolver's raw verbose block call contract).
+    pub fn get_block_by_number_verbose(&self, block: f64) -> Result<Value, String> {
+        let hex = format!("0x{:x}", block as u64);
+        self.client
+            .call("eth_getBlockByNumber", json!([hex, true]))
+    }
+}
+
+impl ChainRpc for CurlRpc {
+    fn helper_get_token_info(
+        &mut self,
+        token: &str,
+        block_tag: Option<u64>,
+    ) -> Result<HelperTokenInfo, String> {
+        let words = [encode_address_word(token)?];
+        let data = calldata("getTokenInfo(address)", &words);
+        let tag = block_tag.map(block_tag_hex);
+        let raw = self.call_helper_data(TOKEN_MANAGER_HELPER3, &data, tag.as_deref())?;
+        let vals = abi_decode(
+            &[
+                AbiType::Uint256,
+                AbiType::Address,
+                AbiType::Address,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Bool,
+            ],
+            &raw,
+        )?;
+        let get_uint = |i: usize| -> String {
+            vals.get(i)
+                .and_then(|v| v.as_uint_dec())
+                .unwrap_or("0")
+                .to_string()
+        };
+        let get_addr = |i: usize| -> String {
+            vals.get(i)
+                .and_then(|v| v.as_address())
+                .unwrap_or("")
+                .to_string()
+        };
+        let get_bool = |i: usize| -> bool {
+            vals.get(i).and_then(|v| v.as_bool()).unwrap_or(false)
+        };
+        Ok(HelperTokenInfo {
+            version: get_uint(0),
+            token_manager: get_addr(1),
+            quote: get_addr(2),
+            last_price: get_uint(3),
+            trading_fee_rate: get_uint(4),
+            min_trading_fee: get_uint(5),
+            launch_time: get_uint(6),
+            offers: get_uint(7),
+            max_offers: get_uint(8),
+            funds: get_uint(9),
+            max_funds: get_uint(10),
+            liquidity_added: get_bool(11),
+        })
+    }
+
+    fn tm2_token_infos(&mut self, token: &str) -> Result<Tm2TokenInfo, String> {
+        let words = [encode_address_word(token)?];
+        let data = calldata("_tokenInfos(address)", &words);
+        let raw = self.call_data(&crate::config::FM_DEFAULT_TOKEN_MANAGER_V2, &data, None)?;
+        let vals = abi_decode(
+            &[
+                AbiType::Address,
+                AbiType::Address,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+                AbiType::Uint256,
+            ],
+            &raw,
+        )?;
+        let base = vals
+            .first()
+            .and_then(|v| v.as_address())
+            .unwrap_or("")
+            .to_string();
+        let quote = vals
+            .get(1)
+            .and_then(|v| v.as_address())
+            .unwrap_or("")
+            .to_string();
+        let max_raising = vals
+            .get(5)
+            .and_then(|v| v.as_uint_dec())
+            .unwrap_or("0")
+            .to_string();
+        Ok(Tm2TokenInfo {
+            base,
+            quote,
+            max_raising_wei: max_raising,
+        })
+    }
+
+    fn factory_get_pair(&mut self, token_a: &str, token_b: &str) -> Result<Option<String>, String> {
+        let data = calldata(
+            "getPair(address,address)",
+            &[encode_address_word(token_a)?, encode_address_word(token_b)?],
+        );
+        let raw = self.call_data(PCS_V2_FACTORY, &data, None)?;
+        let a = decode_address_result(&raw)?;
+        Ok(Some(a))
+    }
+
+    fn pair_reserves(&mut self, pair: &str) -> Result<(String, String), String> {
+        let data = calldata("getReserves()", &[]);
+        let raw = self.call_data(pair, &data, None)?;
+        let bytes = data_bytes(&raw)?;
+        if bytes.len() < 64 {
+            return Err("invalid getReserves result".to_string());
+        }
+        let r0 = word_to_dec(&bytes[0..32]);
+        let r1 = word_to_dec(&bytes[32..64]);
+        Ok((r0, r1))
+    }
+
+    fn pair_token0(&mut self, pair: &str) -> Result<String, String> {
+        let data = calldata("token0()", &[]);
+        let raw = self.call_data(pair, &data, None)?;
+        decode_address_result(&raw)
+    }
+
+    fn v3_factory_get_pool(
+        &mut self,
+        token_a: &str,
+        token_b: &str,
+        fee: u32,
+    ) -> Result<Option<String>, String> {
+        let data = calldata(
+            "getPool(address,address,uint24)",
+            &[
+                encode_address_word(token_a)?,
+                encode_address_word(token_b)?,
+                encode_u256_u64(fee as u64),
+            ],
+        );
+        let raw = self.call_data(PCS_V3_FACTORY, &data, None)?;
+        let a = decode_address_result(&raw)?;
+        Ok(Some(a))
+    }
+
+    fn v3_liquidity(&mut self, pool: &str) -> Result<String, String> {
+        let data = calldata("liquidity()", &[]);
+        let raw = self.call_data(pool, &data, None)?;
+        decode_uint_result(&raw)
+    }
+
+    fn v3_slot0_token0(&mut self, pool: &str) -> Result<V3Slot0, String> {
+        let slot_data = calldata("slot0()", &[]);
+        let slot_raw = self.call_data(pool, &slot_data, None)?;
+        let slot = decode_slot0(&slot_raw)?;
+        let token0_data = calldata("token0()", &[]);
+        let token0_raw = self.call_data(pool, &token0_data, None)?;
+        let token0 = decode_address_result(&token0_raw)?;
+        Ok(V3Slot0 {
+            sqrt_price_x96: slot.sqrt_price_x96.to_dec_string(),
+            token0,
+        })
+    }
+
+    fn erc20_decimals(&mut self, token: &str) -> Result<f64, String> {
+        let data = calldata("decimals()", &[]);
+        let raw = self.call_data(token, &data, None)?;
+        let dec = decode_uint_result(&raw)?;
+        let n = dec.parse::<f64>().map_err(|e| format!("invalid decimals: {e}"))?;
+        Ok(n)
+    }
+
+    fn router_get_amounts_out(
+        &mut self,
+        amount_in: &str,
+        path: &[String],
+    ) -> Result<Vec<String>, String> {
+        // getAmountsOut(uint256,address[]): selector + amount + offset(0x40) + len + addrs.
+        let mut out = Vec::new();
+        out.extend_from_slice(&fn_selector("getAmountsOut(uint256,address[])"));
+        out.extend_from_slice(&encode_u256_str(amount_in)?);
+        out.extend_from_slice(&encode_u256_u64(64));
+        out.extend_from_slice(&encode_u256_u64(path.len() as u64));
+        for p in path {
+            out.extend_from_slice(&encode_address_word(p)?);
+        }
+        let raw = self.call_data(crate::config::PANCAKE_V2_ROUTER, &out, None)?;
+        decode_uint_array(&raw)
+    }
+
+    fn get_block_number(&mut self) -> Result<u64, String> {
+        let res = self.client.call("eth_blockNumber", json!([]))?;
+        let n = parse_quantity(Some(&res));
+        if !n.is_finite() || n < 0.0 {
+            return Err("invalid blockNumber".to_string());
+        }
+        Ok(n as u64)
+    }
+
+    fn get_logs(
+        &mut self,
+        addresses: &[String],
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        let addr_v = Value::Array(
+            addresses
+                .iter()
+                .map(|a| Value::String(a.clone()))
+                .collect(),
+        );
+        let filter = json!({
+            "address": addr_v,
+            "fromBlock": format!("0x{:x}", from_block),
+            "toBlock": format!("0x{:x}", to_block),
+            "topics": [topic0],
+        });
+        let res = self.logs().call("eth_getLogs", json!([filter]))?;
+        match res {
+            Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
+            Value::Null => Ok(Vec::new()),
+            other => Err(format!("无效 getLogs 结果: {}", other)),
+        }
+    }
+
+    fn get_logs_single(
+        &mut self,
+        address: &str,
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        let filter = json!({
+            "address": address,
+            "fromBlock": format!("0x{:x}", from_block),
+            "toBlock": format!("0x{:x}", to_block),
+            "topics": [topic0],
+        });
+        let res = self.logs().call("eth_getLogs", json!([filter]))?;
+        match res {
+            Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
+            Value::Null => Ok(Vec::new()),
+            other => Err(format!("无效 getLogs 结果: {}", other)),
+        }
+    }
+
+    fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String> {
+        let tag = format!("0x{:x}", block);
+        let res = self
+            .logs()
+            .call("eth_getBlockByNumber", json!([tag, false]))?;
+        if res.is_null() {
+            return Ok(None);
+        }
+        let ts = res
+            .get("timestamp")
+            .ok_or_else(|| "block timestamp missing".to_string())?;
+        let n = parse_quantity(Some(ts));
+        if !n.is_finite() {
+            return Err("invalid block timestamp".to_string());
+        }
+        Ok(Some(n))
+    }
+}
+
+fn map_rpc_err(e: String) -> RpcError {
+    RpcError::new(e)
+}
+
+fn u256_to_dec(v: &U256) -> String {
+    v.to_dec_string()
+}
+
+impl EvmRpc for CurlRpc {
+    fn block_number(&self) -> Result<u64, RpcError> {
+        let res = self
+            .client
+            .call("eth_blockNumber", json!([]))
+            .map_err(map_rpc_err)?;
+        let n = parse_quantity(Some(&res));
+        if !n.is_finite() || n < 0.0 {
+            return Err(RpcError::new("invalid blockNumber"));
+        }
+        Ok(n as u64)
+    }
+
+    fn get_pair(&self, token_a: &str, token_b: &str, block: BlockTag) -> Result<String, RpcError> {
+        let data = calldata(
+            "getPair(address,address)",
+            &[
+                encode_address_word(token_a).map_err(map_rpc_err)?,
+                encode_address_word(token_b).map_err(map_rpc_err)?,
+            ],
+        );
+        let raw = self.evm_call(&crate::external_market::chain_configs::BSC.v2_factory, &data, block)
+            .map_err(map_rpc_err)?;
+        decode_address_result(&raw).map_err(map_rpc_err)
+    }
+
+    fn get_pool(
+        &self,
+        factory: &str,
+        token_a: &str,
+        token_b: &str,
+        fee: u32,
+        block: BlockTag,
+    ) -> Result<String, RpcError> {
+        let data = calldata(
+            "getPool(address,address,uint24)",
+            &[
+                encode_address_word(token_a).map_err(map_rpc_err)?,
+                encode_address_word(token_b).map_err(map_rpc_err)?,
+                encode_u256_u64(fee as u64),
+            ],
+        );
+        let raw = self.evm_call(factory, &data, block).map_err(map_rpc_err)?;
+        decode_address_result(&raw).map_err(map_rpc_err)
+    }
+
+    fn get_reserves(&self, pair: &str, block: BlockTag) -> Result<(U256, U256, u32), RpcError> {
+        let data = calldata("getReserves()", &[]);
+        let raw = self.evm_call(pair, &data, block).map_err(map_rpc_err)?;
+        let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
+        if bytes.len() < 96 {
+            return Err(RpcError::new("bad getReserves result"));
+        }
+        Ok((
+            word_to_u256_word(&bytes[0..32]),
+            word_to_u256_word(&bytes[32..64]),
+            word_to_low_u64(&bytes[64..96]) as u32,
+        ))
+    }
+
+    fn token0(&self, pool: &str, block: BlockTag) -> Result<String, RpcError> {
+        let data = calldata("token0()", &[]);
+        let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
+        decode_address_result(&raw).map_err(map_rpc_err)
+    }
+
+    fn token1(&self, pool: &str, block: BlockTag) -> Result<String, RpcError> {
+        let data = calldata("token1()", &[]);
+        let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
+        decode_address_result(&raw).map_err(map_rpc_err)
+    }
+
+    fn decimals(&self, token: &str, block: BlockTag) -> Result<u64, RpcError> {
+        let data = calldata("decimals()", &[]);
+        let raw = self.evm_call(token, &data, block).map_err(map_rpc_err)?;
+        let dec = decode_uint_result(&raw).map_err(map_rpc_err)?;
+        dec.parse::<u64>()
+            .map_err(|e| RpcError::new(format!("bad decimals: {e}")))
+    }
+
+    fn symbol(&self, token: &str, block: BlockTag) -> Result<String, RpcError> {
+        let data = calldata("symbol()", &[]);
+        let raw = self.evm_call(token, &data, block).map_err(map_rpc_err)?;
+        let vals = abi_decode(&[AbiType::String], &raw).map_err(map_rpc_err)?;
+        match vals.first() {
+            Some(AbiValue::String(s)) => Ok(s.clone()),
+            _ => Err(RpcError::new("bad symbol")),
+        }
+    }
+
+    fn balance_of(&self, token: &str, owner: &str, block: BlockTag) -> Result<U256, RpcError> {
+        let data = calldata(
+            "balanceOf(address)",
+            &[encode_address_word(owner).map_err(map_rpc_err)?],
+        );
+        let raw = self.evm_call(token, &data, block).map_err(map_rpc_err)?;
+        let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
+        if bytes.len() < 32 {
+            return Err(RpcError::new("bad balanceOf result"));
+        }
+        Ok(word_to_u256_word(&bytes[0..32]))
+    }
+
+    fn slot0(&self, pool: &str, block: BlockTag) -> Result<Slot0, RpcError> {
+        let data = calldata("slot0()", &[]);
+        let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
+        decode_slot0(&raw).map_err(map_rpc_err)
+    }
+
+    fn liquidity(&self, pool: &str, block: BlockTag) -> Result<U256, RpcError> {
+        let data = calldata("liquidity()", &[]);
+        let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
+        let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
+        if bytes.len() < 32 {
+            return Err(RpcError::new("bad liquidity result"));
+        }
+        Ok(word_to_u256_word(&bytes[0..32]))
+    }
+
+    fn observations(
+        &self,
+        pool: &str,
+        index: u16,
+        block: BlockTag,
+    ) -> Result<Observations, RpcError> {
+        let data = calldata("observations(uint256)", &[encode_u256_u64(index as u64)]);
+        let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
+        decode_observations(&raw).map_err(map_rpc_err)
+    }
+}
+
+/// Compatibility helper used by tests: encode `eth_getLogs` filter for a
+/// range (addresses array / topics[0]). Pure; no transport.
+pub fn build_get_logs_params(
+    addresses: &[String],
+    from_block: u64,
+    to_block: u64,
+    topic0: &str,
+) -> Value {
+    json!([{
+        "address": Value::Array(addresses.iter().map(|a| Value::String(a.clone())).collect()),
+        "fromBlock": format!("0x{:x}", from_block),
+        "toBlock": format!("0x{:x}", to_block),
+        "topics": [topic0],
+    }])
+}
+
+/// Default RPC endpoint resolution for the collector core (ANKR HTTP ->
+/// `BSC_DATASEED_RPC_URL`), mirroring JS `BlockchainConfig` fallback.
+pub fn default_collector_rpc_url(env: &crate::config::EnvConfig) -> String {
+    crate::config::resolve_ankr_http_from_env(env)
+        .unwrap_or_else(|| BSC_DATASEED_RPC_URL.to_string())
+}
+
+// Keep unused helpers referenced for future adapters without warnings.
+#[allow(dead_code)]
+fn _reserved_helpers(v: &Value) -> Value {
+    v.clone()
+}
+
+#[allow(dead_code)]
+fn _reserved_u256(v: &U256) -> String {
+    u256_to_dec(v)
+}
+
+#[allow(dead_code)]
+fn _reserved_bool(data: &str) -> Result<bool, String> {
+    decode_bool_result(data)
+}
+
+#[allow(dead_code)]
+fn _reserved_slot0(data: &str) -> Result<Slot0, String> {
+    decode_slot0(data)
+}

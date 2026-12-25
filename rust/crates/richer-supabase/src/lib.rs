@@ -3,6 +3,8 @@
 //! M1+: actual HTTP transport must mirror dbManager.js semantics
 //! (service key, 72s timeout, retries, count/head, Range pagination, Prefer headers).
 
+pub mod curl_transport;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

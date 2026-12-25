@@ -42,6 +42,19 @@ pub use system::{
     CurlTelegramHttp, EngineLockManager, ProdAlertSink, ProdEventSink, StdConsole, StdEnvConfig,
     StdFileSystem, StdLogger, StdProcessProbe, StdRosterLoader, StdThreeArgLogger,
     SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
-    UnavailableExternalMarketFactory, WSS_TRANSPORT_UNAVAILABLE,
+    UnavailableExternalMarketFactory, ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
+    WSS_TRANSPORT_UNAVAILABLE,
+};
+pub use richer_collector::collector_host::{
+    CollectorRuntime as ProdCollectorRuntime, EventWriterHandle as ProdEventWriterHandle,
+    RuntimeDeps as ProdCollectorRuntimeDeps, SharedDbClient as ProdSharedDbClient,
 };
 pub use trader_factory::{ProdTraderAdapter, ProdTraderFactory};
+
+/// Production startup preflight for the M4 network adapters (safe curl +
+/// strict openssl s_client). Not called on `--dry-run` (zero-spawn contract).
+pub fn check_production_network_prereqs() -> Result<(), String> {
+    check_curl_available()?;
+    richer_collector::ws_transport::check_openssl_available()?;
+    Ok(())
+}

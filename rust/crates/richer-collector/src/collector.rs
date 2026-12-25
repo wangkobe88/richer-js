@@ -34,7 +34,7 @@ use crate::router_events::{
 use crate::sinks::{
     Callbacks, ChainRpc, Clock, DbClient, DbError, FactorSink, FaRegisterInfo, FaResult, FaTick,
     FaWalletTick, LatencySink, LatencyTick, Logger, TickHooks, TokenPoolAddInfo, TokenPoolSink,
-    WsTransport, NoopHooks, NoopLatency, UnavailableChainRpc, WS_CONNECTING, WS_OPEN,
+    WsEvent, WsTransport, NoopHooks, NoopLatency, UnavailableChainRpc, WS_CONNECTING, WS_OPEN,
 };
 use crate::tick_ring::TokenRing;
 use crate::timer_trace::TimerTrace;
@@ -957,6 +957,31 @@ impl Collector {
             let text = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
             self.ws.send_text(&text);
             self.sent_frames.push(payload);
+        }
+    }
+
+    /// Production host pump: drain transport events and dispatch them into
+    /// the collector state machine (`on_ws_open` / `on_ws_frame` /
+    /// `on_ws_close` / `on_ws_error`) in arrival order.
+    pub fn pump_ws(
+        &mut self,
+        mut resolver: Option<&mut crate::sender_resolver::SenderResolver>,
+    ) {
+        loop {
+            let ev = match self.ws.poll_event() {
+                Some(e) => e,
+                None => break,
+            };
+            match ev {
+                WsEvent::Open => self.on_ws_open(resolver.as_deref_mut()),
+                WsEvent::Text(text) => {
+                    if let Err(err) = self.on_ws_frame(&text, resolver.as_deref_mut()) {
+                        self.log_error(&format!("WSS 帧分发失败: {}", err));
+                    }
+                }
+                WsEvent::Close { code, reason } => self.on_ws_close(code, &reason),
+                WsEvent::Error(msg) => self.on_ws_error(&msg),
+            }
         }
     }
 

@@ -1,78 +1,44 @@
-//! Production network adapters for the thin CLI/binary (O-15 scoped adapter).
+//! Production network adapters for the thin CLI/binary and collector runtime
+//! (O-15 scoped adapter).
 //!
-//! Uses the system `curl` binary over stdin/stdout so the pure-logic crate keeps
-//! zero HTTP/TLS cargo dependencies in this offline workspace. All logic that
-//! matters for parity is implemented through the existing trait boundaries
-//! (`ChainRpc`, `DbClient`, `HttpTransport`).
+//! HTTP/TLS is delegated to the system `curl` binary via the shared safe
+//! `0600` `curl -K` transport in `richer_supabase::curl_transport` (secrets
+//! never appear in argv; RAII cleanup; timeout/error mapping). The collector
+//! core remains zero-network testable through injected traits.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::io::Write;
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use richer_supabase::curl_transport::{RawHttpTransport, SafeCurlTransport};
 use richer_supabase::{
-    HttpRequest, HttpResponse, HttpTransport, PostgrestClient, PostgrestError, SupabaseConfig,
+    HttpRequest, HttpResponse, PostgrestClient, PostgrestError, SupabaseConfig,
 };
 
 use crate::config::{EnvConfig, BSC_DATASEED_RPC_URL};
-use crate::sinks::{
-    ChainRpc, DbClient, DbError, HelperTokenInfo, RawLog, SelectQuery, Sleeper, Tm2TokenInfo,
-    V3Slot0,
-};
-use crate::types::{js_number_of, js_number_to_hex, js_string_of, parse_int_hex, truthy};
+use crate::sinks::{DbClient, DbError, SelectQuery, Sleeper};
+use crate::types::{js_number_of, js_string_of};
 
+pub use richer_supabase::curl_transport::{
+    build_curl_args, build_curl_config, check_curl_available, curl_config_quote,
+    parse_curl_stdout, run_curl_raw, write_curl_config_file, CurlConfigFile, RawHttpResponse,
+};
+
+pub use crate::rpc::{
+    build_get_logs_params, curl_json_rpc_transport, default_collector_rpc_url,
+    http_provider_factory, CurlRpc, HttpJsonRpcTransport, HttpRpcProvider, JsonRpcTransport,
+    RpcClient,
+};
+
+/// Backwards-compatible one-shot curl request over the safe `-K` transport.
 pub fn curl_http(req: &HttpRequest) -> Result<HttpResponse, String> {
-    let mut cmd = Command::new("curl");
-    cmd.args(["-sS", "-m"]);
-    let secs = ((req.timeout_ms as f64) / 1000.0).ceil().max(1.0) as u64;
-    cmd.arg(secs.to_string());
-    cmd.args(["-w", "\n%{http_code}", "-X", &req.method]);
-    for (k, v) in &req.headers {
-        cmd.args(["-H", &format!("{}: {}", k, v)]);
-    }
-    if req.body.is_some() {
-        cmd.args(["--data-binary", "@-"]);
-    }
-    cmd.arg(&req.url);
-    cmd.stdin(if req.body.is_some() {
-        Stdio::piped()
-    } else {
-        Stdio::null()
-    });
-    cmd.stdout(Stdio::piped());
-    cmd.stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("curl spawn failed: {}", e))?;
-    if let Some(body) = &req.body {
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin
-                .write_all(body.as_bytes())
-                .map_err(|e| format!("curl stdin write failed: {}", e))?;
-        }
-    }
-    let out = child
-        .wait_with_output()
-        .map_err(|e| format!("curl wait failed: {}", e))?;
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            format!("curl exited {}", out.status.code().unwrap_or(-1))
-        } else {
-            stderr
-        });
-    }
-    let text = String::from_utf8_lossy(&out.stdout).to_string();
-    let (body, status_s) = match text.rsplit_once('\n') {
-        Some((b, s)) => (b.to_string(), s.trim().to_string()),
-        None => (text.clone(), "200".to_string()),
-    };
-    let status = status_s.parse::<u16>().unwrap_or(200);
-    Ok(HttpResponse { status, body })
+    let mut transport = SafeCurlTransport::new();
+    richer_supabase::HttpTransport::request(&mut transport, req.clone())
 }
 
 pub struct CurlHttpTransport;
 
-impl HttpTransport for CurlHttpTransport {
+impl richer_supabase::HttpTransport for CurlHttpTransport {
     fn request(&mut self, req: HttpRequest) -> Result<HttpResponse, String> {
         curl_http(&req)
     }
@@ -91,7 +57,8 @@ fn value_to_filter_string(v: &serde_json::Value) -> String {
     }
 }
 
-/// Production `DbClient` backed by `richer_supabase::PostgrestClient`.
+/// Production `DbClient` backed by `richer_supabase::PostgrestClient` and the
+/// safe curl transport (service key in `0600` config file, never argv).
 pub struct SupabaseDbClient {
     client: PostgrestClient,
 }
@@ -105,10 +72,13 @@ impl SupabaseDbClient {
         let cfg = SupabaseConfig::from_map(&map)
             .map_err(|e| format!("{}", e.message()))?;
         Ok(Self {
-            client: PostgrestClient::new(cfg, Box::new(CurlHttpTransport)),
+            client: PostgrestClient::new(cfg, Box::new(SafeCurlTransport::new())),
         })
     }
-    pub fn with_transport(cfg: SupabaseConfig, transport: Box<dyn HttpTransport>) -> Self {
+    pub fn with_transport(
+        cfg: SupabaseConfig,
+        transport: Box<dyn richer_supabase::HttpTransport>,
+    ) -> Self {
         Self {
             client: PostgrestClient::new(cfg, transport),
         }
@@ -169,157 +139,6 @@ impl DbClient for SupabaseDbClient {
     }
 }
 
-/// Minimal JSON-RPC client over curl (`eth_blockNumber` / `eth_getLogs` /
-/// `eth_getBlockByNumber`) for the backfill CLI binary.
-pub struct CurlRpc {
-    url: String,
-    id: u64,
-}
-
-impl CurlRpc {
-    pub fn new(url: &str) -> Self {
-        Self {
-            url: url.to_string(),
-            id: 0,
-        }
-    }
-    fn rpc_call(&mut self, method: &str, params: serde_json::Value) -> Result<serde_json::Value, String> {
-        self.id += 1;
-        let body = serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": self.id,
-            "method": method,
-            "params": params,
-        });
-        let req = HttpRequest {
-            method: "POST".to_string(),
-            url: self.url.clone(),
-            headers: vec![(
-                "Content-Type".to_string(),
-                "application/json".to_string(),
-            )],
-            body: Some(body.to_string()),
-            timeout_ms: 72_000,
-        };
-        let resp = curl_http(&req)?;
-        if !(200..300).contains(&resp.status) {
-            return Err(format!("RPC HTTP {}", resp.status));
-        }
-        let v: serde_json::Value =
-            serde_json::from_str(&resp.body).map_err(|e| format!("RPC JSON invalid: {}", e))?;
-        if let Some(err) = v.get("error") {
-            if truthy(Some(err)) {
-                let msg = err
-                    .get("message")
-                    .and_then(|m| m.as_str())
-                    .map(|s| s.to_string())
-                    .unwrap_or_else(|| err.to_string());
-                return Err(msg);
-            }
-        }
-        Ok(v.get("result").cloned().unwrap_or(serde_json::Value::Null))
-    }
-}
-
-fn unused_rpc<T>(_: &str) -> Result<T, String> {
-    Err("unused in backfill CLI RPC adapter".to_string())
-}
-
-impl ChainRpc for CurlRpc {
-    fn helper_get_token_info(&mut self, _: &str, _: Option<u64>) -> Result<HelperTokenInfo, String> {
-        unused_rpc("helper_get_token_info")
-    }
-    fn tm2_token_infos(&mut self, _: &str) -> Result<Tm2TokenInfo, String> {
-        unused_rpc("tm2_token_infos")
-    }
-    fn factory_get_pair(&mut self, _: &str, _: &str) -> Result<Option<String>, String> {
-        unused_rpc("factory_get_pair")
-    }
-    fn pair_reserves(&mut self, _: &str) -> Result<(String, String), String> {
-        unused_rpc("pair_reserves")
-    }
-    fn pair_token0(&mut self, _: &str) -> Result<String, String> {
-        unused_rpc("pair_token0")
-    }
-    fn v3_factory_get_pool(&mut self, _: &str, _: &str, _: u32) -> Result<Option<String>, String> {
-        unused_rpc("v3_factory_get_pool")
-    }
-    fn v3_liquidity(&mut self, _: &str) -> Result<String, String> {
-        unused_rpc("v3_liquidity")
-    }
-    fn v3_slot0_token0(&mut self, _: &str) -> Result<V3Slot0, String> {
-        unused_rpc("v3_slot0_token0")
-    }
-    fn erc20_decimals(&mut self, _: &str) -> Result<f64, String> {
-        unused_rpc("erc20_decimals")
-    }
-    fn router_get_amounts_out(&mut self, _: &str, _: &[String]) -> Result<Vec<String>, String> {
-        unused_rpc("router_get_amounts_out")
-    }
-    fn get_block_number(&mut self) -> Result<u64, String> {
-        let res = self.rpc_call("eth_blockNumber", serde_json::json!([]))?;
-        let n = parse_int_hex(Some(&res));
-        if !n.is_finite() || n < 0.0 {
-            return Err("invalid blockNumber".to_string());
-        }
-        Ok(n as u64)
-    }
-    fn get_logs(
-        &mut self,
-        addresses: &[String],
-        from_block: u64,
-        to_block: u64,
-        topic0: &str,
-    ) -> Result<Vec<RawLog>, String> {
-        let addr_v = if addresses.len() == 1 {
-            serde_json::Value::String(addresses[0].clone())
-        } else {
-            serde_json::Value::Array(
-                addresses
-                    .iter()
-                    .map(|a| serde_json::Value::String(a.clone()))
-                    .collect(),
-            )
-        };
-        let filter = serde_json::json!({
-            "address": addr_v,
-            "fromBlock": format!("0x{:x}", from_block),
-            "toBlock": format!("0x{:x}", to_block),
-            "topics": [topic0],
-        });
-        let res = self.rpc_call("eth_getLogs", serde_json::json!([filter]))?;
-        match res {
-            serde_json::Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
-            serde_json::Value::Null => Ok(Vec::new()),
-            other => Err(format!("无效 getLogs 结果: {}", other)),
-        }
-    }
-    fn get_logs_single(
-        &mut self,
-        address: &str,
-        from_block: u64,
-        to_block: u64,
-        topic0: &str,
-    ) -> Result<Vec<RawLog>, String> {
-        self.get_logs(&[address.to_string()], from_block, to_block, topic0)
-    }
-    fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String> {
-        let tag = js_number_to_hex(block as f64);
-        let tag_s = format!("0x{}", tag);
-        let res = self.rpc_call(
-            "eth_getBlockByNumber",
-            serde_json::json!([tag_s, false]),
-        )?;
-        if res.is_null() {
-            return Ok(None);
-        }
-        let ts = res
-            .get("timestamp")
-            .ok_or_else(|| "block timestamp missing".to_string())?;
-        Ok(Some(js_number_of(Some(ts))))
-    }
-}
-
 /// Real-time advancing clock paired with a blocking sleeper (sync CLI binary).
 pub struct RealClock {
     start: std::time::Instant,
@@ -354,7 +173,6 @@ pub struct BlockingSleeper {
 impl Sleeper for BlockingSleeper {
     fn sleep_ms(&self, ms: f64) {
         if ms.is_finite() && ms > 0.0 {
-            // RealClock tracks wall time via Instant, so sleeping advances it.
             std::thread::sleep(Duration::from_secs_f64(ms / 1000.0));
         }
     }
@@ -391,7 +209,56 @@ pub fn env_with_dotenv() -> EnvConfig {
     env
 }
 
-// Keep js_string_of import referenced for future log decoding helpers.
-fn _unused_string_helper(v: &serde_json::Value) -> String {
-    js_string_of(Some(v))
+/// Production collector RPC builder: PCS/quote math on the main RPC (dataseed
+/// by default, or ANKR HTTP when configured) and `getTokenInfo` helper on
+/// ANKR HTTP when available (mirrors JS `_helperProvider`).
+pub fn collector_rpc_from_env(env: &EnvConfig) -> CurlRpc {
+    let main_url = BSC_DATASEED_RPC_URL.to_string();
+    let mut rpc = CurlRpc::new(&main_url);
+    if let Some(ankr) = crate::config::resolve_ankr_http_from_env(env) {
+        // JS: helper getTokenInfo + token_create/getLogs replay use ANKR HTTP
+        // (archive capable); PCS quote reads stay on the dataseed provider.
+        rpc = rpc.with_helper_url(ankr.clone()).with_logs_url(ankr);
+    }
+    rpc
 }
+
+/// Resolve production collector RPC honoring experiment-level
+/// `tokenCreateBackfill.rpcUrl` override (JS `_resolveTokenCreateBackfillRpcUrl`
+/// priority: config.rpcUrl -> ANKR HTTP -> dataseed).
+pub fn collector_rpc_for_platform(
+    env: &EnvConfig,
+    platform: crate::config::Platform,
+    full_config: &serde_json::Value,
+) -> CurlRpc {
+    let mut rpc = collector_rpc_from_env(env);
+    let section = full_config
+        .get(platform.section_key())
+        .unwrap_or(&serde_json::Value::Null);
+    if let Some(u) = section
+        .get("tokenCreateBackfill")
+        .and_then(|tcb| tcb.get("rpcUrl"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    {
+        rpc = rpc.with_logs_url(u.to_string());
+    } else if platform == crate::config::Platform::Flap {
+        if let Some(u) = section
+            .get("quoteRate")
+            .and_then(|qr| qr.get("backfillRpcUrl"))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty() && *s != "ankrFromEnv")
+        {
+            rpc = rpc.with_logs_url(u.to_string());
+        }
+    }
+    rpc
+}
+
+// Keep helpers referenced (used by legacy tests / future diagnostics).
+pub fn _js_conversions(v: &serde_json::Value) -> (f64, String) {
+    (js_number_of(Some(v)), js_string_of(Some(v)))
+}
+
+#[allow(dead_code)]
+fn _raw_transport_type_check(_t: &dyn RawHttpTransport) {}

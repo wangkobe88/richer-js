@@ -33,7 +33,10 @@
 //! transport, PostgREST repositories, JSON-RPC `ChainRpc` + PCS V2 price oracle,
 //! trader factory bridging `traders::*`, M3 gate services, OS clock/ids/env/fs/
 //! lock/Telegram/sinks. Explicit fail-loud gaps (documented, never faked):
-//! real ANKR WSS collector/external watcher transport (`WSS_TRANSPORT_UNAVAILABLE`)
+//! engine-side collector host / external watcher event-pump wiring; the M4
+//! production transports (ThreadedWsTransport / CurlRpc / CollectorRuntime)
+//! live in `richer-collector` (`ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE` /
+//! `WSS_TRANSPORT_UNAVAILABLE` remain explicit fail-loud gaps)
 //! and secp256k1 transaction signing (`SECP256K1_SIGNER_UNAVAILABLE`).
 //! TrendFactors/preBuy whitelist pending OQ-M5-16.
 

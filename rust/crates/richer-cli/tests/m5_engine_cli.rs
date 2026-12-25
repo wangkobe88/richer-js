@@ -24,7 +24,7 @@ use richer_core::timer::{FakeScheduler, FiredTimer, TimerHandle, TimerKind, Time
 use richer_engine::r#abstract::lifecycle::{EngineMode, EnginePorts};
 use richer_engine::r#abstract::live::adapters::prod::{
     HttpRequest, PostgrestStore, RawHttpResponse, RawHttpTransport, StdEnvConfig, SupabaseConfig,
-    WSS_TRANSPORT_UNAVAILABLE,
+    ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::ManualTradeStore;
 use richer_engine::traits::{
@@ -1155,7 +1155,7 @@ fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
         Err(e) => e,
         Ok(_) => panic!("expected WSS unavailable error"),
     };
-    assert!(err.contains(WSS_TRANSPORT_UNAVAILABLE), "{err}");
+    assert!(err.contains(ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE), "{err}");
 }
 
 // ───────────────────────────── backtest production repo ─────────────────────────────

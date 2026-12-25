@@ -7,6 +7,7 @@ pub mod ankr_ws_client;
 pub mod chain_configs;
 pub mod external_market_watcher;
 pub mod pool_discovery;
+pub mod prod;
 pub mod swap_decoder;
 pub mod u256;
 pub mod wiring;
