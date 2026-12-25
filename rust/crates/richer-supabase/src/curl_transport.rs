@@ -169,7 +169,7 @@ pub fn write_curl_config_file(req: &HttpRequest) -> Result<CurlConfigFile, Strin
 /// Parse `curl -i` stdout (possibly multiple header blocks from `-L`) into
 /// `(status, headers, body)`. Pure and unit-tested.
 pub fn parse_curl_stdout(mut data: Vec<u8>) -> (u16, Vec<(String, String)>, Vec<u8>) {
-    let mut all_headers: Vec<(String, String)> = Vec::new();
+    let mut headers: Vec<(String, String)> = Vec::new();
     let mut status: u16 = 500;
     loop {
         if !data.starts_with(b"HTTP/") && !data.starts_with(b"http/") {
@@ -191,20 +191,56 @@ pub fn parse_curl_stdout(mut data: Vec<u8>) -> (u16, Vec<(String, String)>, Vec<
             .and_then(|s| s.parse::<u16>().ok())
             .unwrap_or(500);
         data = data[head_end + sep_len..].to_vec();
-        if code == 100 {
+        // 1xx interim blocks and `curl -L` redirect blocks precede the final
+        // response; stop once the final status block is parsed so a body that
+        // starts with "HTTP/" is never mistaken for headers.
+        if code == 100 || matches!(code, 301 | 302 | 303 | 307 | 308) {
             continue;
         }
         status = code;
-        all_headers.clear();
+        headers.clear();
         for line in lines.iter().skip(1) {
             if let Some(idx) = line.find(':') {
                 let k = line[..idx].trim().to_ascii_lowercase();
                 let v = line[idx + 1..].trim().to_string();
-                all_headers.push((k, v));
+                headers.push((k, v));
             }
         }
+        break;
     }
-    (status, all_headers, data)
+    (status, headers, data)
+}
+
+/// Map a curl non-zero exit to a fixed diagnostic message using only the exit
+/// code (never echoes raw stderr, which can contain the full URL/API key on
+/// malformed URLs or proxy/TLS errors). `stderr` is accepted for callers to
+/// pass captured output explicitly but is deliberately never included.
+pub fn curl_failure_message(exit_code: Option<i32>, timeout_ms: u64, stderr: &str) -> String {
+    let _ = stderr;
+    match exit_code {
+        Some(28) => format!(
+            "请求超时（超过 {} 秒）",
+            richer_core::jsnum::number_to_string(timeout_ms as f64 / 1000.0)
+        ),
+        Some(3) => "curl URL 格式非法（请求未发出, exit 3）".to_string(),
+        Some(2) => "curl 参数或初始化失败（exit 2）".to_string(),
+        Some(5) => "curl 代理解析失败（exit 5）".to_string(),
+        Some(6) => "curl 域名解析失败（exit 6）".to_string(),
+        Some(7) => "curl 连接失败（exit 7）".to_string(),
+        Some(code)
+            if matches!(
+                code,
+                35 | 51 | 53 | 54 | 58 | 59 | 60 | 64 | 66 | 77 | 80 | 82 | 83 | 90 | 91
+            ) =>
+        {
+            format!("curl TLS/证书校验失败（exit {code}）")
+        }
+        Some(code) if matches!(code, 52 | 55 | 56 | 92) => {
+            format!("curl 传输中断（exit {code}）")
+        }
+        Some(code) => format!("curl 请求失败（exit {code}）"),
+        None => "curl 请求失败（被信号终止）".to_string(),
+    }
 }
 
 /// Run `curl` with the safe config file. `timeout_ms == 0` falls back to 72s.
@@ -237,18 +273,12 @@ pub fn run_curl_raw(req: &HttpRequest, timeout_ms: u64) -> Result<RawHttpRespons
         .map_err(|e| format!("curl wait failed: {e}"))?;
     drop(config);
     if !out.status.success() {
-        if out.status.code() == Some(28) {
-            return Err(format!(
-                "请求超时（超过 {} 秒）",
-                richer_core::jsnum::number_to_string(effective_timeout as f64 / 1000.0)
-            ));
-        }
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            "请求超时或失败".to_string()
-        } else {
-            stderr
-        });
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(curl_failure_message(
+            out.status.code(),
+            effective_timeout,
+            &stderr,
+        ));
     }
     let (status, headers, body) = parse_curl_stdout(out.stdout);
     Ok(RawHttpResponse {

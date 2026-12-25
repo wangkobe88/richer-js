@@ -3496,7 +3496,7 @@ impl Collector {
         let rpc_url = self
             .resolve_backfill_rpc_url()
             .unwrap_or_else(|| BSC_DATASEED_RPC_URL.to_string());
-        let to_block = self.rpc.get_block_number()? as f64;
+        let to_block = self.rpc.quote_backfill_block_number()? as f64;
         let watermark = self
             .load_quote_map_from_db()
             .map_err(|e| format!("QuoteSet 持久映射加载失败: {}", e))?;
@@ -3638,7 +3638,9 @@ impl Collector {
                 break;
             }
             let end = std::cmp::min(start.saturating_add(chunk - 1), to_block);
-            let logs = self.rpc.get_logs_single(&portal, start, end, topic0)?;
+            let logs = self
+                .rpc
+                .quote_backfill_get_logs_single(&portal, start, end, topic0)?;
             out.extend(logs);
             if end < to_block {
                 // JS awaits 500ms between chunks (injected Sleeper; test clock advances virtually).
@@ -4812,14 +4814,33 @@ fn data_string(v: Option<&Value>) -> Result<String, String> {
     }
 }
 
+/// Log-safe WebSocket URL mask: keeps `scheme://host[:port]` and `/ws` marker
+/// only; strips userinfo, query, fragment and any non-`/ws/` path (which may
+/// carry an API key or secret path).
 fn mask_ws_url(url: &str) -> String {
-    if let Some(pos) = url.find("/ws/") {
-        let rest = &url[pos + 4..];
-        let end = rest.find('/').or_else(|| rest.find('?')).unwrap_or(rest.len());
-        format!("{}/ws/***{}", &url[..pos], &rest[end..])
+    let (scheme, rest) = match url.find("://") {
+        Some(p) => (&url[..p + 3], &url[p + 3..]),
+        None => ("", url),
+    };
+    let auth_end = rest.find(|c| c == '/' || c == '?' || c == '#').unwrap_or(rest.len());
+    let authority = &rest[..auth_end];
+    let tail = &rest[auth_end..];
+    let hostpart = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
+    let path_part = tail.split(|c| c == '?' || c == '#').next().unwrap_or("");
+    let masked_path = if let Some(pos) = path_part.find("/ws/") {
+        let after = &path_part[pos + 4..];
+        if !after.is_empty() && !after.starts_with('/') {
+            let end = after.find('/').unwrap_or(after.len());
+            format!("{}/ws/***{}", &path_part[..pos], &after[end..])
+        } else {
+            path_part.to_string()
+        }
+    } else if path_part.is_empty() || path_part == "/" || path_part == "/ws" {
+        path_part.to_string()
     } else {
-        url.to_string()
-    }
+        "/***".to_string()
+    };
+    format!("{scheme}{hostpart}{masked_path}")
 }
 
 fn host_of_url(u: &str) -> String {
@@ -4827,7 +4848,16 @@ fn host_of_url(u: &str) -> String {
         Some(p) => &u[p + 3..],
         None => u,
     };
-    without.split('/').next().unwrap_or("unknown").to_string()
+    let authority = without
+        .split(|c| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    let host = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
+    if host.is_empty() {
+        "unknown".to_string()
+    } else {
+        host.to_string()
+    }
 }
 
 fn is_data_error_message(msg: &str) -> bool {

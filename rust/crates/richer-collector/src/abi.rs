@@ -200,7 +200,9 @@ fn word_slice(bytes: &[u8], index: usize) -> Result<&[u8], String> {
     let start = index
         .checked_mul(32)
         .ok_or_else(|| "offset out of range".to_string())?;
-    let end = start + 32;
+    let end = start
+        .checked_add(32)
+        .ok_or_else(|| "offset out of range".to_string())?;
     if end > bytes.len() {
         return Err(format!(
             "data out-of-bounds (len={} need {})",

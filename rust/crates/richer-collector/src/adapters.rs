@@ -21,7 +21,8 @@ use crate::types::{js_number_of, js_string_of};
 
 pub use richer_supabase::curl_transport::{
     build_curl_args, build_curl_config, check_curl_available, curl_config_quote,
-    parse_curl_stdout, run_curl_raw, write_curl_config_file, CurlConfigFile, RawHttpResponse,
+    curl_failure_message, parse_curl_stdout, run_curl_raw, write_curl_config_file,
+    CurlConfigFile, RawHttpResponse,
 };
 
 pub use crate::rpc::{
@@ -203,26 +204,37 @@ pub fn env_with_dotenv() -> EnvConfig {
 
 /// Production collector RPC builder: PCS/quote math on the main RPC (dataseed
 /// by default, or ANKR HTTP when configured) and `getTokenInfo` helper on
-/// ANKR HTTP when available (mirrors JS `_helperProvider`).
+/// ANKR HTTP when available (mirrors JS `_helperProvider`). Default backfill
+/// providers for both roles also use ANKR HTTP when available, else dataseed
+/// (JS defaults: `tokenCreateBackfill.rpcUrl` unset -> ANKR -> main;
+/// `quoteRate.backfillRpcUrl` default `'ankrFromEnv'` -> ANKR -> main).
 pub fn collector_rpc_from_env(env: &EnvConfig) -> CurlRpc {
     let main_url = BSC_DATASEED_RPC_URL.to_string();
     let mut rpc = CurlRpc::new(&main_url);
     if let Some(ankr) = crate::config::resolve_ankr_http_from_env(env) {
-        // JS: helper getTokenInfo + token_create/getLogs replay use ANKR HTTP
+        // JS: helper getTokenInfo + backfill getLogs replay use ANKR HTTP
         // (archive capable); PCS quote reads stay on the dataseed provider.
-        rpc = rpc.with_helper_url(ankr.clone()).with_logs_url(ankr);
+        rpc = rpc
+            .with_helper_url(ankr.clone())
+            .with_token_create_backfill_url(ankr.clone())
+            .with_quote_backfill_url(ankr);
     }
     rpc
 }
 
-/// Resolve production collector RPC honoring experiment-level
-/// `tokenCreateBackfill.rpcUrl` override (JS `_resolveTokenCreateBackfillRpcUrl`
-/// priority: config.rpcUrl -> ANKR HTTP -> dataseed).
+/// Resolve production collector RPC honoring experiment-level overrides
+/// independently (JS dual providers):
+/// - TokenCreate backfill: `tokenCreateBackfill.rpcUrl` -> ANKR HTTP -> dataseed
+///   (`_resolveTokenCreateBackfillRpcUrl`)
+/// - Flap TokenQuoteSet backfill: `quoteRate.backfillRpcUrl` (`'ankrFromEnv'`
+///   -> ANKR HTTP -> dataseed; explicit URL; `null`/empty -> dataseed)
+///   (`_resolveBackfillRpcUrl`)
 pub fn collector_rpc_for_platform(
     env: &EnvConfig,
     platform: crate::config::Platform,
     full_config: &serde_json::Value,
 ) -> CurlRpc {
+    let main_url = BSC_DATASEED_RPC_URL.to_string();
     let mut rpc = collector_rpc_from_env(env);
     let section = full_config
         .get(platform.section_key())
@@ -233,15 +245,26 @@ pub fn collector_rpc_for_platform(
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
     {
-        rpc = rpc.with_logs_url(u.to_string());
-    } else if platform == crate::config::Platform::Flap {
-        if let Some(u) = section
+        rpc = rpc.with_token_create_backfill_url(u.to_string());
+    }
+    if platform == crate::config::Platform::Flap {
+        match section
             .get("quoteRate")
             .and_then(|qr| qr.get("backfillRpcUrl"))
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.is_empty() && *s != "ankrFromEnv")
         {
-            rpc = rpc.with_logs_url(u.to_string());
+            None => {}
+            Some(serde_json::Value::String(s)) if s == "ankrFromEnv" => {
+                let target = crate::config::resolve_ankr_http_from_env(env)
+                    .unwrap_or_else(|| main_url.clone());
+                rpc = rpc.with_quote_backfill_url(target);
+            }
+            Some(serde_json::Value::String(s)) if !s.is_empty() => {
+                rpc = rpc.with_quote_backfill_url(s.clone());
+            }
+            Some(serde_json::Value::String(_)) | Some(serde_json::Value::Null) => {
+                rpc = rpc.with_quote_backfill_url(main_url.clone());
+            }
+            Some(_) => {}
         }
     }
     rpc

@@ -1861,3 +1861,90 @@ fn fl_quote_set_backfill_chunks_sleep_between_chunks() {
     assert!(logs.is_empty());
     assert_eq!(e.clock.now_ms() - started, 1000.0);
 }
+
+#[test]
+fn backfill_dual_role_routing_uses_quote_and_token_create_methods() {
+    let mut sec = base_section(Platform::Flap);
+    sec["tickBuffer"]["flushThreshold"] = json!(1000);
+    sec["tokenCreateBackfill"] = json!({
+        "enabled": true,
+        "maxBlocks": 100,
+        "overlapBlocks": 5,
+        "chunkBlocks": 100
+    });
+    let mut e = make_env(Platform::Flap, sec);
+    e.callbacks.borrow_mut().enable_backfill = true;
+    e.rpc.borrow_mut().block_number = Ok(10);
+    // First DB select (quote map) -> empty; second (token_create watermark) -> row.
+    e.db.borrow_mut().select_queue.push_back(Ok(vec![]));
+    e.db.borrow_mut().select_queue.push_back(Ok(vec![
+        json!({"payload": {"blockNumber": 8}, "block_time": "x"}),
+    ]));
+    open_and_ack(&mut e.c, None, false);
+    let r = e.rpc.borrow();
+    assert_eq!(r.quote_backfill_block_number_calls, 1);
+    assert_eq!(r.quote_backfill_logs_calls.len(), 1);
+    assert_eq!(
+        r.quote_backfill_logs_calls[0].0,
+        "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+    );
+    assert_eq!(r.token_create_backfill_block_number_calls, 1);
+    assert_eq!(r.token_create_backfill_logs_calls.len(), 1);
+    assert_eq!(
+        r.token_create_backfill_logs_calls[0].0,
+        vec!["0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0".to_string()]
+    );
+}
+
+#[test]
+fn collector_logs_and_quote_host_redact_secrets() {
+    // Connection log redacts non-/ws/ secret paths, userinfo and query.
+    let mut sec = base_section(Platform::Fourmeme);
+    sec["endpointFrom"] = json!("config");
+    sec["endpoint"] =
+        json!("wss://user:pass@custom.example/SECRET_PATH?apikey=SECRET_QUERY");
+    let mut e = make_env(Platform::Fourmeme, sec);
+    e.rpc
+        .borrow_mut()
+        .amounts_out
+        .push_back(Ok(vec!["1000000000000000000".into(), "500000000000000000000".into()]));
+    e.c.start().unwrap();
+    let msgs = e.logger.messages().join("\n");
+    assert!(
+        msgs.contains("连接 ankr WSS: wss://custom.example/***"),
+        "{msgs}"
+    );
+    for needle in ["SECRET_PATH", "SECRET_QUERY", "user:pass"] {
+        assert!(!msgs.contains(needle), "leaked {needle}: {msgs}");
+    }
+    // Standard /ws/<key> keeps the JS-style /ws/*** mask.
+    let mut sec_std = base_section(Platform::Fourmeme);
+    sec_std["endpointFrom"] = json!("config");
+    sec_std["endpoint"] = json!("wss://rpc.ankr.com/bsc/ws/SECRETKEY_0123456789");
+    let mut e_std = make_env(Platform::Fourmeme, sec_std);
+    e_std
+        .rpc
+        .borrow_mut()
+        .amounts_out
+        .push_back(Ok(vec!["1000000000000000000".into(), "500000000000000000000".into()]));
+    e_std.c.start().unwrap();
+    let msgs_std = e_std.logger.messages().join("\n");
+    assert!(
+        msgs_std.contains("连接 ankr WSS: wss://rpc.ankr.com/bsc/ws/***"),
+        "{msgs_std}"
+    );
+    assert!(!msgs_std.contains("SECRETKEY_0123456789"));
+
+    // Quote backfill completion log host strips query/userinfo.
+    let mut qsec = base_section(Platform::Flap);
+    qsec["quoteRate"]["backfillRpcUrl"] =
+        json!("https://user:pass@rpc.example:8545/?apikey=SECRET_QUERY");
+    let mut qe = make_env(Platform::Flap, qsec);
+    qe.rpc.borrow_mut().block_number = Ok(0);
+    qe.c.backfill_quote_sets_public(None).unwrap();
+    let qmsgs = qe.logger.messages().join("\n");
+    assert!(qmsgs.contains("rpc=rpc.example:8545"), "{qmsgs}");
+    for needle in ["SECRET_QUERY", "user:pass"] {
+        assert!(!qmsgs.contains(needle), "leaked {needle}: {qmsgs}");
+    }
+}

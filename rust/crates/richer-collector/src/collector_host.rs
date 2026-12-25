@@ -164,9 +164,15 @@ impl CollectorRuntime {
             let c = Collector::new(platform, &deps.full_config, &deps.env, cdeps)?;
             collectors.push(c);
         }
+        let mut resolver = deps.resolver;
+        if let Some(r) = resolver.as_mut() {
+            if !r.has_provider_factory() {
+                r.set_provider_factory(crate::rpc::http_provider_factory());
+            }
+        }
         Ok(Self {
             collectors,
-            resolver: deps.resolver,
+            resolver,
             event_writer: deps.event_writer,
             clock: deps.clock,
             logger: deps.logger,

@@ -272,15 +272,33 @@ pub struct FrameReader {
     max_message_bytes: usize,
     fragment_opcode: Option<u8>,
     fragment_data: Vec<u8>,
+    /// `true`: decoding server→client frames (RFC 6455 §5.1: masked frames
+    /// MUST fail). `false`: test/server-side decoding of client→server frames
+    /// (masked expected/allowed).
+    reject_masked: bool,
 }
 
 impl FrameReader {
+    /// Client-side decoder for server→client frames (rejects masked frames).
     pub fn new(max_message_bytes: usize) -> Self {
         Self {
             buf: Vec::new(),
             max_message_bytes,
             fragment_opcode: None,
             fragment_data: Vec::new(),
+            reject_masked: true,
+        }
+    }
+
+    /// Decoder for client→server frames (used by loopback test servers):
+    /// accepts masked/unmasked frames and strips the mask.
+    pub fn new_for_client_frames(max_message_bytes: usize) -> Self {
+        Self {
+            buf: Vec::new(),
+            max_message_bytes,
+            fragment_opcode: None,
+            fragment_data: Vec::new(),
+            reject_masked: false,
         }
     }
 
@@ -364,6 +382,9 @@ impl FrameReader {
         let fin = b0 & 0x80 != 0;
         let opcode = b0 & 0x0f;
         let masked = b1 & 0x80 != 0;
+        if masked && self.reject_masked {
+            return Err("服务端帧不得掩码（RFC 6455 §5.1）".to_string());
+        }
         let len7 = (b1 & 0x7f) as usize;
         let mut offset = 2usize;
         let payload_len: usize = if len7 <= 125 {
@@ -374,6 +395,9 @@ impl FrameReader {
             }
             let n = u16::from_be_bytes([self.buf[offset], self.buf[offset + 1]]) as usize;
             offset += 2;
+            if n < 126 {
+                return Err("WebSocket 帧长度非最小编码".to_string());
+            }
             n
         } else {
             if self.buf.len() < offset + 8 {
@@ -383,6 +407,12 @@ impl FrameReader {
             b.copy_from_slice(&self.buf[offset..offset + 8]);
             offset += 8;
             let n = u64::from_be_bytes(b);
+            if n & (1u64 << 63) != 0 {
+                return Err("WebSocket 帧长度最高位非法".to_string());
+            }
+            if n <= 0xffff {
+                return Err("WebSocket 帧长度非最小编码".to_string());
+            }
             if n > usize::MAX as u64 {
                 return Err("WebSocket 帧长度溢出".to_string());
             }
@@ -464,7 +494,12 @@ fn parse_close_payload(payload: &[u8]) -> Result<(Option<u16>, String), String> 
         return Err("WebSocket close 帧负载过长".to_string());
     }
     let code = u16::from_be_bytes([payload[0], payload[1]]);
-    let reason = String::from_utf8_lossy(&payload[2..]).to_string();
+    let valid_code = matches!(code, 1000..=1003 | 1007..=1014 | 3000..=4999);
+    if !valid_code {
+        return Err(format!("WebSocket close 帧 code 非法: {code}"));
+    }
+    let reason = String::from_utf8(payload[2..].to_vec())
+        .map_err(|_| "WebSocket close 帧 reason 不是合法 UTF-8".to_string())?;
     Ok((Some(code), reason))
 }
 

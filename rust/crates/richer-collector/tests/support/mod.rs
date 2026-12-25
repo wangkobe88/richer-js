@@ -131,6 +131,12 @@ pub struct MockRpc {
     pub reserves_results: VecDeque<Result<(String, String), String>>,
     pub token0_results: VecDeque<Result<String, String>>,
     pub decimals_results: VecDeque<Result<f64, String>>,
+    // Role-specific backfill call counters (dual provider routing tests).
+    pub quote_backfill_block_number_calls: usize,
+    pub quote_backfill_logs_calls: Vec<(String, u64, u64, String)>,
+    pub token_create_backfill_block_number_calls: usize,
+    pub token_create_backfill_logs_calls: Vec<(Vec<String>, u64, u64, String)>,
+    pub token_create_backfill_block_ts_calls: Vec<u64>,
 }
 
 impl Default for MockRpc {
@@ -163,6 +169,11 @@ impl MockRpc {
             reserves_results: VecDeque::new(),
             token0_results: VecDeque::new(),
             decimals_results: VecDeque::new(),
+            quote_backfill_block_number_calls: 0,
+            quote_backfill_logs_calls: Vec::new(),
+            token_create_backfill_block_number_calls: 0,
+            token_create_backfill_logs_calls: Vec::new(),
+            token_create_backfill_block_ts_calls: Vec::new(),
         }
     }
     pub fn push_helper(&mut self, token: &str, r: Result<HelperTokenInfo, String>) {
@@ -297,6 +308,47 @@ impl ChainRpc for MockRpc {
             Some(r) => r.clone(),
             None => Err("no block ts canned".to_string()),
         }
+    }
+    fn quote_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.quote_backfill_block_number_calls += 1;
+        self.get_block_number()
+    }
+    fn quote_backfill_get_logs_single(
+        &mut self,
+        address: &str,
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.quote_backfill_logs_calls
+            .push((address.to_string(), from_block, to_block, topic0.to_string()));
+        self.get_logs(&[address.to_string()], from_block, to_block, topic0)
+    }
+    fn token_create_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.token_create_backfill_block_number_calls += 1;
+        self.get_block_number()
+    }
+    fn token_create_backfill_get_logs(
+        &mut self,
+        addresses: &[String],
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.token_create_backfill_logs_calls.push((
+            addresses.to_vec(),
+            from_block,
+            to_block,
+            topic0.to_string(),
+        ));
+        self.get_logs(addresses, from_block, to_block, topic0)
+    }
+    fn token_create_backfill_block_timestamp_sec(
+        &mut self,
+        block: u64,
+    ) -> Result<Option<f64>, String> {
+        self.token_create_backfill_block_ts_calls.push(block);
+        self.get_block_timestamp_sec(block)
     }
 }
 
@@ -789,6 +841,42 @@ impl ChainRpc for SharedRpc {
     }
     fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String> {
         self.0.borrow_mut().get_block_timestamp_sec(block)
+    }
+    fn quote_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.0.borrow_mut().quote_backfill_block_number()
+    }
+    fn quote_backfill_get_logs_single(
+        &mut self,
+        address: &str,
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.0
+            .borrow_mut()
+            .quote_backfill_get_logs_single(address, from_block, to_block, topic0)
+    }
+    fn token_create_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.0.borrow_mut().token_create_backfill_block_number()
+    }
+    fn token_create_backfill_get_logs(
+        &mut self,
+        addresses: &[String],
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.0
+            .borrow_mut()
+            .token_create_backfill_get_logs(addresses, from_block, to_block, topic0)
+    }
+    fn token_create_backfill_block_timestamp_sec(
+        &mut self,
+        block: u64,
+    ) -> Result<Option<f64>, String> {
+        self.0
+            .borrow_mut()
+            .token_create_backfill_block_timestamp_sec(block)
     }
 }
 
