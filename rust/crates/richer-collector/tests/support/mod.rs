@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
+use richer_collector::quote_map::QuoteMapStreamHandle;
 use richer_collector::sinks::*;
 use richer_collector::types::TickRow;
 use serde_json::Value;
@@ -33,6 +34,9 @@ pub struct MockDb {
     pub select_handler: Option<Box<dyn FnMut(&SelectQuery) -> Result<Vec<Value>, DbError>>>,
     pub select_queue: VecDeque<Result<Vec<Value>, DbError>>,
     pub fail_insert_after: Option<usize>,
+    /// Optional async QuoteSet stream handle returned once by
+    /// `start_quote_map_stream` (None keeps legacy synchronous loader).
+    pub quote_stream: Option<QuoteMapStreamHandle>,
 }
 
 impl MockDb {
@@ -48,6 +52,7 @@ impl MockDb {
             select_handler: None,
             select_queue: VecDeque::new(),
             fail_insert_after: None,
+            quote_stream: None,
         }
     }
 }
@@ -102,6 +107,9 @@ impl DbClient for MockDb {
             return r;
         }
         Ok(Vec::new())
+    }
+    fn start_quote_map_stream(&mut self, _workers: usize) -> Option<QuoteMapStreamHandle> {
+        self.quote_stream.take()
     }
 }
 
@@ -890,6 +898,9 @@ impl DbClient for SharedDb {
     }
     fn select(&mut self, query: &SelectQuery) -> Result<Vec<Value>, DbError> {
         self.0.borrow_mut().select(query)
+    }
+    fn start_quote_map_stream(&mut self, workers: usize) -> Option<QuoteMapStreamHandle> {
+        self.0.borrow_mut().start_quote_map_stream(workers)
     }
 }
 

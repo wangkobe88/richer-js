@@ -62,6 +62,12 @@ impl DbClient for SharedDbClient {
     fn select(&mut self, query: &SelectQuery) -> Result<Vec<Value>, DbError> {
         self.inner.borrow_mut().select(query)
     }
+    fn start_quote_map_stream(
+        &mut self,
+        workers: usize,
+    ) -> Option<crate::quote_map::QuoteMapStreamHandle> {
+        self.inner.borrow_mut().start_quote_map_stream(workers)
+    }
 }
 
 /// Shared `WssEventWriter` handle for collector-host callbacks/host pump.
