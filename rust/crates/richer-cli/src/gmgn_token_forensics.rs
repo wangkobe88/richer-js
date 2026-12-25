@@ -928,10 +928,11 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         Box::new(RealSleeper),
         Box::new(SystemUuid::new()),
     );
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = GmgnForensicsEnv {
         clock,
         sleeper: Box::new(RealSleeper),
-        gateway: Box::new(UnavailableGmgnForensicsGateway),
+        gateway: Box::new(crate::prod_gateways::ProdGmgnForensicsGateway::new(store)),
         api: Box::new(client),
         stdout: String::new(),
         stderr: String::new(),

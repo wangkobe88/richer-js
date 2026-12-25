@@ -782,10 +782,11 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         Box::new(RealSleeper),
         Box::new(SystemUuid::new()),
     );
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = GmgnProfilesEnv {
         clock,
         sleeper: Box::new(RealSleeper),
-        gateway: Box::new(UnavailableGmgnProfilesGateway),
+        gateway: Box::new(crate::prod_gateways::ProdGmgnProfilesGateway::new(store)),
         api: Box::new(client),
         gmgn_api_key,
         stdout: String::new(),

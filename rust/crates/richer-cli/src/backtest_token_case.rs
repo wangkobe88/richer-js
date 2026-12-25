@@ -1002,7 +1002,9 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(SystemClock);
-    let mut env = BtcEnv::with_gateway(root, clock, Box::new(UnavailableBtcGateway));
+    let store = crate::prod_gateways::ProdStore::from_env();
+    let mut env =
+        BtcEnv::with_gateway(root, clock, Box::new(crate::prod_gateways::ProdBtcGateway::new(store)));
     let code = run_backtest_token_case(args, &mut env);
     for l in env.logs.iter() {
         println!("{}", l);

@@ -1371,10 +1371,11 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let clock: Rc<dyn Clock> = Rc::new(richer_core::SystemClock);
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = GoldenDogEnv {
         root,
         clock,
-        gateway: Box::new(UnavailableGoldenDogGateway),
+        gateway: Box::new(crate::prod_gateways::ProdGoldenDogGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
     };

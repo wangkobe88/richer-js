@@ -26,6 +26,7 @@ pub mod instance_lock;
 pub mod logger;
 pub mod mine_ladder;
 pub mod noconv_tokens;
+pub mod prod_gateways;
 pub mod runner;
 pub mod scan_copy;
 pub mod scan_unknown_factors;
@@ -49,37 +50,37 @@ pub fn usage() -> String {
         "  condition-bench          同 `parity condition-bench` 的顶层别名",
         "  backtest -e <id> [--force] [--dry-run]  回测单任务入口（M2-T8 / R5；PostgREST 生产装配 tick/写库/统计）",
         "  build-wallet-profiles [--threshold N] [--days N] [--dry-run] [--resume]",
-        "                           离线钱包画像构建（W6 CLI 编排；DB 网关由宿主注入，二进制占位 fail-loud）",
+        "                           离线钱包画像构建（W6 CLI 编排；二进制走真实 PostgREST service-key）",
         "  scan-unknown-factors     存量条件未知因子扫描（只读；退出码 1=有命中）",
         "  cheat-regression [mode]  作弊盘回归集（--list / --dry / --replay / --update-expect；",
         "                           需实时 Jev 的入口 UNSUPPORTED_LIVE_LLM exit 3）",
         "  golden-dog-miss [args]   金狗漏买定位（--exp <id> | --window <s> <e> [--list] [--deep] [--dry]）",
         "  build-token-profiles (--experiment <id> | --days <N>) [--resume <file>]",
-        "                           离线批量代币分类（bsc-v3；DB 网关由宿主注入，二进制占位 fail-loud）",
+        "                           离线批量代币分类（bsc-v3；二进制走真实 PostgREST service-key）",
         "  build-gmgn-wallet-profiles [--days N] [--limit N] [--rank-by tokens|trades|bnb]",
         "                           [--period 30d|7d] [--min-bnb N] [--since-id N] [--interval-ms N]",
         "                           [--refresh-days N] [--max-ban N] [--commit]",
-        "                           离线 GMGN 钱包画像回填（别名 gmgn-wallet-profiles；DB/HTTP 由宿主注入）",
+        "                           离线 GMGN 钱包画像回填（别名 gmgn-wallet-profiles；DB=真实 PostgREST；GMGN HTTP 待接）",
         "  gmgn-token-forensics --token <0x40hex> [--anchor <ISO>] [--window <sec>] [--fetch-miss]",
-        "                           单票参与者画像复盘（DB/HTTP 由宿主注入）",
+        "                           单票参与者画像复盘（DB=真实 PostgREST；GMGN HTTP（--fetch-miss）待接）",
         "  exp-types <id> <csv>     核对实验点位类型有效激活表（只读；0 相符 / 8 不符 / 4 缺实验 / 2 用法）",
         "  exp-window <id> <startISO> <endISO> <名> [描述]",
         "                           改写刚克隆时间窗回测实验窗口（写库；断言失败 exit 9）",
         "  buy-point build-set-signals --set <name>",
-        "                           买点集合信号标记（sets/<set>-signals.json；DB 网关由宿主注入）",
-        "  buy-point build-set ...  买点测试集构建（DB 网关由宿主注入；DIV-M3-TOOLS-001 definition.buyLegs）",
+        "                           买点集合信号标记（sets/<set>-signals.json；DB=真实 PostgREST）",
+        "  buy-point build-set ...  买点测试集构建（DB=真实 PostgREST；DIV-M3-TOOLS-001 definition.buyLegs）",
         "  buy-point run ...        --dry 确定性组装（非 dry → UNSUPPORTED_LIVE_LLM exit 3）",
-        "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；DB 网关由宿主注入）",
-        "  clone-experiment ...     实验克隆（纯配置变换 + 网关注入）",
-        "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB 网关由宿主注入）",
+        "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；写库网关未接线）",
+        "  clone-experiment ...     实验克隆（纯配置变换 + 网关；写库未接线）",
+        "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB=真实 PostgREST）",
         "  case-sync (--collection <名|uuid> [--token 0x…] | --list)",
         "                           Case 集合同步（复用 richer-analysis::case_collection；DB 网关由宿主注入）",
-        "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库）",
-        "  backtest-token-case [args] 单 token 门链回测（create 缺省 dry-run / --run / --report）",
+        "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库；DB 网关未接线）",
+        "  backtest-token-case [args] 单 token 门链回测（dry-run/--run/--report 走真实 PostgREST；create --commit 未接线）",
         "  build-sybil-clusters [args]  sybil 大簇名单构建（读 pair 缓存 gz；--commit 写 roster）",
-        "  build-machine-wallets-roster [--write]  机器钱包名单回填（DB 网关由宿主注入）",
+        "  build-machine-wallets-roster [--write]  机器钱包名单回填（DB=真实 PostgREST）",
         "  scan-copy-trade-clusters [--from-cache] [--commit] [--help]",
-        "                           跟单簇钱包扫描 → copy-wallet-roster.json（DB 网关由宿主注入）",
+        "                           跟单簇钱包扫描 → copy-wallet-roster.json（DB=真实 PostgREST）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
         "  engine -e <id> [...]     虚拟/实盘交易引擎（M5：DB/策略包/锁/状态；live 需 --approve-live）\n  run-engine -e <id>       虚拟引擎别名（等价 run-engine.js；拒绝 live）",
         "  collector                实时采集器（M4 接入）",
@@ -105,7 +106,7 @@ pub fn status_json() -> serde_json::Value {
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
-        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) implemented",
+        "note": "M1-T1 ConditionEvaluator drivers + M2-T1 config/Gate0/coverage + M2-T8 runner core / backtest production wiring (PostgREST tick/metadata/write/stats) + M3 tools real PostgREST read/write gateways (service key; see docs/rust-migration/specs/tools/analysis-tools.md) implemented",
     })
 }
 

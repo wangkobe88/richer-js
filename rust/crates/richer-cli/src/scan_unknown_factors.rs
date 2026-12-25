@@ -328,8 +328,9 @@ pub fn run_with_env(env: &mut ScanEnv) -> i32 {
 
 /// Real CLI subcommand entry (`richer scan-unknown-factors`).
 pub fn run_cli_subcommand(_args: &[String]) -> i32 {
+    let store = crate::prod_gateways::ProdStore::from_env();
     let mut env = ScanEnv {
-        gateway: Box::new(UnavailableScanGateway),
+        gateway: Box::new(crate::prod_gateways::ProdScanGateway::new(store)),
         logs: Vec::new(),
         stderr: Vec::new(),
     };
