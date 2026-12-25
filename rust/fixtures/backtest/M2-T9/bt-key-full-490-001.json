@@ -1,0 +1,5945 @@
+{
+  "fixtureId": "bt-key-full-490-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {
+      "actAvgTradeBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actBuyers": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actNetBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actNewTraders": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actNewTradersRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actSellers": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb15s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb300s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb30s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb60Ex15": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb60Ex15Buy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb60s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb90Ex60": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb90Ex60Buy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTotalBnb90s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTraders": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTradersPerBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTrades": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTradesPerSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "actTradesPerSec30s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "age": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "anchor15sMaxBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "anchorTickIsBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "athVsFloorPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "athVsLaunchPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bigBuyersCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bigBuyersHeldDust": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bigHolderPresent": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bigHolderShare": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bigHolderTotal": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "blkNetBuyRatioPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "blockGapLe1Pct16": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "blockGapLe1Pct64": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "blockLiquidityCv": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "blockLiquidityMedBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "boughtByPointType": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bpHolderConcentration": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundle2WalletBnbSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundle2WalletBnbShareWin32Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundle2WalletBnbShareWinPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundle4WalletBuyerSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundle4WalletPerWalletMedianBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleBlockDensityPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterAmountRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterEvenGap": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterSameTrader": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundleClusterSize": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundledAvgTradeBnb300": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "bundledEffBuyers300": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "burstStallMs": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "burstWaveBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "burstWaveBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "burstWaveSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "burstWaveSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyAmountCoreCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyAmountCoreRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyCount60s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyCountRatioPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyExecutedAt": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyExecutedPriceBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyPriceBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buySignalAt": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyTickBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyVolumeBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyVolumeBnbExSybil": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyVolumeBnbSinceFirstBigBuy05": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyVolumeBnbSinceFirstBigBuy08": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "buyWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatAbnormalBehaviorRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatActivityLevel": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatAmountTiering": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatAnchorBuySellRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBlocked": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBundledDominance": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBurstMaxGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBurstSpikeConcentration": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBurstWaveBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBurstWaveWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatBuyerWalletCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatClusterHoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatCoordinatedSellBack": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatCreatorFrontRun": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatCreatorPeakHoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatCrewBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatCrewWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatEqualAmountSplit": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatEqualBandHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatEqualBandHoldPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatExactEqualBlockBuyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatGrade": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatHoldingsBalance": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatInsiderSellBuyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatInsiderSellPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatInsiderSellWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatInsiderSupplyCodeLevel": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatInsiderSupplySell": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatMaxBlockBuyCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatMaxBlockBuyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatMaxBlockPreGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatNoBuySellPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatNoBuySellVolumePctExCreator": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatNoBuySellWalletsExCreator": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatRouterEntryBuyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSameAmountWalletPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSameBlockBuyWave": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSameBlockHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSameBlockHoldPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSellDispersion": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSlowGrindPump": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSpikeBuyPctInBurst": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatSpikeHoldPctAll": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatStallBurstWave": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatStrongBackerPressure": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatStrongbackerLike": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatT1PlusClusterSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatTop1HoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatTop1HoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatTop1Top2FirstBuyGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatTop1Top2HoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatTop2HoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatUnhealthyGrades": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatWashPair": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatWashPairBuyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatWashPairCodeLevel": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatWashPairCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "cheatWashPairSellPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg10Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg300Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg30Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg3Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg5Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "chg60Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "collectionPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "counterpartyOverlapRate": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "counterpartyOverlapVolume": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "crashSpeedPctPerSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "crossWalletExactSellCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "crowdWallets30s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "curBlockBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "curBlockChgPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "curBlockSellBundleDump": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "curBlockSellSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "curBlockTotalBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "currentPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "currentPriceBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "currentVsFloorPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "currentVsLaunchPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dataCollectionRound": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "devHoldSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "devSelfBuySupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dipActive": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dipPreHighMcap": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dipReboundPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dipTriggerDropPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "drawdownFromHighest": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "drawdownFromHighestSinceLastBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dumpingBuyerLastSellSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "dumpingBuyerMaxBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "earlyReturn": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryActTotalBnb30s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryBundleBuyClusters": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryBundlePairGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryMarketCap": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryPremiseFailed": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entrySmallSellBundleWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "entryWeakZhuangShape": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "evenClusterGroups": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "evenClusterHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "evenClusterWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "exactRoundTripSellSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "exactRoundTripWalletSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "factorPreBuyBlocked": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "factorPreBuyReason": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegDepthPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegDepthPctAfterEntry": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegDepthPctFlex": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegDepthPctFlexAfterEntry": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegMaxDrop3sPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegSecAfterEntry": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegSecFlex": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fallLegSecFlexAfterEntry": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousBuySharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousCopyWalletCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousCopyWalletSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousEarlyBuySharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousFollowSlotMaxWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousHoldSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousHolderBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousHolderBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousHolderHoldSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousHolderSinceBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousLifetimeBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousLifetimeBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousPartialBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousPartialBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousPartialHoldSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousPartialSinceBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousParticipantWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousScalperBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousScalperBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousScalperHoldSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousScalperSinceBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousSellPendingSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousSwingBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousSwingBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousSwingHoldSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "famousSwingSinceBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "fdv": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBigBuyerHoldPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockBuyAmountSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockBuyMaxWalletBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockBuyShare": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockBuySupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockBuyTotalBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstBlockRiseFromLaunchPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "firstPriceBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "freshWalletHoldPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnEntryChecked": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnEntryPresent": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnEntryRenownedWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnEntrySmartWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnEntryWhaleWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnProfiledBuyerPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnRouterBuySharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "gmgnUserPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "graduationProgress": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "highestHolderCountSinceLastBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "highestPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "highestPriceSinceLastBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "highestPriceTimestamp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holdDuration": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderDrawdownFromHighestSinceLastBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownAbs": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownDropBlocks": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownHit": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownReboundJump": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownRecoveryBlocks": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderFastDrawdownRecoveryMs": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderRecent4BlockNetChange": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendCV": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendConsecutiveDecreases": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendDataPoints": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendDataPointsExSniper": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendGrowthRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendHolderCountUp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendMedianUp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendRecent4RiseCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendRecentDecreaseCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendRecentDecreaseRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendRiseRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendSlope": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendSlopeExSniper": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holderTrendStrengthScore": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holders": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holdersExDust": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "holdersExSybil": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "idleSecSinceLastSubstantialTick": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "idleSecSinceLastTick": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "issuerAccountState": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "lastExitKind": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "lastExitWeakZhuang": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBigBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBundleClusterSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBundleClusterSize": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBundleWaveMaxBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBundleWaveMaxWalletBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBundleWaveMinWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBuyBundleDominancePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchBuyBundleWaves": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchConstVsPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchEqualClusterBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchEqualClusterWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchFirstBlockWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchFirstSecondBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchFirstWaveWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchMaxPullbackPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchMinVsFloorPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchPostFirstSecondMaxWalletBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchPrice": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchPullbackN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchSellBundleClusterSize": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchToFirstBigBuy05Sec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "launchToFirstBigBuy08Sec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "legGapRatioPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "legMaxGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "legPostGapBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "legPreGapBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "legPrePostBuyRatioPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "lifetimeBuyVolumeBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "lifetimeTradeVolumeBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "machineNetBuy180": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketActiveBuyers10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketActiveSellers10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketActiveWallets10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketAvgTradeBnb10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketBnbPerWallet10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketBuyBnb10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketCap": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketDeathRate30m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketFlowBsRatio10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketNewbornCount1h": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketRocketRate30m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketSellBnb10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketTotalBnb10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketTradeCount10m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "marketYoungMeanRet30m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "max10sDropPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "max5sRisePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxBlockBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxBlockBuyCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxBlockBuyWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxBlockDropPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxBlockRisePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxCopyWalletHolderCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxDrawdownFromPeakPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxSingleBuyTickBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxTickGapAfter20TradesSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "maxTickGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "mcapFromPeakPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "mcapPeakBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "mcapRiseHalfSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "microBundleBlockCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "microBundleBlockStreak": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minCurVs180sPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minCurVs300sPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minMaxBlockSpan": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minMaxBlockSpanSinceFirstBigBuy05": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minMaxBlockSpanSinceFirstBigBuy08": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minMcap180s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minMcap300s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "minVsFirstPricePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "mmShapeBrokenSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "mmShapeBrokenStrictSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeCategory": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeRating": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeRetryDue": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeRounds": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeSuperIp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "narrativeSuperIpSlogan": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "notoriousWalletCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "notoriousWalletSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "peakMarketCapSinceLastBuy": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "peakMcapBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "peakProfitPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "platform": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postPeakBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postPeakLiqPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postPeakLowAgeSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postPeakSmallBuyShareBnbPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postPeakSmallBuyShareCntPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "postSweepMedBlockBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "preCheatResult": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "prevBlockChgPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "prevBlockSellSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "prevTickGapBlocks": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "prevTickGapSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "priceBackToAlmostLaunch": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "priceMa60SlopePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "priceVsMean180Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "profitPercent": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitBigBuyers": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitEndWithSell": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitLatchHoldPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitOthersBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitTailBuyBnbEx": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietExitVsLaunchPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietSpanMs": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietSurgeBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietSurgeSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "quietSurgeSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "realHoldDuration": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "rebought": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "reboundFromLow5sPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "reboundFromPostPeakLowPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "recentBlockDropPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "recentFamousSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "recentMaxBlockRisePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "recentSmartSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "relTrades180s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "relTrades60s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseConcentrationEndPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseConcentrationPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseLegAmplPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseLegSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseLegStartVsFirstPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseLegTailJumpSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "risePct5m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseSpeed": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "riseVel5m": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "rsi14Sec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "rsi9Bar5mRt": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sbEqBnbPairCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sbEqBnbPairSellSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSinceEntrySmallSellBundle": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSinceLastExit": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSinceLastLongTickGap": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSinceMcapPeak": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSinceOrganicShape": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "secSincePeak": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sellCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sellStreakBlocks": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "shakeoutReclaim": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryEqualBundleWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryFamousLaunchZoneBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryFamousLaunchZoneNetBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryFamousLaunchZoneSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryFamousNearLaunchBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceEntryFamousNearLaunchBuys": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceFirstTradeSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceLastFamousAnyBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceLastFamousBigBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceLastSmartAnyBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceLastSmartBigBuySec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sinceLaunchTrades": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "singleSellerBlockSellBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smallBundle5WalletBuyerSharePct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartBigPosRemainPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartBigPosWallets": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartBotCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartCopyWalletCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartInflowReady": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "smartLifetimeBuyN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sniperHolderShare": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "splitBuyBnb90": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "splitBuySharePct90": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "splitBuyWallets90": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "surgeStartSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "swingDirSwitchN": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "sybilClusterHolderCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tailBuyBnb4s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tailBuyBnb6s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tinyBuySharePct60s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tokenAgeAtMcap40Sec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tokenAgeSec": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tokenAgeSecSinceFirstBigBuy05": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tokenAgeSecSinceFirstBigBuy08": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top1HolderCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top1HolderSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top2BlockBuyBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top2BundleClusterHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top2HolderCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top2HolderSupplyPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top3BundleClusterHoldCircPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top3HolderShare": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "top5HolderShare": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradeCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkChg10Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkChg20Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkChg5Pct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkConcPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkCountSinceFirstBigBuy05": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkCountSinceFirstBigBuy08": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkWin30s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradedBlkWin60s": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesNetBuyRatioLongWin": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesNetBuyRatioShortWin": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesNetBuyShortWinBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesPerSecSinceFirstBigBuy05": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesPerSecSinceFirstBigBuy08": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesPerSecSinceLaunch": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tradesRouterPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendCV": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendConsecutiveDowns": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendDataPoints": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendDrawdownFromWindowHigh": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendMedianUp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendPriceUp": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendRecentDownCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendRecentDownRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendRiseRatio": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendSlope": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendStrengthScore": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "trendTotalReturn": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tvl": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "tweetAuthorType": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "txVolumeU24h": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "uniqueTraderCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "upLegNetBnb": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "washWalletCount": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ],
+      "waveBuyerStillLongPct": [
+        "bt-key-full-490-001",
+        "bt-key-types-001"
+      ]
+    }
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "factor_adapter_keys",
+    "cases": [
+      {
+        "name": "base",
+        "entries": [
+          [
+            "age",
+            "num",
+            2
+          ],
+          [
+            "tokenAgeSec",
+            "num",
+            442
+          ],
+          [
+            "sinceFirstTradeSec",
+            "num",
+            0
+          ],
+          [
+            "currentPrice",
+            "num",
+            0.000002
+          ],
+          [
+            "collectionPrice",
+            "num",
+            0.000001
+          ],
+          [
+            "launchPrice",
+            "num",
+            0.000001
+          ],
+          [
+            "firstPrice",
+            "num",
+            0.000001
+          ],
+          [
+            "earlyReturn",
+            "num",
+            0
+          ],
+          [
+            "riseSpeed",
+            "num",
+            396
+          ],
+          [
+            "buyPrice",
+            "num",
+            66
+          ],
+          [
+            "holdDuration",
+            "num",
+            2
+          ],
+          [
+            "realHoldDuration",
+            "num",
+            1
+          ],
+          [
+            "buySignalAt",
+            "num",
+            68
+          ],
+          [
+            "buyExecutedAt",
+            "num",
+            64
+          ],
+          [
+            "buyExecutedPriceBnb",
+            "num",
+            2
+          ],
+          [
+            "peakProfitPct",
+            "num",
+            352
+          ],
+          [
+            "buyPriceBnb",
+            "num",
+            1
+          ],
+          [
+            "profitPercent",
+            "num",
+            368
+          ],
+          [
+            "highestPrice",
+            "num",
+            236
+          ],
+          [
+            "highestPriceTimestamp",
+            "num",
+            238
+          ],
+          [
+            "drawdownFromHighest",
+            "num",
+            2
+          ],
+          [
+            "highestPriceSinceLastBuy",
+            "num",
+            0
+          ],
+          [
+            "drawdownFromHighestSinceLastBuy",
+            "num",
+            162
+          ],
+          [
+            "secSincePeak",
+            "num",
+            2
+          ],
+          [
+            "mcapPeakBnb",
+            "num",
+            328
+          ],
+          [
+            "secSinceMcapPeak",
+            "num",
+            0
+          ],
+          [
+            "mcapRiseHalfSec",
+            "num",
+            2
+          ],
+          [
+            "tokenAgeAtMcap40Sec",
+            "num",
+            0
+          ],
+          [
+            "mcapFromPeakPct",
+            "num",
+            0
+          ],
+          [
+            "athVsLaunchPct",
+            "num",
+            0
+          ],
+          [
+            "bigBuyersCount",
+            "num",
+            28
+          ],
+          [
+            "bigBuyersHeldDust",
+            "num",
+            2
+          ],
+          [
+            "currentVsLaunchPct",
+            "num",
+            0
+          ],
+          [
+            "postPeakLowAgeSec",
+            "num",
+            356
+          ],
+          [
+            "reboundFromPostPeakLowPct",
+            "num",
+            382
+          ],
+          [
+            "maxDrawdownFromPeakPct",
+            "num",
+            2
+          ],
+          [
+            "upLegNetBnb",
+            "num",
+            1
+          ],
+          [
+            "waveBuyerStillLongPct",
+            "num",
+            0
+          ],
+          [
+            "buyTickBnb",
+            "num",
+            0
+          ],
+          [
+            "chg5Pct",
+            "num",
+            2
+          ],
+          [
+            "reboundFromLow5sPct",
+            "num",
+            0
+          ],
+          [
+            "chg10Pct",
+            "num",
+            1
+          ],
+          [
+            "chg30Pct",
+            "num",
+            0
+          ],
+          [
+            "priceMa60SlopePct",
+            "num",
+            366
+          ],
+          [
+            "riseLegSec",
+            "num",
+            392
+          ],
+          [
+            "surgeStartSec",
+            "num",
+            0
+          ],
+          [
+            "riseLegAmplPct",
+            "num",
+            1
+          ],
+          [
+            "riseConcentrationPct",
+            "num",
+            390
+          ],
+          [
+            "riseConcentrationEndPct",
+            "num",
+            2
+          ],
+          [
+            "launchPullbackN",
+            "num",
+            288
+          ],
+          [
+            "launchMaxPullbackPct",
+            "num",
+            284
+          ],
+          [
+            "riseLegStartVsFirstPct",
+            "num",
+            0
+          ],
+          [
+            "riseLegTailJumpSharePct",
+            "num",
+            394
+          ],
+          [
+            "swingDirSwitchN",
+            "num",
+            436
+          ],
+          [
+            "tradedBlkChg5Pct",
+            "num",
+            1
+          ],
+          [
+            "tradedBlkChg10Pct",
+            "num",
+            2
+          ],
+          [
+            "tradedBlkChg20Pct",
+            "num",
+            456
+          ],
+          [
+            "tradedBlkConcPct",
+            "num",
+            458
+          ],
+          [
+            "tradedBlkCount",
+            "num",
+            0
+          ],
+          [
+            "tokenAgeSecSinceFirstBigBuy05",
+            "num",
+            2
+          ],
+          [
+            "tradedBlkCountSinceFirstBigBuy05",
+            "num",
+            460
+          ],
+          [
+            "tradesPerSecSinceFirstBigBuy05",
+            "num",
+            2
+          ],
+          [
+            "minMaxBlockSpanSinceFirstBigBuy05",
+            "num",
+            2
+          ],
+          [
+            "launchToFirstBigBuy05Sec",
+            "num",
+            290
+          ],
+          [
+            "buyVolumeBnbSinceFirstBigBuy05",
+            "num",
+            72
+          ],
+          [
+            "tokenAgeSecSinceFirstBigBuy08",
+            "num",
+            444
+          ],
+          [
+            "tradedBlkCountSinceFirstBigBuy08",
+            "num",
+            2
+          ],
+          [
+            "tradesPerSecSinceFirstBigBuy08",
+            "num",
+            468
+          ],
+          [
+            "minMaxBlockSpanSinceFirstBigBuy08",
+            "num",
+            336
+          ],
+          [
+            "launchToFirstBigBuy08Sec",
+            "num",
+            0
+          ],
+          [
+            "buyVolumeBnbSinceFirstBigBuy08",
+            "num",
+            1
+          ],
+          [
+            "gmgnRouterBuySharePct",
+            "num",
+            232
+          ],
+          [
+            "buyCountRatioPct",
+            "num",
+            0
+          ],
+          [
+            "washWalletCount",
+            "num",
+            488
+          ],
+          [
+            "splitBuyBnb90",
+            "num",
+            432
+          ],
+          [
+            "legMaxGapSec",
+            "num",
+            2
+          ],
+          [
+            "legGapRatioPct",
+            "num",
+            292
+          ],
+          [
+            "legPreGapBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "legPostGapBuyBnb",
+            "num",
+            294
+          ],
+          [
+            "legPrePostBuyRatioPct",
+            "num",
+            296
+          ],
+          [
+            "splitBuyWallets90",
+            "num",
+            434
+          ],
+          [
+            "splitBuySharePct90",
+            "num",
+            1
+          ],
+          [
+            "fallLegSec",
+            "num",
+            2
+          ],
+          [
+            "fallLegDepthPct",
+            "num",
+            180
+          ],
+          [
+            "maxTickGapSec",
+            "num",
+            326
+          ],
+          [
+            "maxTickGapAfter20TradesSec",
+            "num",
+            1
+          ],
+          [
+            "secSinceLastLongTickGap",
+            "num",
+            404
+          ],
+          [
+            "maxBlockRisePct",
+            "num",
+            0
+          ],
+          [
+            "recentMaxBlockRisePct",
+            "num",
+            1
+          ],
+          [
+            "famousParticipantWallets",
+            "num",
+            1
+          ],
+          [
+            "entryBundleBuyClusters",
+            "num",
+            2
+          ],
+          [
+            "entryBundlePairGapSec",
+            "num",
+            168
+          ],
+          [
+            "secSinceEntrySmallSellBundle",
+            "num",
+            402
+          ],
+          [
+            "entrySmallSellBundleWallets",
+            "num",
+            0
+          ],
+          [
+            "crowdWallets30s",
+            "num",
+            144
+          ],
+          [
+            "buyCount60s",
+            "num",
+            62
+          ],
+          [
+            "tinyBuySharePct60s",
+            "num",
+            440
+          ],
+          [
+            "fallLegSecAfterEntry",
+            "num",
+            186
+          ],
+          [
+            "fallLegDepthPctAfterEntry",
+            "num",
+            1
+          ],
+          [
+            "fallLegSecFlex",
+            "num",
+            1
+          ],
+          [
+            "fallLegDepthPctFlex",
+            "num",
+            182
+          ],
+          [
+            "fallLegSecFlexAfterEntry",
+            "num",
+            188
+          ],
+          [
+            "fallLegDepthPctFlexAfterEntry",
+            "num",
+            0
+          ],
+          [
+            "maxBlockBuyBnb",
+            "num",
+            2
+          ],
+          [
+            "dumpingBuyerMaxBuyBnb",
+            "num",
+            164
+          ],
+          [
+            "dumpingBuyerLastSellSec",
+            "num",
+            1
+          ],
+          [
+            "fallLegMaxDrop3sPct",
+            "num",
+            184
+          ],
+          [
+            "actTradersPerBnb",
+            "num",
+            1
+          ],
+          [
+            "actNewTradersRatio",
+            "num",
+            2
+          ],
+          [
+            "actAvgTradeBnb",
+            "num",
+            0
+          ],
+          [
+            "launchConstVsPct",
+            "num",
+            278
+          ],
+          [
+            "launchMinVsFloorPct",
+            "num",
+            0
+          ],
+          [
+            "minVsFirstPricePct",
+            "num",
+            0
+          ],
+          [
+            "currentVsFloorPct",
+            "num",
+            152
+          ],
+          [
+            "launchBigBuyBnb",
+            "num",
+            270
+          ],
+          [
+            "preCheatResult",
+            "num",
+            360
+          ],
+          [
+            "priceBackToAlmostLaunch",
+            "num",
+            2
+          ],
+          [
+            "peakMarketCapSinceLastBuy",
+            "num",
+            350
+          ],
+          [
+            "entryMarketCap",
+            "num",
+            1
+          ],
+          [
+            "sinceEntryFamousNearLaunchBuys",
+            "num",
+            416
+          ],
+          [
+            "sinceEntryFamousNearLaunchBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "sinceEntryFamousLaunchZoneBuyBnb",
+            "num",
+            412
+          ],
+          [
+            "sinceEntryFamousLaunchZoneSellBnb",
+            "num",
+            414
+          ],
+          [
+            "sinceEntryFamousLaunchZoneNetBnb",
+            "num",
+            2
+          ],
+          [
+            "sinceEntryEqualBundleWallets",
+            "num",
+            0
+          ],
+          [
+            "sinceLastFamousBigBuySec",
+            "num",
+            2
+          ],
+          [
+            "recentFamousSellBnb",
+            "num",
+            384
+          ],
+          [
+            "famousCopyWalletCircPct",
+            "num",
+            190
+          ],
+          [
+            "famousSellPendingSec",
+            "num",
+            210
+          ],
+          [
+            "sinceLastFamousAnyBuySec",
+            "num",
+            418
+          ],
+          [
+            "sinceLastSmartBigBuySec",
+            "num",
+            1
+          ],
+          [
+            "recentSmartSellBnb",
+            "num",
+            386
+          ],
+          [
+            "smartCopyWalletCircPct",
+            "num",
+            428
+          ],
+          [
+            "sinceLastSmartAnyBuySec",
+            "num",
+            420
+          ],
+          [
+            "smartBigPosRemainPct",
+            "num",
+            2
+          ],
+          [
+            "smartBigPosWallets",
+            "num",
+            426
+          ],
+          [
+            "famousScalperBuyN",
+            "num",
+            0
+          ],
+          [
+            "famousScalperBuyBnb",
+            "num",
+            206
+          ],
+          [
+            "famousScalperHoldSharePct",
+            "num",
+            208
+          ],
+          [
+            "famousScalperSinceBuySec",
+            "num",
+            2
+          ],
+          [
+            "famousSwingBuyN",
+            "num",
+            212
+          ],
+          [
+            "famousSwingBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "famousSwingHoldSharePct",
+            "num",
+            0
+          ],
+          [
+            "famousSwingSinceBuySec",
+            "num",
+            214
+          ],
+          [
+            "famousHolderBuyN",
+            "num",
+            196
+          ],
+          [
+            "famousHolderBuyBnb",
+            "num",
+            0
+          ],
+          [
+            "famousHolderHoldSharePct",
+            "num",
+            2
+          ],
+          [
+            "famousHolderSinceBuySec",
+            "num",
+            198
+          ],
+          [
+            "famousPartialBuyN",
+            "num",
+            202
+          ],
+          [
+            "famousPartialBuyBnb",
+            "num",
+            0
+          ],
+          [
+            "famousPartialHoldSharePct",
+            "num",
+            2
+          ],
+          [
+            "famousPartialSinceBuySec",
+            "num",
+            204
+          ],
+          [
+            "machineNetBuy180",
+            "num",
+            2
+          ],
+          [
+            "idleSecSinceLastSubstantialTick",
+            "num",
+            1
+          ],
+          [
+            "highestHolderCountSinceLastBuy",
+            "num",
+            1
+          ],
+          [
+            "holderDrawdownFromHighestSinceLastBuy",
+            "num",
+            240
+          ],
+          [
+            "txVolumeU24h",
+            "num",
+            2
+          ],
+          [
+            "holders",
+            "num",
+            262
+          ],
+          [
+            "holdersExDust",
+            "num",
+            2
+          ],
+          [
+            "gmgnUserPct",
+            "num",
+            2
+          ],
+          [
+            "buyVolumeBnb",
+            "num",
+            70
+          ],
+          [
+            "buyWallets",
+            "num",
+            74
+          ],
+          [
+            "buyVolumeBnbExSybil",
+            "num",
+            2
+          ],
+          [
+            "holdersExSybil",
+            "num",
+            264
+          ],
+          [
+            "tvl",
+            "num",
+            0
+          ],
+          [
+            "fdv",
+            "num",
+            2
+          ],
+          [
+            "marketCap",
+            "num",
+            306
+          ],
+          [
+            "trendCV",
+            "num",
+            0
+          ],
+          [
+            "trendPriceUp",
+            "num",
+            476
+          ],
+          [
+            "trendMedianUp",
+            "num",
+            1
+          ],
+          [
+            "trendStrengthScore",
+            "num",
+            1
+          ],
+          [
+            "trendTotalReturn",
+            "num",
+            482
+          ],
+          [
+            "trendRiseRatio",
+            "num",
+            2
+          ],
+          [
+            "trendSlope",
+            "num",
+            480
+          ],
+          [
+            "trendDataPoints",
+            "num",
+            2
+          ],
+          [
+            "trendRecentDownCount",
+            "num",
+            0
+          ],
+          [
+            "trendRecentDownRatio",
+            "num",
+            478
+          ],
+          [
+            "trendConsecutiveDowns",
+            "num",
+            472
+          ],
+          [
+            "trendDrawdownFromWindowHigh",
+            "num",
+            474
+          ],
+          [
+            "holderTrendCV",
+            "num",
+            248
+          ],
+          [
+            "holderTrendHolderCountUp",
+            "num",
+            1
+          ],
+          [
+            "holderTrendMedianUp",
+            "num",
+            254
+          ],
+          [
+            "holderTrendStrengthScore",
+            "num",
+            0
+          ],
+          [
+            "holderTrendGrowthRatio",
+            "num",
+            252
+          ],
+          [
+            "holderTrendRiseRatio",
+            "num",
+            258
+          ],
+          [
+            "holderTrendRecent4RiseCount",
+            "num",
+            0
+          ],
+          [
+            "holderTrendSlope",
+            "num",
+            1
+          ],
+          [
+            "holderTrendDataPoints",
+            "num",
+            250
+          ],
+          [
+            "holderTrendRecentDecreaseCount",
+            "num",
+            256
+          ],
+          [
+            "holderTrendRecentDecreaseRatio",
+            "num",
+            2
+          ],
+          [
+            "holderTrendConsecutiveDecreases",
+            "num",
+            0
+          ],
+          [
+            "holderTrendSlopeExSniper",
+            "num",
+            260
+          ],
+          [
+            "holderTrendDataPointsExSniper",
+            "num",
+            2
+          ],
+          [
+            "holderRecent4BlockNetChange",
+            "num",
+            1
+          ],
+          [
+            "holderFastDrawdownHit",
+            "num",
+            0
+          ],
+          [
+            "holderFastDrawdownAbs",
+            "num",
+            1
+          ],
+          [
+            "holderFastDrawdownDropBlocks",
+            "num",
+            242
+          ],
+          [
+            "holderFastDrawdownRecoveryBlocks",
+            "num",
+            2
+          ],
+          [
+            "holderFastDrawdownRecoveryMs",
+            "num",
+            246
+          ],
+          [
+            "holderFastDrawdownReboundJump",
+            "num",
+            244
+          ],
+          [
+            "tweetAuthorType",
+            "num",
+            484
+          ],
+          [
+            "dataCollectionRound",
+            "num",
+            154
+          ],
+          [
+            "counterpartyOverlapRate",
+            "num",
+            140
+          ],
+          [
+            "counterpartyOverlapVolume",
+            "num",
+            0
+          ],
+          [
+            "top3HolderShare",
+            "num",
+            452
+          ],
+          [
+            "top5HolderShare",
+            "num",
+            0
+          ],
+          [
+            "bigHolderPresent",
+            "num",
+            30
+          ],
+          [
+            "bigHolderTotal",
+            "num",
+            32
+          ],
+          [
+            "bigHolderShare",
+            "num",
+            1
+          ],
+          [
+            "maxBlockDropPct",
+            "num",
+            320
+          ],
+          [
+            "recentBlockDropPct",
+            "num",
+            2
+          ],
+          [
+            "rsi14Sec",
+            "num",
+            398
+          ],
+          [
+            "crashSpeedPctPerSec",
+            "num",
+            142
+          ],
+          [
+            "idleSecSinceLastTick",
+            "num",
+            266
+          ],
+          [
+            "firstBlockBuyShare",
+            "num",
+            0
+          ],
+          [
+            "firstBlockBuySupplyPct",
+            "num",
+            220
+          ],
+          [
+            "bundle2WalletBnbShareWinPct",
+            "num",
+            42
+          ],
+          [
+            "bundle2WalletBnbShareWin32Pct",
+            "num",
+            2
+          ],
+          [
+            "firstBlockRiseFromLaunchPct",
+            "num",
+            222
+          ],
+          [
+            "firstBlockBuyAmountSharePct",
+            "num",
+            1
+          ],
+          [
+            "firstBlockBuyTotalBnb",
+            "num",
+            2
+          ],
+          [
+            "firstBlockBuyMaxWalletBnb",
+            "num",
+            218
+          ],
+          [
+            "smartBotCount",
+            "num",
+            1
+          ],
+          [
+            "sniperHolderShare",
+            "num",
+            2
+          ],
+          [
+            "graduationProgress",
+            "num",
+            234
+          ],
+          [
+            "rsi9Bar5mRt",
+            "num",
+            0
+          ],
+          [
+            "risePct5m",
+            "num",
+            2
+          ],
+          [
+            "riseVel5m",
+            "num",
+            1
+          ],
+          [
+            "actBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "actSellBnb",
+            "num",
+            6
+          ],
+          [
+            "actNetBnb",
+            "num",
+            0
+          ],
+          [
+            "actTotalBnb",
+            "num",
+            8
+          ],
+          [
+            "actTotalBnb15s",
+            "num",
+            0
+          ],
+          [
+            "actTotalBnb30s",
+            "num",
+            2
+          ],
+          [
+            "actTotalBnb60s",
+            "num",
+            14
+          ],
+          [
+            "actTotalBnb90s",
+            "num",
+            2
+          ],
+          [
+            "actTotalBnb60Ex15",
+            "num",
+            12
+          ],
+          [
+            "actTotalBnb90Ex60",
+            "num",
+            0
+          ],
+          [
+            "actTotalBnb60Ex15Buy",
+            "num",
+            1
+          ],
+          [
+            "actTotalBnb90Ex60Buy",
+            "num",
+            16
+          ],
+          [
+            "actTotalBnb300s",
+            "num",
+            10
+          ],
+          [
+            "anchorTickIsBuy",
+            "num",
+            1
+          ],
+          [
+            "anchor15sMaxBuyBnb",
+            "num",
+            24
+          ],
+          [
+            "actTrades",
+            "num",
+            20
+          ],
+          [
+            "actTradesPerSec",
+            "num",
+            0
+          ],
+          [
+            "actTradesPerSec30s",
+            "num",
+            22
+          ],
+          [
+            "tradedBlkWin30s",
+            "num",
+            462
+          ],
+          [
+            "tradedBlkWin60s",
+            "num",
+            1
+          ],
+          [
+            "actTraders",
+            "num",
+            18
+          ],
+          [
+            "actBuyers",
+            "num",
+            2
+          ],
+          [
+            "actSellers",
+            "num",
+            1
+          ],
+          [
+            "actNewTraders",
+            "num",
+            4
+          ],
+          [
+            "sinceLaunchTrades",
+            "num",
+            422
+          ],
+          [
+            "bundledAvgTradeBnb300",
+            "num",
+            52
+          ],
+          [
+            "bundledEffBuyers300",
+            "num",
+            2
+          ],
+          [
+            "tradesPerSecSinceLaunch",
+            "num",
+            1
+          ],
+          [
+            "blockGapLe1Pct64",
+            "num",
+            2
+          ],
+          [
+            "chg60Pct",
+            "num",
+            138
+          ],
+          [
+            "chg300Pct",
+            "num",
+            134
+          ],
+          [
+            "dipActive",
+            "num",
+            1
+          ],
+          [
+            "dipTriggerDropPct",
+            "num",
+            160
+          ],
+          [
+            "dipPreHighMcap",
+            "num",
+            158
+          ],
+          [
+            "dipReboundPct",
+            "num",
+            0
+          ],
+          [
+            "shakeoutReclaim",
+            "num",
+            410
+          ],
+          [
+            "mmShapeBrokenSec",
+            "num",
+            340
+          ],
+          [
+            "mmShapeBrokenStrictSec",
+            "num",
+            2
+          ],
+          [
+            "chg3Pct",
+            "num",
+            136
+          ],
+          [
+            "gmgnProfiledBuyerPct",
+            "num",
+            0
+          ],
+          [
+            "boughtByPointType",
+            "num",
+            38
+          ],
+          [
+            "entryActTotalBnb30s",
+            "num",
+            166
+          ],
+          [
+            "entryWeakZhuangShape",
+            "num",
+            172
+          ],
+          [
+            "lastExitKind",
+            "num",
+            268
+          ],
+          [
+            "secSinceLastExit",
+            "num",
+            1
+          ],
+          [
+            "rebought",
+            "num",
+            380
+          ],
+          [
+            "lastExitWeakZhuang",
+            "num",
+            2
+          ],
+          [
+            "quietSpanMs",
+            "num",
+            0
+          ],
+          [
+            "quietSurgeBuyBnb",
+            "num",
+            376
+          ],
+          [
+            "quietSurgeSellBnb",
+            "num",
+            378
+          ],
+          [
+            "quietSurgeSec",
+            "num",
+            2
+          ],
+          [
+            "burstStallMs",
+            "num",
+            54
+          ],
+          [
+            "burstWaveSec",
+            "num",
+            0
+          ],
+          [
+            "burstWaveBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "burstWaveSellBnb",
+            "num",
+            58
+          ],
+          [
+            "burstWaveBuyN",
+            "num",
+            56
+          ],
+          [
+            "quietExitVsLaunchPct",
+            "num",
+            374
+          ],
+          [
+            "firstBigBuyerHoldPct",
+            "num",
+            216
+          ],
+          [
+            "quietExitBigBuyers",
+            "num",
+            0
+          ],
+          [
+            "quietExitOthersBuyBnb",
+            "num",
+            372
+          ],
+          [
+            "quietExitTailBuyBnbEx",
+            "num",
+            1
+          ],
+          [
+            "quietExitEndWithSell",
+            "num",
+            370
+          ],
+          [
+            "quietExitLatchHoldPct",
+            "num",
+            2
+          ],
+          [
+            "tradesNetBuyRatioShortWin",
+            "num",
+            0
+          ],
+          [
+            "tradesNetBuyShortWinBnb",
+            "num",
+            466
+          ],
+          [
+            "tradesNetBuyRatioLongWin",
+            "num",
+            464
+          ],
+          [
+            "bundleClusterSize",
+            "num",
+            0
+          ],
+          [
+            "bundleClusterSharePct",
+            "num",
+            50
+          ],
+          [
+            "bundleClusterAmountRatio",
+            "num",
+            46
+          ],
+          [
+            "bundleClusterEvenGap",
+            "num",
+            2
+          ],
+          [
+            "bundleClusterSameTrader",
+            "num",
+            1
+          ],
+          [
+            "maxBlockBuyCircPct",
+            "num",
+            318
+          ],
+          [
+            "bundleClusterHoldCircPct",
+            "num",
+            48
+          ],
+          [
+            "top2BundleClusterHoldCircPct",
+            "num",
+            448
+          ],
+          [
+            "top3BundleClusterHoldCircPct",
+            "num",
+            1
+          ],
+          [
+            "evenClusterHoldCircPct",
+            "num",
+            174
+          ],
+          [
+            "evenClusterWallets",
+            "num",
+            1
+          ],
+          [
+            "evenClusterGroups",
+            "num",
+            2
+          ],
+          [
+            "launchBundleClusterSize",
+            "num",
+            272
+          ],
+          [
+            "launchBundleClusterSharePct",
+            "num",
+            1
+          ],
+          [
+            "launchEqualClusterWallets",
+            "num",
+            280
+          ],
+          [
+            "launchEqualClusterBnb",
+            "num",
+            0
+          ],
+          [
+            "launchFirstBlockWallets",
+            "num",
+            2
+          ],
+          [
+            "launchFirstWaveWallets",
+            "num",
+            1
+          ],
+          [
+            "launchSellBundleClusterSize",
+            "num",
+            1
+          ],
+          [
+            "launchBuyBundleWaves",
+            "num",
+            1
+          ],
+          [
+            "launchBuyBundleDominancePct",
+            "num",
+            276
+          ],
+          [
+            "launchBundleWaveMinWallets",
+            "num",
+            2
+          ],
+          [
+            "launchBundleWaveMaxBnb",
+            "num",
+            0
+          ],
+          [
+            "launchBundleWaveMaxWalletBnb",
+            "num",
+            274
+          ],
+          [
+            "launchFirstSecondBuyBnb",
+            "num",
+            282
+          ],
+          [
+            "launchPostFirstSecondMaxWalletBuyBnb",
+            "num",
+            286
+          ],
+          [
+            "tailBuyBnb4s",
+            "num",
+            438
+          ],
+          [
+            "tailBuyBnb6s",
+            "num",
+            1
+          ],
+          [
+            "prevTickGapBlocks",
+            "num",
+            0
+          ],
+          [
+            "prevTickGapSec",
+            "num",
+            364
+          ],
+          [
+            "cheatCrewBuyBnb",
+            "num",
+            90
+          ],
+          [
+            "cheatCrewWallets",
+            "num",
+            1
+          ],
+          [
+            "top1HolderCircPct",
+            "num",
+            1
+          ],
+          [
+            "top2HolderCircPct",
+            "num",
+            2
+          ],
+          [
+            "top1HolderSupplyPct",
+            "num",
+            446
+          ],
+          [
+            "top2HolderSupplyPct",
+            "num",
+            450
+          ],
+          [
+            "devSelfBuySupplyPct",
+            "num",
+            156
+          ],
+          [
+            "devHoldSupplyPct",
+            "num",
+            2
+          ],
+          [
+            "maxCopyWalletHolderCircPct",
+            "num",
+            322
+          ],
+          [
+            "famousCopyWalletSupplyPct",
+            "num",
+            2
+          ],
+          [
+            "famousFollowSlotMaxWallets",
+            "num",
+            1
+          ],
+          [
+            "notoriousWalletCircPct",
+            "num",
+            348
+          ],
+          [
+            "notoriousWalletSupplyPct",
+            "num",
+            1
+          ],
+          [
+            "sybilClusterHolderCircPct",
+            "num",
+            2
+          ],
+          [
+            "platform",
+            "num",
+            2
+          ],
+          [
+            "tradesRouterPct",
+            "num",
+            470
+          ],
+          [
+            "narrativeRating",
+            "num",
+            1
+          ],
+          [
+            "narrativeRounds",
+            "num",
+            0
+          ],
+          [
+            "narrativeRetryDue",
+            "num",
+            344
+          ],
+          [
+            "issuerAccountState",
+            "num",
+            0
+          ],
+          [
+            "gmgnEntryChecked",
+            "num",
+            226
+          ],
+          [
+            "gmgnEntryPresent",
+            "num",
+            2
+          ],
+          [
+            "gmgnEntrySmartWallets",
+            "num",
+            1
+          ],
+          [
+            "gmgnEntryWhaleWallets",
+            "num",
+            230
+          ],
+          [
+            "gmgnEntryRenownedWallets",
+            "num",
+            228
+          ],
+          [
+            "cheatGrade",
+            "num",
+            96
+          ],
+          [
+            "cheatUnhealthyGrades",
+            "num",
+            1
+          ],
+          [
+            "cheatBlocked",
+            "num",
+            1
+          ],
+          [
+            "factorPreBuyBlocked",
+            "num",
+            178
+          ],
+          [
+            "factorPreBuyReason",
+            "num",
+            2
+          ],
+          [
+            "cheatEqualAmountSplit",
+            "num",
+            92
+          ],
+          [
+            "cheatCoordinatedSellBack",
+            "num",
+            0
+          ],
+          [
+            "cheatCreatorFrontRun",
+            "num",
+            88
+          ],
+          [
+            "cheatSellDispersion",
+            "num",
+            114
+          ],
+          [
+            "cheatStallBurstWave",
+            "num",
+            118
+          ],
+          [
+            "cheatAmountTiering",
+            "num",
+            2
+          ],
+          [
+            "cheatSameBlockBuyWave",
+            "num",
+            0
+          ],
+          [
+            "cheatInsiderSupplySell",
+            "num",
+            102
+          ],
+          [
+            "cheatSlowGrindPump",
+            "num",
+            1
+          ],
+          [
+            "cheatWashPair",
+            "num",
+            128
+          ],
+          [
+            "cheatHoldingsBalance",
+            "num",
+            1
+          ],
+          [
+            "cheatBurstSpikeConcentration",
+            "num",
+            82
+          ],
+          [
+            "cheatSpikeBuyPctInBurst",
+            "num",
+            116
+          ],
+          [
+            "cheatSpikeHoldPctAll",
+            "num",
+            0
+          ],
+          [
+            "cheatStrongBackerPressure",
+            "num",
+            2
+          ],
+          [
+            "cheatAnchorBuySellRatio",
+            "num",
+            78
+          ],
+          [
+            "cheatStrongbackerLike",
+            "num",
+            120
+          ],
+          [
+            "cheatActivityLevel",
+            "num",
+            76
+          ],
+          [
+            "cheatBundledDominance",
+            "num",
+            80
+          ],
+          [
+            "cheatSameBlockHoldPct",
+            "num",
+            2
+          ],
+          [
+            "cheatEqualBandHoldPct",
+            "num",
+            94
+          ],
+          [
+            "cheatWashPairCount",
+            "num",
+            2
+          ],
+          [
+            "cheatWashPairSellPct",
+            "num",
+            132
+          ],
+          [
+            "cheatWashPairBuyPct",
+            "num",
+            0
+          ],
+          [
+            "cheatTop1HoldSupplyPct",
+            "num",
+            0
+          ],
+          [
+            "cheatTop1HoldCircPct",
+            "num",
+            122
+          ],
+          [
+            "cheatTop2HoldSupplyPct",
+            "num",
+            126
+          ],
+          [
+            "cheatTop1Top2HoldSupplyPct",
+            "num",
+            2
+          ],
+          [
+            "cheatTop1Top2FirstBuyGapSec",
+            "num",
+            124
+          ],
+          [
+            "cheatClusterHoldSupplyPct",
+            "num",
+            86
+          ],
+          [
+            "cheatT1PlusClusterSupplyPct",
+            "num",
+            1
+          ],
+          [
+            "cheatBurstMaxGapSec",
+            "num",
+            0
+          ],
+          [
+            "cheatBurstWaveBuyBnb",
+            "num",
+            2
+          ],
+          [
+            "cheatBurstWaveWallets",
+            "num",
+            84
+          ],
+          [
+            "cheatNoBuySellPct",
+            "num",
+            106
+          ],
+          [
+            "cheatSameBlockHoldCircPct",
+            "num",
+            112
+          ],
+          [
+            "cheatEqualBandHoldCircPct",
+            "num",
+            0
+          ],
+          [
+            "cheatBuyerWalletCount",
+            "num",
+            1
+          ],
+          [
+            "bpHolderConcentration",
+            "num",
+            0
+          ],
+          [
+            "cheatInsiderSellPct",
+            "num",
+            0
+          ],
+          [
+            "cheatInsiderSellBuyPct",
+            "num",
+            98
+          ],
+          [
+            "cheatInsiderSellWallets",
+            "num",
+            100
+          ],
+          [
+            "cheatNoBuySellWalletsExCreator",
+            "num",
+            108
+          ],
+          [
+            "cheatNoBuySellVolumePctExCreator",
+            "num",
+            2
+          ],
+          [
+            "cheatWashPairCodeLevel",
+            "num",
+            130
+          ],
+          [
+            "cheatInsiderSupplyCodeLevel",
+            "num",
+            2
+          ],
+          [
+            "cheatFamousDominancePct",
+            "null",
+            null
+          ],
+          [
+            "cheatFamousDominance",
+            "null",
+            null
+          ],
+          [
+            "cheatAbnormalBehaviorRatio",
+            "num",
+            0
+          ],
+          [
+            "cheatMaxBlockBuyCount",
+            "num",
+            1
+          ],
+          [
+            "cheatMaxBlockBuyPct",
+            "num",
+            104
+          ],
+          [
+            "cheatMaxBlockPreGapSec",
+            "num",
+            0
+          ],
+          [
+            "cheatSameAmountWalletPct",
+            "num",
+            110
+          ],
+          [
+            "cheatCreatorPeakHoldSupplyPct",
+            "num",
+            2
+          ],
+          [
+            "cheatExactEqualBlockBuyPct",
+            "num",
+            2
+          ],
+          [
+            "cheatRouterEntryBuyPct",
+            "num",
+            1
+          ],
+          [
+            "athVsFloorPct",
+            "num",
+            26
+          ],
+          [
+            "blkNetBuyRatioPct",
+            "num",
+            0
+          ],
+          [
+            "blockGapLe1Pct16",
+            "num",
+            34
+          ],
+          [
+            "blockLiquidityCv",
+            "num",
+            36
+          ],
+          [
+            "blockLiquidityMedBnb",
+            "num",
+            1
+          ],
+          [
+            "bundle2WalletBnbSharePct",
+            "num",
+            40
+          ],
+          [
+            "bundle4WalletBuyerSharePct",
+            "num",
+            1
+          ],
+          [
+            "bundle4WalletPerWalletMedianBnb",
+            "num",
+            44
+          ],
+          [
+            "bundleBlockDensityPct",
+            "num",
+            0
+          ],
+          [
+            "buyAmountCoreCount",
+            "num",
+            2
+          ],
+          [
+            "buyAmountCoreRatio",
+            "num",
+            60
+          ],
+          [
+            "buyCount",
+            "num",
+            1
+          ],
+          [
+            "crossWalletExactSellCount",
+            "num",
+            2
+          ],
+          [
+            "curBlockBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "curBlockChgPct",
+            "num",
+            146
+          ],
+          [
+            "curBlockSellBundleDump",
+            "num",
+            0
+          ],
+          [
+            "curBlockSellSharePct",
+            "num",
+            148
+          ],
+          [
+            "curBlockTotalBnb",
+            "num",
+            2
+          ],
+          [
+            "currentPriceBnb",
+            "num",
+            1
+          ],
+          [
+            "entryPremiseFailed",
+            "num",
+            170
+          ],
+          [
+            "exactRoundTripSellSharePct",
+            "num",
+            176
+          ],
+          [
+            "exactRoundTripWalletSharePct",
+            "num",
+            0
+          ],
+          [
+            "famousBuySharePct",
+            "num",
+            0
+          ],
+          [
+            "famousEarlyBuySharePct",
+            "num",
+            192
+          ],
+          [
+            "famousHoldSharePct",
+            "num",
+            194
+          ],
+          [
+            "famousLifetimeBuyBnb",
+            "num",
+            1
+          ],
+          [
+            "famousLifetimeBuyN",
+            "num",
+            200
+          ],
+          [
+            "firstPriceBnb",
+            "num",
+            224
+          ],
+          [
+            "freshWalletHoldPct",
+            "num",
+            0
+          ],
+          [
+            "lifetimeBuyVolumeBnb",
+            "num",
+            0
+          ],
+          [
+            "lifetimeTradeVolumeBnb",
+            "num",
+            298
+          ],
+          [
+            "marketActiveBuyers10m",
+            "num",
+            300
+          ],
+          [
+            "marketActiveSellers10m",
+            "num",
+            1
+          ],
+          [
+            "marketActiveWallets10m",
+            "num",
+            302
+          ],
+          [
+            "marketAvgTradeBnb10m",
+            "num",
+            0
+          ],
+          [
+            "marketBnbPerWallet10m",
+            "num",
+            304
+          ],
+          [
+            "marketBuyBnb10m",
+            "num",
+            2
+          ],
+          [
+            "marketDeathRate30m",
+            "num",
+            1
+          ],
+          [
+            "marketFlowBsRatio10m",
+            "num",
+            308
+          ],
+          [
+            "marketNewbornCount1h",
+            "num",
+            0
+          ],
+          [
+            "marketRocketRate30m",
+            "num",
+            310
+          ],
+          [
+            "marketSellBnb10m",
+            "num",
+            2
+          ],
+          [
+            "marketTotalBnb10m",
+            "num",
+            312
+          ],
+          [
+            "marketTradeCount10m",
+            "num",
+            1
+          ],
+          [
+            "marketYoungMeanRet30m",
+            "num",
+            314
+          ],
+          [
+            "max10sDropPct",
+            "num",
+            0
+          ],
+          [
+            "max5sRisePct",
+            "num",
+            316
+          ],
+          [
+            "maxBlockBuyWallets",
+            "num",
+            1
+          ],
+          [
+            "maxSingleBuyTickBnb",
+            "num",
+            324
+          ],
+          [
+            "microBundleBlockCount",
+            "num",
+            330
+          ],
+          [
+            "microBundleBlockStreak",
+            "num",
+            1
+          ],
+          [
+            "minCurVs180sPct",
+            "num",
+            332
+          ],
+          [
+            "minCurVs300sPct",
+            "num",
+            0
+          ],
+          [
+            "minMaxBlockSpan",
+            "num",
+            334
+          ],
+          [
+            "minMcap180s",
+            "num",
+            1
+          ],
+          [
+            "minMcap300s",
+            "num",
+            338
+          ],
+          [
+            "narrativeCategory",
+            "num",
+            342
+          ],
+          [
+            "narrativeSuperIp",
+            "num",
+            346
+          ],
+          [
+            "narrativeSuperIpSlogan",
+            "num",
+            2
+          ],
+          [
+            "peakMcapBnb",
+            "num",
+            0
+          ],
+          [
+            "postPeakBuyBnb",
+            "num",
+            354
+          ],
+          [
+            "postPeakLiqPct",
+            "num",
+            1
+          ],
+          [
+            "postPeakSmallBuyShareBnbPct",
+            "num",
+            0
+          ],
+          [
+            "postPeakSmallBuyShareCntPct",
+            "num",
+            358
+          ],
+          [
+            "postSweepMedBlockBuyBnb",
+            "num",
+            2
+          ],
+          [
+            "prevBlockChgPct",
+            "num",
+            1
+          ],
+          [
+            "prevBlockSellSharePct",
+            "num",
+            362
+          ],
+          [
+            "priceVsMean180Pct",
+            "num",
+            1
+          ],
+          [
+            "relTrades180s",
+            "num",
+            0
+          ],
+          [
+            "relTrades60s",
+            "num",
+            388
+          ],
+          [
+            "sbEqBnbPairCount",
+            "num",
+            400
+          ],
+          [
+            "sbEqBnbPairSellSharePct",
+            "num",
+            2
+          ],
+          [
+            "secSinceOrganicShape",
+            "num",
+            406
+          ],
+          [
+            "sellCount",
+            "num",
+            408
+          ],
+          [
+            "sellStreakBlocks",
+            "num",
+            1
+          ],
+          [
+            "singleSellerBlockSellBnb",
+            "num",
+            0
+          ],
+          [
+            "smallBundle5WalletBuyerSharePct",
+            "num",
+            424
+          ],
+          [
+            "smartInflowReady",
+            "num",
+            0
+          ],
+          [
+            "smartLifetimeBuyN",
+            "num",
+            430
+          ],
+          [
+            "top2BlockBuyBnb",
+            "num",
+            0
+          ],
+          [
+            "tradeCount",
+            "num",
+            454
+          ],
+          [
+            "uniqueTraderCount",
+            "num",
+            486
+          ]
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "base",
+        "keys": [
+          "age",
+          "tokenAgeSec",
+          "sinceFirstTradeSec",
+          "currentPrice",
+          "collectionPrice",
+          "launchPrice",
+          "firstPrice",
+          "earlyReturn",
+          "riseSpeed",
+          "buyPrice",
+          "holdDuration",
+          "realHoldDuration",
+          "buySignalAt",
+          "buyExecutedAt",
+          "buyExecutedPriceBnb",
+          "peakProfitPct",
+          "buyPriceBnb",
+          "profitPercent",
+          "highestPrice",
+          "highestPriceTimestamp",
+          "drawdownFromHighest",
+          "highestPriceSinceLastBuy",
+          "drawdownFromHighestSinceLastBuy",
+          "secSincePeak",
+          "mcapPeakBnb",
+          "secSinceMcapPeak",
+          "mcapRiseHalfSec",
+          "tokenAgeAtMcap40Sec",
+          "mcapFromPeakPct",
+          "athVsLaunchPct",
+          "bigBuyersCount",
+          "bigBuyersHeldDust",
+          "currentVsLaunchPct",
+          "postPeakLowAgeSec",
+          "reboundFromPostPeakLowPct",
+          "maxDrawdownFromPeakPct",
+          "upLegNetBnb",
+          "waveBuyerStillLongPct",
+          "buyTickBnb",
+          "chg5Pct",
+          "reboundFromLow5sPct",
+          "chg10Pct",
+          "chg30Pct",
+          "priceMa60SlopePct",
+          "riseLegSec",
+          "surgeStartSec",
+          "riseLegAmplPct",
+          "riseConcentrationPct",
+          "riseConcentrationEndPct",
+          "launchPullbackN",
+          "launchMaxPullbackPct",
+          "riseLegStartVsFirstPct",
+          "riseLegTailJumpSharePct",
+          "swingDirSwitchN",
+          "tradedBlkChg5Pct",
+          "tradedBlkChg10Pct",
+          "tradedBlkChg20Pct",
+          "tradedBlkConcPct",
+          "tradedBlkCount",
+          "tokenAgeSecSinceFirstBigBuy05",
+          "tradedBlkCountSinceFirstBigBuy05",
+          "tradesPerSecSinceFirstBigBuy05",
+          "minMaxBlockSpanSinceFirstBigBuy05",
+          "launchToFirstBigBuy05Sec",
+          "buyVolumeBnbSinceFirstBigBuy05",
+          "tokenAgeSecSinceFirstBigBuy08",
+          "tradedBlkCountSinceFirstBigBuy08",
+          "tradesPerSecSinceFirstBigBuy08",
+          "minMaxBlockSpanSinceFirstBigBuy08",
+          "launchToFirstBigBuy08Sec",
+          "buyVolumeBnbSinceFirstBigBuy08",
+          "gmgnRouterBuySharePct",
+          "buyCountRatioPct",
+          "washWalletCount",
+          "splitBuyBnb90",
+          "legMaxGapSec",
+          "legGapRatioPct",
+          "legPreGapBuyBnb",
+          "legPostGapBuyBnb",
+          "legPrePostBuyRatioPct",
+          "splitBuyWallets90",
+          "splitBuySharePct90",
+          "fallLegSec",
+          "fallLegDepthPct",
+          "maxTickGapSec",
+          "maxTickGapAfter20TradesSec",
+          "secSinceLastLongTickGap",
+          "maxBlockRisePct",
+          "recentMaxBlockRisePct",
+          "famousParticipantWallets",
+          "entryBundleBuyClusters",
+          "entryBundlePairGapSec",
+          "secSinceEntrySmallSellBundle",
+          "entrySmallSellBundleWallets",
+          "crowdWallets30s",
+          "buyCount60s",
+          "tinyBuySharePct60s",
+          "fallLegSecAfterEntry",
+          "fallLegDepthPctAfterEntry",
+          "fallLegSecFlex",
+          "fallLegDepthPctFlex",
+          "fallLegSecFlexAfterEntry",
+          "fallLegDepthPctFlexAfterEntry",
+          "maxBlockBuyBnb",
+          "dumpingBuyerMaxBuyBnb",
+          "dumpingBuyerLastSellSec",
+          "fallLegMaxDrop3sPct",
+          "actTradersPerBnb",
+          "actNewTradersRatio",
+          "actAvgTradeBnb",
+          "launchConstVsPct",
+          "launchMinVsFloorPct",
+          "minVsFirstPricePct",
+          "currentVsFloorPct",
+          "launchBigBuyBnb",
+          "preCheatResult",
+          "priceBackToAlmostLaunch",
+          "peakMarketCapSinceLastBuy",
+          "entryMarketCap",
+          "sinceEntryFamousNearLaunchBuys",
+          "sinceEntryFamousNearLaunchBuyBnb",
+          "sinceEntryFamousLaunchZoneBuyBnb",
+          "sinceEntryFamousLaunchZoneSellBnb",
+          "sinceEntryFamousLaunchZoneNetBnb",
+          "sinceEntryEqualBundleWallets",
+          "sinceLastFamousBigBuySec",
+          "recentFamousSellBnb",
+          "famousCopyWalletCircPct",
+          "famousSellPendingSec",
+          "sinceLastFamousAnyBuySec",
+          "sinceLastSmartBigBuySec",
+          "recentSmartSellBnb",
+          "smartCopyWalletCircPct",
+          "sinceLastSmartAnyBuySec",
+          "smartBigPosRemainPct",
+          "smartBigPosWallets",
+          "famousScalperBuyN",
+          "famousScalperBuyBnb",
+          "famousScalperHoldSharePct",
+          "famousScalperSinceBuySec",
+          "famousSwingBuyN",
+          "famousSwingBuyBnb",
+          "famousSwingHoldSharePct",
+          "famousSwingSinceBuySec",
+          "famousHolderBuyN",
+          "famousHolderBuyBnb",
+          "famousHolderHoldSharePct",
+          "famousHolderSinceBuySec",
+          "famousPartialBuyN",
+          "famousPartialBuyBnb",
+          "famousPartialHoldSharePct",
+          "famousPartialSinceBuySec",
+          "machineNetBuy180",
+          "idleSecSinceLastSubstantialTick",
+          "highestHolderCountSinceLastBuy",
+          "holderDrawdownFromHighestSinceLastBuy",
+          "txVolumeU24h",
+          "holders",
+          "holdersExDust",
+          "gmgnUserPct",
+          "buyVolumeBnb",
+          "buyWallets",
+          "buyVolumeBnbExSybil",
+          "holdersExSybil",
+          "tvl",
+          "fdv",
+          "marketCap",
+          "trendCV",
+          "trendPriceUp",
+          "trendMedianUp",
+          "trendStrengthScore",
+          "trendTotalReturn",
+          "trendRiseRatio",
+          "trendSlope",
+          "trendDataPoints",
+          "trendRecentDownCount",
+          "trendRecentDownRatio",
+          "trendConsecutiveDowns",
+          "trendDrawdownFromWindowHigh",
+          "holderTrendCV",
+          "holderTrendHolderCountUp",
+          "holderTrendMedianUp",
+          "holderTrendStrengthScore",
+          "holderTrendGrowthRatio",
+          "holderTrendRiseRatio",
+          "holderTrendRecent4RiseCount",
+          "holderTrendSlope",
+          "holderTrendDataPoints",
+          "holderTrendRecentDecreaseCount",
+          "holderTrendRecentDecreaseRatio",
+          "holderTrendConsecutiveDecreases",
+          "holderTrendSlopeExSniper",
+          "holderTrendDataPointsExSniper",
+          "holderRecent4BlockNetChange",
+          "holderFastDrawdownHit",
+          "holderFastDrawdownAbs",
+          "holderFastDrawdownDropBlocks",
+          "holderFastDrawdownRecoveryBlocks",
+          "holderFastDrawdownRecoveryMs",
+          "holderFastDrawdownReboundJump",
+          "tweetAuthorType",
+          "dataCollectionRound",
+          "counterpartyOverlapRate",
+          "counterpartyOverlapVolume",
+          "top3HolderShare",
+          "top5HolderShare",
+          "bigHolderPresent",
+          "bigHolderTotal",
+          "bigHolderShare",
+          "maxBlockDropPct",
+          "recentBlockDropPct",
+          "rsi14Sec",
+          "crashSpeedPctPerSec",
+          "idleSecSinceLastTick",
+          "firstBlockBuyShare",
+          "firstBlockBuySupplyPct",
+          "bundle2WalletBnbShareWinPct",
+          "bundle2WalletBnbShareWin32Pct",
+          "firstBlockRiseFromLaunchPct",
+          "firstBlockBuyAmountSharePct",
+          "firstBlockBuyTotalBnb",
+          "firstBlockBuyMaxWalletBnb",
+          "smartBotCount",
+          "sniperHolderShare",
+          "graduationProgress",
+          "rsi9Bar5mRt",
+          "risePct5m",
+          "riseVel5m",
+          "actBuyBnb",
+          "actSellBnb",
+          "actNetBnb",
+          "actTotalBnb",
+          "actTotalBnb15s",
+          "actTotalBnb30s",
+          "actTotalBnb60s",
+          "actTotalBnb90s",
+          "actTotalBnb60Ex15",
+          "actTotalBnb90Ex60",
+          "actTotalBnb60Ex15Buy",
+          "actTotalBnb90Ex60Buy",
+          "actTotalBnb300s",
+          "anchorTickIsBuy",
+          "anchor15sMaxBuyBnb",
+          "actTrades",
+          "actTradesPerSec",
+          "actTradesPerSec30s",
+          "tradedBlkWin30s",
+          "tradedBlkWin60s",
+          "actTraders",
+          "actBuyers",
+          "actSellers",
+          "actNewTraders",
+          "sinceLaunchTrades",
+          "bundledAvgTradeBnb300",
+          "bundledEffBuyers300",
+          "tradesPerSecSinceLaunch",
+          "blockGapLe1Pct64",
+          "chg60Pct",
+          "chg300Pct",
+          "dipActive",
+          "dipTriggerDropPct",
+          "dipPreHighMcap",
+          "dipReboundPct",
+          "shakeoutReclaim",
+          "mmShapeBrokenSec",
+          "mmShapeBrokenStrictSec",
+          "chg3Pct",
+          "gmgnProfiledBuyerPct",
+          "boughtByPointType",
+          "entryActTotalBnb30s",
+          "entryWeakZhuangShape",
+          "lastExitKind",
+          "secSinceLastExit",
+          "rebought",
+          "lastExitWeakZhuang",
+          "quietSpanMs",
+          "quietSurgeBuyBnb",
+          "quietSurgeSellBnb",
+          "quietSurgeSec",
+          "burstStallMs",
+          "burstWaveSec",
+          "burstWaveBuyBnb",
+          "burstWaveSellBnb",
+          "burstWaveBuyN",
+          "quietExitVsLaunchPct",
+          "firstBigBuyerHoldPct",
+          "quietExitBigBuyers",
+          "quietExitOthersBuyBnb",
+          "quietExitTailBuyBnbEx",
+          "quietExitEndWithSell",
+          "quietExitLatchHoldPct",
+          "tradesNetBuyRatioShortWin",
+          "tradesNetBuyShortWinBnb",
+          "tradesNetBuyRatioLongWin",
+          "bundleClusterSize",
+          "bundleClusterSharePct",
+          "bundleClusterAmountRatio",
+          "bundleClusterEvenGap",
+          "bundleClusterSameTrader",
+          "maxBlockBuyCircPct",
+          "bundleClusterHoldCircPct",
+          "top2BundleClusterHoldCircPct",
+          "top3BundleClusterHoldCircPct",
+          "evenClusterHoldCircPct",
+          "evenClusterWallets",
+          "evenClusterGroups",
+          "launchBundleClusterSize",
+          "launchBundleClusterSharePct",
+          "launchEqualClusterWallets",
+          "launchEqualClusterBnb",
+          "launchFirstBlockWallets",
+          "launchFirstWaveWallets",
+          "launchSellBundleClusterSize",
+          "launchBuyBundleWaves",
+          "launchBuyBundleDominancePct",
+          "launchBundleWaveMinWallets",
+          "launchBundleWaveMaxBnb",
+          "launchBundleWaveMaxWalletBnb",
+          "launchFirstSecondBuyBnb",
+          "launchPostFirstSecondMaxWalletBuyBnb",
+          "tailBuyBnb4s",
+          "tailBuyBnb6s",
+          "prevTickGapBlocks",
+          "prevTickGapSec",
+          "cheatCrewBuyBnb",
+          "cheatCrewWallets",
+          "top1HolderCircPct",
+          "top2HolderCircPct",
+          "top1HolderSupplyPct",
+          "top2HolderSupplyPct",
+          "devSelfBuySupplyPct",
+          "devHoldSupplyPct",
+          "maxCopyWalletHolderCircPct",
+          "famousCopyWalletSupplyPct",
+          "famousFollowSlotMaxWallets",
+          "notoriousWalletCircPct",
+          "notoriousWalletSupplyPct",
+          "sybilClusterHolderCircPct",
+          "platform",
+          "tradesRouterPct",
+          "narrativeRating",
+          "narrativeRounds",
+          "narrativeRetryDue",
+          "issuerAccountState",
+          "gmgnEntryChecked",
+          "gmgnEntryPresent",
+          "gmgnEntrySmartWallets",
+          "gmgnEntryWhaleWallets",
+          "gmgnEntryRenownedWallets",
+          "cheatGrade",
+          "cheatUnhealthyGrades",
+          "cheatBlocked",
+          "factorPreBuyBlocked",
+          "factorPreBuyReason",
+          "cheatEqualAmountSplit",
+          "cheatCoordinatedSellBack",
+          "cheatCreatorFrontRun",
+          "cheatSellDispersion",
+          "cheatStallBurstWave",
+          "cheatAmountTiering",
+          "cheatSameBlockBuyWave",
+          "cheatInsiderSupplySell",
+          "cheatSlowGrindPump",
+          "cheatWashPair",
+          "cheatHoldingsBalance",
+          "cheatBurstSpikeConcentration",
+          "cheatSpikeBuyPctInBurst",
+          "cheatSpikeHoldPctAll",
+          "cheatStrongBackerPressure",
+          "cheatAnchorBuySellRatio",
+          "cheatStrongbackerLike",
+          "cheatActivityLevel",
+          "cheatBundledDominance",
+          "cheatSameBlockHoldPct",
+          "cheatEqualBandHoldPct",
+          "cheatWashPairCount",
+          "cheatWashPairSellPct",
+          "cheatWashPairBuyPct",
+          "cheatTop1HoldSupplyPct",
+          "cheatTop1HoldCircPct",
+          "cheatTop2HoldSupplyPct",
+          "cheatTop1Top2HoldSupplyPct",
+          "cheatTop1Top2FirstBuyGapSec",
+          "cheatClusterHoldSupplyPct",
+          "cheatT1PlusClusterSupplyPct",
+          "cheatBurstMaxGapSec",
+          "cheatBurstWaveBuyBnb",
+          "cheatBurstWaveWallets",
+          "cheatNoBuySellPct",
+          "cheatSameBlockHoldCircPct",
+          "cheatEqualBandHoldCircPct",
+          "cheatBuyerWalletCount",
+          "bpHolderConcentration",
+          "cheatInsiderSellPct",
+          "cheatInsiderSellBuyPct",
+          "cheatInsiderSellWallets",
+          "cheatNoBuySellWalletsExCreator",
+          "cheatNoBuySellVolumePctExCreator",
+          "cheatWashPairCodeLevel",
+          "cheatInsiderSupplyCodeLevel",
+          "cheatFamousDominancePct",
+          "cheatFamousDominance",
+          "cheatAbnormalBehaviorRatio",
+          "cheatMaxBlockBuyCount",
+          "cheatMaxBlockBuyPct",
+          "cheatMaxBlockPreGapSec",
+          "cheatSameAmountWalletPct",
+          "cheatCreatorPeakHoldSupplyPct",
+          "cheatExactEqualBlockBuyPct",
+          "cheatRouterEntryBuyPct",
+          "athVsFloorPct",
+          "blkNetBuyRatioPct",
+          "blockGapLe1Pct16",
+          "blockLiquidityCv",
+          "blockLiquidityMedBnb",
+          "bundle2WalletBnbSharePct",
+          "bundle4WalletBuyerSharePct",
+          "bundle4WalletPerWalletMedianBnb",
+          "bundleBlockDensityPct",
+          "buyAmountCoreCount",
+          "buyAmountCoreRatio",
+          "buyCount",
+          "crossWalletExactSellCount",
+          "curBlockBuyBnb",
+          "curBlockChgPct",
+          "curBlockSellBundleDump",
+          "curBlockSellSharePct",
+          "curBlockTotalBnb",
+          "currentPriceBnb",
+          "entryPremiseFailed",
+          "exactRoundTripSellSharePct",
+          "exactRoundTripWalletSharePct",
+          "famousBuySharePct",
+          "famousEarlyBuySharePct",
+          "famousHoldSharePct",
+          "famousLifetimeBuyBnb",
+          "famousLifetimeBuyN",
+          "firstPriceBnb",
+          "freshWalletHoldPct",
+          "lifetimeBuyVolumeBnb",
+          "lifetimeTradeVolumeBnb",
+          "marketActiveBuyers10m",
+          "marketActiveSellers10m",
+          "marketActiveWallets10m",
+          "marketAvgTradeBnb10m",
+          "marketBnbPerWallet10m",
+          "marketBuyBnb10m",
+          "marketDeathRate30m",
+          "marketFlowBsRatio10m",
+          "marketNewbornCount1h",
+          "marketRocketRate30m",
+          "marketSellBnb10m",
+          "marketTotalBnb10m",
+          "marketTradeCount10m",
+          "marketYoungMeanRet30m",
+          "max10sDropPct",
+          "max5sRisePct",
+          "maxBlockBuyWallets",
+          "maxSingleBuyTickBnb",
+          "microBundleBlockCount",
+          "microBundleBlockStreak",
+          "minCurVs180sPct",
+          "minCurVs300sPct",
+          "minMaxBlockSpan",
+          "minMcap180s",
+          "minMcap300s",
+          "narrativeCategory",
+          "narrativeSuperIp",
+          "narrativeSuperIpSlogan",
+          "peakMcapBnb",
+          "postPeakBuyBnb",
+          "postPeakLiqPct",
+          "postPeakSmallBuyShareBnbPct",
+          "postPeakSmallBuyShareCntPct",
+          "postSweepMedBlockBuyBnb",
+          "prevBlockChgPct",
+          "prevBlockSellSharePct",
+          "priceVsMean180Pct",
+          "relTrades180s",
+          "relTrades60s",
+          "sbEqBnbPairCount",
+          "sbEqBnbPairSellSharePct",
+          "secSinceOrganicShape",
+          "sellCount",
+          "sellStreakBlocks",
+          "singleSellerBlockSellBnb",
+          "smallBundle5WalletBuyerSharePct",
+          "smartInflowReady",
+          "smartLifetimeBuyN",
+          "top2BlockBuyBnb",
+          "tradeCount",
+          "uniqueTraderCount"
+        ],
+        "trendFactors": {
+          "age": 2,
+          "tokenAgeSec": 442,
+          "sinceFirstTradeSec": 0,
+          "currentPrice": 0.000002,
+          "collectionPrice": 0.000001,
+          "launchPrice": 0.000001,
+          "firstPrice": 0.000001,
+          "earlyReturn": 0,
+          "riseSpeed": 396,
+          "buyPrice": 66,
+          "holdDuration": 2,
+          "realHoldDuration": 1,
+          "buySignalAt": 68,
+          "buyExecutedAt": 64,
+          "buyExecutedPriceBnb": 2,
+          "peakProfitPct": 352,
+          "buyPriceBnb": 1,
+          "profitPercent": 368,
+          "highestPrice": 236,
+          "highestPriceTimestamp": 238,
+          "drawdownFromHighest": 2,
+          "highestPriceSinceLastBuy": 0,
+          "drawdownFromHighestSinceLastBuy": 162,
+          "secSincePeak": 2,
+          "mcapPeakBnb": 328,
+          "secSinceMcapPeak": 0,
+          "mcapRiseHalfSec": 2,
+          "tokenAgeAtMcap40Sec": 0,
+          "mcapFromPeakPct": 0,
+          "athVsLaunchPct": 0,
+          "bigBuyersCount": 28,
+          "bigBuyersHeldDust": 2,
+          "currentVsLaunchPct": 0,
+          "postPeakLowAgeSec": 356,
+          "reboundFromPostPeakLowPct": 382,
+          "maxDrawdownFromPeakPct": 2,
+          "upLegNetBnb": 1,
+          "waveBuyerStillLongPct": 0,
+          "buyTickBnb": 0,
+          "chg5Pct": 2,
+          "reboundFromLow5sPct": 0,
+          "chg10Pct": 1,
+          "chg30Pct": 0,
+          "priceMa60SlopePct": 366,
+          "riseLegSec": 392,
+          "surgeStartSec": 0,
+          "riseLegAmplPct": 1,
+          "riseConcentrationPct": 390,
+          "riseConcentrationEndPct": 2,
+          "launchPullbackN": 288,
+          "launchMaxPullbackPct": 284,
+          "riseLegStartVsFirstPct": 0,
+          "riseLegTailJumpSharePct": 394,
+          "swingDirSwitchN": 436,
+          "tradedBlkChg5Pct": 1,
+          "tradedBlkChg10Pct": 2,
+          "tradedBlkChg20Pct": 456,
+          "tradedBlkConcPct": 458,
+          "tradedBlkCount": 0,
+          "tokenAgeSecSinceFirstBigBuy05": 2,
+          "tradedBlkCountSinceFirstBigBuy05": 460,
+          "tradesPerSecSinceFirstBigBuy05": 2,
+          "minMaxBlockSpanSinceFirstBigBuy05": 2,
+          "launchToFirstBigBuy05Sec": 290,
+          "buyVolumeBnbSinceFirstBigBuy05": 72,
+          "tokenAgeSecSinceFirstBigBuy08": 444,
+          "tradedBlkCountSinceFirstBigBuy08": 2,
+          "tradesPerSecSinceFirstBigBuy08": 468,
+          "minMaxBlockSpanSinceFirstBigBuy08": 336,
+          "launchToFirstBigBuy08Sec": 0,
+          "buyVolumeBnbSinceFirstBigBuy08": 1,
+          "gmgnRouterBuySharePct": 232,
+          "buyCountRatioPct": 0,
+          "washWalletCount": 488,
+          "splitBuyBnb90": 432,
+          "legMaxGapSec": 2,
+          "legGapRatioPct": 292,
+          "legPreGapBuyBnb": 1,
+          "legPostGapBuyBnb": 294,
+          "legPrePostBuyRatioPct": 296,
+          "splitBuyWallets90": 434,
+          "splitBuySharePct90": 1,
+          "fallLegSec": 2,
+          "fallLegDepthPct": 180,
+          "maxTickGapSec": 326,
+          "maxTickGapAfter20TradesSec": 1,
+          "secSinceLastLongTickGap": 404,
+          "maxBlockRisePct": 0,
+          "recentMaxBlockRisePct": 1,
+          "famousParticipantWallets": 1,
+          "entryBundleBuyClusters": 2,
+          "entryBundlePairGapSec": 168,
+          "secSinceEntrySmallSellBundle": 402,
+          "entrySmallSellBundleWallets": 0,
+          "crowdWallets30s": 144,
+          "buyCount60s": 62,
+          "tinyBuySharePct60s": 440,
+          "fallLegSecAfterEntry": 186,
+          "fallLegDepthPctAfterEntry": 1,
+          "fallLegSecFlex": 1,
+          "fallLegDepthPctFlex": 182,
+          "fallLegSecFlexAfterEntry": 188,
+          "fallLegDepthPctFlexAfterEntry": 0,
+          "maxBlockBuyBnb": 2,
+          "dumpingBuyerMaxBuyBnb": 164,
+          "dumpingBuyerLastSellSec": 1,
+          "fallLegMaxDrop3sPct": 184,
+          "actTradersPerBnb": 1,
+          "actNewTradersRatio": 2,
+          "actAvgTradeBnb": 0,
+          "launchConstVsPct": 278,
+          "launchMinVsFloorPct": 0,
+          "minVsFirstPricePct": 0,
+          "currentVsFloorPct": 152,
+          "launchBigBuyBnb": 270,
+          "preCheatResult": 360,
+          "priceBackToAlmostLaunch": 2,
+          "peakMarketCapSinceLastBuy": 350,
+          "entryMarketCap": 1,
+          "sinceEntryFamousNearLaunchBuys": 416,
+          "sinceEntryFamousNearLaunchBuyBnb": 1,
+          "sinceEntryFamousLaunchZoneBuyBnb": 412,
+          "sinceEntryFamousLaunchZoneSellBnb": 414,
+          "sinceEntryFamousLaunchZoneNetBnb": 2,
+          "sinceEntryEqualBundleWallets": 0,
+          "sinceLastFamousBigBuySec": 2,
+          "recentFamousSellBnb": 384,
+          "famousCopyWalletCircPct": 190,
+          "famousSellPendingSec": 210,
+          "sinceLastFamousAnyBuySec": 418,
+          "sinceLastSmartBigBuySec": 1,
+          "recentSmartSellBnb": 386,
+          "smartCopyWalletCircPct": 428,
+          "sinceLastSmartAnyBuySec": 420,
+          "smartBigPosRemainPct": 2,
+          "smartBigPosWallets": 426,
+          "famousScalperBuyN": 0,
+          "famousScalperBuyBnb": 206,
+          "famousScalperHoldSharePct": 208,
+          "famousScalperSinceBuySec": 2,
+          "famousSwingBuyN": 212,
+          "famousSwingBuyBnb": 1,
+          "famousSwingHoldSharePct": 0,
+          "famousSwingSinceBuySec": 214,
+          "famousHolderBuyN": 196,
+          "famousHolderBuyBnb": 0,
+          "famousHolderHoldSharePct": 2,
+          "famousHolderSinceBuySec": 198,
+          "famousPartialBuyN": 202,
+          "famousPartialBuyBnb": 0,
+          "famousPartialHoldSharePct": 2,
+          "famousPartialSinceBuySec": 204,
+          "machineNetBuy180": 2,
+          "idleSecSinceLastSubstantialTick": 1,
+          "highestHolderCountSinceLastBuy": 1,
+          "holderDrawdownFromHighestSinceLastBuy": 240,
+          "txVolumeU24h": 2,
+          "holders": 262,
+          "holdersExDust": 2,
+          "gmgnUserPct": 2,
+          "buyVolumeBnb": 70,
+          "buyWallets": 74,
+          "buyVolumeBnbExSybil": 2,
+          "holdersExSybil": 264,
+          "tvl": 0,
+          "fdv": 2,
+          "marketCap": 306,
+          "trendCV": 0,
+          "trendPriceUp": 476,
+          "trendMedianUp": 1,
+          "trendStrengthScore": 1,
+          "trendTotalReturn": 482,
+          "trendRiseRatio": 2,
+          "trendSlope": 480,
+          "trendDataPoints": 2,
+          "trendRecentDownCount": 0,
+          "trendRecentDownRatio": 478,
+          "trendConsecutiveDowns": 472,
+          "trendDrawdownFromWindowHigh": 474,
+          "holderTrendCV": 248,
+          "holderTrendHolderCountUp": 1,
+          "holderTrendMedianUp": 254,
+          "holderTrendStrengthScore": 0,
+          "holderTrendGrowthRatio": 252,
+          "holderTrendRiseRatio": 258,
+          "holderTrendRecent4RiseCount": 0,
+          "holderTrendSlope": 1,
+          "holderTrendDataPoints": 250,
+          "holderTrendRecentDecreaseCount": 256,
+          "holderTrendRecentDecreaseRatio": 2,
+          "holderTrendConsecutiveDecreases": 0,
+          "holderTrendSlopeExSniper": 260,
+          "holderTrendDataPointsExSniper": 2,
+          "holderRecent4BlockNetChange": 1,
+          "holderFastDrawdownHit": 0,
+          "holderFastDrawdownAbs": 1,
+          "holderFastDrawdownDropBlocks": 242,
+          "holderFastDrawdownRecoveryBlocks": 2,
+          "holderFastDrawdownRecoveryMs": 246,
+          "holderFastDrawdownReboundJump": 244,
+          "tweetAuthorType": 484,
+          "dataCollectionRound": 154,
+          "counterpartyOverlapRate": 140,
+          "counterpartyOverlapVolume": 0,
+          "top3HolderShare": 452,
+          "top5HolderShare": 0,
+          "bigHolderPresent": 30,
+          "bigHolderTotal": 32,
+          "bigHolderShare": 1,
+          "maxBlockDropPct": 320,
+          "recentBlockDropPct": 2,
+          "rsi14Sec": 398,
+          "crashSpeedPctPerSec": 142,
+          "idleSecSinceLastTick": 266,
+          "firstBlockBuyShare": 0,
+          "firstBlockBuySupplyPct": 220,
+          "bundle2WalletBnbShareWinPct": 42,
+          "bundle2WalletBnbShareWin32Pct": 2,
+          "firstBlockRiseFromLaunchPct": 222,
+          "firstBlockBuyAmountSharePct": 1,
+          "firstBlockBuyTotalBnb": 2,
+          "firstBlockBuyMaxWalletBnb": 218,
+          "smartBotCount": 1,
+          "sniperHolderShare": 2,
+          "graduationProgress": 234,
+          "rsi9Bar5mRt": 0,
+          "risePct5m": 2,
+          "riseVel5m": 1,
+          "actBuyBnb": 1,
+          "actSellBnb": 6,
+          "actNetBnb": 0,
+          "actTotalBnb": 8,
+          "actTotalBnb15s": 0,
+          "actTotalBnb30s": 2,
+          "actTotalBnb60s": 14,
+          "actTotalBnb90s": 2,
+          "actTotalBnb60Ex15": 12,
+          "actTotalBnb90Ex60": 0,
+          "actTotalBnb60Ex15Buy": 1,
+          "actTotalBnb90Ex60Buy": 16,
+          "actTotalBnb300s": 10,
+          "anchorTickIsBuy": 1,
+          "anchor15sMaxBuyBnb": 24,
+          "actTrades": 20,
+          "actTradesPerSec": 0,
+          "actTradesPerSec30s": 22,
+          "tradedBlkWin30s": 462,
+          "tradedBlkWin60s": 1,
+          "actTraders": 18,
+          "actBuyers": 2,
+          "actSellers": 1,
+          "actNewTraders": 4,
+          "sinceLaunchTrades": 422,
+          "bundledAvgTradeBnb300": 52,
+          "bundledEffBuyers300": 2,
+          "tradesPerSecSinceLaunch": 1,
+          "blockGapLe1Pct64": 2,
+          "chg60Pct": 138,
+          "chg300Pct": 134,
+          "dipActive": 1,
+          "dipTriggerDropPct": 160,
+          "dipPreHighMcap": 158,
+          "dipReboundPct": 0,
+          "shakeoutReclaim": 410,
+          "mmShapeBrokenSec": 340,
+          "mmShapeBrokenStrictSec": 2,
+          "chg3Pct": 136,
+          "gmgnProfiledBuyerPct": 0,
+          "boughtByPointType": 38,
+          "entryActTotalBnb30s": 166,
+          "entryWeakZhuangShape": 172,
+          "lastExitKind": 268,
+          "secSinceLastExit": 1,
+          "rebought": 380,
+          "lastExitWeakZhuang": 2,
+          "quietSpanMs": 0,
+          "quietSurgeBuyBnb": 376,
+          "quietSurgeSellBnb": 378,
+          "quietSurgeSec": 2,
+          "burstStallMs": 54,
+          "burstWaveSec": 0,
+          "burstWaveBuyBnb": 1,
+          "burstWaveSellBnb": 58,
+          "burstWaveBuyN": 56,
+          "quietExitVsLaunchPct": 374,
+          "firstBigBuyerHoldPct": 216,
+          "quietExitBigBuyers": 0,
+          "quietExitOthersBuyBnb": 372,
+          "quietExitTailBuyBnbEx": 1,
+          "quietExitEndWithSell": 370,
+          "quietExitLatchHoldPct": 2,
+          "tradesNetBuyRatioShortWin": 0,
+          "tradesNetBuyShortWinBnb": 466,
+          "tradesNetBuyRatioLongWin": 464,
+          "bundleClusterSize": 0,
+          "bundleClusterSharePct": 50,
+          "bundleClusterAmountRatio": 46,
+          "bundleClusterEvenGap": 2,
+          "bundleClusterSameTrader": 1,
+          "maxBlockBuyCircPct": 318,
+          "bundleClusterHoldCircPct": 48,
+          "top2BundleClusterHoldCircPct": 448,
+          "top3BundleClusterHoldCircPct": 1,
+          "evenClusterHoldCircPct": 174,
+          "evenClusterWallets": 1,
+          "evenClusterGroups": 2,
+          "launchBundleClusterSize": 272,
+          "launchBundleClusterSharePct": 1,
+          "launchEqualClusterWallets": 280,
+          "launchEqualClusterBnb": 0,
+          "launchFirstBlockWallets": 2,
+          "launchFirstWaveWallets": 1,
+          "launchSellBundleClusterSize": 1,
+          "launchBuyBundleWaves": 1,
+          "launchBuyBundleDominancePct": 276,
+          "launchBundleWaveMinWallets": 2,
+          "launchBundleWaveMaxBnb": 0,
+          "launchBundleWaveMaxWalletBnb": 274,
+          "launchFirstSecondBuyBnb": 282,
+          "launchPostFirstSecondMaxWalletBuyBnb": 286,
+          "tailBuyBnb4s": 438,
+          "tailBuyBnb6s": 1,
+          "prevTickGapBlocks": 0,
+          "prevTickGapSec": 364,
+          "cheatCrewBuyBnb": 90,
+          "cheatCrewWallets": 1,
+          "top1HolderCircPct": 1,
+          "top2HolderCircPct": 2,
+          "top1HolderSupplyPct": 446,
+          "top2HolderSupplyPct": 450,
+          "devSelfBuySupplyPct": 156,
+          "devHoldSupplyPct": 2,
+          "maxCopyWalletHolderCircPct": 322,
+          "famousCopyWalletSupplyPct": 2,
+          "famousFollowSlotMaxWallets": 1,
+          "notoriousWalletCircPct": 348,
+          "notoriousWalletSupplyPct": 1,
+          "sybilClusterHolderCircPct": 2,
+          "platform": 2,
+          "tradesRouterPct": 470,
+          "narrativeRating": 1,
+          "narrativeRounds": 0,
+          "narrativeRetryDue": 344,
+          "issuerAccountState": 0,
+          "gmgnEntryChecked": 226,
+          "gmgnEntryPresent": 2,
+          "gmgnEntrySmartWallets": 1,
+          "gmgnEntryWhaleWallets": 230,
+          "gmgnEntryRenownedWallets": 228,
+          "cheatGrade": 96,
+          "cheatUnhealthyGrades": 1,
+          "cheatBlocked": 1,
+          "factorPreBuyBlocked": 178,
+          "factorPreBuyReason": 2,
+          "cheatEqualAmountSplit": 92,
+          "cheatCoordinatedSellBack": 0,
+          "cheatCreatorFrontRun": 88,
+          "cheatSellDispersion": 114,
+          "cheatStallBurstWave": 118,
+          "cheatAmountTiering": 2,
+          "cheatSameBlockBuyWave": 0,
+          "cheatInsiderSupplySell": 102,
+          "cheatSlowGrindPump": 1,
+          "cheatWashPair": 128,
+          "cheatHoldingsBalance": 1,
+          "cheatBurstSpikeConcentration": 82,
+          "cheatSpikeBuyPctInBurst": 116,
+          "cheatSpikeHoldPctAll": 0,
+          "cheatStrongBackerPressure": 2,
+          "cheatAnchorBuySellRatio": 78,
+          "cheatStrongbackerLike": 120,
+          "cheatActivityLevel": 76,
+          "cheatBundledDominance": 80,
+          "cheatSameBlockHoldPct": 2,
+          "cheatEqualBandHoldPct": 94,
+          "cheatWashPairCount": 2,
+          "cheatWashPairSellPct": 132,
+          "cheatWashPairBuyPct": 0,
+          "cheatTop1HoldSupplyPct": 0,
+          "cheatTop1HoldCircPct": 122,
+          "cheatTop2HoldSupplyPct": 126,
+          "cheatTop1Top2HoldSupplyPct": 2,
+          "cheatTop1Top2FirstBuyGapSec": 124,
+          "cheatClusterHoldSupplyPct": 86,
+          "cheatT1PlusClusterSupplyPct": 1,
+          "cheatBurstMaxGapSec": 0,
+          "cheatBurstWaveBuyBnb": 2,
+          "cheatBurstWaveWallets": 84,
+          "cheatNoBuySellPct": 106,
+          "cheatSameBlockHoldCircPct": 112,
+          "cheatEqualBandHoldCircPct": 0,
+          "cheatBuyerWalletCount": 1,
+          "bpHolderConcentration": 0,
+          "cheatInsiderSellPct": 0,
+          "cheatInsiderSellBuyPct": 98,
+          "cheatInsiderSellWallets": 100,
+          "cheatNoBuySellWalletsExCreator": 108,
+          "cheatNoBuySellVolumePctExCreator": 2,
+          "cheatWashPairCodeLevel": 130,
+          "cheatInsiderSupplyCodeLevel": 2,
+          "cheatFamousDominancePct": null,
+          "cheatFamousDominance": null,
+          "cheatAbnormalBehaviorRatio": 0,
+          "cheatMaxBlockBuyCount": 1,
+          "cheatMaxBlockBuyPct": 104,
+          "cheatMaxBlockPreGapSec": 0,
+          "cheatSameAmountWalletPct": 110,
+          "cheatCreatorPeakHoldSupplyPct": 2,
+          "cheatExactEqualBlockBuyPct": 2,
+          "cheatRouterEntryBuyPct": 1,
+          "athVsFloorPct": 26,
+          "blkNetBuyRatioPct": 0,
+          "blockGapLe1Pct16": 34,
+          "blockLiquidityCv": 36,
+          "blockLiquidityMedBnb": 1,
+          "bundle2WalletBnbSharePct": 40,
+          "bundle4WalletBuyerSharePct": 1,
+          "bundle4WalletPerWalletMedianBnb": 44,
+          "bundleBlockDensityPct": 0,
+          "buyAmountCoreCount": 2,
+          "buyAmountCoreRatio": 60,
+          "buyCount": 1,
+          "crossWalletExactSellCount": 2,
+          "curBlockBuyBnb": 1,
+          "curBlockChgPct": 146,
+          "curBlockSellBundleDump": 0,
+          "curBlockSellSharePct": 148,
+          "curBlockTotalBnb": 2,
+          "currentPriceBnb": 1,
+          "entryPremiseFailed": 170,
+          "exactRoundTripSellSharePct": 176,
+          "exactRoundTripWalletSharePct": 0,
+          "famousBuySharePct": 0,
+          "famousEarlyBuySharePct": 192,
+          "famousHoldSharePct": 194,
+          "famousLifetimeBuyBnb": 1,
+          "famousLifetimeBuyN": 200,
+          "firstPriceBnb": 224,
+          "freshWalletHoldPct": 0,
+          "lifetimeBuyVolumeBnb": 0,
+          "lifetimeTradeVolumeBnb": 298,
+          "marketActiveBuyers10m": 300,
+          "marketActiveSellers10m": 1,
+          "marketActiveWallets10m": 302,
+          "marketAvgTradeBnb10m": 0,
+          "marketBnbPerWallet10m": 304,
+          "marketBuyBnb10m": 2,
+          "marketDeathRate30m": 1,
+          "marketFlowBsRatio10m": 308,
+          "marketNewbornCount1h": 0,
+          "marketRocketRate30m": 310,
+          "marketSellBnb10m": 2,
+          "marketTotalBnb10m": 312,
+          "marketTradeCount10m": 1,
+          "marketYoungMeanRet30m": 314,
+          "max10sDropPct": 0,
+          "max5sRisePct": 316,
+          "maxBlockBuyWallets": 1,
+          "maxSingleBuyTickBnb": 324,
+          "microBundleBlockCount": 330,
+          "microBundleBlockStreak": 1,
+          "minCurVs180sPct": 332,
+          "minCurVs300sPct": 0,
+          "minMaxBlockSpan": 334,
+          "minMcap180s": 1,
+          "minMcap300s": 338,
+          "narrativeCategory": 342,
+          "narrativeSuperIp": 346,
+          "narrativeSuperIpSlogan": 2,
+          "peakMcapBnb": 0,
+          "postPeakBuyBnb": 354,
+          "postPeakLiqPct": 1,
+          "postPeakSmallBuyShareBnbPct": 0,
+          "postPeakSmallBuyShareCntPct": 358,
+          "postSweepMedBlockBuyBnb": 2,
+          "prevBlockChgPct": 1,
+          "prevBlockSellSharePct": 362,
+          "priceVsMean180Pct": 1,
+          "relTrades180s": 0,
+          "relTrades60s": 388,
+          "sbEqBnbPairCount": 400,
+          "sbEqBnbPairSellSharePct": 2,
+          "secSinceOrganicShape": 406,
+          "sellCount": 408,
+          "sellStreakBlocks": 1,
+          "singleSellerBlockSellBnb": 0,
+          "smallBundle5WalletBuyerSharePct": 424,
+          "smartInflowReady": 0,
+          "smartLifetimeBuyN": 430,
+          "top2BlockBuyBnb": 0,
+          "tradeCount": 454,
+          "uniqueTraderCount": 486
+        }
+      }
+    ],
+    "keySet": [
+      "actAvgTradeBnb",
+      "actBuyBnb",
+      "actBuyers",
+      "actNetBnb",
+      "actNewTraders",
+      "actNewTradersRatio",
+      "actSellBnb",
+      "actSellers",
+      "actTotalBnb",
+      "actTotalBnb15s",
+      "actTotalBnb300s",
+      "actTotalBnb30s",
+      "actTotalBnb60Ex15",
+      "actTotalBnb60Ex15Buy",
+      "actTotalBnb60s",
+      "actTotalBnb90Ex60",
+      "actTotalBnb90Ex60Buy",
+      "actTotalBnb90s",
+      "actTraders",
+      "actTradersPerBnb",
+      "actTrades",
+      "actTradesPerSec",
+      "actTradesPerSec30s",
+      "age",
+      "anchor15sMaxBuyBnb",
+      "anchorTickIsBuy",
+      "athVsFloorPct",
+      "athVsLaunchPct",
+      "bigBuyersCount",
+      "bigBuyersHeldDust",
+      "bigHolderPresent",
+      "bigHolderShare",
+      "bigHolderTotal",
+      "blkNetBuyRatioPct",
+      "blockGapLe1Pct16",
+      "blockGapLe1Pct64",
+      "blockLiquidityCv",
+      "blockLiquidityMedBnb",
+      "boughtByPointType",
+      "bpHolderConcentration",
+      "bundle2WalletBnbSharePct",
+      "bundle2WalletBnbShareWin32Pct",
+      "bundle2WalletBnbShareWinPct",
+      "bundle4WalletBuyerSharePct",
+      "bundle4WalletPerWalletMedianBnb",
+      "bundleBlockDensityPct",
+      "bundleClusterAmountRatio",
+      "bundleClusterEvenGap",
+      "bundleClusterHoldCircPct",
+      "bundleClusterSameTrader",
+      "bundleClusterSharePct",
+      "bundleClusterSize",
+      "bundledAvgTradeBnb300",
+      "bundledEffBuyers300",
+      "burstStallMs",
+      "burstWaveBuyBnb",
+      "burstWaveBuyN",
+      "burstWaveSec",
+      "burstWaveSellBnb",
+      "buyAmountCoreCount",
+      "buyAmountCoreRatio",
+      "buyCount",
+      "buyCount60s",
+      "buyCountRatioPct",
+      "buyExecutedAt",
+      "buyExecutedPriceBnb",
+      "buyPrice",
+      "buyPriceBnb",
+      "buySignalAt",
+      "buyTickBnb",
+      "buyVolumeBnb",
+      "buyVolumeBnbExSybil",
+      "buyVolumeBnbSinceFirstBigBuy05",
+      "buyVolumeBnbSinceFirstBigBuy08",
+      "buyWallets",
+      "cheatAbnormalBehaviorRatio",
+      "cheatActivityLevel",
+      "cheatAmountTiering",
+      "cheatAnchorBuySellRatio",
+      "cheatBlocked",
+      "cheatBundledDominance",
+      "cheatBurstMaxGapSec",
+      "cheatBurstSpikeConcentration",
+      "cheatBurstWaveBuyBnb",
+      "cheatBurstWaveWallets",
+      "cheatBuyerWalletCount",
+      "cheatClusterHoldSupplyPct",
+      "cheatCoordinatedSellBack",
+      "cheatCreatorFrontRun",
+      "cheatCreatorPeakHoldSupplyPct",
+      "cheatCrewBuyBnb",
+      "cheatCrewWallets",
+      "cheatEqualAmountSplit",
+      "cheatEqualBandHoldCircPct",
+      "cheatEqualBandHoldPct",
+      "cheatExactEqualBlockBuyPct",
+      "cheatGrade",
+      "cheatHoldingsBalance",
+      "cheatInsiderSellBuyPct",
+      "cheatInsiderSellPct",
+      "cheatInsiderSellWallets",
+      "cheatInsiderSupplyCodeLevel",
+      "cheatInsiderSupplySell",
+      "cheatMaxBlockBuyCount",
+      "cheatMaxBlockBuyPct",
+      "cheatMaxBlockPreGapSec",
+      "cheatNoBuySellPct",
+      "cheatNoBuySellVolumePctExCreator",
+      "cheatNoBuySellWalletsExCreator",
+      "cheatRouterEntryBuyPct",
+      "cheatSameAmountWalletPct",
+      "cheatSameBlockBuyWave",
+      "cheatSameBlockHoldCircPct",
+      "cheatSameBlockHoldPct",
+      "cheatSellDispersion",
+      "cheatSlowGrindPump",
+      "cheatSpikeBuyPctInBurst",
+      "cheatSpikeHoldPctAll",
+      "cheatStallBurstWave",
+      "cheatStrongBackerPressure",
+      "cheatStrongbackerLike",
+      "cheatT1PlusClusterSupplyPct",
+      "cheatTop1HoldCircPct",
+      "cheatTop1HoldSupplyPct",
+      "cheatTop1Top2FirstBuyGapSec",
+      "cheatTop1Top2HoldSupplyPct",
+      "cheatTop2HoldSupplyPct",
+      "cheatUnhealthyGrades",
+      "cheatWashPair",
+      "cheatWashPairBuyPct",
+      "cheatWashPairCodeLevel",
+      "cheatWashPairCount",
+      "cheatWashPairSellPct",
+      "chg10Pct",
+      "chg300Pct",
+      "chg30Pct",
+      "chg3Pct",
+      "chg5Pct",
+      "chg60Pct",
+      "collectionPrice",
+      "counterpartyOverlapRate",
+      "counterpartyOverlapVolume",
+      "crashSpeedPctPerSec",
+      "crossWalletExactSellCount",
+      "crowdWallets30s",
+      "curBlockBuyBnb",
+      "curBlockChgPct",
+      "curBlockSellBundleDump",
+      "curBlockSellSharePct",
+      "curBlockTotalBnb",
+      "currentPrice",
+      "currentPriceBnb",
+      "currentVsFloorPct",
+      "currentVsLaunchPct",
+      "dataCollectionRound",
+      "devHoldSupplyPct",
+      "devSelfBuySupplyPct",
+      "dipActive",
+      "dipPreHighMcap",
+      "dipReboundPct",
+      "dipTriggerDropPct",
+      "drawdownFromHighest",
+      "drawdownFromHighestSinceLastBuy",
+      "dumpingBuyerLastSellSec",
+      "dumpingBuyerMaxBuyBnb",
+      "earlyReturn",
+      "entryActTotalBnb30s",
+      "entryBundleBuyClusters",
+      "entryBundlePairGapSec",
+      "entryMarketCap",
+      "entryPremiseFailed",
+      "entrySmallSellBundleWallets",
+      "entryWeakZhuangShape",
+      "evenClusterGroups",
+      "evenClusterHoldCircPct",
+      "evenClusterWallets",
+      "exactRoundTripSellSharePct",
+      "exactRoundTripWalletSharePct",
+      "factorPreBuyBlocked",
+      "factorPreBuyReason",
+      "fallLegDepthPct",
+      "fallLegDepthPctAfterEntry",
+      "fallLegDepthPctFlex",
+      "fallLegDepthPctFlexAfterEntry",
+      "fallLegMaxDrop3sPct",
+      "fallLegSec",
+      "fallLegSecAfterEntry",
+      "fallLegSecFlex",
+      "fallLegSecFlexAfterEntry",
+      "famousBuySharePct",
+      "famousCopyWalletCircPct",
+      "famousCopyWalletSupplyPct",
+      "famousEarlyBuySharePct",
+      "famousFollowSlotMaxWallets",
+      "famousHoldSharePct",
+      "famousHolderBuyBnb",
+      "famousHolderBuyN",
+      "famousHolderHoldSharePct",
+      "famousHolderSinceBuySec",
+      "famousLifetimeBuyBnb",
+      "famousLifetimeBuyN",
+      "famousPartialBuyBnb",
+      "famousPartialBuyN",
+      "famousPartialHoldSharePct",
+      "famousPartialSinceBuySec",
+      "famousParticipantWallets",
+      "famousScalperBuyBnb",
+      "famousScalperBuyN",
+      "famousScalperHoldSharePct",
+      "famousScalperSinceBuySec",
+      "famousSellPendingSec",
+      "famousSwingBuyBnb",
+      "famousSwingBuyN",
+      "famousSwingHoldSharePct",
+      "famousSwingSinceBuySec",
+      "fdv",
+      "firstBigBuyerHoldPct",
+      "firstBlockBuyAmountSharePct",
+      "firstBlockBuyMaxWalletBnb",
+      "firstBlockBuyShare",
+      "firstBlockBuySupplyPct",
+      "firstBlockBuyTotalBnb",
+      "firstBlockRiseFromLaunchPct",
+      "firstPrice",
+      "firstPriceBnb",
+      "freshWalletHoldPct",
+      "gmgnEntryChecked",
+      "gmgnEntryPresent",
+      "gmgnEntryRenownedWallets",
+      "gmgnEntrySmartWallets",
+      "gmgnEntryWhaleWallets",
+      "gmgnProfiledBuyerPct",
+      "gmgnRouterBuySharePct",
+      "gmgnUserPct",
+      "graduationProgress",
+      "highestHolderCountSinceLastBuy",
+      "highestPrice",
+      "highestPriceSinceLastBuy",
+      "highestPriceTimestamp",
+      "holdDuration",
+      "holderDrawdownFromHighestSinceLastBuy",
+      "holderFastDrawdownAbs",
+      "holderFastDrawdownDropBlocks",
+      "holderFastDrawdownHit",
+      "holderFastDrawdownReboundJump",
+      "holderFastDrawdownRecoveryBlocks",
+      "holderFastDrawdownRecoveryMs",
+      "holderRecent4BlockNetChange",
+      "holderTrendCV",
+      "holderTrendConsecutiveDecreases",
+      "holderTrendDataPoints",
+      "holderTrendDataPointsExSniper",
+      "holderTrendGrowthRatio",
+      "holderTrendHolderCountUp",
+      "holderTrendMedianUp",
+      "holderTrendRecent4RiseCount",
+      "holderTrendRecentDecreaseCount",
+      "holderTrendRecentDecreaseRatio",
+      "holderTrendRiseRatio",
+      "holderTrendSlope",
+      "holderTrendSlopeExSniper",
+      "holderTrendStrengthScore",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "idleSecSinceLastSubstantialTick",
+      "idleSecSinceLastTick",
+      "issuerAccountState",
+      "lastExitKind",
+      "lastExitWeakZhuang",
+      "launchBigBuyBnb",
+      "launchBundleClusterSharePct",
+      "launchBundleClusterSize",
+      "launchBundleWaveMaxBnb",
+      "launchBundleWaveMaxWalletBnb",
+      "launchBundleWaveMinWallets",
+      "launchBuyBundleDominancePct",
+      "launchBuyBundleWaves",
+      "launchConstVsPct",
+      "launchEqualClusterBnb",
+      "launchEqualClusterWallets",
+      "launchFirstBlockWallets",
+      "launchFirstSecondBuyBnb",
+      "launchFirstWaveWallets",
+      "launchMaxPullbackPct",
+      "launchMinVsFloorPct",
+      "launchPostFirstSecondMaxWalletBuyBnb",
+      "launchPrice",
+      "launchPullbackN",
+      "launchSellBundleClusterSize",
+      "launchToFirstBigBuy05Sec",
+      "launchToFirstBigBuy08Sec",
+      "legGapRatioPct",
+      "legMaxGapSec",
+      "legPostGapBuyBnb",
+      "legPreGapBuyBnb",
+      "legPrePostBuyRatioPct",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "machineNetBuy180",
+      "marketActiveBuyers10m",
+      "marketActiveSellers10m",
+      "marketActiveWallets10m",
+      "marketAvgTradeBnb10m",
+      "marketBnbPerWallet10m",
+      "marketBuyBnb10m",
+      "marketCap",
+      "marketDeathRate30m",
+      "marketFlowBsRatio10m",
+      "marketNewbornCount1h",
+      "marketRocketRate30m",
+      "marketSellBnb10m",
+      "marketTotalBnb10m",
+      "marketTradeCount10m",
+      "marketYoungMeanRet30m",
+      "max10sDropPct",
+      "max5sRisePct",
+      "maxBlockBuyBnb",
+      "maxBlockBuyCircPct",
+      "maxBlockBuyWallets",
+      "maxBlockDropPct",
+      "maxBlockRisePct",
+      "maxCopyWalletHolderCircPct",
+      "maxDrawdownFromPeakPct",
+      "maxSingleBuyTickBnb",
+      "maxTickGapAfter20TradesSec",
+      "maxTickGapSec",
+      "mcapFromPeakPct",
+      "mcapPeakBnb",
+      "mcapRiseHalfSec",
+      "microBundleBlockCount",
+      "microBundleBlockStreak",
+      "minCurVs180sPct",
+      "minCurVs300sPct",
+      "minMaxBlockSpan",
+      "minMaxBlockSpanSinceFirstBigBuy05",
+      "minMaxBlockSpanSinceFirstBigBuy08",
+      "minMcap180s",
+      "minMcap300s",
+      "minVsFirstPricePct",
+      "mmShapeBrokenSec",
+      "mmShapeBrokenStrictSec",
+      "narrativeCategory",
+      "narrativeRating",
+      "narrativeRetryDue",
+      "narrativeRounds",
+      "narrativeSuperIp",
+      "narrativeSuperIpSlogan",
+      "notoriousWalletCircPct",
+      "notoriousWalletSupplyPct",
+      "peakMarketCapSinceLastBuy",
+      "peakMcapBnb",
+      "peakProfitPct",
+      "platform",
+      "postPeakBuyBnb",
+      "postPeakLiqPct",
+      "postPeakLowAgeSec",
+      "postPeakSmallBuyShareBnbPct",
+      "postPeakSmallBuyShareCntPct",
+      "postSweepMedBlockBuyBnb",
+      "preCheatResult",
+      "prevBlockChgPct",
+      "prevBlockSellSharePct",
+      "prevTickGapBlocks",
+      "prevTickGapSec",
+      "priceBackToAlmostLaunch",
+      "priceMa60SlopePct",
+      "priceVsMean180Pct",
+      "profitPercent",
+      "quietExitBigBuyers",
+      "quietExitEndWithSell",
+      "quietExitLatchHoldPct",
+      "quietExitOthersBuyBnb",
+      "quietExitTailBuyBnbEx",
+      "quietExitVsLaunchPct",
+      "quietSpanMs",
+      "quietSurgeBuyBnb",
+      "quietSurgeSec",
+      "quietSurgeSellBnb",
+      "realHoldDuration",
+      "rebought",
+      "reboundFromLow5sPct",
+      "reboundFromPostPeakLowPct",
+      "recentBlockDropPct",
+      "recentFamousSellBnb",
+      "recentMaxBlockRisePct",
+      "recentSmartSellBnb",
+      "relTrades180s",
+      "relTrades60s",
+      "riseConcentrationEndPct",
+      "riseConcentrationPct",
+      "riseLegAmplPct",
+      "riseLegSec",
+      "riseLegStartVsFirstPct",
+      "riseLegTailJumpSharePct",
+      "risePct5m",
+      "riseSpeed",
+      "riseVel5m",
+      "rsi14Sec",
+      "rsi9Bar5mRt",
+      "sbEqBnbPairCount",
+      "sbEqBnbPairSellSharePct",
+      "secSinceEntrySmallSellBundle",
+      "secSinceLastExit",
+      "secSinceLastLongTickGap",
+      "secSinceMcapPeak",
+      "secSinceOrganicShape",
+      "secSincePeak",
+      "sellCount",
+      "sellStreakBlocks",
+      "shakeoutReclaim",
+      "sinceEntryEqualBundleWallets",
+      "sinceEntryFamousLaunchZoneBuyBnb",
+      "sinceEntryFamousLaunchZoneNetBnb",
+      "sinceEntryFamousLaunchZoneSellBnb",
+      "sinceEntryFamousNearLaunchBuyBnb",
+      "sinceEntryFamousNearLaunchBuys",
+      "sinceFirstTradeSec",
+      "sinceLastFamousAnyBuySec",
+      "sinceLastFamousBigBuySec",
+      "sinceLastSmartAnyBuySec",
+      "sinceLastSmartBigBuySec",
+      "sinceLaunchTrades",
+      "singleSellerBlockSellBnb",
+      "smallBundle5WalletBuyerSharePct",
+      "smartBigPosRemainPct",
+      "smartBigPosWallets",
+      "smartBotCount",
+      "smartCopyWalletCircPct",
+      "smartInflowReady",
+      "smartLifetimeBuyN",
+      "sniperHolderShare",
+      "splitBuyBnb90",
+      "splitBuySharePct90",
+      "splitBuyWallets90",
+      "surgeStartSec",
+      "swingDirSwitchN",
+      "sybilClusterHolderCircPct",
+      "tailBuyBnb4s",
+      "tailBuyBnb6s",
+      "tinyBuySharePct60s",
+      "tokenAgeAtMcap40Sec",
+      "tokenAgeSec",
+      "tokenAgeSecSinceFirstBigBuy05",
+      "tokenAgeSecSinceFirstBigBuy08",
+      "top1HolderCircPct",
+      "top1HolderSupplyPct",
+      "top2BlockBuyBnb",
+      "top2BundleClusterHoldCircPct",
+      "top2HolderCircPct",
+      "top2HolderSupplyPct",
+      "top3BundleClusterHoldCircPct",
+      "top3HolderShare",
+      "top5HolderShare",
+      "tradeCount",
+      "tradedBlkChg10Pct",
+      "tradedBlkChg20Pct",
+      "tradedBlkChg5Pct",
+      "tradedBlkConcPct",
+      "tradedBlkCount",
+      "tradedBlkCountSinceFirstBigBuy05",
+      "tradedBlkCountSinceFirstBigBuy08",
+      "tradedBlkWin30s",
+      "tradedBlkWin60s",
+      "tradesNetBuyRatioLongWin",
+      "tradesNetBuyRatioShortWin",
+      "tradesNetBuyShortWinBnb",
+      "tradesPerSecSinceFirstBigBuy05",
+      "tradesPerSecSinceFirstBigBuy08",
+      "tradesPerSecSinceLaunch",
+      "tradesRouterPct",
+      "trendCV",
+      "trendConsecutiveDowns",
+      "trendDataPoints",
+      "trendDrawdownFromWindowHigh",
+      "trendMedianUp",
+      "trendPriceUp",
+      "trendRecentDownCount",
+      "trendRecentDownRatio",
+      "trendRiseRatio",
+      "trendSlope",
+      "trendStrengthScore",
+      "trendTotalReturn",
+      "tvl",
+      "tweetAuthorType",
+      "txVolumeU24h",
+      "uniqueTraderCount",
+      "upLegNetBnb",
+      "washWalletCount",
+      "waveBuyerStillLongPct"
+    ],
+    "keyCount": 490,
+    "keySetSha256": "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039",
+    "notes": "All 490 FA keys in fire-frame order (integer values). Real JS FactorBuilder.buildFactorValuesForTimeSeries expected (490 FA keys + 2 shadow keys = 492 ordered entries). Rust replay builds richer_fa::FactorMap from entries, runs richer_engine::factor_adapter::adapter_for_frame -> factor_results_to_jsval -> build_factor_values_for_time_series (same calls as backtest_runtime), asserts ordered key list + exact value/type equality + 490 key-set sha."
+  },
+  "expectMode": "exact"
+}

@@ -1,0 +1,552 @@
+{
+  "fixtureId": "bt-arm-high_hold_holder_shrink-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {
+      "high_hold_holder_shrink": [
+        "bt-arm-high_hold_holder_shrink-001"
+      ]
+    },
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "gate_layer_arm",
+    "token": {
+      "token": "0x1111111111111111111111111111111111111111",
+      "symbol": "ARM",
+      "name": "Arm Probe",
+      "platform": "fourmeme",
+      "createdAt": 1700000000,
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "faState": {
+      "totalSupply": 1000000,
+      "platform": "fourmeme",
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "strategy": {
+      "id": "bt_arm_probe",
+      "name": "BT Arm Probe",
+      "action": "buy"
+    },
+    "signalId": "sig-bt-arm-high_hold_holder_shrink-001",
+    "experimentId": "exp-bt-arm",
+    "prep": {
+      "anchorTickCount": 3,
+      "capped": false
+    },
+    "source": {
+      "file": "fp_arms_boundary.json",
+      "fixtureId": "fp_arms_boundary",
+      "expectId": "arm_high_hold_holder_shrink__hit"
+    },
+    "cases": [
+      {
+        "name": "hit",
+        "policy": {
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip",
+          "factorCheckArms": "skip",
+          "factorCheckArmActivate": [
+            "high_hold_holder_shrink"
+          ]
+        },
+        "snapshot": {
+          "ticks": [
+            {
+              "dt": 1,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh0",
+              "priceBnb": 1,
+              "block": 1,
+              "txHash": "0xb0"
+            },
+            {
+              "dt": 2,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh1",
+              "priceBnb": 1.1,
+              "block": 1,
+              "txHash": "0xb1"
+            },
+            {
+              "dt": 3,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh2",
+              "priceBnb": 1.2,
+              "block": 1,
+              "txHash": "0xb2"
+            },
+            {
+              "dt": 4,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh3",
+              "priceBnb": 1.3,
+              "block": 1,
+              "txHash": "0xb3"
+            },
+            {
+              "dt": 5,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh4",
+              "priceBnb": 1.4,
+              "block": 1,
+              "txHash": "0xb4"
+            },
+            {
+              "dt": 10,
+              "side": "BUY",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh5",
+              "priceBnb": 2,
+              "block": 2,
+              "txHash": "0xb5"
+            },
+            {
+              "dt": 11,
+              "side": "SELL",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh0",
+              "priceBnb": 1.5,
+              "block": 3,
+              "txHash": "0xs0"
+            },
+            {
+              "dt": 11,
+              "side": "SELL",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh1",
+              "priceBnb": 1.5,
+              "block": 3,
+              "txHash": "0xs1"
+            },
+            {
+              "dt": 11,
+              "side": "SELL",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh2",
+              "priceBnb": 1.5,
+              "block": 3,
+              "txHash": "0xs2"
+            },
+            {
+              "dt": 11,
+              "side": "SELL",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh3",
+              "priceBnb": 1.5,
+              "block": 3,
+              "txHash": "0xs3"
+            },
+            {
+              "dt": 11,
+              "side": "SELL",
+              "bnb": 0.05,
+              "tok": 100,
+              "wallet": "0xh4",
+              "priceBnb": 1.5,
+              "block": 3,
+              "txHash": "0xs4"
+            }
+          ],
+          "wallets": [
+            {
+              "maxBuyBnb": 0.2994
+            }
+          ],
+          "buyDerived": {
+            "activity": {
+              "nearTail10BuyN": 3,
+              "nearTail10SellBnb": 0.2
+            }
+          },
+          "cheatDerived": {}
+        },
+        "trendFactors": {}
+      },
+      {
+        "name": "inactive",
+        "policy": {
+          "factorCheckArms": "skip",
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip"
+        },
+        "snapshot": {},
+        "trendFactors": {}
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "hit",
+        "pass": false,
+        "reason": "因子门拒买（high_hold_holder_shrink）",
+        "primary": {
+          "gate": "fp",
+          "code": "factor_gate_high_hold_holder_shrink"
+        },
+        "t189SbwBurst": false,
+        "statusUpdate": {
+          "message": "因子门拒买: high_hold_holder_shrink",
+          "reason": "factor_gate_high_hold_holder_shrink"
+        },
+        "faProjection": {
+          "blocked": 1,
+          "reason": "high_hold_holder_shrink"
+        },
+        "sections": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "high_hold_holder_shrink",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "high_hold_holder_shrink"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "participation",
+                "id": "high_hold_holder_shrink",
+                "label": "参与结构·峰后持币人数净减少",
+                "value": "峰值秒持币 6 → 现 1（Δ-5 / -83.33%）",
+                "line": "holdersNow − holdersAtHigh <= -5 或 降幅 <= -10%（买点时刻持币地址数较历史最高价所在秒结束时净减少 ≥5 个钱包 或 降幅 ≥10%——峰后前期持币者派发、新进散户补不满，高位站不住/没有足够用户接；缺证据 fail-open——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "high_hold_holder_shrink",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "high_hold_holder_shrink"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": false,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [
+              "high_hold_holder_shrink"
+            ],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 1,
+            "activated": 1,
+            "hit": 1,
+            "blocked": 1,
+            "valueGates": 0
+          },
+          "primary": {
+            "gate": "fp",
+            "code": "factor_gate_high_hold_holder_shrink"
+          }
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "high_hold_holder_shrink",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "high_hold_holder_shrink"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "participation",
+                "id": "high_hold_holder_shrink",
+                "label": "参与结构·峰后持币人数净减少",
+                "value": "峰值秒持币 6 → 现 1（Δ-5 / -83.33%）",
+                "line": "holdersNow − holdersAtHigh <= -5 或 降幅 <= -10%（买点时刻持币地址数较历史最高价所在秒结束时净减少 ≥5 个钱包 或 降幅 ≥10%——峰后前期持币者派发、新进散户补不满，高位站不住/没有足够用户接；缺证据 fail-open——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "high_hold_holder_shrink",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "high_hold_holder_shrink"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": false,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [
+                "high_hold_holder_shrink"
+              ],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 1,
+              "activated": 1,
+              "hit": 1,
+              "blocked": 1,
+              "valueGates": 0
+            },
+            "primary": {
+              "gate": "fp",
+              "code": "factor_gate_high_hold_holder_shrink"
+            }
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "high_hold_holder_shrink"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      },
+      {
+        "name": "inactive",
+        "pass": true,
+        "reason": null,
+        "primary": null,
+        "t189SbwBurst": false,
+        "statusUpdate": null,
+        "faProjection": null,
+        "sections": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": true,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 0,
+            "activated": 0,
+            "hit": 0,
+            "blocked": 0,
+            "valueGates": 0
+          },
+          "primary": null
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": true,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 0,
+              "activated": 0,
+              "hit": 0,
+              "blocked": 0,
+              "valueGates": 0
+            },
+            "primary": null
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": false,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      }
+    ],
+    "notes": "M2 gate-layer seam oracle (real JS evaluateFactorPreBuy wrapped as BuyPointCheckService assessed + real gate-layer decideGateLayer/buildGateLayerSection; source fp_arms_boundary.json#arm_high_hold_holder_shrink__hit; skip+factorCheckArmActivate (armed mode)). prep is synthetic prebuilt {ok:true,snapshot,pull.anchorTickCount=3,capped:false} (mirrors BuyPointCheckService.prepareGateLayer ok shape; no tick->snapshot rebuild). Rust replay calls evaluate_gate_layer_pure + FactorChecksGateKernel + real BuyPointCheckService(prebuilt) + FactorChecksPreBuyJudge with that snapshot, asserts five sections/gateLayer/rows/pass/metaUpdate/activation/usage and zero AF/cheat/BP/TPA service calls for pruned gates."
+  },
+  "expectMode": "exact"
+}

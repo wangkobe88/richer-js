@@ -21,6 +21,10 @@
  *   --check: recompute in memory and compare byte-for-byte with files on disk
  *            (fixtures + index); writes nothing.
  *
+ * Independent coverage fixtures (bt-pt-*, bt-spt-*, bt-arm-*, bt-key-*) are
+ * built by `record-backtest-coverage.cjs` (required below) from the real JS
+ * oracle modules and appended to the same index.
+ *
  * Output: `<out>/<fixtureId>.json` + `<out>/index.json` (sha256).
  * Default out: `rust/fixtures/backtest/M2-T9`.
  */
@@ -1452,6 +1456,8 @@ async function generateAll() {
     docs.push(await withDeterministicEnv((env) => buildMainLoopGraduationFixture(env)));
     docs.push(await withDeterministicEnv((env) => buildMainLoopFailedFixture(env)));
     docs.push(await withDeterministicEnv((env) => buildStopFixture(env)));
+    const { generateCoverageDocs } = require('./record-backtest-coverage.cjs');
+    docs.push(...await withDeterministicEnv(() => generateCoverageDocs(ROOT, baseDoc)));
     return docs;
 }
 
@@ -1500,7 +1506,9 @@ function buildArtifacts(docs, only) {
         }
         generated.push({ doc, text, bytes, entry, write });
     }
-    const entries = generated.map((g) => g.entry).sort((a, b) => a.id.localeCompare(b.id));
+    // Byte-order sort (locale-independent) so the index bytes are identical
+    // across TZ/LANG/cwd environments.
+    const entries = generated.map((g) => g.entry).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const index = {
         schemaVersion: 1,
         generatedBy: GENERATED_BY,

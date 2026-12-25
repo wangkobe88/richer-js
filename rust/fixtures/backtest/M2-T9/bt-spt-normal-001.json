@@ -1,0 +1,431 @@
+{
+  "fixtureId": "bt-spt-normal-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {
+      "normal": [
+        "bt-spt-normal-001"
+      ]
+    },
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "sell_point_type_runtime",
+    "activeById": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": true,
+      "mid_cap": true,
+      "low_cap": true,
+      "normal": true
+    },
+    "policyCfg": {
+      "*": {
+        "smartHold": "skip"
+      },
+      "normal": {
+        "famousHold": "skip",
+        "spikeExempt": "active"
+      }
+    },
+    "factors": {
+      "currentPrice": 0.5,
+      "currentPriceBnb": 0.5,
+      "profitPercent": 0,
+      "currentVsLaunchPct": 5,
+      "peakProfitPct": 0,
+      "chg5Pct": 0,
+      "actTotalBnb30s": 0,
+      "tradeCount": 1,
+      "tokenAgeSec": 30,
+      "realHoldDuration": 0,
+      "marketCap": 5
+    },
+    "factorSellFilter": {
+      "enabled": true
+    },
+    "buyLeg": {
+      "id": "buy_1",
+      "name": "Buy",
+      "action": "buy",
+      "priority": 1,
+      "condition": "currentPrice > 0"
+    },
+    "sellLeg": {
+      "id": "sell_1",
+      "name": "Sell",
+      "action": "sell",
+      "priority": 1,
+      "condition": "currentPrice > 0",
+      "bypassDebounce": true
+    },
+    "classifyCases": [
+      {
+        "name": "sell_empty_object",
+        "factors": {},
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_cap_mc_5_999",
+        "factors": {
+          "marketCap": 5.999
+        },
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_mc_negative",
+        "factors": {
+          "marketCap": -1
+        },
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_mc_null",
+        "factors": {
+          "marketCap": null
+        },
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_cap_mc_6",
+        "factors": {
+          "marketCap": 6
+        },
+        "result": {
+          "type": "low_cap",
+          "label": "低市值（尚未脱离地面）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {
+            "marketCap": 6
+          },
+          "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "classifyCases": [
+      {
+        "name": "sell_empty_object",
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_cap_mc_5_999",
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_mc_negative",
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_mc_null",
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip",
+            "spikeExempt": "active"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      },
+      {
+        "name": "sell_cap_mc_6",
+        "result": {
+          "type": "low_cap",
+          "label": "低市值（尚未脱离地面）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {
+            "marketCap": 6
+          },
+          "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+        }
+      }
+    ],
+    "runtime": {
+      "pointType": {
+        "type": "normal",
+        "label": "地板市值（接近发行价）",
+        "policy": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip",
+          "spikeExempt": "active"
+        },
+        "version": "SPT8",
+        "snapshot": {},
+        "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+      },
+      "gateLayer": {
+        "v": "SG8",
+        "pass": true,
+        "sellPointType": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "version": "SPT8"
+        },
+        "activation": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip",
+          "recoveryHold": "active",
+          "stallQuietHold": "skip",
+          "activityHold": "skip"
+        },
+        "summary": {
+          "total": 7,
+          "activated": 1,
+          "hit": 0,
+          "exempt": 0,
+          "blocked": 0
+        },
+        "primary": null,
+        "rows": [
+          {
+            "id": "weak_zhuang",
+            "label": "弱庄币且未变热（检测通过）",
+            "group": "sell",
+            "source": "gate",
+            "kind": "pass",
+            "value": "触发腿=非检测信号 · 弱庄标记=— · 近30s成交=0B · 热度=未热（卖出）",
+            "line": "检测腿绑定本通过门 ∧ 买入点分类=疑似弱庄币 ∧ 触发时刻近 30s 成交 <0.19B（未热）→ 检测通过=卖出；未检出 / 变热=拦截留痕持有",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "not_detection_signal"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "famous_hold",
+            "label": "famous 在场不卖",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "浮盈=0% · 现价较发行价=5% · 大买距今=—s · 60s卖出=—B · 持仓占比=—% · 任意买距今=—s",
+            "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "policy_skip"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "smart_hold",
+            "label": "聪明钱在场不卖",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "大买距今=—s · 60s卖出=—B · 持仓占比=—% · 任意买距今=—s · 大持仓剩余=—%",
+            "line": "180s 内大买 ∧ 60s 卖出 <0.4；或仍持仓 ∧ 180s 内任意新入场；大持仓剩余 ≤20% 时放行（T318）",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "policy_skip"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "machine_hold",
+            "label": "机器回调吸筹不卖",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "180s机器净买=—B · chg30=—%",
+            "line": "180s 机器净买 ≥0.2 ∧ chg30 ≤0",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "policy_skip",
+              "config_off"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "recovery_hold",
+            "label": "低位回涨（买点）不卖",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "峰值浮盈=0% · 现价较发行价=5% · chg5=0%",
+            "line": "峰值浮盈 ≥80 ∧ 现价较发行价 ≤40 ∧ chg5 >0",
+            "hit": false,
+            "activated": true,
+            "blocked": false,
+            "offBy": [],
+            "exempt": false,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "stall_quiet_hold",
+            "label": "低活跃度断流过滤（价格未跌先不卖）",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "触发腿=非断流腿",
+            "line": "本类型未启用低活跃度断流过滤（该门不激活）",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "policy_skip"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          },
+          {
+            "id": "activity_hold",
+            "label": "活跃度尚在不小亏离场",
+            "group": "sell",
+            "source": "gate",
+            "kind": "filter",
+            "value": "触发腿=非下跌止损腿",
+            "line": "本类型未启用「活跃度尚在不小亏离场」（该门不激活）",
+            "hit": false,
+            "activated": false,
+            "blocked": false,
+            "offBy": [
+              "policy_skip"
+            ],
+            "exempt": null,
+            "triggerRule": null,
+            "code": null
+          }
+        ]
+      },
+      "blocked": false,
+      "rule": null
+    },
+    "notes": "classifyCases from real JS sell-point-type-router.classifySellPointType (active table + policy override); runtime from real JS sell-gate-layer.judgeSellGateLayer on normalizeFactorSellFilterConfig output. Rust m2_t9 test drives ReplayEngine+BacktestRuntime buy->sell and asserts sell signal metadata.sellPointType/sellGateLayer against runtime oracle (id/executed_at rows not asserted in this fixture)."
+  },
+  "expectMode": "exact"
+}

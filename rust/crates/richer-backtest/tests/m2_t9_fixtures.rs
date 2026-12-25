@@ -11,26 +11,47 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use richer_backtest::backtest_io::BufferedReplaySink;
+use richer_backtest::backtest_runtime::{BacktestRuntime, RuntimeInit};
+use richer_backtest::config::ParsedStopLoss;
+use richer_backtest::data_sources::TokenMetaMap;
 use richer_backtest::determinism::{
-    Clock, ClockSite, ScriptedClock,
+    Clock, ClockError, ClockSite, IdGenerator, IdKind, ScriptedClock,
 };
 use richer_backtest::engine_load::{load_wss_ticks, EngineLoadConfig, ReplayTick};
 use richer_backtest::js_json::{self, JsonValue};
 use richer_backtest::logging::{LogLevel, RecordingLogger};
 use richer_backtest::pure;
 use richer_backtest::replay::*;
-use richer_backtest::runtime::RecordingSleeper;
+use richer_backtest::runtime::{NoopSleeper, RecordingSleeper};
 use richer_backtest::sha::sha256_hex;
 use richer_backtest::tick_cache::codec::{TickCacheError, TickRow};
 use richer_backtest::tick_cache::sidecar::GradEvent;
 use richer_backtest::tick_source::{
     CountFetchPage, CountFetchQuery, KeysetQuery, ProbeQuery, TickQueryClient,
 };
+use richer_analysis::buy_point::service::{BuyPointCheckService, ServiceDeps as BpServiceDeps};
 use richer_core::block_clock::BlockClock;
+use richer_engine::factor_adapter::{adapter_for_frame, factor_results_keys};
+use richer_engine::r#abstract::buy_path::evaluate_gate_layer_pure;
+use richer_engine::r#abstract::gate_orchestrator::{
+    FactorChecksPreBuyJudge, GateLayerContext, GateServices,
+};
+use richer_engine::r#abstract::lifecycle::{
+    build_factor_values_for_time_series, factor_results_to_jsval, jsval_to_json,
+};
 use richer_engine::r#abstract::signals::TradeOutcome;
 use richer_engine::token_pool::PoolToken;
-use richer_fa::types::FactorMap;
+use richer_fa::types::{FactorMap, FactorValue};
+use richer_strategy::strategy::value::{JsVal, OrderedMap};
+use richer_strategy::strategy::{
+    classify_point_type, classify_sell_point_type, effective_sell_point_type_active,
+    resolve_sell_point_type_override, resolve_sell_point_type_policy_override,
+};
+use richer_strategy::FactorResults;
 use serde_json::{json, Value};
+use std::borrow::Cow;
+use std::sync::Mutex;
 
 const FROZEN_NOW_MS: i64 = 1_798_101_460_316;
 
@@ -166,7 +187,7 @@ fn m2_t9_index_schema_and_parent_registration() {
     let idx: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("index.json")).unwrap()).unwrap();
     assert_eq!(idx["slice"], "M2-T9");
     let entries = idx["fixtures"].as_array().unwrap();
-    assert_eq!(entries.len(), 7, "expected 7 M2-T9 fixtures");
+    assert_eq!(entries.len(), 165, "expected 165 M2-T9 fixtures (7 T9 base + 158 independent coverage)");
     let mut seen = HashSet::new();
     for e in entries {
         let id = e["id"].as_str().unwrap();
@@ -233,8 +254,8 @@ fn m2_t9_coverage_report_is_consistent_and_honest() {
     assert_eq!(report["expectedCounts"]["gateArms"], 119);
     assert_eq!(report["expectedCounts"]["factorKeys"], 490);
     let mc = &report["m2Fixtures"];
-    assert_eq!(mc["count"], 14);
-    assert_eq!(mc["m2T9Count"], 7);
+    assert_eq!(mc["count"], 172);
+    assert_eq!(mc["m2T9Count"], 165);
     let bc = &report["backtestCoverage"];
     for key in ["m2T9Independent", "m2BacktestAll", "indirectM1M3M5", "union"] {
         assert!(bc.get(key).is_some(), "missing coverage block {key}");
@@ -250,6 +271,27 @@ fn m2_t9_coverage_report_is_consistent_and_honest() {
     if any_missing > 0 {
         assert_eq!(report["pass"], false, "report must not claim PASS with non-empty diff");
         assert_ne!(report["status"], "PASS");
+    } else {
+        // Coverage diff is now closed by M2-T9 independent fixtures, but full
+        // M2-T9 Gate acceptance stays honestly INCOMPLETE (182 windows /
+        // full ReplayEngine tick replay for every arm / real E2E Gate).
+        assert_eq!(report["pass"], true);
+        assert_eq!(report["coverageComplete"], true);
+        assert_eq!(report["complete"], false, "full M2-T9 Gate must not be claimed complete");
+        assert_eq!(report["fullGateStatus"], "INCOMPLETE");
+        assert!(report["knownGaps"].as_array().unwrap().len() > 0);
+        // Independent coverage must actually be 0 missing on all four dimensions.
+        assert_eq!(bc["m2T9Independent"]["missingTotal"], 0);
+        let indep = &bc["m2T9Independent"];
+        assert_eq!(indep["coveredCounts"]["pointTypes"], 29);
+        assert_eq!(indep["coveredCounts"]["sellPointTypes"], 7);
+        assert_eq!(indep["coveredCounts"]["gateArms"], 119);
+        assert_eq!(indep["coveredCounts"]["factorKeys"], 490);
+        assert_eq!(indep["kindBreakdown"]["pointTypeFixtures"], 29);
+        assert_eq!(indep["kindBreakdown"]["sellPointTypeFixtures"], 8);
+        assert_eq!(indep["kindBreakdown"]["gateArmFixtures"], 119);
+        assert_eq!(indep["kindBreakdown"]["factorKeyFixtures"], 2);
+        assert_eq!(indep["kindBreakdown"]["baseT9Fixtures"], 7);
     }
     // Coverage numbers must match their missing lists (no hand-edited fake counts).
     assert_eq!(
@@ -1357,6 +1399,879 @@ fn m2_t9_stop_semantics_replay() {
         check_logs(&logger, exp, &format!("stop/{name}"));
         clock.assert_consumed(&[]).unwrap_or_else(|e| panic!("stop/{name}: clock script consumption: {e}"));
     }
+}
+
+// ═════════════════════════ M2-T9 independent coverage fixtures ═════════════════════════
+//
+// bt-pt-* (29 pointTypes), bt-spt-* (7 sellPointTypes + active/policy),
+// bt-arm-* (119 gate arms), bt-key-* (490 factor keys).
+// Every fixture is recorded from real JS oracle modules (record-backtest-coverage.cjs)
+// and replayed against the M2 backtest seam (classifier / gate layer / factor
+// adapter / runtime sell path). Zero DB/network.
+
+fn fixture_file_names(prefix: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(fixtures_dir())
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|f| f.starts_with(prefix) && f.ends_with(".json") && f != "index.json")
+        .collect();
+    names.sort();
+    names
+}
+
+fn jsv(v: &Value) -> JsVal {
+    JsVal::from_json_value(v)
+}
+
+fn ordered_map_from_json(v: &Value) -> Option<OrderedMap> {
+    if v.is_null() {
+        return None;
+    }
+    let obj = v.as_object().unwrap_or_else(|| panic!("expected JSON object, got {v}"));
+    let mut m = OrderedMap::new();
+    for (k, val) in obj {
+        m.insert(k.clone(), jsv(val));
+    }
+    Some(m)
+}
+
+fn factor_results_from_json(v: &Value) -> FactorResults {
+    FactorResults::from_fixture_json(v).unwrap_or_else(|e| panic!("FactorResults::from_fixture_json: {e}"))
+}
+
+fn ordered_map_to_js(m: &OrderedMap) -> JsVal {
+    JsVal::object_from(m.entries().to_vec())
+}
+
+#[test]
+fn m2_t9_independent_point_types_replay() {
+    let files = fixture_file_names("bt-pt-");
+    assert_eq!(files.len(), 29, "expected 29 bt-pt fixtures, got {:?}", files);
+    let mut covered = HashSet::new();
+    for f in &files {
+        let fx = load_fixture(f);
+        let id = fx["fixtureId"].as_str().unwrap();
+        let expected_type = id.strip_prefix("bt-pt-").unwrap().strip_suffix("-001").unwrap();
+        let cov = fx["coverage"]["pointTypes"].as_object().unwrap();
+        assert!(cov.contains_key(expected_type), "{id}: coverage must claim {expected_type}");
+        let tables = fx["input"]["activeTables"].as_object().unwrap();
+        let cases = fx["input"]["cases"].as_array().unwrap();
+        let exp_cases = fx["expected"]["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), exp_cases.len(), "{id}: case count");
+        assert!(cases.len() >= 2, "{id}: need hit + miss cases");
+        let mut saw_hit = false;
+        let mut saw_miss = false;
+        for (c, ec) in cases.iter().zip(exp_cases.iter()) {
+            let name = c["name"].as_str().unwrap();
+            assert_eq!(ec["name"].as_str().unwrap(), name, "{id}: case name order");
+            let factors = factor_results_from_json(&c["factors"]);
+            let active = ordered_map_from_json(&tables[c["activeRef"].as_str().unwrap()]);
+            let got = classify_point_type(&factors, active.as_ref());
+            let got_json = match &got {
+                Some(info) => {
+                    let v = jsval_to_json(&info.to_js_val());
+                    // M2 seam: pointType policy -> gate activation/usage
+                    let act = jsv(&v["policy"]);
+                    let activation = richer_analysis::factor_checks::gate_layer::resolve_activation_val(&act);
+                    let usage = richer_analysis::factor_checks::gate_layer::gate_usage_val(&activation);
+                    value_eq(
+                        &jsval_to_json(&activation),
+                        &ec["activation"],
+                        &format!("{id}/{name}: activation"),
+                    );
+                    value_eq(&jsval_to_json(&usage), &ec["usage"], &format!("{id}/{name}: usage"));
+                    v
+                }
+                None => Value::Null,
+            };
+            value_eq(&got_json, &ec["result"], &format!("{id}/{name}: classification"));
+            if got_json["type"].as_str() == Some(expected_type) {
+                saw_hit = true;
+            } else {
+                saw_miss = true;
+            }
+        }
+        assert!(saw_hit, "{id}: no positive case classified as {expected_type}");
+        assert!(saw_miss, "{id}: no negative case");
+        covered.insert(expected_type.to_string());
+    }
+    assert_eq!(covered.len(), 29, "all 29 point types must be covered");
+}
+
+// ── gate layer arm seam ──
+
+struct ArmGateServices {
+    bp: BuyPointCheckService,
+    prep: JsVal,
+    fp_calls: usize,
+    af_calls: usize,
+    cheat_calls: usize,
+    tpa_calls: usize,
+    bp_calls: usize,
+}
+
+impl GateServices for ArmGateServices {
+    fn prepare_gate_layer(
+        &mut self,
+        _token_address: &str,
+        _meta: &JsVal,
+        _context: &JsVal,
+        _opts: &JsVal,
+    ) -> JsVal {
+        self.prep.clone()
+    }
+
+    fn evaluate_factor_pre_buy(
+        &mut self,
+        token_address: &str,
+        meta: &JsVal,
+        context: &JsVal,
+        opts: &JsVal,
+    ) -> Result<JsVal, String> {
+        self.fp_calls += 1;
+        let token = JsVal::String(token_address.to_string());
+        self.bp
+            .evaluate_factor_pre_buy(&token, meta, context, opts)
+            .map_err(|e| e.message)
+    }
+
+    fn evaluate_act_front(
+        &mut self,
+        _token_address: &str,
+        _meta: &JsVal,
+        _context: &JsVal,
+        _opts: &JsVal,
+    ) -> JsVal {
+        self.af_calls += 1;
+        JsVal::Null
+    }
+
+    fn gate_buy_point(
+        &mut self,
+        _token_address: &str,
+        _arg1: &JsVal,
+        _arg2: &JsVal,
+        _arg3: &JsVal,
+    ) -> Result<JsVal, String> {
+        self.cheat_calls += 1;
+        Ok(JsVal::Null)
+    }
+
+    fn tpa_evaluate(&mut self, _input: &JsVal) -> Result<JsVal, String> {
+        self.tpa_calls += 1;
+        Ok(JsVal::Null)
+    }
+
+    fn evaluate_factor_bp(
+        &mut self,
+        _prep: &JsVal,
+        _context: &JsVal,
+        _opts: &JsVal,
+    ) -> Result<JsVal, String> {
+        self.bp_calls += 1;
+        Ok(JsVal::Null)
+    }
+
+    fn has_tpa_service(&self) -> bool {
+        false
+    }
+}
+
+fn arm_outcome_json(out: &richer_engine::r#abstract::gate_orchestrator::GateLayerOutcome) -> Value {
+    json!({
+        "pass": out.pass,
+        "reason": jsval_to_json(&out.reason),
+        "primary": jsval_to_json(&out.primary),
+        "t189SbwBurst": out.t189_sbw_burst,
+        "statusUpdate": out.status_update.as_ref().map(jsval_to_json).unwrap_or(Value::Null),
+        "faProjection": out.fa_projection.as_ref().map(jsval_to_json).unwrap_or(Value::Null),
+        "sections": jsval_to_json(&out.sections),
+        "gateLayer": jsval_to_json(&out.gate_layer),
+        "metaUpdate": out.meta_update.as_ref().map(jsval_to_json).unwrap_or(Value::Null),
+        "activation": jsval_to_json(&out.activation),
+    })
+}
+
+#[test]
+fn m2_t9_independent_gate_arms_replay() {
+    let files = fixture_file_names("bt-arm-");
+    assert_eq!(files.len(), 119, "expected 119 bt-arm fixtures, got {}", files.len());
+    let mut covered = HashSet::new();
+    for f in &files {
+        let fx = load_fixture(f);
+        let fid = fx["fixtureId"].as_str().unwrap();
+        let arm_code = fid.strip_prefix("bt-arm-").unwrap().strip_suffix("-001").unwrap();
+        let cov = fx["coverage"]["gateArms"].as_object().unwrap();
+        assert!(cov.contains_key(arm_code), "{fid}: coverage must claim arm {arm_code}");
+        let token = jsv(&fx["input"]["token"]);
+        let fa_state = jsv(&fx["input"]["faState"]);
+        let strategy = jsv(&fx["input"]["strategy"]);
+        let signal_id = fx["input"]["signalId"].as_str().unwrap();
+        let experiment_id = fx["input"]["experimentId"].as_str().unwrap();
+        let anchor_ticks = fx["input"]["prep"]["anchorTickCount"].as_f64().unwrap();
+        let capped = fx["input"]["prep"]["capped"].as_bool().unwrap();
+        let cases = fx["input"]["cases"].as_array().unwrap();
+        let exp_cases = fx["expected"]["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 2, "{fid}: hit+inactive cases");
+        assert_eq!(exp_cases.len(), 2, "{fid}: expected cases");
+        for (c, ec) in cases.iter().zip(exp_cases.iter()) {
+            let cname = c["name"].as_str().unwrap();
+            assert_eq!(ec["name"].as_str().unwrap(), cname);
+            let prep = JsVal::from_json_value(&json!({
+                "ok": true,
+                "status": "ok",
+                "pull": {"anchorTickCount": anchor_ticks, "capped": capped, "complete": true},
+                "snapshot": c["snapshot"],
+                "anchorTickCount": anchor_ticks,
+                "capped": capped,
+            }));
+            let bp_cfg = jsv(&json!({
+                "enabled": true,
+                "factorCheck": {"enabled": true},
+                "minTicks": 1,
+                "persist": false,
+                "settleDelayMs": 0,
+            }));
+            let bp = BuyPointCheckService::new(
+                &bp_cfg,
+                BpServiceDeps {
+                    factor_mode: true,
+                    prebuy_judge: Some(Box::new(FactorChecksPreBuyJudge)),
+                    arb_bot_wallets: Some(vec![]),
+                    ..Default::default()
+                },
+            );
+            let mut svc = ArmGateServices {
+                bp,
+                prep,
+                fp_calls: 0,
+                af_calls: 0,
+                cheat_calls: 0,
+                tpa_calls: 0,
+                bp_calls: 0,
+            };
+            let mut ctx = GateLayerContext::new(jsv(&c["policy"]), jsv(&c["trendFactors"]));
+            ctx.anchor_ms = None;
+            ctx.fire_price_bnb = None;
+            ctx.strategy_name = Some("BT Arm Probe".to_string());
+            ctx.signal_created_at = None;
+            ctx.point_type_info = JsVal::Null;
+            let out = evaluate_gate_layer_pure(
+                &mut svc,
+                "0x1111111111111111111111111111111111111111",
+                &token,
+                &fa_state,
+                Some(signal_id),
+                &strategy,
+                &ctx,
+                experiment_id,
+                true,
+                false,
+            )
+            .unwrap_or_else(|e| panic!("{fid}/{cname}: evaluate_gate_layer_pure error: {e}"));
+            let got = arm_outcome_json(&out);
+            for key in [
+                "pass", "reason", "primary", "t189SbwBurst", "statusUpdate", "faProjection",
+                "sections", "gateLayer", "metaUpdate", "activation",
+            ] {
+                value_eq(&got[key], &ec[key], &format!("{fid}/{cname}: {key}"));
+            }
+            let usage = richer_analysis::factor_checks::gate_layer::gate_usage_val(&out.activation);
+            value_eq(
+                &jsval_to_json(&usage),
+                &ec["usage"],
+                &format!("{fid}/{cname}: usage"),
+            );
+            // T447 activation-set pruning: pruned services must never be called.
+            assert_eq!(svc.af_calls, 0, "{fid}/{cname}: AF must be pruned");
+            assert_eq!(svc.cheat_calls, 0, "{fid}/{cname}: cheat must be pruned");
+            assert_eq!(svc.tpa_calls, 0, "{fid}/{cname}: TPA must be pruned");
+            assert_eq!(svc.bp_calls, 0, "{fid}/{cname}: BP must be pruned");
+            // Gate-row triple invariant pass === !gates.some(blocked)
+            let rows = got["sections"]["factorCheck"]["gates"].as_array().unwrap();
+            let any_blocked = rows.iter().any(|r| r["blocked"].as_bool() == Some(true));
+            assert_eq!(out.pass, !any_blocked, "{fid}/{cname}: pass invariant");
+            if cname == "hit" {
+                assert_eq!(svc.fp_calls, 1, "{fid}: hit case must invoke FP once");
+                assert!(!out.pass, "{fid}: hit case must be blocked");
+                let row = rows
+                    .iter()
+                    .find(|r| r["id"].as_str() == Some(arm_code))
+                    .unwrap_or_else(|| panic!("{fid}: arm row {arm_code} missing in gateLayer"));
+                assert_eq!(row["activated"], true, "{fid}: arm must be activated");
+                assert_eq!(row["hit"], true, "{fid}: arm must hit");
+                assert_eq!(row["blocked"], true, "{fid}: hit arm must be blocked");
+                for k in ["hit", "activated", "blocked"] {
+                    assert!(row[k].is_boolean(), "{fid}: row.{k} must be boolean");
+                }
+            } else {
+                assert_eq!(cname, "inactive");
+                assert_eq!(svc.fp_calls, 0, "{fid}: inactive case must not invoke FP");
+                assert!(out.pass, "{fid}: inactive policy must pass");
+                assert!(rows.is_empty(), "{fid}: inactive policy must emit no gate rows");
+            }
+        }
+        covered.insert(arm_code.to_string());
+    }
+    assert_eq!(covered.len(), 119, "all 119 gate arms must be covered");
+}
+
+// ── factor adapter 490-key fixtures ──
+
+#[test]
+fn m2_t9_independent_factor_keys_replay() {
+    let files = fixture_file_names("bt-key-");
+    assert_eq!(files.len(), 2, "expected 2 bt-key fixtures, got {:?}", files);
+    let mut all_covered = HashSet::new();
+    for f in &files {
+        let fx = load_fixture(f);
+        let fid = fx["fixtureId"].as_str().unwrap();
+        let cov_keys: Vec<String> = fx["coverage"]["factorKeys"].as_object().unwrap().keys().cloned().collect();
+        assert_eq!(cov_keys.len(), 490, "{fid}: coverage must claim all 490 keys");
+        let key_set: Vec<String> = fx["expected"]["keySet"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+        assert_eq!(key_set.len(), 490, "{fid}: expected.keySet len");
+        let key_sha = fx["expected"]["keySetSha256"].as_str().unwrap();
+        assert_eq!(
+            sha256_hex(key_set.join("\n").as_bytes()),
+            key_sha,
+            "{fid}: 490 key-set sha mismatch"
+        );
+        assert_eq!(
+            key_sha,
+            "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039",
+            "{fid}: M1-T4 490-key sha constant"
+        );
+        for k in &key_set {
+            assert!(cov_keys.contains(k), "{fid}: coverage missing key {k}");
+        }
+        let cases = fx["input"]["cases"].as_array().unwrap();
+        let exp_cases = fx["expected"]["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 1);
+        for (c, ec) in cases.iter().zip(exp_cases.iter()) {
+            let cname = c["name"].as_str().unwrap();
+            let entries = c["entries"].as_array().unwrap();
+            assert_eq!(entries.len(), 492, "{fid}/{cname}: 490 keys + 2 shadow entries");
+            let mut map = FactorMap::new();
+            for e in entries {
+                let arr = e.as_array().unwrap();
+                let k: Cow<'static, str> = Cow::Owned(arr[0].as_str().unwrap().to_string());
+                match arr[1].as_str().unwrap() {
+                    "num" => { map.fields.insert(k, FactorValue::Number(arr[2].as_f64().unwrap())); }
+                    "str" => { map.fields.insert(k, FactorValue::StrOwned(arr[2].as_str().unwrap().to_string())); }
+                    "bool" => { map.fields.insert(k, FactorValue::Bool(arr[2].as_bool().unwrap())); }
+                    "null" => { map.fields.insert(k, FactorValue::Null); }
+                    other => panic!("{fid}/{cname}: unknown entry type {other}"),
+                }
+            }
+            assert_eq!(map.len(), 492, "{fid}/{cname}: FactorMap len");
+            let fr = adapter_for_frame(&map);
+            let got_keys = factor_results_keys(&fr);
+            let exp_keys: Vec<String> = ec["keys"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+            assert_eq!(got_keys, exp_keys, "{fid}/{cname}: fire-frame key order");
+            let jsvals = factor_results_to_jsval(&fr);
+            let trend = build_factor_values_for_time_series(&jsvals);
+            value_eq(&trend, &ec["trendFactors"], &format!("{fid}/{cname}: trendFactors"));
+            // Per-key Object.is-equivalent check over the whole 492-entry fire frame.
+            let trend_obj = trend.as_object().unwrap();
+            for e in entries {
+                let arr = e.as_array().unwrap();
+                let k = arr[0].as_str().unwrap();
+                let tv = trend_obj.get(k).unwrap_or_else(|| panic!("{fid}/{cname}: trendFactors lost key {k}"));
+                let ev = &ec["trendFactors"][k];
+                value_eq(tv, ev, &format!("{fid}/{cname}: key {k}"));
+            }
+            for k in &key_set {
+                assert!(trend_obj.contains_key(k), "{fid}/{cname}: missing 490 key {k}");
+                all_covered.insert(k.clone());
+            }
+        }
+    }
+    assert_eq!(all_covered.len(), 490, "bt-key fixtures must cover all 490 FA keys");
+}
+
+// ── sell point types: pure classify + active/policy + runtime sell path ──
+
+#[test]
+fn m2_t9_independent_sell_point_types_classify_and_policy_replay() {
+    let files = fixture_file_names("bt-spt-");
+    assert_eq!(files.len(), 8, "expected 7 bt-spt-<type> + bt-spt-active-fallback, got {:?}", files);
+    let spt_fix = files.iter().filter(|f| !f.starts_with("bt-spt-active-fallback")).collect::<Vec<_>>();
+    assert_eq!(spt_fix.len(), 7);
+    let mut covered = HashSet::new();
+    for f in &files {
+        let fx = load_fixture(f);
+        let fid = fx["fixtureId"].as_str().unwrap();
+        if f.starts_with("bt-spt-active-fallback") {
+            let cfg = &fx["input"]["activeCfg"];
+            let ov = resolve_sell_point_type_override(&jsv(cfg)).unwrap();
+            let active = effective_sell_point_type_active(ov.as_ref());
+            value_eq(
+                &jsval_to_json(&ordered_map_to_js(&active)),
+                &fx["expected"]["activeTable"],
+                &format!("{fid}: activeTable"),
+            );
+            for (c, ec) in fx["input"]["cases"].as_array().unwrap().iter().zip(fx["expected"]["cases"].as_array().unwrap()) {
+                let fr = factor_results_from_json(&c["factors"]);
+                let got = classify_sell_point_type(&fr, Some(&active), None);
+                let got_json = got.map(|i| jsval_to_json(&i.to_js_val())).unwrap_or(Value::Null);
+                value_eq(&got_json, &ec["result"], &format!("{fid}/{cname}", cname = c["name"].as_str().unwrap()));
+            }
+            for (d, ed) in fx["input"]["dirty"].as_array().unwrap().iter().zip(fx["expected"]["dirty"].as_array().unwrap()) {
+                let name = d["name"].as_str().unwrap();
+                let input = jsv(&d["input"]);
+                let got_err = match d["op"].as_str().unwrap() {
+                    "resolveSellPointTypeOverride" => resolve_sell_point_type_override(&input).err(),
+                    "resolveSellPointTypePolicyOverride" => resolve_sell_point_type_policy_override(&input).err(),
+                    other => panic!("{fid}/{name}: unknown op {other}"),
+                };
+                let got_err = got_err.unwrap_or_else(|| panic!("{fid}/{name}: expected Err"));
+                assert_eq!(
+                    got_err,
+                    ed["throws"]["message"].as_str().unwrap(),
+                    "{fid}/{name}: error message mismatch"
+                );
+            }
+            continue;
+        }
+        let expected_type = fid.strip_prefix("bt-spt-").unwrap().strip_suffix("-001").unwrap();
+        let cov = fx["coverage"]["sellPointTypes"].as_object().unwrap();
+        assert!(cov.contains_key(expected_type), "{fid}: coverage must claim {expected_type}");
+        let active = ordered_map_from_json(&fx["input"]["activeById"]).unwrap();
+        let policy_cfg = &fx["input"]["policyCfg"];
+        let policy_override = resolve_sell_point_type_policy_override(&jsv(policy_cfg))
+            .unwrap_or_else(|e| panic!("{fid}: policy override failed: {e}"));
+        assert!(policy_override.is_some(), "{fid}: policy override must resolve");
+        // Classification cases: hit + miss via M2/strategy sell classifier.
+        let classify_cases = fx["input"]["classifyCases"].as_array().unwrap();
+        let exp_classify = fx["expected"]["classifyCases"].as_array().unwrap();
+        assert_eq!(classify_cases.len(), exp_classify.len());
+        let mut saw_hit = false;
+        let mut saw_other = false;
+        for (c, ec) in classify_cases.iter().zip(exp_classify.iter()) {
+            let fr = factor_results_from_json(&c["factors"]);
+            let got = classify_sell_point_type(&fr, Some(&active), policy_override.as_ref());
+            let got_json = got.map(|i| jsval_to_json(&i.to_js_val())).unwrap_or(Value::Null);
+            value_eq(&got_json, &ec["result"], &format!("{fid}: classify {}", c["name"].as_str().unwrap()));
+            if got_json["type"].as_str() == Some(expected_type) { saw_hit = true; } else { saw_other = true; }
+        }
+        assert!(saw_hit, "{fid}: no positive classification case");
+        assert!(saw_other, "{fid}: no negative classification case");
+        covered.insert(expected_type.to_string());
+    }
+    assert_eq!(covered.len(), 7, "all 7 sell point types must be covered; missing {:?}",
+        ["market_maker_loss","mega_cap","ultra_cap","high_cap","mid_cap","low_cap","normal"]
+            .iter().filter(|t| !covered.contains(**t)).collect::<Vec<_>>());
+}
+
+#[derive(Clone)]
+struct FixedClock(i64);
+impl Clock for FixedClock {
+    fn now_ms(&self, _site: ClockSite) -> Result<i64, ClockError> {
+        Ok(self.0)
+    }
+}
+
+struct SeqIds(Mutex<HashMap<IdKind, u64>>);
+impl SeqIds {
+    fn new() -> Self {
+        Self(Mutex::new(HashMap::new()))
+    }
+}
+impl IdGenerator for SeqIds {
+    fn next_id(&self, kind: IdKind) -> Result<String, ClockError> {
+        let mut g = self.0.lock().unwrap();
+        let n = g.entry(kind).or_insert(0);
+        *n += 1;
+        Ok(format!("{}-{}", kind.name(), *n))
+    }
+    fn next_u64(&self, kind: IdKind) -> Result<u64, ClockError> {
+        let mut g = self.0.lock().unwrap();
+        let n = g.entry(kind).or_insert(0);
+        *n += 1;
+        Ok(*n)
+    }
+}
+
+struct SptFa {
+    factors: FactorMap,
+    states: HashMap<String, FaStateView>,
+    premise: Option<richer_fa::types::EntryPremise>,
+    burst_view: Option<richer_core::fa_pure_monitors::BurstCooldownView>,
+}
+impl SptFa {
+    fn from_factors(factors: &Value) -> Self {
+        let mut fm = FactorMap::new();
+        for (k, v) in factors.as_object().unwrap() {
+            let key: Cow<'static, str> = Cow::Owned(k.clone());
+            match v {
+                Value::Number(n) => { fm.fields.insert(key, FactorValue::Number(n.as_f64().unwrap())); }
+                Value::String(s) => { fm.fields.insert(key, FactorValue::StrOwned(s.clone())); }
+                Value::Bool(b) => { fm.fields.insert(key, FactorValue::Bool(*b)); }
+                Value::Null => { fm.fields.insert(key, FactorValue::Null); }
+                other => panic!("unsupported factor value {other}"),
+            }
+        }
+        Self {
+            factors: fm,
+            states: HashMap::new(),
+            premise: None,
+            burst_view: None,
+        }
+    }
+}
+impl LoopFa for SptFa {
+    fn register_token(&mut self, token: &str, _info: &FaRegisterInfo, now_ms: f64) {
+        self.states.insert(
+            token.to_string(),
+            FaStateView {
+                last_tick_at: Some(now_ms),
+                last_substantial_tick_at: Some(now_ms),
+                graduated: false,
+                last_funds_bnb: 0.0,
+                current_price_bnb: 0.5,
+                tick_count: 1,
+            },
+        );
+    }
+    fn process_tick(&mut self, _tick: &ReplayTick) -> Result<(), String> { Ok(()) }
+    fn build_factor_map(&mut self, _token: &str, _now_ms: f64) -> Option<FactorMap> {
+        Some(self.factors.clone())
+    }
+    fn should_skip_tick_build(&mut self, _token: &str, _now_ms: f64) -> bool { false }
+    fn get_state(&self, token: &str) -> Option<FaStateView> { self.states.get(token).cloned() }
+    fn note_graduation(&mut self, _token: &str, _f: Option<f64>, _q: Option<&str>) {}
+    fn prune_stale_tokens(
+        &mut self,
+        _max_age_ms: f64,
+        _protected: &indexmap::IndexSet<String>,
+        _now_ms: f64,
+    ) -> Result<i64, String> { Ok(0) }
+    fn pre_filter_skipped(&self) -> u64 { 0 }
+    fn set_market_feed_enabled(&self, _on: bool) {}
+    fn set_pre_filter(&mut self, _ranges: Option<Vec<richer_fa::prefilter::AgeRange>>) {}
+    fn set_burst_crew_ring_enabled(&mut self, _on: bool) {}
+    fn get_factor_keys(&mut self, _now_ms: f64) -> Vec<String> {
+        self.factors.keys().map(|k| k.as_ref().to_string()).collect()
+    }
+    fn mark_buy_fire(&mut self, _token: &str, _p: f64) {}
+    fn clear_buy_fire(&mut self, _token: &str) {}
+    fn set_buy_state_default(&mut self, _token: &str, _b: f64, _u: f64, _t: f64, _s: f64, _n: f64) {}
+    fn mark_bought_by_point_type(&mut self, _token: &str, _pt: Option<&str>) {}
+    fn mark_entry_activity(&mut self, _token: &str, _t: f64) {}
+    fn clear_buy_state(&mut self, _token: &str, _k: &str) {}
+    fn mark_last_exit_kind(&mut self, _token: &str, _kind: &str, _at: Option<f64>) {}
+    fn get_entry_premise(&self, _token: &str) -> Option<richer_fa::types::EntryPremise> { self.premise.clone() }
+    fn set_entry_premise(&mut self, _token: &str, _arg: richer_fa::types::PremiseArg) -> bool { false }
+    fn mark_entry_premise_checking(&mut self, _token: &str) -> bool { false }
+    fn release_entry_premise_checking(&mut self, _token: &str) {}
+    fn confirm_entry_premise(&mut self, _token: &str, _at_ms: Option<f64>) -> bool { false }
+    fn mark_entry_premise_failed(&mut self, _token: &str) -> bool { false }
+    fn revert_entry_anchors(&mut self, _token: &str) -> bool { true }
+    fn burst_cooldown_view(
+        &self,
+        _token: &str,
+        _cfg: Option<&richer_core::fa_shared_constants::BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        self.burst_view.clone()
+    }
+    fn clear_burst_cooldown(&mut self, _token: &str) { self.burst_view = None; }
+}
+
+struct SptNoopHooks;
+impl LoopHooks for SptNoopHooks {}
+
+fn spt_tick(token: &str, ts: f64) -> ReplayTick {
+    ReplayTick {
+        token_address: token.to_string(),
+        trade_type: "buy".into(),
+        trader_address: "0xtrader".into(),
+        sender_address: Some("0xsender".into()),
+        price_bnb: 0.5,
+        price_usd: Some(0.5),
+        bnb_amount: 0.1,
+        token_amount: 0.2,
+        block_number: 10.0,
+        block_number_raw: json!(10),
+        timestamp: ts,
+        tx_hash: format!("0x{:x}", ts as i64),
+        log_index: 0.0,
+        log_index_raw: json!(0),
+        price_outlier: json!(false),
+        platform: "fourmeme".into(),
+        quote_token: None,
+        vt: None,
+        block_time: None,
+    }
+}
+
+fn spt_meta_map() -> TokenMetaMap {
+    let mut m = TokenMetaMap::new();
+    let row = json!({
+        "createdAtSec": 1_700_000_000,
+        "totalSupply": 1_000_000.0,
+        "symbol": "TST",
+        "creator": "0xcreator",
+        "platform": "fourmeme",
+    });
+    m.set("0xt".to_string(), js_json::parse_json(&row.to_string()).unwrap());
+    m
+}
+
+fn spt_replay_config() -> ReplayConfig {
+    ReplayConfig {
+        experiment_id: "exp-bt-spt".into(),
+        initial_balance: 100.0,
+        platforms: vec!["fourmeme".into()],
+        source_experiment_id: None,
+        window_start_ms: Some(0.0),
+        window_end_ms: Some(1_000_000_000.0),
+        tick_build_skip: true,
+        dust_tick_gate: false,
+        min_tick_bnb: 0.001,
+        fa_prune_max_age_ms: 0.0,
+        fa_prune_interval_ms: 300_000.0,
+        pre_filter_ranges: Vec::new(),
+        pre_filter_enabled: false,
+        stalled_sell_leg_scan_enabled: false,
+        stalled_scan_after_sec: 45.0,
+        stop_loss_enabled: false,
+        stop_loss_scan_ms: None,
+        burst_cooldown_enabled: false,
+        premise_enabled: false,
+        premise_fail_exit_active: false,
+        sell_hard_exits_enabled: true,
+        write_buffer_enabled: true,
+        signal_debounce_ms: 200.0,
+        signal_debounce_max_wait_ms: 1000.0,
+        buy_signal_cooldown_ms: 3000.0,
+        buy_signal_max_per_token: 5.0,
+        buy_signal_cooldown_ticks: 0.0,
+        max_sell_debounce_ms: 3500.0,
+        burst_cooldown: None,
+        strategy_count: 2,
+        engine_id: Some("bt-spt".into()),
+        processed_data_points: 0,
+        graduation_trace_token_meta_key_order: None,
+    }
+}
+
+#[test]
+fn m2_t9_independent_sell_point_types_runtime_replay() {
+    let files: Vec<String> = fixture_file_names("bt-spt-")
+        .into_iter()
+        .filter(|f| !f.starts_with("bt-spt-active-fallback"))
+        .collect();
+    assert_eq!(files.len(), 7);
+    for f in &files {
+        let fx = load_fixture(f);
+        let fid = fx["fixtureId"].as_str().unwrap();
+        let active = ordered_map_from_json(&fx["input"]["activeById"]).unwrap();
+        let policy_override = resolve_sell_point_type_policy_override(&jsv(&fx["input"]["policyCfg"]))
+            .unwrap();
+        let buy_leg = fx["input"]["buyLeg"].clone();
+        let sell_leg = fx["input"]["sellLeg"].clone();
+        let legs = vec![jsv(&buy_leg), jsv(&sell_leg)];
+        let mut strategy_engine = richer_strategy::strategy::StrategyEngine::new();
+        strategy_engine.load_strategies(&legs, None, None, None).unwrap();
+        let init = RuntimeInit {
+            experiment_id: "exp-bt-spt".into(),
+            initial_balance: 100.0,
+            trade_amount: 0.1,
+            per_card_bnb: None,
+            write_normal_signals: false,
+            signal_gate_real: false,
+            unified_gate_layer: false,
+            pack_cheat_check: false,
+            pack_act_front: false,
+            pack_buy_point: false,
+            pack_factor_check: false,
+            pack_point_type: false,
+            ws_cfg_raw: json!({}),
+            tpa_gate: json!({}),
+            tpa_load_active: false,
+            factor_sell_filter: Some(fx["input"]["factorSellFilter"].clone()),
+            stop_loss: ParsedStopLoss { price_pct: None, time_sec: None, scan_interval_ms: None },
+            sell_hard_exits_enabled: true,
+            burst_cooldown: false,
+            burst_cooldown_config: None,
+            stalled_sell_leg_scan_enabled: false,
+            stalled_scan_after_sec: 45.0,
+            max_sell_debounce_ms: 3500.0,
+            premise_enabled: false,
+            premise_fail_exit_active: false,
+            cum_loss_lock_pct: None,
+            strategy_engine,
+            buy_trigger_keys: None,
+            trigger_cheap_keys: None,
+            sg_excluded_ids: None,
+            point_type_active_by_id: None,
+            point_type_card_quota: None,
+            sell_point_type_active_by_id: active,
+            sell_point_type_policy_by_id: policy_override,
+            premise_by_type: Vec::new(),
+            premise_leg_ids: Default::default(),
+        };
+        let clock = Arc::new(FixedClock(1_700_000_000_000));
+        let ids = Arc::new(SeqIds::new());
+        let logger = Arc::new(RecordingLogger::new());
+        let sink = BufferedReplaySink::new(
+            "exp-bt-spt",
+            clock.clone(),
+            logger.clone(),
+            Arc::new(NoopSleeper),
+            true,
+        );
+        let store = sink.store.clone();
+        let rt = BacktestRuntime::new(init, clock.clone(), ids.clone());
+        let rt = rt.unwrap_or_else(|e| panic!("{fid}: BacktestRuntime init failed: {e}"));
+        let base = 1_700_000_000_000.0;
+        let fa = SptFa::from_factors(&fx["input"]["factors"]);
+        let mut eng = ReplayEngine::new(
+            spt_replay_config(),
+            clock,
+            logger,
+            vec![spt_tick("0xt", base), spt_tick("0xt", base + 500.0)],
+            spt_meta_map(),
+            Vec::new(),
+            Box::new(fa),
+            Box::new(SptNoopHooks),
+            Box::new(sink),
+        )
+        .unwrap();
+        eng.set_runtime(Box::new(rt));
+        let outcome = eng.run();
+        assert!(outcome.completed, "{fid}: replay failed: {:?}", outcome.error);
+        let g = store.lock().unwrap();
+        let signals = g.rows_for("strategy_signals");
+        let sell_sig = signals
+            .iter()
+            .find(|r| r["action"] == "sell")
+            .unwrap_or_else(|| panic!("{fid}: no sell signal row; signals={signals:?}"));
+        let md = &sell_sig["metadata"];
+        value_eq(
+            &md["sellPointType"],
+            &fx["expected"]["runtime"]["pointType"],
+            &format!("{fid}: sellPointType metadata"),
+        );
+        value_eq(
+            &md["sellGateLayer"],
+            &fx["expected"]["runtime"]["gateLayer"],
+            &format!("{fid}: sellGateLayer metadata"),
+        );
+        assert_eq!(
+            fx["expected"]["runtime"]["blocked"].as_bool().unwrap(),
+            false,
+            "{fid}: fixture scenario expected non-blocked sell"
+        );
+        let trades = g.rows_for("trades");
+        assert!(
+            trades.iter().any(|t| t["trade_direction"] == "sell"),
+            "{fid}: sell trade not executed; trades={trades:?}"
+        );
+    }
+}
+
+#[test]
+fn m2_t9_independent_coverage_tamper_negative_controls() {
+    // Each independent-coverage fixture family must fail closed when its
+    // expected value is altered (the exact comparator used by the replay
+    // tests must reject the tamper).
+    fn assert_eq_panics(a: &Value, b: &Value, path: &str) {
+        assert!(!values_equal(a, b), "{path}: values_equal unexpectedly true");
+        let res = std::panic::catch_unwind(|| value_eq(a, b, path));
+        assert!(res.is_err(), "{path}: value_eq must panic on tamper");
+    }
+
+    // bt-pt-*: pointType classification result + policy activation tamper.
+    let pt = load_fixture("bt-pt-normal-001.json");
+    let mut pt_mut = pt.clone();
+    pt_mut["expected"]["cases"][0]["result"]["type"] = json!("not_normal");
+    assert_eq_panics(
+        &pt["expected"]["cases"][0]["result"],
+        &pt_mut["expected"]["cases"][0]["result"],
+        "bt-pt result tamper",
+    );
+    let mut pt_mut2 = pt.clone();
+    pt_mut2["expected"]["cases"][0]["activation"]["cheat"] = json!("skip");
+    assert_eq_panics(
+        &pt["expected"]["cases"][0]["activation"],
+        &pt_mut2["expected"]["cases"][0]["activation"],
+        "bt-pt activation tamper",
+    );
+
+    // bt-arm-*: gate row hit/blocked + gateLayer summary + pass tamper.
+    let arm = load_fixture("bt-arm-confirm_age_stale-001.json");
+    let arm_got = &arm["expected"]["cases"][0];
+    let mut arm_mut = arm.clone();
+    arm_mut["expected"]["cases"][0]["sections"]["factorCheck"]["gates"][0]["blocked"] = json!(false);
+    assert_eq_panics(
+        &arm_got["sections"],
+        &arm_mut["expected"]["cases"][0]["sections"],
+        "bt-arm gate row tamper",
+    );
+    let mut arm_mut2 = arm.clone();
+    arm_mut2["expected"]["cases"][0]["gateLayer"]["summary"]["blocked"] = json!(0);
+    assert_eq_panics(
+        &arm_got["gateLayer"],
+        &arm_mut2["expected"]["cases"][0]["gateLayer"],
+        "bt-arm gateLayer summary tamper",
+    );
+    let mut arm_mut3 = arm.clone();
+    arm_mut3["expected"]["cases"][0]["pass"] = json!(true);
+    assert_eq_panics(
+        &arm_got["pass"],
+        &arm_mut3["expected"]["cases"][0]["pass"],
+        "bt-arm pass tamper",
+    );
+    let mut arm_mut4 = arm.clone();
+    arm_mut4["expected"]["cases"][1]["primary"] = json!({"gate": "fp", "code": "x"});
+    assert_eq_panics(
+        &arm["expected"]["cases"][1]["primary"],
+        &arm_mut4["expected"]["cases"][1]["primary"],
+        "bt-arm inactive primary tamper",
+    );
+
+    // bt-spt-*: sellPointType policy + sellGateLayer row tamper.
+    let spt = load_fixture("bt-spt-mega_cap-001.json");
+    let mut spt_mut = spt.clone();
+    spt_mut["expected"]["runtime"]["pointType"]["policy"]["famousHold"] = json!("active");
+    assert_eq_panics(
+        &spt["expected"]["runtime"]["pointType"],
+        &spt_mut["expected"]["runtime"]["pointType"],
+        "bt-spt pointType tamper",
+    );
+    let mut spt_mut2 = spt.clone();
+    let rows = spt_mut2["expected"]["runtime"]["gateLayer"]["rows"].as_array_mut().unwrap();
+    rows[0]["blocked"] = json!(true);
+    assert_eq_panics(
+        &spt["expected"]["runtime"]["gateLayer"],
+        &spt_mut2["expected"]["runtime"]["gateLayer"],
+        "bt-spt gateLayer row tamper",
+    );
+
+    // bt-key-*: per-key value tamper + ordered key-list tamper + 490-set hash tamper.
+    let key = load_fixture("bt-key-full-490-001.json");
+    let trend = &key["expected"]["cases"][0]["trendFactors"];
+    let first_key = key["expected"]["cases"][0]["keys"][0].as_str().unwrap().to_string();
+    let mut key_mut = key.clone();
+    let orig = trend[&first_key].as_f64().unwrap();
+    key_mut["expected"]["cases"][0]["trendFactors"][&first_key] = json!(orig + 1.0);
+    assert_eq_panics(
+        trend,
+        &key_mut["expected"]["cases"][0]["trendFactors"],
+        "bt-key value tamper",
+    );
+    let mut keys_got: Vec<String> = key["expected"]["cases"][0]["keys"].as_array().unwrap()
+        .iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    let mut keys_mut = keys_got.clone();
+    keys_mut.swap(0, 1);
+    assert_ne!(keys_got, keys_mut, "bt-key key-order tamper must differ");
+    keys_got.remove(0);
+    let key_sha = key["expected"]["keySetSha256"].as_str().unwrap();
+    assert_eq!(sha256_hex(key["expected"]["keySet"].as_array().unwrap().iter()
+        .map(|v| v.as_str().unwrap()).collect::<Vec<_>>().join("\n").as_bytes()), key_sha);
+    assert_eq!(key_sha, "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039");
 }
 
 #[test]

@@ -1,0 +1,1511 @@
+{
+  "fixtureId": "bt-pt-market_maker_late_pit-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "market_maker_late_pit": [
+        "bt-pt-market_maker_late_pit-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:market_maker_late_pit": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": true,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_market_maker_late_pit_hit",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_market_maker_late_pit_miss",
+        "factors": {
+          "tokenAgeSec": 119,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_120",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_119_999",
+        "factors": {
+          "tokenAgeSec": 119.999,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_449_999",
+        "factors": {
+          "tokenAgeSec": 449.999,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 449.999,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_450",
+        "factors": {
+          "tokenAgeSec": 450,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_chg30_10",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_chg30_9_999",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 9.999,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_priceVsMean180_10",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_priceVsMean180_9_999",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 9.999,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_ath_300",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_ath_300_001",
+        "factors": {
+          "tokenAgeSec": 120,
+          "lifetimeTradeVolumeBnb": 4.8,
+          "actTotalBnb": 2.5,
+          "actTotalBnb30s": 2.5,
+          "actTotalBnb60s": 4,
+          "actTradesPerSec": 2.5,
+          "actTradesPerSec30s": 1.5,
+          "blockGapLe1Pct16": 80,
+          "blockGapLe1Pct64": 60,
+          "bundle2WalletBnbShareWin32Pct": 60,
+          "firstBlockBuySupplyPct": 24.999,
+          "tradedBlkWin60s": 16,
+          "minMaxBlockSpan": 8,
+          "priceVsMean180Pct": 10,
+          "chg30Pct": 10,
+          "athVsLaunchPct": 300.001,
+          "currentVsLaunchPct": 300
+        },
+        "activeRef": "isolate:market_maker_late_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_market_maker_late_pit_hit",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_market_maker_late_pit_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_120",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_119_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_449_999",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 449.999,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_age_450",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_chg30_10",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_chg30_9_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_priceVsMean180_10",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_priceVsMean180_9_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_ath_300",
+        "result": {
+          "type": "market_maker_late_pit",
+          "label": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_late_no_pit_drop",
+              "mm_exact_roundtrip",
+              "mm_micro_bundle_streak",
+              "mm_uniform_buy_amount",
+              "mm_dev_partial_sell",
+              "mm_recent_block_rise",
+              "mm_top2_bundle_hold_low",
+              "mm_late_weak_rebound_pit",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 120,
+            "lifetimeTradeVolumeBnb": 4.8,
+            "actTotalBnb": 2.5,
+            "actTotalBnb30s": 2.5,
+            "actTotalBnb60s": 4,
+            "actTradesPerSec": 2.5,
+            "actTradesPerSec30s": 1.5,
+            "blockGapLe1Pct16": 80,
+            "blockGapLe1Pct64": 60,
+            "bundle2WalletBnbShareWin32Pct": 60,
+            "firstBlockBuySupplyPct": 24.999,
+            "tradedBlkWin60s": 16,
+            "minMaxBlockSpan": 8,
+            "priceVsMean180Pct": 10,
+            "chg30Pct": 10,
+            "athVsLaunchPct": 300,
+            "currentVsLaunchPct": 300
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_late_no_pit_drop",
+            "mm_exact_roundtrip",
+            "mm_micro_bundle_streak",
+            "mm_uniform_buy_amount",
+            "mm_dev_partial_sell",
+            "mm_recent_block_rise",
+            "mm_top2_bundle_hold_low",
+            "mm_late_weak_rebound_pit",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_market_maker_late_pit_ath_300_001",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}

@@ -441,7 +441,35 @@ const m2AllGatePass = missingTotal(diffs.m2BacktestAll) === 0;
 const indirectGatePass = missingTotal(diffs.indirectM1M3M5) === 0;
 const unionGatePass = missingTotal(diffs.union) === 0;
 const consistencyPass = registryCheck.pass && m2IndexConsistency.pass && m5Consistency.pass && indirectErrors.length === 0;
-const pass = consistencyPass && m2T9GatePass && m2AllGatePass && unionGatePass;
+const coveragePass = consistencyPass && m2T9GatePass && m2AllGatePass && unionGatePass;
+
+// Independent M2-T9 fixture kinds (coverage gate only; does not claim full Gate acceptance).
+const m2T9KindBreakdown = {
+    pointTypeFixtures: m2T9Fixtures.filter((f) => f.id.startsWith('bt-pt-')).length,
+    sellPointTypeFixtures: m2T9Fixtures.filter((f) => f.id.startsWith('bt-spt-')).length,
+    gateArmFixtures: m2T9Fixtures.filter((f) => f.id.startsWith('bt-arm-')).length,
+    factorKeyFixtures: m2T9Fixtures.filter((f) => f.id.startsWith('bt-key-')).length,
+    baseT9Fixtures: m2T9Fixtures.filter((f) => f.id.startsWith('bt-t9-') || f.id.startsWith('bt-quirk-')).length,
+    other: m2T9Fixtures.filter((f) => !/^(bt-pt-|bt-spt-|bt-arm-|bt-key-|bt-t9-|bt-quirk-)/.test(f.id)).length,
+};
+const m2T9IndependentScope = {
+    pointTypes: 'bt-pt-<id>-001 (29): real JS classifyPointType + resolveGateActivation/gateUsage oracle; Rust replays richer_strategy::classify_point_type (the M2 backtest buy-path classifier) + M3 gate_layer activation/usage over hit+near-miss cases (171 cases).',
+    sellPointTypes: 'bt-spt-<id>-001 (7) + bt-spt-active-fallback-001: real JS classifySellPointType / policy override / judgeSellGateLayer oracle; Rust replays both pure classification/policy validation and the real M2 ReplayEngine+BacktestRuntime buy->sell path asserting sell signal metadata.sellPointType/sellGateLayer.',
+    gateArms: 'bt-arm-<code>-001 (119): each fixture has hit (arm activated+hit+blocked) and inactive (FP pruned, no gate row, pass) cases recorded from real JS evaluateFactorPreBuy (assessed wrap) + decideGateLayer/buildGateLayerSection. Rust replays through the M2 gate-layer seam evaluate_gate_layer_pure + FactorChecksGateKernel + real BuyPointCheckService(prebuilt) + FactorChecksPreBuyJudge; asserts five sections/gateLayer/rows/metaUpdate/activation/usage and zero AF/cheat/TPA/BP calls for pruned gates. Scope limitation: prebuilt snapshot seam, not full ReplayEngine tick->snapshot rebuild for each arm.',
+    factorKeys: 'bt-key-full-490-001 + bt-key-types-001: all 490 FA keys (+2 shadow keys) recorded from real JS FactorBuilder.buildFactorValuesForTimeSeries; Rust builds richer_fa::FactorMap, runs the M2 adapter chain adapter_for_frame -> factor_results_to_jsval -> build_factor_values_for_time_series and asserts ordered 492 keys, exact values/types and 490-key set sha 07d95b...5039.',
+    baseT9Fixtures: 'Existing 7 M2-T9 infrastructure fixtures (pure/block-clock/tick-object/mainloop/graduation/failed/stop) — no coverage claims.',
+    notClaimed: 'This fixture coverage gate does NOT claim full M2-T9 Gate acceptance: 182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures, full ReplayEngine tick replay for all 119 arms/29 pointTypes, real M1-T4+M3+M5 end-to-end Gate, IdKind/idScript full-site recording and compare.cjs backtest support remain open.',
+};
+const remainingFullGateGaps = [
+    '182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures and js-vs-rust full output diff are not done',
+    'Full ReplayEngine tick->snapshot rebuild per pointType/arm (bt-pt classifications are classifier-stage; bt-arm fixtures use the gate-layer prebuilt-snapshot seam) is not done',
+    'Real M1-T4 FA + M3 analysis/gate + M5 shared-module end-to-end Gate (non-oracle-stub) is not run',
+    'IdKind/idScript full site recording not implemented (recorder fail-fasts on random/UUID; idScript={} asserted); compare.cjs backtest-fixture support not landed',
+    'Standalone row-exact T5/T6/T7 scenario fixtures (full signals/trades/snapshots/stats per scenario with scripted ids/clock) are not recorded beyond the bt-spt runtime metadata scenarios',
+];
+const coverageComplete = coveragePass;
+const fullGateComplete = false; // full M2-T9 Gate acceptance still open (see remainingFullGateGaps)
+const pass = coveragePass; // pass == fixture coverage differential gate
 
 const report = {
     schemaVersion: 1,
@@ -451,9 +479,13 @@ const report = {
     matrixBaselineCommit: MATRIX.baselineCommit || null,
     expectedCounts: EXPECTED_COUNTS,
     pass,
-    complete: pass,
-    status: pass ? 'PASS' : 'INCOMPLETE_DIFF',
-    honestDiffNote: 'pass is true only when M2-T9 independent, all-M2 and union coverage diffs are all empty and registry/index consistency is clean. M2-T9 small fixtures currently register empty coverage (infrastructure fixtures); the gap is reported, not masked.',
+    coverageComplete,
+    complete: coverageComplete && fullGateComplete,
+    fullGateComplete,
+    fullGateStatus: fullGateComplete ? 'PASS' : 'INCOMPLETE',
+    status: pass ? 'COVERAGE_PASS_FULL_T9_INCOMPLETE' : 'INCOMPLETE_DIFF',
+    honestDiffNote: 'pass/coverageComplete refer ONLY to the fixture coverage differential gate (M2-T9 independent / all-M2 / union diffs empty + registry/index consistency). complete/fullGateComplete stay false while 182 large windows, full ReplayEngine per-arm/pointType replay and the real M1-T4+M3+M5 end-to-end Gate remain open (see remainingFullGateGaps/knownGaps).',
+    remainingFullGateGaps,
     registryCrossCheck: registryCheck,
     m2Fixtures: {
         index: 'rust/fixtures/backtest/fixture-index.json',
@@ -494,15 +526,26 @@ const report = {
         },
     ],
     knownGaps: [
-        'M2-T9 independent coverage for 29 pointTypes / 7 sellPointTypes / 119 gateArms / 490 factorKeys is still 0/0/0/0 (bt-pt-*/bt-spt-*/bt-arm-*/bt-key-* fixtures missing)',
-        'rust/fixtures/backtest default compare.cjs backtest-fixture extension is not landed; T9 small fixtures are replayed by Rust m2_t9_fixtures.rs only',
-        '182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures and real M1-T4+M3+M5 end-to-end Gate are not done',
+        'Full M2-T9 Gate remains INCOMPLETE despite coverage diff=0: 182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures and js-vs-rust full output diff are not done',
+        'bt-arm-* fixtures replay the M2 gate-layer prebuilt-snapshot seam (evaluate_gate_layer_pure + real BuyPointCheckService prebuilt + FactorChecksPreBuyJudge), not full ReplayEngine tick->snapshot rebuild per arm; bt-pt-* are classifier-stage, bt-key-* are factor-adapter-stage',
+        'Real M1-T4 FA + M3 analysis/gate + M5 shared-module end-to-end Gate (non-oracle-stub) is not run',
+        'Standalone row-exact T5/T6/T7 scenario fixtures (full signals/trades/snapshots/stats with scripted ids/clock) are not recorded beyond the bt-spt buy->sell runtime metadata scenarios',
+        'rust/fixtures/backtest compare.cjs backtest-fixture extension is not landed; T9 fixtures are replayed by Rust m2_t9_fixtures.rs only',
         'Full §7.3 skeleton fields are not used by M2 small-slice lightweight fixtures (config/dbScript/settleScript/traces/expect/observation)',
         'IdKind/idScript full site recording not exercised; random/UUID calls fail-fast; idScript={} asserted',
     ],
     backtestCoverage: {
         m2T9Independent: {
             fixtures: m2T9Fixtures.map((f) => f.id),
+            kindBreakdown: m2T9KindBreakdown,
+            scope: m2T9IndependentScope,
+            executedBy: 'rust/crates/richer-backtest/tests/m2_t9_fixtures.rs (m2_t9_independent_* tests: point_types/replay, gate_arms/replay, factor_keys/replay, sell_point_types classify/policy + runtime replay, coverage tamper negative controls)',
+            coveredCounts: {
+                pointTypes: m2T9Coverage.pointTypes.covered,
+                sellPointTypes: m2T9Coverage.sellPointTypes.covered,
+                gateArms: m2T9Coverage.gateArms.covered,
+                factorKeys: m2T9Coverage.factorKeys.covered,
+            },
             coverage: m2T9Coverage,
             missingTotal: missingTotal(diffs.m2T9Independent),
             gatePass: m2T9GatePass,
@@ -540,7 +583,7 @@ const report = {
         Object.fromEntries(SECTIONS.map((sec) => [sec, d[sec].length])),
     ])),
     summary: pass
-        ? 'PASS: coverage diff=0 for M2-T9 independent, all-M2 and union; registry/index consistency OK'
+        ? `COVERAGE PASS (diff=0 for M2-T9 independent, all-M2 and union; registry/index consistency OK); FULL M2-T9 GATE ${fullGateComplete ? 'PASS' : 'INCOMPLETE'} (remaining gaps: ${remainingFullGateGaps.length})`
         : `INCOMPLETE (honest diff): m2T9Independent missing pt=${diffs.m2T9Independent.pointTypes.length}/spt=${diffs.m2T9Independent.sellPointTypes.length}/arms=${diffs.m2T9Independent.gateArms.length}/keys=${diffs.m2T9Independent.factorKeys.length}; `
           + `m2BacktestAll missing ${diffs.m2BacktestAll.pointTypes.length}/${diffs.m2BacktestAll.sellPointTypes.length}/${diffs.m2BacktestAll.gateArms.length}/${diffs.m2BacktestAll.factorKeys.length}; `
           + `indirect(M1/M3/M5) covered ${indirectCoverage.pointTypes.covered}/${indirectCoverage.sellPointTypes.covered}/${indirectCoverage.gateArms.covered}/${indirectCoverage.factorKeys.covered} (missing ${diffs.indirectM1M3M5.pointTypes.length}/${diffs.indirectM1M3M5.sellPointTypes.length}/${diffs.indirectM1M3M5.gateArms.length}/${diffs.indirectM1M3M5.factorKeys.length}); `

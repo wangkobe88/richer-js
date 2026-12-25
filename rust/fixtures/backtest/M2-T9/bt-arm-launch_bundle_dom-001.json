@@ -1,0 +1,448 @@
+{
+  "fixtureId": "bt-arm-launch_bundle_dom-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {
+      "launch_bundle_dom": [
+        "bt-arm-launch_bundle_dom-001"
+      ]
+    },
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "gate_layer_arm",
+    "token": {
+      "token": "0x1111111111111111111111111111111111111111",
+      "symbol": "ARM",
+      "name": "Arm Probe",
+      "platform": "fourmeme",
+      "createdAt": 1700000000,
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "faState": {
+      "totalSupply": 1000000,
+      "platform": "fourmeme",
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "strategy": {
+      "id": "bt_arm_probe",
+      "name": "BT Arm Probe",
+      "action": "buy"
+    },
+    "signalId": "sig-bt-arm-launch_bundle_dom-001",
+    "experimentId": "exp-bt-arm",
+    "prep": {
+      "anchorTickCount": 3,
+      "capped": false
+    },
+    "source": {
+      "file": "fp_arms_boundary.json",
+      "fixtureId": "fp_arms_boundary",
+      "expectId": "arm_launch_bundle_dom__hit"
+    },
+    "cases": [
+      {
+        "name": "hit",
+        "policy": {
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip",
+          "factorCheckArms": "skip",
+          "factorCheckArmActivate": [
+            "launch_bundle_dom"
+          ]
+        },
+        "snapshot": {
+          "ticks": [
+            {
+              "dt": 400
+            }
+          ],
+          "wallets": [
+            {
+              "maxBuyBnb": 0.2994
+            }
+          ],
+          "buyDerived": {
+            "activity": {
+              "nearTail10BuyN": 3,
+              "nearTail10SellBnb": 0.2
+            },
+            "launchSquad": {
+              "domPct": 30
+            }
+          },
+          "cheatDerived": {}
+        },
+        "trendFactors": {}
+      },
+      {
+        "name": "inactive",
+        "policy": {
+          "factorCheckArms": "skip",
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip"
+        },
+        "snapshot": {},
+        "trendFactors": {}
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "hit",
+        "pass": false,
+        "reason": "因子门拒买（launch_bundle_dom）",
+        "primary": {
+          "gate": "fp",
+          "code": "factor_gate_launch_bundle_dom"
+        },
+        "t189SbwBurst": false,
+        "statusUpdate": {
+          "message": "因子门拒买: launch_bundle_dom",
+          "reason": "factor_gate_launch_bundle_dom"
+        },
+        "faProjection": {
+          "blocked": 1,
+          "reason": "launch_bundle_dom"
+        },
+        "sections": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "launch_bundle_dom",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "launch_bundle_dom"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "organized",
+                "id": "launch_bundle_dom",
+                "label": "组织性·开盘捆绑块占比过高（断头台前兆）",
+                "value": "捆绑块占开盘买入30%",
+                "line": "开盘捆绑块占窗买>=30%（出生窗内 ≥5 尘线钱包同块买入的金额 ÷ 出生窗总买入——开盘团伙扫筹→拉高→瀑布砸盘前兆；与 launch_squad 差在不管首2s 钱包数——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "launch_bundle_dom",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "launch_bundle_dom"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": false,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [
+              "launch_bundle_dom"
+            ],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 1,
+            "activated": 1,
+            "hit": 1,
+            "blocked": 1,
+            "valueGates": 0
+          },
+          "primary": {
+            "gate": "fp",
+            "code": "factor_gate_launch_bundle_dom"
+          }
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "launch_bundle_dom",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "launch_bundle_dom"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "organized",
+                "id": "launch_bundle_dom",
+                "label": "组织性·开盘捆绑块占比过高（断头台前兆）",
+                "value": "捆绑块占开盘买入30%",
+                "line": "开盘捆绑块占窗买>=30%（出生窗内 ≥5 尘线钱包同块买入的金额 ÷ 出生窗总买入——开盘团伙扫筹→拉高→瀑布砸盘前兆；与 launch_squad 差在不管首2s 钱包数——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "launch_bundle_dom",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "launch_bundle_dom"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": false,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [
+                "launch_bundle_dom"
+              ],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 1,
+              "activated": 1,
+              "hit": 1,
+              "blocked": 1,
+              "valueGates": 0
+            },
+            "primary": {
+              "gate": "fp",
+              "code": "factor_gate_launch_bundle_dom"
+            }
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "launch_bundle_dom"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      },
+      {
+        "name": "inactive",
+        "pass": true,
+        "reason": null,
+        "primary": null,
+        "t189SbwBurst": false,
+        "statusUpdate": null,
+        "faProjection": null,
+        "sections": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": true,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 0,
+            "activated": 0,
+            "hit": 0,
+            "blocked": 0,
+            "valueGates": 0
+          },
+          "primary": null
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": true,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 0,
+              "activated": 0,
+              "hit": 0,
+              "blocked": 0,
+              "valueGates": 0
+            },
+            "primary": null
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": false,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      }
+    ],
+    "notes": "M2 gate-layer seam oracle (real JS evaluateFactorPreBuy wrapped as BuyPointCheckService assessed + real gate-layer decideGateLayer/buildGateLayerSection; source fp_arms_boundary.json#arm_launch_bundle_dom__hit; skip+factorCheckArmActivate (armed mode)). prep is synthetic prebuilt {ok:true,snapshot,pull.anchorTickCount=3,capped:false} (mirrors BuyPointCheckService.prepareGateLayer ok shape; no tick->snapshot rebuild). Rust replay calls evaluate_gate_layer_pure + FactorChecksGateKernel + real BuyPointCheckService(prebuilt) + FactorChecksPreBuyJudge with that snapshot, asserts five sections/gateLayer/rows/pass/metaUpdate/activation/usage and zero AF/cheat/BP/TPA service calls for pruned gates."
+  },
+  "expectMode": "exact"
+}

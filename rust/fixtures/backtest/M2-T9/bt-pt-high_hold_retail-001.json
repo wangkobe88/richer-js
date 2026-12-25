@@ -1,0 +1,335 @@
+{
+  "fixtureId": "bt-pt-high_hold_retail-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "high_hold_retail": [
+        "bt-pt-high_hold_retail-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:high_hold_retail": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": true,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_high_hold_retail_hit",
+        "factors": {
+          "tokenAgeSec": 180,
+          "minMcap180s": 10,
+          "relTrades180s": 6,
+          "marketCap": 25,
+          "holdersExDust": 15,
+          "famousLifetimeBuyN": 1,
+          "firstBlockBuySupplyPct": 28.999,
+          "maxBlockBuyWallets": 14.999,
+          "actTotalBnb30s": 4.5,
+          "anchorTickIsBuy": 1,
+          "chg5Pct": 0,
+          "fallLegSec": 14.999,
+          "riseLegAmplPct": 7
+        },
+        "activeRef": "isolate:high_hold_retail",
+        "result": {
+          "type": "high_hold_retail",
+          "label": "高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "hhr_price_vs_mean180_low",
+              "high_hold_peak_dry",
+              "high_hold_long_gap",
+              "high_hold_60s_band",
+              "high_hold_mean180_premium",
+              "high_hold_thin_roundtrip",
+              "high_hold_thin_turnover",
+              "high_hold_ma60_deep_fall",
+              "high_hold_near_peak_high_cap",
+              "high_hold_holder_shrink",
+              "high_hold_gap90",
+              "high_hold_launch_mcap_dump",
+              "high_hold_sell_tick_heavy",
+              "high_hold_act90_heavy",
+              "high_hold_anchor_whale_buy",
+              "high_hold_net_buy_negative",
+              "high_hold_sybil_cluster_overhang",
+              "high_hold_burst_wave_sell_heavy",
+              "high_hold_launch_big_buy_thin",
+              "high_hold_rise_concentration_low"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 180,
+            "minMcap180s": 10,
+            "relTrades180s": 6,
+            "marketCap": 25,
+            "holdersExDust": 15,
+            "famousLifetimeBuyN": 1,
+            "firstBlockBuySupplyPct": 28.999,
+            "maxBlockBuyWallets": 14.999,
+            "actTotalBnb30s": 4.5,
+            "anchorTickIsBuy": 1,
+            "chg5Pct": 0,
+            "fallLegSec": 14.999,
+            "riseLegAmplPct": 7
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "hhr_price_vs_mean180_low",
+            "high_hold_peak_dry",
+            "high_hold_long_gap",
+            "high_hold_60s_band",
+            "high_hold_mean180_premium",
+            "high_hold_thin_roundtrip",
+            "high_hold_thin_turnover",
+            "high_hold_ma60_deep_fall",
+            "high_hold_near_peak_high_cap",
+            "high_hold_holder_shrink",
+            "high_hold_gap90",
+            "high_hold_launch_mcap_dump",
+            "high_hold_sell_tick_heavy",
+            "high_hold_act90_heavy",
+            "high_hold_anchor_whale_buy",
+            "high_hold_net_buy_negative",
+            "high_hold_sybil_cluster_overhang",
+            "high_hold_burst_wave_sell_heavy",
+            "high_hold_launch_big_buy_thin",
+            "high_hold_rise_concentration_low"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_high_hold_retail_miss",
+        "factors": {
+          "tokenAgeSec": 179,
+          "minMcap180s": 10,
+          "relTrades180s": 6,
+          "marketCap": 25,
+          "holdersExDust": 15,
+          "famousLifetimeBuyN": 1,
+          "firstBlockBuySupplyPct": 28.999,
+          "maxBlockBuyWallets": 14.999,
+          "actTotalBnb30s": 4.5,
+          "anchorTickIsBuy": 1,
+          "chg5Pct": 0,
+          "fallLegSec": 14.999,
+          "riseLegAmplPct": 7
+        },
+        "activeRef": "isolate:high_hold_retail",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_high_hold_retail_hit",
+        "result": {
+          "type": "high_hold_retail",
+          "label": "高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "hhr_price_vs_mean180_low",
+              "high_hold_peak_dry",
+              "high_hold_long_gap",
+              "high_hold_60s_band",
+              "high_hold_mean180_premium",
+              "high_hold_thin_roundtrip",
+              "high_hold_thin_turnover",
+              "high_hold_ma60_deep_fall",
+              "high_hold_near_peak_high_cap",
+              "high_hold_holder_shrink",
+              "high_hold_gap90",
+              "high_hold_launch_mcap_dump",
+              "high_hold_sell_tick_heavy",
+              "high_hold_act90_heavy",
+              "high_hold_anchor_whale_buy",
+              "high_hold_net_buy_negative",
+              "high_hold_sybil_cluster_overhang",
+              "high_hold_burst_wave_sell_heavy",
+              "high_hold_launch_big_buy_thin",
+              "high_hold_rise_concentration_low"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 180,
+            "minMcap180s": 10,
+            "relTrades180s": 6,
+            "marketCap": 25,
+            "holdersExDust": 15,
+            "famousLifetimeBuyN": 1,
+            "firstBlockBuySupplyPct": 28.999,
+            "maxBlockBuyWallets": 14.999,
+            "actTotalBnb30s": 4.5,
+            "anchorTickIsBuy": 1,
+            "chg5Pct": 0,
+            "fallLegSec": 14.999,
+            "riseLegAmplPct": 7
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "hhr_price_vs_mean180_low",
+            "high_hold_peak_dry",
+            "high_hold_long_gap",
+            "high_hold_60s_band",
+            "high_hold_mean180_premium",
+            "high_hold_thin_roundtrip",
+            "high_hold_thin_turnover",
+            "high_hold_ma60_deep_fall",
+            "high_hold_near_peak_high_cap",
+            "high_hold_holder_shrink",
+            "high_hold_gap90",
+            "high_hold_launch_mcap_dump",
+            "high_hold_sell_tick_heavy",
+            "high_hold_act90_heavy",
+            "high_hold_anchor_whale_buy",
+            "high_hold_net_buy_negative",
+            "high_hold_sybil_cluster_overhang",
+            "high_hold_burst_wave_sell_heavy",
+            "high_hold_launch_big_buy_thin",
+            "high_hold_rise_concentration_low"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_high_hold_retail_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}

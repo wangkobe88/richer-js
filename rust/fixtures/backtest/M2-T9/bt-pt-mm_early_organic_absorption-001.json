@@ -1,0 +1,279 @@
+{
+  "fixtureId": "bt-pt-mm_early_organic_absorption-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "mm_early_organic_absorption": [
+        "bt-pt-mm_early_organic_absorption-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:mm_early_organic_absorption": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": true,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_mm_early_organic_absorption_hit",
+        "factors": {
+          "tokenAgeSec": 3,
+          "secSinceOrganicShape": 20,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:mm_early_organic_absorption",
+        "result": {
+          "type": "mm_early_organic_absorption",
+          "label": "做市币-早买·多渠道强动能·organic形状后20~30s承接帧（最近一次 organic 满足在20~30秒前 + 连续卖主块 + 承接块：块成交额≥0.3/卖占比≤70/无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_heavy_sell_pressure",
+              "mm_giant_buy_block",
+              "mm_big_buyer_dumping",
+              "mm_dev_partial_sell",
+              "mm_exact_roundtrip",
+              "mm_thin_main_blocks",
+              "mm_holder_stall",
+              "mm_holder_recent4_no_growth",
+              "mm_early_huge_block_buy",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant",
+              "organic_dev_selfbuy_high",
+              "organic_max_block_buy_wallets_low"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 3,
+            "secSinceOrganicShape": 20,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_heavy_sell_pressure",
+            "mm_giant_buy_block",
+            "mm_big_buyer_dumping",
+            "mm_dev_partial_sell",
+            "mm_exact_roundtrip",
+            "mm_thin_main_blocks",
+            "mm_holder_stall",
+            "mm_holder_recent4_no_growth",
+            "mm_early_huge_block_buy",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant",
+            "organic_dev_selfbuy_high",
+            "organic_max_block_buy_wallets_low"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_mm_early_organic_absorption_miss",
+        "factors": {
+          "tokenAgeSec": 2,
+          "secSinceOrganicShape": 20,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:mm_early_organic_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_mm_early_organic_absorption_hit",
+        "result": {
+          "type": "mm_early_organic_absorption",
+          "label": "做市币-早买·多渠道强动能·organic形状后20~30s承接帧（最近一次 organic 满足在20~30秒前 + 连续卖主块 + 承接块：块成交额≥0.3/卖占比≤70/无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "mm_heavy_sell_pressure",
+              "mm_giant_buy_block",
+              "mm_big_buyer_dumping",
+              "mm_dev_partial_sell",
+              "mm_exact_roundtrip",
+              "mm_thin_main_blocks",
+              "mm_holder_stall",
+              "mm_holder_recent4_no_growth",
+              "mm_early_huge_block_buy",
+              "mm_small_bundle_share_high",
+              "mm_post_peak_small_buy_dominant",
+              "organic_dev_selfbuy_high",
+              "organic_max_block_buy_wallets_low"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 3,
+            "secSinceOrganicShape": 20,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_heavy_sell_pressure",
+            "mm_giant_buy_block",
+            "mm_big_buyer_dumping",
+            "mm_dev_partial_sell",
+            "mm_exact_roundtrip",
+            "mm_thin_main_blocks",
+            "mm_holder_stall",
+            "mm_holder_recent4_no_growth",
+            "mm_early_huge_block_buy",
+            "mm_small_bundle_share_high",
+            "mm_post_peak_small_buy_dominant",
+            "organic_dev_selfbuy_high",
+            "organic_max_block_buy_wallets_low"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_mm_early_organic_absorption_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}
