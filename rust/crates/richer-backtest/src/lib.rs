@@ -23,6 +23,7 @@ pub mod js_json;
 pub mod logging;
 pub mod parallel_plan;
 pub mod prebuy;
+pub mod prod;
 pub mod pure;
 pub mod replay;
 pub mod runtime;

@@ -5,7 +5,7 @@
 //! File: `logs/experiment-<expId>-<UTC YYYY-MM-DD>.log` (append UTF-8).
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use richer_backtest::logging::{LogLevel, Logger as BacktestLogger};
 use richer_backtest::time_iso;
@@ -34,11 +34,39 @@ fn level_weight(level: &str) -> u8 {
     }
 }
 
+pub enum LogClockRef<'a> {
+    Borrowed(&'a dyn LogClock),
+    Owned(Arc<dyn LogClock>),
+}
+
+impl LogClockRef<'_> {
+    fn get(&self) -> &dyn LogClock {
+        match self {
+            LogClockRef::Borrowed(c) => *c,
+            LogClockRef::Owned(c) => &**c,
+        }
+    }
+}
+
+pub enum LogOutputRef<'a> {
+    Borrowed(&'a dyn LogOutput),
+    Owned(Arc<dyn LogOutput>),
+}
+
+impl LogOutputRef<'_> {
+    fn get(&self) -> &dyn LogOutput {
+        match self {
+            LogOutputRef::Borrowed(o) => *o,
+            LogOutputRef::Owned(o) => &**o,
+        }
+    }
+}
+
 pub struct FileLogger<'a> {
     pub dir: String,
     pub experiment_id: String,
-    clock: &'a dyn LogClock,
-    output: &'a dyn LogOutput,
+    clock: LogClockRef<'a>,
+    output: LogOutputRef<'a>,
     min_level: Option<u8>,
     echo_cache: Mutex<HashMap<String, bool>>,
 }
@@ -64,8 +92,34 @@ impl<'a> FileLogger<'a> {
         Ok(FileLogger {
             dir,
             experiment_id,
-            clock,
-            output,
+            clock: LogClockRef::Borrowed(clock),
+            output: LogOutputRef::Borrowed(output),
+            min_level: None,
+            echo_cache: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// Owned-dependency constructor (`FileLogger<'static>`, usable behind Arc
+    /// for the production backtest engine which stores `Arc<dyn Logger>`).
+    pub fn new_owned(
+        dir: impl Into<String>,
+        experiment_id: impl Into<String>,
+        clock: Arc<dyn LogClock>,
+        output: Arc<dyn LogOutput>,
+    ) -> Result<FileLogger<'static>, String> {
+        let dir = dir.into();
+        output.ensure_dir(&dir)?;
+        let experiment_id = experiment_id.into();
+        let experiment_id = if experiment_id.is_empty() {
+            "main".to_string()
+        } else {
+            experiment_id
+        };
+        Ok(FileLogger {
+            dir,
+            experiment_id,
+            clock: LogClockRef::Owned(clock),
+            output: LogOutputRef::Owned(output),
             min_level: None,
             echo_cache: Mutex::new(HashMap::new()),
         })
@@ -101,7 +155,7 @@ impl<'a> FileLogger<'a> {
                 return *v;
             }
         }
-        let disabled = self.output.same_inode_as_stdio(path);
+        let disabled = self.output.get().same_inode_as_stdio(path);
         if let Ok(mut cache) = self.echo_cache.lock() {
             cache.insert(path.to_string(), disabled);
         }
@@ -127,7 +181,7 @@ impl<'a> FileLogger<'a> {
             Some(e) if !e.is_empty() => e,
             _ => self.experiment_id.as_str(),
         };
-        let now_ms = self.clock.now_ms();
+        let now_ms = self.clock.get().now_ms();
         let timestamp = time_iso::to_iso_string(now_ms as f64)
             .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
         let module_info = if module.is_empty() {
@@ -149,16 +203,16 @@ impl<'a> FileLogger<'a> {
             timestamp, lvl, module_info, exp_info, message, data_str
         );
         let path = self.log_path_for(exp, now_ms);
-        if let Err(e) = self.output.append_log(&path, &format!("{}\n", line)) {
-            self.output
-                .print_stderr(&format!("Failed to write log: {}\n", e));
+        let output = self.output.get();
+        if let Err(e) = output.append_log(&path, &format!("{}\n", line)) {
+            output.print_stderr(&format!("Failed to write log: {}\n", e));
         }
         if self.echo_disabled(&path) {
             return;
         }
         match lvl.as_str() {
-            "ERROR" | "WARN" => self.output.print_stderr(&format!("{}\n", line)),
-            _ => self.output.print_stdout(&format!("{}\n", line)),
+            "ERROR" | "WARN" => output.print_stderr(&format!("{}\n", line)),
+            _ => output.print_stdout(&format!("{}\n", line)),
         }
     }
 

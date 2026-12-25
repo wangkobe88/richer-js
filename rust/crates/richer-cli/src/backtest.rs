@@ -35,6 +35,7 @@ use crate::runner::dispatch::resolve_richer_bin;
 pub struct BacktestArgs {
     pub experiment_id: String,
     pub force: bool,
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,11 +44,12 @@ pub enum ParsedBacktestArgs {
     Run(BacktestArgs),
 }
 
-pub const BACKTEST_USAGE: &str = "用法: richer-cli backtest -e <实验id> [--force]\n  -e, --experiment-id <id>  实验 id（argv 含 id，满足实例锁 OS cmdline 互操作）\n  --force                   非 initializing 时置 initializing 后启动（不清旧 signals/trades）";
+pub const BACKTEST_USAGE: &str = "用法: richer-cli backtest -e <实验id> [--force] [--dry-run]\n  -e, --experiment-id <id>  实验 id（argv 含 id，满足实例锁 OS cmdline 互操作）\n  --force                   非 initializing 时置 initializing 后启动（不清旧 signals/trades）\n  --dry-run                 只加载 + 策略包/Gate0/配置校验；不写状态、不启动回放";
 
 pub fn parse_backtest_args(args: &[String]) -> Result<ParsedBacktestArgs, String> {
     let mut experiment_id: Option<String> = None;
     let mut force = false;
+    let mut dry_run = false;
     let mut i = 0usize;
     while i < args.len() {
         let a = args[i].as_str();
@@ -55,6 +57,10 @@ pub fn parse_backtest_args(args: &[String]) -> Result<ParsedBacktestArgs, String
             "-h" | "--help" | "help" => return Ok(ParsedBacktestArgs::Help),
             "--force" => {
                 force = true;
+                i += 1;
+            }
+            "--dry-run" => {
+                dry_run = true;
                 i += 1;
             }
             "-e" | "--experiment-id" => {
@@ -94,6 +100,7 @@ pub fn parse_backtest_args(args: &[String]) -> Result<ParsedBacktestArgs, String
         Some(id) if !id.is_empty() => Ok(ParsedBacktestArgs::Run(BacktestArgs {
             experiment_id: id,
             force,
+            dry_run,
         })),
         _ => Err(format!("缺少实验 id（-e / --experiment-id）\n{}", BACKTEST_USAGE)),
     }
@@ -252,6 +259,14 @@ pub trait ExperimentRepository: Send + Sync {
     fn load_experiment(&self, id: &str) -> Result<Option<ExperimentRecord>, String>;
     fn update_status(&self, id: &str, update: &StatusUpdate) -> Result<(), String>;
     fn load_strategy_pack(&self, strategy_id: &str) -> Result<Option<PackRow>, String>;
+    /// Best-effort `config.strategyResolved` audit writeback (non-fatal).
+    fn update_config(
+        &self,
+        _id: &str,
+        _config: &serde_json::Value,
+    ) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// Startup-context injected into the engine (T2/T3 seam).
@@ -287,9 +302,19 @@ pub enum StartOutcome {
     ReplayFailed(String),
 }
 
-pub trait BacktestEngineRun: Send + Sync {
+pub trait BacktestEngineRun {
     fn initialize(&self, ctx: &EngineInitContext) -> Result<(), EngineStartError>;
     fn start(&self) -> Result<StartOutcome, EngineStartError>;
+    /// Validation-only dry-run (no writes / no start). Default delegates to initialize.
+    fn dry_run(&self, ctx: &EngineInitContext) -> Result<(), EngineStartError> {
+        self.initialize(ctx)
+    }
+    /// True when the engine's replay sink already writes terminal status/stats
+    /// (`completed`/`failed` + `experiments.stats`) inside `start()`; BacktestApp
+    /// then avoids a duplicate write (spec §5.2.5 "不双写").
+    fn terminal_status_handled_by_engine(&self) -> bool {
+        false
+    }
 }
 
 /// M2 skeleton engine: runs T1 Gate 0 + config validation + strategy pack
@@ -476,7 +501,7 @@ pub struct BacktestApp<'a> {
     pub lock_fs: &'a dyn LockFs,
     pub lock_process: &'a dyn LockProcess,
     pub clock: &'a dyn Clock,
-    pub logger: &'a FileLogger<'a>,
+    pub logger: &'a dyn richer_backtest::logging::Logger,
     pub output: &'a dyn LogOutput,
     pub base_config: Option<JsonValue>,
     pub env_frozen: bool,
@@ -521,17 +546,24 @@ impl<'a> BacktestApp<'a> {
             .update_status(id, &StatusUpdate::startup_failed(stopped_at))
     }
 
-    fn startup_fail(&self, id: &str, msg: &str, release_lock: bool) -> i32 {
+    fn startup_fail_mode(&self, id: &str, msg: &str, release_lock: bool, dry_run: bool) -> i32 {
         self.print_startup_failure(msg);
         if release_lock {
             let _ = release_experiment_lock(self.lock_fs, id);
         }
-        let _ = self.update_failed_startup(id);
+        if !dry_run {
+            let _ = self.update_failed_startup(id);
+        }
         1
+    }
+
+    fn startup_fail(&self, id: &str, msg: &str, release_lock: bool) -> i32 {
+        self.startup_fail_mode(id, msg, release_lock, false)
     }
 
     pub fn run(&self, args: &BacktestArgs) -> i32 {
         let id = args.experiment_id.as_str();
+        let dry_run = args.dry_run;
         let acquired_at = match self.iso(ClockSite::ObservationOnly) {
             Ok(s) => s,
             Err(e) => {
@@ -541,7 +573,7 @@ impl<'a> BacktestApp<'a> {
         };
         let lock = match acquire_experiment_lock(id, self.lock_fs, self.lock_process, &acquired_at) {
             Ok(v) => v,
-            Err(e) => return self.startup_fail(id, &e, true),
+            Err(e) => return self.startup_fail_mode(id, &e, true, dry_run),
         };
         if let AcquireResult::Denied(denied) = lock {
             self.print_startup_failure(&lock_denied_message(&denied));
@@ -551,23 +583,26 @@ impl<'a> BacktestApp<'a> {
         let record = match self.repo.load_experiment(id) {
             Ok(Some(r)) => r,
             Ok(None) => {
-                return self.startup_fail(id, &format!("实验不存在: {}", id), true)
+                return self.startup_fail_mode(id, &format!("实验不存在: {}", id), true, dry_run)
             }
-            Err(e) => return self.startup_fail(id, &e, true),
+            Err(e) => return self.startup_fail_mode(id, &e, true, dry_run),
         };
         if record.status != "initializing" {
             if args.force {
                 // JS main.js: `await experimentFactory.updateStatus(id,'initializing')`
                 // → payload `{status:'initializing'}` only (no updated_at, no
                 // Date call); updateStatus catches its own DB error and returns
-                // false and main.js does NOT abort on failure.
-                let _ = self.repo.update_status(id, &StatusUpdate::initializing());
+                // false and main.js does NOT abort on failure. --dry-run never
+                // writes status.
+                if !dry_run {
+                    let _ = self.repo.update_status(id, &StatusUpdate::initializing());
+                }
             } else {
                 let msg = format!(
                     "实验{}，不能启动。只有 initializing 状态的实验才能启动。使用 --force 强制重启。",
                     reason_for_status(&record.status)
                 );
-                return self.startup_fail(id, &msg, true);
+                return self.startup_fail_mode(id, &msg, true, dry_run);
             }
         }
 
@@ -576,7 +611,7 @@ impl<'a> BacktestApp<'a> {
                 "实验 {} 不是 backtest 模式（trading_mode={}）",
                 id, record.trading_mode
             );
-            return self.startup_fail(id, &msg, true);
+            return self.startup_fail_mode(id, &msg, true, dry_run);
         }
         let ctx = EngineInitContext {
             record: &record,
@@ -586,6 +621,21 @@ impl<'a> BacktestApp<'a> {
             clock: self.clock,
             ids: &NoopIds,
         };
+        if dry_run {
+            if let Err(e) = self.engine.dry_run(&ctx) {
+                return self.startup_fail_mode(id, &e.message, true, true);
+            }
+            let out = serde_json::json!({
+                "ok": true,
+                "dryRun": true,
+                "initialized": true,
+                "experimentId": id,
+                "tradingMode": "backtest",
+            });
+            self.output.print_stdout(&format!("{}\n", out));
+            let _ = release_experiment_lock(self.lock_fs, id);
+            return 0;
+        }
         if let Err(e) = self.engine.initialize(&ctx) {
             return self.startup_fail(id, &e.message, true);
         }
@@ -603,16 +653,31 @@ impl<'a> BacktestApp<'a> {
             .repo
             .update_status(id, &StatusUpdate::running(updated_at, started_at))
         {
-            return self.startup_fail(id, &e, true);
+            // JS `_updateExperimentStatus` catches its own DB error (log only,
+            // never throws) — startup continues with the replay loop.
+            self.logger.log(
+                richer_backtest::logging::LogLevel::Error,
+                Some(id),
+                "",
+                &format!("更新实验状态失败: {}", e),
+            );
         }
 
+        let terminal_handled = self.engine.terminal_status_handled_by_engine();
         match self.engine.start() {
             Ok(StartOutcome::Completed) => {
+                if terminal_handled {
+                    return 0;
+                }
                 let updated_at = match self.iso(ClockSite::ExperimentStatusUpdatedAt) {
                     Ok(s) => s,
                     Err(e) => {
-                        self.logger
-                            .error(Some(id), "", &format!("更新实验状态失败: {}", e));
+                        self.logger.log(
+                            richer_backtest::logging::LogLevel::Error,
+                            Some(id),
+                            "",
+                            &format!("更新实验状态失败: {}", e),
+                        );
                         return 0;
                     }
                 };
@@ -625,31 +690,60 @@ impl<'a> BacktestApp<'a> {
                         {
                             Ok(()) => final_status_set = true,
                             Err(e) => {
-                                self.logger
-                                    .error(Some(id), "", &format!("更新实验状态失败: {}", e));
+                                self.logger.log(
+                                    richer_backtest::logging::LogLevel::Error,
+                                    Some(id),
+                                    "",
+                                    &format!("更新实验状态失败: {}", e),
+                                );
                             }
                         }
                     }
                     Err(e) => {
-                        self.logger
-                            .error(Some(id), "", &format!("更新实验状态失败: {}", e));
+                        self.logger.log(
+                            richer_backtest::logging::LogLevel::Error,
+                            Some(id),
+                            "",
+                            &format!("更新实验状态失败: {}", e),
+                        );
                     }
                 }
                 if final_status_set {
-                    self.logger.info(Some(id), "", "实验终态: completed");
+                    self.logger.log(
+                        richer_backtest::logging::LogLevel::Info,
+                        Some(id),
+                        "",
+                        "实验终态: completed",
+                    );
                 }
                 0
             }
             Ok(StartOutcome::ReplayFailed(msg)) => {
-                self.logger
-                    .error(Some(id), "", &format!("❌ 回放执行失败: {}", msg));
+                if terminal_handled {
+                    return 0;
+                }
+                self.logger.log(
+                    richer_backtest::logging::LogLevel::Error,
+                    Some(id),
+                    "",
+                    &format!("❌ 回放执行失败: {}", msg),
+                );
                 match self.update_failed(id) {
                     Ok(()) => {
-                        self.logger.info(Some(id), "", "实验终态: failed");
+                        self.logger.log(
+                            richer_backtest::logging::LogLevel::Info,
+                            Some(id),
+                            "",
+                            "实验终态: failed",
+                        );
                     }
                     Err(e) => {
-                        self.logger
-                            .error(Some(id), "", &format!("更新实验状态失败: {}", e));
+                        self.logger.log(
+                            richer_backtest::logging::LogLevel::Error,
+                            Some(id),
+                            "",
+                            &format!("更新实验状态失败: {}", e),
+                        );
                     }
                 }
                 0 // JS parity: replay internal failure exits 0; runner judges via ERROR/no stats
@@ -720,6 +814,15 @@ impl ExperimentRepository for PostgrestExperimentRepository {
         use richer_engine::traits::ExperimentRepo;
         let patch = update.to_json();
         ExperimentRepo::update_status(&self.store, id, &patch).map_err(|e| e.to_string())
+    }
+
+    fn update_config(
+        &self,
+        id: &str,
+        config: &serde_json::Value,
+    ) -> Result<(), String> {
+        use richer_engine::traits::ExperimentRepo;
+        ExperimentRepo::update_config(&self.store, id, config).map_err(|e| e.to_string())
     }
 
     fn load_strategy_pack(&self, strategy_id: &str) -> Result<Option<PackRow>, String> {
@@ -793,10 +896,13 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
     let clock = SystemSiteClock;
     let clock_arc: Arc<dyn Clock> = Arc::new(SystemSiteClock);
     let ids: Arc<dyn IdGenerator> = Arc::new(SystemIdGenerator);
-    let log_clock = crate::logger::SystemLogClock;
-    let output = crate::logger::StdLogOutput;
-    let logger = match FileLogger::new("./logs", parsed.experiment_id.clone(), &log_clock, &output) {
-        Ok(l) => l,
+    let logger_owned = match FileLogger::new_owned(
+        "./logs",
+        parsed.experiment_id.clone(),
+        Arc::new(crate::logger::SystemLogClock),
+        Arc::new(crate::logger::StdLogOutput),
+    ) {
+        Ok(l) => Arc::new(l),
         Err(e) => {
             eprintln!("\n❌ 启动失败: 创建日志目录失败: {}\n", e);
             return 1;
@@ -812,29 +918,38 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let engine = SkeletonEngine::new(
-        clock_arc,
-        ids,
-        base_config.clone(),
-        env_frozen,
-        PathBuf::from("data/tick-cache/backtest"),
-    );
     let env = richer_engine::r#abstract::live::adapters::prod::StdEnvConfig::from_process()
         .with_dotenv_file("config/.env");
-    let repo = match richer_engine::r#abstract::live::adapters::prod::PostgrestStore::from_env(&env) {
-        Ok(store) => PostgrestExperimentRepository { store },
+    let store = match richer_engine::r#abstract::live::adapters::prod::PostgrestStore::from_env(&env) {
+        Ok(store) => store,
         Err(e) => {
             eprintln!("\n❌ 启动失败: DB 配置错误: {}\n", e);
             return 1;
         }
     };
+    let db = richer_backtest::prod::PostgrestBacktestClient::new(store.clone());
+    let logger_trait: Arc<dyn richer_backtest::logging::Logger> =
+        logger_owned.clone() as Arc<dyn richer_backtest::logging::Logger>;
+    let engine = crate::backtest_prod::ProdBacktestEngine::new(
+        clock_arc,
+        ids,
+        base_config.clone(),
+        env_frozen,
+        PathBuf::from("data/tick-cache/backtest"),
+        logger_trait,
+        db,
+        Arc::new(richer_backtest::runtime::ThreadSleeper),
+    );
+    let repo = PostgrestExperimentRepository { store };
+    let logger_ref: &dyn richer_backtest::logging::Logger = &*logger_owned;
+    let output = crate::logger::StdLogOutput;
     let app = BacktestApp {
         repo: &repo,
         engine: &engine,
         lock_fs: &crate::instance_lock::StdLockFs,
         lock_process: &crate::instance_lock::StdLockProcess,
         clock: &clock,
-        logger: &logger,
+        logger: logger_ref,
         output: &output,
         base_config,
         env_frozen,

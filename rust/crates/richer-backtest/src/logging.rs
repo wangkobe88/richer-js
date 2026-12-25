@@ -22,7 +22,7 @@ impl LogLevel {
     }
 }
 
-pub trait Logger: Sync {
+pub trait Logger: Send + Sync {
     fn log(&self, level: LogLevel, experiment_id: Option<&str>, tag: &str, msg: &str);
 }
 

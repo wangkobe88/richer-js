@@ -57,6 +57,7 @@ pub enum PgFilter {
     Eq(String, String),
     Neq(String, String),
     Gt(String, String),
+    Gte(String, String),
     Lt(String, String),
     Lte(String, String),
     In(String, Vec<String>),
@@ -72,6 +73,9 @@ impl PgFilter {
     pub fn gt(col: &str, value: impl Into<String>) -> Self {
         PgFilter::Gt(col.to_string(), value.into())
     }
+    pub fn gte(col: &str, value: impl Into<String>) -> Self {
+        PgFilter::Gte(col.to_string(), value.into())
+    }
     pub fn lt(col: &str, value: impl Into<String>) -> Self {
         PgFilter::Lt(col.to_string(), value.into())
     }
@@ -86,6 +90,7 @@ impl PgFilter {
             PgFilter::Eq(c, v) => (c.clone(), format!("eq.{v}")),
             PgFilter::Neq(c, v) => (c.clone(), format!("neq.{v}")),
             PgFilter::Gt(c, v) => (c.clone(), format!("gt.{v}")),
+            PgFilter::Gte(c, v) => (c.clone(), format!("gte.{v}")),
             PgFilter::Lt(c, v) => (c.clone(), format!("lt.{v}")),
             PgFilter::Lte(c, v) => (c.clone(), format!("lte.{v}")),
             PgFilter::In(c, vals) => {
@@ -414,6 +419,100 @@ impl PostgrestStore {
             return Err(parse_error_body(resp.status, &resp.body));
         }
         parse_rows(&resp.body)
+    }
+
+    /// `select(columns, {count:'exact'})` combined row+count request (GET with
+    /// `Prefer: count=exact`; total from `Content-Range`). Returns the raw body
+    /// text so callers can normalize numbers with `richer-backtest` JS rules.
+    pub fn select_rows_with_count_raw(
+        &self,
+        table: &str,
+        spec: &SelectSpec,
+    ) -> Result<(String, Option<i64>), StoreError> {
+        let mut req = build_select_request(&self.cfg, table, spec, self.timeout_ms);
+        req.headers
+            .push(("Prefer".to_string(), "count=exact".to_string()));
+        let resp = self.send(&req)?;
+        if !(200..300).contains(&resp.status) {
+            return Err(parse_error_body(resp.status, &resp.body));
+        }
+        let count = parse_content_range_count(&resp.headers);
+        Ok((resp.body_string(), count))
+    }
+
+    /// Raw select body text (no count header). Used by backtest adapters that
+    /// parse rows with JS JSON number formatting.
+    pub fn select_rows_raw(
+        &self,
+        table: &str,
+        spec: &SelectSpec,
+    ) -> Result<String, StoreError> {
+        let req = build_select_request(&self.cfg, table, spec, self.timeout_ms);
+        let resp = self.send(&req)?;
+        if !(200..300).contains(&resp.status) {
+            return Err(parse_error_body(resp.status, &resp.body));
+        }
+        Ok(resp.body_string())
+    }
+
+    /// Batch insert (JSON array body; supabase-js `.insert(rows)`).
+    pub fn insert_rows(
+        &self,
+        table: &str,
+        rows: &[Value],
+        ignore_duplicates: bool,
+        on_conflict: Option<&str>,
+    ) -> Result<(), StoreError> {
+        let mut prefer: Vec<String> = Vec::new();
+        if ignore_duplicates {
+            prefer.push("resolution=ignore-duplicates".to_string());
+        }
+        prefer.push("return=minimal".to_string());
+        let body = Value::Array(rows.to_vec());
+        let req = build_mutation_request(
+            &self.cfg,
+            "POST",
+            table,
+            &[],
+            Some(&body),
+            &prefer,
+            on_conflict,
+            self.timeout_ms,
+        );
+        let resp = self.send(&req)?;
+        if !(200..300).contains(&resp.status) {
+            return Err(parse_error_body(resp.status, &resp.body));
+        }
+        Ok(())
+    }
+
+    /// Batch upsert (`resolution=merge-duplicates`, optional `on_conflict`).
+    pub fn upsert_rows(
+        &self,
+        table: &str,
+        rows: &[Value],
+        on_conflict: Option<&str>,
+    ) -> Result<(), StoreError> {
+        let prefer = vec![
+            "resolution=merge-duplicates".to_string(),
+            "return=minimal".to_string(),
+        ];
+        let body = Value::Array(rows.to_vec());
+        let req = build_mutation_request(
+            &self.cfg,
+            "POST",
+            table,
+            &[],
+            Some(&body),
+            &prefer,
+            on_conflict,
+            self.timeout_ms,
+        );
+        let resp = self.send(&req)?;
+        if !(200..300).contains(&resp.status) {
+            return Err(parse_error_body(resp.status, &resp.body));
+        }
+        Ok(())
     }
 
     pub fn select_single(
