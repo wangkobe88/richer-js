@@ -134,6 +134,10 @@ pub struct CollectorRuntime {
     pub logger: Rc<dyn Logger>,
     swallowed_resolved: Vec<ResolvedRow>,
     started: bool,
+    /// Set once `stop_collectors` clears the collector list: a stopped
+    /// runtime cannot be restarted in-place (collectors are gone; rebuild the
+    /// runtime). `start()` fails loud instead of pretending to run (QA M5 N3).
+    stopped_collectors: bool,
 }
 
 impl CollectorRuntime {
@@ -178,13 +182,23 @@ impl CollectorRuntime {
             logger: deps.logger,
             swallowed_resolved: Vec::new(),
             started: false,
+            stopped_collectors: false,
         })
     }
 
     /// Start writer + all collectors (`collector.start()` connects WSS and
     /// triggers subscription/backfill once acked). Returns the first error if
-    /// any collector failed to start.
+    /// any collector failed to start; on failure `started` stays false and any
+    /// collector/writer started in this attempt is rolled back so a retry is
+    /// clean (QA M5 N2). A runtime whose collectors were stopped/cleared can
+    /// not be restarted in-place (fail-loud; QA M5 N3).
     pub fn start(&mut self) -> Result<(), CollectorError> {
+        if self.stopped_collectors {
+            return Err(CollectorError::Other(
+                "collector runtime 已停止并清空 collectors，不支持同进程重启（请重建 CollectorRuntime）"
+                    .to_string(),
+            ));
+        }
         let now = self.clock.now_ms();
         if let Some(handle) = &self.event_writer {
             handle
@@ -193,18 +207,29 @@ impl CollectorRuntime {
                 .start(handle.logger.as_ref(), now);
         }
         let mut first_err: Option<CollectorError> = None;
-        for c in self.collectors.iter_mut() {
-            if let Err(e) = c.start() {
-                if first_err.is_none() {
-                    first_err = Some(e);
+        let mut started_idx: Vec<usize> = Vec::new();
+        for (idx, c) in self.collectors.iter_mut().enumerate() {
+            match c.start() {
+                Ok(()) => started_idx.push(idx),
+                Err(e) => {
+                    if first_err.is_none() {
+                        first_err = Some(e);
+                    }
                 }
             }
         }
-        self.started = true;
-        match first_err {
-            Some(e) => Err(e),
-            None => Ok(()),
+        if let Some(e) = first_err {
+            for idx in started_idx {
+                if let Some(c) = self.collectors.get_mut(idx) {
+                    c.stop(None);
+                }
+            }
+            self.stop_event_writer();
+            self.started = false;
+            return Err(e);
         }
+        self.started = true;
+        Ok(())
     }
 
     /// Pump transport events, timers, shared resolver, event writer.
@@ -304,8 +329,12 @@ impl CollectorRuntime {
     }
 
     /// Stop step 3 (red-line order): collectors. Each collector flushes its tick
-    /// buffer after draining residual resolver rows.
+    /// buffer after draining residual resolver rows. Marks the runtime as
+    /// stopped-once so an in-place `start()` fails loud afterwards (QA M5 N3).
     pub fn stop_collectors(&mut self) {
+        if !self.collectors.is_empty() {
+            self.stopped_collectors = true;
+        }
         let mut resolver = self.resolver.take();
         if let Some(r) = resolver.as_mut() {
             for c in self.collectors.iter_mut() {

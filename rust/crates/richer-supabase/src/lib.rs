@@ -35,6 +35,33 @@ impl SupabaseConfig {
         })
     }
 
+    /// Production DB path: require `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`
+    /// (reject anon-only configs). The anon key is silently filtered by RLS
+    /// for `wss_price_ticks` / `wss_events` / `strategy_library` (CLAUDE.md
+    /// red line 3), so collector/engine production wiring must fail loud
+    /// instead of writing into a black hole (QA M5 N7; aligned with M3
+    /// `ProdStore` and M6 service-key red line).
+    pub fn from_map_require_service_key(map: &BTreeMap<String, String>) -> RicherResult<Self> {
+        let url = map
+            .get("SUPABASE_URL")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| RicherError::Config("SUPABASE_URL 未设置".into()))?;
+        let key = map
+            .get("SUPABASE_SERVICE_KEY")
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                RicherError::Config(
+                    "SUPABASE_SERVICE_KEY 未设置（生产 DB 必须使用 service key；anon key 会被 RLS 静默过滤）"
+                        .into(),
+                )
+            })?;
+        Ok(Self {
+            url: url.trim_end_matches('/').to_string(),
+            service_key: key.clone(),
+        })
+    }
+
     /// Mirrors supabase-js `.from(table)` endpoint.
     pub fn table_url(&self, table: &str) -> String {
         format!("{}/rest/v1/{}", self.url, table)

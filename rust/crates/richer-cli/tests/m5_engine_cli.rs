@@ -342,6 +342,7 @@ struct FakeCollector {
     starts: Arc<AtomicUsize>,
     stops: Arc<AtomicUsize>,
     pumps: Arc<AtomicUsize>,
+    fail_start: Arc<Mutex<Option<String>>>,
 }
 
 impl Collector for FakeCollector {
@@ -351,6 +352,9 @@ impl Collector for FakeCollector {
             .lock()
             .unwrap()
             .push(format!("collector_start:{}", self.label));
+        if let Some(msg) = self.fail_start.lock().unwrap().clone() {
+            return Err(msg);
+        }
         Ok(())
     }
     fn stop(&mut self) -> Result<(), String> {
@@ -531,6 +535,7 @@ struct FakePortsFactory {
     collector_pumps: Arc<AtomicUsize>,
     built: Arc<AtomicUsize>,
     fail: Arc<Mutex<Option<String>>>,
+    fail_collector_start: Arc<Mutex<Option<String>>>,
     with_collector: bool,
 }
 
@@ -551,6 +556,7 @@ impl FakePortsFactory {
             collector_pumps: Arc::new(AtomicUsize::new(0)),
             built: Arc::new(AtomicUsize::new(0)),
             fail: Arc::new(Mutex::new(None)),
+            fail_collector_start: Arc::new(Mutex::new(None)),
             with_collector: true,
         }
     }
@@ -597,6 +603,7 @@ impl EnginePortsFactory for FakePortsFactory {
                 starts: self.collector_starts.clone(),
                 stops: self.collector_stops.clone(),
                 pumps: self.collector_pumps.clone(),
+                fail_start: self.fail_collector_start.clone(),
             }));
         }
         ports.event_writer = Some(Box::new(FakeEventWriter {
@@ -1099,6 +1106,29 @@ fn start_failure_releases_lock_and_writes_failed() {
     assert!(h.lock_fs.keys().is_empty());
 }
 
+#[test]
+fn collector_start_failure_fails_loud_and_writes_failed() {
+    // QA M5 N2: collector start failure inside run_main_loop must abort
+    // engine.start()/CLI startup (not just log and continue).
+    let mut h = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    *h.factory.fail_collector_start.lock().unwrap() =
+        Some("缺少 ankr WSS 端点（config/.env ANKR_WS_URL 或 ANKR_API_KEY）".into());
+    let mut loop_ = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h, &default_args(), &mut loop_), EXIT_STARTUP_FAILED);
+    assert!(
+        h.output.err().contains("collector(fourmeme) 启动失败") && h.output.err().contains("缺少 ankr WSS 端点"),
+        "stderr={}",
+        h.output.err()
+    );
+    let ups = h.backend.updates();
+    assert!(
+        ups.iter().any(|(_, patch)| patch["status"] == "failed"),
+        "startup failure status patch missing: {ups:?}"
+    );
+    assert_eq!(h.factory.collector_starts.load(Ordering::SeqCst), 1);
+    assert!(h.lock_fs.keys().is_empty(), "lock must be released on start failure");
+}
+
 // ───────────────────────────── production ports factory ─────────────────────────────
 
 struct NoopTransport {
@@ -1263,6 +1293,44 @@ fn production_ports_factory_dry_run_zero_io_and_real_collector_host_wiring() {
         Ok(_) => panic!("expected gang platform rejection"),
     };
     assert!(err.contains("COLLECTOR_HOST_PLATFORM_ERROR"), "{err}");
+
+    // QA M5 N7: anon-only DB config must be rejected (production collector DB
+    // requires SUPABASE_SERVICE_KEY; anon is RLS-filtered).
+    let env_anon_only = StdEnvConfig::from_pairs(&[
+        ("SUPABASE_URL", "http://127.0.0.1:1"),
+        ("SUPABASE_ANON_KEY", "anon-test"),
+        ("ANKR_WS_URL", "ws://127.0.0.1:1/ws/LOOPBACKSECRET"),
+    ]);
+    let factory_anon = ProductionPortsFactory {
+        store: store.clone(),
+        base_root: base_root.clone(),
+        env: env_anon_only,
+        dry_run: false,
+        timer: timer.clone(),
+    };
+    let err = match factory_anon.build(&row, EngineMode::Virtual, EngineKind::FourMeme) {
+        Err(e) => e,
+        Ok(_) => panic!("anon-only DB config must be rejected"),
+    };
+    assert!(err.contains(COLLECTOR_HOST_DB_CONFIG_ERROR), "{err}");
+    assert!(err.contains("SUPABASE_SERVICE_KEY"), "{err}");
+    assert!(err.contains("anon"), "{err}");
+
+    // QA M5 N8: unknown platform follows JS resolvePlatforms legacy fallback
+    // (['fourmeme']) explicitly documented + tested.
+    let row_unknown = json!({
+        "id": "exp-unknown",
+        "config": {"platform": "pumpfun", "tradeAmount": 0.1, "strategyId": "pack-prod"}
+    });
+    let ports_unknown = factory_real
+        .build(&row_unknown, EngineMode::Virtual, EngineKind::FourMeme)
+        .expect("unknown platform falls back to fourmeme (JS resolvePlatforms parity)");
+    let labels: Vec<String> = ports_unknown
+        .collectors
+        .iter()
+        .map(|c| c.platform_label().to_string())
+        .collect();
+    assert_eq!(labels, vec!["fourmeme".to_string()]);
 }
 
 // ───────────────────────────── backtest production repo ─────────────────────────────

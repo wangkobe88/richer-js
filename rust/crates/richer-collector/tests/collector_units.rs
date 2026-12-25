@@ -158,6 +158,15 @@ fn lifecycle_subscriptions_and_gang_fail_fast() {
     assert_eq!(resolve_collector_platforms("both").unwrap(), vec![Platform::Fourmeme, Platform::Flap]);
     assert_eq!(resolve_collector_platforms("flap").unwrap(), vec![Platform::Flap]);
     assert_eq!(resolve_collector_platforms("fourmeme").unwrap(), vec![Platform::Fourmeme]);
+    // QA M5 N8: unknown platform values follow JS resolvePlatforms legacy
+    // fallback (['fourmeme']), including unknown/mixed comma lists.
+    assert_eq!(resolve_collector_platforms("pumpfun").unwrap(), vec![Platform::Fourmeme]);
+    assert_eq!(resolve_collector_platforms("").unwrap(), vec![Platform::Fourmeme]);
+    assert_eq!(resolve_collector_platforms("flap,pumpfun").unwrap(), vec![Platform::Fourmeme]);
+    assert_eq!(
+        resolve_collector_platforms("flap,fourmeme").unwrap(),
+        vec![Platform::Flap, Platform::Fourmeme]
+    );
     let clock = Rc::new(SharedClock::new(0.0));
     let logger = Rc::new(RecordingLogger::new());
     let err = Collector::from_platform_name(
@@ -1947,4 +1956,26 @@ fn collector_logs_and_quote_host_redact_secrets() {
     for needle in ["SECRET_QUERY", "user:pass"] {
         assert!(!qmsgs.contains(needle), "leaked {needle}: {qmsgs}");
     }
+}
+
+
+#[test]
+fn supabase_db_client_from_env_requires_service_key() {
+    // QA M5 N7: production collector DB config must reject anon-only envs.
+    let anon_only = EnvConfig::from_pairs(&[
+        ("SUPABASE_URL", "https://example.supabase.co"),
+        ("SUPABASE_ANON_KEY", "anon-key"),
+    ]);
+    let err = match richer_collector::adapters::SupabaseDbClient::from_env(&anon_only) {
+        Ok(_) => panic!("anon-only env must be rejected"),
+        Err(e) => e,
+    };
+    assert!(err.contains("SUPABASE_SERVICE_KEY"), "{err}");
+    assert!(err.contains("anon"), "{err}");
+    let svc = EnvConfig::from_pairs(&[
+        ("SUPABASE_URL", "https://example.supabase.co"),
+        ("SUPABASE_SERVICE_KEY", "svc-key"),
+        ("SUPABASE_ANON_KEY", "anon-key"),
+    ]);
+    assert!(richer_collector::adapters::SupabaseDbClient::from_env(&svc).is_ok());
 }

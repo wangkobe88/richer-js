@@ -533,7 +533,7 @@ pub const ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE: &str = "ENGINE_COLLECTOR_BRIDGE_U
 /// Explicit fail-loud error for missing/invalid collector DB configuration in
 /// production non-dry-run startup (never silently degrade to `UnavailableDb`:
 /// tick/event writes would pile up and token_create rows would be lost).
-pub const COLLECTOR_HOST_DB_CONFIG_ERROR: &str = "COLLECTOR_HOST_DB_CONFIG_ERROR: collector 持久化 DB 配置缺失/非法（需 SUPABASE_URL + SUPABASE_SERVICE_KEY/ANON_KEY）；拒绝以 UnavailableDb 降级启动";
+pub const COLLECTOR_HOST_DB_CONFIG_ERROR: &str = "COLLECTOR_HOST_DB_CONFIG_ERROR: collector 持久化 DB 配置缺失/非法（需 SUPABASE_URL + SUPABASE_SERVICE_KEY；拒绝仅 ANON_KEY，也拒绝以 UnavailableDb 降级启动）";
 
 impl crate::traits::ExternalMarketFactory for UnavailableExternalMarketFactory {
     fn create(

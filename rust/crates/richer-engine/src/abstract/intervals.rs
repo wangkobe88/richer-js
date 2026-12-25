@@ -4,7 +4,7 @@
 
 use richer_core::timer::{FiredTimer, TimerKind};
 
-use crate::r#abstract::lifecycle::{AbstractEngine, EngineTaskKind};
+use crate::r#abstract::lifecycle::{AbstractEngine, EngineError, EngineTaskKind};
 
 impl AbstractEngine {
     /// Register a repeating engine interval (implemented as self-rearming timer).
@@ -26,17 +26,36 @@ impl AbstractEngine {
     }
 
     /// `_runMainLoop()` (FourMeme L1668-1796): start collectors, register
-    /// intervals, resolve immediately (B4).
-    pub fn run_main_loop(&mut self) {
+    /// intervals, resolve immediately (B4). Collector start failures are
+    /// fail-loud (logged + returned as Err; QA M5 N2) instead of silently
+    /// continuing without collection.
+    pub fn run_main_loop(&mut self) -> Result<(), EngineError> {
         let tag = self.exp_tag();
+        let mut first_err: Option<EngineError> = None;
         {
             let mut collectors = self.collectors_rc.borrow_mut();
             for c in collectors.iter_mut() {
                 if let Err(e) = c.start() {
                     let label = c.platform_label().to_string();
-                    self.log_error(&tag, &format!("collector({label}) 启动失败: {e}"));
+                    let msg = format!("collector({label}) 启动失败: {e}");
+                    self.log_error(&tag, &msg);
+                    if first_err.is_none() {
+                        first_err = Some(EngineError::new(msg));
+                    }
                 }
             }
+        }
+        if let Some(e) = first_err {
+            // Roll back any collector that did start so a retry/cleanup leaves
+            // no half-started collectors behind.
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for c in collectors.iter_mut() {
+                if let Err(stop_err) = c.stop() {
+                    let label = c.platform_label().to_string();
+                    self.log_error(&tag, &format!("collector({label}) 启动失败回滚 stop 失败: {stop_err}"));
+                }
+            }
+            return Err(e);
         }
         // 2. external market retry (DIV-M4-001: register in degraded and normal states alike)
         if self.ports.external_watcher.is_some() || self.external_market_degraded {
@@ -95,6 +114,7 @@ impl AbstractEngine {
         if let Some(ms) = scan_ms {
             self.register_interval("stopLossScan", ms);
         }
+        Ok(())
     }
 
     /// Dispatch a fired timer: engine tasks (intervals / signal insert retry)

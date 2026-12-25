@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use richer_fa::types::FactorsUpdatedEvent;
 use serde_json::Value;
 
 pub type TimeMs = f64;
@@ -346,9 +347,9 @@ pub struct PulledTicks {
 }
 
 /// Ordered host-bridge operation produced by the collector host (production
-/// `CollectorRuntime` bridge). Drained by `AbstractEngine::pump_host_cycle`
-/// after pumping collectors and applied in order before FA `factorsUpdated`
-/// events are drained:
+/// `CollectorRuntime` bridge). Drained by `AbstractEngine::pump_collector_host`
+/// as part of the ordered [`HostCycleEvent`] stream (interleaved with FA
+/// `factorsUpdated` events in collector arrival order) and applied in order:
 /// - `TokenPool*` mirror JS shared `this._tokenPool` mutations (collector
 ///   `_handleTokenCreate` addToken / `_emitTick` updatePrice) because the
 ///   engine owns `TokenPool` by value;
@@ -392,6 +393,20 @@ pub enum CollectorHostOp {
     },
 }
 
+/// One event in the collector host bridge's ordered stream: a host op
+/// (`TokenPool` mutation / engine callback) or an FA `factorsUpdated` event,
+/// in the exact order the collector produced them. The JS collector reports
+/// tick factors and graduation/quote/create callbacks synchronously in arrival
+/// order; `AbstractEngine::pump_collector_host` replays this stream in order
+/// so a tick that preceded graduation is evaluated before the graduation sell
+/// (fixes QA M5 B1: stale tick factors must not re-enter the buy branch after
+/// the token was sold/re-marked graduated by a later graduation event).
+#[derive(Debug, Clone)]
+pub enum HostCycleEvent {
+    Op(CollectorHostOp),
+    FactorsUpdated(FactorsUpdatedEvent),
+}
+
 /// Collector handle (M4 implementation injected).
 pub trait Collector {
     fn start(&mut self) -> Result<(), String>;
@@ -415,10 +430,29 @@ pub trait Collector {
     /// Default no-op for injected fakes/tests.
     fn pump(&mut self) {}
     /// Drain ordered host-bridge operations accumulated since the last call.
-    /// Default empty for injected fakes/tests.
+    /// Default empty for injected fakes/tests. The production bridge exposes
+    /// its unified ordered stream via [`Collector::drain_host_events`] instead.
     fn drain_host_ops(&mut self) -> Vec<CollectorHostOp> {
         Vec::new()
     }
+    /// Drain the ordered host-bridge event stream (ops interleaved with FA
+    /// `factorsUpdated` events) accumulated since the last call. Default wraps
+    /// `drain_host_ops()` so injected fakes that only implement the legacy op
+    /// drain keep working.
+    fn drain_host_events(&mut self) -> Vec<HostCycleEvent> {
+        self.drain_host_ops()
+            .into_iter()
+            .map(HostCycleEvent::Op)
+            .collect()
+    }
+    /// Seed the bridge TokenPool mirror with tokens already known to the
+    /// engine (restart-recovered holdings / restored pool entries). Default
+    /// no-op for fakes; production bridge adds them to its `known` mirror so
+    /// subsequent ticks still emit `TokenPoolUpdatePrice` for those tokens.
+    fn seed_known_tokens(&mut self, _tokens: &[(String, String)]) {}
+    /// Forget one token from the bridge TokenPool mirror (engine eviction).
+    /// Default no-op for fakes.
+    fn forget_known_token(&mut self, _token: &str, _chain: &str) {}
 }
 
 pub trait SenderResolverHandle {

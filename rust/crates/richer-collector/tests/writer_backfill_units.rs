@@ -586,3 +586,35 @@ fn backfill_backoff_sleeps_advance_injected_clock_and_workers_run_8() {
         assert_eq!(clock.now_ms(), 600.0);
     }
 }
+
+#[test]
+fn writer_f_stop_then_start_reopens_and_drains_retry_queue() {
+    // QA M5 N3: stop() sets stopped=true; a same-process start() must re-open
+    // the retry timer (clear stopped) so the queued rows drain instead of
+    // staying stuck forever; a second stop stays idempotent.
+    let logger = logger();
+    let mut w = WssEventWriter::new(WssEventWriterConfig::default());
+    let mut db = MockDb::new();
+    db.insert_error = Some(DbError::new("down"));
+    let t0 = 1_700_000_000_000.0;
+    w.start(logger.as_ref(), t0);
+    w.enqueue("token_create", "fourmeme", &info("a", None), Some(&mut db), t0, logger.as_ref());
+    assert_eq!(w.queue.len(), 1);
+    w.stop(&mut db, t0 + 1.0, logger.as_ref());
+    assert!(w.stopped);
+    assert_eq!(w.queue.len(), 1);
+    // DB heals; re-open the writer in the same process.
+    db.insert_error = None;
+    w.start(logger.as_ref(), t0 + 2.0);
+    assert!(!w.stopped, "start() must clear stopped");
+    assert!(w.started);
+    let retry = w.cfg.event_retry_ms;
+    w.pump_timers(t0 + 2.0 + retry, &mut db, logger.as_ref());
+    assert_eq!(w.queue.len(), 0, "re-opened writer must drain queued rows");
+    assert_eq!(w.stats.events_written, 1);
+    // stop is idempotent (second stop no-op, no extra failures/writes).
+    w.stop(&mut db, t0 + 10.0, logger.as_ref());
+    w.stop(&mut db, t0 + 11.0, logger.as_ref());
+    assert_eq!(w.stats.events_written, 1);
+    assert_eq!(w.queue.len(), 0);
+}

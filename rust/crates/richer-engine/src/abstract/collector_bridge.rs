@@ -13,10 +13,14 @@
 //! * **TokenPool + engine callbacks** — the engine owns `TokenPool` by value,
 //!   and collector callbacks need `&mut AbstractEngine` (which cannot be
 //!   borrowed while the collector is inside `collectors_rc`). The bridge
-//!   records ordered [`CollectorHostOp`]s (token pool add/updatePrice +
-//!   token_create/backfill/graduation/quote_set callbacks) in a shared queue;
-//!   `AbstractEngine::pump_host_cycle` drains and applies them in order right
-//!   after pumping collectors and before draining FA `factorsUpdated` events.
+//!   records one shared ordered stream of [`HostCycleEvent`]s: host ops
+//!   (token pool add/updatePrice + token_create/backfill/graduation/quote_set
+//!   callbacks) interleaved with the FA `factorsUpdated` events emitted by
+//!   that collector in exact arrival order (JS synchronous callback parity:
+//!   `_emitTick` -> FA `factorsUpdated`, then later logs -> graduation etc.).
+//!   `AbstractEngine::pump_collector_host` replays this stream in order, so a
+//!   tick received before graduation is evaluated while the token is still
+//!   held, and graduation runs after it — never the reverse (QA M5 B1).
 //! * **Event writer / sender resolver** — `WssEventWriter` is shared through a
 //!   single `collector_host::EventWriterHandle` (added to the collector host's
 //!   `CollectorRuntime` and re-exposed as the engine's `EventWriterHandle`
@@ -29,10 +33,13 @@
 //!   that order) so the bridge uses the same steps.
 //! * **Pump** — each per-platform bridge collector implements `pump()` (drives
 //!   `CollectorRuntime::pump`: WS events → collector timers → shared resolver →
-//!   event writer retry) and `drain_host_ops()`. `AbstractEngine::pump_host_cycle`
-//!   (called by `RealRunLoop` each iteration) pumps collectors, applies host
-//!   ops, pumps the external-market watcher (notifications → `on_price` → engine
-//!   `on_external_market_price`), then drains FA events.
+//!   event writer retry); both-platform wrappers share one runtime and only
+//!   the primary wrapper pumps it each cycle (QA M5 N1). `AbstractEngine::
+//!   pump_host_cycle` (called by `RealRunLoop` each iteration) pumps collectors
+//!   once, applies the ordered host-event stream, pumps the external-market
+//!   watcher (subscribed acks → notifications → `on_price` → engine
+//!   `on_external_market_price`), then drains residual FA events. After `stop()`
+//!   explicit pump calls are no-ops (QA M5 N4).
 //!
 //! Zero real network/DB here: all transports/sinks are injected via
 //! `HostedCollectorConfig` (production wiring uses `richer-collector`
@@ -68,18 +75,25 @@ use crate::r#abstract::hard_exit::HardExitView;
 use crate::r#abstract::lifecycle::{AbstractEngine, EngineFa, FaTokenSnapshot};
 use crate::r#abstract::premise::PremiseState;
 use crate::traits::{
-    Collector, CollectorHostOp, EventWriterHandle, SenderResolverHandle,
+    Collector, CollectorHostOp, EventWriterHandle, HostCycleEvent, SenderResolverHandle,
 };
 
 // ───────────────────────────── shared FA ─────────────────────────────
 
 /// Shared `FactorAggregator` handle: one instance serves both the engine
 /// (`EngineFa`) and the collector (`FactorSink`).
+type EventsQueue = Rc<RefCell<VecDeque<HostCycleEvent>>>;
+
 #[derive(Clone)]
 pub struct SharedFa {
     inner: Rc<RefCell<richer_fa::FactorAggregator>>,
     clock: Rc<dyn CollectorClock>,
     logger: Rc<dyn CollectorLogger>,
+    /// Shared ordered host-event stream (bridge host ops + FA `factorsUpdated`
+    /// events captured at emission time). Owned here so every `factor_sink()`
+    /// instance (including test/direct feeders) and the engine port observe
+    /// the same ordered stream.
+    events: EventsQueue,
 }
 
 impl SharedFa {
@@ -92,12 +106,14 @@ impl SharedFa {
             inner: Rc::new(RefCell::new(fa)),
             clock,
             logger,
+            events: Rc::new(RefCell::new(VecDeque::new())),
         }
     }
 
     pub fn engine_fa(&self) -> Box<dyn EngineFa> {
         Box::new(SharedEngineFa {
             inner: self.inner.clone(),
+            events: self.events.clone(),
         })
     }
 
@@ -106,7 +122,13 @@ impl SharedFa {
             inner: self.inner.clone(),
             clock: self.clock.clone(),
             logger: self.logger.clone(),
+            events: self.events.clone(),
         })
+    }
+
+    /// Shared ordered host-event stream handle (bridge ops + FA events).
+    pub fn events_handle(&self) -> EventsQueue {
+        self.events.clone()
     }
 
     /// Snapshot of the underlying `FactorAggregator::getStats()` payload.
@@ -122,6 +144,7 @@ impl SharedFa {
 
 pub struct SharedEngineFa {
     inner: Rc<RefCell<richer_fa::FactorAggregator>>,
+    events: EventsQueue,
 }
 
 impl EngineFa for SharedEngineFa {
@@ -295,6 +318,10 @@ impl EngineFa for SharedEngineFa {
     fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent> {
         richer_fa::FactorAggregator::drain_events(&mut self.inner.borrow_mut())
     }
+    fn drain_host_events(&mut self) -> Vec<HostCycleEvent> {
+        let mut q = self.events.borrow_mut();
+        q.drain(..).collect()
+    }
     fn stats(&self) -> Option<Value> {
         Some(self.inner.borrow().get_stats_json())
     }
@@ -412,6 +439,22 @@ pub struct BridgeFactorSink {
     inner: Rc<RefCell<richer_fa::FactorAggregator>>,
     clock: Rc<dyn CollectorClock>,
     logger: Rc<dyn CollectorLogger>,
+    events: EventsQueue,
+}
+
+impl BridgeFactorSink {
+    /// Append FA `factorsUpdated` events emitted by the just-finished FA call
+    /// to the shared ordered stream at this exact point (arrival order
+    /// relative to host ops; JS synchronous callback parity).
+    fn push_events(&self, emitted: Vec<FactorsUpdatedEvent>) {
+        if emitted.is_empty() {
+            return;
+        }
+        let mut q = self.events.borrow_mut();
+        for ev in emitted {
+            q.push_back(HostCycleEvent::FactorsUpdated(ev));
+        }
+    }
 }
 
 impl FactorSink for BridgeFactorSink {
@@ -441,7 +484,14 @@ impl FactorSink for BridgeFactorSink {
             emit_factors: true,
             defer_wallet,
         };
-        match richer_fa::FactorAggregator::process_tick(&mut self.inner.borrow_mut(), &core_tick, opts) {
+        let (res, emitted) = {
+            let mut fa = self.inner.borrow_mut();
+            let res = richer_fa::FactorAggregator::process_tick(&mut fa, &core_tick, opts);
+            let emitted = richer_fa::FactorAggregator::drain_events(&mut fa);
+            (res, emitted)
+        };
+        self.push_events(emitted);
+        match res {
             Ok(Some(res)) => Some(FaResult {
                 price_outlier: res.price_outlier,
                 price_accepted: res.price_accepted,
@@ -465,11 +515,14 @@ impl FactorSink for BridgeFactorSink {
             emit_factors: true,
             defer_wallet: false,
         };
-        match richer_fa::FactorAggregator::apply_wallet_tick(
-            &mut self.inner.borrow_mut(),
-            &core_tick,
-            opts,
-        ) {
+        let (res, emitted) = {
+            let mut fa = self.inner.borrow_mut();
+            let res = richer_fa::FactorAggregator::apply_wallet_tick(&mut fa, &core_tick, opts);
+            let emitted = richer_fa::FactorAggregator::drain_events(&mut fa);
+            (res, emitted)
+        };
+        self.push_events(emitted);
+        match res {
             Ok(_) => Some(FaResult {
                 price_outlier: false,
                 price_accepted: tick.price_accepted,
@@ -489,7 +542,11 @@ impl FactorSink for BridgeFactorSink {
 
 // ───────────────────────────── host bridge ops ─────────────────────────────
 
-type OpsQueue = Rc<RefCell<VecDeque<CollectorHostOp>>>;
+type OpsQueue = EventsQueue;
+
+fn push_op(events: &EventsQueue, op: CollectorHostOp) {
+    events.borrow_mut().push_back(HostCycleEvent::Op(op));
+}
 
 struct BridgeTokenPoolSink {
     ops: OpsQueue,
@@ -507,31 +564,35 @@ impl TokenPoolSink for BridgeTokenPoolSink {
             return false;
         }
         self.known.borrow_mut().insert(key);
-        self.ops.borrow_mut().push_back(CollectorHostOp::TokenPoolAdd {
-            token: info.token.clone(),
-            chain: info.chain.clone(),
-            platform: info.platform.clone(),
-            data_source: info.data_source.clone(),
-            name: info.name.clone(),
-            symbol: info.symbol.clone(),
-            created_at: info.created_at,
-            current_price_usd: info.current_price_usd,
-            creator_address: info.creator_address.clone(),
-        });
+        push_op(
+            &self.ops,
+            CollectorHostOp::TokenPoolAdd {
+                token: info.token.clone(),
+                chain: info.chain.clone(),
+                platform: info.platform.clone(),
+                data_source: info.data_source.clone(),
+                name: info.name.clone(),
+                symbol: info.symbol.clone(),
+                created_at: info.created_at,
+                current_price_usd: info.current_price_usd,
+                creator_address: info.creator_address.clone(),
+            },
+        );
         true
     }
     fn update_price(&mut self, token: &str, chain: &str, price_usd: f64, received_at_ms: f64) {
         if !self.get_token(token, chain) {
             return;
         }
-        self.ops
-            .borrow_mut()
-            .push_back(CollectorHostOp::TokenPoolUpdatePrice {
+        push_op(
+            &self.ops,
+            CollectorHostOp::TokenPoolUpdatePrice {
                 token: token.to_string(),
                 chain: chain.to_string(),
                 price_usd,
                 received_at_ms,
-            });
+            },
+        );
     }
 }
 
@@ -542,30 +603,40 @@ struct BridgeCallbacks {
 
 impl Callbacks for BridgeCallbacks {
     fn on_token_create(&mut self, info: &Value) {
-        self.ops.borrow_mut().push_back(CollectorHostOp::TokenCreate {
-            platform: self.platform.clone(),
-            info: info.clone(),
-        });
-    }
-    fn on_graduation(&mut self, info: &Value) {
-        self.ops.borrow_mut().push_back(CollectorHostOp::Graduation {
-            platform: self.platform.clone(),
-            info: info.clone(),
-        });
-    }
-    fn on_quote_set(&mut self, info: &Value) {
-        self.ops.borrow_mut().push_back(CollectorHostOp::QuoteSet {
-            platform: self.platform.clone(),
-            info: info.clone(),
-        });
-    }
-    fn on_backfill_token_create(&mut self, info: &Value) {
-        self.ops
-            .borrow_mut()
-            .push_back(CollectorHostOp::BackfillTokenCreate {
+        push_op(
+            &self.ops,
+            CollectorHostOp::TokenCreate {
                 platform: self.platform.clone(),
                 info: info.clone(),
-            });
+            },
+        );
+    }
+    fn on_graduation(&mut self, info: &Value) {
+        push_op(
+            &self.ops,
+            CollectorHostOp::Graduation {
+                platform: self.platform.clone(),
+                info: info.clone(),
+            },
+        );
+    }
+    fn on_quote_set(&mut self, info: &Value) {
+        push_op(
+            &self.ops,
+            CollectorHostOp::QuoteSet {
+                platform: self.platform.clone(),
+                info: info.clone(),
+            },
+        );
+    }
+    fn on_backfill_token_create(&mut self, info: &Value) {
+        push_op(
+            &self.ops,
+            CollectorHostOp::BackfillTokenCreate {
+                platform: self.platform.clone(),
+                info: info.clone(),
+            },
+        );
     }
     fn has_on_token_create(&self) -> bool {
         true
@@ -610,8 +681,12 @@ impl EventWriterHandle for BridgeEventWriter {
 
 struct BridgeShared {
     runtime: Rc<RefCell<CollectorRuntime>>,
-    ops: OpsQueue,
+    events: OpsQueue,
+    known: Rc<RefCell<HashSet<String>>>,
     started: RefCell<bool>,
+    /// First platform wrapper is the sole owner of `runtime.pump()` each
+    /// host cycle (both-platform runtime is shared by two wrappers; QA M5 N1).
+    primary_platform: Option<Platform>,
 }
 
 impl BridgeShared {
@@ -619,9 +694,14 @@ impl BridgeShared {
         if *self.started.borrow() {
             return Ok(());
         }
-        *self.started.borrow_mut() = true;
+        // Mark started only after the runtime start succeeded (QA M5 N2):
+        // a failed start (e.g. missing ANKR_WS_URL) must stay fail-loud on
+        // retry instead of returning silent Ok.
         let mut rt = self.runtime.borrow_mut();
-        rt.start().map_err(|e| e.to_string())
+        rt.start().map_err(|e| e.to_string())?;
+        drop(rt);
+        *self.started.borrow_mut() = true;
+        Ok(())
     }
     fn pump(&self) {
         self.runtime.borrow_mut().pump();
@@ -632,6 +712,7 @@ impl BridgeShared {
     fn stop_collectors(&self) {
         *self.started.borrow_mut() = false;
         self.runtime.borrow_mut().stop_collectors();
+        self.events.borrow_mut().clear();
     }
 }
 
@@ -710,11 +791,22 @@ impl Collector for BridgeCollector {
         self.platform.as_str()
     }
     fn pump(&mut self) {
-        self.shared.pump();
+        if self.shared.primary_platform == Some(self.platform) {
+            self.shared.pump();
+        }
     }
-    fn drain_host_ops(&mut self) -> Vec<CollectorHostOp> {
-        let mut q = self.shared.ops.borrow_mut();
-        std::mem::take(&mut *q).into_iter().collect()
+    fn drain_host_events(&mut self) -> Vec<HostCycleEvent> {
+        let mut q = self.shared.events.borrow_mut();
+        q.drain(..).collect()
+    }
+    fn seed_known_tokens(&mut self, tokens: &[(String, String)]) {
+        let mut known = self.shared.known.borrow_mut();
+        for (token, chain) in tokens {
+            known.insert(format!("{token}-{chain}"));
+        }
+    }
+    fn forget_known_token(&mut self, token: &str, chain: &str) {
+        self.shared.known.borrow_mut().remove(&format!("{token}-{chain}"));
     }
 }
 
@@ -753,9 +845,10 @@ impl HostedCollectorRuntime {
         config: HostedCollectorConfig,
         shared_fa: &SharedFa,
     ) -> Result<Self, CollectorError> {
-        let ops: OpsQueue = Rc::new(RefCell::new(VecDeque::new()));
+        let ops: OpsQueue = shared_fa.events_handle();
         let known: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
         let platforms = config.platforms.clone();
+        let primary_platform = platforms.first().copied();
         let event_writer = config.event_writer.clone();
         let has_resolver = config.resolver.is_some();
 
@@ -793,8 +886,10 @@ impl HostedCollectorRuntime {
         })?;
         let shared = Rc::new(BridgeShared {
             runtime: Rc::new(RefCell::new(runtime)),
-            ops,
+            events: ops,
+            known,
             started: RefCell::new(false),
+            primary_platform,
         });
         Ok(Self {
             shared,
@@ -833,95 +928,166 @@ impl HostedCollectorRuntime {
         }
     }
 
+    /// Pending ordered host-bridge events (ops + FA `factorsUpdated`) count.
     pub fn ops_len(&self) -> usize {
-        self.shared.ops.borrow().len()
+        self.shared.events.borrow().len()
     }
 }
 
 // ───────────────────────────── engine pump / op application ─────────────────────────────
 
 impl AbstractEngine {
-    /// Drain and apply ordered collector-host bridge ops (token pool mutations
-    /// + engine callbacks) after pumping collectors.
-    pub fn apply_collector_host_ops(&mut self, ops: Vec<CollectorHostOp>) {
-        for op in ops {
-            match op {
-                CollectorHostOp::TokenPoolAdd {
-                    token,
-                    chain,
-                    platform,
-                    data_source,
-                    name,
-                    symbol,
-                    created_at,
-                    current_price_usd,
-                    creator_address,
-                } => {
-                    let value = json!({
-                        "token": token,
-                        "chain": chain,
-                        "platform": platform,
-                        "data_source": data_source,
-                        "name": name,
-                        "symbol": symbol,
-                        "created_at": created_at,
-                        "current_price_usd": current_price_usd,
-                        "creator_address": creator_address,
-                    });
-                    let clock: &dyn crate::traits::Clock = &*self.ports.clock;
-                    let _ = self.token_pool.add_token(&value, clock);
-                }
-                CollectorHostOp::TokenPoolUpdatePrice {
-                    token,
-                    chain,
+    /// Apply one ordered collector-host bridge op (token pool mutation or
+    /// engine callback).
+    fn apply_collector_host_op(&mut self, op: CollectorHostOp) {
+        match op {
+            CollectorHostOp::TokenPoolAdd {
+                token,
+                chain,
+                platform,
+                data_source,
+                name,
+                symbol,
+                created_at,
+                current_price_usd,
+                creator_address,
+            } => {
+                let value = json!({
+                    "token": token,
+                    "chain": chain,
+                    "platform": platform,
+                    "data_source": data_source,
+                    "name": name,
+                    "symbol": symbol,
+                    "created_at": created_at,
+                    "current_price_usd": current_price_usd,
+                    "creator_address": creator_address,
+                });
+                let clock: &dyn crate::traits::Clock = &*self.ports.clock;
+                let _ = self.token_pool.add_token(&value, clock);
+            }
+            CollectorHostOp::TokenPoolUpdatePrice {
+                token,
+                chain,
+                price_usd,
+                received_at_ms,
+            } => {
+                let extra = crate::token_pool::PriceExtra::default();
+                self.token_pool.update_price(
+                    &token,
+                    Some(&chain),
                     price_usd,
                     received_at_ms,
-                } => {
-                    let extra = crate::token_pool::PriceExtra::default();
-                    self.token_pool.update_price(
-                        &token,
-                        Some(&chain),
-                        price_usd,
-                        received_at_ms,
-                        &extra,
-                    );
-                }
-                CollectorHostOp::TokenCreate { platform, info } => {
-                    crate::engine::fourmeme::hook_token_create(self, &platform, &info);
-                }
-                CollectorHostOp::BackfillTokenCreate { platform, info } => {
-                    crate::engine::fourmeme::hook_backfill_token_create(self, &platform, &info);
-                }
-                CollectorHostOp::Graduation { platform, info } => {
-                    crate::engine::fourmeme::hook_graduation(self, &platform, &info);
-                }
-                CollectorHostOp::QuoteSet { platform, info } => {
-                    crate::engine::fourmeme::hook_quote_set(self, &platform, &info);
+                    &extra,
+                );
+            }
+            CollectorHostOp::TokenCreate { platform, info } => {
+                crate::engine::fourmeme::hook_token_create(self, &platform, &info);
+            }
+            CollectorHostOp::BackfillTokenCreate { platform, info } => {
+                crate::engine::fourmeme::hook_backfill_token_create(self, &platform, &info);
+            }
+            CollectorHostOp::Graduation { platform, info } => {
+                crate::engine::fourmeme::hook_graduation(self, &platform, &info);
+            }
+            CollectorHostOp::QuoteSet { platform, info } => {
+                crate::engine::fourmeme::hook_quote_set(self, &platform, &info);
+            }
+        }
+    }
+
+    /// Drain and apply ordered collector-host bridge ops (token pool mutations
+    /// + engine callbacks) in the given order.
+    pub fn apply_collector_host_ops(&mut self, ops: Vec<CollectorHostOp>) {
+        for op in ops {
+            self.apply_collector_host_op(op);
+        }
+    }
+
+    /// Apply the ordered host-bridge event stream (host ops interleaved with
+    /// FA `factorsUpdated` events) exactly in collector arrival order. This is
+    /// the JS synchronous callback ordering (`tick` -> factorsUpdated ->
+    /// engine evaluation, later `graduation` -> graduation sell) — a stale FA
+    /// event can never be evaluated after a later graduation op.
+    fn apply_host_cycle_events(&mut self, events: Vec<HostCycleEvent>) {
+        for ev in events {
+            match ev {
+                HostCycleEvent::Op(op) => self.apply_collector_host_op(op),
+                HostCycleEvent::FactorsUpdated(ev) => {
+                    let factors = crate::r#abstract::lifecycle::factor_map_to_jsval(&ev.factors);
+                    let tick = ev.tick.to_json();
+                    self.on_factors_updated(&ev.token_address, &factors, Some(&tick));
                 }
             }
         }
     }
 
-    /// Pump collector host: collectors advance (`pump()`), ops drained and
-    /// applied in order. Does not drain FA events (caller does).
+    /// Pump collector host: collectors advance (`pump()` once per shared
+    /// runtime), then the ordered host-bridge event stream (ops interleaved
+    /// with FA `factorsUpdated`, exact arrival order) is applied. Does not
+    /// pump the external watcher; residual FA events from non-bridge FA ports
+    /// are drained by `pump_host_cycle`.
     pub fn pump_collector_host(&mut self) {
+        if self.bridge_pump_halted {
+            return;
+        }
+        {
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for c in collectors.iter_mut() {
+                c.pump();
+            }
+        }
+        // Production bridge events (ops + FA factorsUpdated interleaved in
+        // collector arrival order). Another collector wrapper shares the same
+        // queue, so this drains it exactly once.
+        let mut events: Vec<HostCycleEvent> = self.ports.fa.drain_host_events();
+        {
+            let mut collectors = self.collectors_rc.borrow_mut();
+            for c in collectors.iter_mut() {
+                let drained = c.drain_host_events();
+                if !drained.is_empty() {
+                    events.extend(drained);
+                }
+            }
+        }
+        if !events.is_empty() {
+            self.apply_host_cycle_events(events);
+        }
+    }
+
+    /// Seed every bridge collector's TokenPool mirror with tokens already
+    /// known to the engine (restart-recovered holdings).
+    pub fn seed_collector_token_pool_mirror(&mut self) {
+        let tokens: Vec<(String, String)> = self
+            .token_pool
+            .get_all_tokens()
+            .iter()
+            .map(|t| (t.token.clone(), t.chain.clone()))
+            .collect();
+        if tokens.is_empty() {
+            return;
+        }
         let mut collectors = self.collectors_rc.borrow_mut();
         for c in collectors.iter_mut() {
-            c.pump();
+            c.seed_known_tokens(&tokens);
         }
-        let mut ops: Vec<CollectorHostOp> = Vec::new();
+    }
+
+    /// Notify every bridge collector's TokenPool mirror that one token was
+    /// evicted from the engine pool (keeps mirror bounded and synced).
+    pub fn forget_collector_token_pool_token(&mut self, token: &str, chain: &str) {
+        let mut collectors = self.collectors_rc.borrow_mut();
         for c in collectors.iter_mut() {
-            ops.extend(c.drain_host_ops());
-        }
-        drop(collectors);
-        if !ops.is_empty() {
-            self.apply_collector_host_ops(ops);
+            c.forget_known_token(token, chain);
         }
     }
 
     /// Pump the external-market watcher (notifications -> on_price -> engine
     /// price events) and dispatch trailing-exit evaluation.
     pub fn pump_external_watcher(&mut self) {
+        if self.bridge_pump_halted {
+            return;
+        }
         let events = match self.ports.external_watcher.as_mut() {
             Some(w) => {
                 w.pump();
@@ -934,9 +1100,14 @@ impl AbstractEngine {
         }
     }
 
-    /// One full host pump cycle (production real loop): collectors + host ops →
-    /// external watcher pump → FA `factorsUpdated` drain.
+    /// One full host pump cycle (production real loop): collectors + ordered
+    /// host-event stream (ops + FA `factorsUpdated`) → external watcher pump
+    /// → residual FA `factorsUpdated` drain (fake/direct FA ports). After
+    /// `stop()` this is a no-op (nothing delivered/applied).
     pub fn pump_host_cycle(&mut self) {
+        if self.bridge_pump_halted {
+            return;
+        }
         self.pump_collector_host();
         self.pump_external_watcher();
         let events: Vec<FactorsUpdatedEvent> = self.ports.fa.drain_events();

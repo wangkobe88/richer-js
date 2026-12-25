@@ -171,11 +171,14 @@ impl WssEventWriter {
         self.next_retry_at
     }
 
-    /// `start()`: idempotent; schedules 30s retry interval.
+    /// `start()`: idempotent; schedules 30s retry interval. A stopped writer
+    /// can be re-opened in the same process (`stopped` cleared, retry timer
+    /// re-armed; QA M5 N3) so queued rows drain on subsequent pumps.
     pub fn start(&mut self, logger: &dyn Logger, now_ms: f64) {
         if self.next_retry_at.is_some() {
             return;
         }
+        self.stopped = false;
         self.started = true;
         let due = now_ms + self.cfg.event_retry_ms;
         if let Some(tr) = &self.timer_trace {

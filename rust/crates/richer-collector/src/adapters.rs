@@ -70,7 +70,7 @@ impl SupabaseDbClient {
         for (k, v) in &env.vars {
             map.insert(k.clone(), v.clone());
         }
-        let cfg = SupabaseConfig::from_map(&map)
+        let cfg = SupabaseConfig::from_map_require_service_key(&map)
             .map_err(|e| format!("{}", e.message()))?;
         Ok(Self {
             client: PostgrestClient::new(cfg, Box::new(SafeCurlTransport::new())),

@@ -657,6 +657,15 @@ impl AbstractEngine {
         if self.buying_tokens.contains(token_address) || token.status == "bought" {
             return;
         }
+        // 6.1 graduation / graduation-sold guard: stale FA events must never
+        // re-enter the buy branch for a token already sold by the graduation
+        // exit, or sold and then marked graduated (QA M5 B1 defensive rule;
+        // the ordered bridge event stream keeps pre-graduation ticks ahead of
+        // graduation). A monitoring token whose FA state is graduated stays
+        // buyable to preserve the JS graduation-race post-fill sell parity.
+        if self.token_buy_blocked_by_graduation(token_address, &token.status) {
+            return;
+        }
         // 6.2 observation signal (default off, explicit enabled only)
         if self.observation_service.is_some() {
             let token_json = crate::r#abstract::lifecycle::pool_token_to_json(&token);
@@ -795,6 +804,25 @@ impl AbstractEngine {
         }
     }
 
+    /// Graduated / graduation-sold guard for the buy path (QA M5 B1): block
+    /// (re)buying a token already sold by the graduation exit, or a sold token
+    /// whose FA state is graduated. A monitoring token with FA state graduated
+    /// stays buyable (JS graduation-race parity: buy succeeds then post-fill
+    /// graduation sell runs).
+    fn token_buy_blocked_by_graduation(&self, token_address: &str, token_status: &str) -> bool {
+        if self.graduation_sold_tokens.contains(token_address) {
+            return true;
+        }
+        if token_status == "sold" {
+            if let Some(st) = self.ports.fa.token_snapshot(token_address) {
+                if st.graduated {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// `_runBuyEvaluation(tokenAddress, tick)`.
     pub fn run_buy_evaluation(
         &mut self,
@@ -816,6 +844,9 @@ impl AbstractEngine {
         }
         if token.status == "bought" {
             return TradeOutcome::fail("已持仓");
+        }
+        if self.token_buy_blocked_by_graduation(token_address, &token.status) {
+            return TradeOutcome::fail("已毕业代币不再买入");
         }
         if self.token_locks.contains(token_address) {
             return TradeOutcome::fail("token 已锁定禁止买入");
@@ -870,6 +901,9 @@ impl AbstractEngine {
             Some(t) => t,
             None => return TradeOutcome::fail("token 不在池中"),
         };
+        if self.token_buy_blocked_by_graduation(token_address, &token.status) {
+            return TradeOutcome::fail("已毕业代币不再买入");
+        }
         let tag = self.exp_tag();
         let now = self.now_ms();
         let resume = opts.resume.as_ref();
