@@ -267,6 +267,10 @@ pub struct SenderResolver {
     prefetch_paused_until: f64,
     providers_logged: bool,
     timer_trace: Option<Rc<RefCell<TimerTrace>>>,
+    /// Completion queue for async `SrProvider` calls (production). When set,
+    /// `poll_async_provider_results` resumes deferred resolver items on the
+    /// pump thread instead of blocking the loop inside `request`.
+    async_provider_results: Option<crate::rpc::AsyncSrProviderQueue>,
 }
 
 impl SenderResolver {
@@ -313,6 +317,7 @@ impl SenderResolver {
             prefetch_paused_until: 0.0,
             providers_logged: false,
             timer_trace: None,
+            async_provider_results: None,
         }
     }
 
@@ -354,6 +359,37 @@ impl SenderResolver {
     /// when the host did not supply one).
     pub fn has_provider_factory(&self) -> bool {
         self.provider_factory.is_some()
+    }
+
+    /// Attach the shared completion queue produced by
+    /// `rpc::async_http_provider_factory` so the pump can resume deferred
+    /// provider calls without blocking (`JS resolver async await` parity).
+    pub fn enable_async_provider_results(
+        &mut self,
+        queue: crate::rpc::AsyncSrProviderQueue,
+    ) {
+        self.async_provider_results = Some(queue);
+    }
+
+    /// Drain completed background provider requests and resume their deferred
+    /// resolver items. Returns the number of completions processed.
+    pub fn poll_async_provider_results(&mut self) -> usize {
+        let q = match &self.async_provider_results {
+            Some(q) => q.clone(),
+            None => return 0,
+        };
+        let items: Vec<(String, Result<Value, String>)> = {
+            let mut g = match q.lock() {
+                Ok(g) => g,
+                Err(p) => p.into_inner(),
+            };
+            std::mem::take(&mut *g)
+        };
+        let n = items.len();
+        for (key, res) in items {
+            self.complete_deferred(&key, res);
+        }
+        n
     }
 
     /// Earliest pending timer due time (retry timers + idle-waiter deadlines).

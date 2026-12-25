@@ -253,6 +253,7 @@ impl CollectorRuntime {
         // 3. Shared resolver timers + resolved rows -> owning collector.
         let now = self.clock.now_ms();
         if let Some(r) = self.resolver.as_mut() {
+            r.poll_async_provider_results();
             r.pump_timers(now);
             let rows = r.drain_resolved();
             if !rows.is_empty() {

@@ -1396,6 +1396,7 @@ fn production_ports_factory_dry_run_zero_io_and_real_collector_host_wiring() {
     assert!(ports.observation_repo.is_some());
     assert!(ports.wss_event_repo.is_some());
     assert!(ports.fresh_wallet_loader.is_some());
+    assert!(ports.fa_roster_loader.is_some(), "FA roster loader port must be wired");
     assert!(ports.gate_services.is_none());
     assert!(ports.gate_services_factory.is_some());
     assert!(ports.live_trader_factory.is_some());
@@ -1440,6 +1441,7 @@ fn production_ports_factory_dry_run_zero_io_and_real_collector_host_wiring() {
     assert_eq!(ports.collectors[0].platform_label(), "fourmeme");
     assert!(ports.event_writer.is_some(), "shared WssEventWriter adapter missing");
     assert!(ports.sender_resolver.is_some(), "shared SenderResolver adapter missing");
+    assert!(ports.fa_roster_loader.is_some(), "FA roster loader port must be wired");
     assert!(ports.external_market_factory.is_some());
     assert!(requests.lock().unwrap().is_empty(), "build must not perform DB HTTP");
     // External factory constructs a production watcher from explicit config
