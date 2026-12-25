@@ -1,5 +1,6 @@
-//! M5 trading-engine CLI entry (`richer engine` / `richer run-engine` /
-//! `richer start-experiment`).
+//! Rust-first trading-engine CLI entry (`richer-cli engine` /
+//! `richer-cli run-engine` / `richer-cli start-experiment`; legacy JS
+//! equivalents: `main.js start-experiment` + `src/run-engine.js`).
 //!
 //! Startup/lifecycle mirrors `main.js start-experiment` + `src/run-engine.js`:
 //! - lock refusal => exit 1 without touching experiment status;
@@ -10,7 +11,10 @@
 //!   writes, no start, no collectors started), exit 0;
 //! - `--status` => read-only experiment status JSON;
 //! - live mode requires explicit `--approve-live` (and is always refused in
-//!   `RICHER_ENGINE_TEST_MODE`); production signing is fail-loud unavailable.
+//!   `RICHER_ENGINE_TEST_MODE`); live execution is wired to the production
+//!   pure-Rust secp256k1 signer + trader factory (`Secp256k1WalletFactory` /
+//!   `ProdTraderFactory`). Real-chain broadcast/receipt has not yet been
+//!   validated by a passing live canary (see docs/rust-migration/README.md).
 //!
 //! Engine logic is built from injected `EnginePorts`; production wiring uses
 //! `richer_engine::r#abstract::live::adapters::prod` (safe curl PostgREST, RPC,
@@ -634,7 +638,7 @@ impl<'a> EngineApp<'a> {
             // run-engine.js parity: live experiments are refused before any
             // initialize/start and without touching experiment status.
             let msg = format!(
-                "live 实验不能用 run-engine 启动（实验 {id}）；请使用 richer engine --approve-live（或 main.js start-experiment）"
+                "live 实验不能用 run-engine 启动（实验 {id}）；请使用 richer-cli engine -e {id} --approve-live（legacy JS：node main.js start-experiment）"
             );
             self.print_startup_failure(&msg);
             let _ = release_experiment_lock(self.lock_fs, id);

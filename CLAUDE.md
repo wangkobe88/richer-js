@@ -2,6 +2,8 @@
 
 Richer-js：BSC four.meme + flap + gang meme 币自动交易引擎（BSC-only）。代币发现与价格 = **实验进程内嵌 ANKR WSS collector 直连**（订阅 four.meme TokenManager + flap Portal + gang LaunchpadV2，全事件驱动无轮询）：引擎直接消费 collector 内存回调，DB 落库（`wss_price_ticks`/`wss_events`）仅作持久化（回测/web/离线分析数据源）。支持虚拟（模拟盘）、回测（tick 回放）、live 实盘（gang 仅采集+虚拟+回测）；内含叙事分析引擎（Jev 结构化决策模型）。
 
+**默认语言与默认入口 = Rust**（2026-12-25 起）：`bin/richer-cli` / `bin/richer-web`（`npm start`/`web` 已指向 Rust）；旧 JS 运行时为 legacy/oracle/回退（`legacy/README.md`、`legacy/js/manifest.json`，本阶段不移动 JS 文件）。
+
 **本文只留现行机制、铁律与操作入口**；决策过程、case 复盘、验证数据、事故数字、版本演进、各臂现行阈值/版本号一律不写入（完整判据/案史/豁免链/版本演进全在台账，策略条件串以 strategy_library 最新版为准；压缩前版本在 git 历史）：
 - 叙事 case 全档案：`docs/叙事引擎改进与Case台账.md`（卷四 C181 起；卷三/卷二/卷一=同目录归档卷）；**每个新 case/改进须同步追加台账**
 - 交易机制案档案：`docs/交易策略改进与Case台账.md`（T 编号；详档 auto-memory）；**每个新交易侧 case/改进须同步追加台账**
@@ -16,66 +18,94 @@ Richer-js：BSC four.meme + flap + gang meme 币自动交易引擎（BSC-only）
 
 ## 常用命令
 
+> **默认入口 = Rust**（`bin/richer-cli` / `bin/richer-web`；`npm start`/`dev`/`experiment`/`web` 已指向 Rust）；旧 JS 命令保留为 **legacy / oracle / 回退**（见 `legacy/README.md`），不是默认入口。
+
 ```bash
-npm start                                  # 实验管理 CLI（交互式 start/stop）
-npm run dev
-npm run web                                # Web 界面（端口 3010）
-node src/run-engine.js <experiment_id>     # 单实验直跑（virtual；live 显式拒绝）
-node scripts/clone-experiment.cjs --src <expId> --name <新名> [--desc ..] [--dry] [--pack <策略包名|uuid>] [--mode live|virtual] [--executor <id>|--reuse-wallet <expId>] [--point-types <default|类型id,…>] [--point-type-quota '<json>']（pointType 卡牌额度：{"类型id":比例(0,1]}，1=全额/0.5=半额；不激活用 --point-types 不列） [--sell-point-types <default|类型id,…>] [--sell-policy '<json>'] [--per-card-bnb <N>] [--gmgn-prebuy on|off]
+# ── Rust 默认入口 ──
+npm run build:rust                         # 构建三交付二进制（richer-cli / richer-web / backfill-token-creates）
+bin/richer-cli status                      # 迁移阶段（M7-rust-default）+ 默认入口
+bin/richer-cli engine -e <id> [--dry-run|--status|--force|--approve-live] [--max-runtime-ms N] [--base-config <path>] [--env-file <path>]
+                                           # 虚拟/实盘交易引擎（DB/策略包/Gate0/锁/状态；live 缺省拒绝，须显式 --approve-live；backtest 实验拒启→用 backtest）
+bin/richer-cli run-engine -e <id>          # 虚拟引擎别名（等价 run-engine.js；拒绝 live）
+bin/richer-cli start-experiment -e <id>    # main.js start-experiment 的 Rust 等价入口（= engine；live 需 --approve-live）
+bin/richer-cli backtest -e <id> [--force] [--dry-run]   # 回测单任务入口（三通道 tick/写库/统计）
+bin/richer-web [--repo-root <repo>] [--env-file <path>] [--host <addr>]   # 本地 Web（npm run web；127.0.0.1；182 禁止）
+npm start -- start-experiment -e <id>      # → bin/richer-cli（npm run dev / experiment / cli 同为透传；无参数打印 Rust CLI 用法）
+npm run engine -- -e <id>                  # → bin/richer-cli engine
+npm run backtest -- -e <id>                # → bin/richer-cli backtest
+npm run test:rust                          # cargo test --manifest-path rust/Cargo.toml --workspace --offline
+
+# ── 工具链（默认 Rust；legacy JS 等价脚本见 legacy/README.md）──
+bin/richer-cli clone-experiment --src <expId> --name <新名> [--desc ..] [--dry] [--pack <策略包名|uuid>] [--mode live|virtual] [--executor <id>|--reuse-wallet <expId>] [--point-types <default|类型id,…>] [--point-type-quota '<json>'] [--sell-point-types <default|类型id,…>] [--sell-policy '<json>'] [--per-card-bnb <N>] [--gmgn-prebuy on|off]
                                            # 正式克隆工具：整包 config 复制+策略包引用转换——旧形状基底（内嵌腿）必须 --pack（取库最新版，产物 config.strategyId=包 id）；新形状基底缺省沿用其包、显式 --pack=换包（对拍工作流）；T202 归包键一律剥离留痕；--mode live 转换链保留；--no-gates 已废弃传即报错；只建行不启动。--point-types（点位类型激活，实验层）=只激活列出的类型（写全注册表布尔表，须含 normal；`default`=剥段回落注册表缺省）；引用包未启用 modules.pointType 时克隆阶段 fail-fast；--sell-point-types（卖出点位类型激活，实验层）=同款（须含 normal；不依赖策略包模块键）；--sell-policy（卖出点位类型 policy 实验级覆盖）='{类型id 或 *: {维度: 值}}'——低活跃度断流过滤门 stallQuietHold / 活跃度尚在不小亏离场门 activityHold / 各门启停（SPT7 起已删强下跌线 strongDowntrend 维度，旧写法 throw），脏值克隆阶段 fail-fast（对拍=两个实验只差 config.sellPointTypes.policy；改激活不动 policy）
-npm run narrative-engine                   # 叙事分析 worker
-npm run case-regression [-- --only C98,C104 | --list | --add <addr> --case C112 --note .. | --update-expect C97 --because ..]
-                                           # 叙事 case 回归集（重析对拍在 182 跑，工具文档 docs/case-regression-tool.md）
-node scripts/cheat-detection/run.mjs [--only CD1 | --list | --add <addr> --case CD2 --note .. | --update-expect CD2 --because ..]
-                                           # 作弊盘回归集（as-of 锚截窗重析在 182 跑；anchor 必填防全史马后炮）
-node scripts/buy-point/build-set.mjs --name <set> [--source trades|signals] [--live-exp-count 3 | --exps <id,...>] [--dedupe-sec N] [--horizon-min 15] [--legs-lib <名|none>]
+bin/richer-cli cheat-regression [--only CD1 | --list | --add <addr> --case CD2 --note .. | --update-expect CD2 --because ..]
+                                           # 作弊盘回归集（as-of 锚截窗重析在 182 跑；anchor 必填防全史马后炮；需实时 Jev 入口 UNSUPPORTED_LIVE_LLM exit 3）
+bin/richer-cli buy-point build-set --name <set> [--source trades|signals] [--live-exp-count 3 | --exps <id,...>] [--dedupe-sec N] [--horizon-min 15] [--legs-lib <名|none>]
                                            # 买入点位测试集构建（182 跑）。trades 源=最近 live 实验成交买点+ladder 腿 FA 重放挖掘（per token×leg 首触发，--legs-lib 缺省 signal-source-ladder-v1）；signals 源=旧口径 BUY 信号 60s 去重
-node scripts/buy-point/run.mjs --set <set> [--only BP-S001 | --limit N | --dry]
-                                           # 买入点位重析（182 跑真调 Jev；--dry 只组装；`sets/*-ticks/` 不进 git）
-node scripts/golden-dog-miss/run.mjs --exp <expId> | --window <startIso> <endIso> [--min-gain 500] [--exclude-cat wash,high_mcap_wash,pump_dump] [--deep] [--only <addr>] [--list] [--dry]
+bin/richer-cli buy-point run --set <set> [--only BP-S001 | --limit N | --dry]
+                                           # 买入点位重析（--dry 确定性组装；非 dry 需 Jev → UNSUPPORTED_LIVE_LLM exit 3；`sets/*-ticks/` 不进 git）
+bin/richer-cli golden-dog-miss --exp <expId> | --window <startIso> <endIso> [--min-gain 500] [--exclude-cat wash,high_mcap_wash,pump_dump] [--deep] [--only <addr>] [--list] [--dry]
                                            # 金狗漏买定位工具（182 跑重查询；docs/golden-dog-miss.md）：圈出最高涨幅≥--min-gain 且分类∉剔除集的金狗 → 分桶 A 已买入 / B 有信号被门链拒 / C 过门未成交 / D 零信号（--deep 用 mine-ladder 重放）；产出喂金狗集合台账 JG 立法流程
-node scripts/deploy-trading-strategy.cjs [--commit]
+bin/richer-cli strategy deploy [--commit]
                                            # 交易策略包部署（唯一部署通道：条目=完整策略包 trading-standard-v1；本地 dry-run/182 --commit；validatePack 预检；同名 upsert 键序无关比较 SKIP/version+1；旧 deploy-signal-source-strategies.cjs 已退役）
-node scripts/tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <期望注册表版本 PT…> <期望主包版本 v…> <实验id>…
-                                           # 串行回测跑批器（182 隔离工作树内 setsid nohup 调用）：闸门〔HEAD 祖先 ∧ 已跟踪文件干净 ∧ 树内版本打印并断言（期望 PT / 普通做市币激活 / 强势做市币不激活）〕→ 逐个起跑到进程退出 → 完整性三条 → 引擎横幅须含期望的 PT 与主包版本 → logs/run-serial-<标签>-summary.txt（终态行 SERIAL_DONE）
-node scripts/run-backtests-parallel.cjs <须是 HEAD 祖先的提交> <标签> <超时秒> <期望注册表版本 PT…> <期望主包版本 v…> <实验id>…
-                                           # 并行回测跑批器（182 工作树；EXPECT_FP / MAX_CONCURRENT 缺省 2 / FROZEN_MODE=auto|all|off）：闸门同 serial（HEAD 祖先/干净/树内版本/DB 无任何 backtest 在跑/目标均 backtest 且不重复）；同缓存 scope 首个任务正常预热（刷新 tick 缓存+写窗口 token 元数据/graduation sidecar），成功后同 scope 其余任务自动 frozen 只读（BACKTEST_TICK_CACHE_FROZEN=1，同窗多臂同一行快照、装载 ~27s→~5s）且可并发；正常写缓存任务同 scope 严格互斥；每任务 logs/run-parallel-<标签>-<id>.out / -done.txt，汇总 logs/run-parallel-<标签>-summary.txt（终态行 PARALLEL_DONE）。写库 `BacktestWriteBuffer` 信号更新有界并发 8 + 瞬断退避重试（重试成功只记 WARN），支撑 MAX_CONCURRENT=2（上限 3）；多臂 A/B 合并单批跑
-RJ_ROOT=<工作树> node scripts/exp-cleanup.cjs --before <experimentId> [--match <正则>] [--keep <id,id,…>] [--archive-dir <目录>] [--concurrency 8] [--http-concurrency 24] [--batch 400] [--skip-derived] [--commit]
-                                           # 回测实验删除一体化工具（182；用户裁定后才删；缺省 dry-run 只读清单+安全核对，--commit 才动手）：清单 → 归档（整行含 config + md5）→ 派生数据导出（round-pnl/tokens，--skip-derived 跳过）→ 并发级联删除（实验级 worker + 三子表并行 + 全局 HTTP 信号量 + 瞬时错误退避重试，语义同旧四步）→ 独立回读（删除集/11 子表/悬空引用）；--before 边界=created_at 严格早于该实验的 backtest（目标与之后/非回测自动保留），--list <step1.json> 断点续跑；单测 _test_exp_cleanup_tool
-RJ_ROOT=<工作树> node scripts/exp-cleanup-list.cjs --match '^t31x' --keep <id>,<id> --out <json>   # → exp-cleanup-archive.cjs <清单> <归档目录> → exp-cleanup-delete.cjs <清单> <归档目录> → exp-cleanup-readback.cjs <清单>
-                                           # 旧版四步脚本（保留兼容/手工分步）：只读清单 → 归档（整行含 config + md5）→ 删除（断言：候选 ⊆ 清单 / 全部 backtest 且不在运行 / ticks 归属 0 / 归档 md5 在位；子表小批清完再删实验行，可重入）→ 独立回读（删除集与 11 张子表残留 / 悬空引用）
-node scripts/tmp-mm-set-window.cjs <实验id> <startISO> <endISO> <名> [描述]
-                                           # 把刚克隆出来、从未跑过的时间窗回测行改成指定窗口（写前断言 backtest / stopped / 零信号零成交 / 无源实验与集合 id；写后回读逐键断言）；配套 clone-experiment.cjs --point-types default（剥掉基底带来的旧激活表、吃注册表缺省）
-node scripts/deploy-factor-generation-pack.cjs [--src trading-standard-v1] [--name <产物包名>] [--only cheatCheck,actFrontGate,buyPointCheck] [--to v1|v2] [--commit]
+bin/richer-cli strategy derive-pack [--src trading-standard-v1] [--name <产物包名>] [--only cheatCheck,actFrontGate,buyPointCheck] [--to v1|v2] [--commit]
                                            # 对拍包派生：从库里最新版源包克隆出独立条目名，仅 Jev 三门 modules 换代次键——--to v2（缺省，产物名 trading-standard-factor）/ --to v1（Jev 代基线臂，产物名 trading-standard-jev）；本地 dry-run/182 --commit；源包演进后须重跑重派生；产物与源包等价时拒入库
-node scripts/migrate-sell-debounce-legs.cjs [--name <包名|uuid>]… [--debounce-ms 3500] [--min-ticks 5] [--max-wait-ms 120000] [--include-main] [--commit]
+bin/richer-cli strategy migrate-debounce [--name <包名|uuid>]… [--debounce-ms 3500] [--min-ticks 5] [--max-wait-ms 120000] [--include-main] [--commit]
                                            # 存量包卖腿去抖迁移：旧口径腿按实际生效值补成显式配置（部分段补缺键 / 未配=引擎级缺省 3500·5·120s / debounceMs:0→旁路；并存与非法不自动改）；缺省 dry-run 本地可跑、182 --commit（写库前全量备份 logs/sell-debounce-migration-*.json）；主包缺省跳过（走部署脚本）
-node scripts/backtest-token-case.cjs --src <基底expId> --token <addr> [--pack trading-standard-v1] [--commit]
+scripts/tmp-run-backtests-serial.sh <须是 HEAD 祖先的提交> <标签> <超时秒> <期望注册表版本 PT…> <期望主包版本 v…> <实验id>…
+                                           # 串行回测跑批器（默认 ENGINE=rust / --engine=rust，回退 ENGINE=js / --engine=js；RICHER_CLI_BIN→WT/rust/target/release/richer-cli，缺失/过期自动离线构建；182 隔离工作树内 setsid nohup 调用）：闸门〔HEAD 祖先 ∧ 已跟踪文件干净 ∧ 树内版本打印并断言（期望 PT / 普通做市币激活 / 强势做市币不激活）〕→ 逐个起跑到进程退出 → 完整性三条 → 引擎横幅须含期望的 PT 与主包版本 → logs/run-serial-<标签>-summary.txt（终态行 SERIAL_DONE）
+scripts/run-backtests-parallel.cjs <须是 HEAD 祖先的提交> <标签> <超时秒> <期望注册表版本 PT…> <期望主包版本 v…> <实验id>…
+                                           # 并行回测跑批器（默认 ENGINE=rust / --engine=rust，回退 ENGINE=js / --engine=js；EXPECT_FP / MAX_CONCURRENT 缺省 2 / FROZEN_MODE=auto|all|off）：闸门同 serial（HEAD 祖先/干净/树内版本/DB 无任何 backtest 在跑/目标均 backtest 且不重复）；同缓存 scope 首个任务正常预热（刷新 tick 缓存+写窗口 token 元数据/graduation sidecar），成功后同 scope 其余任务自动 frozen 只读（BACKTEST_TICK_CACHE_FROZEN=1，同窗多臂同一行快照、装载 ~27s→~5s）且可并发；正常写缓存任务同 scope 严格互斥；每任务 logs/run-parallel-<标签>-<id>.out / -done.txt，汇总 logs/run-parallel-<标签>-summary.txt（终态行 PARALLEL_DONE）。写库 `BacktestWriteBuffer` 信号更新有界并发 8 + 瞬断退避重试（重试成功只记 WARN），支撑 MAX_CONCURRENT=2（上限 3）；多臂 A/B 合并单批跑
+RJ_ROOT=<工作树> bin/richer-cli exp-cleanup --before <experimentId> [--match <正则>] [--keep <id,id,…>] [--archive-dir <目录>] [--concurrency 8] [--http-concurrency 24] [--batch 400] [--skip-derived] [--commit]
+                                           # 回测实验删除一体化工具（182；用户裁定后才删；缺省 dry-run 只读清单+安全核对，--commit 才动手）：清单 → 归档（整行含 config + md5）→ 派生数据导出（round-pnl/tokens，--skip-derived 跳过）→ 级联删除（实验级 worker + 三子表并行 + 全局 HTTP 信号量 + 瞬时错误退避重试）→ 独立回读（删除集/11 子表/悬空引用）；--before 边界=created_at 严格早于该实验的 backtest（目标与之后/非回测自动保留），--list <step1.json> 断点续跑；单测 _test_exp_cleanup_tool
+RJ_ROOT=<工作树> bin/richer-cli exp-cleanup-list --match '^t31x' --keep <id>,<id> --out <json>   # → bin/richer-cli exp-cleanup-archive <清单> <归档目录> → bin/richer-cli exp-cleanup-delete <清单> <归档目录> → bin/richer-cli exp-cleanup-readback <清单>
+                                           # 旧版四步子命令（保留兼容/手工分步）：只读清单 → 归档（整行含 config + md5）→ 删除（断言：候选 ⊆ 清单 / 全部 backtest 且不在运行 / ticks 归属 0 / 归档 md5 在位；子表小批清完再删实验行，可重入）→ 独立回读（删除集与 11 张子表残留 / 悬空引用）
+bin/richer-cli exp-window <实验id> <startISO> <endISO> <名> [描述]
+                                           # 把刚克隆出来、从未跑过的时间窗回测行改成指定窗口（写前断言 backtest / stopped / 零信号零成交 / 无源实验与集合 id；写后回读逐键断言）；配套 clone-experiment --point-types default（剥掉基底带来的旧激活表、吃注册表缺省）
+RJ_ROOT=<工作树> bin/richer-cli backtest-token-case --src <基底expId> --token <addr> [--pack trading-standard-v1] [--commit]
                                            # 单 token case 门链回测工具（182 跑；--pack 整包换（腿不可内联）+tokenAddresses 单票限定；防呆=基底须 signalGateReal+strategyId+包 modules 带 cheatCheck/buyPointCheck；run=setsid 后台+终态防呆（重跑终态实验=BUY 信号行翻倍污染，拒绝）；report=信号×门×盈亏对照 [--token] [--baseline <基底>]）
-node scripts/sync-case-collection.cjs --collection <名|uuid> [--token <addr>] | --list
-                                           # Case 集合同步 CLI（182 跑；web 端按钮只适合本地小票，真实同步走本脚本；退出码 2=部分票失败）
-npm run narrative-sample-build -- --exps <id,...> --name <set> --top 60 --bottom 60 --random 60 --seed N
-npm run narrative-sample -- --set <set>    # 叙事抽样测试集构建/重析（涨幅分层，182 跑）
-node scripts/scan-unknown-factor-conditions.cjs   # 存量条件未知因子扫描（退出码 1=有命中）
-node scripts/build-token-profiles.cjs (--experiment <id> | --days <N>) [--resume <file>]
+RJ_ROOT=<工作树> bin/richer-cli case-sync --collection <名|uuid> [--token <addr>] | --list
+                                           # Case 集合同步 CLI（182 跑；web 端按钮只适合本地小票，真实同步走本脚本；退出码 2=部分票失败；⚠ --list 会先发 sweep PATCH，非零写）
+bin/richer-cli scan-unknown-factors        # 存量条件未知因子扫描（退出码 1=有命中）
+bin/richer-cli build-token-profiles (--experiment <id> | --days <N>) [--resume <file>]
                                            # 代币分类 token_profiles 重跑（182 跑；分类器现行 bsc-v3）：--experiment=一个实验涉及的 token；--days N=自最新 ticks 时刻回溯 N 天内创建的 token（按天切片+片内复合 keyset；2000 token/块流式）；--resume=断点续跑（块 upsert 成功才记块号，全集指纹不符拒跑）；查询失败即抛；输出协议行被 daily 管线 parse.js 锚定，改文案须同步
-NODE_OPTIONS=--max-old-space-size=12288 node scripts/build-wallet-profiles.cjs --threshold 3 --days 14
+bin/richer-cli build-wallet-profiles --threshold 3 --days 14
                                            # TPA 离线画像（只在 182 跑；须在 build-token-profiles 之后）
-node scripts/build-gmgn-wallet-profiles.cjs --days 14 --limit 5000 --commit
+bin/richer-cli build-gmgn-wallet-profiles --days 14 --limit 5000 --commit
                                            # GMGN 钱包画像库回填（gmgn_wallet_profiles 30d 快照，182 跑；--rank-by tokens|trades|bnb；增量跳过；429 退避）
-node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <sec>] [--fetch-miss]
+bin/richer-cli gmgn-token-forensics --token <addr> [--anchor <ISO> --window <sec>] [--fetch-miss]
                                            # 任意票参与者画像复盘（零配额全查库；--fetch-miss 补拉 miss top20 显式烧配额）
+bin/richer-cli exp-types <id> <csv>        # 核对实验点位类型有效激活表；bin/richer-cli noconv-tokens <expId>…；build-sybil-clusters；build-machine-wallets-roster；scan-copy-trade-clusters；daily-parse <kind>（其余 M3 工具，见 docs/rust-migration/specs/tools/analysis-tools.md）
+
+# ── legacy JS 旧版（oracle / 回退 / Gate 0 不迁；不是默认入口；见 legacy/README.md）──
+node main.js start-experiment -e <id> [--force]        # 旧 JS 实验引擎（live 切换前 182 生产 live 仍用；旧回测路径）
+node src/run-engine.js <experiment_id>                 # 旧 JS 单实验直跑（virtual；live 显式拒绝）
+node src/web-server.js                                 # 旧 JS Web 界面（本地 3010；182 禁止）
+npm run narrative-engine / news-daemon / news-cli      # Gate 0 不迁旧 JS（叙事 worker / news monitor）
+npm run case-regression [-- --only C98,C104 | --list | --add <addr> --case C112 --note .. | --update-expect C97 --because ..]
+                                           # 叙事 case 回归集（旧 JS/Jev，182 跑，工具文档 docs/case-regression-tool.md）
+npm run narrative-sample-build -- --exps <id,...> --name <set> --top 60 --bottom 60 --random 60 --seed N
+npm run narrative-sample -- --set <set>    # 叙事抽样测试集构建/重析（旧 JS/Jev，涨幅分层，182 跑）
+node scripts/rust-parity/compare.cjs --js a.json --rust b.json   # JS↔Rust 对拍比较器（oracle；单测 _test_rust_parity_compare）
+node scripts/rust-parity/extract-matrix.cjs                      # 重提取 pointType/判据/臂/因子键/路由/测试矩阵（oracle 工具）
+node test/_test_<名>.cjs                   # 旧 JS 单测/oracle（零 DB 零网络）；npm test 走 plugins/strategy-loop test-runner
 ```
 
-## Rust 迁移（进行中 M0）
-- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`
-- Rust workspace：`rust/`（`source "$HOME/.cargo/env"` 后 `cargo test --manifest-path rust/Cargo.toml --workspace`；`cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status`）
-- 对拍：`node scripts/rust-parity/compare.cjs --js a.json --rust b.json`（单测 `_test_rust_parity_compare`）；矩阵重提取 `node scripts/rust-parity/extract-matrix.cjs`
+## Rust 迁移（Rust-first 默认；legacy JS 收拢见 legacy/README.md）
+- **默认入口（2026-12-25 起）**：Rust = 系统默认语言/入口（`bin/richer-cli` / `bin/richer-web`；`npm start`/`dev`/`experiment`/`web` 已指向 Rust）；JS 旧运行时原地冻结为 legacy/oracle/回退（`legacy/README.md`、`legacy/js/manifest.json`；**本阶段不移动/删除 JS 运行时文件**）
+- **Gate 0 不迁模块（保留旧 JS 代码，不删）**：叙事分析引擎/Jev v1/gang/legacy preBuy/默认关 GMGN/OPB 在线分类/news-monitor（`aggregator-routers.js` 常量例外已迁）；旧 JS 服务保留原 npm 命令（`narrative-engine`/`news-*`）
+- **默认入口/工具映射**：`richer-cli backtest/engine/run-engine/start-experiment/web/status/parity`、全部 M3 工具；`richer-cli web` 委托同目录 `richer-web`（`--help` 本地打印）；`collector` 不是独立子命令（实时采集内嵌 `engine`，回填用 `backfill-token-creates`）；`status` = `migrationStage: M7-rust-default`、`defaultLanguage: rust`、`defaultEntries: {cli: bin/richer-cli, web: bin/richer-web}`
+- **跑批器**：`scripts/tmp-run-backtests-serial.sh` / `scripts/run-backtests-parallel.cjs` 默认 `ENGINE=rust` / `--engine=rust`，回退 `ENGINE=js` / `--engine=js`（main `3b996f18f` 已接线；`RICHER_CLI_BIN`→`WT/rust/target/release/richer-cli`，缺失/过期自动离线构建）
+- **live 尚未切 Rust**：Rust 首次真实 live canary FAIL（B-LIVE-1/B-LIVE-2）；真实链上广播/回执未验证；Gate 5/7 与真实 canary 通过前 182 生产 live 与叙事 worker 仍跑旧 JS，**不得切换 live 写者或删 JS 回退**
+- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`；本次收拢报告 `docs/rust-migration/gates/rust-first-consolidation-report.md`
+- Rust workspace：`rust/`（`source "$HOME/.cargo/env"` 后 `cargo test --manifest-path rust/Cargo.toml --workspace --offline`；`cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status`）
+- 对拍（oracle 保留）：`node scripts/rust-parity/compare.cjs --js a.json --rust b.json`（单测 `_test_rust_parity_compare`）；矩阵重提取 `node scripts/rust-parity/extract-matrix.cjs`
 - Agent 团队：`plugins/rust-migration/agents/rm-{lead,pm,js-archaeologist,rust-dev,integration-dev,qa,live-ops}.md`（分阶段人工 Gate 审批；实盘 JS 继续跑 + Rust 影子对拍；停用模块不迁，**pointType/判据/臂全量迁移含 active:false，逐项开启对拍**）
+- 冻结 tag 计划：`legacy-js-final-20261225`（由 Lead 合并后创建；本分支不 push tag）；回退方式/第二阶段物理迁移步骤与风险见 `legacy/README.md` 与收拢报告
 
 ## 单测
 
-无测试框架/CI。单测文件=`test/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接 `node test/_test_<名>.cjs` 跑、断言失败退出非零；**改到哪块跑哪块**（文件名自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）。`ls test/_test_*.cjs` 取全量清单；核心防线测试随各行架构说明括注。
+无测试框架/CI。Rust 测试：`cargo test --manifest-path rust/Cargo.toml --workspace --offline`（`npm run test:rust`；零 DB 零网络）；改动对应 crate 跑对应 `cargo test -p <crate> --offline`。以下为 **legacy JS oracle 单测**（保留，不删）：`test/_test_<名>.cjs`，**零 DB 零网络**（打桩 dbManager/provider/fetch），直接 `node test/_test_<名>.cjs` 跑、断言失败退出非零；**改到哪块跑哪块**（文件名自述；每键口径/事故现场反证断言在文件内，案史与版本演进见四台账与 auto-memory）。`ls test/_test_*.cjs` 取全量清单；核心防线测试随各行架构说明括注。
 - 采集/直连/回测：embedded_collector_architecture、sender_resolver、fa_deferred_wallet_feeding、tick_buffer_watermark、wss_event_writer_retry、backtest_block_clock、backtest_load_fast、backtest_trigger_factor_subset、fa_backtest_speedups、backtest_parallel_runner、backtest_tick_cache、backtest_dust_tick_gate、backtest_tpa_tick_time、replay_yield、backtest_chain_order、backtest_window_token_universe、backtest_case_channel、case_collections_service
 - 引擎机制：entry_premise、corrective_reentry、reentry_leg、max10s_drop_factor、anchor_tick_chain_order、uptrend_cognition_factors、sell_debounce_leg_config、sell_point_type_router、sell_gate_layer、factor_sell_filter、stall_sell_leg、sell_block_cooldown、entry_activity_latch、_test_mm_regular_type、_test_mm_recovery_reentry、_test_first_block_exit、_test_t280g_bundle_pump_exit、_test_signals_window_ticks、_test_famous_behavior_factors、_test_famous_behavior_tooltip
 - 门层/策略/买臂：gate_layer、factor_responders、buy_point_check_service、cheat_gate_engine、cheat_grade、point_type_router、point_type_card_quota、fp_arm_add_mix、crash_form_gate、retail_path_gate_policy、strategy_pack、strategy_library_validate_legs、clone_experiment、unknown_factor_reject
@@ -85,7 +115,8 @@ node scripts/gmgn-token-forensics.cjs --token <addr> [--anchor <ISO> --window <s
 
 ### 入口
 
-`main.js`（实验 CLI）/ `src/run-engine.js`（单实验）/ `src/web-server.js`（Web 3010）/ `src/narrative/engine/start.mjs`（叙事 worker）。
+默认 Rust：`bin/richer-cli`（统一 CLI：`engine` / `run-engine` / `start-experiment` / `backtest` / 工具 / `parity` / `status`；`npm start`/`dev`/`experiment`/`cli`/`engine`/`backtest` 包装）/ `bin/richer-web`（本地 Web；`npm run web`；缺省 `--repo-root <repo>`；`richer-cli web` 委托同目录 `richer-web`）。
+旧 JS（legacy/oracle/回退，见 `legacy/README.md`）：`main.js`（旧实验 CLI）/ `src/run-engine.js`（旧单实验）/ `src/web-server.js`（旧 Web 3010）/ `src/narrative/engine/start.mjs`（旧叙事 worker，Gate 0 不迁）。
 
 ### 引擎与采集（直连架构）
 
@@ -366,7 +397,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 ### Live 交易
 
 - four.meme=`FourMemeDirectTrader`（TokenManager2），flap=`FlapPortalTrader`（Portal swapExactInput）；双平台 live=单引擎双 trader 同一钱包（live 参数恒读 fourmemeWs.live）；**买入不区分计价盘**（可行性由 estimateGas 天然保证）；卖出 token→0x0 仅 BNB 盘 / nativeToQuoteSwap 启用盘直连可通；**非 BNB quote 且 Portal nativeToQuoteSwap 未启用（如 LTC quote，quoteExactInput revert `NativeToQuoteSwapNotSupported()` selector `0x6a855977`）→ PCS V2 Router 换 BNB↔quote + Portal quote 域 swapExactInput 两段式**（getTokenV8Safe 复核 quoteToken/nativeSwap=false；approve quote→Portal / quote→PCS Router MaxUint256；买 L1 按 quote 域 token 报价、卖按 PCS 折 BNB 域；第 2 段失败报错明示 quote 留存 wallet；T425）
-- live 实验只能 `node main.js start-experiment -e <id>` 启动（run-engine 对 live 显式拒绝）
+- live 实验入口：默认 Rust `bin/richer-cli engine -e <id> --approve-live`（run-engine 对 live 显式拒绝）；真实 live 切换前 182 生产仍为 legacy JS `node main.js start-experiment -e <id>`
 - 实收解析**余额差法**（买入 balanceOf 前后差=税后真相；卖出 BNB 差+gas 补偿）——对税币/非 BNB quote 盘免疫
 - **flap minOut 锚取较低者**：`minOutAnchor = min(信号价期望, quote)`；Decimal 域取整
 - **卖出 approve 大额一次授权**：`approve(spender, ethers.MaxUint256)`，条件结构保留 `currentAllowance < amountOutWei` 才发
@@ -380,7 +411,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 
 ### Web / 数据库 / 配置
 
-- Web：`src/web/` + `src/web-server.js`（3010）；K 线/现价走 wss_price_ticks（tick-kline-service）；AVE 工具端点保留；叙事 UI /narrative-analyzer、/narrative-tasks；TPA /experiment/:id/position-analysis；**signals 页**：
+- Web：默认 Rust `bin/richer-web`（`npm run web`；本地 127.0.0.1 only，182 禁止；Gate 0 现役路由；静态/模板原样服务）；legacy JS `src/web/` + `src/web-server.js`（3010）保留为回退；K 线/现价走 wss_price_ticks（tick-kline-service）；AVE 工具端点保留；叙事 UI /narrative-analyzer、/narrative-tasks（Gate 0 不迁，Rust web 不注册→404）；TPA /experiment/:id/position-analysis；**signals 页**：
   - 因子 chip+**门链五层展示**（①信号触发→②因子检查→③活跃度→④作弊→⑤BP 买点逐层徽章；AF1 独立卡片；JS 改动 bump 模板 ?v=；渲染冒烟 `scripts/tmp-signals-five-layer-smoke.cjs`）
   - **腿 id→条件串**：页面物化包腿时位置 id 恒覆盖包腿自带 id、带腿 id 却查不到不回退首腿（显式「不展示条件」提示）、手工交易/硬出口不挂条件、观察卡仍用首腿对拍；改腿物化/查询须跑 `_test_signals_leg_lookup` + `scripts/tmp-signals-leg-lookup-realdom.cjs`；包改版后旧实验按**当前库版**展示（带漂移警告）
   - **卖信号链路**（`metadata.sellGateLayer` 在场=经门层的卖信号）：卖信号块渲染三层流水线+⓪类型卡（注册表 `GET /api/strategy-library/sell-point-types?include=condition`，字面路由在 `/:id` 前）+「🛡 卖出过滤门」卡（五门行状态）；硬出口标「不经过」；历史行无该段保持原渲染；改页须跑 `_test_sell_gate_layer`（G 段源码锁）+ `scripts/tmp-signals-sell-gate-smoke.cjs`

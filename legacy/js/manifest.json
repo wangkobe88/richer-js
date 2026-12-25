@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-25",
+  "baselineMain": "3b996f18fe847c59db48e5497f49f0092168fb2d",
+  "initialBaselineMain": "5518c2975615f6d313fc6ac189149d2872e6e723",
+  "consolidationBranch": "feat/rust-first-consolidation",
+  "phase": "phase-1-index-only",
+  "policy": "No legacy JS runtime file was moved or deleted in phase 1. Entries are indexed for archive/rollback and phase-2 physical cleanup after live cutover.",
+  "categories": {
+    "A": {
+      "label": "Rust 现役运行面（默认，全量迁移）",
+      "entries": [
+        {
+          "path": "rust/",
+          "role": "Cargo workspace (11 crates): richer-core, richer-config, richer-supabase, richer-strategy, richer-fa, richer-analysis, richer-backtest, richer-engine, richer-collector, richer-web, richer-cli",
+          "trackedFiles": 1526
+        },
+        {
+          "path": "rust/crates/richer-cli",
+          "role": "Unified Rust CLI (bins: richer-cli, alias richer); subcommands: backtest, engine, run-engine, start-experiment, web, M3 tools, parity, status",
+          "bins": ["richer-cli", "richer"]
+        },
+        {
+          "path": "rust/crates/richer-web",
+          "role": "Local Web backend binary (Gate 0 active route subset)",
+          "bins": ["richer-web"]
+        },
+        {
+          "path": "rust/crates/richer-collector",
+          "role": "Realtime collector core + TokenCreate historical backfill binary",
+          "bins": ["backfill-token-creates"]
+        },
+        {
+          "path": "rust/fixtures/",
+          "role": "Rust test/parity fixtures (JS oracle recordings; long-lived assets)",
+          "trackedFiles": 783,
+          "note": "766 small fixtures + 17 meta files (docs/rust-migration/README.md)"
+        },
+        {
+          "path": "bin/richer-cli",
+          "role": "Rust-first CLI launcher (added in this consolidation phase)"
+        },
+        {
+          "path": "bin/richer-web",
+          "role": "Rust-first local Web launcher (added in this consolidation phase)"
+        }
+      ]
+    },
+    "B": {
+      "label": "仍被 Rust parity / 测试 / Agent Team 需要的 JS oracle、fixtures、recorders（保留，不删）",
+      "entries": [
+        {
+          "path": "src/**",
+          "role": "JS runtime source; also Rust semantic oracle (require'd by scripts/rust-parity recorders) and legacy implementation reference",
+          "trackedFiles": 342,
+          "subdirs": {
+            "src/web": 101,
+            "src/narrative": 76,
+            "src/trading-engine": 67,
+            "src/market-analysis": 32,
+            "src/core": 20,
+            "src/collectors": 12,
+            "src/services": 11,
+            "src/news-monitor": 9,
+            "src/utils": 6,
+            "src/portfolio": 4,
+            "src/strategies": 2,
+            "src/web-server.js": 1,
+            "src/run-engine.js": 1
+          },
+          "reviewNote": "Overlaps category C: src/** is the legacy runtime body while still required as oracle; do not move src/ before parity/tests retire."
+        },
+        {
+          "path": "scripts/rust-parity/**",
+          "role": "JS↔Rust parity tools, fixture recorders, coverage gates",
+          "trackedFiles": 103
+        },
+        {
+          "path": "test/**",
+          "role": "Legacy JS zero-DB zero-network unit tests (oracle) + support files; npm test driven by plugins/strategy-loop/scripts/test-runner.cjs",
+          "trackedFiles": 498,
+          "unitTestFiles": 496
+        },
+        {
+          "path": "scripts/** (non-tmp)",
+          "role": "JS tool reference implementations, regression sets, recorder helpers, SQL",
+          "trackedFiles": 1504,
+          "includes": {
+            "scripts/rust-parity": 103,
+            "scripts/buy-point": 438,
+            "scripts/cheat-detection": 316,
+            "scripts/narrative": 222,
+            "scripts/mm-gate-audit": 92,
+            "scripts/mm-shape-study": 49,
+            "scripts/sql": 26
+          }
+        },
+        {
+          "path": "config/**",
+          "role": "Runtime config, knowledge, rosters (shared by Rust and legacy JS)",
+          "trackedFiles": 18
+        },
+        {
+          "path": "docs/rust-migration/specs/**",
+          "role": "JS semantic specs (basis for Rust implementation and parity)",
+          "trackedFiles": 34
+        },
+        {
+          "path": "plugins/rust-migration/**",
+          "role": "rm-* migration Agent Team definitions",
+          "trackedFiles": 9
+        },
+        {
+          "path": "docs/rust-migration/gates/**",
+          "role": "QA / Gate evidence and reports",
+          "trackedFiles": 191
+        }
+      ]
+    },
+    "C": {
+      "label": "旧 JS 运行时入口（legacy，原地冻结；默认不再指向）",
+      "entries": [
+        {
+          "path": "main.js",
+          "role": "Legacy JS experiment CLI (start-experiment; original npm start)",
+          "trackedFiles": 1,
+          "referencesOutsideRustMigrationDocs": 61,
+          "rustDefault": "bin/richer-cli start-experiment -e <id> (alias of engine; live requires --approve-live)",
+          "disposition": "frozen legacy fallback; do not move in phase 1"
+        },
+        {
+          "path": "src/run-engine.js",
+          "role": "Legacy JS single-experiment runner (virtual; rejects live)",
+          "trackedFiles": 1,
+          "referencesOutsideRustMigrationDocs": 27,
+          "rustDefault": "bin/richer-cli run-engine -e <id>",
+          "disposition": "frozen legacy fallback; do not move in phase 1"
+        },
+        {
+          "path": "src/web-server.js",
+          "role": "Legacy JS web server (original npm run web; local only)",
+          "trackedFiles": 1,
+          "referencesOutsideRustMigrationDocs": 26,
+          "rustDefault": "bin/richer-web (npm run web)",
+          "disposition": "frozen legacy fallback; never start on 182"
+        },
+        {
+          "path": "src/narrative/**",
+          "role": "Narrative analysis engine / Jev / questions / knowledge (Gate 0 not migrated)",
+          "trackedFiles": 76,
+          "referencesOutsideRustMigrationDocs": 129,
+          "npmScript": "npm run narrative-engine -> node src/narrative/engine/start.mjs",
+          "disposition": "frozen Gate 0 legacy; do not move while 182 narrative worker relies on it"
+        },
+        {
+          "path": "src/news-monitor/**",
+          "role": "News monitor (Gate 0 not migrated)",
+          "trackedFiles": 9,
+          "referencesOutsideRustMigrationDocs": 2,
+          "npmScripts": ["npm run news-daemon", "npm run news-cli"],
+          "disposition": "frozen Gate 0 legacy"
+        },
+        {
+          "path": "src/trading-engine/**",
+          "role": "Legacy JS trading engine body (oracle + legacy execution path)",
+          "trackedFiles": 67,
+          "rustDefault": "richer-engine / richer-cli engine|backtest",
+          "disposition": "frozen; phase-2 decision after live cutover"
+        },
+        {
+          "path": "src/market-analysis/**",
+          "role": "Legacy JS market analysis (oracle + v1 Jev modules)",
+          "trackedFiles": 32,
+          "rustDefault": "richer-analysis",
+          "disposition": "frozen; phase-2 decision after live cutover"
+        },
+        {
+          "path": "src/collectors/**",
+          "role": "Legacy JS collectors (oracle + legacy inline collector)",
+          "trackedFiles": 12,
+          "rustDefault": "richer-collector embedded in richer-cli engine",
+          "disposition": "frozen; phase-2 decision after live cutover"
+        },
+        {
+          "path": "src/portfolio/**",
+          "role": "Legacy JS portfolio manager (oracle + legacy execution path)",
+          "trackedFiles": 4,
+          "rustDefault": "richer-engine portfolio module",
+          "disposition": "frozen; phase-2 decision after live cutover"
+        }
+      ]
+    },
+    "D": {
+      "label": "历史一次性 / 未引用脚本与旧物（仅清单，不删）",
+      "entries": [
+        {
+          "path": "scripts/tmp-*",
+          "role": "Historical one-off research/troubleshooting/smoke scripts",
+          "trackedFiles": 672,
+          "zeroExternalTextRefsInTrackedDirs": 588,
+          "zeroRefList": "legacy/js/d-tmp-zero-ref.txt",
+          "referencedCount": 84,
+          "warning": "List only. Do not delete by filename; 84 tmp scripts are still referenced by current runbooks/commands/tests (e.g. signals smokes, tmp-run-backtests-serial.sh, tmp-round-pnl.cjs, tmp-noconv-exptypes.cjs, tmp-mm-set-window.cjs)."
+        },
+        {
+          "path": "strategy-loop-runs/",
+          "role": "Agent Team run outputs/findings",
+          "trackedFiles": 686,
+          "referenceCheck": "referenced by plugins/strategy-loop/**, docs/agent-playbooks/**, docs/strategy-loop-backlog.md, docs/*台账",
+          "disposition": "do not touch"
+        },
+        {
+          "path": "migrations/",
+          "role": "Historical DDL SQL archive",
+          "trackedFiles": 18,
+          "referenceCheck": "referenced by docs/scripts/specs and idempotent schema checks",
+          "disposition": "do not touch"
+        },
+        {
+          "path": "docs/ (historical analysis/reports/sql/html)",
+          "role": "Historical analysis snapshots and ledger documents",
+          "referenceCheck": "heavily linked from CLAUDE.md and case ledgers",
+          "disposition": "do not touch"
+        },
+        {
+          "path": "src/web/static/*.png",
+          "role": "Web static assets served by Rust richer-web (not orphaned)",
+          "disposition": "do not touch"
+        }
+      ]
+    }
+  },
+  "gate0NotMigrated": [
+    "src/narrative/** (narrative analysis engine, Jev, questions, knowledge base; narrativeTriggerCondition/narrativeCallCondition/narrativePrefetch)",
+    "Jev v1 detection chain (src/market-analysis/llm/**, JevClient, question v1 modules)",
+    "gang platform (GangWssTradingEngine, GangBawTrader, gang collector/routes)",
+    "default-off services: gmgnPreBuy, gmgnWalletStats, accountHealthCheck, gmgnEntryCheck",
+    "OnlineProfileBuilder (OPB online classifier worker)",
+    "legacy preBuy/GMGN/direct-narrative condition chain (except aggregator-routers.js AGGREGATOR_ROUTER_ADDRS/GMGN_ROUTER_ADDR constants, which are migrated)",
+    "src/news-monitor/** (confirmed Gate 0 not migrated)",
+    "historical one-off scripts/tmp-*"
+  ],
+  "entryMap": [
+    {
+      "task": "experiment start (virtual/live/backtest legacy)",
+      "defaultRust": "bin/richer-cli start-experiment -e <id> (live: --approve-live)",
+      "legacyJsFallback": "node main.js start-experiment -e <id>"
+    },
+    {
+      "task": "single experiment run (virtual only)",
+      "defaultRust": "bin/richer-cli run-engine -e <id>",
+      "legacyJsFallback": "node src/run-engine.js <id>"
+    },
+    {
+      "task": "backtest",
+      "defaultRust": "bin/richer-cli backtest -e <id> [--force] [--dry-run]",
+      "legacyJsFallback": "node main.js start-experiment -e <id> (backtest experiment)"
+    },
+    {
+      "task": "web UI",
+      "defaultRust": "bin/richer-web (npm run web) --repo-root <repo>",
+      "legacyJsFallback": "node src/web-server.js"
+    },
+    {
+      "task": "strategy tools / analysis / rosters",
+      "defaultRust": "bin/richer-cli <tool> ... (clone-experiment, exp-cleanup, strategy, cheat-regression, golden-dog-miss, buy-point, build-token-profiles, build-wallet-profiles, ...)",
+      "legacyJsFallback": "node scripts/<tool>.cjs|mjs ..."
+    },
+    {
+      "task": "parity / oracle / legacy tests",
+      "defaultRust": "bin/richer-cli parity condition / condition-bench; npm run test:rust",
+      "legacyJsFallback": "node scripts/rust-parity/*.cjs; node test/_test_*.cjs; npm test"
+    },
+    {
+      "task": "narrative worker / case regression / narrative sample / news monitor",
+      "defaultRust": "not migrated (Gate 0)",
+      "legacyJsFallback": "npm run narrative-engine / case-regression / narrative-sample-build / narrative-sample / news-daemon / news-cli"
+    },
+    {
+      "task": "backtest runners",
+      "defaultRust": "scripts/tmp-run-backtests-serial.sh / scripts/run-backtests-parallel.cjs with ENGINE=rust (default; wired in main 3b996f18f feat/agent-team-rust-switch; RICHER_CLI_BIN -> WT/rust/target/release/richer-cli)",
+      "legacyJsFallback": "ENGINE=js / --engine=js"
+    }
+  ],
+  "frozenTag": {
+    "proposedName": "legacy-js-final-20261225",
+    "created": false,
+    "pushed": false,
+    "owner": "Lead after merging feat/rust-first-consolidation and verifying on main"
+  },
+  "rollback": {
+    "overrideBinaries": [
+      "RICHER_CLI_BIN=/path/to/richer-cli",
+      "RICHER_WEB_BIN=/path/to/richer-web"
+    ],
+    "legacyCommands": [
+      "node main.js start-experiment -e <id>",
+      "node src/run-engine.js <id>",
+      "node src/web-server.js"
+    ],
+    "packageScripts": "git checkout <pre-consolidation-commit> -- package.json",
+    "jsRuntimeUntouched": true
+  },
+  "baselineCounts": {
+    "totalTracked": 5633,
+    "main.js": 1,
+    "src": 342,
+    "scripts": 2176,
+    "scriptsTmp": 672,
+    "scriptsNonTmp": 1504,
+    "scriptsRustParity": 103,
+    "test": 498,
+    "testUnitFiles": 496,
+    "plugins": 54,
+    "rust": 1526,
+    "rustFixtures": 783,
+    "config": 18,
+    "docs": 309,
+    "strategyLoopRuns": 686,
+    "migrations": 18
+  }
+}
