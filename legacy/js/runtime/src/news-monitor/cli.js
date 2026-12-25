@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+
+// 封存守卫（2026-12-25）：legacy JS 默认禁止触发；仅明确指令下 RICHER_ENABLE_LEGACY_JS=1 才可运行（require 加载 oracle 模块除外）。
+if (require.main === module && process.env.RICHER_ENABLE_LEGACY_JS !== '1') {
+  console.error('⛔ JS 旧版运行时已封存（Rust 为默认语言），默认禁止触发。');
+  console.error('   默认请使用 Rust 入口：bin/richer-cli / bin/richer-web；仅在明确指令下设置 RICHER_ENABLE_LEGACY_JS=1。');
+  process.exit(2);
+}
 /**
  * news-monitor 手动单步工具（验证与运维）：
  *   node src/news-monitor/cli.js sheet                     拉取解析 Sheet + watchlist 选中清单对数

@@ -1,14 +1,14 @@
-# legacy/ — JS 旧版收拢与归档说明（Rust-first 第一阶段）
+# legacy/ — JS 旧版收拢与归档说明（Rust-first；运行时已物理封存）
 
 > 生效日期：2026-12-25（用户指令：「JS 的代码作为旧版本，也进行收拢，之后系统默认的语言是 Rust……整个系统的方方面面，都切换为 Rust」）。
-> 本目录是 **旧 JS 版本的归档索引 / 冻结说明 / 第二阶段物理迁移清单**；**第一阶段不移动、不删除任何 JS 运行时文件**（`main.js`、`src/**`、`scripts/**`、`test/**` 等全部原地保留）。
-> 配套报告：`docs/rust-migration/gates/rust-first-consolidation-report.md`；迁移总台账：`docs/rust-migration/README.md`；项目指令：`CLAUDE.md`；顶层说明：`README.md`。
+> 本目录是旧 JS 版本的归档索引 / 封存说明。**第一阶段/第二阶段历史记录保留在第 1–6 节；2026-12-25 追加指令已执行运行时物理封存，以 §0.2 为准**。
+> 配套报告：`docs/rust-migration/gates/rust-first-consolidation-report.md`、`docs/rust-migration/gates/rust-cleanup-phase2-report.md`、`docs/rust-migration/gates/rust-js-runtime-seal-report.md`；迁移总台账：`docs/rust-migration/README.md`；项目指令：`CLAUDE.md`；顶层说明：`README.md`。
 
 ## 0. 一句话结论
 
 - **默认语言与默认入口 = Rust**：`bin/richer-cli`（CLI：回测 / 引擎 / 工具 / 对拍 / 状态）与 `bin/richer-web`（本地 Web 后端）；`npm start` / `npm run dev` / `npm run experiment` / `npm run web` 已改为调用这两个包装器。
-- **旧 JS = legacy / oracle / 回退**：JS 运行时 `main.js`、`src/run-engine.js`、`src/web-server.js`、`src/narrative/**`、`src/news-monitor/**` 原地冻结保留。它们仍是 Rust parity/fixtures/recorder 的 oracle，也是 live 尚未切 Rust 前的生产回退路径。
-- **物理收拢（移动文件到 `legacy/js/`）= 第二阶段**：必须等 live 真正切到 Rust 并通过真实 canary（Gate 5/7 + 实盘验证）后再做；本阶段只做入口、文档、清单与只读审计。
+- **旧 JS = 已封存（legacy / oracle）**：全部 JS 后端运行时（`main.js`、`src/**` 除现役前端资产、`narrative`、`news-monitor`）已物理移入 `legacy/js/runtime/`；原路径入口为拒绝型 shim（默认 exit 2），legacy 入口自带封存守卫，**仅显式 `RICHER_ENABLE_LEGACY_JS=1` 才可触发**；没有明确指令不要触发（见 §0.2）。
+- **现役未封存**：`src/web/static/**` 与 `src/web/templates/**` 仍是 Rust `richer-web` 原样服务的前端资产；`scripts/**`、`test/**`、`scripts/rust-parity/**`、`config/**` 保留为 oracle / 回归资产。
 
 ### 0.1 cleanup phase 2（2026-12-25，用户追加指令：日志/js 测试该删删该换换 + 近期脚本切 Rust）
 
@@ -23,7 +23,33 @@
 | 日志清理 | 本地 `logs/` 旧 `experiment-web-server-2026-12-25.log` 已删；保留当前服务日志 `logs/web-server-rust-20261225.log`；tracked `*.log`=0；`.gitignore` 已覆盖 `logs/`/`*.log`；未触碰 182 生产日志 |
 | 报告 | `docs/rust-migration/gates/rust-cleanup-phase2-report.md` |
 
-## 1. 当前状态与边界（2026-12-25 第一阶段）
+### 0.2 物理封存（2026-12-25 追加指令：「把已经迁移为 Rust 版本的 JS 原始代码封存吧，没有明确指令不要触发了」）
+
+按用户 2026-12-25 指令，将 JS 后端运行时物理迁入 `legacy/js/runtime/`，并让所有旧入口默认 fail-closed（**不删除代码；182 运行中的 Rust live 不受影响**）：
+
+| 项 | 结果 |
+|---|---|
+| 运行时物理位置 | `legacy/js/runtime/main.js`、`legacy/js/runtime/src/**`（原 `main.js` + `src` 后端目录：collectors/core/market-analysis/narrative/news-monitor/portfolio/services/strategies/trading-engine/utils + web/routes + web/services + run-engine.js + web-server.js） |
+| 现役未封存 | `src/web/static/**`、`src/web/templates/**` 原地保留（Rust `richer-web` 原样服务）；`legacy/js/runtime/src/web/{static,templates}` 为指向现役目录的符号链接；测试沿用 `src/web/{templates,static}` |
+| 兼容符号链接 | `src/<后端目录>` 与 `src/web/{routes,services}` 改为指向 `legacy/js/runtime/src/**` 的符号链接：Rust 对拍测试、`scripts/rust-parity/**` oracle 录制器、Agent Team 旧脚本可继续按原路径只读访问，无需批量改 700+ 引用；文件物理位置均在 legacy |
+| 封存 shim | 原 `main.js`、`src/run-engine.js`、`src/web-server.js` 改为拒绝型 shim：默认打印封存提示并 exit 2；只有 `RICHER_ENABLE_LEGACY_JS=1` 才转发 legacy 实现；`src/web-server.js` 被 oracle 录制脚本 `require` 时保持可加载（返回原类） |
+| legacy 入口守卫 | `legacy/js/runtime/main.js`、`run-engine.js`、`web-server.js`、`news-monitor/{index,cli}.js`、`narrative/engine/start.mjs` 入口头部加入守卫：未设 `RICHER_ENABLE_LEGACY_JS=1` 时打印封存提示并 exit 2（默认不触发；`web-server` 仅在 `require.main === module` 时拦截，oracle require 不受影响） |
+| npm 脚本 | `package.json`：`narrative-engine` / `news-daemon` / `news-cli` 路径改指 `legacy/js/runtime/src/...`（守卫仍在，默认 refuse）；其余默认脚本保持 Rust（`bin/richer-cli` / `bin/richer-web`）；`test` 保持 `cargo test --workspace --offline` |
+| 仓库根相对路径 | 移动使运行时相对仓库根深度 +3：封存代码**保持原始字节不改写**（fixture `sourceSha256` 校验不漂移）；新增 `legacy/js/runtime/{config,scripts,logs,pids}` 与 `legacy/js/runtime/src/config` 符号链接指向仓库根对应目录，270 个封存 JS/MJS 文件的相对 require 全部解析通过 |
+| 默认触发禁止 | 无 env 直接执行任一旧入口 / `npm run narrative-engine|news-daemon|news-cli` → exit 2；Rust 默认入口 `npm start`/`npm run web` 不依赖 JS；本地运行中 Rust web 仅使用 `src/web/{static,templates}` |
+| 验证 | 6 个 shim/legacy 入口无 env 全部 rc=2；`node --check` 通过；`require('./src/...')` 经符号链接成功（PT333/FA/TPA 加载）；267 个封存文件与 `HEAD` 原始字节逐一相同（仅 6 个入口守卫文件头部插入）；Rust 全工作区 `cargo test --workspace --offline` 242 个 test result 行全 ok（含 `wallet_profile_scoring_parity` sourceSha256、`fa_shared_constants_parity`、`t4i_fixtures_parity`、`richer-web w6_server`） |
+| 报告 | `docs/rust-migration/gates/rust-js-runtime-seal-report.md`；manifest 区块 `phase3Seal` |
+
+**显式启用 legacy（仅明确指令 / 排查）**：
+
+```bash
+RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/main.js start-experiment -e <id> [--force]
+RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/src/run-engine.js <experiment_id>
+RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/src/web-server.js
+RICHER_ENABLE_LEGACY_JS=1 npm run narrative-engine   # / news-daemon / news-cli
+```
+
+## 1. 当前状态与边界（2026-12-25 第一阶段；历史记录，运行时状态以 §0.2 为准）
 
 | 项 | 状态 |
 |---|---|

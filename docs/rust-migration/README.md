@@ -5,6 +5,8 @@
 
 > **r11（2026-12-25，Gate 7 最终签批）**：Gate 7 已由 Lead 按用户 2026-12-25 代理审批授权签批（`gates/gate7-approval.md`，范围限定、残余留档接受），**M7 完成、Gate 0–7 全部签批**。生产 live `a000d92c` 已由 Rust 独占运行并实测 2 轮真实买卖（CZbunny 0.004→0.0062403 BNB、HYbunny 0.004→0.0025109 BNB，均为 4 卡×0.001 BNB，tx 已落库），完整性 `ERROR/落库失败/因子门异常=0`；本地 Web 3010 为 Rust `richer-web`（PID 21601）；182 旧 JS 叙事 worker 已停（仅剩 Rust live）；JS 旧版已冻结 tag `legacy-js-final-20261225`（`legacy/README.md`），JS 运行时物理迁移第二阶段按 legacy §5 留作后续残余。后续发现问题按「发现问题再改」修复（残余清单见 `gate7-approval.md` / `m7-final-report.md` §10）。
 
+> **r12（2026-12-25，JS 运行时物理封存）**：按用户指令「把已经迁移为 Rust 版本的 JS 原始代码封存吧，没有明确指令不要触发了」，JS 后端运行时物理迁入 `legacy/js/runtime/`；原 `main.js`/`src/run-engine.js`/`src/web-server.js` 改为拒绝型 shim（默认 exit 2），legacy 入口带守卫（仅 `RICHER_ENABLE_LEGACY_JS=1` 可显式启用）；`src/` 后端目录为兼容符号链接（oracle/parity 原路径仍可读），`src/web/{static,templates}` 保留为现役前端资产；`package.json` 的 `narrative-engine`/`news-*` 指向 legacy 路径且默认 refuse；Rust `fa_shared_constants_parity`/`t4i_fixtures_parity`/`web w6_server` PASS；182 Rust live `e6835fa4` 不受影响。报告 `gates/rust-js-runtime-seal-report.md`。
+
 ## 现状一览
 
 | 里程碑 | 状态 | 关键证据 / 说明 |

@@ -77,11 +77,12 @@ bin/richer-cli gmgn-token-forensics --token <addr> [--anchor <ISO> --window <sec
                                            # 任意票参与者画像复盘（零配额全查库；--fetch-miss 补拉 miss top20 显式烧配额）
 bin/richer-cli exp-types <id> <csv>        # 核对实验点位类型有效激活表；bin/richer-cli noconv-tokens <expId>…；build-sybil-clusters；build-machine-wallets-roster；scan-copy-trade-clusters；daily-parse <kind>（其余 M3 工具，见 docs/rust-migration/specs/tools/analysis-tools.md）
 
-# ── legacy JS 旧版（oracle / 回退 / Gate 0 不迁；不是默认入口；见 legacy/README.md）──
-node main.js start-experiment -e <id> [--force]        # 旧 JS 实验引擎（live 切换前 182 生产 live 仍用；旧回测路径）
-node src/run-engine.js <experiment_id>                 # 旧 JS 单实验直跑（virtual；live 显式拒绝）
-node src/web-server.js                                 # 旧 JS Web 界面（本地 3010；182 禁止）
-npm run narrative-engine / news-daemon / news-cli      # Gate 0 不迁旧 JS（叙事 worker / news monitor）
+# ── legacy JS 旧版（已物理封存于 legacy/js/runtime；没有明确指令不要触发；见 legacy/README.md）──
+# 原入口 main.js / src/run-engine.js / src/web-server.js 现为拒绝型 shim（默认 exit 2）；legacy 入口自身亦带封存守卫。
+# 仅明确回退 / oracle 时：RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/main.js start-experiment -e <id>
+RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/src/run-engine.js <experiment_id>   # 旧 JS 单实验直跑（virtual；live 显式拒绝）
+RICHER_ENABLE_LEGACY_JS=1 node legacy/js/runtime/src/web-server.js                  # 旧 JS Web 界面（本地 3010；182 禁止）
+RICHER_ENABLE_LEGACY_JS=1 npm run narrative-engine / news-daemon / news-cli         # Gate 0 不迁旧 JS（已封存；默认 refuse）
 npm run case-regression [-- --only C98,C104 | --list | --add <addr> --case C112 --note .. | --update-expect C97 --because ..]
                                            # 叙事 case 回归集（旧 JS/Jev，182 跑，工具文档 docs/case-regression-tool.md）
 npm run narrative-sample-build -- --exps <id,...> --name <set> --top 60 --bottom 60 --random 60 --seed N
@@ -92,12 +93,12 @@ node test/_test_<名>.cjs                   # 保留的少数 Rust parity/切换
 ```
 
 ## Rust 迁移（Rust-first 默认；legacy JS 收拢见 legacy/README.md）
-- **默认入口（2026-12-25 起）**：Rust = 系统默认语言/入口（`bin/richer-cli` / `bin/richer-web`；`npm start`/`dev`/`experiment`/`web` 已指向 Rust）；JS 旧运行时原地冻结为 legacy/oracle/回退（`legacy/README.md`、`legacy/js/manifest.json`；**本阶段不移动/删除 JS 运行时文件**）
-- **Gate 0 不迁模块（保留旧 JS 代码，不删）**：叙事分析引擎/Jev v1/gang/legacy preBuy/默认关 GMGN/OPB 在线分类/news-monitor（`aggregator-routers.js` 常量例外已迁）；旧 JS 服务保留原 npm 命令（`narrative-engine`/`news-*`）
+- **默认入口（2026-12-25 起）**：Rust = 系统默认语言/入口（`bin/richer-cli` / `bin/richer-web`；`npm start`/`dev`/`experiment`/`web` 已指向 Rust）；JS 旧运行时已**物理封存**至 `legacy/js/runtime/`（`legacy/README.md`、`legacy/js/manifest.json`、封存报告 `docs/rust-migration/gates/rust-js-runtime-seal-report.md`）：原入口 `main.js`/`src/run-engine.js`/`src/web-server.js` 为拒绝型 shim（默认 exit 2），legacy 入口带守卫，仅显式 `RICHER_ENABLE_LEGACY_JS=1` 才可触发；`src/` 后端目录为兼容符号链接（oracle/parity 录制按原路径可读），`src/web/static` + `src/web/templates` 仍为现役前端资产不封存
+- **Gate 0 不迁模块（封存留档，不删；默认禁止触发）**：叙事分析引擎/Jev v1/gang/legacy preBuy/默认关 GMGN/OPB 在线分类/news-monitor（`aggregator-routers.js` 常量例外已迁）；旧 JS 实现封存于 `legacy/js/runtime/src/{narrative,news-monitor}`，`package.json` 的 `narrative-engine`/`news-*` 指向 legacy 路径且入口守卫默认 refuse
 - **默认入口/工具映射**：`richer-cli backtest/engine/run-engine/start-experiment/web/status/parity`、全部 M3 工具；`richer-cli web` 委托同目录 `richer-web`（`--help` 本地打印）；`collector` 不是独立子命令（实时采集内嵌 `engine`，回填用 `backfill-token-creates`）；`status` = `migrationStage: M7-rust-default`、`defaultLanguage: rust`、`defaultEntries: {cli: bin/richer-cli, web: bin/richer-web}`
 - **跑批器**：`scripts/tmp-run-backtests-serial.sh` / `scripts/run-backtests-parallel.cjs` 默认 `ENGINE=rust` / `--engine=rust`，回退 `ENGINE=js` / `--engine=js`（main `3b996f18f` 已接线；`RICHER_CLI_BIN`→`WT/rust/target/release/richer-cli`，缺失/过期自动离线构建）
-- **live 尚未切 Rust**：Rust 首次真实 live canary FAIL（B-LIVE-1/B-LIVE-2）；真实链上广播/回执未验证；Gate 5/7 与真实 canary 通过前 182 生产 live 与叙事 worker 仍跑旧 JS，**不得切换 live 写者或删 JS 回退**
-- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`；收拢报告 `docs/rust-migration/gates/rust-first-consolidation-report.md`；cleanup phase 2 报告 `docs/rust-migration/gates/rust-cleanup-phase2-report.md`
+- **生产 live 已切 Rust（2026-12-25）**：旧实盘 `a000d92c` 在 Rust 完成真实买卖闭环 + SIGTERM 优雅停止演练；当前实盘 `e6835fa4-4f6a-4f34-8153-f7ab8c905c74`（`live-20261225-rust`，Rust `richer-cli`）运行中（见 `docs/rust-migration/gates/m5-new-live-e6835fa4-report.md`）；旧 JS 入口已封存，**没有明确指令不要触发**
+- 方案/台账/现役面/覆盖矩阵：`docs/rust-migration/{README.md,active-surface.md,ledger.json,pointtype-arm-matrix.json,test-matrix.json,route-matrix.json,divergence.json,gates/}`；收拢报告 `docs/rust-migration/gates/rust-first-consolidation-report.md`；cleanup phase 2 报告 `docs/rust-migration/gates/rust-cleanup-phase2-report.md`；JS 运行时封存报告 `docs/rust-migration/gates/rust-js-runtime-seal-report.md`
 - **脚本默认 Rust（cleanup phase 2）**：`clone-experiment`/`backtest-token-case`/`sync-case-collection`/`deploy-trading-strategy`/`deploy-factor-generation-pack`/`migrate-sell-debounce-legs`/`exp-cleanup{,-list,-archive,-delete,-readback}`/`tmp-mm-set-window`/`build-sybil-clusters`/`build-machine-wallets-roster`/`scan-copy-trade-clusters` 等默认转调 `richer-cli`（`--engine=js` 或 `RICHER_TOOL_ENGINE=js` 回退 JS；二进制规则同跑批器）；`strategy deploy` 读 `config/strategy-packs/trading-standard-v1.json`（已入库；改包后 `node scripts/rust-parity/m3-tools-pack-snapshot.cjs` 重生成）
 - Rust workspace：`rust/`（`source "$HOME/.cargo/env"` 后 `cargo test --manifest-path rust/Cargo.toml --workspace --offline`；`cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status`）
 - 对拍（oracle 保留）：`node scripts/rust-parity/compare.cjs --js a.json --rust b.json`（单测 `_test_rust_parity_compare`）；矩阵重提取 `node scripts/rust-parity/extract-matrix.cjs`
@@ -117,7 +118,7 @@ node test/_test_<名>.cjs                   # 保留的少数 Rust parity/切换
 ### 入口
 
 默认 Rust：`bin/richer-cli`（统一 CLI：`engine` / `run-engine` / `start-experiment` / `backtest` / 工具 / `parity` / `status`；`npm start`/`dev`/`experiment`/`cli`/`engine`/`backtest` 包装）/ `bin/richer-web`（本地 Web；`npm run web`；缺省 `--repo-root <repo>`；`richer-cli web` 委托同目录 `richer-web`）。
-旧 JS（legacy/oracle/回退，见 `legacy/README.md`）：`main.js`（旧实验 CLI）/ `src/run-engine.js`（旧单实验）/ `src/web-server.js`（旧 Web 3010）/ `src/narrative/engine/start.mjs`（旧叙事 worker，Gate 0 不迁）。
+旧 JS（已物理封存于 `legacy/js/runtime/`，没有明确指令不要触发，见 `legacy/README.md`）：原 `main.js` / `src/run-engine.js` / `src/web-server.js` 为拒绝型 shim（默认 exit 2）；实现位于 `legacy/js/runtime/main.js`、`legacy/js/runtime/src/{run-engine.js,web-server.js,narrative/engine/start.mjs}`，legacy 入口自带封存守卫（仅 `RICHER_ENABLE_LEGACY_JS=1` 可显式启用）。
 
 ### 引擎与采集（直连架构）
 
@@ -398,7 +399,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 ### Live 交易
 
 - four.meme=`FourMemeDirectTrader`（TokenManager2），flap=`FlapPortalTrader`（Portal swapExactInput）；双平台 live=单引擎双 trader 同一钱包（live 参数恒读 fourmemeWs.live）；**买入不区分计价盘**（可行性由 estimateGas 天然保证）；卖出 token→0x0 仅 BNB 盘 / nativeToQuoteSwap 启用盘直连可通；**非 BNB quote 且 Portal nativeToQuoteSwap 未启用（如 LTC quote，quoteExactInput revert `NativeToQuoteSwapNotSupported()` selector `0x6a855977`）→ PCS V2 Router 换 BNB↔quote + Portal quote 域 swapExactInput 两段式**（getTokenV8Safe 复核 quoteToken/nativeSwap=false；approve quote→Portal / quote→PCS Router MaxUint256；买 L1 按 quote 域 token 报价、卖按 PCS 折 BNB 域；第 2 段失败报错明示 quote 留存 wallet；T425）
-- live 实验入口：默认 Rust `bin/richer-cli engine -e <id> --approve-live`（run-engine 对 live 显式拒绝）；真实 live 切换前 182 生产仍为 legacy JS `node main.js start-experiment -e <id>`
+- live 实验入口：Rust `bin/richer-cli engine -e <id> --approve-live`（或 `start-experiment` 别名；run-engine 对 live 显式拒绝）；旧 JS 入口已物理封存（原 `main.js` 为拒绝 shim，legacy 实现需显式 `RICHER_ENABLE_LEGACY_JS=1`）
 - 实收解析**余额差法**（买入 balanceOf 前后差=税后真相；卖出 BNB 差+gas 补偿）——对税币/非 BNB quote 盘免疫
 - **flap minOut 锚取较低者**：`minOutAnchor = min(信号价期望, quote)`；Decimal 域取整
 - **卖出 approve 大额一次授权**：`approve(spender, ethers.MaxUint256)`，条件结构保留 `currentAllowance < amountOutWei` 才发
@@ -412,7 +413,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 
 ### Web / 数据库 / 配置
 
-- Web：默认 Rust `bin/richer-web`（`npm run web`；本地 127.0.0.1 only，182 禁止；Gate 0 现役路由；静态/模板原样服务）；legacy JS `src/web/` + `src/web-server.js`（3010）保留为回退；K 线/现价走 wss_price_ticks（tick-kline-service）；AVE 工具端点保留；叙事 UI /narrative-analyzer、/narrative-tasks（Gate 0 不迁，Rust web 不注册→404）；TPA /experiment/:id/position-analysis；**signals 页**：
+- Web：默认 Rust `bin/richer-web`（`npm run web`；本地 127.0.0.1 only，182 禁止；Gate 0 现役路由；静态/模板原样服务）；legacy JS Web 已封存至 `legacy/js/runtime/src/web-server.js`（原 `src/web-server.js` 为拒绝 shim；oracle 录制 require 仍可加载；显式启用需 `RICHER_ENABLE_LEGACY_JS=1`）；现役静态/模板仍在 `src/web/{static,templates}`（Rust 原样服务）；K 线/现价走 wss_price_ticks（tick-kline-service）；AVE 工具端点保留；叙事 UI /narrative-analyzer、/narrative-tasks（Gate 0 不迁，Rust web 不注册→404）；TPA /experiment/:id/position-analysis；**signals 页**：
   - 因子 chip+**门链五层展示**（①信号触发→②因子检查→③活跃度→④作弊→⑤BP 买点逐层徽章；AF1 独立卡片；JS 改动 bump 模板 ?v=；渲染冒烟 `scripts/tmp-signals-five-layer-smoke.cjs`）
   - **腿 id→条件串**：页面物化包腿时位置 id 恒覆盖包腿自带 id、带腿 id 却查不到不回退首腿（显式「不展示条件」提示）、手工交易/硬出口不挂条件、观察卡仍用首腿对拍；改腿物化/查询须跑 `_test_signals_leg_lookup` + `scripts/tmp-signals-leg-lookup-realdom.cjs`；包改版后旧实验按**当前库版**展示（带漂移警告）
   - **卖信号链路**（`metadata.sellGateLayer` 在场=经门层的卖信号）：卖信号块渲染三层流水线+⓪类型卡（注册表 `GET /api/strategy-library/sell-point-types?include=condition`，字面路由在 `/:id` 前）+「🛡 卖出过滤门」卡（五门行状态）；硬出口标「不经过」；历史行无该段保持原渲染；改页须跑 `_test_sell_gate_layer`（G 段源码锁）+ `scripts/tmp-signals-sell-gate-smoke.cjs`
@@ -437,7 +438,7 @@ Token URL → URL 分类（含 IPFS metadata 解包）→ 数据抓取 → Pre-C
 5. **回测查询 platform 单值 `.eq` 循环勿 `.in` 多值**；token 地址批 `.in` ≤100；Supabase `.in()` URL 超 8KB（批 50 上限）
 6. **FA 周期判定/回测路径禁 Date.now**（now 由 buildFactorMap(state, asOf) 传入，防前视）；`_graduatedTokens` 禁装载即填
 7. **narrative 是 ESM（.mjs），交易引擎是 CJS（.js）**——勿混 import
-8. BSC-only；live 只能 main.js start-experiment 启动；双平台 live 的 nonce 唯一性靠共享 NonceManager（shareSignerFrom），新 trader 接入必须走它不得自建
+8. BSC-only；live 只能经 Rust `bin/richer-cli engine/start-experiment -e <id> --approve-live` 单实例启动（旧 JS 入口已封存，没有明确指令不要触发）；双平台 live 的 nonce 唯一性靠共享 NonceManager（shareSignerFrom），新 trader 接入必须走它不得自建
 9. **本地不跑重查询/重实验**（直连 Supabase 全表聚合/全史扫描本地 VPN 必超时）——去远程服务器跑；本地只做单条/小结果读取
 10. 历史窗口回测先失效叙事缓存（invalidate-\*-window.cjs）；校准重跑逐字复用线上 state
 11. BacktestTickCache 探针/装载保持锚定无序形状（ORDER BY id 形状 planner 超时）；maxTickRows 默认 100 万，大窗口显式放宽

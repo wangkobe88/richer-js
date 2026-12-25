@@ -429,5 +429,93 @@
       "trackedLogs": 0,
       "gitignoreCovers": true
     }
+  },
+  "phase3Seal": {
+    "date": "2026-12-25",
+    "directive": "把已经迁移为 Rust 版本的 JS 原始代码封存吧，没有明确指令不要触发了",
+    "report": "docs/rust-migration/gates/rust-js-runtime-seal-report.md",
+    "runtimeDir": "legacy/js/runtime",
+    "entriesMoved": {
+      "main": "legacy/js/runtime/main.js",
+      "runEngine": "legacy/js/runtime/src/run-engine.js",
+      "webServer": "legacy/js/runtime/src/web-server.js",
+      "srcDirs": [
+        "collectors",
+        "core",
+        "market-analysis",
+        "narrative",
+        "news-monitor",
+        "portfolio",
+        "services",
+        "strategies",
+        "trading-engine",
+        "utils"
+      ],
+      "webBackend": [
+        "web/routes",
+        "web/services"
+      ]
+    },
+    "activeFrontendKept": [
+      "src/web/static",
+      "src/web/templates"
+    ],
+    "compatibilitySymlinks": {
+      "srcPaths": [
+        "src/collectors",
+        "src/core",
+        "src/market-analysis",
+        "src/narrative",
+        "src/news-monitor",
+        "src/portfolio",
+        "src/services",
+        "src/strategies",
+        "src/trading-engine",
+        "src/utils",
+        "src/web/routes",
+        "src/web/services"
+      ],
+      "legacyRuntimeWebAssets": [
+        "legacy/js/runtime/src/web/static",
+        "legacy/js/runtime/src/web/templates"
+      ],
+      "repoRootCompat": [
+        "legacy/js/runtime/config",
+        "legacy/js/runtime/scripts",
+        "legacy/js/runtime/logs",
+        "legacy/js/runtime/pids",
+        "legacy/js/runtime/src/config"
+      ]
+    },
+    "shims": [
+      "main.js",
+      "src/run-engine.js",
+      "src/web-server.js"
+    ],
+    "guards": [
+      "legacy/js/runtime/main.js",
+      "legacy/js/runtime/src/run-engine.js",
+      "legacy/js/runtime/src/web-server.js",
+      "legacy/js/runtime/src/news-monitor/index.js",
+      "legacy/js/runtime/src/news-monitor/cli.js",
+      "legacy/js/runtime/src/narrative/engine/start.mjs"
+    ],
+    "optInEnv": "RICHER_ENABLE_LEGACY_JS=1",
+    "defaultBehavior": "exit 2 with sealed notice (web-server require by oracle preserved)",
+    "packageScriptsUpdated": [
+      "narrative-engine",
+      "news-daemon",
+      "news-cli"
+    ],
+    "verification": {
+      "shimsExit2": "6/6 entrypoints without env rc=2",
+      "nodeCheck": "ok",
+      "symlinkRequire": "PT333 + FourMemeFactorAggregator + tpa-gate loaded via src symlink",
+      "byteIdentical": "267 moved runtime files identical to HEAD (only 6 entrypoints have guard header)",
+      "rustWorkspaceTest": "cargo test --workspace --offline: 242 test result lines all ok, 0 failed (incl. wallet_profile_scoring sourceSha256, fa_shared_constants_parity, t4i_fixtures_parity, web w6_server)",
+      "jsRetainedTest": "_test_fa_factor_map_hot_path 7 passed"
+    },
+    "note": "Original JS code not deleted; 182 running Rust live unaffected. Gate 0 modules narrative/news-monitor also archived and guarded (not running in production).",
+    "pathDepthFixups": "Original runtime bytes preserved (no source edits) for fixture sourceSha256 stability; repo-root relative references resolved via legacy/js/runtime root symlinks."
   }
 }

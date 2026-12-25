@@ -1,7 +1,7 @@
 {
   "name": "richer-js",
   "version": "1.0.0",
-  "description": "Automated trading engine for fourmeme tokens (Rust default; legacy JS runtime/oracle retained for parity and fallback)",
+  "description": "Automated trading engine for fourmeme tokens (Rust default; legacy JS runtime sealed under legacy/js/runtime, explicit opt-in only)",
   "main": "main.js",
   "type": "commonjs",
   "scripts": {
@@ -14,12 +14,12 @@
     "backtest": "bin/richer-cli backtest",
     "build:rust": "cargo build --release --offline --manifest-path rust/Cargo.toml -p richer-cli --bin richer-cli -p richer-web --bin richer-web -p richer-collector --bin backfill-token-creates",
     "test:rust": "cargo test --manifest-path rust/Cargo.toml --workspace --offline",
-    "narrative-engine": "node src/narrative/engine/start.mjs",
+    "narrative-engine": "node legacy/js/runtime/src/narrative/engine/start.mjs",
     "case-regression": "node scripts/narrative/case-regression/run.mjs",
     "narrative-sample-build": "node scripts/narrative/case-regression/build-sample.mjs",
     "narrative-sample": "node scripts/narrative/case-regression/run-sample.mjs",
-    "news-daemon": "node src/news-monitor/index.js",
-    "news-cli": "node src/news-monitor/cli.js",
+    "news-daemon": "node legacy/js/runtime/src/news-monitor/index.js",
+    "news-cli": "node legacy/js/runtime/src/news-monitor/cli.js",
     "test": "cargo test --manifest-path rust/Cargo.toml --workspace --offline",
     "test:js-legacy": "node plugins/strategy-loop/scripts/test-runner.cjs --legacy"
   },

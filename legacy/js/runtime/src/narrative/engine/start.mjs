@@ -5,6 +5,12 @@
  * 解决 ESM 模块加载时环境变量尚未设置的问题
  */
 
+// 封存守卫（2026-12-25）：legacy JS 服务默认禁止触发；仅明确指令下 RICHER_ENABLE_LEGACY_JS=1 才可运行。
+if (process.env.RICHER_ENABLE_LEGACY_JS !== '1') {
+  console.error('⛔ JS 旧版叙事引擎已封存（Gate 0 不迁移），默认禁止触发；仅在明确指令下设置 RICHER_ENABLE_LEGACY_JS=1。');
+  process.exit(2);
+}
+
 // 步骤1: 导入并配置 dotenv（必须在导入任何其他模块之前）
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
