@@ -42,7 +42,7 @@
 
 | 模块 | 依据 | 处置 |
 |---|---|---|
-| 叙事分析引擎 `src/narrative/**`、C84 `narrativeTriggerCondition`/`narrativeCallCondition`/narrativePrefetch、叙事观察信号、叙事回归工具 | 用户裁定“叙事分析可不迁移”；现役全因子代策略不引用 narrative 条件 | 不迁；保留活跃/留档 condition 引用到的因子键默认值（如 `narrativeRating=null`、`narrativeCategory=null`）并纳入对拍 |
+| 叙事分析引擎 `src/narrative/**`、C84 `narrativeTriggerCondition`/`narrativeCallCondition`/narrativePrefetch、叙事回归工具（**不含**观察信号 `ObservationSignalService`，见下） | 用户裁定“叙事分析可不迁移”；现役全因子代策略不引用 narrative 条件 | 不迁；保留活跃/留档 condition 引用到的因子键默认值（如 `narrativeRating=null`、`narrativeCategory=null`）并纳入对拍 |
 | Jev 代 v1 检测链 `src/market-analysis/llm/*`、Cheat/BuyPoint service 的 Jev 题集路径、`JevClient`、module-registry v1 | 2026-11-25 起 active pack 三模块均为 v2 因子代（Jev 退役），v1 仅回滚基线 | 不迁 Jev/LLM 代码；保留 v2 确定性计算与门层快照（`prepareGateLayer`/FP/responders） |
 | gang 平台：GangWssTradingEngine/GangBawTrader/gang collector/token-create gang 分支/gang 路由 | CLAUDE.md「gang 平台已停止」全子空间否证 | 不迁；代码留 JS 仓库 |
 | 默认关服务：gmgnPreBuy、gmgnWalletStats、accountHealthCheck、gmgnEntryCheck | `config/default.json` 全 false / 引擎接线已删 / 仅 legacy 腿引用 | 不迁；若活跃/留档条件引用其因子键，只保留默认值投影 |
@@ -55,6 +55,7 @@
 - **OPB 在线分类服务**与 **legacy preBuy/GMGN 条件链**：**不迁**（用户确认；现役回测/实盘均不使用，证据见上表）；只保 `aggregator-routers.js` 常量与 `token_profiles` 读取。
 - `src/portfolio/**`：**保留迁移**——M0 可达性核对：`AbstractTradingEngine.getLazyModules()` 硬 require `src/portfolio/core/PortfolioManager`，虚拟/回测/实盘持仓/现金账本与 `portfolio_snapshots` 落库依赖它（不是死代码）。
 - 停用模块页面/API（叙事/新闻等路由）：可接受随服务不迁；M6 仅实现 Gate 0 现役路由子集（`route-matrix.json` 中剔除停用服务路由）。
+- **叙事观察信号口径更新（Lead B3 / abstract-engine spec r5）**：`ObservationSignalService`（`fourmemeWs/flapWs.observationSignals`，默认关）**在迁移范围内**，已在 `richer-engine` 的 `support/observation.rs` 实现并以 `eng-live-observation-001` + `eng-gate0-e8-observation-exception-ok` 对拍；默认缺段/`enabled:true` 未置位 → 零构造零调用零写；显式开启不 fail-fast（Gate0 E8 例外）；Backtest 零接线。本条覆盖 §2 表格旧表述“叙事观察信号不迁”。
 - 停用模块剔除清单其余项（叙事分析、Jev v1、gang、默认关服务、历史 tmp 脚本）：用户确认无问题。
 
 ## 3. 可达性核对结论（M0）

@@ -95,7 +95,7 @@
   },
   "m2Fixtures": {
     "index": "rust/fixtures/backtest/fixture-index.json",
-    "count": 172,
+    "count": 187,
     "m2T9Count": 165,
     "consistency": {
       "pass": true,
@@ -382,6 +382,261 @@
           "missing clockScript",
           "missing idScript"
         ],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t5-row-buy-debounce-fire-001",
+        "file": "M2-T5T7-rows/bt-t5-row-buy-debounce-fire-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "ba0e68b1990c805de3715269dabcb4ee4cf6ee324ceb52d13d12c849525054fc",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t5-row-buy-fail-insufficient-balance-001",
+        "file": "M2-T5T7-rows/bt-t5-row-buy-fail-insufficient-balance-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "6fa0a165736d51f54659b13cfd183626e7aa015740d5a3c338c6a27cf4aee50e",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t5-row-buy-force-sell-001",
+        "file": "M2-T5T7-rows/bt-t5-row-buy-force-sell-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "d2c380956f1b4f21faca17e9ca0841219a34bd701bc8db1dff5c71f2b0a504ee",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t6-row-sell-bypass-001",
+        "file": "M2-T5T7-rows/bt-t6-row-sell-bypass-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "223373e85508836632155acfc32481dab22fd798df1d79e06a5c4aa6c671dfb7",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t6-row-sell-gate-layer-001",
+        "file": "M2-T5T7-rows/bt-t6-row-sell-gate-layer-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "c0daaee5cd12968ad89b002ac6618ff7e72d9823028556be7d79e175a68e07c2",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t6-row-sell-window-001",
+        "file": "M2-T5T7-rows/bt-t6-row-sell-window-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "0914de979f53147b6b5ecb4ee99d8fcf01aa6c01f7d8dbd4526f7c0f859b4bfb",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t6-row-stop-loss-001",
+        "file": "M2-T5T7-rows/bt-t6-row-stop-loss-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "7d7168ff9a0e241152ca4290f9c61c79eba56e5a393dfd8d6aa64cc3c3692b15",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t7-row-fee-cards-partial-sell-001",
+        "file": "M2-T5T7-rows/bt-t7-row-fee-cards-partial-sell-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "34ac5d337814473d8696177e7278ba5e2f02f8081f2a13a588e55bc329d86703",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t7-row-stats-multi-token-001",
+        "file": "M2-T5T7-rows/bt-t7-row-stats-multi-token-001.json",
+        "slice": "M2-T5T7-rows",
+        "sha256": "6d1964cbf186737494d8f6775281b314cd48321d29f55774207d4a32a1ff0152",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t9r-arm-replay-001",
+        "file": "M2-T9-gate-replay/bt-t9r-arm-replay-001.json",
+        "slice": "M2-T9-gate-replay",
+        "sha256": "db615095d010cb01e929a1966bf96964f0d6dd079ab63c4a5a751905af98a76f",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 119,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-t9r-pointtype-replay-001",
+        "file": "M2-T9-gate-replay/bt-t9r-pointtype-replay-001.json",
+        "slice": "M2-T9-gate-replay",
+        "sha256": "f4d5816f46e57714e8b0e139fba3076939c690a7ecca330e1758b917e0acf493",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 29,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-idscript-buy-fail-001",
+        "file": "M2-T9-idscript/bt-idscript-buy-fail-001.json",
+        "slice": "M2-T9-idscript",
+        "sha256": "0e379427cdcfb4efeb7e4e907837a50a84caab8f2b8fc64801675a5db8fe6c4d",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-idscript-buy-sell-001",
+        "file": "M2-T9-idscript/bt-idscript-buy-sell-001.json",
+        "slice": "M2-T9-idscript",
+        "sha256": "018366bc1f897c76485a8dac5c892d93d64984a21ae502f6faee80bd64cd0984",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-idscript-cards-partial-001",
+        "file": "M2-T9-idscript/bt-idscript-cards-partial-001.json",
+        "slice": "M2-T9-idscript",
+        "sha256": "4e8cb8382950b0fa32f17b3c4350bac94e25c2c84b713c1144389baffe47d7b2",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
+        "coverageCounts": {
+          "pointTypes": 0,
+          "sellPointTypes": 0,
+          "gateArms": 0,
+          "factorKeys": 0
+        }
+      },
+      {
+        "id": "bt-idscript-multi-token-001",
+        "file": "M2-T9-idscript/bt-idscript-multi-token-001.json",
+        "slice": "M2-T9-idscript",
+        "sha256": "5aca08dc0eb414e15176f7cb0f610ed8680ab2bc04f3e375ac4b44927ff161b1",
+        "expectMode": "exact",
+        "schemaMode": "lightweight",
+        "indexed": true,
+        "schemaOk": true,
+        "schemaGaps": [],
         "coverageCounts": {
           "pointTypes": 0,
           "sellPointTypes": 0,
@@ -3441,91 +3696,120 @@
           "missing": [],
           "byFixture": {
             "downtrend_recovery_reentry": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-downtrend_recovery_reentry-001"
             ],
-            "early_pullback_hold_refined": [
-              "bt-pt-early_pullback_hold_refined-001"
-            ],
-            "early_sell_absorption_rebound": [
-              "bt-pt-early_sell_absorption_rebound-001"
-            ],
-            "epr_absorption": [
-              "bt-pt-epr_absorption-001"
-            ],
-            "famous_holder_cold_pit": [
-              "bt-pt-famous_holder_cold_pit-001"
-            ],
-            "high_hold_retail": [
-              "bt-pt-high_hold_retail-001"
-            ],
-            "high_momentum_cool_turnover": [
-              "bt-pt-high_momentum_cool_turnover-001"
-            ],
-            "late_pit_shakeout_reclaim": [
-              "bt-pt-late_pit_shakeout_reclaim-001"
-            ],
-            "market_maker_late_pit": [
-              "bt-pt-market_maker_late_pit-001"
-            ],
-            "market_maker_low_pit": [
-              "bt-pt-market_maker_low_pit-001"
-            ],
-            "market_maker_regular_pit": [
-              "bt-pt-market_maker_regular_pit-001"
-            ],
-            "market_maker_rhythm_pit": [
-              "bt-pt-market_maker_rhythm_pit-001"
-            ],
-            "mm_early_absorption_rebound": [
-              "bt-pt-mm_early_absorption_rebound-001"
-            ],
-            "mm_early_confirm": [
-              "bt-pt-mm_early_confirm-001"
-            ],
-            "mm_early_organic_absorption": [
-              "bt-pt-mm_early_organic_absorption-001"
-            ],
-            "mm_early_organic_momentum": [
-              "bt-pt-mm_early_organic_momentum-001"
-            ],
-            "mm_early_sellpoint_block": [
-              "bt-pt-mm_early_sellpoint_block-001"
-            ],
-            "mm_early_sellpoint_effective_buy": [
-              "bt-pt-mm_early_sellpoint_effective_buy-001"
-            ],
-            "mm_early_sellpoint_famous": [
-              "bt-pt-mm_early_sellpoint_famous-001"
-            ],
-            "mm_early_sellpoint_peakcap": [
-              "bt-pt-mm_early_sellpoint_peakcap-001"
-            ],
-            "mm_early_sellpoint": [
-              "bt-pt-mm_early_sellpoint-001"
-            ],
-            "normal": [
-              "bt-pt-normal-001"
-            ],
-            "quiet_hold_low_turnover": [
-              "bt-pt-quiet_hold_low_turnover-001"
-            ],
-            "smart_money_trend_climb": [
-              "bt-pt-smart_money_trend_climb-001"
-            ],
             "stall_recovery_reentry": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-stall_recovery_reentry-001"
             ],
-            "steady_trend_climb": [
-              "bt-pt-steady_trend_climb-001"
+            "famous_holder_cold_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-famous_holder_cold_pit-001"
             ],
             "strongbacker_solo_dance": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-strongbacker_solo_dance-001"
             ],
             "suspected_weak_zhuang": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-suspected_weak_zhuang-001"
             ],
+            "smart_money_trend_climb": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-smart_money_trend_climb-001"
+            ],
+            "steady_trend_climb": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-steady_trend_climb-001"
+            ],
+            "market_maker_rhythm_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_rhythm_pit-001"
+            ],
+            "market_maker_low_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_low_pit-001"
+            ],
+            "mm_early_organic_momentum": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_organic_momentum-001"
+            ],
+            "high_momentum_cool_turnover": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-high_momentum_cool_turnover-001"
+            ],
+            "mm_early_organic_absorption": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_organic_absorption-001"
+            ],
+            "market_maker_regular_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_regular_pit-001"
+            ],
+            "mm_early_sellpoint_block": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_block-001"
+            ],
+            "mm_early_sellpoint_famous": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_famous-001"
+            ],
+            "mm_early_sellpoint_peakcap": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_peakcap-001"
+            ],
+            "mm_early_sellpoint_effective_buy": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_effective_buy-001"
+            ],
+            "mm_early_absorption_rebound": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_absorption_rebound-001"
+            ],
+            "mm_early_sellpoint": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint-001"
+            ],
+            "mm_early_confirm": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_confirm-001"
+            ],
+            "late_pit_shakeout_reclaim": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-late_pit_shakeout_reclaim-001"
+            ],
+            "market_maker_late_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_late_pit-001"
+            ],
             "unfired_low_activity": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-unfired_low_activity-001"
+            ],
+            "quiet_hold_low_turnover": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-quiet_hold_low_turnover-001"
+            ],
+            "high_hold_retail": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-high_hold_retail-001"
+            ],
+            "epr_absorption": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-epr_absorption-001"
+            ],
+            "early_pullback_hold_refined": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-early_pullback_hold_refined-001"
+            ],
+            "early_sell_absorption_rebound": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-early_sell_absorption_rebound-001"
+            ],
+            "normal": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-normal-001"
             ]
           }
         },
@@ -3565,360 +3849,479 @@
           "missing": [],
           "byFixture": {
             "confirm_age_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-confirm_age_stale-001"
             ],
             "crowd_buy_in": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-crowd_buy_in-001"
             ],
             "dev_unwound": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-dev_unwound-001"
             ],
             "dust_padded_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-dust_padded_crowd-001"
             ],
             "epr_abs_fall_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_fall_stale-001"
             ],
             "epr_abs_max_block_buy_wallets_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_max_block_buy_wallets_low-001"
             ],
             "epr_abs_mcap_from_peak_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_mcap_from_peak_high-001"
             ],
             "epr_first_block_pump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_first_block_pump-001"
             ],
             "epr_gmgn_crowd_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_gmgn_crowd_high-001"
             ],
             "epr_launch_above_240": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_launch_above_240-001"
             ],
             "epr_launch_below_140": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_launch_below_140-001"
             ],
             "epr_lifetime_volume_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_lifetime_volume_high-001"
             ],
             "epr_rebound_chase_5s_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_rebound_chase_5s_high-001"
             ],
             "fam_holding": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-fam_holding-001"
             ],
             "gap_split": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-gap_split-001"
             ],
             "hhr_price_vs_mean180_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hhr_price_vs_mean180_low-001"
             ],
             "hhr_weak_rebound_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hhr_weak_rebound_low-001"
             ],
             "high_hold_60s_band": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_60s_band-001"
             ],
             "high_hold_act90_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_act90_heavy-001"
             ],
             "high_hold_anchor_whale_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_anchor_whale_buy-001"
             ],
             "high_hold_block_liquidity_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_block_liquidity_heavy-001"
             ],
             "high_hold_burst_wave_sell_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_burst_wave_sell_heavy-001"
             ],
             "high_hold_gap90": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_gap90-001"
             ],
             "high_hold_holder_shrink": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_holder_shrink-001"
             ],
             "high_hold_launch_big_buy_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_launch_big_buy_thin-001"
             ],
             "high_hold_launch_mcap_dump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_launch_mcap_dump-001"
             ],
             "high_hold_long_gap": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_long_gap-001"
             ],
             "high_hold_ma60_deep_fall": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_ma60_deep_fall-001"
             ],
             "high_hold_machine_net_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_machine_net_buy-001"
             ],
             "high_hold_mean180_premium": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_mean180_premium-001"
             ],
             "high_hold_near_peak_high_cap": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_near_peak_high_cap-001"
             ],
             "high_hold_net_buy_negative": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_net_buy_negative-001"
             ],
             "high_hold_peak_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_peak_dry-001"
             ],
             "high_hold_rise_concentration_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_rise_concentration_low-001"
             ],
             "high_hold_sell_tick_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_sell_tick_heavy-001"
             ],
             "high_hold_sybil_cluster_overhang": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_sybil_cluster_overhang-001"
             ],
             "high_hold_thin_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_thin_roundtrip-001"
             ],
             "high_hold_thin_turnover": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_thin_turnover-001"
             ],
             "hmct_chg30_overextended": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_chg30_overextended-001"
             ],
             "hmct_holders_ex_dust_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_holders_ex_dust_low-001"
             ],
             "hmct_sybil_cluster_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_sybil_cluster_thin-001"
             ],
             "holder_trend_loss": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-holder_trend_loss-001"
             ],
             "late_reheat": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-late_reheat-001"
             ],
             "launch_bundle_dom": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-launch_bundle_dom-001"
             ],
             "market_newborn_hot": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-market_newborn_hot-001"
             ],
             "mm_big_block_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_big_block_buy-001"
             ],
             "mm_big_buyer_dumping": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_big_buyer_dumping-001"
             ],
             "mm_burst_then_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_burst_then_dry-001"
             ],
             "mm_dev_partial_sell": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_dev_partial_sell-001"
             ],
             "mm_double_giant_block": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_double_giant_block-001"
             ],
             "mm_early_age_since_first_big_buy_recent": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_age_since_first_big_buy_recent-001"
             ],
             "mm_early_block_liq_uniform": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_block_liq_uniform-001"
             ],
             "mm_early_fall_leg_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_fall_leg_stale-001"
             ],
             "mm_early_first_block_pump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_first_block_pump-001"
             ],
             "mm_early_first_block_share_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_first_block_share_high-001"
             ],
             "mm_early_high_ath": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_high_ath-001"
             ],
             "mm_early_holders_crowded": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_holders_crowded-001"
             ],
             "mm_early_huge_block_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_huge_block_buy-001"
             ],
             "mm_early_low_block_net_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_low_block_net_buy-001"
             ],
             "mm_early_low_exact_sell": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_low_exact_sell-001"
             ],
             "mm_early_micro_bundle_single": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_micro_bundle_single-001"
             ],
             "mm_early_never_dipped_floor": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_never_dipped_floor-001"
             ],
             "mm_early_post_peak_liq_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_post_peak_liq_high-001"
             ],
             "mm_early_real_holders_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_real_holders_thin-001"
             ],
             "mm_early_same_wallet_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_same_wallet_roundtrip-001"
             ],
             "mm_early_sellpoint_famous_sell_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_sellpoint_famous_sell_high-001"
             ],
             "mm_early_wave_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_wave_crowd-001"
             ],
             "mm_early_weak_momentum": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_weak_momentum-001"
             ],
             "mm_exact_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_exact_roundtrip-001"
             ],
             "mm_famous_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_famous_heavy-001"
             ],
             "mm_fast_block_pull": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_fast_block_pull-001"
             ],
             "mm_first_big_buy_blocks": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_big_buy_blocks-001"
             ],
             "mm_first_big_buy_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_big_buy_stale-001"
             ],
             "mm_first_block_pump_fade": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_block_pump_fade-001"
             ],
             "mm_first_block_small_bundle": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_block_small_bundle-001"
             ],
             "mm_giant_buy_block": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_giant_buy_block-001"
             ],
             "mm_heavy_sell_pressure": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_heavy_sell_pressure-001"
             ],
             "mm_holder_fast_drawdown_rebound": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_fast_drawdown_rebound-001"
             ],
             "mm_holder_recent4_no_growth": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_recent4_no_growth-001"
             ],
             "mm_holder_recent4_weak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_recent4_weak-001"
             ],
             "mm_holder_stall": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_stall-001"
             ],
             "mm_late_no_pit_drop": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_no_pit_drop-001"
             ],
             "mm_late_shape_broken": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_shape_broken-001"
             ],
             "mm_late_weak_rebound_pit": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_weak_rebound_pit-001"
             ],
             "mm_launch_break_big_age": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_launch_break_big_age-001"
             ],
             "mm_low_block_liquidity": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_low_block_liquidity-001"
             ],
             "mm_machine_net_buy_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_machine_net_buy_heavy-001"
             ],
             "mm_micro_bundle_streak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_micro_bundle_streak-001"
             ],
             "mm_multi_wallet_bundle": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_multi_wallet_bundle-001"
             ],
             "mm_no_buyer_after_first_wave": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_no_buyer_after_first_wave-001"
             ],
             "mm_notorious_holder": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_notorious_holder-001"
             ],
             "mm_post_peak_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_post_peak_dry-001"
             ],
             "mm_post_peak_small_buy_dominant": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_post_peak_small_buy_dominant-001"
             ],
             "mm_pulse_leg": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_pulse_leg-001"
             ],
             "mm_pure_pair_share": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_pure_pair_share-001"
             ],
             "mm_recent_block_rise": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_recent_block_rise-001"
             ],
             "mm_reg_act15s_overheated": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_act15s_overheated-001"
             ],
             "mm_reg_blk_net_buy_weak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_blk_net_buy_weak-001"
             ],
             "mm_reg_effective_buyers_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_effective_buyers_thin-001"
             ],
             "mm_reg_launch_bundle_cluster_dom": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_launch_bundle_cluster_dom-001"
             ],
             "mm_reg_post_gap_buy_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_post_gap_buy_thin-001"
             ],
             "mm_small_bundle_share_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_small_bundle_share_high-001"
             ],
             "mm_tail_quiet": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_tail_quiet-001"
             ],
             "mm_thin_main_blocks": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_thin_main_blocks-001"
             ],
             "mm_top2_bundle_hold_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_top2_bundle_hold_low-001"
             ],
             "mm_uniform_buy_amount": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_uniform_buy_amount-001"
             ],
             "organic_dev_selfbuy_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-organic_dev_selfbuy_high-001"
             ],
             "organic_max_block_buy_wallets_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-organic_max_block_buy_wallets_low-001"
             ],
             "prior_buyers_gone": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-prior_buyers_gone-001"
             ],
             "quiet_hold_mcap_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_mcap_low-001"
             ],
             "quiet_hold_post_bigbuy_churn_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_post_bigbuy_churn_high-001"
             ],
             "quiet_hold_top2_concentrated": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_top2_concentrated-001"
             ],
             "rise_leg_absent": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_absent-001"
             ],
             "rise_leg_start_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_start_high-001"
             ],
             "rise_leg_too_short": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_too_short-001"
             ],
             "spike_end_entry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-spike_end_entry-001"
             ],
             "split_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-split_buy-001"
             ],
             "tiny_buy_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-tiny_buy_crowd-001"
             ],
             "wash_wallet": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-wash_wallet-001"
             ]
           }
@@ -5903,6 +6306,21 @@
         "bt-t1-gate0-failfast-001",
         "bt-t3-strategy-assembly-001",
         "bt-t4-loop-001",
+        "bt-t5-row-buy-debounce-fire-001",
+        "bt-t5-row-buy-fail-insufficient-balance-001",
+        "bt-t5-row-buy-force-sell-001",
+        "bt-t6-row-sell-bypass-001",
+        "bt-t6-row-sell-gate-layer-001",
+        "bt-t6-row-sell-window-001",
+        "bt-t6-row-stop-loss-001",
+        "bt-t7-row-fee-cards-partial-sell-001",
+        "bt-t7-row-stats-multi-token-001",
+        "bt-t9r-arm-replay-001",
+        "bt-t9r-pointtype-replay-001",
+        "bt-idscript-buy-fail-001",
+        "bt-idscript-buy-sell-001",
+        "bt-idscript-cards-partial-001",
+        "bt-idscript-multi-token-001",
         "bt-arm-confirm_age_stale-001",
         "bt-arm-crowd_buy_in-001",
         "bt-arm-dev_unwound-001",
@@ -6076,91 +6494,120 @@
           "missing": [],
           "byFixture": {
             "downtrend_recovery_reentry": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-downtrend_recovery_reentry-001"
             ],
-            "early_pullback_hold_refined": [
-              "bt-pt-early_pullback_hold_refined-001"
-            ],
-            "early_sell_absorption_rebound": [
-              "bt-pt-early_sell_absorption_rebound-001"
-            ],
-            "epr_absorption": [
-              "bt-pt-epr_absorption-001"
-            ],
-            "famous_holder_cold_pit": [
-              "bt-pt-famous_holder_cold_pit-001"
-            ],
-            "high_hold_retail": [
-              "bt-pt-high_hold_retail-001"
-            ],
-            "high_momentum_cool_turnover": [
-              "bt-pt-high_momentum_cool_turnover-001"
-            ],
-            "late_pit_shakeout_reclaim": [
-              "bt-pt-late_pit_shakeout_reclaim-001"
-            ],
-            "market_maker_late_pit": [
-              "bt-pt-market_maker_late_pit-001"
-            ],
-            "market_maker_low_pit": [
-              "bt-pt-market_maker_low_pit-001"
-            ],
-            "market_maker_regular_pit": [
-              "bt-pt-market_maker_regular_pit-001"
-            ],
-            "market_maker_rhythm_pit": [
-              "bt-pt-market_maker_rhythm_pit-001"
-            ],
-            "mm_early_absorption_rebound": [
-              "bt-pt-mm_early_absorption_rebound-001"
-            ],
-            "mm_early_confirm": [
-              "bt-pt-mm_early_confirm-001"
-            ],
-            "mm_early_organic_absorption": [
-              "bt-pt-mm_early_organic_absorption-001"
-            ],
-            "mm_early_organic_momentum": [
-              "bt-pt-mm_early_organic_momentum-001"
-            ],
-            "mm_early_sellpoint_block": [
-              "bt-pt-mm_early_sellpoint_block-001"
-            ],
-            "mm_early_sellpoint_effective_buy": [
-              "bt-pt-mm_early_sellpoint_effective_buy-001"
-            ],
-            "mm_early_sellpoint_famous": [
-              "bt-pt-mm_early_sellpoint_famous-001"
-            ],
-            "mm_early_sellpoint_peakcap": [
-              "bt-pt-mm_early_sellpoint_peakcap-001"
-            ],
-            "mm_early_sellpoint": [
-              "bt-pt-mm_early_sellpoint-001"
-            ],
-            "normal": [
-              "bt-pt-normal-001"
-            ],
-            "quiet_hold_low_turnover": [
-              "bt-pt-quiet_hold_low_turnover-001"
-            ],
-            "smart_money_trend_climb": [
-              "bt-pt-smart_money_trend_climb-001"
-            ],
             "stall_recovery_reentry": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-stall_recovery_reentry-001"
             ],
-            "steady_trend_climb": [
-              "bt-pt-steady_trend_climb-001"
+            "famous_holder_cold_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-famous_holder_cold_pit-001"
             ],
             "strongbacker_solo_dance": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-strongbacker_solo_dance-001"
             ],
             "suspected_weak_zhuang": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-suspected_weak_zhuang-001"
             ],
+            "smart_money_trend_climb": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-smart_money_trend_climb-001"
+            ],
+            "steady_trend_climb": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-steady_trend_climb-001"
+            ],
+            "market_maker_rhythm_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_rhythm_pit-001"
+            ],
+            "market_maker_low_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_low_pit-001"
+            ],
+            "mm_early_organic_momentum": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_organic_momentum-001"
+            ],
+            "high_momentum_cool_turnover": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-high_momentum_cool_turnover-001"
+            ],
+            "mm_early_organic_absorption": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_organic_absorption-001"
+            ],
+            "market_maker_regular_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_regular_pit-001"
+            ],
+            "mm_early_sellpoint_block": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_block-001"
+            ],
+            "mm_early_sellpoint_famous": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_famous-001"
+            ],
+            "mm_early_sellpoint_peakcap": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_peakcap-001"
+            ],
+            "mm_early_sellpoint_effective_buy": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint_effective_buy-001"
+            ],
+            "mm_early_absorption_rebound": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_absorption_rebound-001"
+            ],
+            "mm_early_sellpoint": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_sellpoint-001"
+            ],
+            "mm_early_confirm": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-mm_early_confirm-001"
+            ],
+            "late_pit_shakeout_reclaim": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-late_pit_shakeout_reclaim-001"
+            ],
+            "market_maker_late_pit": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-market_maker_late_pit-001"
+            ],
             "unfired_low_activity": [
+              "bt-t9r-pointtype-replay-001",
               "bt-pt-unfired_low_activity-001"
+            ],
+            "quiet_hold_low_turnover": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-quiet_hold_low_turnover-001"
+            ],
+            "high_hold_retail": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-high_hold_retail-001"
+            ],
+            "epr_absorption": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-epr_absorption-001"
+            ],
+            "early_pullback_hold_refined": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-early_pullback_hold_refined-001"
+            ],
+            "early_sell_absorption_rebound": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-early_sell_absorption_rebound-001"
+            ],
+            "normal": [
+              "bt-t9r-pointtype-replay-001",
+              "bt-pt-normal-001"
             ]
           }
         },
@@ -6200,360 +6647,479 @@
           "missing": [],
           "byFixture": {
             "confirm_age_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-confirm_age_stale-001"
             ],
             "crowd_buy_in": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-crowd_buy_in-001"
             ],
             "dev_unwound": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-dev_unwound-001"
             ],
             "dust_padded_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-dust_padded_crowd-001"
             ],
             "epr_abs_fall_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_fall_stale-001"
             ],
             "epr_abs_max_block_buy_wallets_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_max_block_buy_wallets_low-001"
             ],
             "epr_abs_mcap_from_peak_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_abs_mcap_from_peak_high-001"
             ],
             "epr_first_block_pump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_first_block_pump-001"
             ],
             "epr_gmgn_crowd_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_gmgn_crowd_high-001"
             ],
             "epr_launch_above_240": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_launch_above_240-001"
             ],
             "epr_launch_below_140": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_launch_below_140-001"
             ],
             "epr_lifetime_volume_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_lifetime_volume_high-001"
             ],
             "epr_rebound_chase_5s_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-epr_rebound_chase_5s_high-001"
             ],
             "fam_holding": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-fam_holding-001"
             ],
             "gap_split": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-gap_split-001"
             ],
             "hhr_price_vs_mean180_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hhr_price_vs_mean180_low-001"
             ],
             "hhr_weak_rebound_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hhr_weak_rebound_low-001"
             ],
             "high_hold_60s_band": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_60s_band-001"
             ],
             "high_hold_act90_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_act90_heavy-001"
             ],
             "high_hold_anchor_whale_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_anchor_whale_buy-001"
             ],
             "high_hold_block_liquidity_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_block_liquidity_heavy-001"
             ],
             "high_hold_burst_wave_sell_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_burst_wave_sell_heavy-001"
             ],
             "high_hold_gap90": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_gap90-001"
             ],
             "high_hold_holder_shrink": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_holder_shrink-001"
             ],
             "high_hold_launch_big_buy_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_launch_big_buy_thin-001"
             ],
             "high_hold_launch_mcap_dump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_launch_mcap_dump-001"
             ],
             "high_hold_long_gap": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_long_gap-001"
             ],
             "high_hold_ma60_deep_fall": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_ma60_deep_fall-001"
             ],
             "high_hold_machine_net_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_machine_net_buy-001"
             ],
             "high_hold_mean180_premium": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_mean180_premium-001"
             ],
             "high_hold_near_peak_high_cap": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_near_peak_high_cap-001"
             ],
             "high_hold_net_buy_negative": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_net_buy_negative-001"
             ],
             "high_hold_peak_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_peak_dry-001"
             ],
             "high_hold_rise_concentration_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_rise_concentration_low-001"
             ],
             "high_hold_sell_tick_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_sell_tick_heavy-001"
             ],
             "high_hold_sybil_cluster_overhang": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_sybil_cluster_overhang-001"
             ],
             "high_hold_thin_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_thin_roundtrip-001"
             ],
             "high_hold_thin_turnover": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-high_hold_thin_turnover-001"
             ],
             "hmct_chg30_overextended": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_chg30_overextended-001"
             ],
             "hmct_holders_ex_dust_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_holders_ex_dust_low-001"
             ],
             "hmct_sybil_cluster_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-hmct_sybil_cluster_thin-001"
             ],
             "holder_trend_loss": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-holder_trend_loss-001"
             ],
             "late_reheat": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-late_reheat-001"
             ],
             "launch_bundle_dom": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-launch_bundle_dom-001"
             ],
             "market_newborn_hot": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-market_newborn_hot-001"
             ],
             "mm_big_block_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_big_block_buy-001"
             ],
             "mm_big_buyer_dumping": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_big_buyer_dumping-001"
             ],
             "mm_burst_then_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_burst_then_dry-001"
             ],
             "mm_dev_partial_sell": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_dev_partial_sell-001"
             ],
             "mm_double_giant_block": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_double_giant_block-001"
             ],
             "mm_early_age_since_first_big_buy_recent": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_age_since_first_big_buy_recent-001"
             ],
             "mm_early_block_liq_uniform": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_block_liq_uniform-001"
             ],
             "mm_early_fall_leg_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_fall_leg_stale-001"
             ],
             "mm_early_first_block_pump": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_first_block_pump-001"
             ],
             "mm_early_first_block_share_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_first_block_share_high-001"
             ],
             "mm_early_high_ath": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_high_ath-001"
             ],
             "mm_early_holders_crowded": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_holders_crowded-001"
             ],
             "mm_early_huge_block_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_huge_block_buy-001"
             ],
             "mm_early_low_block_net_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_low_block_net_buy-001"
             ],
             "mm_early_low_exact_sell": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_low_exact_sell-001"
             ],
             "mm_early_micro_bundle_single": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_micro_bundle_single-001"
             ],
             "mm_early_never_dipped_floor": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_never_dipped_floor-001"
             ],
             "mm_early_post_peak_liq_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_post_peak_liq_high-001"
             ],
             "mm_early_real_holders_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_real_holders_thin-001"
             ],
             "mm_early_same_wallet_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_same_wallet_roundtrip-001"
             ],
             "mm_early_sellpoint_famous_sell_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_sellpoint_famous_sell_high-001"
             ],
             "mm_early_wave_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_wave_crowd-001"
             ],
             "mm_early_weak_momentum": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_early_weak_momentum-001"
             ],
             "mm_exact_roundtrip": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_exact_roundtrip-001"
             ],
             "mm_famous_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_famous_heavy-001"
             ],
             "mm_fast_block_pull": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_fast_block_pull-001"
             ],
             "mm_first_big_buy_blocks": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_big_buy_blocks-001"
             ],
             "mm_first_big_buy_stale": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_big_buy_stale-001"
             ],
             "mm_first_block_pump_fade": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_block_pump_fade-001"
             ],
             "mm_first_block_small_bundle": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_first_block_small_bundle-001"
             ],
             "mm_giant_buy_block": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_giant_buy_block-001"
             ],
             "mm_heavy_sell_pressure": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_heavy_sell_pressure-001"
             ],
             "mm_holder_fast_drawdown_rebound": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_fast_drawdown_rebound-001"
             ],
             "mm_holder_recent4_no_growth": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_recent4_no_growth-001"
             ],
             "mm_holder_recent4_weak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_recent4_weak-001"
             ],
             "mm_holder_stall": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_holder_stall-001"
             ],
             "mm_late_no_pit_drop": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_no_pit_drop-001"
             ],
             "mm_late_shape_broken": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_shape_broken-001"
             ],
             "mm_late_weak_rebound_pit": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_late_weak_rebound_pit-001"
             ],
             "mm_launch_break_big_age": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_launch_break_big_age-001"
             ],
             "mm_low_block_liquidity": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_low_block_liquidity-001"
             ],
             "mm_machine_net_buy_heavy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_machine_net_buy_heavy-001"
             ],
             "mm_micro_bundle_streak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_micro_bundle_streak-001"
             ],
             "mm_multi_wallet_bundle": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_multi_wallet_bundle-001"
             ],
             "mm_no_buyer_after_first_wave": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_no_buyer_after_first_wave-001"
             ],
             "mm_notorious_holder": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_notorious_holder-001"
             ],
             "mm_post_peak_dry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_post_peak_dry-001"
             ],
             "mm_post_peak_small_buy_dominant": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_post_peak_small_buy_dominant-001"
             ],
             "mm_pulse_leg": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_pulse_leg-001"
             ],
             "mm_pure_pair_share": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_pure_pair_share-001"
             ],
             "mm_recent_block_rise": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_recent_block_rise-001"
             ],
             "mm_reg_act15s_overheated": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_act15s_overheated-001"
             ],
             "mm_reg_blk_net_buy_weak": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_blk_net_buy_weak-001"
             ],
             "mm_reg_effective_buyers_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_effective_buyers_thin-001"
             ],
             "mm_reg_launch_bundle_cluster_dom": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_launch_bundle_cluster_dom-001"
             ],
             "mm_reg_post_gap_buy_thin": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_reg_post_gap_buy_thin-001"
             ],
             "mm_small_bundle_share_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_small_bundle_share_high-001"
             ],
             "mm_tail_quiet": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_tail_quiet-001"
             ],
             "mm_thin_main_blocks": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_thin_main_blocks-001"
             ],
             "mm_top2_bundle_hold_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_top2_bundle_hold_low-001"
             ],
             "mm_uniform_buy_amount": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-mm_uniform_buy_amount-001"
             ],
             "organic_dev_selfbuy_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-organic_dev_selfbuy_high-001"
             ],
             "organic_max_block_buy_wallets_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-organic_max_block_buy_wallets_low-001"
             ],
             "prior_buyers_gone": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-prior_buyers_gone-001"
             ],
             "quiet_hold_mcap_low": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_mcap_low-001"
             ],
             "quiet_hold_post_bigbuy_churn_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_post_bigbuy_churn_high-001"
             ],
             "quiet_hold_top2_concentrated": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-quiet_hold_top2_concentrated-001"
             ],
             "rise_leg_absent": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_absent-001"
             ],
             "rise_leg_start_high": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_start_high-001"
             ],
             "rise_leg_too_short": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-rise_leg_too_short-001"
             ],
             "spike_end_entry": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-spike_end_entry-001"
             ],
             "split_buy": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-split_buy-001"
             ],
             "tiny_buy_crowd": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-tiny_buy_crowd-001"
             ],
             "wash_wallet": [
+              "bt-t9r-arm-replay-001",
               "bt-arm-wash_wallet-001"
             ]
           }
