@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Map, Value};
 
 use crate::app::WebAppState;
+use crate::curl_safety::curl_failure_message;
 use crate::http::{Request, Response};
 use crate::js;
 use crate::w2::{error_json, json_response, qv};
@@ -78,8 +79,9 @@ static CURL_CONFIG_SEQ: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CurlHttpFetch;
 
-struct TempCurlConfig {
-    path: PathBuf,
+/// RAII handle to a `0600` `curl -K` config file; removes it on drop.
+pub struct TempCurlConfig {
+    pub path: PathBuf,
 }
 
 impl Drop for TempCurlConfig {
@@ -105,7 +107,10 @@ fn curl_config_quote(s: &str) -> Result<String, FetchError> {
     Ok(out)
 }
 
-fn write_curl_config(
+fn write_curl_config_in(
+    dir: &std::path::Path,
+    pid: u32,
+    base_seq: u64,
     url: &str,
     headers: &[(String, String)],
 ) -> Result<TempCurlConfig, FetchError> {
@@ -118,11 +123,8 @@ fn write_curl_config(
         content.push_str(&curl_config_quote(&format!("{k}: {v}"))?);
         content.push('\n');
     }
-    let dir = std::env::temp_dir();
-    let pid = std::process::id();
     for attempt in 0..100u32 {
-        let seq = CURL_CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = dir.join(format!("richer-web-http-{pid}-{seq}-{attempt}.conf"));
+        let path = dir.join(format!("richer-web-http-{pid}-{base_seq}-{attempt}.conf"));
         let mut opts = OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
@@ -132,14 +134,18 @@ fn write_curl_config(
         }
         match opts.open(&path) {
             Ok(mut file) => {
-                if let Err(err) = file.write_all(content.as_bytes()) {
-                    let _ = std::fs::remove_file(&path);
+                let guard = TempCurlConfig { path };
+                if let Err(err) = file
+                    .write_all(content.as_bytes())
+                    .and_then(|_| file.flush())
+                {
+                    drop(file);
                     return Err(FetchError::Message(format!(
                         "curl config write failed: {err}"
                     )));
                 }
-                let _ = file.flush();
-                return Ok(TempCurlConfig { path });
+                drop(file);
+                return Ok(guard);
             }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => {
@@ -152,6 +158,24 @@ fn write_curl_config(
     Err(FetchError::Message(
         "curl config create failed: exhausted temp file names".to_string(),
     ))
+}
+
+/// Write the secret-bearing `curl -K` config to a fresh `0600` temp file.
+pub fn write_curl_config_file(
+    url: &str,
+    headers: &[(String, String)],
+) -> Result<TempCurlConfig, FetchError> {
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let seq = CURL_CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
+    write_curl_config_in(&dir, pid, seq, url, headers)
+}
+
+fn write_curl_config(
+    url: &str,
+    headers: &[(String, String)],
+) -> Result<TempCurlConfig, FetchError> {
+    write_curl_config_file(url, headers)
 }
 
 fn parse_curl_response(output: &[u8]) -> Result<FetchResponse, FetchError> {
@@ -233,14 +257,13 @@ impl HttpFetch for CurlHttpFetch {
             .map_err(|err| FetchError::Message(format!("curl 启动失败: {err}")))?;
         drop(cfg);
         if !output.status.success() {
-            let code = output.status.code().unwrap_or(-1);
-            if code == 28 {
+            let code = output.status.code();
+            if code == Some(28) {
                 return Err(FetchError::Timeout);
             }
             let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(FetchError::Message(format!(
-                "curl 请求失败（exit {code}）: {}",
-                stderr.trim()
+            return Err(FetchError::Message(curl_failure_message(
+                code, timeout_ms, &stderr,
             )));
         }
         parse_curl_response(&output.stdout)

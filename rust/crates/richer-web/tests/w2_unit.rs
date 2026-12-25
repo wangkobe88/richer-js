@@ -1169,6 +1169,123 @@ fn db_http_curl_adapter_loopback_wire_and_count_fail_closed() {
 }
 
 #[test]
+fn db_http_curl_failures_never_leak_secrets_and_map_diagnostics() {
+    use std::net::TcpListener;
+    use std::thread;
+    use std::time::Duration;
+
+    use richer_web::db::WebDb;
+    use richer_web::db_http::{curl_failure_message, PostgrestCurlDb};
+
+    // Simulated curl stderr containing URL / Authorization / body secrets.
+    let simulated = "curl: (3) bad range specification in URL position 9:\nhttp://[::1/SECRET_CURL_KEY_0123456789\n        ^\nAuthorization: Bearer SECRET_AUTH_0123456789\n{\"secret\":\"SECRET_BODY_0123456789\"}";
+    for code in [
+        None,
+        Some(2),
+        Some(3),
+        Some(5),
+        Some(6),
+        Some(7),
+        Some(28),
+        Some(35),
+        Some(52),
+        Some(60),
+        Some(99),
+    ] {
+        let msg = curl_failure_message(code, 5000, simulated);
+        assert!(!msg.is_empty());
+        for needle in [
+            "SECRET_CURL_KEY",
+            "SECRET_AUTH",
+            "SECRET_BODY",
+            "http://",
+            "Authorization",
+        ] {
+            assert!(!msg.contains(needle), "code={code:?} leaked {needle}: {msg}");
+        }
+    }
+    assert_eq!(
+        curl_failure_message(Some(28), 5000, simulated),
+        "请求超时（超过 5 秒）"
+    );
+    assert!(curl_failure_message(Some(3), 5000, simulated).contains("URL 格式非法"));
+    assert!(curl_failure_message(Some(6), 5000, simulated).contains("域名解析失败"));
+    assert!(curl_failure_message(Some(7), 5000, simulated).contains("连接失败"));
+    assert!(curl_failure_message(Some(60), 5000, simulated).contains("TLS"));
+
+    // End-to-end malformed URL: real curl exit 3 echoes the URL in stderr;
+    // the adapter must return a fixed diagnostic with no secrets/URL.
+    let bad_db = PostgrestCurlDb::new(DbConfig {
+        url: "http://[::1/SECRET_CURL_KEY_0123456789".to_string(),
+        key: "SECRET_HEADER_KEY_abcdef".to_string(),
+        key_source: KeySource::ServiceKey,
+    });
+    let call = Query::select("experiments", "*");
+    let err = bad_db.execute(&call.call).expect_err("malformed URL must fail");
+    for needle in [
+        "SECRET_CURL_KEY",
+        "SECRET_HEADER_KEY",
+        "SECRET_AUTH",
+        "http://",
+        "Authorization",
+    ] {
+        assert!(!err.message.contains(needle), "leaked {needle}: {}", err.message);
+    }
+    assert!(err.message.contains("curl"), "diagnostic expected: {}", err.message);
+
+    // Timeout (exit 28): fixed timeout message, no URL/path/key leak.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let server = thread::spawn(move || {
+        if let Ok((_s, _)) = listener.accept() {
+            thread::sleep(Duration::from_millis(1500));
+        }
+    });
+    let timeout_db = PostgrestCurlDb::new(DbConfig {
+        url: format!("http://{addr}/SECRET_TIMEOUT_PATH_0123456789"),
+        key: "SECRET_TIMEOUT_KEY".to_string(),
+        key_source: KeySource::ServiceKey,
+    })
+    .with_timeout(1000);
+    let err = timeout_db.execute(&call.call).expect_err("timeout must fail");
+    assert!(err.message.contains("请求超时"), "err={}", err.message);
+    for needle in [
+        "SECRET_TIMEOUT_PATH",
+        "SECRET_TIMEOUT_KEY",
+        "http://",
+        "Authorization",
+    ] {
+        assert!(!err.message.contains(needle), "leaked {needle}: {}", err.message);
+    }
+    let _ = server.join();
+
+    // Connection refused (exit 7): fixed diagnostic, no URL/path/key leak.
+    let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = l.local_addr().expect("addr").port();
+    drop(l);
+    let refused_db = PostgrestCurlDb::new(DbConfig {
+        url: format!("http://127.0.0.1:{port}/SECRET_REFUSED_PATH_0123456789"),
+        key: "SECRET_REFUSED_KEY".to_string(),
+        key_source: KeySource::ServiceKey,
+    })
+    .with_timeout(2000);
+    let err = refused_db.execute(&call.call).expect_err("refused must fail");
+    assert!(
+        err.message.contains("连接失败") || err.message.contains("curl"),
+        "err={}",
+        err.message
+    );
+    for needle in [
+        "SECRET_REFUSED_PATH",
+        "SECRET_REFUSED_KEY",
+        "http://",
+        "Authorization",
+    ] {
+        assert!(!err.message.contains(needle), "leaked {needle}: {}", err.message);
+    }
+}
+
+#[test]
 fn b2_tokens_partial_page_errors_for_signals_and_stats() {
     let rows: Vec<Value> = (0..1001)
         .map(|i| {
