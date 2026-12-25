@@ -1642,3 +1642,9 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - 其它：`TickQueryClient::parallel_clones` / `GraduationSource::parallel_clones` 默认 `None`（串行确定性 fallback）；none 形态与查询形状（§2.4/§2.6）零改动。详见 `gates/m2-perf-round2-report.md`。
 
 （完）
+
+## 附录：M2 perf round 3 写缓冲/转换注记（2026-12-25；不改变 §3 语义）
+
+- `serde_to_js`/`js_to_serde` 改为直接 `serde_json::Value ↔ JsonValue` 转换（不再 stringify+parse）：数值保留 JS `JSON.stringify`→`serde_json::from_str` 的整数/浮点存储选择（安全整数直存；>2^53 且 <1e21 整数走 JS 最短十进制字符串解析；±0→0；非有限→null），Raw 保持旧 `serde_json::from_str(raw)`；差分/随机测试锁定。
+- `BacktestWriteBuffer::add_signal_insert`/`add_signal_update` 用引用 + `obj_spread_entries` 减少 metadata 深克隆，合并键序、覆盖优先级、跨批 accumulator、错误注入/日志语义不变。
+- `ProdReplaySink::direct_signal_insert` 新增 opt-in 异步模式（仅 `richer-cli backtest` 启用）：后台线程执行同款 `insert_rows` + 同款 WARN 文案；`ReplaySink::drain_direct_writes`（默认 no-op）在 `ReplayEngine::run` finally 调用 + `Drop` join；默认同步路径与 `m2_cli_prod` 既有断言逐字保持。详见 `gates/m2-perf-round3-report.md`。

@@ -314,6 +314,35 @@ impl TpaGateService {
         let mut tidx: IndexMap<String, Vec<JsVal>> = IndexMap::new();
         let mut no_block_time = 0usize;
         for t in arr {
+            // Fast path for plain-object tick rows (no JsVal::prop clone +
+            // linear scan per field); other value kinds keep the generic path.
+            if let JsVal::Object(entries) = t {
+                let get_ref = |key: &str| entries.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+                if get_ref("block_time").map(|v| v.is_nullish()).unwrap_or(true) {
+                    no_block_time += 1;
+                }
+                if let Some(tok) = get_ref("token_address") {
+                    if tok.js_truthy() {
+                        let key = match tok {
+                            JsVal::String(s) => s.clone(),
+                            other => other.js_to_string(),
+                        };
+                        tidx.entry(key).or_default().push(t.clone());
+                    }
+                }
+                let w = match get_ref("sender_address") {
+                    Some(v) if v.js_truthy() => Some(v),
+                    _ => get_ref("trader_address").filter(|v| v.js_truthy()),
+                };
+                if let Some(w) = w {
+                    let key = match w {
+                        JsVal::String(s) => s.clone(),
+                        other => other.js_to_string(),
+                    };
+                    idx.entry(key).or_default().push(t.clone());
+                }
+                continue;
+            }
             if prop(t, "block_time").is_nullish() {
                 no_block_time += 1;
             }

@@ -692,7 +692,7 @@ impl StrategyEngine {
             }
             let met = self
                 .evaluator
-                .evaluate_ast(strategy.condition.as_ref(), factor_results)?;
+                .evaluate_ast_arc(&strategy.condition, factor_results)?;
             if met && triggered.is_none() {
                 triggered = Some(strategy);
             }

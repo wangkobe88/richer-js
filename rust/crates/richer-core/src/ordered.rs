@@ -82,4 +82,8 @@ impl<T> OrderedMap<T> {
     {
         self.entries.clone()
     }
+
+    pub(crate) fn from_entries(entries: Vec<(String, T)>) -> Self {
+        Self { entries }
+    }
 }

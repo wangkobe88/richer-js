@@ -3659,3 +3659,156 @@ fn prod_engine_tpa_active_loopback_http_e2e() {
     let _ = std::fs::remove_dir_all(&cache_dir);
     drop(server);
 }
+
+#[test]
+fn prod_replay_sink_async_direct_signal_inserts_drain_and_log_failures() {
+    let db = FakeDb::new();
+    let client = PostgrestBacktestClient::new(make_store(&db));
+    let clock = Arc::new(FixedClock(1_700_000_000_000));
+    let (logger, capture) = make_logger(&tmp_dir("logs-async-direct").display().to_string());
+    let mut sink = ProdReplaySink::new(
+        "exp1",
+        clock,
+        logger,
+        client,
+        false,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_direct_signal_inserts(true);
+
+    // Success path: fire-and-forget insert, then drain joins it; row lands.
+    sink.direct_signal_insert(json!({
+        "id": "sig-ok", "action": "sell", "signal_type": "SELL",
+        "token_symbol": "OK", "token_address": "0xok"
+    }));
+    sink.drain_direct_writes();
+    let rows = db.rows("strategy_signals");
+    assert_eq!(rows.len(), 1, "rows={:?}", rows);
+    assert_eq!(rows[0]["id"], "sig-ok");
+    assert!(
+        !capture.all_log_text().contains("因子卖出过滤拦截行落库失败"),
+        "{}",
+        capture.all_log_text()
+    );
+
+    // Failure path: WARN swallowed with exact JS text, emitted from worker.
+    db.fail_request("POST", "strategy_signals", 500, "signals down");
+    sink.direct_signal_insert(json!({
+        "id": "sig-fail", "action": "sell", "signal_type": "SELL",
+        "token_symbol": "BL", "token_address": "0xblocked"
+    }));
+    sink.drain_direct_writes();
+    let logs = capture.all_log_text();
+    assert!(
+        logs.contains("[WARN][SellEval]")
+            && logs.contains("因子卖出过滤拦截行落库失败（已吞） | BL 保存信号失败: signals down"),
+        "{}",
+        logs
+    );
+    // Reaping keeps the handle list bounded; further sync-like calls still work.
+    sink.direct_signal_insert(json!({
+        "id": "sig-fail2", "action": "sell", "signal_type": "SELL",
+        "token_symbol": "BL2", "token_address": "0xblocked2"
+    }));
+    drop(sink); // Drop also drains outstanding handles.
+    let rows = db.rows("strategy_signals");
+    assert_eq!(rows.len(), 1, "failed inserts must not be added: {:?}", rows);
+}
+
+#[test]
+fn prod_replay_sink_async_direct_insert_returns_before_http_and_drain_waits() {
+    struct SlowTransport {
+        db: FakeDb,
+        delay_ms: u64,
+    }
+    impl RawHttpTransport for SlowTransport {
+        fn request(&mut self, req: &HttpRequest) -> Result<RawHttpResponse, String> {
+            std::thread::sleep(std::time::Duration::from_millis(self.delay_ms));
+            Ok(self.db.with(|s| handle_request(s, req)))
+        }
+    }
+    let db = FakeDb::new();
+    let store = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db.clone(),
+            delay_ms: 400,
+        }),
+    );
+    let client = PostgrestBacktestClient::new(store);
+    let clock = Arc::new(FixedClock(1_700_000_000_000));
+    let (logger, capture) = make_logger(&tmp_dir("logs-async-slow").display().to_string());
+    // Async opt-in: the call returns while the HTTP insert is still sleeping in
+    // the worker; drain waits for the row to land.
+    let mut sink = ProdReplaySink::new(
+        "exp1",
+        clock.clone(),
+        logger.clone(),
+        client,
+        false,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    )
+    .with_async_direct_signal_inserts(true);
+    let t0 = std::time::Instant::now();
+    sink.direct_signal_insert(json!({
+        "id": "sig-slow", "action": "sell", "signal_type": "SELL",
+        "token_symbol": "SLOW", "token_address": "0xslow"
+    }));
+    let call_ms = t0.elapsed().as_millis();
+    assert!(
+        call_ms < 250,
+        "async direct_signal_insert must not block on HTTP (took {}ms)",
+        call_ms
+    );
+    assert!(
+        db.rows("strategy_signals").is_empty(),
+        "row should still be in flight before drain"
+    );
+    sink.drain_direct_writes();
+    assert!(
+        t0.elapsed().as_millis() >= 350,
+        "drain must wait for the slow HTTP insert to finish"
+    );
+    let rows = db.rows("strategy_signals");
+    assert_eq!(rows.len(), 1, "rows={:?}", rows);
+    assert_eq!(rows[0]["id"], "sig-slow");
+    assert!(
+        !capture.all_log_text().contains("因子卖出过滤拦截行落库失败"),
+        "{}",
+        capture.all_log_text()
+    );
+
+    // Default constructor path remains synchronous (fixture determinism).
+    let db2 = FakeDb::new();
+    let store2 = PostgrestStore::new(
+        SupabaseConfig {
+            url: "http://fake.supabase.test".to_string(),
+            service_key: "test-service-key".to_string(),
+        },
+        Box::new(SlowTransport {
+            db: db2.clone(),
+            delay_ms: 150,
+        }),
+    );
+    let mut sync_sink = ProdReplaySink::new(
+        "exp1",
+        clock,
+        logger,
+        PostgrestBacktestClient::new(store2),
+        false,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    );
+    let t1 = std::time::Instant::now();
+    sync_sink.direct_signal_insert(json!({
+        "id": "sig-sync", "action": "sell", "signal_type": "SELL",
+        "token_symbol": "SYNC", "token_address": "0xsync"
+    }));
+    assert!(
+        t1.elapsed().as_millis() >= 120,
+        "default direct_signal_insert must stay synchronous"
+    );
+    assert_eq!(db2.rows("strategy_signals").len(), 1);
+}

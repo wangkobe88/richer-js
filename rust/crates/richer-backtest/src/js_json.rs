@@ -551,3 +551,118 @@ pub fn is_object_including_array(v: &JsonValue) -> bool {
     matches!(v, JsonValue::Object(_) | JsonValue::Array(_))
 }
 
+
+
+/// Direct `serde_json::Value -> JsonValue` conversion (semantically identical
+/// to `parse_json(&v.to_string())` for JSON-safe values, without the
+/// stringify + reparse round-trip). Number semantics match JS `JSON.parse`
+/// (f64; overflow integers round to nearest f64 exactly like `as_f64`).
+pub fn from_serde_value(v: &serde_json::Value) -> JsonValue {
+    match from_serde_value_inner(v, 0) {
+        Some(out) => out,
+        None => JsonValue::Null,
+    }
+}
+
+fn from_serde_value_inner(v: &serde_json::Value, depth: usize) -> Option<JsonValue> {
+    if depth > MAX_JSON_DEPTH {
+        return None;
+    }
+    match v {
+        serde_json::Value::Null => Some(JsonValue::Null),
+        serde_json::Value::Bool(b) => Some(JsonValue::Bool(*b)),
+        serde_json::Value::Number(n) => Some(JsonValue::Number(n.as_f64()?)),
+        serde_json::Value::String(s) => Some(JsonValue::String(s.clone())),
+        serde_json::Value::Array(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(from_serde_value_inner(item, depth + 1)?);
+            }
+            Some(JsonValue::Array(out))
+        }
+        serde_json::Value::Object(map) => {
+            let mut out = Vec::with_capacity(map.len());
+            for (k, val) in map {
+                out.push((k.clone(), from_serde_value_inner(val, depth + 1)?));
+            }
+            Some(JsonValue::Object(out))
+        }
+    }
+}
+
+/// `serde_json::Number` from a JS number exactly matching the legacy
+/// `JSON.stringify` -> `serde_json::from_str` round-trip (integer vs f64
+/// storage rules included so downstream serialization bytes match).
+fn json_number_to_serde(x: f64) -> serde_json::Value {
+    if !x.is_finite() {
+        return serde_json::Value::Null;
+    }
+    if x == 0.0 {
+        // JSON.stringify(-0) === "0" -> serde_json parses integer 0.
+        return serde_json::Value::Number(serde_json::Number::from(0));
+    }
+    let abs = x.abs();
+    // Safe integers format as exact integer digits in JS and parse into
+    // serde_json's integer storage (u64/i64) — handled without formatting.
+    if x.fract() == 0.0 && abs <= 9_007_199_254_740_991.0 {
+        if x > 0.0 {
+            return serde_json::Value::Number(serde_json::Number::from(x as u64));
+        }
+        return serde_json::Value::Number(serde_json::Number::from(x as i64));
+    }
+    // Larger integral magnitudes below 1e21 print as plain integer digits in
+    // JS using the shortest decimal representation; that text can differ from
+    // the exact binary integer (e.g. 2^63 -> 9223372036854776000) and may land
+    // in serde's integer or float storage depending on u64/i64 range. Keep the
+    // exact legacy stringify -> parse decision for this narrow band.
+    if x.fract() == 0.0 && abs < 1e21 {
+        let s = jsnum::number_to_string(x);
+        return serde_json::from_str::<serde_json::Value>(&s).unwrap_or(serde_json::Value::Null);
+    }
+    match serde_json::Number::from_f64(x) {
+        Some(n) => serde_json::Value::Number(n),
+        None => serde_json::Value::Null,
+    }
+}
+
+/// Direct `JsonValue -> serde_json::Value` conversion (semantically identical
+/// to `serde_json::from_str(&v.stringify())`, without the stringify + reparse
+/// round-trip). Numbers follow JS `JSON.stringify` -> `serde_json::from_str`
+/// storage rules (integer u64/i64 where the JS text has no fraction/exponent,
+/// f64 otherwise; non-finite -> null; +/-0 -> integer 0).
+pub fn to_serde_value(v: &JsonValue) -> serde_json::Value {
+    match to_serde_value_inner(v, 0) {
+        Some(out) => out,
+        None => serde_json::Value::Null,
+    }
+}
+
+fn to_serde_value_inner(v: &JsonValue, depth: usize) -> Option<serde_json::Value> {
+    match v {
+        JsonValue::Null => Some(serde_json::Value::Null),
+        JsonValue::Bool(b) => Some(serde_json::Value::Bool(*b)),
+        JsonValue::Number(x) => Some(json_number_to_serde(*x)),
+        JsonValue::String(s) => Some(serde_json::Value::String(s.clone())),
+        JsonValue::Array(items) => {
+            if depth >= 128 {
+                return None;
+            }
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(to_serde_value_inner(item, depth + 1)?);
+            }
+            Some(serde_json::Value::Array(out))
+        }
+        JsonValue::Object(entries) => {
+            if depth >= 128 {
+                return None;
+            }
+            let mut out = serde_json::Map::new();
+            for (k, val) in entries {
+                out.insert(k.clone(), to_serde_value_inner(val, depth + 1)?);
+            }
+            Some(serde_json::Value::Object(out))
+        }
+        JsonValue::Raw(raw) => serde_json::from_str(raw).ok(),
+    }
+}

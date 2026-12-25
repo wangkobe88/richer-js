@@ -343,3 +343,13 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 
 - 新增诊断库 `rust/crates/richer-collector/src/external_watcher_smoke.rs` + example `external_watcher_smoke.rs` + loopback 测试 `tests/external_watcher_smoke.rs`（5 passed）：生产 `build_production_watcher`/`AnkrWatcherClient`/`WatcherClientHandle`/`ThreadedWsTransport`/`CurlRpc` 全栈 loopback 验证池发现/池级 `Swap`/`Sync` 订阅形状/生产 `swap_decoder` 解码计数/pump 价格事件/ack 超时/错误/清理/脱敏；零真实外网、零 DB/发单/实验改动、零 Cargo/生产行为改动；回归计数见报告。
 - **182 实测未执行**：检查时刻 182 正在跑 `richer-cli backtest`（r3opt target，PID 3399997，12:47:35 起），按指令不启动 182 构建/网络烟测；隔离 worktree/.env 副本已清理，主树 HEAD 未改。报告 `docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md` + 脱敏 evidence；不构成 M4 Gate 4 完成（真实外网单池观测、引擎/DB/实时 shadow 均未做）。
+
+
+## M2 回放性能优化第三轮附录（2026-12-25，分支 `feat/m2-perf-round3`；未 push / 未合 main；不构成 Gate 2 / 完整 M2-T9）
+
+- **交付报告**：`docs/rust-migration/gates/m2-perf-round3-report.md`（优化项/JS 对照/语义等价测试/tamper/182 基准/残余热点与诚实边界）。
+- **最大热点（隐藏 O(N²)）**：`ensure_pull_index` 的 `build_pull_index` 每 tick 线性扫描 token 列表 + `to_json→to_string→parse_json` + 全量 JsVal 构造（330k ticks × 17k tokens），第二轮被归入 `eval_buy_path` 缺口；改为 `HashMap` 索引 + Cow lowercase + 直接 `ReplayTick→JsonValue/JsVal`（逐位镜像旧管线）+ `set_wallet_ticks_index` 对象引用快路径，`ensure_pull_index` 降至 1.48s，主循环最长事件循环占用 34.5s→1.52s。
+- **其余语义保持项**：直接 `serde_json::Value ↔ JsonValue` 转换（保留 JS number→serde 整数/浮点存储规则与 >2^53<1e21 最短十进制回退）；买路径 `PoolToken` clone 229,267→12,816 且去二次 clone；`LoopRuntime::needs_buy_tick_json`（BacktestRuntime 不消费 tick JSON，hooks 默认仍生成）；`TickDebouncer::is_pending` + `advance` 搬移免克隆；`factor_map_to_jsval` 单趟直转；`StrategyEngine::evaluate` 复用编译 plan（sell 腿此前走递归参考求值器）；write-buffer metadata 合并减克隆；`TradeSignal::into_database_format`；生产 CLI `ProdReplaySink` blocked-signal INSERT opt-in fire-and-forget（对齐 JS，终态前 `drain_direct_writes` + Drop join；fixture/测试默认同步）；`fsf_eval` 早退前置。无策略/因子/门层/精度/输出改动；无 Cargo/lock/新 crate 变更。
+- **182 基准（final 新实验 `2baaee5c`，completed 留行；主树 `3edb9f6e` 未动）**：frozen 装载 10.7s、回放 **126.884s**（第二轮 clean frozen 206.591s → 1.63×；第二轮 warm 205.192s → 1.62×；JS 基线 `23460660` 66.432s → 1.91×；第二轮为 3.11×）；同提交族 clean A/B：不含异步直接落库 `f75819c8` 139.412s → final 126.884s（blocked 140 行 HTTP 不再阻塞）。flush 62 次合计 45.231s（均 729.5ms）；完整性三条 0/0/0。JS vs final 诊断 **diff=0**（832/108/3364/15079/15079/52 全 matched、tradeSignalRef 216/0）；exact 53235 全 volatile（同第二轮）；stats 9 键/metrics 逐位同；版本 PT333/CF1/FP183/AF3/BPF3/SPT8 / 包 v185。
+- **测试/纪律**：本地 7 crate 全量 **1629 passed / 0 failed / 3 ignored**；新增 `m2_perf_round3`（4）+ `backtest_runtime` 内置单测（2）+ `m2_cli_prod` +2（异步直接落库 drain/WARN/非阻塞）；`-D warnings` 0；生产 diff 静态扫描 0 命中；7/7 tamper 捕获；`divergence.json` 未改。残余：flush 仍同步阻塞（HTTP curl 无 keep-alive 45.2s/占回放 36%）、FA `process_tick` ~27.8s、gate snapshot build 7.1s、factor build ~22s、register/prune ~8.6s、LTO 未试。
+

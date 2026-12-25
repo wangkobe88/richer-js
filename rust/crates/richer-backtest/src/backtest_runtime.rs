@@ -331,34 +331,149 @@ pub fn js_json_to_jsval(v: &JsonValue) -> JsVal {
     }
 }
 
+fn lowercase_key(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.bytes().all(|b| b < 0x80 && !b.is_ascii_uppercase()) {
+        std::borrow::Cow::Borrowed(s)
+    } else {
+        std::borrow::Cow::Owned(s.to_lowercase())
+    }
+}
+
+fn tick_num_json(x: f64) -> JsonValue {
+    if !x.is_finite() {
+        JsonValue::Null
+    } else if x == 0.0 {
+        JsonValue::Number(0.0)
+    } else {
+        JsonValue::Number(x)
+    }
+}
+
+fn tick_num_jsval(x: f64) -> JsVal {
+    if !x.is_finite() {
+        JsVal::Null
+    } else if x == 0.0 {
+        JsVal::Number(0.0)
+    } else {
+        JsVal::Number(x)
+    }
+}
+
+fn replay_tick_block_time(t: &ReplayTick, synth: bool) -> Option<String> {
+    if let Some(bt) = &t.block_time {
+        return Some(bt.clone());
+    }
+    if synth {
+        if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
+            return Some(iso);
+        }
+    }
+    None
+}
+
+/// Direct `ReplayTick` -> `JsonValue` row (exact mirror of the historical
+/// `to_json()` + optional `vt`/`block_time` insert + stringify/parse round-trip).
+fn replay_tick_to_jsonvalue(t: &ReplayTick, synth_block_time: bool) -> JsonValue {
+    let mut out: Vec<(String, JsonValue)> = Vec::with_capacity(18);
+    out.push(("token_address".into(), JsonValue::String(t.token_address.clone())));
+    out.push(("trade_type".into(), JsonValue::String(t.trade_type.clone())));
+    out.push(("trader_address".into(), JsonValue::String(t.trader_address.clone())));
+    out.push((
+        "sender_address".into(),
+        match &t.sender_address {
+            Some(s) => JsonValue::String(s.clone()),
+            None => JsonValue::Null,
+        },
+    ));
+    out.push(("price_bnb".into(), tick_num_json(t.price_bnb)));
+    out.push((
+        "price_usd".into(),
+        match t.price_usd {
+            Some(x) => tick_num_json(x),
+            None => JsonValue::Null,
+        },
+    ));
+    out.push(("bnb_amount".into(), tick_num_json(t.bnb_amount)));
+    out.push(("token_amount".into(), tick_num_json(t.token_amount)));
+    out.push(("block_number".into(), js_json::from_serde_value(&t.block_number_raw)));
+    out.push(("timestamp".into(), tick_num_json(t.timestamp)));
+    out.push(("tx_hash".into(), JsonValue::String(t.tx_hash.clone())));
+    out.push(("log_index".into(), js_json::from_serde_value(&t.log_index_raw)));
+    out.push(("price_outlier".into(), js_json::from_serde_value(&t.price_outlier)));
+    out.push(("platform".into(), JsonValue::String(t.platform.clone())));
+    out.push((
+        "quote_token".into(),
+        match &t.quote_token {
+            Some(s) => JsonValue::String(s.clone()),
+            None => JsonValue::Null,
+        },
+    ));
+    if let Some(vt) = t.vt {
+        out.push(("vt".into(), tick_num_json(vt)));
+    }
+    if let Some(bt) = replay_tick_block_time(t, synth_block_time) {
+        out.push(("block_time".into(), JsonValue::String(bt)));
+    }
+    JsonValue::Object(out)
+}
+
+/// Direct `ReplayTick` -> `JsVal` mirror of the tick_vals path
+/// (`to_json()` + synth block_time + `JsVal::from_json_value`).
+fn replay_tick_to_jsval(t: &ReplayTick, synth_block_time: bool) -> JsVal {
+    let mut out: Vec<(String, JsVal)> = Vec::with_capacity(18);
+    out.push(("token_address".into(), JsVal::String(t.token_address.clone())));
+    out.push(("trade_type".into(), JsVal::String(t.trade_type.clone())));
+    out.push(("trader_address".into(), JsVal::String(t.trader_address.clone())));
+    out.push((
+        "sender_address".into(),
+        match &t.sender_address {
+            Some(s) => JsVal::String(s.clone()),
+            None => JsVal::Null,
+        },
+    ));
+    out.push(("price_bnb".into(), tick_num_jsval(t.price_bnb)));
+    out.push((
+        "price_usd".into(),
+        match t.price_usd {
+            Some(x) => tick_num_jsval(x),
+            None => JsVal::Null,
+        },
+    ));
+    out.push(("bnb_amount".into(), tick_num_jsval(t.bnb_amount)));
+    out.push(("token_amount".into(), tick_num_jsval(t.token_amount)));
+    out.push(("block_number".into(), JsVal::from_json_value(&t.block_number_raw)));
+    out.push(("timestamp".into(), tick_num_jsval(t.timestamp)));
+    out.push(("tx_hash".into(), JsVal::String(t.tx_hash.clone())));
+    out.push(("log_index".into(), JsVal::from_json_value(&t.log_index_raw)));
+    out.push(("price_outlier".into(), JsVal::from_json_value(&t.price_outlier)));
+    out.push(("platform".into(), JsVal::String(t.platform.clone())));
+    out.push((
+        "quote_token".into(),
+        match &t.quote_token {
+            Some(s) => JsVal::String(s.clone()),
+            None => JsVal::Null,
+        },
+    ));
+    if let Some(vt) = t.vt {
+        out.push(("vt".into(), tick_num_jsval(vt)));
+    }
+    if let Some(bt) = replay_tick_block_time(t, synth_block_time) {
+        out.push(("block_time".into(), JsVal::String(bt)));
+    }
+    JsVal::object_from(out)
+}
+
 fn build_pull_index(ticks: &[ReplayTick]) -> Vec<(String, Vec<JsonValue>)> {
     let mut out: Vec<(String, Vec<JsonValue>)> = Vec::new();
+    let mut pos: HashMap<String, usize> = HashMap::new();
     for t in ticks {
-        let mut v = t.to_json();
-        if let Some(vt) = t.vt {
-            if let Some(m) = v.as_object_mut() {
-                m.insert(
-                    "vt".into(),
-                    if vt.is_finite() {
-                        serde_json::Number::from_f64(vt)
-                            .map(Value::Number)
-                            .unwrap_or(Value::Null)
-                    } else {
-                        Value::Null
-                    },
-                );
-            }
-        }
-        if let Some(bt) = &t.block_time {
-            if let Some(m) = v.as_object_mut() {
-                m.insert("block_time".into(), Value::String(bt.clone()));
-            }
-        }
-        let jv = js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null);
-        let key = t.token_address.to_lowercase();
-        if let Some((_, rows)) = out.iter_mut().find(|(k, _)| *k == key) {
-            rows.push(jv);
+        let jv = replay_tick_to_jsonvalue(t, false);
+        let key = lowercase_key(&t.token_address).into_owned();
+        if let Some(&idx) = pos.get(&key) {
+            out[idx].1.push(jv);
         } else {
+            let idx = out.len();
+            pos.insert(key.clone(), idx);
             out.push((key, vec![jv]));
         }
     }
@@ -586,21 +701,7 @@ impl BacktestRuntime {
         let mut tick_vals: Vec<richer_strategy::strategy::value::JsVal> =
             Vec::with_capacity(ticks.len());
         for t in ticks {
-            let mut v = t.to_json();
-            if let Some(m) = v.as_object_mut() {
-                let has_bt = m
-                    .get("block_time")
-                    .map(|x| !x.is_null())
-                    .unwrap_or(false);
-                if !has_bt {
-                    if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
-                        m.insert("block_time".into(), Value::String(iso));
-                    }
-                }
-            }
-            let j = crate::js_json::parse_json(&v.to_string())
-                .unwrap_or(crate::js_json::JsonValue::Null);
-            tick_vals.push(js_json_to_jsval(&j));
+            tick_vals.push(replay_tick_to_jsval(t, true));
         }
         if let Some(svc) = self.gate_services.as_mut() {
             if let Some(tpa) = svc.tpa.as_mut() {
@@ -623,19 +724,7 @@ impl BacktestRuntime {
         // TPA wallet/token tick index (full ticks, block_time ensured from timestamp).
         let mut tick_vals: Vec<JsVal> = Vec::with_capacity(ctx.ticks.len());
         for t in ctx.ticks {
-            let mut v = t.to_json();
-            if let Some(m) = v.as_object_mut() {
-                let has_bt = m
-                    .get("block_time")
-                    .map(|x| !x.is_null())
-                    .unwrap_or(false);
-                if !has_bt {
-                    if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
-                        m.insert("block_time".into(), Value::String(iso));
-                    }
-                }
-            }
-            tick_vals.push(JsVal::from_json_value(&v));
+            tick_vals.push(replay_tick_to_jsval(t, true));
         }
         if let Some(svc) = self.gate_services.as_mut() {
             if let Some(tpa) = svc.tpa.as_mut() {
@@ -770,6 +859,7 @@ impl BacktestRuntime {
     fn evaluate_buy_path(
         &mut self,
         token_address: &str,
+        token: &PoolToken,
         factors: &FactorMap,
         tick: Option<&Value>,
         now_ts: f64,
@@ -777,9 +867,6 @@ impl BacktestRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) {
-        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
-            return;
-        };
         if state.buying_tokens.contains(token_address) {
             return;
         }
@@ -795,7 +882,7 @@ impl BacktestRuntime {
             }
         }
         state.buying_tokens.insert(token_address.to_string());
-        let _ = self.do_evaluate_buy_path(token_address, &token, factors, tick, now_ts, trigger_only, ctx, state);
+        let _ = self.do_evaluate_buy_path(token_address, token, factors, tick, now_ts, trigger_only, ctx, state);
         state.buying_tokens.shift_remove(token_address);
         ctx.fa.clear_buy_fire(token_address);
     }
@@ -952,7 +1039,7 @@ impl BacktestRuntime {
             && !self.init.write_normal_signals;
 
         // 12. signal construction / insert
-        let factors_val = factor_results_to_jsval(&factor_results_current);
+        let factors_val = factor_map_to_jsval(factors_ref);
         let trend_factors = build_factor_values_for_time_series(&factors_val);
         let mut metadata = Map::new();
         metadata.insert("price".into(), Value::from(latest_price));
@@ -999,7 +1086,7 @@ impl BacktestRuntime {
                 "buy",
                 80.0,
                 &strat_name,
-                Value::Object(metadata.clone()),
+                Value::Object(metadata),
                 now_ts,
             )?;
             let id = row
@@ -1449,8 +1536,6 @@ impl BacktestRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) -> JsVal {
-        let token_js = pool_token_to_jsval(token);
-        let factors_js = factor_map_to_jsval(factors);
         let detection = matches!(strategy_js.prop("sellKind"), JsVal::String(ref s) if s == "detection");
         if !self.fsf.cfg_present() && !detection {
             return JsVal::object_pairs([
@@ -1459,6 +1544,8 @@ impl BacktestRuntime {
                 ("info", JsVal::Null),
             ]);
         }
+        let token_js = pool_token_to_jsval(token);
+        let factors_js = factor_map_to_jsval(factors);
         let outcome = self.fsf.evaluate(
             Some(&self.sell_active_js),
             Some(&self.sell_policy_js),
@@ -1759,7 +1846,7 @@ impl BacktestRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) {
-        let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
+        let factors_val = factor_map_to_jsval(factors);
         let trend_factors = build_factor_values_for_time_series(&factors_val);
         let prebuy_proj = default_pre_buy_check_projection();
         let prebuy_meta = default_pre_buy_check_metadata();
@@ -2513,7 +2600,7 @@ impl BacktestRuntime {
         let (sell_pct, card_trade) =
             sell_card_sizing(self.cards_enabled, cards_val.as_ref(), token_cards);
 
-        let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
+        let factors_val = factor_map_to_jsval(factors);
         let trend_factors = build_factor_values_for_time_series(&factors_val);
         let strategy_js = JsVal::from_json_value(strategy_val);
         let mut metadata = Map::new();
@@ -2859,7 +2946,7 @@ fn gate_token_jsval(
 }
 
 fn serde_value(v: &JsonValue) -> Value {
-    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+    js_json::to_serde_value(v)
 }
 
 fn v_to_string(v: &JsonValue) -> String {
@@ -3035,6 +3122,13 @@ impl BacktestRuntime {
 }
 
 impl LoopRuntime for BacktestRuntime {
+    fn needs_buy_tick_json(&self) -> bool {
+        // `run_buy_evaluation` passes the tick through to
+        // `do_evaluate_buy_path`, which ignores it (`let _ = tick;`); the
+        // JSON tick is never observed on this runtime.
+        false
+    }
+
     fn run_buy_evaluation(
         &mut self,
         token_address: &str,
@@ -3044,71 +3138,86 @@ impl LoopRuntime for BacktestRuntime {
         state: &mut ReplayState,
     ) {
         self.buy_eval_count += 1;
-        // early exits
-        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
-            return;
-        };
-        if state.buying_tokens.contains(token_address)
-            || state.token_blacklist.contains(token_address)
-            || state.token_locks.contains(token_address)
+        // Cheap pre-screen borrows the pool token; the full PoolToken clone is
+        // deferred until we actually enter evaluate_buy_path (cheap-rejected
+        // fires used to clone the entire token every time).
+        let use_trigger_map: bool;
+        let is_bought: bool;
         {
-            return;
-        }
-        if let Some(lock) = self.init.cum_loss_lock_pct {
-            let total = state.cum_loss_totals.get(token_address).copied().unwrap_or(0.0);
-            if total <= lock {
+            let Some(token) = state.get_pool_token(token_address, Some("bsc")) else {
+                return;
+            };
+            is_bought = token.status == "bought";
+            if state.buying_tokens.contains(token_address)
+                || state.token_blacklist.contains(token_address)
+                || state.token_locks.contains(token_address)
+            {
                 return;
             }
-        }
-        let use_trigger_map = self
-            .init
-            .buy_trigger_keys
-            .as_ref()
-            .map(|k| !k.is_empty())
-            .unwrap_or(false)
-            && token.status != "bought";
-        // cheap pre-screen
-        if use_trigger_map {
-            if let Some(cheap) = self.init.trigger_cheap_keys.as_ref() {
-                let cheap_factors = ctx.fa.build_trigger_factor_map(
-                    token_address,
-                    fire_ts,
-                    Some(cheap.as_slice()),
-                );
-                let Some(cf) = cheap_factors else {
-                    return;
-                };
-                let fr = adapter_for_frame(&cf);
-                let excl = if self.init.signal_gate_real {
-                    self.signal_gate_excluded_ids(token_address, fire_ts)
-                } else {
-                    self.init.sg_excluded_ids.clone()
-                };
-                let key_set_owned;
-                let key_set: &FactorKeySet = match self.cheap_key_set.as_ref() {
-                    Some(s) => s,
-                    None => {
-                        key_set_owned = FactorKeySet::from_strings(cheap.iter().cloned());
-                        &key_set_owned
-                    }
-                };
-                let opts = excl.as_ref().filter(|v| !v.is_empty()).map(|v| {
-                    EvalOptions::with_exclude_ids(v.clone())
-                });
-                let token_js = pool_token_to_jsval(&token);
-                let possible = self.init.strategy_engine.may_trigger(
-                    &fr,
-                    fire_ts,
-                    Some(&token_js),
-                    Some("buy"),
-                    opts.as_ref(),
-                    KnownKeys::Set(key_set),
-                );
-                if !possible {
-                    self.buy_skipped_cheap += 1;
+            if let Some(lock) = self.init.cum_loss_lock_pct {
+                let total = state.cum_loss_totals.get(token_address).copied().unwrap_or(0.0);
+                if total <= lock {
                     return;
                 }
             }
+            use_trigger_map = self
+                .init
+                .buy_trigger_keys
+                .as_ref()
+                .map(|k| !k.is_empty())
+                .unwrap_or(false)
+                && !is_bought;
+            // cheap pre-screen
+            if use_trigger_map {
+                if let Some(cheap) = self.init.trigger_cheap_keys.as_ref() {
+                    let cheap_factors = ctx.fa.build_trigger_factor_map(
+                        token_address,
+                        fire_ts,
+                        Some(cheap.as_slice()),
+                    );
+                    let Some(cf) = cheap_factors else {
+                        return;
+                    };
+                    let fr = adapter_for_frame(&cf);
+                    let excl = if self.init.signal_gate_real {
+                        self.signal_gate_excluded_ids(token_address, fire_ts)
+                    } else {
+                        self.init.sg_excluded_ids.clone()
+                    };
+                    let key_set_owned;
+                    let key_set: &FactorKeySet = match self.cheap_key_set.as_ref() {
+                        Some(s) => s,
+                        None => {
+                            key_set_owned = FactorKeySet::from_strings(cheap.iter().cloned());
+                            &key_set_owned
+                        }
+                    };
+                    let opts = excl.as_ref().filter(|v| !v.is_empty()).map(|v| {
+                        EvalOptions::with_exclude_ids(v.clone())
+                    });
+                    let token_js = pool_token_to_jsval(token);
+                    let possible = self.init.strategy_engine.may_trigger(
+                        &fr,
+                        fire_ts,
+                        Some(&token_js),
+                        Some("buy"),
+                        opts.as_ref(),
+                        KnownKeys::Set(key_set),
+                    );
+                    if !possible {
+                        self.buy_skipped_cheap += 1;
+                        return;
+                    }
+                }
+            }
+        }
+        if is_bought {
+            // Historical order: bought tokens skipped cheap screen and still
+            // performed the full factor build before returning.
+            if !use_trigger_map {
+                let _ = ctx.fa.build_factor_map(token_address, fire_ts);
+            }
+            return;
         }
         // full / trigger factor build
         let factors = if use_trigger_map {
@@ -3120,11 +3229,15 @@ impl LoopRuntime for BacktestRuntime {
         let Some(factors) = factors else {
             return;
         };
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return;
+        };
         if token.status == "bought" {
             return;
         }
         self.evaluate_buy_path(
             token_address,
+            &token,
             &factors,
             tick,
             fire_ts,
@@ -3630,7 +3743,7 @@ impl LoopRuntime for BacktestRuntime {
         let factors_val = request
             .factors
             .as_ref()
-            .map(|f| factor_results_to_jsval(&adapter_for_frame(f)))
+            .map(|f| factor_map_to_jsval(f))
             .unwrap_or(JsVal::Object(Arc::new(Vec::new())));
         let trend = build_factor_values_for_time_series(&factors_val);
         metadata.insert("trendFactors".into(), trend);
@@ -3757,4 +3870,138 @@ impl LoopRuntime for BacktestRuntime {
     }
 
     fn drain_inflight(&mut self, _state: &mut ReplayState) {}
+}
+
+#[cfg(test)]
+mod round3_runtime_tests {
+    use super::*;
+
+    fn rtick(token: &str, i: usize) -> ReplayTick {
+        ReplayTick {
+            token_address: token.to_string(),
+            trade_type: if i % 2 == 0 { "buy".into() } else { "sell".into() },
+            trader_address: format!("0xtrader{}", i % 7),
+            sender_address: if i % 3 == 0 { None } else { Some(format!("0xsender{}", i % 5)) },
+            price_bnb: if i % 11 == 0 { -0.0 } else { 0.001 + (i as f64) * 0.0001 },
+            price_usd: if i % 4 == 0 { None } else { Some(1.5 + i as f64) },
+            bnb_amount: if i % 17 == 0 { f64::NAN } else { 0.05 + i as f64 },
+            token_amount: (i as f64) * 100.5,
+            block_number: if i % 13 == 0 { f64::NAN } else { 1000.0 + i as f64 },
+            block_number_raw: if i % 13 == 0 { Value::Null } else { json!(1000 + i as i64) },
+            timestamp: 1_797_234_600_000.0 + (i as f64) * 37.0,
+            tx_hash: format!("0x{:064x}", i + 1),
+            log_index: if i % 9 == 0 { f64::NAN } else { (i % 5) as f64 },
+            log_index_raw: if i % 9 == 0 { Value::Null } else { json!(i % 5) },
+            price_outlier: if i % 6 == 0 { json!("yes") } else { json!(false) },
+            platform: if i % 2 == 0 { "flap".into() } else { "fourmeme".into() },
+            quote_token: if i % 5 == 0 { Some("0xquote".into()) } else { None },
+            vt: if i % 8 == 0 { None } else if i % 8 == 1 { Some(f64::NAN) } else { Some(1_797_234_599_900.0 + i as f64 * 5.0) },
+            block_time: if i % 7 == 0 { None } else { Some(format!("2026-12-23T00:00:{:02}.000Z", i % 60)) },
+        }
+    }
+
+    fn legacy_row(t: &ReplayTick, synth_block_time: bool) -> JsonValue {
+        let mut v = t.to_json();
+        if let Some(vt) = t.vt {
+            if let Some(m) = v.as_object_mut() {
+                m.insert(
+                    "vt".into(),
+                    if vt.is_finite() {
+                        serde_json::Number::from_f64(vt).map(Value::Number).unwrap_or(Value::Null)
+                    } else {
+                        Value::Null
+                    },
+                );
+            }
+        }
+        if let Some(bt) = &t.block_time {
+            if let Some(m) = v.as_object_mut() {
+                m.insert("block_time".into(), Value::String(bt.clone()));
+            }
+        }
+        if synth_block_time && t.block_time.is_none() {
+            if let Some(obj) = v.as_object_mut() {
+                if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
+                    obj.insert("block_time".into(), Value::String(iso));
+                }
+            }
+        }
+        js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null)
+    }
+
+    fn assert_jsval_eq(a: &JsVal, b: &JsVal, path: &str) {
+        match (a, b) {
+            (JsVal::Undefined, JsVal::Undefined) | (JsVal::Null, JsVal::Null) => {}
+            (JsVal::Bool(x), JsVal::Bool(y)) => assert_eq!(x, y, "{path}"),
+            (JsVal::Number(x), JsVal::Number(y)) => {
+                assert_eq!(x.to_bits(), y.to_bits(), "{path} bits {x} vs {y}")
+            }
+            (JsVal::String(x), JsVal::String(y)) => assert_eq!(x, y, "{path}"),
+            (JsVal::Array(x), JsVal::Array(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}");
+                for (i, (xi, yi)) in x.iter().zip(y.iter()).enumerate() {
+                    assert_jsval_eq(xi, yi, &format!("{path}[{i}]"));
+                }
+            }
+            (JsVal::Object(x), JsVal::Object(y)) => {
+                assert_eq!(x.len(), y.len(), "{path}");
+                for (i, ((kx, vx), (ky, vy))) in x.iter().zip(y.iter()).enumerate() {
+                    assert_eq!(kx, ky, "{path} key[{i}]");
+                    assert_jsval_eq(vx, vy, &format!("{path}.{kx}"));
+                }
+            }
+            _ => assert!(
+                false,
+                "kind mismatch {path}: {a:?} vs {b:?}"
+            ),
+        }
+    }
+
+    #[test]
+    fn tick_json_and_jsval_helpers_match_legacy_pipeline() {
+        for i in 0..300 {
+            let t = rtick(&format!("0x{:040x}", i % 17), i);
+            let legacy_json = legacy_row(&t, false);
+            let fast_json = replay_tick_to_jsonvalue(&t, false);
+            assert_eq!(format!("{fast_json:?}"), format!("{legacy_json:?}"), "json synth=false i={i}");
+
+            let legacy_json_bt = legacy_row(&t, true);
+            let legacy_q = js_json_to_jsval(&legacy_json_bt);
+            let fast_q = replay_tick_to_jsval(&t, true);
+            assert_jsval_eq(&fast_q, &legacy_q, &format!("jsval i={i}"));
+        }
+    }
+
+    #[test]
+    fn build_pull_index_matches_linear_reference_order_and_rows() {
+        let mut ticks = Vec::new();
+        for i in 0..900 {
+            let tok = format!("0x{:040x}", ((i * 37) % 61) as usize);
+            ticks.push(rtick(&tok, i));
+        }
+        // include an uppercase-address tick (lowercase_key path)
+        let mut up = rtick("0xAbCdEf", 901);
+        up.token_address = "0xAbCdEf".into();
+        ticks.push(up);
+
+        let mut expected: Vec<(String, Vec<JsonValue>)> = Vec::new();
+        for t in &ticks {
+            let jv = legacy_row(t, false);
+            let key = t.token_address.to_lowercase();
+            if let Some((_, rows)) = expected.iter_mut().find(|(k, _)| *k == key) {
+                rows.push(jv);
+            } else {
+                expected.push((key, vec![jv]));
+            }
+        }
+        let got = build_pull_index(&ticks);
+        assert_eq!(got.len(), expected.len());
+        for (gi, ei) in got.iter().zip(expected.iter()) {
+            assert_eq!(gi.0, ei.0);
+            assert_eq!(gi.1.len(), ei.1.len());
+            for (gr, er) in gi.1.iter().zip(ei.1.iter()) {
+                assert_eq!(format!("{gr:?}"), format!("{er:?}"));
+            }
+        }
+    }
 }

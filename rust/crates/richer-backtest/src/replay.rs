@@ -974,6 +974,13 @@ pub struct ReplayCtx<'a> {
 /// Production runtime seam for the real buy/sell/execution paths. T4 scripted
 /// tests keep using `LoopHooks` when no runtime is attached.
 pub trait LoopRuntime {
+    /// Whether this runtime consumes the JSON tick attached to buy-debounce
+    /// fire events (`run_buy_evaluation(..., tick, ...)`). Defaults to true
+    /// (hooks/tests observe it); the production runtime ignores the value and
+    /// can opt out to skip per-tick JSON serialization in the replay loop.
+    fn needs_buy_tick_json(&self) -> bool {
+        true
+    }
     fn run_buy_evaluation(
         &mut self,
         token_address: &str,
@@ -1139,6 +1146,9 @@ pub trait ReplaySink {
     // ── T5/T6/T7 row write seams (defaults no-op for T4 scripted sinks) ──
     fn add_signal_insert(&mut self, _row: Value) {}
     fn add_signal_update(&mut self, _signal_id: Value, _update_data: Value) {}
+    /// Drain fire-and-forget direct writes (JS pending promises settle before
+    /// process exit). Default: no-op for synchronous sinks/fixtures.
+    fn drain_direct_writes(&mut self) {}
     fn direct_signal_insert(&mut self, row: Value) {
         self.add_signal_insert(row);
     }
@@ -2389,6 +2399,7 @@ impl ReplayEngine {
         }
         // finally block
         self.fa.set_market_feed_enabled(false);
+        self.sink.drain_direct_writes();
         self.sink.destroy_tpa();
         let final_status = if completed_successfully && inner.is_ok() {
             "completed"
@@ -2485,6 +2496,11 @@ impl ReplayEngine {
         );
         let start_obs = self.observation_now(0.0);
         let ticks_snapshot = std::mem::take(&mut self.ticks);
+        let needs_buy_tick_json = self
+            .runtime
+            .as_ref()
+            .map(|r| r.needs_buy_tick_json())
+            .unwrap_or(true);
         let mut processed: usize = 0;
         let result = (|| -> Result<(), String> {
             for i in 0..ticks_snapshot.len() {
@@ -2736,20 +2752,19 @@ impl ReplayEngine {
                         }
                     }
                     // pending check for debounceSuppressed metric
-                    let pending = self
-                        .buy_debouncer
-                        .pending_snapshot()
-                        .iter()
-                        .any(|(t, _)| *t == tick.token_address);
-                    if pending {
+                    if self.buy_debouncer.is_pending(&tick.token_address) {
                         self.state.metrics.debounce_suppressed += 1;
                     }
-                    let tick_val = Self::tick_serde_value(&tick);
+                    let tick_val = if needs_buy_tick_json {
+                        Some(Self::tick_serde_value(&tick))
+                    } else {
+                        None
+                    };
                     let fires = self
                         .buy_debouncer
                         .touch_virtual(
                             &tick.token_address,
-                            Some(&tick_val),
+                            tick_val.as_ref(),
                             Some(&JsNum::number(tick_now)),
                         )
                         .map_err(|e| e.to_string())?;

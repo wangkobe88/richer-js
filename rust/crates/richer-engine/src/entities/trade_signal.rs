@@ -211,38 +211,98 @@ impl TradeSignal {
     /// `toDatabaseFormat()` — exact key order; `undefined` keys omitted;
     /// invalid `createdAt` → `RangeError` Err.
     pub fn to_database_format(&self) -> Result<Value, String> {
+        Self::assemble_database_format(
+            self.id.clone(),
+            &self.undefined,
+            self.experiment_id.clone(),
+            self.token_address.clone(),
+            self.token_symbol.clone(),
+            self.chain.clone(),
+            self.signal_type.clone(),
+            self.action.clone(),
+            self.confidence.clone(),
+            self.reason.clone(),
+            self.metadata.clone(),
+            self.gmgn_security_raw_data.clone(),
+            self.gmgn_token_info_raw_data.clone(),
+            self.executed.clone(),
+            self.created_at_ms,
+        )
+    }
+
+    /// Same as `to_database_format` but consumes the signal (moves `metadata`
+    /// and the other owned fields instead of deep-cloning the large metadata
+    /// object).
+    pub fn into_database_format(self) -> Result<Value, String> {
+        Self::assemble_database_format(
+            self.id,
+            &self.undefined,
+            self.experiment_id,
+            self.token_address,
+            self.token_symbol,
+            self.chain,
+            self.signal_type,
+            self.action,
+            self.confidence,
+            self.reason,
+            self.metadata,
+            self.gmgn_security_raw_data,
+            self.gmgn_token_info_raw_data,
+            self.executed,
+            self.created_at_ms,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn assemble_database_format(
+        id: String,
+        undefined: &BTreeSet<String>,
+        experiment_id: Value,
+        token_address: Value,
+        token_symbol: Value,
+        chain: Value,
+        signal_type: Value,
+        action: Value,
+        confidence: Value,
+        reason: Value,
+        metadata: Value,
+        gmgn_security_raw_data: Value,
+        gmgn_token_info_raw_data: Value,
+        executed: Value,
+        created_at_ms: f64,
+    ) -> Result<Value, String> {
         let mut m = Map::new();
         let mut put = |k: &str, v: Value| {
             m.insert(k.to_string(), v);
         };
-        put("id", Value::String(self.id.clone()));
-        if !self.undefined.contains("experimentId") {
-            put("experiment_id", self.experiment_id.clone());
+        put("id", Value::String(id));
+        if !undefined.contains("experimentId") {
+            put("experiment_id", experiment_id);
         }
-        if !self.undefined.contains("tokenAddress") {
-            put("token_address", self.token_address.clone());
+        if !undefined.contains("tokenAddress") {
+            put("token_address", token_address);
         }
-        if !self.undefined.contains("tokenSymbol") {
-            put("token_symbol", self.token_symbol.clone());
+        if !undefined.contains("tokenSymbol") {
+            put("token_symbol", token_symbol);
         }
-        put("chain", self.chain.clone());
-        if !self.undefined.contains("signalType") {
-            put("signal_type", self.signal_type.clone());
+        put("chain", chain);
+        if !undefined.contains("signalType") {
+            put("signal_type", signal_type);
         }
-        if !self.undefined.contains("action") {
-            put("action", self.action.clone());
+        if !undefined.contains("action") {
+            put("action", action);
         }
-        if !self.undefined.contains("confidence") {
-            put("confidence", self.confidence.clone());
+        if !undefined.contains("confidence") {
+            put("confidence", confidence);
         }
-        if !self.undefined.contains("reason") {
-            put("reason", self.reason.clone());
+        if !undefined.contains("reason") {
+            put("reason", reason);
         }
-        put("metadata", self.metadata.clone());
-        put("gmgn_security_raw_data", self.gmgn_security_raw_data.clone());
-        put("gmgn_token_info_raw_data", self.gmgn_token_info_raw_data.clone());
-        put("executed", self.executed.clone());
-        put("created_at", Value::String(iso_checked(self.created_at_ms)?));
+        put("metadata", metadata);
+        put("gmgn_security_raw_data", gmgn_security_raw_data);
+        put("gmgn_token_info_raw_data", gmgn_token_info_raw_data);
+        put("executed", executed);
+        put("created_at", Value::String(iso_checked(created_at_ms)?));
         Ok(Value::Object(m))
     }
 
