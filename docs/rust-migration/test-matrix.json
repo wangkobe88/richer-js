@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "generatedAt": "2026-12-24T06:23:31.343Z",
  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
- "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类）；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25 PM sync r3 @ HEAD 4f6f93e5f）。",
+ "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类 491 条）；Rust 侧新增/最新测试文件与 QA 计数见 rustTestFiles；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25 PM sync r4 @ HEAD 16eefe20e）。",
  "counts": {
   "total": 491,
   "excludedCandidate": 78,
@@ -4430,7 +4430,7 @@
    "owner": null
   }
  ],
- "updatedAt": "2026-12-24T23:57:15+00:00",
+ "updatedAt": "2026-12-25T00:15:01+00:00",
  "migrationProgress": {
   "M0": {
    "status": "approved",
@@ -4454,29 +4454,29 @@
    ]
   },
   "M2": {
-   "status": "in-progress-T2-T3-T4-pass-T5-T6-T7-pass-delivered-T9-small-pass-honest-incomplete-diff",
+   "status": "in-progress-T2-T3-T4-pass-T5-T6-T7-delivered-T9-independent-coverage-pass-scope-limited-full-gate-incomplete-cli-in-qa-compare-unverified",
    "userApproved": false,
    "done": [
-    "specs QA PASS: backtest-engine (current sha 330a60ee… after M2-T9 QA updates), tick-cache-writebuffer-stats (sha c2d59be4…)",
+    "specs QA PASS: backtest-engine (current sha fb8e4d8e… after 92cfb1422 prod CLI anchor docs), tick-cache-writebuffer-stats (sha c2d59be4…)",
     "batch1 PASS: TickCache/WriteBuffer/Stats/Hourly/Planner (b9c53255; report 195b815a; 34 fixtures/60 tests)",
     "batch2 PASS reverify 3: config/Gate0/coverage/runner/CLI (570672b8; report b851982a; 131 targeted tests; B7 real PackRow/experiment_id)",
     "T2/T3/T4 PASS reverify 2 (01da182ca; report qa-m2-t2-t4-reverify2.md; B1–B5 closed, B2 cumulative maxTickRows guard + N1 build_load_config raw maxTickRows closed; 31/31 probes; 62 suites 553 passed/0 failed/2 ignored; m2_t8_cli 16 passed; T4 skeleton PASS)",
-    "T5/T6/T7 PASS reverify 3 — delivered slice (ec043f56a; report qa-m2-t5-t7-reverify3.md; F1–F7 closed; T6/T7 PASS; FP retry state machine full chain + real U1 gate fixture pass; F8 follow-up cde1ed161 merged, NOT re-QA; non-blocking residual TPA active / delivery tests / T7 stats memory ledger / CLI SkeletonEngine / DB sink)",
-    "M2-T9 small fixtures/recorder/coverage gate PASS honest INCOMPLETE_DIFF (qa-m2-t9-oracle-verification.md on 855933b96 + reverify 83daede28 qa-m2-t9-oracle-reverify.md; N1–N7 closed; 7 fixtures, record-backtest.cjs, check-m2-coverage.cjs 29/7/119/490 missing)",
+    "T5/T6/T7 PASS reverify 3 — delivered slice (ec043f56a; report qa-m2-t5-t7-reverify3.md; F1–F7 closed; T6/T7 PASS; FP retry state machine full chain + real U1 gate fixture pass; F8 fix cde1ed161 merged, NOT independently re-QA; 44 QA reverify probes landed as delivered tests 5cf8296eb m2_qa_probes.rs — imported from QA suite, no separate QA report)",
+    "M2-T9 small fixtures/recorder/coverage gate PASS honest INCOMPLETE_DIFF (83daede28 / qa-m2-t9-oracle-reverify.md; N1–N7 closed; 7 base fixtures)",
+    "M2-T9 independent coverage fixtures PASS scope-limited (095fe9a95 / merge 5f1b7b868; QA report 5938d0ac2→0c2839db1 qa-m2-t9-coverage-verification.md; 165 fixtures = 29 bt-pt / 8 bt-spt [7 sellPointType + active-fallback] / 119 bt-arm / 2 bt-key / 7 bt-t9; m2_t9_fixtures 16 passed/0 failed/0 ignored; m2-coverage-report.json status=COVERAGE_PASS_FULL_T9_INCOMPLETE pass=true/coverageComplete=true/complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE; 29/7/119/490 diff=0; registry PT333/SPT8/FP183/CF1/AF3/BPF3 OK; N1–N8 non-blocking)",
     "T8 runner existing (m2_t8_cli 16 passed)"
    ],
    "failNeedsFix": [],
    "inProgress": [
-    "M2-T9 full independent 29/7/119/490 fixtures / 182 big-window warm+frozen / real e2e Gate (branch feat/m2-t9-coverage-fixtures WIP; not complete)",
-    "M2 production CLI assembly (feat/m2-cli-prod WIP; ref not found locally/origin at sync)",
-    "M2-T5/T6/T7 delivery tests WIP (R2/R3/R4, FP retry/resume F1–F8, TPA active, U1 e2e; feat/m2-t2-t4 worktree untracked m2_qa_probes.rs)"
+    "M2 production CLI/BacktestEngine assembly delivered (1c86c8288 / merge 92cfb1422; replaces SkeletonEngine; real PostgREST/tick cache/three channels/graduation/TPA/ReplayEngine/WriteBuffer/stats; rust/crates/richer-backtest/src/prod.rs, rust/crates/richer-cli/src/backtest_prod.rs, m2_cli_prod.rs 14 tests) — independent QA IN PROGRESS (IN_QA; not PASS, no QA report merged)",
+    "compare.cjs backtest parity extension delivered (e8d46e182 / merge 3ff06700e; scripts/rust-parity/compare-backtest.cjs, compare.cjs --module backtest, test/_test_rust_parity_compare_backtest.cjs 19 checks, samples 6 files, README) — independent QA NOT started/completed (unverified; not PASS)",
+    "Full M2-T9 Gate remaining (m2-coverage-report complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE): 182 representative windows warm+frozen large fixtures; per pointType/arm full ReplayEngine tick→snapshot replay; real M1-T4+M3+M5 end-to-end Gate; full IdKind/idScript recording; T5/T6/T7 row-level full scenario fixtures"
    ],
    "pending": [
-    "M2-T5/T6/T7 非阻断残余：TPA active（token_profiles 预载 + active 类型/fixture）、交付专项测试、T7 stats 内存账本→DB 分页、CLI backtest.rs SkeletonEngine→生产接线/DB sink、日志 N2",
-    "M2-T9 完整 29/7/119/490 独立 fixtures / 182 大窗 / 真实端到端 Gate",
-    "M2 production CLI 装配 + DB/TickQueryClient 生产 adapter + runner 生产入口/ENGINE 分发 + E1 token meta/case 平台并集",
-    "T5/T6/T7 专项 fixtures/coverage；M2-T9 N3/N2/N7 等非阻塞观察；F8 小修 cde1ed161 复验",
-    "T2/T3/T4 非阻塞残余（B2 调度模型、B3 raw Null、N3–N12、fixtures 缺口）与 backtest index specSha 663febc2…(v2.1) vs current spec 330a60ee… 同步",
+    "M2-T5/T6/T7 非阻断残余：TPA active（token_profiles 预载 + active 类型/fixture）、交付专项测试残余 R2/R3/R4 + U1 e2e、T7 残余（stats/N9/日志 N2 以 92cfb1422 QA 结论为准）",
+    "M2-T9 3 条 knownDifferences（M2-T9-KD-STATUS / BLOCKCLOCK-RAW / IDSCRIPT）待 Lead 裁定是否登记 divergence；N1–N8 非阻塞观察",
+    "F8 小修 cde1ed161 未独立 QA 复验（44 probes 含 normal-blocked attempts=1 断言）",
+    "specSha 漂移：backtest index 663febc2…(v2.1) vs current backtest-engine spec fb8e4d8e…（92cfb1422 后）；point-type index ba4dd47b… vs current daa2b6f4…",
     "用户 Gate 2 审批"
    ]
   },
@@ -4518,30 +4518,39 @@
    ],
    "failNeedsFix": [],
    "pending": [
-    "真实 ANKR WSS/HTTP/ethers 生产 adapter 未实现（spec 允许后续 slice；M5/live 接入前必须完成）",
+    "真实 ANKR WSS/HTTP/ethers 生产 adapter 未实现/未交付（feat/m4-prod-adapters 未提交 WIP；spec 允许后续 slice；M5/live 接入前必须完成）",
     "$jsDecimal 未合入 core fixture codec（N2）",
     "large replay 合成序列边界（N14）待 Gate 确认",
     "用户 Gate 4 审批"
+   ],
+   "inProgress": [
+    "M4 production network adapter (ANKR WSS/HTTP/ethers/curl transport) — WIP uncommitted on feat/m4-prod-adapters (/private/tmp/rm-m4-prod; HEAD d0d7b8bd7; modified adapters/collector/sinks/lib/curl_http/richer-supabase; untracked rpc.rs/ws_protocol.rs/ws_transport.rs/curl_transport.rs; no commit/merge/QA; not delivered)"
    ]
   },
   "M5": {
-   "status": "in-progress-M5-T9-pass-M5-prod-adapters-pass-awaiting-Gate-5",
+   "status": "in-progress-M5-T9-pass-M5-prod-adapters-pass-followup-QA-FAIL-B1-B2-awaiting-Gate-5",
    "userApproved": false,
    "done": [
-    "specs QA PASS: abstract-engine-mechanisms r5 (QA baseline fd138dc2…; current spec sha ec0bb51e… after M5-T9 §13.3.5 docs), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — a3342139; K1–K8/R1 closed; O-15 CLOSED",
+    "specs QA PASS: abstract-engine-mechanisms r5 (current spec sha ec0bb51e…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — a3342139; K1–K8/R1 closed; O-15 CLOSED",
     "engine core slice PASS reverify 2 (63d6098d→86701f3b; report eb2577d6; B1–B7 closed; 131 tests)",
     "traders-live slice PASS reverify 3 (b4187795→e263a6a8→73e8b984; report 7d9b194d; B1–B7 closed; engine 309 tests/workspace 1241)",
     "orchestration slice PASS reverify 2 (03703df2→7fd76a85; report a6073115; B1–B5 closed; engine 324 tests/workspace 1268)",
     "live/manual/recovery slice PASS reverify 2 (a0e2144d; report qa-m5-live-slice-verification §7; B1–B4 closed; engine 409 passed/0 failed/0 ignored)",
     "M5-T9 harness/coverage reverify PASS (6a92c8b88→71b8ed571/cea21e63a; report qa-m5-t9-harness-reverify.md on 855933b96; 207 engine fixtures = 188 JS-oracle + 19 rust-spec [17 gate0 + e9 + default-projection-002]; coverage diff=0 29/7/119/490; richer-engine 442/442; 3 JS test debts fixed; N1–N6 non-blocking + §7 gaps)",
-    "M5 production adapters/CLI PASS reverify (87a1319d0 FAIL B1/B2 → fixes 24bc63ecd / merge 855933b96; report qa-m5-prod-adapters-reverify.md; B1/B2/N1/N2/N3/N5 closed; N4 SIGINT non-blocking; real ANKR WSS / secp256k1 / real integration fail-loud gaps); follow-up db2d5acc0 merged 4f6f93e5f NOT re-QA (non-blocking/pending reverify)"
+    "M5 production adapters/CLI PASS reverify (87a1319d0 FAIL B1/B2 → fixes 24bc63ecd / merge 855933b96; report qa-m5-prod-adapters-reverify.md; B1/B2/N1/N2/N3/N5 closed; N4 SIGINT non-blocking; real ANKR WSS / secp256k1 / real integration fail-loud gaps)"
    ],
-   "failNeedsFix": [],
-   "inProgress": [],
+   "failNeedsFix": [
+    "M5 prod follow-up db2d5acc0 QA FAIL (qa-m5-prod-followup-verification.md merged 16eefe20e/014e7b80f): B1 dotenv unquoted # not truncated → real config/.env ENCRYPTION_KEY Rust 27 vs Node dotenv 16.6.1 26 chars; B2 dotenv parser 11 edge parity diffs; dynamic GateServicesFactory part PASS (164/164 combos + fields + passthrough + zero-I/O); N1–N4 non-blocking; fix must land + QA revertify before PASS"
+   ],
+   "inProgress": [
+    "fix/dotenv-parity WIP (branch feat fix/dotenv-parity, worktree /private/tmp/rm-dotenv-parity; HEAD 16eefe20e, clean/no commit at r4 sync) to fix B1/B2 dotenv parser parity",
+    "M5 pure Rust secp256k1 signer WIP uncommitted on feat/m5-secp256k1-signer (/private/tmp/rm-m5-signer; HEAD d0d7b8bd7; signer.rs/crypto/trader_factory/tests dirty; no commit/merge/QA; not delivered)"
+   ],
    "pending": [
-    "真实 ANKR WSS collector / 外盘 watcher 传输、secp256k1 签名、真实端到端集成、SIGINT/SIGTERM（均显式 fail-loud 缺口）",
+    "修复 M5 prod follow-up QA FAIL B1/B2（dotenv parser 对齐 Node dotenv 16.6.1 + 回归真实 config/.env 全键与 11 项边界）并 QA 复验",
+    "真实 ANKR WSS collector / 外盘 watcher 传输、纯 Rust secp256k1 签名（WIP 未提交）、真实端到端集成、SIGINT/SIGTERM（均仍缺/fail-loud；SIGINT N4 未实现）",
     "剩余 eng-* 未录族（legacy-signing/balance-settle/quirk-base-trader/tx-seen-receipt/div-safety/recover-live-restore 仅 Rust 单测）与 182 大 fixture",
-    "OQ-M5-16 OPEN（trendFactors/preBuy 逐键显式映射未冻结）；复验 db2d5acc0 小收口；清理 M5-T9 N1–N6 与既有 QA 非阻塞（traders R8/R10/R12/R13、orchestration N1–N3、live slice 剩余）",
+    "OQ-M5-16 OPEN（trendFactors/preBuy 逐键显式映射未冻结）；清理 M5-T9 N1–N6 与既有 QA 非阻塞（traders R8/R10/R12/R13、orchestration N1–N3、live slice 剩余）",
     "用户 Gate 5 审批"
    ]
   },
@@ -4618,6 +4627,7 @@
    "docs/rust-migration/gates/qa-m2-t5-t7-reverify2.md",
    "docs/rust-migration/gates/qa-m2-t5-t7-reverify3.md",
    "docs/rust-migration/gates/qa-m2-t5-t7-verification.md",
+   "docs/rust-migration/gates/qa-m2-t9-coverage-verification.md",
    "docs/rust-migration/gates/qa-m2-t9-oracle-reverify.md",
    "docs/rust-migration/gates/qa-m2-t9-oracle-verification.md"
   ],
@@ -4659,6 +4669,7 @@
    "docs/rust-migration/gates/qa-m5-orchestration-verification.md",
    "docs/rust-migration/gates/qa-m5-prod-adapters-reverify.md",
    "docs/rust-migration/gates/qa-m5-prod-adapters-verification.md",
+   "docs/rust-migration/gates/qa-m5-prod-followup-verification.md",
    "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md",
    "docs/rust-migration/gates/qa-m5-spec-review-traders-live.md",
    "docs/rust-migration/gates/qa-m5-t9-harness-reverify.md",
@@ -4690,35 +4701,99 @@
   "cargo test --manifest-path rust/Cargo.toml -p richer-core -p richer-strategy -p richer-fa --offline",
   "T4G_INTEGRATION=1 T4H_INTEGRATION=1 T4I_INTEGRATION=1 cargo test --manifest-path rust/Cargo.toml -p richer-fa --offline",
   "cargo test --manifest-path rust/Cargo.toml -p richer-backtest -p richer-engine --offline",
-  "cargo test --manifest-path rust/Cargo.toml -p richer-backtest --test m2_t9_fixtures --offline",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-backtest --test m2_t9_fixtures --offline  # 16 tests (QA PASS 095fe9a95)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-backtest --test m2_qa_probes --offline  # 44 probes landed 5cf8296eb (not re-run at r4 sync)",
+  "cargo test --manifest-path rust/Cargo.toml -p richer-cli --test m2_cli_prod --offline  # 14 tests delivered 92cfb1422 (IN_QA; not verified at r4 sync)",
   "cargo test --manifest-path rust/Cargo.toml -p richer-analysis -p richer-cli --offline",
   "cargo test --manifest-path rust/Cargo.toml -p richer-collector --offline",
   "cargo test --manifest-path rust/Cargo.toml -p richer-engine --offline",
   "cargo test --manifest-path rust/Cargo.toml -p richer-web --offline",
-  "node scripts/rust-parity/record-backtest.cjs --check",
-  "node scripts/rust-parity/check-m2-coverage.cjs --report <tmp>  # honest INCOMPLETE_DIFF 29/7/119/490",
+  "node scripts/rust-parity/record-backtest.cjs --check  # 165 M2-T9 fixtures + index byte-identical (QA PASS 095fe9a95)",
+  "node scripts/rust-parity/check-m2-coverage.cjs --report <tmp>  # COVERAGE_PASS_FULL_T9_INCOMPLETE: diff=0 29/7/119/490, pass=true, coverageComplete=true, complete=false, fullGateComplete=false, fullGateStatus=INCOMPLETE",
   "node scripts/rust-parity/record-m5-engine-fixtures.cjs --check",
   "node scripts/rust-parity/check-m5-coverage.cjs --report <tmp>  # diff=0 29/7/119/490",
   "node scripts/rust-parity/compare.cjs --js js.json --rust rust.json [--abs-tol 1e-9] [--rel-tol 1e-9] [--json]",
   "node test/_test_rust_parity_compare.cjs",
+  "node scripts/rust-parity/compare.cjs --module backtest --js js-output.json --rust rust-output.json [--ignore-volatile] [--ignore-row-order] [--json]  # delivered 3ff06700e; QA NOT started/unverified",
+  "node test/_test_rust_parity_compare_backtest.cjs  # 19 checks delivered 3ff06700e; QA NOT started/unverified",
   "node scripts/rust-parity/extract-matrix.cjs",
   "cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status"
  ],
  "blockers": [
   "M1–M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 1/2/3/4/5/6 awaiting user approval; M7 not started",
-  "M2: T5/T6/T7 delivered-slice PASS residual non-blocking (TPA active, delivery tests R2/R3/R4 + FP resume + U1 e2e, T7 stats memory ledger / CLI SkeletonEngine / DB sink, T5/T6/T7 fixtures/coverage); F8 fix cde1ed161 merged not re-QA; M2-T9 full independent 29/7/119/490 fixtures + 182 big window + real e2e Gate pending (small slice honest INCOMPLETE_DIFF); M2 production CLI assembly WIP (feat/m2-cli-prod ref not found); DB/TickQueryClient adapter, runner production wiring, E1 platform union pending",
+  "M2: T5/T6/T7 delivered-slice PASS residual non-blocking (TPA active, delivery tests R2/R3/R4 + U1 e2e, T5/T6/T7 fixtures/coverage); F8 fix cde1ed161 merged not independently re-QA; 44 QA probes landed 5cf8296eb; M2-T9 independent coverage fixtures QA PASS scope-limited (165 fixtures; 29/7/119/490 diff=0) but FULL M2-T9 Gate INCOMPLETE (complete=false/fullGateComplete=false/fullGateStatus=INCOMPLETE; 182 big windows warm+frozen, per-arm full ReplayEngine, real M1-T4+M3+M5 e2e, full IdKind/idScript, T5-T7 row-level fixtures; 3 knownDifferences pending Lead); M2 production CLI/BacktestEngine assembly delivered 92cfb1422 (IN_QA, not PASS); compare.cjs backtest extension delivered 3ff06700e (QA not started/unverified, not PASS); specSha drift backtest 663febc2 vs current fb8e4d8e, point-type ba4dd47b vs daa2b6f4",
   "M3: Gate 3 awaiting user approval; real PostgREST/DB transport placeholder (fail-loud); W4 web not yet switched to shared richer-analysis::case_collection; T13 non-blocking residuals (gzip bytes/error text/OQ-7 run-daily not migrated)",
-  "M4: real ANKR WSS/HTTP/ethers adapter unimplemented; $jsDecimal not in core codec (N2); N14 synthetic large replay boundary pending",
-  "M5: real ANKR WSS / external watcher transport, secp256k1 signer, real e2e integration still explicit fail-loud; SIGINT/SIGTERM (N4) non-blocking; follow-up db2d5acc0 merged not re-QA; unrecorded eng-* families (legacy-signing/balance-settle/quirk-base-trader/tx-seen-receipt/div-safety/recover-live-restore) only Rust unit tests; OQ-M5-16 OPEN; 182 large fixtures missing; M5-T9 N1–N6 + existing non-blocking residuals",
+  "M4: real ANKR WSS/HTTP/ethers adapter unimplemented (feat/m4-prod-adapters uncommitted WIP /private/tmp/rm-m4-prod, not delivered); $jsDecimal not in core codec (N2); N14 synthetic large replay boundary pending",
+  "M5: M5 prod follow-up db2d5acc0 QA FAIL (blocking B1 dotenv unquoted # truncation → real config/.env ENCRYPTION_KEY 27 vs 26; B2 parser 11 edge parities; GateServicesFactory part PASS; fix/dotenv-parity no commit yet); real ANKR WSS / external watcher transport, secp256k1 signer (pure Rust WIP uncommitted feat/m5-secp256k1-signer), real e2e integration still explicit fail-loud; SIGINT/SIGTERM (N4) unimplemented; unrecorded eng-* families only Rust unit tests; OQ-M5-16 OPEN; 182 large fixtures missing; M5-T9 N1–N6 + existing non-blocking residuals",
   "M6: Gate 6 awaiting user approval; W8 residuals N3/N4/R1/N6 non-blocking; W1/W2/W4/W5/W6/W7 non-blocking items & spec text sync pending",
-  "M1: awaiting Gate 1; core/t3-extra 87 fixtures not wired; point-type/backtest fixture-index specSha drift pending (backtest index 663febc2 vs current spec 330a60ee)"
+  "M1: awaiting Gate 1; core/t3-extra 87 fixtures not wired; point-type/backtest fixture-index specSha drift pending (backtest index 663febc2 vs current fb8e4d8e; point-type ba4dd47b vs daa2b6f4)"
  ],
  "nextSteps": [
-  "M2: await Gate 2; close TPA active, delivery tests & T5/T6/T7 fixtures/coverage, T7 stats DB pages/CLI wiring/DB sink; advance M2 production CLI assembly (feat/m2-cli-prod) + DB/TickQueryClient adapter, runner production entry, E1 platform union; advance M2-T9 full 29/7/119/490 independent fixtures + 182 big window + real e2e Gate; reverify cde1ed161",
+  "M2: await Gate 2; complete independent QA for M2 production CLI/BacktestEngine assembly (IN_QA) and compare.cjs backtest extension (QA not started); advance full M2-T9 Gate (182 big windows warm/frozen, per-arm full ReplayEngine, real M1-T4+M3+M5 e2e, full IdKind/idScript, T5-T7 row-level fixtures); close TPA active, delivery test residuals, T7/N9/log N2; adjudicate M2-T9 3 knownDifferences; clean specSha drift & non-blocking residuals",
   "M3: await user Gate 3 approval; implement real PostgREST/DB transport; switch W4 web to shared case_collection core; close T13 non-blocking residuals",
-  "M4: real ANKR WSS/HTTP/ethers adapter, $jsDecimal into core codec, confirm N14 boundary; prepare Gate 4",
-  "M5: await user Gate 5 approval; implement real ANKR WSS/external watcher + secp256k1 signer + real e2e integration + SIGINT/SIGTERM; reverify db2d5acc0; record remaining eng-* & 182 large fixtures; close OQ-M5-16; clean M5-T9 N1–N6",
+  "M4: land feat/m4-prod-adapters WIP (real ANKR WSS/HTTP/ethers adapter) + QA, $jsDecimal into core codec, confirm N14 boundary; prepare Gate 4",
+  "M5: await user Gate 5 approval; fix M5 prod follow-up QA FAIL B1/B2 (dotenv parser parity vs Node dotenv 16.6.1 + real config/.env & 11-edge regression; fix/dotenv-parity); complete pure Rust secp256k1 signer (feat/m5-secp256k1-signer) + real ANKR WSS/external watcher + real e2e integration + SIGINT/SIGTERM; record remaining eng-* & 182 large fixtures; close OQ-M5-16; clean M5-T9 N1–N6",
   "M6: await user Gate 6 approval; handle/record W8-N3/N4/R1/N6; clean W1–W7 non-blocking items & spec/README sync",
-  "M1: await user Gate 1; wire t3-extra & clean spec/index sha drift"
- ]
+  "M1: await user Gate 1; wire t3-extra & clean spec/index sha drift (backtest index 663febc2 vs current fb8e4d8e; point-type ba4dd47b vs daa2b6f4)"
+ ],
+ "rustTestFiles": {
+  "updatedAt": "2026-12-25T00:15:01+00:00",
+  "note": "Verified by read-only grep of #[test] / step() and QA report numbers; no recompilation or test rerun performed during PM sync r4. tests[] above remains M0 classification of 491 JS test files.",
+  "newOrChangedAtR4": [
+   {
+    "file": "rust/crates/richer-backtest/tests/m2_t9_fixtures.rs",
+    "testFns": 16,
+    "commit": "095fe9a95",
+    "qaStatus": "16 passed / 0 failed / 0 ignored (qa-m2-t9-coverage-verification.md on 5f1b7b868)",
+    "coverage": "replays 165 M2-T9 fixtures (29 bt-pt / 8 bt-spt / 119 bt-arm / 2 bt-key / 7 bt-t9)"
+   },
+   {
+    "file": "rust/crates/richer-backtest/tests/m2_qa_probes.rs",
+    "testFns": 44,
+    "commit": "5cf8296eb",
+    "qaStatus": "landed as delivered regression probes from QA reverify suite; no separate QA report/rerun merged at r4 sync (qa-m2-t5-t7-reverify3.md independent 44-probe run was 43 pass / 1 fail F8 before cde1ed161 fix)",
+    "coverage": "F1–F8, R1–R5, B11, T6/T7, premise, FP retry/resume, TPA construction"
+   },
+   {
+    "file": "rust/crates/richer-cli/tests/m2_cli_prod.rs",
+    "testFns": 14,
+    "commit": "1c86c8288 / merge 92cfb1422",
+    "qaStatus": "delivered; M2 production CLI/BacktestEngine assembly independent QA IN PROGRESS (not PASS at r4 sync)",
+    "coverage": "prod tick query/metadata/graduation/TPA adapters, write sink/replay sink, source/window/case end-to-end, frozen cache read-only, dry-run/no-writes/exit codes, loopback PostgREST CLI E2E"
+   },
+   {
+    "file": "test/_test_rust_parity_compare_backtest.cjs",
+    "checks": 19,
+    "commit": "e8d46e182 / merge 3ff06700e",
+    "qaStatus": "delivered; independent QA NOT started/completed at r4 sync (unverified)",
+    "coverage": "compare.cjs --module backtest: signals/trades/perToken/stats/metrics, row match keys, relations, volatile preset opt-in, CLI samples (6 fixture files)"
+   }
+  ],
+  "qaTotals": [
+   {
+    "scope": "M2-T9 coverage QA (qa-m2-t9-coverage-verification.md)",
+    "result": "m2_t9_fixtures 16 passed / 0 failed / 0 ignored; record-backtest --check OK 165 fixtures/index byte-identical; check-m2-coverage re-run byte-identical; N1–N8 non-blocking"
+   },
+   {
+    "scope": "M2 T2/T3/T4 reverify 2 (01da182ca)",
+    "result": "62 suites 553 passed / 0 failed / 2 ignored; m2_t8_cli 16 passed"
+   },
+   {
+    "scope": "M2 T5/T6/T7 reverify 3 (ec043f56a)",
+    "result": "richer-backtest + richer-engine 597 passed / 0 failed / 2 ignored (clean tree); m2_t8_cli 16 passed; independent 44-probe suite 43 pass / 1 fail (F8 before fix)"
+   },
+   {
+    "scope": "M5-T9 harness/coverage reverify (855933b96)",
+    "result": "richer-engine 442 passed / 0 failed / 0 ignored; m2_t2_t4_fixtures 2 passed"
+   },
+   {
+    "scope": "M5 prod adapters/CLI reverify (855933b96)",
+    "result": "richer-engine 442 passed / 0 failed; richer-cli 167 passed / 0 failed"
+   },
+   {
+    "scope": "M5 prod follow-up QA (db2d5acc0, qa-m5-prod-followup-verification.md)",
+    "result": "m5_prod_adapters 27 passed; m5_engine_cli 19 passed; m5_orchestration_lifecycle 16 passed; overall FAIL B1/B2 (dotenv parser parity)"
+   }
+  ]
+ }
 }
