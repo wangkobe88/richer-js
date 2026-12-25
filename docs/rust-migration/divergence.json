@@ -367,6 +367,20 @@
       "commit": "bd3c852eb (701086041)",
       "summary": "exp-cleanup unified + legacy four-step execute candidate pre-stats, fetchAllExperiments, child delete loops, trades/stats and derived export sequentially (deterministic order); JS uses bounded concurrency pools (http-concurrency/derived-concurrency). Deletion set, subtable-before-experiment ordering, assertions, batch sizes and exit codes verified equal in qa-m3-real-transport-write-verification.md; performance-only difference on large candidate sets.",
       "status": "accepted-lead (Lead ruling 2026-12-25: exp-cleanup deterministic sequential execution vs JS concurrency; deletion set/ordering/exit codes verified equal in qa-m3-real-transport-write-verification.md; performance-only difference)"
+    },
+    {
+      "id": "DIV-M5-B1-ORDER",
+      "module": "richer-engine/richer-collector engine<->collector host bridge ordering",
+      "commit": "772055e78 / merge ed46705a2 (candidate from collector-core §15.7 N10)",
+      "summary": "M5 bridge fix unifies collector host ops and FA factorsUpdated into one ordered HostCycleEvent queue (SharedFa shared queue; BridgeFactorSink captures after process_tick/apply_wallet_tick; pump_collector_host replays in arrival order) plus buy-side token_buy_blocked_by_graduation guard, vs JS synchronous tick factorsUpdated before graduation callback order. QA qa-m5-engine-collector-bridge-reverify.md verified B1 closed (97 suites/894 passed; 13/13 tamper). Candidate registered for Lead ruling; NOT accepted.",
+      "status": "pending-lead (candidate from M5 bridge fix; not approved; no Lead ruling)"
+    },
+    {
+      "id": "DIV-M5-N7-SERVICEKEY",
+      "module": "richer-supabase/richer-engine collector/engine production DB credentials",
+      "commit": "772055e78 / merge ed46705a2 (candidate from collector-core §15.7 N10)",
+      "summary": "M5 bridge fix adds SupabaseConfig::from_map_require_service_key; SupabaseDbClient::from_env and PostgrestStore::from_env reject anon-only configs fail-loud while web from_map anon fallback is preserved. Stricter than JS dbManager anon fallback for production collector/engine paths. QA qa-m5-engine-collector-bridge-reverify.md verified N7 closed. Candidate registered for Lead ruling; NOT accepted.",
+      "status": "pending-lead (candidate from M5 bridge fix; not approved; no Lead ruling)"
     }
   ]
 }
