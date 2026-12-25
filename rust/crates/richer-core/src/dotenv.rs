@@ -19,6 +19,9 @@
 //!   `obj['__proto__'] = 'str'` (no own property created).
 //! - `populate` is fill-missing (`override=false` default): existing keys are
 //!   never overwritten (process env wins over `.env`).
+//! - Files are decoded as UTF-8 lossily (`String::from_utf8_lossy`, invalid
+//!   byte sequences become U+FFFD), matching Node `fs.readFileSync(path,
+//!   'utf8')` used by `dotenv.config()`.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -456,10 +459,20 @@ fn normalize_lines(src: &str) -> Vec<char> {
 
 /// Parse dotenv source exactly like Node `dotenv@16.6.1` `parse()`.
 ///
-/// Returns `(key, value)` pairs. In-file duplicate keys use the last value
-/// (plain JS object assignment); the pair keeps the key's first insertion
-/// position. `__proto__` is skipped (JS prototype setter does not create an
-/// own property; `Object.keys(parsed)` never contains it).
+/// Returns `(key, value)` pairs in **first-insertion order** (in-file duplicate
+/// keys update the existing position with the last value; `__proto__` is
+/// skipped like JS's prototype setter, which creates no own property).
+///
+/// Ordering caveat (QA N-b): this `Vec` order is NOT the JS
+/// `Object.keys(parsed)` enumeration order for integer-index-like keys. JS
+/// objects enumerate array-index keys (`"0"`..`"4294967294"`, canonical decimal
+/// without leading zeros) first in ascending numeric order, then remaining
+/// string keys in insertion order. Example: `parse("9=nine\n2=two\na=1\n1=one\n")`
+/// yields `["9","2","a","1"]` here while JS `Object.keys` yields
+/// `["1","2","9","a"]`. Values and the key set are identical; only the `Vec`
+/// order differs. All production consumers read through [`parse_to_map`] /
+/// `populate_fill_missing` / a `BTreeMap` (order-insensitive), so this is a
+/// documented representation difference, not a semantic divergence.
 pub fn parse(src: &str) -> Vec<(String, String)> {
     let chars = normalize_lines(src);
     let len = chars.len();
@@ -498,7 +511,9 @@ pub fn parse(src: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Parse dotenv source into a map (same semantics as [`parse`]).
+/// Parse dotenv source into a map (same values/semantics as [`parse`];
+/// key order is the `BTreeMap` sorted order and therefore carries no
+/// JS object enumeration-order contract).
 pub fn parse_to_map(src: &str) -> BTreeMap<String, String> {
     parse(src).into_iter().collect()
 }
@@ -514,14 +529,24 @@ pub fn populate_fill_missing(
     }
 }
 
+/// Read a `.env` file as UTF-8 with invalid byte sequences replaced by U+FFFD
+/// (`String::from_utf8_lossy`), matching Node `fs.readFileSync(path, 'utf8')`
+/// as used by `dotenv.config()` (QA N-d). This is the single shared file
+/// reader for all production `.env` paths (engine/collector/web/CLI).
+/// Missing files and other I/O errors are returned to the caller.
+pub fn read_utf8_lossy(path: &Path) -> io::Result<String> {
+    let bytes = std::fs::read(path)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// Read a dotenv file and fill only missing keys in `existing`. Missing files
 /// or I/O errors are returned to the caller (callers choose their existing
-/// ignore/error policy).
+/// ignore/error policy). File bytes are decoded through [`read_utf8_lossy`].
 pub fn load_file_fill_missing(
     path: &Path,
     existing: &mut BTreeMap<String, String>,
 ) -> io::Result<()> {
-    let content = std::fs::read_to_string(path)?;
+    let content = read_utf8_lossy(path)?;
     populate_fill_missing(existing, parse(&content));
     Ok(())
 }

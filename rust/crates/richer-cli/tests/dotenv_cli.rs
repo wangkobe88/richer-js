@@ -110,3 +110,20 @@ fn resolve_dotenv_key_process_env_wins_and_skips_root_read() {
     assert_eq!(got_none, None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn read_dotenv_key_non_utf8_bytes_are_lossily_decoded_n_d() {
+    // QA N-d: Node `fs.readFileSync(path, 'utf8')` decodes invalid bytes to
+    // U+FFFD and keeps parsing; `read_dotenv_key` must not return None.
+    let root = tmp_root("bytes");
+    let mut bytes: Vec<u8> = vec![0xef, 0xbb, 0xbf];
+    bytes.extend_from_slice(b"GMGN_API_KEY=\"k");
+    bytes.push(0xff);
+    bytes.extend_from_slice(b"z\"\r\nOTHER=1\r\n");
+    std::fs::write(root.join("config").join(".env"), &bytes).unwrap();
+    let got = read_dotenv_key(&root, "GMGN_API_KEY");
+    let other = read_dotenv_key(&root, "OTHER");
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(got.as_deref(), Some("k\u{fffd}z"));
+    assert_eq!(other.as_deref(), Some("1"));
+}

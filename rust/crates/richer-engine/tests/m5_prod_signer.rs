@@ -395,3 +395,31 @@ fn production_signer_error_messages_match_documented_ethers_parity() {
         }
     }
 }
+
+#[test]
+fn trader_set_wallet_malformed_key_raw_parity_and_boundary_redaction_n1_r() {
+    use richer_engine::r#abstract::live::redact_private_key_echo;
+    let bad = format!("0x{}g", "1".repeat(63));
+    let rpc = Arc::new(RecordingRpc::new("0x6000", 0));
+    let factory = ProdTraderFactory::new(
+        rpc,
+        Arc::new(ManualLiveClock::new(0.0)),
+        Arc::new(RecordingLiveLogger::new()),
+        Arc::new(RecordingLatencySink::new()),
+        Arc::new(Secp256k1WalletFactory::new()),
+    );
+    let mut fm = factory
+        .create("fourmeme", Some("https://rpc.example"))
+        .expect("create fourmeme trader");
+    // Trader/BaseTrader layer keeps ethers v6 parity text (echoes malformed
+    // input); redaction happens only at the engine/CLI boundary.
+    let raw = fm.set_wallet(&bad).unwrap_err();
+    assert!(raw.contains(&bad), "trader layer should keep ethers parity echo: {raw}");
+    assert!(raw.contains("Failed to set wallet"), "{raw}");
+    let safe = redact_private_key_echo(&raw);
+    assert!(!safe.contains(&bad), "redacted error leaked key: {safe}");
+    assert!(safe.contains("value=\"[REDACTED]\""), "{safe}");
+    assert!(safe.contains("invalid BytesLike value"), "{safe}");
+    assert!(safe.contains("code=INVALID_ARGUMENT"), "{safe}");
+    assert!(safe.contains("Failed to set wallet"), "{safe}");
+}

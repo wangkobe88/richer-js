@@ -86,14 +86,19 @@ pub fn js_truthy(opt: Option<&str>) -> bool {
 /// quotes, multiline quoted values, unclosed quotes, inline/trailing `#`
 /// comments, JS whitespace trim, `\n`/`\r` expansion only inside double
 /// quotes, later duplicate keys win). Returns `(key, value)` pairs in
-/// first-insertion order.
+/// first-insertion order; this `Vec` order is NOT JS `Object.keys` order for
+/// integer-index-like keys (see `richer_core::dotenv::parse`), and callers
+/// here fill a map via `set_if_absent`, so order is not observable.
 pub fn parse_dotenv(src: &str) -> Vec<(String, String)> {
     richer_core::dotenv::parse(src)
 }
 
 /// Result of reading an env file: missing file is a no-op (dotenv behavior).
+/// Bytes are decoded lossily as UTF-8 (`richer_core::dotenv::read_utf8_lossy`)
+/// so invalid byte sequences become U+FFFD like Node `fs.readFileSync(path,
+/// 'utf8')` (QA N-d).
 pub fn load_env_file_into(path: &Path, env: &mut WebEnv) -> Result<(), String> {
-    match std::fs::read_to_string(path) {
+    match richer_core::dotenv::read_utf8_lossy(path) {
         Ok(content) => {
             for (k, v) in parse_dotenv(&content) {
                 env.set_if_absent(k, v);

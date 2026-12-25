@@ -1319,6 +1319,42 @@ fn dry_run_failures_never_write_status_b1() {
 }
 
 #[test]
+fn startup_failure_redacts_malformed_private_key_echo_n1_r() {
+    // QA N1-R: malformed-hex private key errors echo the input at the signer
+    // layer (ethers parity). CLI startup failure output must redact it while
+    // keeping the error code/hint readable.
+    let bad = format!("0x{}g", "1".repeat(63));
+    let ethers_err = format!(
+        "invalid BytesLike value (argument=\"value\", value=\"{bad}\", code=INVALID_ARGUMENT, version=6.16.0)"
+    );
+    let live_row = exp_row(
+        "live",
+        "initializing",
+        json!({"wallet": {"address": "0x1111111111111111111111111111111111111111", "privateKey": "enc:x"}}),
+    );
+    let mut h = harness(live_row, NOW);
+    *h.factory.fail.lock().unwrap() =
+        Some(format!("Failed to set wallet: Failed to set wallet: {ethers_err}"));
+    let mut args = default_args();
+    args.dry_run = true;
+    args.approve_live = true;
+    let mut loop_ = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h, &args, &mut loop_), EXIT_STARTUP_FAILED);
+    let err = h.output.err();
+    assert!(!err.contains(&bad), "CLI stderr leaked malformed key: {err}");
+    assert!(
+        !err.contains(&"1".repeat(63)),
+        "CLI stderr leaked key body: {err}"
+    );
+    assert!(err.contains("invalid BytesLike value"), "{err}");
+    assert!(err.contains("value=\"[REDACTED]\""), "{err}");
+    assert!(err.contains("code=INVALID_ARGUMENT"), "{err}");
+    assert!(err.contains("Failed to set wallet"), "{err}");
+    assert!(h.backend.updates().is_empty(), "dry-run failure must not write status");
+    assert!(h.lock_fs.keys().is_empty());
+}
+
+#[test]
 fn dotenv_cannot_override_env_test_mode_safety_lock_b2() {
     let path = std::env::temp_dir().join(format!(
         "rm-m5-cli-dotenv-{}-{}.env",

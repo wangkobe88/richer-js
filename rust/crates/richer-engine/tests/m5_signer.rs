@@ -476,6 +476,13 @@ fn field_and_scalar_modular_arithmetic_boundaries() {
     // a == m -> 0 -> None; a > m reduces modulo m.
     assert!(mod_inverse(&n, &n).is_none());
     assert_eq!(mod_inverse(&n.checked_add(&one).unwrap(), &n), Some(one));
+    // N2-a: odd modulus m == 1 has gcd(a, 1) == 1 but no inverse residue
+    // below 1 (`reduced == 0`), so the helper returns None promptly
+    // (production callers only pass prime P/N; documented edge).
+    assert!(mod_inverse(&U256::from_u64(0), &U256::from_u64(1)).is_none());
+    assert!(mod_inverse(&U256::from_u64(1), &U256::from_u64(1)).is_none());
+    assert!(mod_inverse(&U256::from_u64(2), &U256::from_u64(1)).is_none());
+    assert!(mod_inverse(&U256::ZERO, &U256::ZERO).is_none());
     // 2^256 - 1 is odd composite and divisible by 3: gcd(3, 2^256-1) = 3.
     let max = U256([u64::MAX; 4]);
     assert!(mod_inverse(&U256::from_u64(3), &max).is_none());

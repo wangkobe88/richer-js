@@ -399,7 +399,7 @@
 | `scripts/buy-point/sets/` | 仓库数据目录（`BuyPointSetService.js:9`） | `path.resolve(__dirname,'..','..','..','scripts','buy-point','sets')` | 用配置目录注入（默认仓库根 `scripts/buy-point/sets`） |
 
 **cwd/dotenv quirk（必须记录）**：`web-server.js:8` `require('dotenv').config({ path: '../config/.env' })` 与 `CryptoUtils.js:9` `'../../config/.env'` 都是相对 **cwd** 解析（非模块目录）；从仓库根启动时两条均不命中（路径落到仓库外），真正生效的是随后被 require 的 `dbManager.js:6` `'./config/.env'`（仓库根 cwd 命中）。因此：
-- 启动必须 cwd=仓库根（`npm run web` 约定）；Rust 实现不依赖 cwd 偶然性，但为保证与 JS **部署运行环境**一致，默认从 `<repo_root>/config/.env` 读取（env 已存在则不覆盖，dotenv 默认不 override）。
+- 启动必须 cwd=仓库根（`npm run web` 约定）；Rust 实现不依赖 cwd 偶然性，但为保证与 JS **部署运行环境**一致，默认从 `<repo_root>/config/.env` 读取（env 已存在则不覆盖，dotenv 默认不 override）。`.env` 文件字节按 Node `fs.readFileSync(path, 'utf8')` 语义 lossy UTF-8 解码（非法字节→U+FFFD，QA N-d）；解析/加载统一走 `richer_core::dotenv`（详见 core-pure-modules 附录 §16）。
 - 任何单测/工具不得读写真实 `config/.env`（fixture 注入 env map）。
 
 ### 2.2 启动顺序与依赖注入（构造零 DB 原则在 JS 中并不成立！）

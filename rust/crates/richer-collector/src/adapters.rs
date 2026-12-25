@@ -186,7 +186,9 @@ pub fn default_rpc_url(env: &EnvConfig) -> String {
 /// Load `dotenv@16.6.1`-compatible `.env` values into `env` using fill-missing
 /// semantics (Node `dotenv.config()` default `override=false`): keys already
 /// present in `env` (process env) win over `.env`, while later duplicate keys
-/// within the file win over earlier ones (shared `richer_core::dotenv::parse`).
+/// within the file win over earlier ones (shared `richer_core::dotenv::parse`,
+/// map-based so JS integer-key enumeration order is irrelevant; file bytes are
+/// decoded lossily as UTF-8 like Node `fs.readFileSync(path, 'utf8')`).
 pub fn load_dotenv_file(path: &std::path::Path, env: &mut EnvConfig) {
     let _ = richer_core::dotenv::load_file_fill_missing(path, &mut env.vars);
 }

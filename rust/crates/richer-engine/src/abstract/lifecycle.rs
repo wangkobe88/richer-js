@@ -1819,8 +1819,11 @@ pub fn factor_results_to_jsval(results: &FactorResults) -> JsVal {
     }
 }
 
-/// Convert a JsVal into DB-safe JSON (JS `JSON.stringify` semantics: object
-/// properties with `undefined` omitted, non-finite numbers → null).
+/// Convert a JsVal into DB-safe JSON (JS `JSON.stringify` semantics for
+/// objects/arrays: object properties with `undefined` are omitted, array
+/// slots with `undefined` become `null`, non-finite numbers → null; `Null` is
+/// preserved. Top-level `Undefined` maps to `Null` so DB payloads stay
+/// JSON-safe).
 pub fn jsval_to_json(v: &JsVal) -> Value {
     match v {
         JsVal::Undefined => Value::Null,

@@ -733,10 +733,13 @@ pub fn run_build_gmgn_wallet_profiles_with_args(
 /// Read one key from `<root>/config/.env` using the shared `dotenv@16.6.1`
 /// parser (`richer_core::dotenv`): full quoting/escape/comment/export/`: `
 /// semantics, BOM/CRLF/multiline support, and later duplicate keys in the
-/// file win over earlier ones (Node `parse()` object assignment).
+/// file win over earlier ones (Node `parse()` object assignment). The shared
+/// lossy UTF-8 reader matches Node `fs.readFileSync(path, 'utf8')` on invalid
+/// bytes (QA N-d); lookup goes through `parse_to_map`, so JS object integer
+/// key enumeration order is not observable here.
 pub fn read_dotenv_key(root: &Path, key: &str) -> Option<String> {
     let path: PathBuf = root.join("config").join(".env");
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = richer_core::dotenv::read_utf8_lossy(&path).ok()?;
     richer_core::dotenv::parse_to_map(&text).remove(key)
 }
 
