@@ -8,12 +8,28 @@
  * Usage: node scripts/rust-parity/record-m2-tpa-active-oracle.cjs
  */
 process.env.TZ = 'UTC';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const { encode, sha256 } = require('./core-fixture-codec.cjs');
 const C = require(path.join(ROOT, 'src/market-analysis/tpa-conviction.js'));
 const T = require(path.join(ROOT, 'src/market-analysis/tpa-gate.js'));
+
+const GENERATED_BY = 'scripts/rust-parity/record-m2-tpa-active-oracle.cjs';
+const BASELINE_COMMIT = '093732b3';
+const SPEC_REL = 'docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md';
+const SOURCE_FILES = [
+  'src/market-analysis/tpa-conviction.js',
+  'src/market-analysis/tpa-gate.js',
+];
+
+function sha256File(rel) {
+  return crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(path.join(ROOT, rel)))
+    .digest('hex');
+}
 
 const T0 = 1700000000000;
 const ASOF = T0 + 26500;
@@ -345,13 +361,21 @@ add('resolve_config_custom', 'convictionConfig', {
 addThrow('resolve_config_bad_exclude', 'convictionConfigThrows', { walletHistory: { excludeCategories: [''] } },
   (() => { try { C.resolveConvictionConfig({ walletHistory: { excludeCategories: [''] } }); } catch (e) { return e.message; } return null; })());
 
+const sourceSha256 = {};
+for (const rel of SOURCE_FILES) sourceSha256[rel] = sha256File(rel);
+
 const outPath = path.join(ROOT, 'rust/fixtures/analysis/tpa-sell/tpa-active-oracle.json');
 const out = {
   schemaVersion: 1,
   file: 'tpa-active-oracle.json',
   module: 'richer-analysis::tpa_active_oracle',
-  jsModule: 'src/market-analysis/tpa-conviction.js + src/market-analysis/tpa-gate.js',
-  generatedBy: 'scripts/rust-parity/record-m2-tpa-active-oracle.cjs',
+  jsModule: SOURCE_FILES,
+  baselineCommit: BASELINE_COMMIT,
+  nodeVersion: process.version,
+  generatedBy: GENERATED_BY,
+  spec: SPEC_REL,
+  specSha256: sha256File(SPEC_REL),
+  sourceSha256,
   clock: { tz: 'UTC', t0: T0, asOfMs: ASOF },
   tolerance: { nonFloat: 'exact', floatAbs: 1e-9, floatRel: 1e-9 },
   encoding: 'scripts/rust-parity/core-fixture-codec.cjs',
