@@ -242,6 +242,17 @@ impl SharedFaState {
         self.sniper_wallets = wallets.map(|v| v.into_iter().collect());
     }
 
+    /// Production DB-loader input (`loadSmartBotWallets`): raw addresses kept
+    /// as returned by the `wallets` table (same case semantics as JS).
+    pub fn set_smart_bot_wallets(&mut self, wallets: Vec<String>) {
+        self.smart_bot_wallets = Some(wallets.into_iter().collect());
+    }
+
+    /// Production DB-loader input (`loadSniperWallets`): raw addresses.
+    pub fn set_sniper_wallets(&mut self, wallets: Vec<String>) {
+        self.sniper_wallets = Some(wallets.into_iter().collect());
+    }
+
     fn lowercase_set(wallets: Option<Vec<String>>) -> Option<IndexSet<String>> {
         wallets.map(|v| v.into_iter().map(|s| s.to_lowercase()).collect())
     }

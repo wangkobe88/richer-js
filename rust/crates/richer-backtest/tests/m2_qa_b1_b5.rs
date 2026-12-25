@@ -186,7 +186,7 @@ impl TpaGatePort for RecTpaPort {
         let rows = source.load_token_profiles(tokens)?;
         Ok(TpaPreloadOutcome { token_count: tokens.len(), cache_count: rows.len() })
     }
-    fn set_wallet_ticks_index(&mut self, ticks: &[richer_backtest::engine_load::ReplayTick]) -> Result<TpaWalletIndexOutcome, String> {
+    fn set_wallet_ticks_index(&mut self, ticks: &[richer_backtest::engine_load::ReplayTick], _patched_block_time: usize) -> Result<TpaWalletIndexOutcome, String> {
         self.log.borrow_mut().push("tpa.index".into());
         *self.saw_bt.borrow_mut() = ticks.iter().filter(|t| t.block_time.is_some()).count();
         Ok(TpaWalletIndexOutcome { tick_count: ticks.len(), log: format!("TPA 钱包门索引注入: {} 笔", ticks.len()) })

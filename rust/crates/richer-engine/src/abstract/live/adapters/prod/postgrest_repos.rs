@@ -78,8 +78,13 @@ impl ExperimentRepo for PostgrestStore {
         }
     }
 
-    fn update_config(&self, experiment_id: &str, config: &Value) -> RepoResult<()> {
-        let patch = json!({ "config": config });
+    fn update_config(
+        &self,
+        experiment_id: &str,
+        config: &Value,
+        updated_at: &str,
+    ) -> RepoResult<()> {
+        let patch = json!({ "config": config, "updated_at": updated_at });
         self.update_rows(
             "experiments",
             &[PgFilter::eq("id", experiment_id)],

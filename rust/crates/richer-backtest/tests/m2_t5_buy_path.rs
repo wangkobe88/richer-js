@@ -1003,3 +1003,89 @@ fn t6_card_sizing_cooldown_partial_then_full() {
         .collect();
     assert_eq!(sell_sigs.len(), 2);
 }
+
+// ───────────────────────────── N1/N3: RuntimeTpaPort preload + index log ─────────────────────────────
+
+struct ChunkedTpaSource {
+    fail_first: bool,
+    calls: usize,
+}
+
+impl richer_backtest::init::TpaProfileSource for ChunkedTpaSource {
+    fn load_token_profiles(
+        &mut self,
+        tokens: &[String],
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.calls += 1;
+        if self.fail_first && self.calls == 1 {
+            return Err("chunk boom".to_string());
+        }
+        Ok(tokens
+            .iter()
+            .map(|t| json!({"token_address": t, "category": "normal"}))
+            .collect())
+    }
+}
+
+#[test]
+fn n1_tpa_preload_chunk_error_warns_and_continues_and_n3_log_uses_patched_count() {
+    let buy = json!({
+        "id": "buy_gate", "name": "GateBuy", "action": "buy", "priority": 1,
+        "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1}
+    });
+    let mut init = base_init(buy);
+    init.signal_gate_real = true;
+    init.unified_gate_layer = true;
+    init.pack_cheat_check = true;
+    init.pack_act_front = true;
+    init.pack_buy_point = true;
+    init.pack_factor_check = true;
+    init.pack_point_type = false;
+    init.ws_cfg_raw = json!({
+        "cheatCheck": {"enabled": true},
+        "buyPointCheck": {"enabled": true, "minTicks": 1}
+    });
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let mut rt = BacktestRuntime::new(init, clock, ids).unwrap();
+    assert!(rt.has_tpa_service(), "TPA service required for port preload test");
+    let logger = RecordingLogger::new();
+    let mut port = richer_backtest::prod::RuntimeTpaPort {
+        runtime: &mut rt,
+        logger: &logger,
+        experiment_id: Some("exp-t5"),
+    };
+    let tokens: Vec<String> = (0..150).map(|i| format!("0xt{:03}", i)).collect();
+    let mut source = ChunkedTpaSource { fail_first: true, calls: 0 };
+    let out = richer_backtest::init::TpaGatePort::preload_token_profiles(
+        &mut port,
+        &tokens,
+        &mut source,
+    )
+    .expect("chunk failure must be warn fail-open, not Err");
+    assert_eq!(source.calls, 2, "two 100-token chunks attempted");
+    assert_eq!(out.token_count, 150);
+    assert_eq!(out.cache_count, 50, "failed first chunk must not write cache; second chunk cached");
+    let messages: Vec<String> = logger.messages().into_iter().map(|(_, m)| m).collect();
+    assert!(
+        messages
+            .iter()
+            .any(|m| m == "token_profiles 批量查询失败（100 token）: chunk boom"),
+        "{:?}",
+        messages
+    );
+
+    // N3: index log uses patched_block_time from ensure_ticks_block_time.
+    let ticks = vec![tick("0xt001", 1.0), tick("0xt002", 2.0)];
+    let out_idx = richer_backtest::init::TpaGatePort::set_wallet_ticks_index(
+        &mut port,
+        &ticks,
+        1,
+    )
+    .unwrap();
+    assert!(
+        out_idx.log.contains("补 block_time 1 笔"),
+        "log={}",
+        out_idx.log
+    );
+}

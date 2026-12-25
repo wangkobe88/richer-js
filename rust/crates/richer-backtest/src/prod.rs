@@ -4,10 +4,16 @@
 //! + PostgREST query builders); tests inject a fake transport or a loopback
 //! HTTP server. Zero global state / zero wall-clock calls in this module.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use richer_core::Clock as CoreClock;
 use richer_engine::r#abstract::live::adapters::prod::{PgFilter, PostgrestStore, SelectSpec};
+use richer_engine::traits::FreshWalletProfilesLoader;
+use richer_fa::rosters::{
+    self, paginate_wallet_rows, wallet_rows_to_set, RosterDbError, WalletRosterDb,
+    WalletRosterQuery, WalletRosterRow,
+};
 use serde_json::{json, Value};
 
 use crate::data_sources::MetadataQueryClient;
@@ -16,7 +22,7 @@ use crate::engine_load::ReplayTick;
 use crate::init::{TpaGatePort, TpaPreloadOutcome, TpaProfileSource, TpaWalletIndexOutcome};
 use crate::js_json::{self, JsonValue};
 use crate::logging::{LogLevel, Logger};
-use crate::replay::{ReplaySink, StatsWriteSummary};
+use crate::replay::{ReplaySink, RichFa, StatsWriteSummary};
 use crate::runtime::Sleeper;
 use crate::stats::pnl_fifo::{
     calculate_experiment_stats_with_source, TradesPage, TradesPageError, TradesSource,
@@ -117,12 +123,6 @@ pub struct PostgrestBacktestClient {
 impl PostgrestBacktestClient {
     pub fn new(store: PostgrestStore) -> Self {
         Self { store }
-    }
-
-    /// `experiments` config writeback (`ExperimentRepo::update_config`).
-    pub fn update_experiment_config(&self, id: &str, config: &Value) -> Result<(), String> {
-        use richer_engine::traits::ExperimentRepo;
-        ExperimentRepo::update_config(&self.store, id, config).map_err(|e| e.to_string())
     }
 
     fn query_rows_text(
@@ -390,8 +390,8 @@ impl TpaProfileSource for PostgrestBacktestClient {
         let mut out: Vec<Value> = Vec::new();
         for chunk in tokens.chunks(100) {
             let spec = SelectSpec::new()
-                .filter(PgFilter::in_("token_address", chunk.to_vec()))
-                .limit(1000);
+                .columns("token_address,category,profile,classified_at,category_visible_at")
+                .filter(PgFilter::in_("token_address", chunk.to_vec()));
             let rows = self
                 .store
                 .select_rows("token_profiles", &spec)
@@ -400,6 +400,402 @@ impl TpaProfileSource for PostgrestBacktestClient {
         }
         Ok(out)
     }
+}
+
+// ───────────────────────────── FA roster / fresh profiles init ─────────────────────────────
+
+/// Production FA startup inputs (JS `BacktestEngine._initializeDataSources`
+/// step 4): fresh wallet profiles (DB, fail-fast) + 11 roster loaders
+/// (smartBot/sniper from `wallets` DB; 9 file loaders from `config/rosters`).
+pub struct FaRosterInit<'a> {
+    pub roster_dir: &'a Path,
+    pub store: &'a PostgrestStore,
+    pub ws_config: &'a JsonValue,
+    pub logger: &'a dyn Logger,
+    pub experiment_id: Option<&'a str>,
+    pub sleeper: &'a dyn Sleeper,
+}
+
+struct StoreWalletRosterDb<'a> {
+    store: &'a PostgrestStore,
+    logger: &'a dyn Logger,
+    experiment_id: Option<&'a str>,
+    sleeper: &'a dyn Sleeper,
+    label: &'a str,
+}
+
+impl WalletRosterDb for StoreWalletRosterDb<'_> {
+    fn fetch_wallets_page(
+        &self,
+        query: &WalletRosterQuery,
+    ) -> Result<Vec<WalletRosterRow>, RosterDbError> {
+        let mut spec = SelectSpec::new()
+            .columns("id,address")
+            .eq("chain", query.chain);
+        if let Some(cat) = &query.category {
+            spec = spec.eq("category", cat.clone());
+        }
+        if let Some(min) = query.min_token_count {
+            spec = spec.filter(PgFilter::gte("token_count", min.to_string()));
+        }
+        spec = spec
+            .filter(PgFilter::gt("id", query.after_id.to_string()))
+            .order("id", true)
+            .limit(query.limit);
+        let mut last_err = String::new();
+        for attempt in 1..=4u64 {
+            match self.store.select_rows("wallets", &spec) {
+                Ok(rows) => {
+                    let mut out = Vec::with_capacity(rows.len());
+                    for row in rows {
+                        let id = match row.get("id") {
+                            Some(Value::Number(n)) => n
+                                .as_i64()
+                                .or_else(|| n.as_f64().map(|f| f as i64))
+                                .unwrap_or(0),
+                            Some(Value::String(s)) => s.parse::<i64>().unwrap_or(0),
+                            _ => 0,
+                        };
+                        let address = match row.get("address") {
+                            Some(Value::String(s)) => s.clone(),
+                            Some(Value::Null) | None => String::new(),
+                            Some(other) => other.to_string(),
+                        };
+                        out.push(WalletRosterRow { id, address });
+                    }
+                    return Ok(out);
+                }
+                Err(e) => {
+                    let msg = if e.message.is_empty() {
+                        e.code.clone().unwrap_or_default()
+                    } else {
+                        e.message.clone()
+                    };
+                    last_err = msg.clone();
+                    if attempt < 4 {
+                        self.logger.log(
+                            LogLevel::Warn,
+                            self.experiment_id,
+                            "BacktestEngine",
+                            &format!(
+                                "{} 名单分页查询失败 {}/4: {}，重试...",
+                                self.label, attempt, msg
+                            ),
+                        );
+                        self.sleeper.sleep_ms(2000 * attempt);
+                    }
+                }
+            }
+        }
+        Err(RosterDbError { message: last_err })
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn load_wallet_roster_set(
+    store: &PostgrestStore,
+    category: Option<String>,
+    min_token_count: Option<i64>,
+    label: &str,
+    logger: &dyn Logger,
+    experiment_id: Option<&str>,
+    sleeper: &dyn Sleeper,
+) -> Result<Vec<String>, String> {
+    let db = StoreWalletRosterDb {
+        store,
+        logger,
+        experiment_id,
+        sleeper,
+        label,
+    };
+    let rows = paginate_wallet_rows(&db, category, min_token_count).map_err(|e| e.message)?;
+    Ok(wallet_rows_to_set(&rows).into_iter().collect())
+}
+
+fn roster_log_info(init: &FaRosterInit<'_>, msg: &str) {
+    init.logger.log(
+        LogLevel::Info,
+        init.experiment_id,
+        "FourMemeFA",
+        msg,
+    );
+}
+
+fn roster_log_warn(init: &FaRosterInit<'_>, msg: &str) {
+    init.logger.log(
+        LogLevel::Warn,
+        init.experiment_id,
+        "BacktestEngine",
+        msg,
+    );
+}
+
+/// Load FA fresh-wallet profiles + all rosters for a production backtest.
+///
+/// Order / failure semantics mirror JS `BacktestEngine._initializeDataSources`:
+/// - `gmgn_wallet_profiles` fresh profiles: parse/all-error is fail-fast
+///   (`新钱包画像集注入失败（freshWalletHoldPct 依赖）: …`);
+/// - rosters: all failures are caught + warned (fail-open); the static loaders
+///   themselves keep JS null/empty-set fail-closed semantics (copy roster
+///   missing => `None`, famous/etc missing => `Some(empty)`).
+pub fn init_fa_rosters_and_fresh_profile(
+    fa: &RichFa,
+    init: &FaRosterInit<'_>,
+) -> Result<(), String> {
+    fa.inner()
+        .set_roster_dir(init.roster_dir.to_string_lossy().to_string());
+
+    // 1. Fresh wallet profiles (fail-fast).
+    let map = <PostgrestStore as FreshWalletProfilesLoader>::load_fresh_wallet_winrates(
+        init.store,
+    )
+    .map_err(|e| format!("新钱包画像集注入失败（freshWalletHoldPct 依赖）: {}", e))?;
+    let pairs: Vec<(String, f64)> = map.into_iter().collect();
+    fa.inner().set_fresh_wallet_profiles(Some(pairs));
+
+    // 2. smart_bot (DB) — category from wsConfig.factorParams.smartBotCategory.
+    let category = init
+        .ws_config
+        .get("factorParams")
+        .and_then(|fp| fp.get("smartBotCategory"))
+        .map(|v| v.js_to_string())
+        .unwrap_or_else(|| rosters::SMART_BOT_DEFAULT_CATEGORY.to_string());
+    match load_wallet_roster_set(
+        init.store,
+        Some(category.clone()),
+        None,
+        "smart_bot",
+        init.logger,
+        init.experiment_id,
+        init.sleeper,
+    ) {
+        Ok(wallets) => {
+            let n = wallets.len();
+            fa.inner().set_smart_bot_wallets(wallets);
+            roster_log_info(
+                init,
+                &format!(
+                    "加载 smart_bot（聪明Bot）名单: {} 个（chain='bsc', category='{}'）",
+                    n, category
+                ),
+            );
+        }
+        Err(e) => roster_log_warn(init, &format!("smart_bot 名单加载失败(fail-open): {}", e)),
+    }
+
+    // 3. sniper (DB, token_count >= 50).
+    match load_wallet_roster_set(
+        init.store,
+        None,
+        Some(rosters::SNIPER_TOKEN_COUNT_THR),
+        "sniper",
+        init.logger,
+        init.experiment_id,
+        init.sleeper,
+    ) {
+        Ok(wallets) => {
+            let n = wallets.len();
+            fa.inner().set_sniper_wallets(wallets);
+            roster_log_info(
+                init,
+                &format!(
+                    "加载 sniper（早期快速买入类）名单: {} 个（chain='bsc', token_count≥{}）",
+                    n,
+                    rosters::SNIPER_TOKEN_COUNT_THR
+                ),
+            );
+        }
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "sniper 名单加载失败(fail-open, sniperHolderShare 将恒 null): {}",
+                e
+            ),
+        ),
+    }
+
+    // 4. 9 file rosters in JS call order.
+    let copy_path = init.roster_dir.join(rosters::COPY_ROSTER_FILE);
+    match fa.inner().load_copy_wallet_roster() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载跟单簇名单: {} 个（{}）",
+                set.len(),
+                copy_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "跟单簇名单加载失败(fail-closed, maxCopyWalletHolderCircPct 将恒 null=门拦): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let famous_path = init.roster_dir.join(rosters::FAMOUS_COPY_FILE);
+    match fa.inner().load_famous_copy_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载极著名钱包名单: {} 个（{}）",
+                set.len(),
+                famous_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "极著名钱包名单加载失败(fail-open, famousCopyWalletCircPct 恒 0=裸比较放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    match fa.inner().load_famous_behavior_groups_with_warnings() {
+        Ok(parsed) => {
+            for w in &parsed.warns {
+                init.logger.log(
+                    LogLevel::Warn,
+                    init.experiment_id,
+                    "FourMemeFA",
+                    w,
+                );
+            }
+            roster_log_info(
+                init,
+                &format!(
+                    "加载 famous 行为分组: {} 个钱包（{}）",
+                    parsed.map.len(),
+                    famous_path.to_string_lossy()
+                ),
+            );
+        }
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "famous 行为分组加载失败(fail-open, 分组命中因子恒 0 / null): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let notorious_path = init.roster_dir.join(rosters::NOTORIOUS_FILE);
+    match fa.inner().load_notorious_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载臭名昭著钱包集合: {} 个（{}）",
+                set.len(),
+                notorious_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "臭名昭著钱包集合加载失败(fail-open, notoriousWalletCircPct 恒 0=放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let smart_path = init.roster_dir.join(rosters::SMART_MONEY_FILE);
+    match fa.inner().load_smart_money_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载聪明钱名单: {} 个（{}）",
+                set.len(),
+                smart_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "聪明钱名单加载失败(fail-open, smartHold 卖出过滤臂恒放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let machine_path = init.roster_dir.join(rosters::MACHINE_FILE);
+    match fa.inner().load_machine_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载机器钱包名单: {} 个（{}）",
+                set.len(),
+                machine_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "机器钱包名单加载失败(fail-open, machineHold 卖出过滤臂恒放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let sybil_path = init.roster_dir.join(rosters::SYBIL_FILE);
+    match fa.inner().load_sybil_clusters() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载 sybil 大簇名单: {} 个（{}）",
+                set.len(),
+                sybil_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "sybil 大簇名单加载失败(fail-open, sybilClusterHolderCircPct 恒 0=裸比较放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let cheat_path = init.roster_dir.join(rosters::CHEAT_CREW_FILE);
+    match fa.inner().load_cheat_crew_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载做市/作弊团队名单: {} 个（{}）",
+                set.len(),
+                cheat_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "做市/作弊团队名单加载失败(fail-open, cheatCrewBuyBnb 恒 0=裸比较放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    let gmgn_path = init.roster_dir.join(rosters::GMGN_PROFILED_FILE);
+    match fa.inner().load_gmgn_profiled_wallets() {
+        Ok(set) => roster_log_info(
+            init,
+            &format!(
+                "加载 GMGN 画像钱包名单: {} 个（{}）",
+                set.len(),
+                gmgn_path.to_string_lossy()
+            ),
+        ),
+        Err(e) => roster_log_warn(
+            init,
+            &format!(
+                "GMGN 画像钱包名单加载失败(fail-open, 散户包场保护门恒放行): {}",
+                e.message
+            ),
+        ),
+    }
+
+    Ok(())
 }
 
 impl WriteSink for PostgrestBacktestClient {
@@ -606,7 +1002,19 @@ impl ProdReplaySink {
         match self.db.store.insert_rows("experiment_tokens", &[row], false, None) {
             Ok(()) => Ok(()),
             Err(e) if e.code.as_deref() == Some("23505") => Ok(()),
-            Err(e) => Err(e.message),
+            Err(e) => {
+                // JS `ExperimentDataService.saveToken` catches non-23505
+                // errors, logs on the data-service logger (not the experiment
+                // ERROR log), returns false and callers ignore it. Emit a WARN
+                // (no [ERROR] / 落库失败 integrity markers).
+                self.logger.log(
+                    LogLevel::Warn,
+                    Some(&self.experiment_id),
+                    "DataService",
+                    &format!("保存代币失败: {}", e.message),
+                );
+                Ok(())
+            }
         }
     }
 
@@ -625,14 +1033,65 @@ impl ProdReplaySink {
             &data,
             false,
         ) {
+            // JS `ExperimentDataService.updateTokenStatus` logs only on the
+            // data-service logger (not the experiment ERROR log).
+            self.logger.log(
+                LogLevel::Warn,
+                Some(&self.experiment_id),
+                "DataService",
+                &format!(
+                    "更新代币状态失败: {} → {}: {}",
+                    token_address, status, e.message
+                ),
+            );
+        }
+    }
+
+    fn log_signal_insert_failure(&self, row: &Value, err: &str) {
+        let meta = match row.get("metadata") {
+            Some(Value::Object(m)) => Some(Value::Object(m.clone())),
+            Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok(),
+            _ => None,
+        };
+        let mget = |key: &str| -> &str {
+            meta.as_ref()
+                .and_then(|m| m.get(key))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+        };
+        let action = row
+            .get("action")
+            .and_then(|v| v.as_str())
+            .or_else(|| row.get("signal_type").and_then(|v| v.as_str()))
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let reason = row.get("reason").and_then(|v| v.as_str()).unwrap_or("");
+        let is_force = mget("strategyId") == "force_sell"
+            || mget("strategyName") == "回放结束强平"
+            || reason == "回放结束强平";
+        let err_msg = format!("保存信号失败: {}", err);
+        if is_force {
+            let addr = row
+                .get("token_address")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             self.logger.log(
                 LogLevel::Error,
                 Some(&self.experiment_id),
                 "BacktestEngine",
-                &format!(
-                    "token status UPDATE 失败: {} → {}: {}",
-                    token_address, status, e.message
-                ),
+                &format!("强平信号保存失败 | {} {}", addr, err_msg),
+            );
+        } else {
+            let symbol = row
+                .get("token_symbol")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let tag = if action == "buy" { "BuyEval" } else { "SellEval" };
+            self.logger.log(
+                LogLevel::Error,
+                Some(&self.experiment_id),
+                tag,
+                &format!("信号保存失败 | {} {}", symbol, err_msg),
             );
         }
     }
@@ -689,7 +1148,7 @@ impl ReplaySink for ProdReplaySink {
                 return;
             }
         }
-        self.direct_insert("portfolio_snapshots", row, "快照保存失败");
+        self.direct_insert("portfolio_snapshots", row, "创建投资组合快照失败");
     }
 
     fn insert_token_row(&mut self, row: Value) -> Result<(), String> {
@@ -789,11 +1248,33 @@ impl ReplaySink for ProdReplaySink {
                 return;
             }
         }
-        self.direct_insert("strategy_signals", row, "强平信号保存失败");
+        // JS buffer-off path: `tradeSignal.save()` throws `保存信号失败: <msg>`
+        // and the buy/sell/force-sell callers log with their own context.
+        if let Err(e) = self.db.store.insert_rows("strategy_signals", &[row.clone()], false, None)
+        {
+            self.log_signal_insert_failure(&row, &e.message);
+        }
     }
 
     fn direct_signal_insert(&mut self, row: Value) {
-        self.direct_insert("strategy_signals", row, "信号保存失败");
+        // Factor-sell-filter blocked row (JS `_persistFactorSellFilterSignal`
+        // catch: WARN `因子卖出过滤拦截行落库失败（已吞） | <symbol> ...`).
+        if let Err(e) = self.db.store.insert_rows("strategy_signals", &[row.clone()], false, None)
+        {
+            let symbol = row
+                .get("token_symbol")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            self.logger.log(
+                LogLevel::Warn,
+                Some(&self.experiment_id),
+                "SellEval",
+                &format!(
+                    "因子卖出过滤拦截行落库失败（已吞） | {} 保存信号失败: {}",
+                    symbol, e.message
+                ),
+            );
+        }
     }
 
     fn add_signal_update(&mut self, signal_id: Value, update_data: Value) {
@@ -826,6 +1307,8 @@ impl ReplaySink for ProdReplaySink {
 /// index injection into the runtime's own `TpaGateService`).
 pub struct RuntimeTpaPort<'a> {
     pub runtime: &'a mut crate::backtest_runtime::BacktestRuntime,
+    pub logger: &'a dyn Logger,
+    pub experiment_id: Option<&'a str>,
 }
 
 impl<'a> TpaGatePort for RuntimeTpaPort<'a> {
@@ -836,7 +1319,24 @@ impl<'a> TpaGatePort for RuntimeTpaPort<'a> {
     ) -> Result<TpaPreloadOutcome, String> {
         let mut cache = 0usize;
         for chunk in tokens.chunks(100) {
-            let rows = source.load_token_profiles(chunk)?;
+            // JS `_queryTokenProfileChunk` error => warn + skip chunk (do not
+            // write cache; tokens stay uncached) — fail-open, never abort load.
+            let rows = match source.load_token_profiles(chunk) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    self.logger.log(
+                        LogLevel::Warn,
+                        self.experiment_id,
+                        "TpaGate",
+                        &format!(
+                            "token_profiles 批量查询失败（{} token）: {}",
+                            chunk.len(),
+                            e
+                        ),
+                    );
+                    continue;
+                }
+            };
             let js_rows: Vec<richer_strategy::strategy::value::JsVal> = rows
                 .iter()
                 .map(|r| {
@@ -857,16 +1357,18 @@ impl<'a> TpaGatePort for RuntimeTpaPort<'a> {
     fn set_wallet_ticks_index(
         &mut self,
         ticks: &[ReplayTick],
+        patched_block_time: usize,
     ) -> Result<TpaWalletIndexOutcome, String> {
         let traders = self.runtime.set_tpa_wallet_ticks_index(ticks);
-        let annotated = ticks.iter().filter(|t| t.block_time.is_some()).count();
+        // JS: `const annotated = ensureTicksBlockTime(this._ticks)` (patched
+        // count), not the number of rows that already had block_time.
         Ok(TpaWalletIndexOutcome {
             tick_count: ticks.len(),
             log: format!(
                 "TPA 门钱包索引注入: {} 笔 → {} wallets（补 block_time {} 笔）",
                 ticks.len(),
                 traders,
-                annotated
+                patched_block_time
             ),
         })
     }

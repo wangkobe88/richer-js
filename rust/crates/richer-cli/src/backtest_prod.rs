@@ -25,7 +25,10 @@ use richer_backtest::init::{
 };
 use richer_backtest::js_json::JsonValue;
 use richer_backtest::logging::{LogLevel, Logger};
-use richer_backtest::prod::{PostgrestBacktestClient, ProdReplaySink, RuntimeTpaPort};
+use richer_backtest::prod::{
+    init_fa_rosters_and_fresh_profile, FaRosterInit, PostgrestBacktestClient, ProdReplaySink,
+    RuntimeTpaPort,
+};
 use richer_backtest::replay::{LoopHooks, ReplayConfig, ReplayEngine};
 use richer_backtest::runtime::Sleeper;
 use richer_backtest::tick_cache::codec::TickCacheError;
@@ -118,6 +121,8 @@ pub struct ProdBacktestEngine {
     pub logger: Arc<dyn Logger>,
     pub db: PostgrestBacktestClient,
     pub sleeper: Arc<dyn Sleeper>,
+    /// FA roster directory (JS `path.resolve(__dirname, '..', '..', 'config', 'rosters')`).
+    pub roster_dir: PathBuf,
     prepared: Mutex<Option<BacktestEngine>>,
 }
 
@@ -142,8 +147,16 @@ impl ProdBacktestEngine {
             logger,
             db,
             sleeper,
+            roster_dir: PathBuf::from("config/rosters"),
             prepared: Mutex::new(None),
         }
+    }
+
+    /// Inject the FA roster directory (tests use temp dirs with synthetic
+    /// roster JSON; production keeps the project-root `config/rosters`).
+    pub fn with_roster_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.roster_dir = dir.into();
+        self
     }
 
     fn validate_and_resolve(
@@ -250,19 +263,71 @@ impl ProdBacktestEngine {
         } else {
             modules_txt
         };
+        let text_of = |v: &Value| -> String {
+            match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            }
+        };
+        let disabled_legs: Vec<String> = sr
+            .get("pointTypes")
+            .and_then(|pt| pt.get("disabledLegs"))
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().map(text_of).collect())
+            .unwrap_or_default();
+        let buy_active = buy_n.saturating_sub(disabled_legs.len());
+        let mut line = format!(
+            "📦 策略包解析 | {} v{} | 买{}/{} 腿",
+            name, version, buy_active, sell_n
+        );
+        if !disabled_legs.is_empty() {
+            line.push_str(&format!(
+                "（包 {} 买腿，专属腿停用 P{}）",
+                buy_n,
+                disabled_legs.join("/P")
+            ));
+        }
+        line.push_str(&format!(
+            " | burstCooldown={} | modules={}",
+            if bundle.burst_cooldown.is_some() {
+                "on"
+            } else {
+                "off"
+            },
+            modules_txt
+        ));
+        if let Some(spt) = sr
+            .get("sellPointTypes")
+            .and_then(|v| v.as_object())
+        {
+            let spt_version = spt.get("version").map(text_of).unwrap_or_default();
+            let source_txt = match spt.get("source").and_then(|v| v.as_str()) {
+                Some("experiment") => "实验级覆盖",
+                _ => "注册表缺省",
+            };
+            let join_list = |key: &str| -> Vec<String> {
+                spt.get(key)
+                    .and_then(|v| v.as_array())
+                    .map(|arr| arr.iter().map(text_of).collect())
+                    .unwrap_or_default()
+            };
+            let active = join_list("active");
+            let inactive = join_list("inactive");
+            line.push_str(&format!(
+                " | 卖出点位类型 {}（{}）：激活 {}",
+                spt_version,
+                source_txt,
+                active.join("/")
+            ));
+            if !inactive.is_empty() {
+                line.push_str(&format!(" 停用 {}", inactive.join("/")));
+            }
+        }
         self.logger.log(
             LogLevel::Info,
             Some(exp_id),
             "BacktestEngine",
-            &format!(
-                "📦 策略包解析 | {} v{} | 买{}/{} 腿 | burstCooldown={} | modules={}",
-                name,
-                version,
-                buy_n,
-                sell_n,
-                if bundle.burst_cooldown.is_some() { "on" } else { "off" },
-                modules_txt
-            ),
+            &line,
         );
         if bundle.point_type_module_on {
             self.logger.log(
@@ -292,7 +357,8 @@ impl ProdBacktestEngine {
         );
         let merged = ok.updated_config.unwrap_or(ok.merged_config);
         let merged_serde = jsval_to_serde(&merged);
-        if let Err(e) = ctx.repo.update_config(&ctx.record.id, &merged_serde) {
+        let clock: &dyn Clock = &*self.clock;
+        if let Err(e) = ctx.repo.update_config(&ctx.record.id, &merged_serde, clock) {
             let failed = JsVal::object_from(vec![
                 ("success".to_string(), JsVal::Bool(false)),
                 ("error".to_string(), JsVal::String(e)),
@@ -312,7 +378,6 @@ impl BacktestEngineRun for ProdBacktestEngine {
     fn initialize(&self, ctx: &EngineInitContext) -> Result<(), EngineStartError> {
         let (mut cfg, cfg_js, bundle) = self.validate_and_resolve(ctx, true)?;
         self.log_pack_anchors(&ctx.record.id, &bundle);
-        self.writeback_config(ctx, &cfg_js, &bundle.strategy_resolved);
 
         if !cfg.retired_sell_debounce_keys.is_empty() {
             self.logger.log(
@@ -434,7 +499,31 @@ impl BacktestEngineRun for ProdBacktestEngine {
         check_gate0_config(&gate_recheck)
             .map_err(|e| EngineStartError::new(&e.code, e.message))?;
 
+        // All Gate 0 checks (including the E1 gang recheck against loaded token
+        // metadata) have passed: only now perform the best-effort
+        // `config.strategyResolved` audit writeback (exists GET -> Clock
+        // updated_at -> PATCH).
+        self.writeback_config(ctx, &cfg_js, &bundle.strategy_resolved);
+
         let addresses = token_meta.keys();
+
+        // FA + fresh wallet profiles + 11 rosters (JS `_initializeDataSources`
+        // step 4). Fresh-profile load failure is fail-fast; roster failures are
+        // warn fail-open (mirroring JS).
+        let mut fa = richer_backtest::replay::RichFa::from_backtest(&cfg, &cfg.ws_config);
+        {
+            let roster_init = FaRosterInit {
+                roster_dir: &self.roster_dir,
+                store: &self.db.store,
+                ws_config: &cfg.ws_config,
+                logger: &*self.logger,
+                experiment_id: Some(&ctx.record.id),
+                sleeper: &*self.sleeper,
+            };
+            init_fa_rosters_and_fresh_profile(&fa, &roster_init)
+                .map_err(|e| EngineStartError::new("BACKTEST_INIT_FAILED", e))?;
+        }
+        let _ = apply_fa_prefilter(&mut fa, &bundle, &*self.logger, Some(&ctx.record.id));
 
         // Runtime (U1/U3/FP retry/premise/TPA) — constructed before load
         // pipeline so the TPA port can feed the runtime's own TpaGateService.
@@ -455,6 +544,8 @@ impl BacktestEngineRun for ProdBacktestEngine {
         let pipeline = {
             let mut port = RuntimeTpaPort {
                 runtime: &mut runtime,
+                logger: &*self.logger,
+                experiment_id: Some(&ctx.record.id),
             };
             let mut input = LoadPipelineInput {
                 config: &cfg,
@@ -484,9 +575,6 @@ impl BacktestEngineRun for ProdBacktestEngine {
             };
             run_load_pipeline(&mut input).map_err(load_err)?
         };
-
-        let mut fa = richer_backtest::replay::RichFa::from_backtest(&cfg, &cfg.ws_config);
-        let _ = apply_fa_prefilter(&mut fa, &bundle, &*self.logger, Some(&ctx.record.id));
 
         let mut replay_cfg = ReplayConfig::from_backtest(&cfg, &bundle);
         replay_cfg.processed_data_points = pipeline.processed_data_points as u64;

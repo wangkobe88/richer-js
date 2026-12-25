@@ -399,6 +399,7 @@ impl TpaProfileSource for FakeTpaProfiles {
 struct FakeTpaPort {
     log: Rc<RefCell<Vec<String>>>,
     saw_block_time: Rc<RefCell<usize>>,
+    saw_patched_block_time: Rc<RefCell<Option<usize>>>,
 }
 impl TpaGatePort for FakeTpaPort {
     fn preload_token_profiles(
@@ -416,13 +417,19 @@ impl TpaGatePort for FakeTpaPort {
     fn set_wallet_ticks_index(
         &mut self,
         ticks: &[ReplayTick],
+        patched_block_time: usize,
     ) -> Result<TpaWalletIndexOutcome, String> {
         self.log.borrow_mut().push("tpa.index".into());
         *self.saw_block_time.borrow_mut() =
             ticks.iter().filter(|t| t.block_time.is_some()).count();
+        *self.saw_patched_block_time.borrow_mut() = Some(patched_block_time);
         Ok(TpaWalletIndexOutcome {
             tick_count: ticks.len(),
-            log: format!("TPA 门钱包索引注入: {} 笔（补 block_time {} 笔）", ticks.len(), ticks.len()),
+            log: format!(
+                "TPA 门钱包索引注入: {} 笔（补 block_time {} 笔）",
+                ticks.len(),
+                patched_block_time
+            ),
         })
     }
     fn destroy(&mut self) {}
@@ -503,9 +510,11 @@ fn load_pipeline_order_block_clock_index_tpa_and_failure_winner() {
     };
     let mut profiles = FakeTpaProfiles;
     let saw_bt = Rc::new(RefCell::new(0usize));
+    let saw_patched = Rc::new(RefCell::new(None));
     let mut tpa_port = FakeTpaPort {
         log: log.clone(),
         saw_block_time: saw_bt.clone(),
+        saw_patched_block_time: saw_patched.clone(),
     };
     let cfg = base_bt_cfg(json!({}));
     // settle order: graduation first, then tpa, then ticks
@@ -563,6 +572,9 @@ fn load_pipeline_order_block_clock_index_tpa_and_failure_winner() {
     assert_eq!(tpa_trace.preload_tokens, Some(2));
     assert_eq!(out.ensure_block_time_patched, 3);
     assert_eq!(*saw_bt.borrow(), 3);
+    // N3: the port receives the patched count from ensure_ticks_block_time
+    // (not a row count of already-present block_time).
+    assert_eq!(*saw_patched.borrow(), Some(3));
     assert_eq!(tpa_trace.block_time_patched, Some(3));
     assert_eq!(out.processed_data_points, 3);
     assert_eq!(out.graduation_events.len(), 1);

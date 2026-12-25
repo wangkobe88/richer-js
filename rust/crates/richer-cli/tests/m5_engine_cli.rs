@@ -86,7 +86,7 @@ impl ExperimentRepo for FakeBackend {
             None => Err(RepoError::NotFound),
         }
     }
-    fn update_config(&self, _id: &str, _config: &Value) -> RepoResult<()> {
+    fn update_config(&self, _id: &str, _config: &Value, _updated_at: &str) -> RepoResult<()> {
         Ok(())
     }
     fn update_status(&self, id: &str, patch: &Value) -> RepoResult<()> {

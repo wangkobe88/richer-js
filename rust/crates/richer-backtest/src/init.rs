@@ -478,6 +478,7 @@ pub trait TpaGatePort {
     fn set_wallet_ticks_index(
         &mut self,
         ticks: &[ReplayTick],
+        patched_block_time: usize,
     ) -> Result<TpaWalletIndexOutcome, String>;
     fn destroy(&mut self);
 }
@@ -812,7 +813,7 @@ pub fn run_load_pipeline(input: &mut LoadPipelineInput<'_>) -> Result<LoadPipeli
             TickCacheError("TPA 钱包索引注入失败: TpaGatePort 未注入".to_string())
         })?;
         let out = port
-            .set_wallet_ticks_index(&ticks)
+            .set_wallet_ticks_index(&ticks, patched)
             .map_err(|e| TickCacheError(format!("TPA 钱包索引注入失败: {}", e)))?;
         input.logger.log(
             LogLevel::Info,

@@ -12,10 +12,16 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
+use richer_backtest::config::parse_backtest_config;
 use richer_backtest::data_sources::MetadataQueryClient;
 use richer_backtest::determinism::{Clock, ClockError, ClockSite, IdGenerator, IdKind};
 use richer_backtest::init::TpaProfileSource;
-use richer_backtest::prod::{PostgrestBacktestClient, ProdReplaySink};
+use richer_backtest::js_json;
+use richer_backtest::logging::{LogLevel, RecordingLogger};
+use richer_backtest::prod::{
+    init_fa_rosters_and_fresh_profile, FaRosterInit, PostgrestBacktestClient, ProdReplaySink,
+};
+use richer_backtest::replay::RichFa;
 use richer_backtest::replay::{ReplaySink, StatsWriteSummary};
 use richer_backtest::tick_cache::codec::TICK_SELECT_COLUMNS;
 use richer_backtest::tick_cache::sidecar::{GraduationSource, TokenCreateSource};
@@ -23,8 +29,10 @@ use richer_backtest::tick_source::{
     build_count_fetch_queries, build_keyset_query, build_probe_queries, TickQueryClient,
 };
 use richer_cli::backtest::{
-    BacktestApp, BacktestArgs, BacktestEngineRun, PostgrestExperimentRepository,
+    BacktestApp, BacktestArgs, BacktestEngineRun, ExperimentRepository,
+    PostgrestExperimentRepository,
 };
+use richer_strategy::PackRow;
 use richer_cli::instance_lock::{LockFs, LockProcess, LockWriteError};
 use richer_cli::logger::{FileLogger, LogClock, LogOutput};
 use richer_engine::r#abstract::live::adapters::prod::{
@@ -121,6 +129,8 @@ struct FakeState {
     tables: BTreeMap<String, Vec<Value>>,
     requests: Vec<HttpRequest>,
     inserted_counts: BTreeMap<String, usize>,
+    /// `"METHOD table"` -> `(status, message)` error injection.
+    fail_requests: BTreeMap<String, (u16, String)>,
 }
 
 impl FakeState {
@@ -171,6 +181,14 @@ impl FakeDb {
     }
     fn snapshot_tables(&self) -> BTreeMap<String, Vec<Value>> {
         self.with(|s| s.tables.clone())
+    }
+    fn fail_request(&self, method: &str, table: &str, status: u16, message: &str) {
+        self.with(|s| {
+            s.fail_requests.insert(
+                format!("{} {}", method.to_ascii_uppercase(), table),
+                (status, message.to_string()),
+            );
+        });
     }
 }
 
@@ -228,6 +246,19 @@ fn handle_request(state: &mut FakeState, req: &HttpRequest) -> RawHttpResponse {
         k.eq_ignore_ascii_case("prefer") && v.contains("count=exact")
     });
     let method = req.method.to_uppercase();
+    if let Some((status, message)) = state
+        .fail_requests
+        .get(&format!("{} {}", method, table))
+        .cloned()
+    {
+        let body = serde_json::to_string(&json!({"message": message}))
+            .unwrap_or_else(|_| "{\"message\":\"error\"}".to_string());
+        return RawHttpResponse {
+            status,
+            headers: vec![],
+            body: body.into_bytes(),
+        };
+    }
     if method == "GET" || method == "HEAD" {
         let mut rows: Vec<Value> = state.rows(&table).to_vec();
         let mut orders: Vec<(String, bool)> = Vec::new();
@@ -750,7 +781,7 @@ fn seed_source_db(db: &FakeDb) {
 }
 
 fn build_app<'a>(
-    repo: &'a PostgrestExperimentRepository,
+    repo: &'a dyn richer_cli::backtest::ExperimentRepository,
     engine: &'a dyn BacktestEngineRun,
     lock_fs: &'a FakeLockFs,
     lock_proc: &'a FakeLockProc,
@@ -787,6 +818,70 @@ fn build_engine(
         client,
         Arc::new(richer_backtest::runtime::NoopSleeper),
     )
+}
+
+fn build_engine_with_roster(
+    db: &FakeDb,
+    cache_dir: PathBuf,
+    logger: Arc<dyn richer_backtest::logging::Logger>,
+    roster_dir: PathBuf,
+) -> richer_cli::backtest_prod::ProdBacktestEngine {
+    build_engine(db, cache_dir, logger).with_roster_dir(roster_dir)
+}
+
+/// Clock recording every consumed `ClockSite`, with a distinct timestamp for
+/// `ExperimentConfigUpdatedAt` so tests can prove the writeback reads it.
+struct RecordingClock {
+    sites: Mutex<Vec<ClockSite>>,
+    config_updated_ms: i64,
+}
+
+impl RecordingClock {
+    fn new() -> Self {
+        Self {
+            sites: Mutex::new(Vec::new()),
+            config_updated_ms: 1_700_000_111_000,
+        }
+    }
+    fn sites(&self) -> Vec<ClockSite> {
+        self.sites.lock().unwrap().clone()
+    }
+    fn count(&self, site: ClockSite) -> usize {
+        self.sites().into_iter().filter(|s| *s == site).count()
+    }
+}
+
+impl Clock for RecordingClock {
+    fn now_ms(&self, site: ClockSite) -> Result<i64, ClockError> {
+        self.sites.lock().unwrap().push(site);
+        if site == ClockSite::ExperimentConfigUpdatedAt {
+            Ok(self.config_updated_ms)
+        } else {
+            Ok(1_700_000_000_000)
+        }
+    }
+}
+
+fn pack_with_buy_condition(condition: &str) -> Value {
+    json!({
+        "id": "pack1",
+        "name": "test-pack",
+        "version": 1,
+        "definition": {
+            "modules": {},
+            "buyLegs": [
+                {"id": "b0", "priority": 1, "buyPhase": "first", "condition": condition}
+            ],
+            "sellLegs": [
+                {"id": "s0", "priority": 1, "condition": "profitPercent > 100", "bypassDebounce": true}
+            ]
+        }
+    })
+}
+
+fn write_roster(dir: &std::path::Path, file: &str, content: &str) {
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(dir.join(file), content);
 }
 
 fn make_logger(dir: &str) -> (Arc<FileLogger<'static>>, Arc<Capture>) {
@@ -948,6 +1043,13 @@ fn prod_metadata_window_graduation_tpa_adapters_shapes() {
     assert!(grad_req.url.contains("token_address=in."), "{}", grad_req.url);
     let prof_req = reqs.iter().find(|r| r.url.contains("/rest/v1/token_profiles?")).unwrap();
     assert!(prof_req.url.contains("token_address=in."), "{}", prof_req.url);
+    assert!(
+        prof_req.url.contains("token_address%2Ccategory%2Cprofile%2Cclassified_at%2Ccategory_visible_at")
+            || prof_req.url.contains("token_address,category,profile,classified_at,category_visible_at"),
+        "N1: JS 5-column select: {}",
+        prof_req.url
+    );
+    assert!(!prof_req.url.contains("limit="), "N1: JS has no limit on token_profiles chunk: {}", prof_req.url);
 }
 
 #[test]
@@ -1375,7 +1477,29 @@ fn prod_engine_dry_run_no_writes_and_failures() {
     let rc = app.run(&BacktestArgs { experiment_id: "exp1".into(), force: false, dry_run: true });
     assert_eq!(rc, 0, "stderr={}", capture.stderr());
     let reqs = db.requests();
-    assert!(reqs.iter().all(|r| r.method == "GET" && r.url.contains("strategy_library") || r.url.contains("/experiments?")), "dry-run should only read experiment+pack: {:?}", reqs.iter().map(|r| (r.method.clone(), r.url.clone())).collect::<Vec<_>>());
+    assert!(
+        reqs.iter().all(|r| r.method == "GET"
+            && (r.url.contains("/rest/v1/experiments?")
+                || r.url.contains("/rest/v1/strategy_library?"))),
+        "dry-run should only read experiment+pack: {:?}",
+        reqs.iter()
+            .map(|r| (r.method.clone(), r.url.clone()))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        !reqs.iter().any(|r| r.url.contains("wss_price_ticks")
+            || r.url.contains("wss_events")
+            || r.url.contains("experiment_tokens")
+            || r.url.contains("token_profiles")
+            || r.url.contains("strategy_signals")
+            || r.url.contains("trades")
+            || r.url.contains("gmgn_wallet_profiles")
+            || r.url.contains("/wallets?")),
+        "dry-run must not read ticks/metadata/rosters: {:?}",
+        reqs.iter()
+            .map(|r| (r.method.clone(), r.url.clone()))
+            .collect::<Vec<_>>()
+    );
     assert!(capture.stdout().contains("\"dryRun\":true"), "{}", capture.stdout());
     assert!(db.rows("strategy_signals").is_empty());
     assert!(!lock_fs.contains("/tmp/richer-js-exp-exp1.lock"), "dry-run releases lock");
@@ -1619,10 +1743,920 @@ fn cli_binary_dry_run_no_writes_loopback() {
     assert!(tables.get("strategy_signals").cloned().unwrap_or_default().is_empty());
     assert!(tables.get("trades").cloned().unwrap_or_default().is_empty());
     let reqs = server.db.requests();
-    assert!(reqs.iter().all(|r| r.method == "GET"), "no writes in dry-run: {:?}", reqs.iter().map(|r| (r.method.clone(), r.url.clone())).collect::<Vec<_>>());
+    assert!(
+        reqs.iter().all(|r| r.method == "GET"
+            && (r.url.contains("/rest/v1/experiments?")
+                || r.url.contains("/rest/v1/strategy_library?"))),
+        "no writes / no ticks/metadata/roster reads in dry-run: {:?}",
+        reqs.iter()
+            .map(|r| (r.method.clone(), r.url.clone()))
+            .collect::<Vec<_>>()
+    );
+    assert!(!reqs.iter().any(|r| r.url.contains("wss_price_ticks")
+        || r.url.contains("wss_events")
+        || r.url.contains("experiment_tokens")
+        || r.url.contains("token_profiles")
+        || r.url.contains("strategy_signals")
+        || r.url.contains("trades")
+        || r.url.contains("gmgn_wallet_profiles")
+        || r.url.contains("/wallets?")));
     let lock_fs = richer_cli::instance_lock::StdLockFs;
     let p = richer_cli::instance_lock::lock_file_path(&lock_fs, "expdry");
     let _ = std::fs::remove_file(p);
     let _ = std::fs::remove_dir_all(&work);
     drop(server);
+}
+
+// ───────────────────────────── B1: FA rosters / fresh wallet profiles in prod init ─────────────────────────────
+
+fn famous_tick(id: i64, token: &str, ts: &str, block: i64, wallet: &str, price: f64) -> Value {
+    json!({
+        "id": id,
+        "token_address": token,
+        "trade_type": "buy",
+        "trader_address": wallet,
+        "sender_address": wallet,
+        "price_bnb": price,
+        "price_usd": 1.0,
+        "bnb_amount": 0.1,
+        "token_amount": 0.2,
+        "block_number": block,
+        "block_time": ts,
+        "tx_hash": format!("0x{:064x}", id),
+        "log_index": 0,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+    })
+}
+
+fn run_famous_case(with_roster: bool) -> (Vec<Value>, Vec<Value>, String) {
+    let famous = "0xfamous0000000000000000000000000000000001";
+    let db = FakeDb::new();
+    db.set_rows(
+        "experiments",
+        vec![
+            exp_row("src1", json!({})),
+            exp_row(
+                "exp1",
+                json!({
+                    "strategyId": "pack1",
+                    "platform": "fourmeme",
+                    "tradeAmount": 0.1,
+                    "backtest": {"sourceExperimentId": "src1", "blockClock": false}
+                }),
+            ),
+        ],
+    );
+    db.set_rows("strategy_library", vec![pack_with_buy_condition("famousHoldSharePct > 0")]);
+    db.set_rows("experiment_tokens", vec![token_meta_row("0xtok")]);
+    db.set_rows(
+        "wss_price_ticks",
+        vec![
+            famous_tick(1, "0xtok", "2023-11-14T22:13:20.000Z", 100, famous, 0.5),
+            famous_tick(2, "0xtok", "2023-11-14T22:13:21.000Z", 101, famous, 0.6),
+        ],
+    );
+    let roster_dir = tmp_dir(if with_roster { "rosters-famous" } else { "rosters-empty" });
+    if with_roster {
+        write_roster(
+            &roster_dir,
+            "famous-copy-wallets.json",
+            &format!(r#"{{"wallets":["{}"]}}"#, famous),
+        );
+    }
+    let cache_dir = tmp_dir(if with_roster { "e2e-famous" } else { "e2e-nofamous" });
+    let (logger, capture) = make_logger(&tmp_dir("logs-famous").display().to_string());
+    let engine = build_engine_with_roster(&db, cache_dir, logger.clone(), roster_dir);
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9101);
+    let app = build_app(&repo, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 0, "stderr={}", capture.stderr());
+    let logs = capture.all_log_text();
+    assert!(!logs.contains("[ERROR]"), "logs={}", logs);
+    (db.rows("strategy_signals"), db.rows("trades"), logs)
+}
+
+#[test]
+fn prod_engine_loads_famous_roster_for_factors() {
+    let (signals_with, trades_with, logs_with) = run_famous_case(true);
+    // Tamper-style lock: deleting the roster-loading step from initialize makes
+    // this arm behave like the control below (zero buy signals).
+    assert!(
+        signals_with
+            .iter()
+            .any(|s| s["action"] == "buy" && s["token_address"] == "0xtok"),
+        "expected famousHoldSharePct>0 buy signal with famous roster; signals={:?}\nlogs={}",
+        signals_with,
+        logs_with
+    );
+    assert!(
+        trades_with.iter().any(|t| t["trade_direction"] == "buy"),
+        "expected buy trade with famous roster; trades={:?}\nlogs={}",
+        trades_with,
+        logs_with
+    );
+    assert!(
+        logs_with.contains("加载极著名钱包名单: 1 个"),
+        "roster loaded log missing: {}",
+        logs_with
+    );
+
+    // Control: identical ticks/pack with an empty roster dir => no famous
+    // holders => famousHoldSharePct == 0 => no buy signal/trade.
+    let (signals_without, trades_without, logs_without) = run_famous_case(false);
+    assert!(
+        !signals_without
+            .iter()
+            .any(|s| s["action"] == "buy" && s["token_address"] == "0xtok"),
+        "expected zero famous buy signal without roster; signals={:?}\nlogs={}",
+        signals_without,
+        logs_without
+    );
+    assert!(
+        !trades_without.iter().any(|t| t["trade_direction"] == "buy"),
+        "expected zero buy trades without roster; trades={:?}",
+        trades_without
+    );
+}
+
+#[test]
+fn prod_engine_fresh_wallet_profiles_loaded_and_failure_fail_fast() {
+    // Success path: the fresh-wallet DB query is issued during initialize.
+    let db = FakeDb::new();
+    seed_source_db(&db);
+    db.set_rows(
+        "gmgn_wallet_profiles",
+        vec![
+            json!({"address": "0xwatched", "winrate": 0.5}),
+            json!({"address": "0xzero", "winrate": 0}),
+        ],
+    );
+    let cache_dir = tmp_dir("e2e-fresh-ok");
+    let (logger, capture) = make_logger(&tmp_dir("logs-fresh-ok").display().to_string());
+    let engine = build_engine(&db, cache_dir, logger.clone());
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9102);
+    let app = build_app(&repo, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 0, "stderr={}", capture.stderr());
+    let reqs = db.requests();
+    let fresh_req = reqs
+        .iter()
+        .find(|r| r.url.contains("/rest/v1/gmgn_wallet_profiles?"))
+        .unwrap_or_else(|| panic!("no gmgn_wallet_profiles request: {:?}", reqs.iter().map(|r| r.url.clone()).collect::<Vec<_>>()));
+    assert_eq!(fresh_req.method, "GET");
+    assert!(fresh_req.url.contains("select=address"), "{}", fresh_req.url);
+    assert!(fresh_req.url.contains("order=address.asc"), "{}", fresh_req.url);
+    assert!(fresh_req.url.contains("limit=1000"), "{}", fresh_req.url);
+
+    // Failure path: fresh profile load failure is startup fail-fast (throw).
+    let db_fail = FakeDb::new();
+    seed_source_db(&db_fail);
+    db_fail.fail_request("GET", "gmgn_wallet_profiles", 500, "fresh db down");
+    let cache_dir_fail = tmp_dir("e2e-fresh-fail");
+    let (logger_fail, capture_fail) = make_logger(&tmp_dir("logs-fresh-fail").display().to_string());
+    let engine_fail = build_engine(&db_fail, cache_dir_fail, logger_fail.clone());
+    let repo_fail = PostgrestExperimentRepository { store: make_store(&db_fail) };
+    let lock_fs_fail = FakeLockFs::new();
+    let lock_proc_fail = FakeLockProc::new(9103);
+    let app_fail = build_app(
+        &repo_fail,
+        &engine_fail,
+        &lock_fs_fail,
+        &lock_proc_fail,
+        &*logger_fail,
+        &capture_fail,
+        FixedClock(1_700_000_000_000),
+    );
+    let rc_fail = app_fail.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc_fail, 1);
+    let err_text = capture_fail.stderr();
+    assert!(
+        err_text.contains(
+            "新钱包画像集注入失败（freshWalletHoldPct 依赖）: gmgn_wallet_profiles 加载失败: fresh db down"
+        ),
+        "stderr={}",
+        err_text
+    );
+    let exp_fail = db_fail
+        .rows("experiments")
+        .into_iter()
+        .find(|r| r["id"] == "exp1")
+        .unwrap();
+    assert_eq!(exp_fail["status"], "failed");
+    assert!(exp_fail.get("stopped_at").is_some());
+    assert!(db_fail.rows("strategy_signals").is_empty());
+    assert!(db_fail.rows("trades").is_empty());
+}
+
+// ───────────────────────────── B2: config.strategyResolved writeback ─────────────────────────────
+
+#[test]
+fn prod_engine_config_writeback_exists_then_patch_with_clock_updated_at() {
+    let db = FakeDb::new();
+    seed_source_db(&db);
+    let cache_dir = tmp_dir("e2e-b2");
+    let (logger, capture) = make_logger(&tmp_dir("logs-b2").display().to_string());
+    let clock = Arc::new(RecordingClock::new());
+    let client = PostgrestBacktestClient::new(make_store(&db));
+    let engine = richer_cli::backtest_prod::ProdBacktestEngine::new(
+        clock.clone(),
+        Arc::new(SeqIds::new()),
+        None,
+        false,
+        cache_dir,
+        logger.clone(),
+        client,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    );
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9201);
+    let app = build_app(&repo, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 0, "stderr={}", capture.stderr());
+
+    let reqs = db.requests();
+    let exists_idx = reqs
+        .iter()
+        .enumerate()
+        .find(|(_, r)| {
+            r.method == "GET"
+                && r.url.contains("/rest/v1/experiments?")
+                && r.url.contains("select=id")
+                && r.url.contains("id=eq.exp1")
+        })
+        .map(|(i, _)| i)
+        .unwrap_or_else(|| {
+            panic!(
+                "missing exists() GET before PATCH: {:?}",
+                reqs.iter()
+                    .map(|r| (r.method.clone(), r.url.clone(), r.body.clone()))
+                    .collect::<Vec<_>>()
+            )
+        });
+    let (wb_idx, wb_req) = reqs
+        .iter()
+        .enumerate()
+        .find(|(_, r)| {
+            r.method == "PATCH"
+                && r.url.contains("/rest/v1/experiments?")
+                && r.body
+                    .as_deref()
+                    .map(|b| b.contains("strategyResolved"))
+                    .unwrap_or(false)
+        })
+        .unwrap_or_else(|| panic!("missing strategyResolved PATCH"));
+    assert!(
+        exists_idx < wb_idx,
+        "exists GET must precede PATCH (exists_idx={exists_idx}, wb_idx={wb_idx})"
+    );
+    let body: Value = serde_json::from_str(wb_req.body.as_deref().unwrap_or("{}")).unwrap();
+    let obj = body.as_object().expect("PATCH body object");
+    assert_eq!(obj.len(), 2, "JS updateConfig patch keys must be exactly config+updated_at: {body}");
+    assert!(obj.contains_key("config"));
+    assert!(obj.get("config").and_then(|c| c.get("strategyResolved")).is_some());
+    // RecordingClock uses a distinct ms for ExperimentConfigUpdatedAt.
+    assert_eq!(
+        obj.get("updated_at").and_then(|v| v.as_str()),
+        Some("2023-11-14T22:15:11.000Z")
+    );
+    assert_eq!(clock.count(ClockSite::ExperimentConfigUpdatedAt), 1);
+    assert_eq!(clock.count(ClockSite::StrategyResolvedAt), 1);
+}
+
+struct DeleteExpBeforeWriteback<'a> {
+    inner: &'a PostgrestExperimentRepository,
+    db: FakeDb,
+    exp_id: String,
+}
+
+impl richer_cli::backtest::ExperimentRepository for DeleteExpBeforeWriteback<'_> {
+    fn load_experiment(
+        &self,
+        id: &str,
+    ) -> Result<Option<richer_cli::backtest::ExperimentRecord>, String> {
+        self.inner.load_experiment(id)
+    }
+    fn update_status(
+        &self,
+        id: &str,
+        update: &richer_cli::backtest::StatusUpdate,
+    ) -> Result<(), String> {
+        self.inner.update_status(id, update)
+    }
+    fn load_strategy_pack(
+        &self,
+        strategy_id: &str,
+    ) -> Result<Option<PackRow>, String> {
+        self.inner.load_strategy_pack(strategy_id)
+    }
+    fn update_config(
+        &self,
+        id: &str,
+        config: &Value,
+        clock: &dyn Clock,
+    ) -> Result<(), String> {
+        let exp_id = self.exp_id.clone();
+        self.db.with(|s| {
+            if let Some(rows) = s.tables.get_mut("experiments") {
+                rows.retain(|r| r.get("id").and_then(|v| v.as_str()) != Some(exp_id.as_str()));
+            }
+        });
+        self.inner.update_config(id, config, clock)
+    }
+}
+
+#[test]
+fn prod_config_writeback_exists_missing_and_clock_not_consumed() {
+    // Direct repo: existing row => exists GET then PATCH with Clock updated_at.
+    let db = FakeDb::new();
+    db.set_rows("experiments", vec![exp_row("exp1", json!({}))]);
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let clock = RecordingClock::new();
+    assert_eq!(
+        repo.update_config("exp1", &json!({"x": 1}), &clock),
+        Ok(())
+    );
+    let sites = clock.sites();
+    assert_eq!(sites, vec![ClockSite::ExperimentConfigUpdatedAt]);
+    let reqs = db.requests();
+    assert_eq!(reqs.len(), 2, "exists GET + PATCH: {:?}", reqs.iter().map(|r| (r.method.clone(), r.url.clone())).collect::<Vec<_>>());
+    assert_eq!(reqs[0].method, "GET");
+    assert_eq!(reqs[1].method, "PATCH");
+    let patch: Value = serde_json::from_str(reqs[1].body.as_deref().unwrap_or("{}")).unwrap();
+    assert_eq!(
+        patch,
+        json!({
+            "config": {"x": 1},
+            "updated_at": "2023-11-14T22:15:11.000Z"
+        })
+    );
+    let row = db.rows("experiments").into_iter().find(|r| r["id"] == "exp1").unwrap();
+    assert_eq!(row["updated_at"], "2023-11-14T22:15:11.000Z");
+    assert_eq!(row["config"]["x"], 1);
+
+    // Missing experiment => Err("实验不存在"), no PATCH, Clock not consumed.
+    db.clear_requests();
+    let clock_missing = RecordingClock::new();
+    assert_eq!(
+        repo.update_config("missing", &json!({"x": 1}), &clock_missing),
+        Err("实验不存在".to_string())
+    );
+    assert_eq!(clock_missing.sites(), Vec::new());
+    let reqs_missing = db.requests();
+    assert_eq!(reqs_missing.len(), 1);
+    assert_eq!(reqs_missing[0].method, "GET");
+    assert!(reqs_missing[0].url.contains("select=id"), "{}", reqs_missing[0].url);
+
+    // exists() query error => JS `exists` swallows error to false => 实验不存在,
+    // no PATCH, no Clock consumption.
+    let db_err = FakeDb::new();
+    db_err.set_rows("experiments", vec![exp_row("exp1", json!({}))]);
+    db_err.fail_request("GET", "experiments", 500, "exists boom");
+    let repo_err = PostgrestExperimentRepository { store: make_store(&db_err) };
+    let clock_err = RecordingClock::new();
+    assert_eq!(
+        repo_err.update_config("exp1", &json!({"x": 1}), &clock_err),
+        Err("实验不存在".to_string())
+    );
+    assert_eq!(clock_err.sites(), Vec::new());
+    let reqs_err = db_err.requests();
+    assert_eq!(reqs_err.len(), 1);
+    assert_eq!(reqs_err[0].method, "GET");
+
+    // Engine best-effort path: `实验不存在` warns but startup continues (exit 0,
+    // no strategyResolved PATCH, Clock site not consumed).
+    let db_run = FakeDb::new();
+    seed_source_db(&db_run);
+    let cache_dir = tmp_dir("e2e-b2-missing");
+    let (logger, capture) = make_logger(&tmp_dir("logs-b2-missing").display().to_string());
+    let clock_run = Arc::new(RecordingClock::new());
+    let client = PostgrestBacktestClient::new(make_store(&db_run));
+    let engine = richer_cli::backtest_prod::ProdBacktestEngine::new(
+        clock_run.clone(),
+        Arc::new(SeqIds::new()),
+        None,
+        false,
+        cache_dir,
+        logger.clone(),
+        client,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    );
+    let inner_repo = PostgrestExperimentRepository { store: make_store(&db_run) };
+    let wrapper = DeleteExpBeforeWriteback {
+        inner: &inner_repo,
+        db: db_run.clone(),
+        exp_id: "exp1".to_string(),
+    };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9202);
+    let app = build_app(&wrapper, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 0, "stderr={}", capture.stderr());
+    let logs = capture.all_log_text();
+    assert!(
+        logs.contains("strategyResolved 审计写回失败（不影响启动）: 实验不存在"),
+        "logs={}",
+        logs
+    );
+    assert_eq!(clock_run.count(ClockSite::ExperimentConfigUpdatedAt), 0);
+    assert!(
+        !db_run.requests().iter().any(|r| r.method == "PATCH"
+            && r.body
+                .as_deref()
+                .map(|b| b.contains("strategyResolved"))
+                .unwrap_or(false)),
+        "missing experiment must not PATCH strategyResolved"
+    );
+}
+
+#[test]
+fn prod_engine_gang_meta_e1_recheck_precedes_config_writeback() {
+    let db = FakeDb::new();
+    seed_source_db(&db);
+    let mut gang_meta = token_meta_row("0xgangtok");
+    gang_meta["platform"] = json!("gang");
+    db.set_rows("experiment_tokens", vec![gang_meta]);
+    let cache_dir = tmp_dir("e2e-gang-e1");
+    let (logger, capture) = make_logger(&tmp_dir("logs-gang-e1").display().to_string());
+    let engine = build_engine(&db, cache_dir, logger.clone());
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9203);
+    let app = build_app(&repo, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 1);
+    assert!(capture.stderr().contains("gang"), "stderr={}", capture.stderr());
+    let reqs = db.requests();
+    assert!(
+        !reqs.iter().any(|r| r.method == "GET"
+            && r.url.contains("/rest/v1/experiments?")
+            && r.url.contains("select=id")),
+        "exists GET should not run after E1 gang recheck failure"
+    );
+    assert!(
+        !reqs.iter().any(|r| r.method == "PATCH"
+            && r.body
+                .as_deref()
+                .map(|b| b.contains("strategyResolved"))
+                .unwrap_or(false)),
+        "E1 gang recheck failure must precede strategyResolved PATCH"
+    );
+    let exp = db.rows("experiments").into_iter().find(|r| r["id"] == "exp1").unwrap();
+    assert_eq!(exp["status"], "failed");
+    assert!(exp.get("stopped_at").is_some());
+}
+
+// ───────────────────────────── B1 roster loader semantics / boundaries ─────────────────────────────
+
+fn init_rich_fa_for_test(
+    db: &FakeDb,
+    roster_dir: &std::path::Path,
+    config_json: &str,
+    logger: &RecordingLogger,
+    sleeper: &dyn richer_backtest::runtime::Sleeper,
+) -> Result<RichFa, String> {
+    let cfg_js = js_json::parse_json(config_json).expect("config json");
+    let cfg = parse_backtest_config(&cfg_js, None, false).expect("parse config");
+    let fa = RichFa::from_backtest(&cfg, &cfg.ws_config);
+    let store = make_store(db);
+    let init = FaRosterInit {
+        roster_dir,
+        store: &store,
+        ws_config: &cfg.ws_config,
+        logger,
+        experiment_id: Some("exp1"),
+        sleeper,
+    };
+    init_fa_rosters_and_fresh_profile(&fa, &init)?;
+    Ok(fa)
+}
+
+const ROSTER_TEST_CONFIG: &str = r#"{"platform":"fourmeme","strategyId":"p","tradeAmount":0.1,"backtest":{"sourceExperimentId":"src1"}}"#;
+
+#[test]
+fn prod_fa_roster_init_semantics_and_boundaries() {
+    // ── Scenario A: all loaders in JS order + merged semantics ──
+    let db = FakeDb::new();
+    db.set_rows(
+        "gmgn_wallet_profiles",
+        vec![
+            json!({"address": "0xFreshLower", "winrate": "0.25"}),
+            json!({"address": "0xZeroWr", "winrate": 0}),
+            json!({"address": "0xBadWr", "winrate": "abc"}),
+        ],
+    );
+    db.set_rows(
+        "wallets",
+        vec![
+            json!({"id": 1, "address": "0xSmartBotA", "chain": "bsc", "category": "smart_bot", "token_count": 10}),
+            json!({"id": 2, "address": "0xSmartBotB", "chain": "bsc", "category": "other", "token_count": 10}),
+            json!({"id": 3, "address": "0xSmartBotC", "chain": "bsc", "category": "smart_bot", "token_count": 10}),
+            json!({"id": 4, "address": "0xSniperHi", "chain": "bsc", "category": "other", "token_count": 50}),
+            json!({"id": 5, "address": "0xSniperLo", "chain": "bsc", "category": "other", "token_count": 49}),
+        ],
+    );
+    let dir_a = tmp_dir("roster-a");
+    write_roster(&dir_a, "copy-wallet-roster.json", r#"{"wallets":[{"address":"0xCopy"}],"generatedAt":"t"}"#);
+    write_roster(
+        &dir_a,
+        "famous-copy-wallets.json",
+        r#"{"wallets":["0xFamous1","0xFamous2",""],"behavior":{"0xfamous1":"swing","0xfamous2":"unknown","0xghost":"scalper"}}"#,
+    );
+    write_roster(&dir_a, "notorious-wallets.json", r#"{"wallets":["0xNoto"]}"#);
+    write_roster(&dir_a, "smartmoney-accum.json", r#"{"sources":{"smartmoney":{"0xSmart":{"k":1}}},"snapshots":3}"#);
+    write_roster(&dir_a, "machine-wallets.json", r#"{"wallets":["0xMachine"],"version":2}"#);
+    write_roster(&dir_a, "gmgn-profiled-wallets.json", r#"{"wallets":[{"address":"0xProfiled"}]}"#);
+    write_roster(&dir_a, "sybil-clusters.json", r#"{"wallets":["0xSybilMain"]}"#);
+    write_roster(&dir_a, "sybil-clusters-manual.json", r#"{"wallets":["0xSybilManual"]}"#);
+    write_roster(&dir_a, "cheat-crew-wallets.json", r#"{"wallets":["0xCheatStr",{"address":"0xCheatObj","role":"notes"}]}"#);
+
+    let logger_a = RecordingLogger::new();
+    let sleeper_a = richer_backtest::runtime::NoopSleeper;
+    let fa_a = init_rich_fa_for_test(&db, &dir_a, ROSTER_TEST_CONFIG, &logger_a, &sleeper_a).unwrap();
+    {
+        let handle = fa_a.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        assert!(g.fresh_profiles_injected);
+        let wr = |k: &str| g.fresh_wallet_winrates.get(k).copied();
+        assert_eq!(wr("0xfreshlower"), Some(0.25));
+        assert_eq!(wr("0xzerowr"), Some(0.0));
+        assert_eq!(wr("0xbadwr"), Some(0.0));
+        let sb = g.smart_bot_wallets.as_ref().expect("smartBot loaded");
+        assert!(sb.contains("0xSmartBotA") && !sb.contains("0xSmartBotB") && sb.contains("0xSmartBotC"));
+        let sn = g.sniper_wallets.as_ref().expect("sniper loaded");
+        assert!(sn.contains("0xSniperHi") && !sn.contains("0xSniperLo"));
+        assert_eq!(
+            g.copy_wallets.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()),
+            Some(vec!["0xcopy".to_string()])
+        );
+        assert_eq!(
+            g.famous_copy_wallets.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()),
+            Some(vec!["0xfamous1".to_string(), "0xfamous2".to_string()])
+        );
+        assert_eq!(
+            g.famous_behavior_groups.as_ref().map(|m| m.get("0xfamous1").cloned()),
+            Some(Some("swing".to_string()))
+        );
+        assert_eq!(
+            g.famous_behavior_groups.as_ref().map(|m| m.len()),
+            Some(1),
+            "unknown group skipped + out-of-roster ignored"
+        );
+        assert_eq!(g.notorious_wallets.as_ref().map(|s| s.len()), Some(1));
+        assert_eq!(
+            g.smart_money_wallets.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()),
+            Some(vec!["0xsmart".to_string()])
+        );
+        assert_eq!(
+            g.machine_wallets.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()),
+            Some(vec!["0xmachine".to_string()])
+        );
+        assert_eq!(
+            g.gmgn_profiled_wallets.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()),
+            Some(vec!["0xprofiled".to_string()])
+        );
+        let sybil: Vec<String> = g
+            .sybil_cluster_wallets
+            .as_ref()
+            .map(|s| s.iter().cloned().collect())
+            .unwrap_or_default();
+        assert!(sybil.contains(&"0xsybilmain".to_string()));
+        assert!(sybil.contains(&"0xsybilmanual".to_string()));
+        let cheat: Vec<String> = g
+            .cheat_crew_wallets
+            .as_ref()
+            .map(|s| s.iter().cloned().collect())
+            .unwrap_or_default();
+        assert!(cheat.contains(&"0xcheatstr".to_string()));
+        assert!(cheat.contains(&"0xcheatobj".to_string()));
+    }
+    let msgs_a: Vec<String> = logger_a.messages().into_iter().map(|(_, m)| m).collect();
+    assert!(msgs_a.iter().any(|m| m.contains("加载极著名钱包名单: 2 个")), "{:?}", msgs_a);
+    assert!(msgs_a.iter().any(|m| m.contains("加载 famous 行为分组: 1 个钱包")), "{:?}", msgs_a);
+    assert!(
+        msgs_a
+            .iter()
+            .any(|m| m.contains("0xghost") && m.contains("不在名单 wallets 里（忽略）")),
+        "{:?}",
+        msgs_a
+    );
+    assert!(logger_a.entries().iter().all(|(lvl, _, _, _)| *lvl != LogLevel::Error));
+
+    let reqs_a = db.requests();
+    let sb_req = reqs_a
+        .iter()
+        .find(|r| r.url.contains("/rest/v1/wallets?") && r.url.contains("category=eq.smart_bot"))
+        .expect("smart_bot wallets query");
+    assert!(sb_req.url.contains("chain=eq.bsc"), "{}", sb_req.url);
+    assert!(sb_req.url.contains("id=gt.0") && sb_req.url.contains("order=id.asc") && sb_req.url.contains("limit=1000"), "{}", sb_req.url);
+    assert!(sb_req.url.contains("select=id%2Caddress"), "{}", sb_req.url);
+    let sn_req = reqs_a
+        .iter()
+        .find(|r| r.url.contains("/rest/v1/wallets?") && r.url.contains("token_count=gte.50"))
+        .expect("sniper wallets query");
+    assert!(sn_req.url.contains("chain=eq.bsc"), "{}", sn_req.url);
+    assert!(sn_req.url.contains("category=") == false, "{}", sn_req.url);
+
+    // ── Scenario B: illegal behavior group id => loader throws, helper warns
+    // fail-open and leaves behavior groups unset (JS semantics). ──
+    let dir_b = tmp_dir("roster-b");
+    write_roster(
+        &dir_b,
+        "famous-copy-wallets.json",
+        r#"{"wallets":["0xa"],"behavior":{"0xa":"badgroup"}}"#,
+    );
+    let logger_b = RecordingLogger::new();
+    let fa_b = init_rich_fa_for_test(&db, &dir_b, ROSTER_TEST_CONFIG, &logger_b, &sleeper_a).unwrap();
+    {
+        let handle = fa_b.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        assert!(g.famous_copy_wallets.as_ref().map(|s| s.contains("0xa")).unwrap_or(false));
+        assert!(g.famous_behavior_groups.is_none(), "failed loader must not set groups");
+    }
+    let text_b: String = logger_b.entries().into_iter().map(|(_, _, _, m)| m).collect::<Vec<_>>().join("\n");
+    assert!(text_b.contains("famous 行为分组加载失败(fail-open, 分组命中因子恒 0 / null):"), "{}", text_b);
+    assert!(text_b.contains("不在定义里"), "{}", text_b);
+
+    // ── Scenario C: missing files => famous/... Some(empty) fail-open;
+    // copy-wallet-roster missing => None fail-closed. ──
+    let dir_c = tmp_dir("roster-c");
+    let logger_c = RecordingLogger::new();
+    let db_c = FakeDb::new();
+    let fa_c = init_rich_fa_for_test(&db_c, &dir_c, ROSTER_TEST_CONFIG, &logger_c, &sleeper_a).unwrap();
+    {
+        let handle = fa_c.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        assert!(g.copy_wallets.is_none(), "copy roster missing => fail-closed None");
+        assert!(g.famous_copy_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.famous_behavior_groups.as_ref().map(|m| m.is_empty()).unwrap_or(false));
+        assert!(g.notorious_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.smart_money_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.machine_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.sybil_cluster_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.cheat_crew_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+        assert!(g.sniper_wallets.as_ref().map(|s| s.is_empty()).unwrap_or(false));
+    }
+    let text_c: String = logger_c.entries().into_iter().map(|(_, _, _, m)| m).collect::<Vec<_>>().join("\n");
+    assert!(text_c.contains("跟单簇名单加载失败(fail-closed, maxCopyWalletHolderCircPct 将恒 null=门拦)"), "{}", text_c);
+
+    // ── Scenario D: malformed sybil manual leaves main roster assigned before
+    // throwing (JS order), helper warns fail-open. ──
+    let dir_d = tmp_dir("roster-d");
+    write_roster(&dir_d, "sybil-clusters.json", r#"{"wallets":["0xMainOnly"]}"#);
+    write_roster(&dir_d, "sybil-clusters-manual.json", r#"{"wallets":"bad"}"#);
+    let logger_d = RecordingLogger::new();
+    let fa_d = init_rich_fa_for_test(&db, &dir_d, ROSTER_TEST_CONFIG, &logger_d, &sleeper_a).unwrap();
+    {
+        let handle = fa_d.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        let sybil: Vec<String> = g
+            .sybil_cluster_wallets
+            .as_ref()
+            .map(|s| s.iter().cloned().collect())
+            .unwrap_or_default();
+        assert_eq!(sybil, vec!["0xmainonly".to_string()]);
+    }
+    let text_d: String = logger_d.entries().into_iter().map(|(_, _, _, m)| m).collect::<Vec<_>>().join("\n");
+    assert!(text_d.contains("sybil 大簇名单加载失败(fail-open, sybilClusterHolderCircPct 恒 0=裸比较放行):"), "{}", text_d);
+    assert!(text_d.contains("manual 名单 schema 不符"), "{}", text_d);
+
+    // ── Scenario E: DB failure + retry (4 attempts, 2s/4s/6s sleeps) =>
+    // fail-open warn, rosters stay unset (null semantics). ──
+    let db_e = FakeDb::new();
+    db_e.fail_request("GET", "wallets", 500, "wallets down");
+    let logger_e = RecordingLogger::new();
+    let sleeper_e = richer_backtest::runtime::RecordingSleeper::new();
+    let fa_e = init_rich_fa_for_test(&db_e, &dir_c, ROSTER_TEST_CONFIG, &logger_e, &sleeper_e).unwrap();
+    {
+        let handle = fa_e.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        assert!(g.smart_bot_wallets.is_none());
+        assert!(g.sniper_wallets.is_none());
+        assert!(g.fresh_profiles_injected, "fresh profiles still loaded before rosters");
+    }
+    assert_eq!(
+        sleeper_e.recorded(),
+        vec![2000, 4000, 6000, 2000, 4000, 6000],
+        "3 retries per loader (smart_bot then sniper), 2s/4s/6s"
+    );
+    let text_e: String = logger_e.entries().into_iter().map(|(_, _, _, m)| m).collect::<Vec<_>>().join("\n");
+    assert!(text_e.contains("smart_bot 名单分页查询失败 1/4: wallets down，重试..."), "{}", text_e);
+    assert!(text_e.contains("smart_bot 名单加载失败(fail-open): wallets down"), "{}", text_e);
+    assert!(text_e.contains("sniper 名单加载失败(fail-open, sniperHolderShare 将恒 null): wallets down"), "{}", text_e);
+
+    // ── Scenario F: fresh wallet load error is fail-fast Err (exact JS wrap). ──
+    let db_f = FakeDb::new();
+    db_f.fail_request("GET", "gmgn_wallet_profiles", 500, "fresh down");
+    let logger_f = RecordingLogger::new();
+    let err = match init_rich_fa_for_test(&db_f, &dir_c, ROSTER_TEST_CONFIG, &logger_f, &sleeper_a) {
+        Ok(_) => panic!("fresh profile load failure must fail-fast"),
+        Err(e) => e,
+    };
+    assert_eq!(
+        err,
+        "新钱包画像集注入失败（freshWalletHoldPct 依赖）: gmgn_wallet_profiles 加载失败: fresh down"
+    );
+    assert_eq!(db_f.requests().len(), 1, "fail-fast before roster DB queries");
+
+    // ── Scenario G: smartBotCategory override from wsConfig.factorParams. ──
+    let db_g = FakeDb::new();
+    db_g.set_rows(
+        "wallets",
+        vec![json!({"id": 7, "address": "0xCustomBot", "chain": "bsc", "category": "custom_cat", "token_count": 1})],
+    );
+    let logger_g = RecordingLogger::new();
+    let config_g = r#"{"platform":"fourmeme","strategyId":"p","tradeAmount":0.1,"backtest":{"sourceExperimentId":"src1"},"fourmemeWs":{"factorParams":{"smartBotCategory":"custom_cat"}}}"#;
+    let fa_g = init_rich_fa_for_test(&db_g, &dir_c, config_g, &logger_g, &sleeper_a).unwrap();
+    {
+        let handle = fa_g.inner().shared_handle();
+        let g = handle.lock().unwrap();
+        assert!(g.smart_bot_wallets.as_ref().map(|s| s.contains("0xCustomBot")).unwrap_or(false));
+    }
+    assert!(
+        db_g.requests()
+            .iter()
+            .any(|r| r.url.contains("category=eq.custom_cat")),
+        "{:?}",
+        db_g.requests().iter().map(|r| r.url.clone()).collect::<Vec<_>>()
+    );
+}
+
+// ───────────────────────────── N2: direct write (buffer off) log semantics ─────────────────────────────
+
+#[test]
+fn prod_replay_sink_direct_write_failure_logs_match_js() {
+    let db = FakeDb::new();
+    let client = PostgrestBacktestClient::new(make_store(&db));
+    let clock = Arc::new(FixedClock(1_700_000_000_000));
+    let (logger, capture) = make_logger(&tmp_dir("logs-n2").display().to_string());
+    let mut sink = ProdReplaySink::new(
+        "exp1",
+        clock,
+        logger,
+        client,
+        false,
+        Arc::new(richer_backtest::runtime::NoopSleeper),
+    );
+
+    // Snapshot failure => JS `创建投资组合快照失败` (not `快照保存失败`).
+    db.fail_request("POST", "portfolio_snapshots", 500, "snapshot down");
+    sink.record_portfolio_snapshot(json!({"experiment_id": "exp1"}), false);
+
+    // Signal insert failures when buffer off mirror JS caller contexts.
+    db.fail_request("POST", "strategy_signals", 500, "signals down");
+    sink.add_signal_insert(json!({
+        "action": "buy", "signal_type": "BUY", "token_symbol": "TOK",
+        "token_address": "0xabc", "metadata": {"strategyId": "b0"}
+    }));
+    sink.add_signal_insert(json!({
+        "action": "sell", "signal_type": "SELL", "token_symbol": "TOK2",
+        "token_address": "0xdef", "metadata": {"strategyId": "s0"}
+    }));
+    sink.add_signal_insert(json!({
+        "action": "sell", "signal_type": "SELL", "token_symbol": "SYM",
+        "token_address": "0xforceaddr", "reason": "回放结束强平",
+        "metadata": {"strategyId": "force_sell", "strategyName": "回放结束强平"}
+    }));
+    // Factor-sell-filter blocked row direct insert failure => WARN swallowed.
+    sink.direct_signal_insert(json!({
+        "action": "sell", "signal_type": "SELL", "token_symbol": "BL",
+        "token_address": "0xblocked", "metadata": {"execution_status": "blocked"}
+    }));
+
+    // Token INSERT failure (non-23505) => swallowed (WARN on DataService tag,
+    // no [ERROR] / 回放代币落库失败 marker).
+    db.fail_request("POST", "experiment_tokens", 500, "tokboom");
+    assert!(sink.insert_token_row(json!({
+        "experiment_id": "exp1", "token_address": "0xA"
+    })).is_ok());
+    // Token status UPDATE failure => WARN on DataService tag (not ERROR).
+    db.fail_request("PATCH", "experiment_tokens", 500, "statusboom");
+    sink.add_token_status_update("0xA", "bought", "");
+
+    let logs = capture.all_log_text();
+    assert!(logs.contains("创建投资组合快照失败 | snapshot down"), "{}", logs);
+    assert!(!logs.contains("快照保存失败"), "{}", logs);
+    assert!(
+        logs.contains("[BuyEval]") && logs.contains("信号保存失败 | TOK 保存信号失败: signals down"),
+        "{}",
+        logs
+    );
+    assert!(
+        logs.contains("[SellEval]") && logs.contains("信号保存失败 | TOK2 保存信号失败: signals down"),
+        "{}",
+        logs
+    );
+    assert!(
+        logs.contains("[BacktestEngine]") && logs.contains("强平信号保存失败 | 0xforceaddr 保存信号失败: signals down"),
+        "{}",
+        logs
+    );
+    assert!(!logs.contains("强平信号保存失败 | TOK"), "buy signal must not use force label: {}", logs);
+    assert!(
+        logs.contains("[WARN][SellEval]") && logs.contains("因子卖出过滤拦截行落库失败（已吞） | BL 保存信号失败: signals down"),
+        "{}",
+        logs
+    );
+    assert!(
+        logs.contains("[WARN][DataService]") && logs.contains("保存代币失败: tokboom"),
+        "{}",
+        logs
+    );
+    assert!(!logs.contains("回放代币落库失败"), "{}", logs);
+    assert!(
+        logs.contains("[WARN][DataService]") && logs.contains("更新代币状态失败: 0xA → bought: statusboom"),
+        "{}",
+        logs
+    );
+    assert!(!logs.contains("token status UPDATE 失败"), "{}", logs);
+}
+
+// ───────────────────────────── N4: strategy pack parse log segments ─────────────────────────────
+
+#[test]
+fn prod_engine_pack_log_disabled_legs_and_sell_point_types() {
+    let db = FakeDb::new();
+    seed_source_db(&db);
+    let mut pack = pack_row();
+    pack["definition"]["modules"] = json!({"pointType": "v1"});
+    pack["definition"]["buyLegs"] = json!([
+        {"id": "b0", "priority": 5, "buyPhase": "first", "condition": "currentPrice > 0"},
+        {"id": "p26", "priority": 26, "buyPhase": "first", "pointType": "market_maker_regular_pit", "condition": "currentPrice > 0"}
+    ]);
+    db.set_rows("strategy_library", vec![pack]);
+    let exp = db
+        .rows("experiments")
+        .into_iter()
+        .find(|r| r["id"] == "exp1")
+        .unwrap();
+    let mut cfg = exp["config"].clone();
+    cfg["pointTypes"] = json!({"active": {"market_maker_regular_pit": false}});
+    cfg["sellPointTypes"] = json!({"active": {"normal": true, "low_cap": false}});
+    let rows = db
+        .rows("experiments")
+        .into_iter()
+        .map(|mut r| {
+            if r["id"] == "exp1" {
+                r["config"] = cfg.clone();
+            }
+            r
+        })
+        .collect();
+    db.set_rows("experiments", rows);
+
+    let cache_dir = tmp_dir("e2e-log-pack");
+    let (logger, capture) = make_logger(&tmp_dir("logs-log-pack").display().to_string());
+    let engine = build_engine(&db, cache_dir, logger.clone());
+    let repo = PostgrestExperimentRepository { store: make_store(&db) };
+    let lock_fs = FakeLockFs::new();
+    let lock_proc = FakeLockProc::new(9301);
+    let app = build_app(&repo, &engine, &lock_fs, &lock_proc, &*logger, &capture, FixedClock(1_700_000_000_000));
+    let rc = app.run(&BacktestArgs {
+        experiment_id: "exp1".into(),
+        force: false,
+        dry_run: false,
+    });
+    assert_eq!(rc, 0, "stderr={}", capture.stderr());
+    let logs = capture.all_log_text();
+    assert!(
+        logs.contains("策略包解析 | test-pack v1 | 买1/1 腿（包 2 买腿，专属腿停用 P26） | burstCooldown="),
+        "logs={}",
+        logs
+    );
+    assert!(
+        logs.contains("卖出点位类型 SPT8（实验级覆盖）：激活 "),
+        "logs={}",
+        logs
+    );
+    assert!(logs.contains(" 停用 low_cap"), "logs={}", logs);
 }

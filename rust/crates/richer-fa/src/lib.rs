@@ -254,6 +254,16 @@ impl FactorAggregator {
         lock_shared(&self.shared).set_sniper_wallets_for_test(wallets);
     }
 
+    /// Production DB roster injection (`loadSmartBotWallets` success path).
+    pub fn set_smart_bot_wallets(&self, wallets: Vec<String>) {
+        lock_shared(&self.shared).set_smart_bot_wallets(wallets);
+    }
+
+    /// Production DB roster injection (`loadSniperWallets` success path).
+    pub fn set_sniper_wallets(&self, wallets: Vec<String>) {
+        lock_shared(&self.shared).set_sniper_wallets(wallets);
+    }
+
     pub fn set_copy_wallets_for_test(&self, wallets: Option<Vec<String>>) {
         lock_shared(&self.shared).set_copy_wallets_for_test(wallets);
     }
@@ -327,6 +337,14 @@ impl FactorAggregator {
         &self,
     ) -> Result<indexmap::IndexMap<String, String>, crate::rosters::RosterError> {
         crate::rosters::load_famous_behavior_groups(&mut lock_shared(&self.shared))
+    }
+
+    /// Production wrapper exposing out-of-roster behavior warnings (JS
+    /// `_parseFamousBehaviorSection` logs each warn via `_logWarn`).
+    pub fn load_famous_behavior_groups_with_warnings(
+        &self,
+    ) -> Result<crate::rosters::ParsedBehaviorSection, crate::rosters::RosterError> {
+        crate::rosters::load_famous_behavior_groups_with_warnings(&mut lock_shared(&self.shared))
     }
 
     pub fn load_notorious_wallets(
