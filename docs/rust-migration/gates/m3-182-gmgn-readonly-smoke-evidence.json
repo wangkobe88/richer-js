@@ -5,7 +5,7 @@
   "actor": "rm-integration-dev/qa",
   "gate3Complete": false,
   "notPushed": true,
-  "scope": "real 182 read-only GMGN GET /v1/user/wallet_stats smoke using production CurlGmgnTransport + real config/.env key; zero DB writes, zero orders, zero files written; not Gate 3 completion",
+  "scope": "real 182 read-only GMGN GET /v1/user/wallet_stats smoke using production CurlGmgnTransport + real config/.env key; zero DB writes, zero orders, no persistent files written (production safe curl writes a 0600 temp -K config RAII-removed); not Gate 3 completion",
   "commit": {
     "branch": "feat/m3-gmgn-readonly-smoke",
     "codeCommit": "006ca1769d99a93f1ad8bd39e1b08b26c9b2ea5c",

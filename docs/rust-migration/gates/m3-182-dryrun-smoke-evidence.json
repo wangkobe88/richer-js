@@ -29,7 +29,7 @@
     "caseCollectionsCount": 4
   },
   "toolchain": {
-    "cargo": "1.100.1 (3acc79c0b 2026-11-05)",
+    "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
     "rustc": "1.100.1 (20ddd0171 2026-11-25)"
   },
   "build": {
@@ -52,21 +52,21 @@
     {
       "path": "clone-experiment --dry",
       "ran": true,
-      "writeGates": "dry branch returns before gateway.insert_experiment (clone_experiment.rs:658-693)",
+      "writeGates": "dry branch returns before gateway.insert_experiment (clone_experiment.rs:658-694; if dry 658 / return 694)",
       "methodsExecuted": "GET only (experiments limit 1, strategy_library by name/id)",
       "commitFlagPassed": false
     },
     {
       "path": "exp-cleanup --match (default dry-run)",
       "ran": true,
-      "writeGates": "!commit returns before archive/delete (exp_cleanup.rs:942-950); no archive dir created",
+      "writeGates": "!commit returns before archive/delete (exp_cleanup.rs:947-953; archive create_dir_all 957); no archive dir created",
       "methodsExecuted": "GET experiments/trades + HEAD count strategy_signals/wss_price_ticks",
       "commitFlagPassed": false
     },
     {
       "path": "strategy migrate-debounce (default dry-run)",
       "ran": true,
-      "writeGates": "!commit returns before logs/backup/write (strategy_tools.rs:178,317-326)",
+      "writeGates": "!commit returns before logs/backup/write (strategy_tools.rs:136,145,317-326; repo.list 136 / --commit parse 145 / if !commit 317 / return 326)",
       "methodsExecuted": "GET strategy_library + experiments(id,config)",
       "commitFlagPassed": false
     },
@@ -80,7 +80,7 @@
     {
       "path": "backtest-token-case --dry / --report",
       "ran": true,
-      "writeGates": "create !commit returns before create_experiment (backtest_token_case.rs:641-643); report SELECT only",
+      "writeGates": "create !commit returns before create_experiment (backtest_token_case.rs:639-643; if !a.commit 639 / return 643); report SELECT only",
       "methodsExecuted": "GET experiments/wss_events token_create/strategy_library; report GET strategy_signals/trades",
       "commitFlagPassed": false
     },
