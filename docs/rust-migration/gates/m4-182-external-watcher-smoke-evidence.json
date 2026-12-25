@@ -1,0 +1,122 @@
+{
+  "tool": "external_watcher_smoke",
+  "schema": "m4-182-external-watcher-smoke-evidence-v1",
+  "status": "local_verified_182_not_run_busy",
+  "date_utc": "2026-12-25T04:55:53Z",
+  "branch": "feat/m4-external-watcher-smoke",
+  "code_commit": "001bdaa77ff0c4f9b6fa629e423dc30323fb3122",
+  "base_main": "0c2c85fa7b9ddc6df830436de6fd0030ce20ae3a",
+  "local_verification": {
+    "new_suite": {
+      "name": "external_watcher_smoke",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "tests": [
+        "provided_pair_end_to_end_decodes_sync_swap_and_pumps_price_events",
+        "factory_get_pair_discovery_subscribes_to_pool_only",
+        "subscribe_ack_timeout_fails_loud_and_cleans_up",
+        "pair_mismatch_watch_failure_is_loud_sanitized_and_cleaned_up",
+        "config_and_address_errors_fail_before_network_and_do_not_leak_secrets"
+      ]
+    },
+    "collector_suite": {
+      "cmd": "cargo test --manifest-path rust/Cargo.toml -p richer-collector --offline",
+      "passed": 173,
+      "failed": 0,
+      "ignored": 0
+    },
+    "workspace_suite": {
+      "cmd": "cargo test --manifest-path rust/Cargo.toml --workspace --offline",
+      "suites": 232,
+      "passed": 2019,
+      "failed": 0,
+      "ignored": 3,
+      "ignored_note": "existing ignored tests: bench_engine_load_rows, bench_gzip_stream_memory_shape, dump_fuzz_samples"
+    },
+    "warnings_check": {
+      "cmd": "RUSTFLAGS=\"-D warnings\" cargo check --manifest-path rust/Cargo.toml -p richer-collector --tests --examples --offline",
+      "warnings": 0
+    },
+    "static_redline_scan": "spec_gaps_units::collector_redline_static_scans passed",
+    "example_negative_zero_network": {
+      "cmd": "external_watcher_smoke --env-file /nonexistent/.env --token <addr> --pair <addr> --quote <WBNB> --duration-sec 1 --json (ANKR_* unset)",
+      "exit_code": 1,
+      "failure_category": "missing_url",
+      "network_attempted": false
+    },
+    "loopback_coverage": [
+      "production build_production_watcher + AnkrWatcherClient/WatcherClientHandle + ThreadedWsTransport + CurlRpc",
+      "provided pair validation and factory.getPair discovery",
+      "single pair-level logs subscription shape (address=pair, topics=[v2 swap, v2 sync]); no global factory/router subscription",
+      "production swap_decoder decode: sync/swap counts, buy/sell counts, price and amount ranges, sanitized samples",
+      "watcher on_price pump events (v2-sync/v2-swap) and counters",
+      "subscribe ack timeout fail-loud, watch PAIR_MISMATCH fail-loud, cleanup active_sockets_after_stop=0",
+      "endpoint masked (/ws/***), secret path absent from JSON/report, invalid/missing URL and address errors before network"
+    ],
+    "no_real_external_network": true,
+    "no_db_no_orders_no_experiment_changes": true
+  },
+  "real_182": {
+    "executed": false,
+    "reason": "182 was running richer-cli backtest; per task instruction no 182 build or network smoke was started",
+    "observed_process": {
+      "pid": 3399997,
+      "start_lstart_host": "Fri Dec 25 12:47:35 2026",
+      "cmd": "/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e f75819c8-8f43-49a4-99ec-d94c3738fd93 --force"
+    },
+    "main_tree_head_before_after": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+    "version_gate_observed_in_isolated_worktree": {
+      "POINT_TYPE_VERSION": "PT333",
+      "FACTOR_PREBUY_VERSION": "FP183",
+      "SELL_POINT_TYPE_VERSION": "SPT8"
+    },
+    "isolated_worktree": "/home/ubuntu/richer-js-m4watcher",
+    "build_started": false,
+    "network_smoke_started": false,
+    "cleanup": {
+      "worktree_removed": true,
+      "env_copy_removed_with_worktree": true,
+      "bundle_removed": true,
+      "target_created": false
+    },
+    "recheck_at_utc": "2026-12-25T04:57:08Z",
+    "recheck_observed_process": {
+      "pid": 3415989,
+      "start_lstart_host": "Fri Dec 25 12:55:07 2026",
+      "cmd": "/home/ubuntu/richer-js-r3opt-target/release/richer-cli backtest -e 4b0f3a73-fa64-4bce-8cba-2655a1ba1c99 --force"
+    }
+  },
+  "next_step_182": {
+    "candidate_graduated_tokens": [
+      {
+        "token": "0xe13957c057b49df1df93169e72c87d0b19707777",
+        "pair": "0xf066253402b7fa6abce1c7521ea9f1d9560c25db",
+        "graduated_at": "2026-12-25T02:50:07Z",
+        "quote_token_payload": null
+      },
+      {
+        "token": "0xca50c36ef9703137a91c31322396ab4f31117777",
+        "pair": "0xedc2cbccbb589d10be1827fb1839200c37689423",
+        "graduated_at": "2026-12-25T01:29:31Z",
+        "quote_token_payload": null
+      },
+      {
+        "token": "0xaa9c40a1978a3d1084206905eebea3283bd07777",
+        "pair": "0x624a6d547677a622edf24455a10174edf170dd1e",
+        "graduated_at": "2026-12-25T00:21:04Z",
+        "quote_token_payload": null
+      }
+    ],
+    "fallback_active_pcs_v2_pair_probe": {
+      "note": "control sample if graduated pools have no swaps in window",
+      "pair": "0x16b9a82891338f9bA80E2D6970FddA79D1eb0daE",
+      "token": "0x55d398326f99059ff775485246999027b3197955",
+      "quote": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+    },
+    "report": "docs/rust-migration/gates/m4-182-external-watcher-smoke-report.md#4-182-实测下一步待-182-空闲后执行"
+  },
+  "secrets_in_evidence": false,
+  "gate_4_complete": false,
+  "base_main_note": "base at branch creation; concurrent main advanced to d5ee16c9d4c444e5b11d452ac24d8cd7427f0fce (TPA/fixtures/docs only, no overlap; not rebased)"
+}
