@@ -1,0 +1,252 @@
+{
+  "fixtureId": "bt-spt-active-fallback-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {
+      "low_cap": [
+        "bt-spt-active-fallback-001"
+      ],
+      "normal": [
+        "bt-spt-active-fallback-001"
+      ]
+    },
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "sell_point_type_active_policy",
+    "activeCfg": {
+      "active": {
+        "high_cap": false,
+        "mid_cap": false
+      }
+    },
+    "cases": [
+      {
+        "name": "fallback_mid_to_low",
+        "factors": {
+          "marketCap": 15
+        },
+        "result": {
+          "type": "low_cap",
+          "label": "低市值（尚未脱离地面）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {
+            "marketCap": 15
+          },
+          "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+        }
+      },
+      {
+        "name": "floor_normal",
+        "factors": {
+          "marketCap": 5
+        },
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      }
+    ],
+    "dirty": [
+      {
+        "name": "dirty_active_unknown_type",
+        "op": "resolveSellPointTypeOverride",
+        "input": {
+          "active": {
+            "no_such_type": false
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.active 未知类型 \"no_such_type\"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      },
+      {
+        "name": "dirty_active_normal_false",
+        "op": "resolveSellPointTypeOverride",
+        "input": {
+          "active": {
+            "normal": false
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] normal 兜底类型不可停用——未命中任何类型的卖出信号恒走 normal，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）"
+        }
+      },
+      {
+        "name": "dirty_policy_unknown_type",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {
+          "no_such_type": {
+            "famousHold": "skip"
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy 未知类型或通配 \"no_such_type\"（可用：*/market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      },
+      {
+        "name": "dirty_policy_bad_value",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {
+          "high_cap": {
+            "famousHold": "nope"
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy.high_cap.famousHold 非法值 \"nope\"（可用：skip/active）"
+        }
+      },
+      {
+        "name": "dirty_policy_empty",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {},
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy 为空（无覆盖请删除该键）"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "activeTable": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": false,
+      "mid_cap": false,
+      "low_cap": true,
+      "normal": true
+    },
+    "cases": [
+      {
+        "name": "fallback_mid_to_low",
+        "result": {
+          "type": "low_cap",
+          "label": "低市值（尚未脱离地面）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {
+            "marketCap": 15
+          },
+          "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+        }
+      },
+      {
+        "name": "floor_normal",
+        "result": {
+          "type": "normal",
+          "label": "地板市值（接近发行价）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "version": "SPT8",
+          "snapshot": {},
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+        }
+      }
+    ],
+    "dirty": [
+      {
+        "name": "dirty_active_unknown_type",
+        "op": "resolveSellPointTypeOverride",
+        "input": {
+          "active": {
+            "no_such_type": false
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.active 未知类型 \"no_such_type\"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      },
+      {
+        "name": "dirty_active_normal_false",
+        "op": "resolveSellPointTypeOverride",
+        "input": {
+          "active": {
+            "normal": false
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] normal 兜底类型不可停用——未命中任何类型的卖出信号恒走 normal，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）"
+        }
+      },
+      {
+        "name": "dirty_policy_unknown_type",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {
+          "no_such_type": {
+            "famousHold": "skip"
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy 未知类型或通配 \"no_such_type\"（可用：*/market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      },
+      {
+        "name": "dirty_policy_bad_value",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {
+          "high_cap": {
+            "famousHold": "nope"
+          }
+        },
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy.high_cap.famousHold 非法值 \"nope\"（可用：skip/active）"
+        }
+      },
+      {
+        "name": "dirty_policy_empty",
+        "op": "resolveSellPointTypePolicyOverride",
+        "input": {},
+        "throws": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy 为空（无覆盖请删除该键）"
+        }
+      }
+    ],
+    "notes": "Real JS resolveSellPointTypeOverride/effectiveSellPointTypeActive + classifySellPointType fallback; dirty override/policy throws captured verbatim (name/message) from real JS."
+  },
+  "expectMode": "exact"
+}

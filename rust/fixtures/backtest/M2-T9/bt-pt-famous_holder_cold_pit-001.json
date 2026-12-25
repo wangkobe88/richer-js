@@ -1,0 +1,990 @@
+{
+  "fixtureId": "bt-pt-famous_holder_cold_pit-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "famous_holder_cold_pit": [
+        "bt-pt-famous_holder_cold_pit-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:famous_holder_cold_pit": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": true,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_famous_holder_cold_pit_hit",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 160,
+            "buyVolumeBnb": 4,
+            "currentVsLaunchPct": 28.5,
+            "athVsLaunchPct": 40,
+            "mcapFromPeakPct": 50,
+            "bigBuyersCount": 3,
+            "bigBuyersHeldDust": 3,
+            "famousCopyWalletCircPct": 5,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.4,
+            "actTotalBnb30s": 0.4,
+            "actTotalBnb60s": 0.5,
+            "actTotalBnb90s": 1,
+            "actTotalBnb60Ex15Buy": 0.15,
+            "actTotalBnb90Ex60Buy": 0.12,
+            "famousFollowSlotMaxWallets": 8,
+            "notoriousWalletCircPct": 30,
+            "maxTickGapSec": 300,
+            "anchorTickIsBuy": 1
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_famous_holder_cold_pit_miss",
+        "factors": {
+          "tokenAgeSec": 159,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_moynok_famous_hit",
+        "factors": {
+          "tokenAgeSec": 600,
+          "buyVolumeBnb": 8,
+          "currentVsLaunchPct": 25.7,
+          "athVsLaunchPct": 76.9,
+          "mcapFromPeakPct": 28.8,
+          "bigBuyersCount": 9,
+          "bigBuyersHeldDust": 7,
+          "famousCopyWalletCircPct": 6.44,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.072,
+          "actTotalBnb30s": 0.174,
+          "actTotalBnb60s": 0.18,
+          "actTotalBnb90s": 0.18,
+          "famousFollowSlotMaxWallets": 4,
+          "notoriousWalletCircPct": 18.7,
+          "actTotalBnb60Ex15Buy": 0,
+          "actTotalBnb90Ex60Buy": 0,
+          "anchorTickIsBuy": 1,
+          "anchor15sMaxBuyBnb": 0.006,
+          "earlyReturn": 25.7,
+          "maxTickGapSec": 600,
+          "tradeCount": 20
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 600,
+            "buyVolumeBnb": 8,
+            "currentVsLaunchPct": 25.7,
+            "earlyReturn": 25.7,
+            "athVsLaunchPct": 76.9,
+            "mcapFromPeakPct": 28.8,
+            "bigBuyersCount": 9,
+            "bigBuyersHeldDust": 7,
+            "famousCopyWalletCircPct": 6.44,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.072,
+            "actTotalBnb30s": 0.174,
+            "actTotalBnb60s": 0.18,
+            "actTotalBnb90s": 0.18,
+            "actTotalBnb60Ex15Buy": 0,
+            "actTotalBnb90Ex60Buy": 0,
+            "famousFollowSlotMaxWallets": 4,
+            "notoriousWalletCircPct": 18.7,
+            "maxTickGapSec": 600,
+            "anchorTickIsBuy": 1,
+            "anchor15sMaxBuyBnb": 0.006
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousCirc_4_999",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 4.999,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousParticipants_1",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 1,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_maxTickGap_299_999",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 299.999,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_notorious_30_001",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30.001,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousFollow_8",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 8,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 160,
+            "buyVolumeBnb": 4,
+            "currentVsLaunchPct": 28.5,
+            "athVsLaunchPct": 40,
+            "mcapFromPeakPct": 50,
+            "bigBuyersCount": 3,
+            "bigBuyersHeldDust": 3,
+            "famousCopyWalletCircPct": 5,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.4,
+            "actTotalBnb30s": 0.4,
+            "actTotalBnb60s": 0.5,
+            "actTotalBnb90s": 1,
+            "actTotalBnb60Ex15Buy": 0.15,
+            "actTotalBnb90Ex60Buy": 0.12,
+            "famousFollowSlotMaxWallets": 8,
+            "notoriousWalletCircPct": 30,
+            "maxTickGapSec": 300,
+            "anchorTickIsBuy": 1
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousFollow_9",
+        "factors": {
+          "tokenAgeSec": 160,
+          "buyVolumeBnb": 4,
+          "currentVsLaunchPct": 28.5,
+          "athVsLaunchPct": 40,
+          "mcapFromPeakPct": 50,
+          "bigBuyersCount": 3,
+          "bigBuyersHeldDust": 3,
+          "famousCopyWalletCircPct": 5,
+          "famousParticipantWallets": 2,
+          "actTotalBnb15s": 0.4,
+          "actTotalBnb30s": 0.4,
+          "actTotalBnb60s": 0.5,
+          "actTotalBnb90s": 1,
+          "actTotalBnb60Ex15Buy": 0.15,
+          "actTotalBnb90Ex60Buy": 0.12,
+          "famousFollowSlotMaxWallets": 9,
+          "notoriousWalletCircPct": 30,
+          "maxTickGapSec": 300,
+          "anchorTickIsBuy": 1
+        },
+        "activeRef": "isolate:famous_holder_cold_pit",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_famous_holder_cold_pit_hit",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 160,
+            "buyVolumeBnb": 4,
+            "currentVsLaunchPct": 28.5,
+            "athVsLaunchPct": 40,
+            "mcapFromPeakPct": 50,
+            "bigBuyersCount": 3,
+            "bigBuyersHeldDust": 3,
+            "famousCopyWalletCircPct": 5,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.4,
+            "actTotalBnb30s": 0.4,
+            "actTotalBnb60s": 0.5,
+            "actTotalBnb90s": 1,
+            "actTotalBnb60Ex15Buy": 0.15,
+            "actTotalBnb90Ex60Buy": 0.12,
+            "famousFollowSlotMaxWallets": 8,
+            "notoriousWalletCircPct": 30,
+            "maxTickGapSec": 300,
+            "anchorTickIsBuy": 1
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_famous_holder_cold_pit_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_moynok_famous_hit",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 600,
+            "buyVolumeBnb": 8,
+            "currentVsLaunchPct": 25.7,
+            "earlyReturn": 25.7,
+            "athVsLaunchPct": 76.9,
+            "mcapFromPeakPct": 28.8,
+            "bigBuyersCount": 9,
+            "bigBuyersHeldDust": 7,
+            "famousCopyWalletCircPct": 6.44,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.072,
+            "actTotalBnb30s": 0.174,
+            "actTotalBnb60s": 0.18,
+            "actTotalBnb90s": 0.18,
+            "actTotalBnb60Ex15Buy": 0,
+            "actTotalBnb90Ex60Buy": 0,
+            "famousFollowSlotMaxWallets": 4,
+            "notoriousWalletCircPct": 18.7,
+            "maxTickGapSec": 600,
+            "anchorTickIsBuy": 1,
+            "anchor15sMaxBuyBnb": 0.006
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousCirc_4_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousParticipants_1",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_maxTickGap_299_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_notorious_30_001",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousFollow_8",
+        "result": {
+          "type": "famous_holder_cold_pit",
+          "label": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low",
+              "holder_trend_loss",
+              "arb_bot_holdings"
+            ],
+            "factorCheckArmActivate": [
+              "prior_buyers_gone"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "g23NoSlowGrind",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 160,
+            "buyVolumeBnb": 4,
+            "currentVsLaunchPct": 28.5,
+            "athVsLaunchPct": 40,
+            "mcapFromPeakPct": 50,
+            "bigBuyersCount": 3,
+            "bigBuyersHeldDust": 3,
+            "famousCopyWalletCircPct": 5,
+            "famousParticipantWallets": 2,
+            "actTotalBnb15s": 0.4,
+            "actTotalBnb30s": 0.4,
+            "actTotalBnb60s": 0.5,
+            "actTotalBnb90s": 1,
+            "actTotalBnb60Ex15Buy": 0.15,
+            "actTotalBnb90Ex60Buy": 0.12,
+            "famousFollowSlotMaxWallets": 8,
+            "notoriousWalletCircPct": 30,
+            "maxTickGapSec": 300,
+            "anchorTickIsBuy": 1
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low",
+            "holder_trend_loss",
+            "arb_bot_holdings"
+          ],
+          "fpActiveArms": [
+            "prior_buyers_gone"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoSlowGrind",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_famous_holder_cold_pit_famousFollow_9",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}

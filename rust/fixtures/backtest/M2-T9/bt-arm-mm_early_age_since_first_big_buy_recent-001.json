@@ -1,0 +1,447 @@
+{
+  "fixtureId": "bt-arm-mm_early_age_since_first_big_buy_recent-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {
+      "mm_early_age_since_first_big_buy_recent": [
+        "bt-arm-mm_early_age_since_first_big_buy_recent-001"
+      ]
+    },
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "gate_layer_arm",
+    "token": {
+      "token": "0x1111111111111111111111111111111111111111",
+      "symbol": "ARM",
+      "name": "Arm Probe",
+      "platform": "fourmeme",
+      "createdAt": 1700000000,
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "faState": {
+      "totalSupply": 1000000,
+      "platform": "fourmeme",
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "strategy": {
+      "id": "bt_arm_probe",
+      "name": "BT Arm Probe",
+      "action": "buy"
+    },
+    "signalId": "sig-bt-arm-mm_early_age_since_first_big_buy_recent-001",
+    "experimentId": "exp-bt-arm",
+    "prep": {
+      "anchorTickCount": 3,
+      "capped": false
+    },
+    "source": {
+      "file": "fp_arms_boundary.json",
+      "fixtureId": "fp_arms_boundary",
+      "expectId": "arm_mm_early_age_since_first_big_buy_recent__hit"
+    },
+    "cases": [
+      {
+        "name": "hit",
+        "policy": {
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip",
+          "factorCheckArms": "skip",
+          "factorCheckArmActivate": [
+            "mm_early_age_since_first_big_buy_recent"
+          ]
+        },
+        "snapshot": {
+          "ticks": [
+            {
+              "dt": 400
+            }
+          ],
+          "wallets": [
+            {
+              "maxBuyBnb": 0.2994
+            }
+          ],
+          "buyDerived": {
+            "activity": {
+              "nearTail10BuyN": 3,
+              "nearTail10SellBnb": 0.2
+            }
+          },
+          "cheatDerived": {}
+        },
+        "trendFactors": {
+          "tokenAgeSecSinceFirstBigBuy05": 3.8
+        }
+      },
+      {
+        "name": "inactive",
+        "policy": {
+          "factorCheckArms": "skip",
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip"
+        },
+        "snapshot": {},
+        "trendFactors": {}
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "hit",
+        "pass": false,
+        "reason": "因子门拒买（mm_early_age_since_first_big_buy_recent）",
+        "primary": {
+          "gate": "fp",
+          "code": "factor_gate_mm_early_age_since_first_big_buy_recent"
+        },
+        "t189SbwBurst": false,
+        "statusUpdate": {
+          "message": "因子门拒买: mm_early_age_since_first_big_buy_recent",
+          "reason": "factor_gate_mm_early_age_since_first_big_buy_recent"
+        },
+        "faProjection": {
+          "blocked": 1,
+          "reason": "mm_early_age_since_first_big_buy_recent"
+        },
+        "sections": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "mm_early_age_since_first_big_buy_recent",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "mm_early_age_since_first_big_buy_recent"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "entry",
+                "id": "mm_early_age_since_first_big_buy_recent",
+                "label": "点位形态·早买首个大买入块刚出现即追高（≤3.8s）",
+                "value": "首大买入块距今 3.8s",
+                "line": "tokenAgeSecSinceFirstBigBuy05 <= 3.8（首个 ≥0.5 BNB 大买入块刚出现 ≤3.8 秒即触发＝大买单刚落地还没经过足够承接时间就追入；触发帧 tradedBlkCountSinceFirstBigBuy05 实际为 5~6 个有交易块、只是压缩在约 3.5s 内快速完成，与活跃臂 mm_first_big_buy_blocks「<5 块」为同键族相邻边界；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+                "hit": true,
+                "code": "mm_early_age_since_first_big_buy_recent",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "mm_early_age_since_first_big_buy_recent"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": false,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [
+              "mm_early_age_since_first_big_buy_recent"
+            ],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 1,
+            "activated": 1,
+            "hit": 1,
+            "blocked": 1,
+            "valueGates": 0
+          },
+          "primary": {
+            "gate": "fp",
+            "code": "factor_gate_mm_early_age_since_first_big_buy_recent"
+          }
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "mm_early_age_since_first_big_buy_recent",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "mm_early_age_since_first_big_buy_recent"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "entry",
+                "id": "mm_early_age_since_first_big_buy_recent",
+                "label": "点位形态·早买首个大买入块刚出现即追高（≤3.8s）",
+                "value": "首大买入块距今 3.8s",
+                "line": "tokenAgeSecSinceFirstBigBuy05 <= 3.8（首个 ≥0.5 BNB 大买入块刚出现 ≤3.8 秒即触发＝大买单刚落地还没经过足够承接时间就追入；触发帧 tradedBlkCountSinceFirstBigBuy05 实际为 5~6 个有交易块、只是压缩在约 3.5s 内快速完成，与活跃臂 mm_first_big_buy_blocks「<5 块」为同键族相邻边界；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate 显式列出才拦）",
+                "hit": true,
+                "code": "mm_early_age_since_first_big_buy_recent",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "mm_early_age_since_first_big_buy_recent"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": false,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [
+                "mm_early_age_since_first_big_buy_recent"
+              ],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 1,
+              "activated": 1,
+              "hit": 1,
+              "blocked": 1,
+              "valueGates": 0
+            },
+            "primary": {
+              "gate": "fp",
+              "code": "factor_gate_mm_early_age_since_first_big_buy_recent"
+            }
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_early_age_since_first_big_buy_recent"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      },
+      {
+        "name": "inactive",
+        "pass": true,
+        "reason": null,
+        "primary": null,
+        "t189SbwBurst": false,
+        "statusUpdate": null,
+        "faProjection": null,
+        "sections": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": true,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 0,
+            "activated": 0,
+            "hit": 0,
+            "blocked": 0,
+            "valueGates": 0
+          },
+          "primary": null
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": true,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 0,
+              "activated": 0,
+              "hit": 0,
+              "blocked": 0,
+              "valueGates": 0
+            },
+            "primary": null
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": false,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      }
+    ],
+    "notes": "M2 gate-layer seam oracle (real JS evaluateFactorPreBuy wrapped as BuyPointCheckService assessed + real gate-layer decideGateLayer/buildGateLayerSection; source fp_arms_boundary.json#arm_mm_early_age_since_first_big_buy_recent__hit; skip+factorCheckArmActivate (armed mode)). prep is synthetic prebuilt {ok:true,snapshot,pull.anchorTickCount=3,capped:false} (mirrors BuyPointCheckService.prepareGateLayer ok shape; no tick->snapshot rebuild). Rust replay calls evaluate_gate_layer_pure + FactorChecksGateKernel + real BuyPointCheckService(prebuilt) + FactorChecksPreBuyJudge with that snapshot, asserts five sections/gateLayer/rows/pass/metaUpdate/activation/usage and zero AF/cheat/BP/TPA service calls for pruned gates."
+  },
+  "expectMode": "exact"
+}

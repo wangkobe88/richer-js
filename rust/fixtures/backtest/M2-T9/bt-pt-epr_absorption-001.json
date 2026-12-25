@@ -1,0 +1,1307 @@
+{
+  "fixtureId": "bt-pt-epr_absorption-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "epr_absorption": [
+        "bt-pt-epr_absorption-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:epr_absorption": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": true,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_epr_absorption_hit",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_epr_absorption_miss",
+        "factors": {
+          "tokenAgeSec": 44,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_45",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_44_999",
+        "factors": {
+          "tokenAgeSec": 44.999,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_1200",
+        "factors": {
+          "tokenAgeSec": 1200,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 1200,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_1200_001",
+        "factors": {
+          "tokenAgeSec": 1200.001,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_25",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_24_999",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 24.999,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_60",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 60,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 60,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_60_001",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 60.001,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_sellStreak_0",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 0,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_curBlockTotal_0_2999",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.2999,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_curSellShare_70_001",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70.001,
+          "curBlockSellBundleDump": 0
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_dump_1",
+        "factors": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 1
+        },
+        "activeRef": "isolate:epr_absorption",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_epr_absorption_hit",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_epr_absorption_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_45",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_44_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_1200",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 1200,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_age_1200_001",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_25",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 25,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_24_999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_60",
+        "result": {
+          "type": "epr_absorption",
+          "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "policy": {
+            "factorCheckArms": "skip",
+            "factorCheckArmActivate": [
+              "epr_abs_fall_stale",
+              "epr_abs_max_block_buy_wallets_low",
+              "epr_abs_mcap_from_peak_high"
+            ],
+            "actFront": "pass",
+            "cheatCheck": "skip",
+            "buyPoint": "stuffingOnly"
+          },
+          "version": "PT333",
+          "snapshot": {
+            "tokenAgeSec": 45,
+            "athVsFloorPct": 100,
+            "maxDrawdownFromPeakPct": 60,
+            "mcapFromPeakPct": 20,
+            "postPeakLowAgeSec": 15,
+            "reboundFromPostPeakLowPct": 2,
+            "upLegNetBnb": 6,
+            "waveBuyerStillLongPct": 65,
+            "sellStreakBlocks": 1,
+            "curBlockTotalBnb": 0.3,
+            "curBlockSellSharePct": 70,
+            "curBlockSellBundleDump": 0
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "stuffingOnly"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_drawdown_60_001",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_sellStreak_0",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_curBlockTotal_0_2999",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_curSellShare_70_001",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_epr_absorption_dump_1",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}

@@ -1,0 +1,1288 @@
+{
+  "fixtureId": "bt-pt-unfired_low_activity-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "unfired_low_activity": [
+        "bt-pt-unfired_low_activity-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:unfired_low_activity": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": true,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_unfired_low_activity_hit",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_unfired_low_activity_miss",
+        "factors": {
+          "actTotalBnb30s": 1.4889999999999999,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_missing_required_key_unfired",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_missing_burst_key_isnull_arm_unfired",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 30000,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "burstWaveSec": 30,
+          "burstWaveBuyN": 3,
+          "burstWaveSellBnb": 0.048
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.048,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_all_five_satisfied",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 30000,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "burstWaveSec": 30,
+          "burstWaveBuyBnb": 0.29,
+          "burstWaveBuyN": 3,
+          "burstWaveSellBnb": 0.048
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_sell_0_049_strict_boundary",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 30000,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "burstWaveSec": 30,
+          "burstWaveBuyBnb": 0.29,
+          "burstWaveBuyN": 3,
+          "burstWaveSellBnb": 0.049
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyBnb": 0.29,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.049,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_key_null_complement_arm",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 30000,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "burstWaveSec": 30,
+          "burstWaveBuyBnb": null,
+          "burstWaveBuyN": 3,
+          "burstWaveSellBnb": 0.049
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyBnb": null,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.049,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_ath_79_999",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_ath_80",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 80,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_tradeCount_35",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_tradeCount_36",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 36
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_489",
+        "factors": {
+          "actTotalBnb30s": 0.489,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "actTraders": 5
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "actTraders": 5,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_49_fail_arm2_ok",
+        "factors": {
+          "actTotalBnb30s": 0.49,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "actTraders": 1
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.49,
+            "actTraders": 1,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_49_arm2_miss",
+        "factors": {
+          "actTotalBnb30s": 0.49,
+          "burstStallMs": 29999.999,
+          "athVsLaunchPct": 79.999,
+          "tradeCount": 35,
+          "actTraders": 2
+        },
+        "activeRef": "isolate:unfired_low_activity",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_unfired_low_activity_hit",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_unfired_low_activity_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_missing_required_key_unfired",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_missing_burst_key_isnull_arm_unfired",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.048,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_all_five_satisfied",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_sell_0_049_strict_boundary",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyBnb": 0.29,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.049,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_burst_key_null_complement_arm",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 30000,
+            "burstWaveSec": 30,
+            "burstWaveBuyBnb": null,
+            "burstWaveBuyN": 3,
+            "burstWaveSellBnb": 0.049,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_ath_79_999",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_ath_80",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_tradeCount_35",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_tradeCount_36",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_489",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.489,
+            "actTraders": 5,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_49_fail_arm2_ok",
+        "result": {
+          "type": "unfired_low_activity",
+          "label": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "policy": {
+            "factorCheckArmExempt": [
+              "act_low"
+            ],
+            "factorCheckArmActivate": [
+              "crowd_buy_in",
+              "rise_leg_absent",
+              "spike_end_entry"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "actTotalBnb30s": 0.49,
+            "actTraders": 1,
+            "burstStallMs": 29999.999,
+            "athVsLaunchPct": 79.999,
+            "tradeCount": 35
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "act_low"
+          ],
+          "fpActiveArms": [
+            "crowd_buy_in",
+            "rise_leg_absent",
+            "spike_end_entry"
+          ],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_boundary_unfired_low_activity_act30_0_49_arm2_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}

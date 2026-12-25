@@ -1,0 +1,448 @@
+{
+  "fixtureId": "bt-arm-mm_exact_roundtrip-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {
+      "mm_exact_roundtrip": [
+        "bt-arm-mm_exact_roundtrip-001"
+      ]
+    },
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "gate_layer_arm",
+    "token": {
+      "token": "0x1111111111111111111111111111111111111111",
+      "symbol": "ARM",
+      "name": "Arm Probe",
+      "platform": "fourmeme",
+      "createdAt": 1700000000,
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "faState": {
+      "totalSupply": 1000000,
+      "platform": "fourmeme",
+      "creatorAddress": "0x2222222222222222222222222222222222222222"
+    },
+    "strategy": {
+      "id": "bt_arm_probe",
+      "name": "BT Arm Probe",
+      "action": "buy"
+    },
+    "signalId": "sig-bt-arm-mm_exact_roundtrip-001",
+    "experimentId": "exp-bt-arm",
+    "prep": {
+      "anchorTickCount": 3,
+      "capped": false
+    },
+    "source": {
+      "file": "fp_arms_boundary.json",
+      "fixtureId": "fp_arms_boundary",
+      "expectId": "arm_mm_exact_roundtrip__hit"
+    },
+    "cases": [
+      {
+        "name": "hit",
+        "policy": {
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip",
+          "factorCheckArms": "skip",
+          "factorCheckArmActivate": [
+            "mm_exact_roundtrip"
+          ]
+        },
+        "snapshot": {
+          "ticks": [
+            {
+              "dt": 400
+            }
+          ],
+          "wallets": [
+            {
+              "maxBuyBnb": 0.2994
+            }
+          ],
+          "buyDerived": {
+            "activity": {
+              "nearTail10BuyN": 3,
+              "nearTail10SellBnb": 0.2
+            }
+          },
+          "cheatDerived": {}
+        },
+        "trendFactors": {
+          "exactRoundTripSellSharePct": 85,
+          "crossWalletExactSellCount": 2
+        }
+      },
+      {
+        "name": "inactive",
+        "policy": {
+          "factorCheckArms": "skip",
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "skip"
+        },
+        "snapshot": {},
+        "trendFactors": {}
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "hit",
+        "pass": false,
+        "reason": "因子门拒买（mm_exact_roundtrip）",
+        "primary": {
+          "gate": "fp",
+          "code": "factor_gate_mm_exact_roundtrip"
+        },
+        "t189SbwBurst": false,
+        "statusUpdate": {
+          "message": "因子门拒买: mm_exact_roundtrip",
+          "reason": "factor_gate_mm_exact_roundtrip"
+        },
+        "faProjection": {
+          "blocked": 1,
+          "reason": "mm_exact_roundtrip"
+        },
+        "sections": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "mm_exact_roundtrip",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "mm_exact_roundtrip"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "anti_cheat",
+                "id": "mm_exact_roundtrip",
+                "label": "反作弊识别·原数买回原数卖回",
+                "value": "原数卖回卖单占比 85%｜跨地址同额配对 2 笔｜同钱包往返钱包占比 —",
+                "line": "exactRoundTripSellSharePct>=85% ∧ crossWalletExactSellCount>=2（卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包=原数往返平仓 / 跨地址=同额配对搬运〕——≥85% 且跨地址同额配对卖单 ≥2 笔：买入的筹码又被原数卖回=对倒刷量——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "mm_exact_roundtrip",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "mm_exact_roundtrip"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": false,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [
+              "mm_exact_roundtrip"
+            ],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 1,
+            "activated": 1,
+            "hit": 1,
+            "blocked": 1,
+            "valueGates": 0
+          },
+          "primary": {
+            "gate": "fp",
+            "code": "factor_gate_mm_exact_roundtrip"
+          }
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "assessed",
+            "pass": false,
+            "reason": "mm_exact_roundtrip",
+            "version": "FP183",
+            "pvp": null,
+            "arms": [
+              "mm_exact_roundtrip"
+            ],
+            "trace": {
+              "fam": "disabled"
+            },
+            "gates": [
+              {
+                "category": "anti_cheat",
+                "id": "mm_exact_roundtrip",
+                "label": "反作弊识别·原数买回原数卖回",
+                "value": "原数卖回卖单占比 85%｜跨地址同额配对 2 笔｜同钱包往返钱包占比 —",
+                "line": "exactRoundTripSellSharePct>=85% ∧ crossWalletExactSellCount>=2（卖单中「原数卖回」占比——卖出 token 量与此前某笔买入 tick 精确相等〔同钱包=原数往返平仓 / 跨地址=同额配对搬运〕——≥85% 且跨地址同额配对卖单 ≥2 笔：买入的筹码又被原数卖回=对倒刷量——激活=policy factorCheckArmActivate）",
+                "hit": true,
+                "code": "mm_exact_roundtrip",
+                "activated": true,
+                "blocked": true,
+                "source": "gate",
+                "group": "fp"
+              }
+            ],
+            "rawHits": [
+              "mm_exact_roundtrip"
+            ],
+            "observe": null
+          },
+          "tpaGate": {
+            "status": "not_reached"
+          },
+          "actFrontGate": {
+            "status": "not_reached"
+          },
+          "cheatCheck": {
+            "status": "not_reached"
+          },
+          "buyPoint": {
+            "status": "not_reached"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": false,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [
+                "mm_exact_roundtrip"
+              ],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 1,
+              "activated": 1,
+              "hit": 1,
+              "blocked": 1,
+              "valueGates": 0
+            },
+            "primary": {
+              "gate": "fp",
+              "code": "factor_gate_mm_exact_roundtrip"
+            }
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [
+            "mm_exact_roundtrip"
+          ],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      },
+      {
+        "name": "inactive",
+        "pass": true,
+        "reason": null,
+        "primary": null,
+        "t189SbwBurst": false,
+        "statusUpdate": null,
+        "faProjection": null,
+        "sections": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          }
+        },
+        "gateLayer": {
+          "v": "GL2",
+          "source": "memory",
+          "pass": true,
+          "pointType": null,
+          "snapshot": {
+            "anchorTickCount": 3,
+            "capped": false,
+            "complete": true
+          },
+          "activation": {
+            "fp": "skip",
+            "fpExempt": [],
+            "fpActiveArms": [],
+            "tpa": "skip",
+            "af": "pass",
+            "cheat": "skip",
+            "cheatRuleset": "g23",
+            "bp": "skip"
+          },
+          "summary": {
+            "total": 0,
+            "activated": 0,
+            "hit": 0,
+            "blocked": 0,
+            "valueGates": 0
+          },
+          "primary": null
+        },
+        "metaUpdate": {
+          "factorCheck": {
+            "status": "policy_pass",
+            "policy": "factorCheckArms:skip",
+            "pass": true,
+            "gates": []
+          },
+          "tpaGate": {
+            "status": "policy_pass",
+            "policy": "tpaCheck:skip"
+          },
+          "actFrontGate": {
+            "status": "policy_pass",
+            "policy": "actFront:pass"
+          },
+          "cheatCheck": {
+            "status": "policy_pass",
+            "policy": "cheatCheck:skip",
+            "levels": {
+              "stallBurstWave": null
+            }
+          },
+          "buyPoint": {
+            "status": "policy_pass",
+            "policy": "buyPoint:skip"
+          },
+          "gateLayer": {
+            "v": "GL2",
+            "source": "memory",
+            "pass": true,
+            "pointType": null,
+            "snapshot": {
+              "anchorTickCount": 3,
+              "capped": false,
+              "complete": true
+            },
+            "activation": {
+              "fp": "skip",
+              "fpExempt": [],
+              "fpActiveArms": [],
+              "tpa": "skip",
+              "af": "pass",
+              "cheat": "skip",
+              "cheatRuleset": "g23",
+              "bp": "skip"
+            },
+            "summary": {
+              "total": 0,
+              "activated": 0,
+              "hit": 0,
+              "blocked": 0,
+              "valueGates": 0
+            },
+            "primary": null
+          }
+        },
+        "activation": {
+          "fp": "skip",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "skip",
+          "cheatRuleset": "g23",
+          "bp": "skip"
+        },
+        "usage": {
+          "fp": false,
+          "tpa": false,
+          "af": false,
+          "cheat": false,
+          "bp": false
+        }
+      }
+    ],
+    "notes": "M2 gate-layer seam oracle (real JS evaluateFactorPreBuy wrapped as BuyPointCheckService assessed + real gate-layer decideGateLayer/buildGateLayerSection; source fp_arms_boundary.json#arm_mm_exact_roundtrip__hit; skip+factorCheckArmActivate (armed mode)). prep is synthetic prebuilt {ok:true,snapshot,pull.anchorTickCount=3,capped:false} (mirrors BuyPointCheckService.prepareGateLayer ok shape; no tick->snapshot rebuild). Rust replay calls evaluate_gate_layer_pure + FactorChecksGateKernel + real BuyPointCheckService(prebuilt) + FactorChecksPreBuyJudge with that snapshot, asserts five sections/gateLayer/rows/pass/metaUpdate/activation/usage and zero AF/cheat/BP/TPA service calls for pruned gates."
+  },
+  "expectMode": "exact"
+}

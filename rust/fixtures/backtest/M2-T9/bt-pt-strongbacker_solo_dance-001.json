@@ -1,0 +1,275 @@
+{
+  "fixtureId": "bt-pt-strongbacker_solo_dance-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {
+      "strongbacker_solo_dance": [
+        "bt-pt-strongbacker_solo_dance-001"
+      ]
+    },
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "kind": "point_type_classify",
+    "activeTables": {
+      "isolate:strongbacker_solo_dance": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": true,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": false,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    },
+    "cases": [
+      {
+        "name": "pt_truth_strongbacker_solo_dance_hit",
+        "factors": {
+          "quietSpanMs": 60000,
+          "quietSurgeBuyBnb": 0.4,
+          "quietSurgeSec": 30,
+          "quietExitVsLaunchPct": 0,
+          "currentVsLaunchPct": 0.001,
+          "quietExitBigBuyers": 1,
+          "quietExitLatchHoldPct": 0.001,
+          "quietExitEndWithSell": 1,
+          "actTotalBnb60Ex15": 0.05,
+          "quietExitOthersBuyBnb": 0.3,
+          "quietSurgeSellBnb": 0.05,
+          "actTotalBnb": 0.1,
+          "tokenAgeSec": 15,
+          "launchBundleClusterSize": 9.999,
+          "launchSellBundleClusterSize": 9.999,
+          "launchBuyBundleWaves": 1.999,
+          "cheatCrewBuyBnb": 0
+        },
+        "activeRef": "isolate:strongbacker_solo_dance",
+        "result": {
+          "type": "strongbacker_solo_dance",
+          "label": "一个钱包的独舞：独自持大仓不全卖出的强庄爆拉币",
+          "policy": {
+            "actFront": "pass",
+            "cheatCheck": "g23NoE",
+            "factorCheckArmExempt": [
+              "fam_holding_thin",
+              "oversell_residual"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "quietSpanMs": 60000,
+            "quietSurgeBuyBnb": 0.4,
+            "quietSurgeSec": 30,
+            "quietExitVsLaunchPct": 0,
+            "currentVsLaunchPct": 0.001,
+            "quietExitBigBuyers": 1,
+            "quietExitLatchHoldPct": 0.001,
+            "quietExitEndWithSell": 1,
+            "actTotalBnb60Ex15": 0.05,
+            "quietExitOthersBuyBnb": 0.3,
+            "quietSurgeSellBnb": 0.05,
+            "actTotalBnb": 0.1,
+            "tokenAgeSec": 15,
+            "launchBundleClusterSize": 9.999,
+            "launchSellBundleClusterSize": 9.999,
+            "launchBuyBundleWaves": 1.999,
+            "cheatCrewBuyBnb": 0
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "fam_holding_thin",
+            "oversell_residual"
+          ],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoE",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_strongbacker_solo_dance_miss",
+        "factors": {
+          "quietSpanMs": 59999,
+          "quietSurgeBuyBnb": 0.4,
+          "quietSurgeSec": 30,
+          "quietExitVsLaunchPct": 0,
+          "currentVsLaunchPct": 0.001,
+          "quietExitBigBuyers": 1,
+          "quietExitLatchHoldPct": 0.001,
+          "quietExitEndWithSell": 1,
+          "actTotalBnb60Ex15": 0.05,
+          "quietExitOthersBuyBnb": 0.3,
+          "quietSurgeSellBnb": 0.05,
+          "actTotalBnb": 0.1,
+          "tokenAgeSec": 15,
+          "launchBundleClusterSize": 9.999,
+          "launchSellBundleClusterSize": 9.999,
+          "launchBuyBundleWaves": 1.999,
+          "cheatCrewBuyBnb": 0
+        },
+        "activeRef": "isolate:strongbacker_solo_dance",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "pt_truth_strongbacker_solo_dance_hit",
+        "result": {
+          "type": "strongbacker_solo_dance",
+          "label": "一个钱包的独舞：独自持大仓不全卖出的强庄爆拉币",
+          "policy": {
+            "actFront": "pass",
+            "cheatCheck": "g23NoE",
+            "factorCheckArmExempt": [
+              "fam_holding_thin",
+              "oversell_residual"
+            ]
+          },
+          "version": "PT333",
+          "snapshot": {
+            "quietSpanMs": 60000,
+            "quietSurgeBuyBnb": 0.4,
+            "quietSurgeSec": 30,
+            "quietExitVsLaunchPct": 0,
+            "currentVsLaunchPct": 0.001,
+            "quietExitBigBuyers": 1,
+            "quietExitLatchHoldPct": 0.001,
+            "quietExitEndWithSell": 1,
+            "actTotalBnb60Ex15": 0.05,
+            "quietExitOthersBuyBnb": 0.3,
+            "quietSurgeSellBnb": 0.05,
+            "actTotalBnb": 0.1,
+            "tokenAgeSec": 15,
+            "launchBundleClusterSize": 9.999,
+            "launchSellBundleClusterSize": 9.999,
+            "launchBuyBundleWaves": 1.999,
+            "cheatCrewBuyBnb": 0
+          }
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [
+            "fam_holding_thin",
+            "oversell_residual"
+          ],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "pass",
+          "cheat": "active",
+          "cheatRuleset": "g23NoE",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": false,
+          "cheat": true,
+          "bp": true
+        }
+      },
+      {
+        "name": "pt_truth_strongbacker_solo_dance_miss",
+        "result": {
+          "type": "normal",
+          "label": "未归入任何类型（丢弃不交易）",
+          "policy": {},
+          "version": "PT333",
+          "snapshot": {}
+        },
+        "activation": {
+          "fp": "all",
+          "fpExempt": [],
+          "fpActiveArms": [],
+          "tpa": "skip",
+          "af": "active",
+          "cheat": "active",
+          "cheatRuleset": "g23",
+          "bp": "full"
+        },
+        "usage": {
+          "fp": true,
+          "tpa": false,
+          "af": true,
+          "cheat": true,
+          "bp": true
+        }
+      }
+    ],
+    "notes": "Real JS point-type-router.classifyPointType + core/gate-layer resolveGateActivation/gateUsage; inputs from classify_point_truth (re-executed, truth cross-checked). Rust replay runs the M2 backtest classifier (richer_strategy::classify_point_type) and M3 gate-layer activation/gate_usage."
+  },
+  "expectMode": "exact"
+}
