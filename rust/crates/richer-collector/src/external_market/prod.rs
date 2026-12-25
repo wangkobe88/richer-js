@@ -292,6 +292,15 @@ impl AnkrWatcherClient {
                 cfg.ping_interval_ms = p;
             }
         }
+        Self::from_config(cfg, clock)
+    }
+
+    /// Build from an explicit `AnkrWsClientConfig` (lets production forward
+    /// JS watcher tunables: heartbeat/rpcTimeout/subAck/reconnect windows).
+    pub fn from_config(
+        cfg: AnkrWsClientConfig,
+        clock: Rc<dyn Clock>,
+    ) -> Result<Self, String> {
         let client = AnkrWsClient::new(cfg, clock.clone())?;
         let timer = SimpleTimer::new(clock.clone());
         Ok(Self {
@@ -452,6 +461,49 @@ impl WatcherClientHandle {
         Ok(Self::new(inner))
     }
 
+    /// Production constructor forwarding JS watcher tunables (`pingIntervalMs`
+    /// + `heartbeatMs`/`rpcTimeoutMs`/`subAckMs`/`reconnectMinMs`/
+    /// `reconnectMaxMs`) into `AnkrWsClientConfig`.
+    pub fn production_with_watcher_config(
+        cfg: &WatcherConfig,
+        ws_url: &str,
+        clock: Rc<dyn Clock>,
+    ) -> Result<Self, String> {
+        let mut client_cfg = AnkrWsClientConfig::with_defaults(ws_url);
+        if cfg.ping_interval_ms.is_finite() && cfg.ping_interval_ms > 0.0 {
+            client_cfg.ping_interval_ms = cfg.ping_interval_ms;
+        }
+        if let Some(v) = cfg.heartbeat_ms {
+            if v.is_finite() && v >= 0.0 {
+                client_cfg.heartbeat_ms = v;
+            }
+        }
+        if let Some(v) = cfg.rpc_timeout_ms {
+            if v.is_finite() && v >= 0.0 {
+                client_cfg.rpc_timeout_ms = v;
+            }
+        }
+        if let Some(v) = cfg.sub_ack_ms {
+            if v.is_finite() && v >= 0.0 {
+                client_cfg.sub_ack_ms = v;
+            }
+        }
+        if let Some(v) = cfg.reconnect_min_ms {
+            if v.is_finite() && v >= 0.0 {
+                client_cfg.reconnect_min_ms = v;
+            }
+        }
+        if let Some(v) = cfg.reconnect_max_ms {
+            if v.is_finite() && v >= 0.0 {
+                client_cfg.reconnect_max_ms = v;
+            }
+        }
+        let inner = Rc::new(RefCell::new(AnkrWatcherClient::from_config(
+            client_cfg, clock,
+        )?));
+        Ok(Self::new(inner))
+    }
+
     /// Drive transport + timers. Returns newly drained notifications so the
     /// caller can feed `watcher.on_client_notification(name, &log)`.
     pub fn pump(&self, now_ms: f64) -> Vec<(String, Value)> {
@@ -561,10 +613,10 @@ pub fn resolve_prod_watcher_urls(
         } else if let Some(env_ws_val) = env_ws {
             resolve_ankr_urls_from_env(&BSC, Some(env_ws_val))?.http_url
         } else {
-            return Err(format!(
-                "外盘 HTTP RPC 端点无法解析（后端 key 缺失或 ANKR_WS_URL 格式不符: {}）",
-                crate::external_market::ankr_ws_client::mask_ws_url(&ws_url)
-            ));
+            return Err(
+                "外盘 HTTP RPC 端点无法解析（未提供显式 httpUrl，且 ANKR_HTTP_RPC_URL / ANKR_WS_URL 均无法推导出端点）"
+                    .to_string(),
+            );
         }
     };
     Ok((ws_url, http_url))
@@ -588,7 +640,8 @@ pub fn build_production_watcher(
 ) -> Result<(ExternalMarketWatcher, WatcherClientHandle), String> {
     let (ws_url, http_url) = resolve_prod_watcher_urls(&cfg, env)?;
     let provider = prod_evm_rpc(&http_url);
-    let handle = WatcherClientHandle::production(&ws_url, Some(cfg.ping_interval_ms), clock.clone())?;
+    let handle =
+        WatcherClientHandle::production_with_watcher_config(&cfg, &ws_url, clock.clone())?;
     let watcher = ExternalMarketWatcher::new(
         cfg,
         experiment_id,

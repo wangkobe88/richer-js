@@ -407,6 +407,45 @@ pub trait ChainRpc {
         self.get_logs(&[address.to_string()], from_block, to_block, topic0)
     }
     fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String>;
+    /// Flap `TokenQuoteSet` startup replay head lookup (JS quote backfill
+    /// provider: `quoteRate.backfillRpcUrl` / `_resolveBackfillRpcUrl`).
+    fn quote_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.get_block_number()
+    }
+    /// Flap `TokenQuoteSet` startup replay `eth_getLogs` (single portal
+    /// address; JS quote backfill provider).
+    fn quote_backfill_get_logs_single(
+        &mut self,
+        address: &str,
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.get_logs_single(address, from_block, to_block, topic0)
+    }
+    /// TokenCreate startup backfill head lookup (JS
+    /// `tokenCreateBackfill.rpcUrl` / `_resolveTokenCreateBackfillRpcUrl`).
+    fn token_create_backfill_block_number(&mut self) -> Result<u64, String> {
+        self.get_block_number()
+    }
+    /// TokenCreate startup backfill `eth_getLogs` (JS token-create provider).
+    fn token_create_backfill_get_logs(
+        &mut self,
+        addresses: &[String],
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        self.get_logs(addresses, from_block, to_block, topic0)
+    }
+    /// TokenCreate startup backfill block timestamp lookup (JS token-create
+    /// provider `provider.getBlock`).
+    fn token_create_backfill_block_timestamp_sec(
+        &mut self,
+        block: u64,
+    ) -> Result<Option<f64>, String> {
+        self.get_block_timestamp_sec(block)
+    }
 }
 
 /// Chain RPC where every call fails (offline default).

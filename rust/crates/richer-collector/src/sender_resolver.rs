@@ -349,6 +349,13 @@ impl SenderResolver {
         self.provider_factory = Some(f);
     }
 
+    /// Whether a provider factory has already been injected (used by
+    /// `CollectorRuntime::build` to auto-wire production curl providers only
+    /// when the host did not supply one).
+    pub fn has_provider_factory(&self) -> bool {
+        self.provider_factory.is_some()
+    }
+
     /// Earliest pending timer due time (retry timers + idle-waiter deadlines).
     pub fn next_timer_due(&self) -> Option<f64> {
         let mut best: Option<f64> = None;
@@ -1818,7 +1825,11 @@ fn host_of_url(u: &str) -> String {
         Some(p) => &u[p + 3..],
         None => u,
     };
-    let host = without_scheme.split('/').next().unwrap_or("");
+    let authority = without_scheme
+        .split(|c| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    let host = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
     if host.is_empty() {
         "unknown".to_string()
     } else {

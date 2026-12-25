@@ -222,7 +222,13 @@ fn host_of_url(u: &str) -> String {
         Some(p) => &u[p + 3..],
         None => u,
     };
-    let host = without_scheme.split('/').next().unwrap_or("");
+    // Keep authority host[:port] only: strip path/query/fragment and any
+    // userinfo (`user:pass@host`) so credentials/keys never reach logs.
+    let authority = without_scheme
+        .split(|c| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    let host = authority.rsplit_once('@').map(|(_, h)| h).unwrap_or(authority);
     if host.is_empty() {
         "unknown".to_string()
     } else {
@@ -380,7 +386,16 @@ fn block_tag_str(block: BlockTag) -> String {
     }
 }
 
+fn require_abi_words(data: &str, words: usize, label: &str) -> Result<(), String> {
+    let bytes = data_bytes(data)?;
+    if bytes.len() != words * 32 {
+        return Err(format!("invalid {label} result"));
+    }
+    Ok(())
+}
+
 fn decode_address_result(data: &str) -> Result<String, String> {
+    require_abi_words(data, 1, "address")?;
     let vals = abi_decode(&[AbiType::Address], data)?;
     match vals.first() {
         Some(AbiValue::Address(a)) => Ok(a.clone()),
@@ -389,6 +404,7 @@ fn decode_address_result(data: &str) -> Result<String, String> {
 }
 
 fn decode_uint_result(data: &str) -> Result<String, String> {
+    require_abi_words(data, 1, "uint")?;
     let vals = abi_decode(&[AbiType::Uint256], data)?;
     match vals.first() {
         Some(AbiValue::Uint(u)) => Ok(u.clone()),
@@ -397,6 +413,7 @@ fn decode_uint_result(data: &str) -> Result<String, String> {
 }
 
 fn decode_bool_result(data: &str) -> Result<bool, String> {
+    require_abi_words(data, 1, "bool")?;
     let vals = abi_decode(&[AbiType::Bool], data)?;
     match vals.first() {
         Some(AbiValue::Bool(b)) => Ok(*b),
@@ -408,10 +425,17 @@ fn data_bytes(data: &str) -> Result<Vec<u8>, String> {
     hex_decode(data)
 }
 
-fn word_at(bytes: &[u8], idx: usize) -> Option<&[u8]> {
-    let start = idx.checked_mul(32)?;
-    let end = start.checked_add(32)?;
-    bytes.get(start..end)
+fn word_to_usize_checked(w: &[u8]) -> Result<usize, String> {
+    if w.len() < 32 {
+        return Err("word out-of-bounds".to_string());
+    }
+    if w[..24].iter().any(|&b| b != 0) {
+        return Err("uint exceeds usize".to_string());
+    }
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&w[24..32]);
+    let v = u64::from_be_bytes(b);
+    usize::try_from(v).map_err(|_| "uint exceeds usize".to_string())
 }
 
 fn word_to_u256_word(w: &[u8]) -> U256 {
@@ -440,34 +464,62 @@ fn decode_uint_array(data: &str) -> Result<Vec<String>, String> {
     if bytes.len() < 64 {
         return Err("invalid uint[] result".to_string());
     }
-    let offset = word_to_low_u64(&bytes[..32]) as usize;
+    let offset = word_to_usize_checked(&bytes[..32])
+        .map_err(|_| "invalid uint[] offset".to_string())?;
+    if offset % 32 != 0 {
+        return Err("invalid uint[] offset alignment".to_string());
+    }
     let len_end = offset
         .checked_add(32)
         .ok_or_else(|| "uint[] offset overflow".to_string())?;
     if len_end > bytes.len() {
         return Err("invalid uint[] offset".to_string());
     }
-    let len = word_to_low_u64(&bytes[offset..len_end]) as usize;
+    let len = word_to_usize_checked(&bytes[offset..len_end])
+        .map_err(|_| "invalid uint[] length".to_string())?;
+    let data_start = len_end;
+    let data_bytes_len = len
+        .checked_mul(32)
+        .ok_or_else(|| "uint[] length overflow".to_string())?;
+    let data_end = data_start
+        .checked_add(data_bytes_len)
+        .ok_or_else(|| "uint[] length overflow".to_string())?;
+    if data_end > bytes.len() {
+        return Err("invalid uint[] length".to_string());
+    }
+    if data_end != bytes.len() {
+        return Err("trailing data in uint[] result".to_string());
+    }
     let mut out = Vec::with_capacity(len);
     for i in 0..len {
-        let w = word_at(&bytes, (len_end / 32) + i)
-            .ok_or_else(|| "invalid uint[] length".to_string())?;
+        let start = data_start + i * 32;
+        let w = &bytes[start..start + 32];
         out.push(word_to_dec(w));
     }
     Ok(out)
 }
 
+fn sign_extend_int24(low: u32) -> i64 {
+    let v = low & 0x00ff_ffff;
+    if v & 0x0080_0000 != 0 {
+        (v | 0xff00_0000) as i32 as i64
+    } else {
+        v as i64
+    }
+}
+
 fn decode_slot0(data: &str) -> Result<Slot0, String> {
     let bytes = data_bytes(data)?;
-    if bytes.len() < 7 * 32 {
+    if bytes.len() != 7 * 32 {
         return Err("invalid slot0 result".to_string());
     }
+    // Uniswap/PancakeSwap V3 `slot0()` ABI layout (7 x 32-byte words):
+    // 0 sqrtPriceX96(uint160), 1 tick(int24), 2 observationIndex(uint16),
+    // 3 observationCardinality(uint16), 4 observationCardinalityNext(uint16),
+    // 5 feeProtocol(uint8), 6 unlocked(bool).
     let sqrt = word_to_u256_word(&bytes[0..32]);
-    // int24 sign-extended word: low 4 bytes interpreted as i32.
-    let tick_raw = u32::from_be_bytes([
-        bytes[28], bytes[29], bytes[30], bytes[31],
-    ]);
-    let tick = tick_raw as i32 as i64;
+    let tick_low = word_to_low_u64(&bytes[32..64]) as u32;
+    let tick = sign_extend_int24(tick_low);
     let observation_index = word_to_low_u64(&bytes[64..96]) as u16;
     let observation_cardinality = word_to_low_u64(&bytes[96..128]) as u16;
     let observation_cardinality_next = word_to_low_u64(&bytes[128..160]) as u16;
@@ -486,13 +538,17 @@ fn decode_slot0(data: &str) -> Result<Slot0, String> {
 
 fn decode_observations(data: &str) -> Result<Observations, String> {
     let bytes = data_bytes(data)?;
-    if bytes.len() < 4 * 32 {
+    if bytes.len() != 4 * 32 {
         return Err("invalid observations result".to_string());
     }
+    // JS ABI: `(uint32 blockTimestamp, uint56 tickCumulative,
+    // uint56 secondsPerLiquidityCumulativeX128, bool initialized)`;
+    // mask each unsigned integer to its ABI width like ethers does.
     Ok(Observations {
-        block_timestamp: word_to_low_u64(&bytes[0..32]) as u32,
-        tick_cumulative: word_to_low_u64(&bytes[32..64]),
-        seconds_per_liquidity_cumulative_x128: word_to_low_u64(&bytes[64..96]),
+        block_timestamp: (word_to_low_u64(&bytes[0..32]) & 0xffff_ffff) as u32,
+        tick_cumulative: word_to_low_u64(&bytes[32..64]) & 0x00ff_ffff_ffff_ffff,
+        seconds_per_liquidity_cumulative_x128: word_to_low_u64(&bytes[64..96])
+            & 0x00ff_ffff_ffff_ffff,
         initialized: word_to_low_u64(&bytes[96..128]) != 0,
     })
 }
@@ -507,10 +563,20 @@ fn decode_observations(data: &str) -> Result<Observations, String> {
 pub struct CurlRpc {
     pub rpc_url: String,
     pub helper_url: Option<String>,
+    /// Legacy general logs endpoint (`with_logs_url`); used as fallback for
+    /// quote/token-create backfill clients and direct `get_logs*` calls.
     pub logs_url: Option<String>,
+    /// Independent Flap quote-rate backfill provider (JS
+    /// `quoteRate.backfillRpcUrl` / `_resolveBackfillRpcUrl`).
+    pub quote_backfill_url: Option<String>,
+    /// Independent TokenCreate startup backfill provider (JS
+    /// `tokenCreateBackfill.rpcUrl` / `_resolveTokenCreateBackfillRpcUrl`).
+    pub token_create_backfill_url: Option<String>,
     client: RpcClient,
     helper_client: Option<RpcClient>,
     logs_client: Option<RpcClient>,
+    quote_backfill_client: Option<RpcClient>,
+    token_create_backfill_client: Option<RpcClient>,
 }
 
 impl CurlRpc {
@@ -524,6 +590,10 @@ impl CurlRpc {
             helper_client: None,
             logs_url: None,
             logs_client: None,
+            quote_backfill_url: None,
+            quote_backfill_client: None,
+            token_create_backfill_url: None,
+            token_create_backfill_client: None,
         }
     }
 
@@ -539,6 +609,10 @@ impl CurlRpc {
             helper_client: None,
             logs_url: None,
             logs_client: None,
+            quote_backfill_url: None,
+            quote_backfill_client: None,
+            token_create_backfill_url: None,
+            token_create_backfill_client: None,
         }
     }
 
@@ -585,6 +659,55 @@ impl CurlRpc {
         self
     }
 
+    /// Route Flap `TokenQuoteSet` startup replay reads to a dedicated provider
+    /// (JS `quoteRate.backfillRpcUrl`) independent of TokenCreate backfill.
+    pub fn with_quote_backfill_url(mut self, url: impl Into<String>) -> Self {
+        let u = url.into();
+        self.quote_backfill_client =
+            Some(RpcClient::with_curl(u.clone()).with_timeout_ms(72_000));
+        self.quote_backfill_url = Some(u);
+        self
+    }
+
+    pub fn with_quote_backfill_transport(
+        mut self,
+        url: impl Into<String>,
+        transport: Box<dyn JsonRpcTransport>,
+    ) -> Self {
+        let u = url.into();
+        self.quote_backfill_client =
+            Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
+        self.quote_backfill_url = Some(u);
+        self
+    }
+
+    /// Route TokenCreate startup backfill reads to a dedicated provider (JS
+    /// `tokenCreateBackfill.rpcUrl`) independent of Flap quote backfill.
+    pub fn with_token_create_backfill_url(mut self, url: impl Into<String>) -> Self {
+        let u = url.into();
+        self.token_create_backfill_client =
+            Some(RpcClient::with_curl(u.clone()).with_timeout_ms(72_000));
+        self.token_create_backfill_url = Some(u.clone());
+        // Legacy observable field follows the TokenCreate backfill override
+        // (the only production multi-address getLogs caller); quote backfill
+        // stays independent and never overwrites this.
+        self.logs_url = Some(u);
+        self
+    }
+
+    pub fn with_token_create_backfill_transport(
+        mut self,
+        url: impl Into<String>,
+        transport: Box<dyn JsonRpcTransport>,
+    ) -> Self {
+        let u = url.into();
+        self.token_create_backfill_client =
+            Some(RpcClient::new(u.clone(), transport).with_timeout_ms(72_000));
+        self.token_create_backfill_url = Some(u.clone());
+        self.logs_url = Some(u);
+        self
+    }
+
     fn helper(&self) -> &RpcClient {
         match &self.helper_client {
             Some(c) => c,
@@ -592,11 +715,30 @@ impl CurlRpc {
         }
     }
 
-    fn logs(&self) -> &RpcClient {
-        match &self.logs_client {
-            Some(c) => c,
-            None => &self.client,
-        }
+    fn quote_backfill(&self) -> &RpcClient {
+        self.quote_backfill_client
+            .as_ref()
+            .or(self.logs_client.as_ref())
+            .unwrap_or(&self.client)
+    }
+
+    fn token_create_backfill(&self) -> &RpcClient {
+        self.token_create_backfill_client
+            .as_ref()
+            .or(self.logs_client.as_ref())
+            .unwrap_or(&self.client)
+    }
+
+    /// Effective Flap quote-backfill endpoint URL (never log this in
+    /// production; exposed for adapter routing tests).
+    pub fn quote_backfill_endpoint(&self) -> &str {
+        &self.quote_backfill().url
+    }
+
+    /// Effective TokenCreate-backfill endpoint URL (never log this in
+    /// production; exposed for adapter routing tests).
+    pub fn token_create_backfill_endpoint(&self) -> &str {
+        &self.token_create_backfill().url
     }
 
     pub fn rpc_call(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -651,6 +793,7 @@ impl ChainRpc for CurlRpc {
         let data = calldata("getTokenInfo(address)", &words);
         let tag = block_tag.map(block_tag_hex);
         let raw = self.call_helper_data(TOKEN_MANAGER_HELPER3, &data, tag.as_deref())?;
+        require_abi_words(&raw, 12, "getTokenInfo")?;
         let vals = abi_decode(
             &[
                 AbiType::Uint256,
@@ -703,6 +846,7 @@ impl ChainRpc for CurlRpc {
         let words = [encode_address_word(token)?];
         let data = calldata("_tokenInfos(address)", &words);
         let raw = self.call_data(&crate::config::FM_DEFAULT_TOKEN_MANAGER_V2, &data, None)?;
+        require_abi_words(&raw, 13, "_tokenInfos")?;
         let vals = abi_decode(
             &[
                 AbiType::Address,
@@ -757,7 +901,7 @@ impl ChainRpc for CurlRpc {
         let data = calldata("getReserves()", &[]);
         let raw = self.call_data(pair, &data, None)?;
         let bytes = data_bytes(&raw)?;
-        if bytes.len() < 64 {
+        if bytes.len() != 96 {
             return Err("invalid getReserves result".to_string());
         }
         let r0 = word_to_dec(&bytes[0..32]);
@@ -836,12 +980,7 @@ impl ChainRpc for CurlRpc {
     }
 
     fn get_block_number(&mut self) -> Result<u64, String> {
-        let res = self.client.call("eth_blockNumber", json!([]))?;
-        let n = parse_quantity(Some(&res));
-        if !n.is_finite() || n < 0.0 {
-            return Err("invalid blockNumber".to_string());
-        }
-        Ok(n as u64)
+        block_number_on(&self.client)
     }
 
     fn get_logs(
@@ -851,24 +990,14 @@ impl ChainRpc for CurlRpc {
         to_block: u64,
         topic0: &str,
     ) -> Result<Vec<RawLog>, String> {
-        let addr_v = Value::Array(
-            addresses
-                .iter()
-                .map(|a| Value::String(a.clone()))
-                .collect(),
-        );
-        let filter = json!({
-            "address": addr_v,
-            "fromBlock": format!("0x{:x}", from_block),
-            "toBlock": format!("0x{:x}", to_block),
-            "topics": [topic0],
-        });
-        let res = self.logs().call("eth_getLogs", json!([filter]))?;
-        match res {
-            Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
-            Value::Null => Ok(Vec::new()),
-            other => Err(format!("无效 getLogs 结果: {}", other)),
-        }
+        // JS token-create backfill provider (multi-address getLogs).
+        get_logs_on(
+            self.token_create_backfill(),
+            addresses,
+            from_block,
+            to_block,
+            topic0,
+        )
     }
 
     fn get_logs_single(
@@ -878,37 +1007,128 @@ impl ChainRpc for CurlRpc {
         to_block: u64,
         topic0: &str,
     ) -> Result<Vec<RawLog>, String> {
-        let filter = json!({
-            "address": address,
-            "fromBlock": format!("0x{:x}", from_block),
-            "toBlock": format!("0x{:x}", to_block),
-            "topics": [topic0],
-        });
-        let res = self.logs().call("eth_getLogs", json!([filter]))?;
-        match res {
-            Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
-            Value::Null => Ok(Vec::new()),
-            other => Err(format!("无效 getLogs 结果: {}", other)),
-        }
+        // JS Flap quote-set replay provider (single portal address).
+        get_logs_single_on(self.quote_backfill(), address, from_block, to_block, topic0)
     }
 
     fn get_block_timestamp_sec(&mut self, block: u64) -> Result<Option<f64>, String> {
-        let tag = format!("0x{:x}", block);
-        let res = self
-            .logs()
-            .call("eth_getBlockByNumber", json!([tag, false]))?;
-        if res.is_null() {
-            return Ok(None);
-        }
-        let ts = res
-            .get("timestamp")
-            .ok_or_else(|| "block timestamp missing".to_string())?;
-        let n = parse_quantity(Some(ts));
-        if !n.is_finite() {
-            return Err("invalid block timestamp".to_string());
-        }
-        Ok(Some(n))
+        // JS token-create backfill `provider.getBlock` path.
+        get_block_timestamp_sec_on(self.token_create_backfill(), block)
     }
+
+    fn quote_backfill_block_number(&mut self) -> Result<u64, String> {
+        block_number_on(self.quote_backfill())
+    }
+
+    fn quote_backfill_get_logs_single(
+        &mut self,
+        address: &str,
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        get_logs_single_on(self.quote_backfill(), address, from_block, to_block, topic0)
+    }
+
+    fn token_create_backfill_block_number(&mut self) -> Result<u64, String> {
+        block_number_on(self.token_create_backfill())
+    }
+
+    fn token_create_backfill_get_logs(
+        &mut self,
+        addresses: &[String],
+        from_block: u64,
+        to_block: u64,
+        topic0: &str,
+    ) -> Result<Vec<RawLog>, String> {
+        get_logs_on(
+            self.token_create_backfill(),
+            addresses,
+            from_block,
+            to_block,
+            topic0,
+        )
+    }
+
+    fn token_create_backfill_block_timestamp_sec(
+        &mut self,
+        block: u64,
+    ) -> Result<Option<f64>, String> {
+        get_block_timestamp_sec_on(self.token_create_backfill(), block)
+    }
+}
+
+fn block_number_on(client: &RpcClient) -> Result<u64, String> {
+    let res = client.call("eth_blockNumber", json!([]))?;
+    let n = parse_quantity(Some(&res));
+    if !n.is_finite() || n < 0.0 {
+        return Err("invalid blockNumber".to_string());
+    }
+    Ok(n as u64)
+}
+
+fn get_logs_on(
+    client: &RpcClient,
+    addresses: &[String],
+    from_block: u64,
+    to_block: u64,
+    topic0: &str,
+) -> Result<Vec<RawLog>, String> {
+    let addr_v = Value::Array(
+        addresses
+            .iter()
+            .map(|a| Value::String(a.clone()))
+            .collect(),
+    );
+    let filter = json!({
+        "address": addr_v,
+        "fromBlock": format!("0x{:x}", from_block),
+        "toBlock": format!("0x{:x}", to_block),
+        "topics": [topic0],
+    });
+    let res = client.call("eth_getLogs", json!([filter]))?;
+    match res {
+        Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
+        Value::Null => Ok(Vec::new()),
+        other => Err(format!("无效 getLogs 结果: {}", other)),
+    }
+}
+
+fn get_logs_single_on(
+    client: &RpcClient,
+    address: &str,
+    from_block: u64,
+    to_block: u64,
+    topic0: &str,
+) -> Result<Vec<RawLog>, String> {
+    let filter = json!({
+        "address": address,
+        "fromBlock": format!("0x{:x}", from_block),
+        "toBlock": format!("0x{:x}", to_block),
+        "topics": [topic0],
+    });
+    let res = client.call("eth_getLogs", json!([filter]))?;
+    match res {
+        Value::Array(a) => Ok(a.iter().map(RawLog::from_value).collect()),
+        Value::Null => Ok(Vec::new()),
+        other => Err(format!("无效 getLogs 结果: {}", other)),
+    }
+}
+
+fn get_block_timestamp_sec_on(client: &RpcClient, block: u64) -> Result<Option<f64>, String> {
+    let tag = format!("0x{:x}", block);
+    let res = client.call("eth_getBlockByNumber", json!([tag, false]))?;
+    if res.is_null() {
+        return Ok(None);
+    }
+    let ts = res
+        .get("timestamp")
+        .ok_or_else(|| "block timestamp missing".to_string())?;
+    let n = parse_quantity(Some(ts));
+    if !n.is_finite() {
+        return Err("invalid block timestamp".to_string());
+    }
+    Ok(Some(n))
 }
 
 fn map_rpc_err(e: String) -> RpcError {
@@ -921,15 +1141,7 @@ fn u256_to_dec(v: &U256) -> String {
 
 impl EvmRpc for CurlRpc {
     fn block_number(&self) -> Result<u64, RpcError> {
-        let res = self
-            .client
-            .call("eth_blockNumber", json!([]))
-            .map_err(map_rpc_err)?;
-        let n = parse_quantity(Some(&res));
-        if !n.is_finite() || n < 0.0 {
-            return Err(RpcError::new("invalid blockNumber"));
-        }
-        Ok(n as u64)
+        block_number_on(&self.client).map_err(map_rpc_err)
     }
 
     fn get_pair(&self, token_a: &str, token_b: &str, block: BlockTag) -> Result<String, RpcError> {
@@ -969,7 +1181,7 @@ impl EvmRpc for CurlRpc {
         let data = calldata("getReserves()", &[]);
         let raw = self.evm_call(pair, &data, block).map_err(map_rpc_err)?;
         let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
-        if bytes.len() < 96 {
+        if bytes.len() != 96 {
             return Err(RpcError::new("bad getReserves result"));
         }
         Ok((
@@ -1016,7 +1228,7 @@ impl EvmRpc for CurlRpc {
         );
         let raw = self.evm_call(token, &data, block).map_err(map_rpc_err)?;
         let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
-        if bytes.len() < 32 {
+        if bytes.len() != 32 {
             return Err(RpcError::new("bad balanceOf result"));
         }
         Ok(word_to_u256_word(&bytes[0..32]))
@@ -1032,7 +1244,7 @@ impl EvmRpc for CurlRpc {
         let data = calldata("liquidity()", &[]);
         let raw = self.evm_call(pool, &data, block).map_err(map_rpc_err)?;
         let bytes = data_bytes(&raw).map_err(map_rpc_err)?;
-        if bytes.len() < 32 {
+        if bytes.len() != 32 {
             return Err(RpcError::new("bad liquidity result"));
         }
         Ok(word_to_u256_word(&bytes[0..32]))

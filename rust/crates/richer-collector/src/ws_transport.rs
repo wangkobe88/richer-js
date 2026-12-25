@@ -92,11 +92,13 @@ pub fn parse_ws_url(url: &str) -> Result<WsUrlParts, String> {
         }
     }
     let authority = &rest[..split_at];
-    let tail = &rest[split_at..];
-    if authority.is_empty()
-        || authority.contains('@')
-        || tail.starts_with('#')
-    {
+    let raw_tail = &rest[split_at..];
+    // Strip URL fragment (RFC 7230 request-target must not carry `#fragment`).
+    let tail = match raw_tail.find('#') {
+        Some(i) => &raw_tail[..i],
+        None => raw_tail,
+    };
+    if authority.is_empty() || authority.contains('@') {
         return Err("WSS URL 格式非法（authority 非法）".to_string());
     }
     let (host, port): (String, u16) = if authority.starts_with('[') {

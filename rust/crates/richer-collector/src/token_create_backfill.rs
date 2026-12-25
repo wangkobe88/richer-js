@@ -295,7 +295,7 @@ where
             }
             Some(w) => {
                 watermark = Some(w);
-                head = rpc.get_block_number()? as f64;
+                head = rpc.token_create_backfill_block_number()? as f64;
                 match plan_token_create_backfill_range(
                     w,
                     head,
@@ -343,7 +343,12 @@ where
         let mut chunk_res: Option<Vec<RawLog>> = None;
         let mut last_err: Option<String> = None;
         for attempt in 1..=3 {
-            match rpc.get_logs(&opts.addresses, s as u64, e as u64, &opts.topic0) {
+            match rpc.token_create_backfill_get_logs(
+                &opts.addresses,
+                s as u64,
+                e as u64,
+                &opts.topic0,
+            ) {
                 Ok(ch) => {
                     chunk_res = Some(ch);
                     last_err = None;
@@ -428,7 +433,7 @@ where
         let task_idx = next_idx;
         next_idx += 1;
         let bn_i = block_numbers[task_idx] as i64;
-        let res = rpc.get_block_timestamp_sec(bn_i as u64);
+        let res = rpc.token_create_backfill_block_timestamp_sec(bn_i as u64);
         outcomes.push_back((slot, task_idx, 1, res));
     }
     while fatal.is_none() {
@@ -442,7 +447,7 @@ where
                         let next_task = next_idx;
                         next_idx += 1;
                         let nbn = block_numbers[next_task] as i64;
-                        let nres = rpc.get_block_timestamp_sec(nbn as u64);
+                        let nres = rpc.token_create_backfill_block_timestamp_sec(nbn as u64);
                         outcomes.push_back((slot, next_task, 1, nres));
                     }
                 }
@@ -490,7 +495,7 @@ where
         timers = remain;
         for (_due, _seq, slot, task_idx, attempt) in fire {
             let bn_i = block_numbers[task_idx] as i64;
-            let res = rpc.get_block_timestamp_sec(bn_i as u64);
+            let res = rpc.token_create_backfill_block_timestamp_sec(bn_i as u64);
             outcomes.push_back((slot, task_idx, attempt, res));
         }
     }

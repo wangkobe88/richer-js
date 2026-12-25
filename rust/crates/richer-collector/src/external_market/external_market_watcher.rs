@@ -66,6 +66,23 @@ pub struct WatcherConfig {
     pub ws_url: Option<String>,
     pub endpoint: Option<String>,
     pub http_url: Option<String>,
+    /// Optional AnkrWsClient tunables mirrored from JS watcher config
+    /// (`heartbeatMs`/`rpcTimeoutMs`/`subAckMs`/`reconnectMinMs`/`reconnectMaxMs`).
+    pub heartbeat_ms: Option<f64>,
+    pub rpc_timeout_ms: Option<f64>,
+    pub sub_ack_ms: Option<f64>,
+    pub reconnect_min_ms: Option<f64>,
+    pub reconnect_max_ms: Option<f64>,
+}
+
+fn opt_f64_field(v: Option<&Value>) -> Option<f64> {
+    match v {
+        None | Some(Value::Null) => None,
+        Some(x) => super::swap_decoder::js_string_value(x)
+            .parse::<f64>()
+            .ok()
+            .filter(|f| f.is_finite()),
+    }
 }
 
 fn f64_field_or_null_default(v: Option<&Value>, default: f64) -> f64 {
@@ -102,6 +119,11 @@ impl WatcherConfig {
             ws_url: str_opt("wsUrl"),
             endpoint: str_opt("endpoint"),
             http_url: str_opt("httpUrl"),
+            heartbeat_ms: opt_f64_field(get("heartbeatMs")),
+            rpc_timeout_ms: opt_f64_field(get("rpcTimeoutMs")),
+            sub_ack_ms: opt_f64_field(get("subAckMs")),
+            reconnect_min_ms: opt_f64_field(get("reconnectMinMs")),
+            reconnect_max_ms: opt_f64_field(get("reconnectMaxMs")),
         }
     }
 
