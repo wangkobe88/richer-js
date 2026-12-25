@@ -1,0 +1,275 @@
+{
+  "schema": "m5-prod-shadow-run-evidence-v1",
+  "generatedAt": "2026-12-25T06:00:00Z",
+  "gateStatus": "not_a_gate_completion (M5/Gate 4/Gate 5 remain pending; no live canary performed)",
+  "environment": {
+    "local": {
+      "repo": "/Users/nobody1/Codes/richer-js",
+      "mainHead": "80f60b318063ef4e1c66bdd8451ffb81ea80cc11",
+      "worktree": "/private/tmp/rm-m5-shadow",
+      "branch": "feat/m5-prod-shadow-run",
+      "pushed": false
+    },
+    "remote182": {
+      "host": "43.153.196.182",
+      "mainTree": "/home/ubuntu/richer-js",
+      "mainTreeHeadBefore": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+      "mainTreeHeadAfter": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+      "originMainFetched": "80f60b318063ef4e1c66bdd8451ffb81ea80cc11",
+      "isolatedWorktree": "/home/ubuntu/rm-m5-shadow-run (detached 80f60b318; removed after run)",
+      "worktreeHead": "80f60b318063ef4e1c66bdd8451ffb81ea80cc11",
+      "cargo": "1.100.1 (3acc79c0c 2026-11-05)",
+      "rustc": "1.100.1 (20ddd0171 2026-11-25)",
+      "build": {
+        "command": "CARGO_TARGET_DIR=/home/ubuntu/rm-m5-shadow-target cargo build -p richer-cli --release --offline --locked",
+        "result": "success",
+        "durationApproxSec": 98,
+        "binaryBytes": 18355560,
+        "binarySha256": "b7ae1eb1603f4fc2d70f8f9ed342703c90d87d1c69f3bebeac56c3ffc0fdf4eb",
+        "newDepsOrLockChanges": false
+      },
+      "versionGate": {
+        "POINT_TYPE_VERSION": "PT333",
+        "FACTOR_PREBUY_VERSION": "FP183",
+        "SELL_POINT_TYPE_VERSION": "SPT8",
+        "strategyPack": "trading-standard-v1 v185 (id 479f3109-41ac-4424-bb2b-5309c47ee88a)",
+        "packModules": {"pointType": "v1", "cheatCheck": "v2", "factorCheck": "v1", "actFrontGate": "v2", "buyPointCheck": "v2"},
+        "dryRunObserved": "tradingMode=virtual engineKind=fourmeme platforms=[fourmeme,flap] initialized=true; SPT8 log; FA preFilter 11 age ranges"
+      },
+      "existingLiveBefore": {
+        "experimentId": "a000d92c-a5d9-46f2-96e1-b69de60ad3cc",
+        "processPid": 1465911,
+        "command": "node main.js start-experiment -e a000d92c-a5d9-46f2-96e1-b69de60ad3cc --force",
+        "status": "running",
+        "startedAt": "2026-12-24T05:53:49.358+00:00",
+        "touched": false
+      },
+      "noBacktestRunningBefore": true,
+      "noWebStarted": true,
+      "noLiveOrderSent": true
+    }
+  },
+  "safetyAudit": {
+    "conclusion": "PASS_WITH_RESIDUAL_NOTES",
+    "virtualModeNoLiveTrading": {
+      "verified": true,
+      "evidence": [
+        "EngineMode::Live is required to call initialize_live_trader/load_holdings_live; initialize only calls initialize_live_trader when self.is_live()",
+        "execute_buy/execute_sell dispatch to execute_buy_live/execute_sell_live only under self.is_live()",
+        "external market watcher and Telegram notifier construction/activation gated by is_live() / mode==Live",
+        "shadow experiment config had config.wallet and fourmemeWs.live stripped before run (wallet_present=false verified in DB)"
+      ]
+    },
+    "collectorConcurrentDbWrites": {
+      "wss_price_ticks": {
+        "tableScope": "global, experiment_id NULL",
+        "rustWrite": "upsert onConflict=tx_hash,log_index ignoreDuplicates=true (resolution=ignore-duplicates); row shape 17 fields matching JS",
+        "jsWrite": "identical upsert onConflict=tx_hash,log_index ignoreDuplicates=true",
+        "risk": "none observed; duplicate tx_hash,log_index rows ignored by DB; first-writer-wins semantics identical to multi-experiment design"
+      },
+      "wss_events": {
+        "tableScope": "global, low-frequency events (token_create/graduation/token_quote_set)",
+        "rustWrite": "plain insert (WssEventWriter, per-row retry)",
+        "jsWrite": "plain insert (same design; no unique constraint)",
+        "observed": "duplicates observed after shadow became active: snapshot since 05:39Z capped at limit 200 rows had 122 token_create + 78 token_quote_set rows and 83 duplicate keys (2 rows each); 0 write errors in shadow log",
+        "risk": "low: JS writer explicitly documents no unique constraint and multi-experiment concurrent duplicate rows tolerated by readers (earliest token_create / sorted quote map replay idempotent). Adds redundant rows while shadow/concurrent writers are active."
+      },
+      "experimentScopedTables": "strategy_signals/trades/experiment_tokens/portfolio_snapshots/experiment_events/cheat_detection/buy_point_analyses all keyed to shadow experiment id (isolated); zero rows touched for live experiment",
+      "globalTableWritesChecked": "market_regime_snapshots not written (market_feed_enabled=false => get_market_snapshot None); token_profiles/gmgn_wallet_profiles read-only",
+      "locks": "per-experiment lock (/tmp/richer-js-exp-<id>.lock); distinct shadow id; acquired and released (lock absent after stop)",
+      "collectorStopOrder": "eventWriter -> senderResolver -> collectors (verified in stop log; graceful stop)"
+    }
+  },
+  "shadowExperiment": {
+    "id": "f7a1b16d-a2b9-4c07-b04e-5588246fff47",
+    "name": "rust-shadow-20261225-0545Z",
+    "sourceExperiment": "a000d92c-a5d9-46f2-96e1-b69de60ad3cc (live)",
+    "cloneMethod": "182 worktree scripts/clone-experiment.cjs --src a000d92c... --mode virtual --name rust-shadow-20261225-0545Z; post-clone config cleanup removed config.wallet and config.fourmemeWs.live",
+    "tradingMode": "virtual",
+    "platform": "both",
+    "strategyId": "479f3109-41ac-4424-bb2b-5309c47ee88a",
+    "strategyPackVersion": 185,
+    "trading_mode_packPointTypesActiveCount": 12,
+    "walletPresent": false,
+    "virtual": {"initialBalance": 100, "tradeAmount": 0.1},
+    "statusBefore": "stopped",
+    "statusAfter": "stopped",
+    "startedAt": "2026-12-25T05:39:05.911+00:00",
+    "stoppedAt": "2026-12-25T05:54:07.058+00:00",
+    "runDurationSec": 901,
+    "maxRuntimeMs": 900000,
+    "approveLiveFlagUsed": false,
+    "shadowRowAndDataDeleted": false
+  },
+  "run": {
+    "processPid": 3516075,
+    "launchUtc": "2026-12-25T05:39:01Z",
+    "stopMode": "automatic --max-runtime-ms 900000 graceful stop",
+    "finalJson": {"ok": true, "experimentId": "f7a1b16d-a2b9-4c07-b04e-5588246fff47", "tradingMode": "virtual", "engineKind": "fourmeme", "finalStatus": "stopped"},
+    "logLines": 171,
+    "errorLines": 0,
+    "writeFailureLines": 0,
+    "factorGateExceptionLines": 0,
+    "warnLines": 2,
+    "warnings": ["ws 卖腿去抖键 sellDebounceMinTicks 已退役（忽略）", "Collector 强制重连（断流守护触发）"],
+    "secretLeakScanHits": 0,
+    "metrics": {"factorsUpdated": 3076, "debounceFired": 146},
+    "collectors": {
+      "platforms": ["fourmeme", "flap"],
+      "wssEndpointMasked": "wss://rpc.ankr.com/bsc/ws/***",
+      "subscriptionsConfirmed": true,
+      "tokenCreateBackfill": [
+        {"blocks": "141353925→141354033", "watermark": 141353975, "chainEvents": 2, "existing": 2, "inserted": 0, "decodeFailed": 0},
+        {"blocks": "141354853→141355057", "watermark": 141354903, "chainEvents": 2, "existing": 2, "inserted": 0, "decodeFailed": 0}
+      ],
+      "quoteMapStartupLoad": {
+        "rowsLoaded": 3829691,
+        "nonBnbQuoteTokens": 705129,
+        "watermarkBlock": 141354903,
+        "quoteSetBackfill": {"blocks": "141354803→141354035", "events": 0, "nonBnbAfter": 705129},
+        "durationApproxSec": 330,
+        "peakRssMb": 7141,
+        "note": "synchronous full-table paged load (1000/page, GETs ~8/s from id 0) blocked engine main loop; 182 available memory dropped to ~5.3GB; live process RSS remained ~1.77-1.84GB"
+      },
+      "nonBnbQuoteConversionObserved": true,
+      "newTokenPoolLogCountSample": "106 tokens persisted to shadow experiment_tokens (logs show 新代币入池 entries + 非 BNB 计价代币 entries)"
+    },
+    "resolverStopStats": {
+      "submitted": 3553,
+      "eoaFast": 95,
+      "routerMapHits": 724,
+      "routerMapMisses": 2728,
+      "wssTxResolved": 2719,
+      "wssTxLookups": 2648,
+      "wssTxFallbacks": 1,
+      "senderNull": 6,
+      "wssOverflows": 0,
+      "wssCooldowns": 0,
+      "rpcErrors": 0,
+      "callTimeouts": 0,
+      "pushFailures": 0,
+      "backlogHighWater": 1724
+    }
+  },
+  "dbResults": {
+    "window": {"since": "2026-12-25T05:39:00Z", "until": "2026-12-25T05:54:10Z"},
+    "shadow": {"status": "stopped", "experimentTokens": 106, "strategySignals": 0, "trades": 0, "platforms": {"flap": 89, "fourmeme": 17}},
+    "live": {"status": "running", "experimentTokensInWindow": 113, "strategySignalsInWindow": 1, "tradesInWindow": 0},
+    "tokenOverlap": {"common": 106, "shadowOnly": 0, "liveOnly": 7},
+    "liveOnlyTokens": [
+      {"token": "0x2e6c934fbc7374c1e861ed54b6231956108b7777", "platform": "flap", "createdAt": "2026-12-25T05:39:04.055061+00:00", "note": "created 1s before shadow start", "wssEventRows": 1},
+      {"token": "0x927d5660ef3b5c530932ba5371a7f751458dffff", "platform": "fourmeme", "createdAt": "2026-12-25T05:40:24.21656+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1},
+      {"token": "0x8c1b56846926b39c61d6a23108a466b3dca9ffff", "platform": "fourmeme", "createdAt": "2026-12-25T05:40:42.244132+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1},
+      {"token": "0xb599d199a3b4406c3bd0c8fd4c79a8212b0affff", "platform": "fourmeme", "createdAt": "2026-12-25T05:40:42.22112+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1},
+      {"token": "0xcf75b753191e0c7825ec86860378cfebd527ffff", "platform": "fourmeme", "createdAt": "2026-12-25T05:44:07.009109+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1},
+      {"token": "0x2ba13c56bb7bf26c6b0a0bb9574e2c4528e8ffff", "platform": "fourmeme", "createdAt": "2026-12-25T05:46:05.324043+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1},
+      {"token": "0x36a8084e164a17a99ba0b733bf2eed5d4aa7ffff", "platform": "fourmeme", "createdAt": "2026-12-25T05:46:18.015641+00:00", "note": "created during startup quote-map stall", "wssEventRows": 1}
+    ],
+    "signals": {
+      "shadow": [],
+      "live": [
+        {
+          "id": "bcc60c9a-b5b0-48fc-ab00-b9e418ce3c93",
+          "createdAt": "2026-12-25T05:39:15.091+00:00",
+          "token": "0xf55844a5ca35ecdda9e6683ec9fb55b089a37777",
+          "symbol": "손바닥",
+          "type": "BUY",
+          "action": "buy",
+          "pointType": "high_hold_retail",
+          "legId": "buy_2_27",
+          "triggerNo": 3,
+          "gateLayer": {"v": "GL2", "pass": false, "primary": {"gate": "fp", "code": "factor_gate_hhr_price_vs_mean180_low"}, "summary": {"hit": 1, "total": 21, "blocked": 1, "activated": 21}},
+          "factorCheck": {"pass": false, "reason": "hhr_price_vs_mean180_low"},
+          "cheatCheck": {"status": "not_reached"},
+          "buyPoint": {"status": "not_reached"},
+          "executionStatus": "failed",
+          "note": "token created 2026-12-25T05:32:39Z (flap) before shadow start; not in shadow token universe"
+        }
+      ],
+      "commonTokensSignalParity": "both live and shadow emitted 0 signals on the 106 common tokens in window"
+    },
+    "trades": {"shadow": [], "live": []},
+    "wssEventsConcurrencySnapshot": {
+      "query": "wss_events block_time >= 2026-12-25T05:39:00Z order id asc limit 200 (capped; counts are lower bound)",
+      "rows": 200,
+      "byKind": {"token_create": 122, "token_quote_set": 78},
+      "duplicateKeys": 83,
+      "note": "duplicates are pairs (live + shadow) for same kind+token; no unique constraint by design; no write errors"
+    }
+  },
+  "findings": {
+    "blocking": [
+      {
+        "id": "B1",
+        "title": "Startup synchronous quote-map DB load blocks engine loop ~5.5min + peak ~7.1GB RSS; 6 fourmeme tokens created during stall missed by shadow and a wss-down force reconnect fires",
+        "observed": {
+          "quoteSetRowsLoaded": 3829691,
+          "peakRssMb": 7141,
+          "stallDurationApproxSec": 330,
+          "missedFourmemeTokens": 6,
+          "missedReasonEvidence": "each missed token has wss_events token_create rows=1 (live only); shadow log shows force reconnect (wss down guard) after stall; buffered/pending startup events not fully recovered",
+          "reconnectLog": "Collector 强制重连（断流守护触发）; Collector 计划重连: delay=2000ms attempt=1"
+        },
+        "impact": "On restart with large wss_events (3.83M quote_set rows / 705k non-BNB quote tokens), Rust engine loses part of startup-window token_create events and spikes host memory. Not safe for live canary until addressed (async/incremental quote-map load or non-blocking pump; retry pending logs; avoid clearing buffered events on forced reconnect).",
+        "status": "reported, not fixed in this run (no code changes)"
+      }
+    ],
+    "nonBlocking": [
+      {
+        "id": "N1",
+        "title": "Concurrent shadow collector writes duplicate wss_events rows (by design, tolerated)",
+        "observed": "83 duplicate keys in first 200 rows since 05:39Z; 0 errors",
+        "note": "JS WssEventWriter documents no unique constraint and multi-experiment duplicate rows tolerated; adds temporary redundancy"
+      },
+      {
+        "id": "N2",
+        "title": "wss_price_ticks first-writer-wins residual: shadow could insert a row first (senderNull=6 rows in resolver stats; price_usd/block_time from own RPC)",
+        "note": "Exact duplicate semantics identical to JS (upsert ignore-duplicates on tx_hash,log_index); no errors observed; rare NULL sender rows could persist where JS would have resolved later"
+      },
+      {
+        "id": "N3",
+        "title": "Stop log prints totalTrades=undefined",
+        "note": "cosmetic JS-parity quirk; final JSON ok=true finalStatus=stopped"
+      },
+      {
+        "id": "N4",
+        "title": "Quote-map startup load scans full wss_events token_quote_set history from id 0 (same as JS) with 1000-row pages",
+        "note": "scales unbounded with table growth; also blocks Rust engine loop synchronously unlike JS async backfill (JS event loop remains responsive; Rust pump is blocked)"
+      },
+      {
+        "id": "N5",
+        "title": "Shadow active evaluation window only ~7min of 15min; signal sample power is very low",
+        "note": "live itself emitted only 1 signal in the window (for pre-existing token); common-token signal count 0/0; no signal parity contradiction observed but parity is not statistically demonstrated"
+      }
+    ]
+  },
+  "paritySummary": {
+    "tokenCoverage": "106/106 shadow tokens were in live token set; 0 shadow-only; 7 live-only explained (1 pre-start + 6 during startup stall)",
+    "signalDecisionComparison": "shadow 0 signals vs live 1 signal (live signal on pre-existing token outside shadow universe); 0/0 on common 106 tokens",
+    "trades": "0/0",
+    "verdict": "PLUMBING_OK_SIGNAL_SAMPLE_INSUFFICIENT; startup stall blocker B1 requires follow-up before live canary"
+  },
+  "cleanup": {
+    "remote182": {
+      "worktreeRemoved": true,
+      "envCopyRemoved": true,
+      "targetRemoved": true,
+      "tempCurlConfigsLeft": 0,
+      "tempScriptsRemoved": true,
+      "smallEvidenceKept": "/home/ubuntu/rm-m5-shadow-evidence/{shadow-engine.log,compare.json,verify.json}",
+      "shadowProcessLeft": false,
+      "shadowLockLeft": false,
+      "liveProcessStillRunning": true,
+      "liveProcessPid": 1465911,
+      "mainTreeHeadUnchanged": "3edb9f6e3e429f99110aa59a64023a8adfe56c6f",
+      "mainTreeConfigEnvUntouched": true,
+      "shadowExperimentRetained": true
+    },
+    "local": {
+      "evidenceDir": "/private/tmp/rm-m5-evidence",
+      "desktopRepoTouched": false,
+      "mainModified": false,
+      "pushed": false
+    }
+  }
+}

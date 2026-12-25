@@ -377,3 +377,12 @@ fail-closed、>2^53 整数走容差、容差/参数校验拒绝非有限/负数/
 - **M6**：真实 Chrome DOM 冒烟 `e80f5d5cd`/合并 `c5f6d5d70`（0 生产改动；famous Rust 14/14 + 默认静态 13/13；signals fake PostgREST 8/8；leg-lookup fixture 6/6；Node stub 62/62；sell-gate 54/4 既有过期断言；cargo `-p richer-web` 196 passed）→ QA PASS 范围限定 `qa-m6-real-dom-smoke-verification.md`（`0c2c85fa7`；B=0 N-1..N-9；probes 14/14 + 12/12；5/5 tamper）；真实数据集 signals 三支/真实 Supabase/AVE 仍缺。
 - **M7**：runbook/checklist refresh `407fc03b8`/合并 `aa16ad430` 至 `c523dc32f`（§6 重标 + M3/M6 报告勘误；16 份 0 字节 qa md 留档）；仅准备，M7 未开始。
 - **台账**：`fixture-index.json` 全量重扫（783 磁盘 = 17 meta + 766 small；0 错配；116,897,123 bytes / 12,801 cases / 42,261 ops；tools specSha `9cbed7d5` OK；parent backtest 187）；`ledger.json` r8 全链 + QA 索引 131 + Lead 裁定 + 在途/阻塞 + 多窗 3/13 交付（`80f60b318`）；`test-matrix.json` 清除 r7 过时在途 + 新增 `newOrChangedAtR8` + 多窗 3/13 交付；`divergence.json` 核对 56 条无 pending（未改）。
+
+
+## M5 生产影子运行附录（2026-12-25，分支 `feat/m5-prod-shadow-run`；182 实测；virtual 影子实验；未 push；不构成 Gate 4/5/M5 完成）
+
+- **报告/证据**：`docs/rust-migration/gates/m5-prod-shadow-run-report.md`、`docs/rust-migration/gates/m5-prod-shadow-run-evidence.json`（脱敏）。0 生产代码改动；仅报告/证据 + README/spec 注记。
+- **182 实测（范围限定）**：隔离 worktree 锚定 `80f60b318`（PT333/FP183/SPT8 / 包 v185），离线 release 构建 1m38s；从现行 live `a000d92c` 克隆新建 virtual 实验 `f7a1b16d-a2b9-4c07-b04e-5588246fff47`（`rust-shadow-20261225-0545Z`，platform=both，剥离 wallet/live 段；未传 `--approve-live`）并运行 `richer-cli engine --force --max-runtime-ms 900000`，05:39:01Z→05:54:07Z 自动优雅停止；`[ERROR]/落库失败/因子门异常` 全 0，锁释放、status=stopped；真实 ANKR WSS 双 collector、TokenCreate 回填、非 BNB 汇率换算、resolver（wssTxResolved 2719 / rpcErrors 0）均工作；影子落库 106 tokens / 0 signals / 0 trades。并发写审计：`wss_price_ticks` 同款 `ignore-duplicates(tx_hash,log_index)` 安全；`wss_events` 无唯一约束、设计容忍多写者重复行（实测窗口快照 83 个重复 key，无错误）；实验级表/锁按影子 id 隔离；现有 live PID 1465911 全程未受影响。
+- **对照与发现**：窗口内 shadow 106 tokens 全部被 live 113 覆盖（无 shadow-only）；7 个 live-only = 1 个早于影子启动 + 6 个 fourmeme 新币落在启动期阻塞窗。共同 token 信号 0/0、成交 0/0（live 唯一信号为启动前已存在 flap token，不在影子宇宙），无矛盾但样本低。**B1（建议 live canary 前修）**：启动期 flap `load_quote_map_from_db` 同步全表扫描 3,829,691 行（~5.5–6min、峰值 RSS 7.14GB）阻塞主机 pump，恢复后触发 wss-down 强制重连；启动窗 6 个 fourmeme token 影子未处理（`wss_events` 仅 live 1 行）。N1 并发 `wss_events` 重复行 / N2 首写者胜残留 / N3 `totalTrades=undefined` 文案 / N4 全表扫描扩展 / N5 信号样本低。**真实 live canary 未做**，待 B1 修复后另立；未标任何 Gate 完成。
+
+
