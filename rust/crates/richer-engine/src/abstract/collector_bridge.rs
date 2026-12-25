@@ -1,0 +1,1037 @@
+//! Engine-side collector host bridge (M5).
+//!
+//! Wires the M4 production collector runtime (`richer_collector::collector_host::
+//! CollectorRuntime`) into `AbstractEngine` without breaking the crate layering
+//! (collector still has zero dependency on engine):
+//!
+//! * **Shared FA** — `SharedFa` owns the single `richer_fa::FactorAggregator`
+//!   behind an `Rc<RefCell<..>>`; the engine receives a `dyn EngineFa` adapter
+//!   (`SharedEngineFa`) and each collector receives a `FactorSink` adapter
+//!   (`BridgeFactorSink`) over the same instance. Two-phase feeding semantics
+//!   (`process_tick(defer_wallet=true)` then `apply_wallet_tick`) and
+//!   `factorsUpdated` events (drained by the engine) are preserved verbatim.
+//! * **TokenPool + engine callbacks** — the engine owns `TokenPool` by value,
+//!   and collector callbacks need `&mut AbstractEngine` (which cannot be
+//!   borrowed while the collector is inside `collectors_rc`). The bridge
+//!   records ordered [`CollectorHostOp`]s (token pool add/updatePrice +
+//!   token_create/backfill/graduation/quote_set callbacks) in a shared queue;
+//!   `AbstractEngine::pump_host_cycle` drains and applies them in order right
+//!   after pumping collectors and before draining FA `factorsUpdated` events.
+//! * **Event writer / sender resolver** — `WssEventWriter` is shared through a
+//!   single `collector_host::EventWriterHandle` (added to the collector host's
+//!   `CollectorRuntime` and re-exposed as the engine's `EventWriterHandle`
+//!   port). The shared `SenderResolver` lives inside `CollectorRuntime` and
+//!   is exposed via a thin `SenderResolverHandle` adapter. The red-line stop
+//!   order `eventWriter -> senderResolver -> collectors` is preserved by
+//!   `AbstractEngine::stop` calling the port adapters in that exact order;
+//!   `CollectorRuntime` was split into `stop_event_writer` /
+//!   `stop_sender_resolver` / `stop_collectors` (with `stop()` delegating in
+//!   that order) so the bridge uses the same steps.
+//! * **Pump** — each per-platform bridge collector implements `pump()` (drives
+//!   `CollectorRuntime::pump`: WS events → collector timers → shared resolver →
+//!   event writer retry) and `drain_host_ops()`. `AbstractEngine::pump_host_cycle`
+//!   (called by `RealRunLoop` each iteration) pumps collectors, applies host
+//!   ops, pumps the external-market watcher (notifications → `on_price` → engine
+//!   `on_external_market_price`), then drains FA events.
+//!
+//! Zero real network/DB here: all transports/sinks are injected via
+//! `HostedCollectorConfig` (production wiring uses `richer-collector`
+//! production factories; tests use loopback/fakes).
+
+use std::cell::RefCell;
+use std::collections::{HashSet, VecDeque};
+use std::rc::Rc;
+
+use indexmap::IndexSet;
+use richer_collector::collector_host::{
+    CollectorRuntime, EventWriterHandle as CoreEventWriterHandle, RuntimeDeps,
+};
+use richer_collector::config::{EnvConfig as CollectorEnvConfig, Platform};
+use richer_collector::sender_resolver::SenderResolver;
+use richer_collector::sinks::{
+    Callbacks, ChainRpc, Clock as CollectorClock, DbClient, FactorSink, FaRegisterInfo, FaResult,
+    FaTick, FaWalletTick, LatencySink, Logger as CollectorLogger, NoopHooks, Sleeper,
+    TokenPoolAddInfo, TokenPoolSink, WsTransport,
+};
+use richer_collector::types::CollectorError;
+use richer_core::fa_pure_monitors::BurstCooldownView;
+use richer_core::fa_shared_constants::BurstCooldownConfig;
+use richer_fa::market::MarketSnapshot;
+use richer_fa::prefilter::AgeRange;
+use richer_fa::types::{
+    BuyState, EntryPremise, FactorMap, FactorsUpdatedEvent, FirstBlockExit, PostFillBuyStats,
+    PostFillRtWaveStats, PostFillWashStats, PremiseArg, SlamHit, TokenInfo,
+};
+use serde_json::{json, Value};
+
+use crate::r#abstract::hard_exit::HardExitView;
+use crate::r#abstract::lifecycle::{AbstractEngine, EngineFa, FaTokenSnapshot};
+use crate::r#abstract::premise::PremiseState;
+use crate::traits::{
+    Collector, CollectorHostOp, EventWriterHandle, SenderResolverHandle,
+};
+
+// ───────────────────────────── shared FA ─────────────────────────────
+
+/// Shared `FactorAggregator` handle: one instance serves both the engine
+/// (`EngineFa`) and the collector (`FactorSink`).
+#[derive(Clone)]
+pub struct SharedFa {
+    inner: Rc<RefCell<richer_fa::FactorAggregator>>,
+    clock: Rc<dyn CollectorClock>,
+    logger: Rc<dyn CollectorLogger>,
+}
+
+impl SharedFa {
+    pub fn new(
+        fa: richer_fa::FactorAggregator,
+        clock: Rc<dyn CollectorClock>,
+        logger: Rc<dyn CollectorLogger>,
+    ) -> Self {
+        Self {
+            inner: Rc::new(RefCell::new(fa)),
+            clock,
+            logger,
+        }
+    }
+
+    pub fn engine_fa(&self) -> Box<dyn EngineFa> {
+        Box::new(SharedEngineFa {
+            inner: self.inner.clone(),
+        })
+    }
+
+    pub fn factor_sink(&self) -> Box<dyn FactorSink> {
+        Box::new(BridgeFactorSink {
+            inner: self.inner.clone(),
+            clock: self.clock.clone(),
+            logger: self.logger.clone(),
+        })
+    }
+
+    /// Snapshot of the underlying `FactorAggregator::getStats()` payload.
+    pub fn stats_json(&self) -> Value {
+        self.inner.borrow().get_stats_json()
+    }
+
+    /// Test/diagnostic access to the shared aggregator.
+    pub fn with_inner<R>(&self, f: impl FnOnce(&mut richer_fa::FactorAggregator) -> R) -> R {
+        f(&mut self.inner.borrow_mut())
+    }
+}
+
+pub struct SharedEngineFa {
+    inner: Rc<RefCell<richer_fa::FactorAggregator>>,
+}
+
+impl EngineFa for SharedEngineFa {
+    fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap> {
+        richer_fa::FactorAggregator::build_factor_map(&mut self.inner.borrow_mut(), token, now_ms)
+    }
+    fn register_token(&mut self, token: &str, info: &TokenInfo, now_ms: f64) {
+        richer_fa::FactorAggregator::register_token(&mut self.inner.borrow_mut(), token, info, now_ms)
+    }
+    fn token_snapshot(&self, token: &str) -> Option<FaTokenSnapshot> {
+        let g = self.inner.borrow();
+        let st = richer_fa::FactorAggregator::get_token_state(&g, token)?;
+        Some(FaTokenSnapshot {
+            last_tick_at: st.last_tick_at,
+            last_substantial_tick_at: st.last_substantial_tick_at,
+            graduated: st.graduated,
+            last_funds_bnb: st.last_funds_bnb,
+            current_price_bnb: st.current_price_bnb,
+            platform: st.platform.clone(),
+            symbol: st.symbol.clone(),
+            total_supply: st.total_supply,
+            creator_address: st.creator_address.clone(),
+            quote_token: st.quote_token.clone(),
+            tick_count: st.tick_count,
+        })
+    }
+    fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64) {
+        richer_fa::FactorAggregator::mark_buy_fire(&mut self.inner.borrow_mut(), token, fire_price_bnb)
+    }
+    fn clear_buy_fire(&mut self, token: &str) {
+        richer_fa::FactorAggregator::clear_buy_fire(&mut self.inner.borrow_mut(), token)
+    }
+    fn set_buy_state(&mut self, token: &str, buy_state: &BuyState, now_ms: f64) {
+        richer_fa::FactorAggregator::set_buy_state(
+            &mut self.inner.borrow_mut(),
+            token,
+            buy_state,
+            "default",
+            now_ms,
+        )
+    }
+    fn clear_buy_state(&mut self, token: &str, position_key: &str) {
+        richer_fa::FactorAggregator::clear_buy_state(
+            &mut self.inner.borrow_mut(),
+            token,
+            position_key,
+        )
+    }
+    fn mark_bought_by_point_type(&mut self, token: &str, point_type: Option<&str>) {
+        richer_fa::FactorAggregator::mark_bought_by_point_type(
+            &mut self.inner.borrow_mut(),
+            token,
+            point_type,
+        )
+    }
+    fn mark_entry_activity(&mut self, token: &str, as_of_ms: f64) {
+        richer_fa::FactorAggregator::mark_entry_activity(
+            &mut self.inner.borrow_mut(),
+            token,
+            as_of_ms,
+        )
+    }
+    fn mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool) {
+        richer_fa::FactorAggregator::mark_entry_weak_zhuang(
+            &mut self.inner.borrow_mut(),
+            token,
+            is_weak,
+        )
+    }
+    fn mark_rebought(&mut self, token: &str) {
+        richer_fa::FactorAggregator::mark_rebought(&mut self.inner.borrow_mut(), token)
+    }
+    fn mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<f64>) {
+        richer_fa::FactorAggregator::mark_last_exit_kind(
+            &mut self.inner.borrow_mut(),
+            token,
+            kind,
+            at_ms,
+        )
+    }
+    fn mark_last_exit_weak_zhuang(&mut self, token: &str, hit: bool) {
+        richer_fa::FactorAggregator::mark_last_exit_weak_zhuang(
+            &mut self.inner.borrow_mut(),
+            token,
+            hit,
+        )
+    }
+    fn arm_burst_cooldown(&mut self, token: &str, t0_ms: f64, own_wallets: &[String]) -> bool {
+        richer_fa::FactorAggregator::arm_burst_cooldown(
+            &mut self.inner.borrow_mut(),
+            token,
+            t0_ms,
+            own_wallets,
+        )
+    }
+    fn burst_cooldown_view(
+        &self,
+        token: &str,
+        cfg: Option<&BurstCooldownConfig>,
+    ) -> Option<BurstCooldownView> {
+        richer_fa::FactorAggregator::get_burst_cooldown_view(&self.inner.borrow(), token, cfg)
+    }
+    fn clear_burst_cooldown(&mut self, token: &str) {
+        richer_fa::FactorAggregator::clear_burst_cooldown(&mut self.inner.borrow_mut(), token)
+    }
+    fn note_graduation(
+        &mut self,
+        token: Option<&str>,
+        funds_bnb: Option<f64>,
+        quote_token: Option<&str>,
+    ) {
+        richer_fa::FactorAggregator::note_graduation(
+            &mut self.inner.borrow_mut(),
+            token,
+            funds_bnb,
+            quote_token,
+        )
+    }
+    fn prune_stale_tokens(
+        &mut self,
+        max_age_ms: f64,
+        held: &IndexSet<String>,
+        now_ms: f64,
+    ) -> i64 {
+        richer_fa::FactorAggregator::prune_stale_tokens(
+            &mut self.inner.borrow_mut(),
+            max_age_ms,
+            held,
+            now_ms,
+        )
+    }
+    fn set_burst_crew_ring_enabled(&mut self, on: bool) {
+        richer_fa::FactorAggregator::set_burst_crew_ring_enabled(
+            &mut self.inner.borrow_mut(),
+            on,
+        )
+    }
+    fn compute_market_snapshot(&self, now_ms: f64) -> Option<MarketSnapshot> {
+        richer_fa::FactorAggregator::compute_market_snapshot(&self.inner.borrow(), now_ms)
+    }
+    fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool {
+        richer_fa::FactorAggregator::set_factor_pre_buy_factors(
+            &mut self.inner.borrow_mut(),
+            Some(token),
+            projection.clone(),
+        )
+    }
+    fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
+        richer_fa::FactorAggregator::get_factor_keys(&mut self.inner.borrow_mut(), now_ms)
+            .into_iter()
+            .collect()
+    }
+    fn set_pre_filter(&mut self, ranges: Option<Vec<AgeRange>>) {
+        richer_fa::FactorAggregator::set_pre_filter(&mut self.inner.borrow_mut(), ranges)
+    }
+    fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>) {
+        richer_fa::FactorAggregator::set_fresh_wallet_profiles(
+            &mut self.inner.borrow_mut(),
+            winrates,
+        )
+    }
+    fn clear_cheat_factors(&mut self, token: &str) -> bool {
+        richer_fa::FactorAggregator::clear_cheat_factors(&mut self.inner.borrow_mut(), Some(token))
+    }
+    fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool {
+        richer_fa::FactorAggregator::clear_factor_pre_buy_factors(
+            &mut self.inner.borrow_mut(),
+            Some(token),
+        )
+    }
+    fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent> {
+        richer_fa::FactorAggregator::drain_events(&mut self.inner.borrow_mut())
+    }
+    fn stats(&self) -> Option<Value> {
+        Some(self.inner.borrow().get_stats_json())
+    }
+}
+
+impl PremiseState for SharedEngineFa {
+    fn get_entry_premise(&self, token: &str) -> Option<EntryPremise> {
+        PremiseState::get_entry_premise(&*self.inner.borrow(), token)
+    }
+    fn set_entry_premise(&mut self, token: &str, arg: PremiseArg) -> bool {
+        PremiseState::set_entry_premise(&mut *self.inner.borrow_mut(), token, arg)
+    }
+    fn mark_entry_premise_checking(&mut self, token: &str) -> bool {
+        PremiseState::mark_entry_premise_checking(&mut *self.inner.borrow_mut(), token)
+    }
+    fn release_entry_premise_checking(&mut self, token: &str) {
+        PremiseState::release_entry_premise_checking(&mut *self.inner.borrow_mut(), token)
+    }
+    fn confirm_entry_premise(&mut self, token: &str, at_ms: Option<f64>) -> bool {
+        PremiseState::confirm_entry_premise(&mut *self.inner.borrow_mut(), token, at_ms)
+    }
+    fn mark_entry_premise_failed(&mut self, token: &str) -> bool {
+        PremiseState::mark_entry_premise_failed(&mut *self.inner.borrow_mut(), token)
+    }
+    fn revert_entry_anchors(&mut self, token: &str) -> bool {
+        PremiseState::revert_entry_anchors(&mut *self.inner.borrow_mut(), token)
+    }
+}
+
+impl HardExitView for SharedEngineFa {
+    fn first_block_buyer_exit(&self, token: &str) -> Option<FirstBlockExit> {
+        HardExitView::first_block_buyer_exit(&*self.inner.borrow(), token)
+    }
+    fn clear_first_block_buyer_exit(&mut self, token: &str) {
+        HardExitView::clear_first_block_buyer_exit(&mut *self.inner.borrow_mut(), token)
+    }
+    fn entry_premise(&self, token: &str) -> Option<EntryPremise> {
+        HardExitView::entry_premise(&*self.inner.borrow(), token)
+    }
+    fn post_fill_buy_stats(&self, token: &str) -> Option<PostFillBuyStats> {
+        HardExitView::post_fill_buy_stats(&*self.inner.borrow(), token)
+    }
+    fn post_fill_wash_stats(&self, token: &str) -> Option<PostFillWashStats> {
+        HardExitView::post_fill_wash_stats(&*self.inner.borrow(), token)
+    }
+    fn post_fill_rt_wave_stats(&self, token: &str, now_ms: Option<f64>) -> Option<PostFillRtWaveStats> {
+        HardExitView::post_fill_rt_wave_stats(&*self.inner.borrow(), token, now_ms)
+    }
+    fn slam_no_cover_exit(&self, token: &str, now_ms: f64) -> Option<SlamHit> {
+        HardExitView::slam_no_cover_exit(&*self.inner.borrow(), token, now_ms)
+    }
+}
+
+fn f64_to_i64_opt(v: f64) -> Option<i64> {
+    if v.is_finite() {
+        Some(v as i64)
+    } else {
+        None
+    }
+}
+
+fn map_fa_tick(tick: &FaTick) -> richer_fa::types::FaTick {
+    richer_fa::types::FaTick {
+        token_address: tick.token_address.clone(),
+        trade_type: Some(richer_core::jsnum::JsValue::Str(tick.trade_type.clone())),
+        trader_address: Some(tick.trader_address.clone()),
+        sender_address: tick.sender_address.clone(),
+        price_bnb: tick.price_bnb,
+        price_usd: tick.price_usd,
+        bnb_amount: tick.bnb_amount,
+        token_amount: tick.token_amount,
+        offers: None,
+        funds_bnb: None,
+        block_number: f64_to_i64_opt(tick.block_number),
+        timestamp: Some(tick.timestamp),
+        tx_hash: Some(tick.tx_hash.clone()),
+        log_index: f64_to_i64_opt(tick.log_index),
+        platform: None,
+        quote_token: tick.quote_token.clone(),
+        price_outlier: None,
+        price_accepted: None,
+        vt: None,
+    }
+}
+
+fn map_fa_wallet_tick(tick: &FaWalletTick, include_quote_token: bool) -> richer_fa::types::FaTick {
+    richer_fa::types::FaTick {
+        token_address: tick.token_address.clone(),
+        trade_type: Some(richer_core::jsnum::JsValue::Str(tick.trade_type.clone())),
+        trader_address: Some(tick.trader_address.clone()),
+        sender_address: tick.sender_address.clone(),
+        price_bnb: tick.price_bnb,
+        price_usd: tick.price_usd,
+        bnb_amount: tick.bnb_amount,
+        token_amount: tick.token_amount,
+        offers: None,
+        funds_bnb: None,
+        block_number: f64_to_i64_opt(tick.block_number),
+        timestamp: Some(tick.timestamp),
+        tx_hash: Some(tick.tx_hash.clone()),
+        log_index: f64_to_i64_opt(tick.log_index),
+        platform: None,
+        quote_token: if include_quote_token {
+            tick.quote_token.clone()
+        } else {
+            None
+        },
+        price_outlier: None,
+        price_accepted: Some(tick.price_accepted),
+        vt: None,
+    }
+}
+
+pub struct BridgeFactorSink {
+    inner: Rc<RefCell<richer_fa::FactorAggregator>>,
+    clock: Rc<dyn CollectorClock>,
+    logger: Rc<dyn CollectorLogger>,
+}
+
+impl FactorSink for BridgeFactorSink {
+    fn register_token(&mut self, token: &str, info: &FaRegisterInfo) {
+        let now = if info.created_at_ms.is_finite() && info.created_at_ms != 0.0 {
+            info.created_at_ms
+        } else {
+            self.clock.now_ms()
+        };
+        let core_info = TokenInfo {
+            created_at_ms: Some(info.created_at_ms),
+            total_supply: Some(info.total_supply),
+            name: Some(info.name.clone()),
+            symbol: Some(info.symbol.clone()),
+            creator_address: Some(info.creator_address.clone()),
+            create_tx_hash: info.create_tx_hash.clone(),
+            platform: Some(info.platform.clone()),
+            launch_price_bnb: None,
+            graduation_threshold_bnb: None,
+        };
+        richer_fa::FactorAggregator::register_token(&mut self.inner.borrow_mut(), token, &core_info, now);
+    }
+
+    fn process_tick(&mut self, tick: &FaTick, defer_wallet: bool) -> Option<FaResult> {
+        let core_tick = map_fa_tick(tick);
+        let opts = richer_fa::types::ProcessOptions {
+            emit_factors: true,
+            defer_wallet,
+        };
+        match richer_fa::FactorAggregator::process_tick(&mut self.inner.borrow_mut(), &core_tick, opts) {
+            Ok(Some(res)) => Some(FaResult {
+                price_outlier: res.price_outlier,
+                price_accepted: res.price_accepted,
+            }),
+            Ok(None) => None,
+            Err(e) => {
+                self.logger
+                    .error(&format!("bridge FA process_tick 失败 token={}: {e}", tick.token_address));
+                None
+            }
+        }
+    }
+
+    fn apply_wallet_tick(
+        &mut self,
+        tick: &FaWalletTick,
+        include_quote_token: bool,
+    ) -> Option<FaResult> {
+        let core_tick = map_fa_wallet_tick(tick, include_quote_token);
+        let opts = richer_fa::types::ProcessOptions {
+            emit_factors: true,
+            defer_wallet: false,
+        };
+        match richer_fa::FactorAggregator::apply_wallet_tick(
+            &mut self.inner.borrow_mut(),
+            &core_tick,
+            opts,
+        ) {
+            Ok(_) => Some(FaResult {
+                price_outlier: false,
+                price_accepted: tick.price_accepted,
+            }),
+            Err(e) => {
+                self.logger
+                    .error(&format!("bridge FA apply_wallet_tick 失败 token={}: {e}", tick.token_address));
+                None
+            }
+        }
+    }
+
+    fn set_launch_price_bnb(&mut self, token: &str, p0: f64) {
+        richer_fa::FactorAggregator::set_launch_price_bnb(&mut self.inner.borrow_mut(), token, p0);
+    }
+}
+
+// ───────────────────────────── host bridge ops ─────────────────────────────
+
+type OpsQueue = Rc<RefCell<VecDeque<CollectorHostOp>>>;
+
+struct BridgeTokenPoolSink {
+    ops: OpsQueue,
+    known: Rc<RefCell<HashSet<String>>>,
+}
+
+impl TokenPoolSink for BridgeTokenPoolSink {
+    fn get_token(&mut self, token: &str, chain: &str) -> bool {
+        let key = format!("{}-{}", token, chain);
+        self.known.borrow().contains(&key)
+    }
+    fn add_token(&mut self, info: &TokenPoolAddInfo) -> bool {
+        let key = format!("{}-{}", info.token, info.chain);
+        if self.known.borrow().contains(&key) {
+            return false;
+        }
+        self.known.borrow_mut().insert(key);
+        self.ops.borrow_mut().push_back(CollectorHostOp::TokenPoolAdd {
+            token: info.token.clone(),
+            chain: info.chain.clone(),
+            platform: info.platform.clone(),
+            data_source: info.data_source.clone(),
+            name: info.name.clone(),
+            symbol: info.symbol.clone(),
+            created_at: info.created_at,
+            current_price_usd: info.current_price_usd,
+            creator_address: info.creator_address.clone(),
+        });
+        true
+    }
+    fn update_price(&mut self, token: &str, chain: &str, price_usd: f64, received_at_ms: f64) {
+        if !self.get_token(token, chain) {
+            return;
+        }
+        self.ops
+            .borrow_mut()
+            .push_back(CollectorHostOp::TokenPoolUpdatePrice {
+                token: token.to_string(),
+                chain: chain.to_string(),
+                price_usd,
+                received_at_ms,
+            });
+    }
+}
+
+struct BridgeCallbacks {
+    platform: String,
+    ops: OpsQueue,
+}
+
+impl Callbacks for BridgeCallbacks {
+    fn on_token_create(&mut self, info: &Value) {
+        self.ops.borrow_mut().push_back(CollectorHostOp::TokenCreate {
+            platform: self.platform.clone(),
+            info: info.clone(),
+        });
+    }
+    fn on_graduation(&mut self, info: &Value) {
+        self.ops.borrow_mut().push_back(CollectorHostOp::Graduation {
+            platform: self.platform.clone(),
+            info: info.clone(),
+        });
+    }
+    fn on_quote_set(&mut self, info: &Value) {
+        self.ops.borrow_mut().push_back(CollectorHostOp::QuoteSet {
+            platform: self.platform.clone(),
+            info: info.clone(),
+        });
+    }
+    fn on_backfill_token_create(&mut self, info: &Value) {
+        self.ops
+            .borrow_mut()
+            .push_back(CollectorHostOp::BackfillTokenCreate {
+                platform: self.platform.clone(),
+                info: info.clone(),
+            });
+    }
+    fn has_on_token_create(&self) -> bool {
+        true
+    }
+    fn has_on_tick(&self) -> bool {
+        false
+    }
+    fn has_on_graduation(&self) -> bool {
+        true
+    }
+    fn has_on_quote_set(&self) -> bool {
+        self.platform == "flap"
+    }
+    fn has_on_backfill_token_create(&self) -> bool {
+        true
+    }
+}
+
+// ───────────────────────────── engine ports adapters ─────────────────────────────
+
+pub struct BridgeEventWriter {
+    handle: CoreEventWriterHandle,
+}
+
+impl EventWriterHandle for BridgeEventWriter {
+    fn enqueue(&self, kind: &str, platform: &str, payload: &Value) {
+        let _ = self.handle.enqueue(kind, platform, payload);
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        let now = self.handle.clock.now_ms();
+        let mut db = self.handle.db.clone();
+        self.handle
+            .writer
+            .borrow_mut()
+            .stop(&mut db as &mut dyn DbClient, now, self.handle.logger.as_ref());
+        Ok(())
+    }
+    fn stats(&self) -> Option<Value> {
+        Some(self.handle.writer.borrow().get_stats())
+    }
+}
+
+struct BridgeShared {
+    runtime: Rc<RefCell<CollectorRuntime>>,
+    ops: OpsQueue,
+    started: RefCell<bool>,
+}
+
+impl BridgeShared {
+    fn start(&self) -> Result<(), String> {
+        if *self.started.borrow() {
+            return Ok(());
+        }
+        *self.started.borrow_mut() = true;
+        let mut rt = self.runtime.borrow_mut();
+        rt.start().map_err(|e| e.to_string())
+    }
+    fn pump(&self) {
+        self.runtime.borrow_mut().pump();
+    }
+    fn stop_sender_resolver(&self) {
+        self.runtime.borrow_mut().stop_sender_resolver();
+    }
+    fn stop_collectors(&self) {
+        *self.started.borrow_mut() = false;
+        self.runtime.borrow_mut().stop_collectors();
+    }
+}
+
+pub struct BridgeSenderResolver {
+    shared: Rc<BridgeShared>,
+}
+
+impl SenderResolverHandle for BridgeSenderResolver {
+    fn wait_token_idle(&self, token_address: &str, _deadline_ms: f64) -> bool {
+        let rt = self.shared.runtime.borrow();
+        match rt.resolver.as_ref() {
+            Some(r) => r.wait_token_idle_immediate(token_address),
+            None => true,
+        }
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.shared.stop_sender_resolver();
+        Ok(())
+    }
+    fn stats(&self) -> Option<Value> {
+        let rt = self.shared.runtime.borrow();
+        rt.resolver.as_ref().map(|r| r.get_stats())
+    }
+}
+
+struct BridgeCollector {
+    platform: Platform,
+    shared: Rc<BridgeShared>,
+}
+
+impl Collector for BridgeCollector {
+    fn start(&mut self) -> Result<(), String> {
+        self.shared.start()
+    }
+    fn stop(&mut self) -> Result<(), String> {
+        self.shared.stop_collectors();
+        Ok(())
+    }
+    fn pull_token_ticks(&self, token_address: &str) -> Option<crate::traits::PulledTicks> {
+        let mut rt = self.shared.runtime.borrow_mut();
+        let c = rt.collector_for_platform_mut(self.platform)?;
+        let r = c.pull_token_ticks(token_address, 3000, 300)?;
+        Some(crate::traits::PulledTicks {
+            rows: r.rows.iter().map(|row| row.to_json()).collect(),
+            anchor_tick_count: r.anchor_tick_count as u64,
+            capped: r.capped,
+            partial: r.partial,
+        })
+    }
+    fn get_bnb_usd(&self) -> f64 {
+        self.shared.runtime.borrow().get_bnb_usd_for(self.platform)
+    }
+    fn get_last_message_at(&self) -> Option<f64> {
+        self.shared
+            .runtime
+            .borrow()
+            .get_last_message_at_for(self.platform)
+    }
+    fn get_start_time(&self) -> Option<f64> {
+        self.shared
+            .runtime
+            .borrow()
+            .get_start_time_for(self.platform)
+    }
+    fn get_stats(&self) -> Option<Value> {
+        self.shared.runtime.borrow().get_stats_for(self.platform)
+    }
+    fn force_reconnect(&mut self) -> Result<(), String> {
+        self.shared
+            .runtime
+            .borrow_mut()
+            .force_reconnect_platform(self.platform);
+        Ok(())
+    }
+    fn platform_label(&self) -> &str {
+        self.platform.as_str()
+    }
+    fn pump(&mut self) {
+        self.shared.pump();
+    }
+    fn drain_host_ops(&mut self) -> Vec<CollectorHostOp> {
+        let mut q = self.shared.ops.borrow_mut();
+        std::mem::take(&mut *q).into_iter().collect()
+    }
+}
+
+// ───────────────────────────── hosted runtime ─────────────────────────────
+
+/// Injected dependencies for the production collector host bridge. Mirrors
+/// `richer_collector::collector_host::RuntimeDeps` minus the sinks that the
+/// bridge itself supplies (shared FA factor sink, token pool op sink,
+/// callbacks, hooks).
+pub struct HostedCollectorConfig {
+    pub platforms: Vec<Platform>,
+    pub full_config: Value,
+    pub env: CollectorEnvConfig,
+    pub clock: Rc<dyn CollectorClock>,
+    pub logger: Rc<dyn CollectorLogger>,
+    pub sleeper: Rc<dyn Sleeper>,
+    pub ws_factory: Box<dyn FnMut(Platform) -> Box<dyn WsTransport>>,
+    pub rpc_factory: Box<dyn FnMut(Platform) -> Box<dyn ChainRpc>>,
+    pub db_factory: Box<dyn FnMut(Platform) -> Option<Box<dyn DbClient>>>,
+    pub latency_factory: Box<dyn FnMut(Platform) -> Box<dyn LatencySink>>,
+    pub resolver: Option<SenderResolver>,
+    pub event_writer: Option<CoreEventWriterHandle>,
+}
+
+/// Bridge-owned collector host: wrappers implementing the engine `Collector`
+/// trait over one shared `CollectorRuntime`.
+pub struct HostedCollectorRuntime {
+    shared: Rc<BridgeShared>,
+    platforms: Vec<Platform>,
+    event_writer: Option<CoreEventWriterHandle>,
+    has_resolver: bool,
+}
+
+impl HostedCollectorRuntime {
+    pub fn build(
+        config: HostedCollectorConfig,
+        shared_fa: &SharedFa,
+    ) -> Result<Self, CollectorError> {
+        let ops: OpsQueue = Rc::new(RefCell::new(VecDeque::new()));
+        let known: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
+        let platforms = config.platforms.clone();
+        let event_writer = config.event_writer.clone();
+        let has_resolver = config.resolver.is_some();
+
+        let fa_source = shared_fa.clone();
+        let ops_pool = ops.clone();
+        let ops_cb = ops.clone();
+        let known_for_pool = known.clone();
+        let runtime = CollectorRuntime::build(RuntimeDeps {
+            platforms: config.platforms,
+            full_config: config.full_config,
+            env: config.env,
+            clock: config.clock,
+            logger: config.logger,
+            sleeper: config.sleeper,
+            ws_factory: config.ws_factory,
+            rpc_factory: config.rpc_factory,
+            db_factory: config.db_factory,
+            factor_factory: Box::new(move |_p| Some(fa_source.factor_sink())),
+            token_pool_factory: Box::new(move |_p| {
+                Some(Box::new(BridgeTokenPoolSink {
+                    ops: ops_pool.clone(),
+                    known: known_for_pool.clone(),
+                }) as Box<dyn TokenPoolSink>)
+            }),
+            callbacks_factory: Box::new(move |p: Platform| {
+                Box::new(BridgeCallbacks {
+                    platform: p.as_str().to_string(),
+                    ops: ops_cb.clone(),
+                }) as Box<dyn Callbacks>
+            }),
+            hooks_factory: Box::new(|_p| Box::new(NoopHooks)),
+            latency_factory: config.latency_factory,
+            resolver: config.resolver,
+            event_writer: config.event_writer,
+        })?;
+        let shared = Rc::new(BridgeShared {
+            runtime: Rc::new(RefCell::new(runtime)),
+            ops,
+            started: RefCell::new(false),
+        });
+        Ok(Self {
+            shared,
+            platforms,
+            event_writer,
+            has_resolver,
+        })
+    }
+
+    pub fn collectors(&self) -> Vec<Box<dyn Collector>> {
+        self.platforms
+            .iter()
+            .copied()
+            .map(|platform| {
+                Box::new(BridgeCollector {
+                    platform,
+                    shared: self.shared.clone(),
+                }) as Box<dyn Collector>
+            })
+            .collect()
+    }
+
+    pub fn event_writer_port(&self) -> Option<Box<dyn EventWriterHandle>> {
+        self.event_writer
+            .clone()
+            .map(|handle| Box::new(BridgeEventWriter { handle }) as Box<dyn EventWriterHandle>)
+    }
+
+    pub fn sender_resolver_port(&self) -> Option<Box<dyn SenderResolverHandle>> {
+        if self.has_resolver {
+            Some(Box::new(BridgeSenderResolver {
+                shared: self.shared.clone(),
+            }) as Box<dyn SenderResolverHandle>)
+        } else {
+            None
+        }
+    }
+
+    pub fn ops_len(&self) -> usize {
+        self.shared.ops.borrow().len()
+    }
+}
+
+// ───────────────────────────── engine pump / op application ─────────────────────────────
+
+impl AbstractEngine {
+    /// Drain and apply ordered collector-host bridge ops (token pool mutations
+    /// + engine callbacks) after pumping collectors.
+    pub fn apply_collector_host_ops(&mut self, ops: Vec<CollectorHostOp>) {
+        for op in ops {
+            match op {
+                CollectorHostOp::TokenPoolAdd {
+                    token,
+                    chain,
+                    platform,
+                    data_source,
+                    name,
+                    symbol,
+                    created_at,
+                    current_price_usd,
+                    creator_address,
+                } => {
+                    let value = json!({
+                        "token": token,
+                        "chain": chain,
+                        "platform": platform,
+                        "data_source": data_source,
+                        "name": name,
+                        "symbol": symbol,
+                        "created_at": created_at,
+                        "current_price_usd": current_price_usd,
+                        "creator_address": creator_address,
+                    });
+                    let clock: &dyn crate::traits::Clock = &*self.ports.clock;
+                    let _ = self.token_pool.add_token(&value, clock);
+                }
+                CollectorHostOp::TokenPoolUpdatePrice {
+                    token,
+                    chain,
+                    price_usd,
+                    received_at_ms,
+                } => {
+                    let extra = crate::token_pool::PriceExtra::default();
+                    self.token_pool.update_price(
+                        &token,
+                        Some(&chain),
+                        price_usd,
+                        received_at_ms,
+                        &extra,
+                    );
+                }
+                CollectorHostOp::TokenCreate { platform, info } => {
+                    crate::engine::fourmeme::hook_token_create(self, &platform, &info);
+                }
+                CollectorHostOp::BackfillTokenCreate { platform, info } => {
+                    crate::engine::fourmeme::hook_backfill_token_create(self, &platform, &info);
+                }
+                CollectorHostOp::Graduation { platform, info } => {
+                    crate::engine::fourmeme::hook_graduation(self, &platform, &info);
+                }
+                CollectorHostOp::QuoteSet { platform, info } => {
+                    crate::engine::fourmeme::hook_quote_set(self, &platform, &info);
+                }
+            }
+        }
+    }
+
+    /// Pump collector host: collectors advance (`pump()`), ops drained and
+    /// applied in order. Does not drain FA events (caller does).
+    pub fn pump_collector_host(&mut self) {
+        let mut collectors = self.collectors_rc.borrow_mut();
+        for c in collectors.iter_mut() {
+            c.pump();
+        }
+        let mut ops: Vec<CollectorHostOp> = Vec::new();
+        for c in collectors.iter_mut() {
+            ops.extend(c.drain_host_ops());
+        }
+        drop(collectors);
+        if !ops.is_empty() {
+            self.apply_collector_host_ops(ops);
+        }
+    }
+
+    /// Pump the external-market watcher (notifications -> on_price -> engine
+    /// price events) and dispatch trailing-exit evaluation.
+    pub fn pump_external_watcher(&mut self) {
+        let events = match self.ports.external_watcher.as_mut() {
+            Some(w) => {
+                w.pump();
+                w.drain_price_events()
+            }
+            None => Vec::new(),
+        };
+        for evt in events {
+            let _ = self.on_external_market_price(&evt);
+        }
+    }
+
+    /// One full host pump cycle (production real loop): collectors + host ops →
+    /// external watcher pump → FA `factorsUpdated` drain.
+    pub fn pump_host_cycle(&mut self) {
+        self.pump_collector_host();
+        self.pump_external_watcher();
+        let events: Vec<FactorsUpdatedEvent> = self.ports.fa.drain_events();
+        for ev in events {
+            let factors = crate::r#abstract::lifecycle::factor_map_to_jsval(&ev.factors);
+            let tick = ev.tick.to_json();
+            self.on_factors_updated(&ev.token_address, &factors, Some(&tick));
+        }
+    }
+}
+
+// ───────────────────────────── clock / logger adapters ─────────────────────────────
+
+/// Engine clock port backed by a shared `Rc<dyn Clock>` (lets the collector host
+/// and engine read the exact same clock in production and deterministic tests).
+pub struct EngineClockPort {
+    clock: Rc<dyn crate::traits::Clock>,
+}
+impl EngineClockPort {
+    pub fn new(clock: Rc<dyn crate::traits::Clock>) -> Self {
+        Self { clock }
+    }
+}
+impl crate::traits::Clock for EngineClockPort {
+    fn now_ms(&self) -> crate::traits::TimeMs {
+        self.clock.now_ms()
+    }
+}
+
+/// Collector `Clock` implementation delegating to an engine `Clock`.
+pub struct CollectorClockFromEngine {
+    clock: Rc<dyn crate::traits::Clock>,
+}
+impl CollectorClockFromEngine {
+    pub fn new(clock: Rc<dyn crate::traits::Clock>) -> Self {
+        Self { clock }
+    }
+}
+impl CollectorClock for CollectorClockFromEngine {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms()
+    }
+}
+
+/// Engine `Clock` implementation delegating to a collector `Clock`.
+pub struct EngineClockFromCollector {
+    clock: Rc<dyn CollectorClock>,
+}
+impl EngineClockFromCollector {
+    pub fn new(clock: Rc<dyn CollectorClock>) -> Self {
+        Self { clock }
+    }
+}
+impl crate::traits::Clock for EngineClockFromCollector {
+    fn now_ms(&self) -> crate::traits::TimeMs {
+        self.clock.now_ms()
+    }
+}
+
+/// Engine logger port backed by a shared `Rc<dyn Logger>`.
+pub struct EngineLoggerPort {
+    logger: Rc<dyn crate::traits::Logger>,
+}
+impl EngineLoggerPort {
+    pub fn new(logger: Rc<dyn crate::traits::Logger>) -> Self {
+        Self { logger }
+    }
+}
+impl crate::traits::Logger for EngineLoggerPort {
+    fn log(&self, level: crate::traits::LogLevel, tag: &str, msg: &str) {
+        self.logger.log(level, tag, msg);
+    }
+}
+
+/// Collector `Logger` implementation delegating to an engine `Logger`
+/// (`info/warn/error/debug` mapped to engine log levels).
+pub struct CollectorLoggerFromEngine {
+    logger: Rc<dyn crate::traits::Logger>,
+}
+impl CollectorLoggerFromEngine {
+    pub fn new(logger: Rc<dyn crate::traits::Logger>) -> Self {
+        Self { logger }
+    }
+}
+impl CollectorLogger for CollectorLoggerFromEngine {
+    fn info(&self, msg: &str) {
+        self.logger.info("Collector", msg);
+    }
+    fn warn(&self, msg: &str) {
+        self.logger.warn("Collector", msg);
+    }
+    fn error(&self, msg: &str) {
+        self.logger.error("Collector", msg);
+    }
+    fn debug(&self, msg: &str) {
+        self.logger.debug("Collector", msg);
+    }
+}

@@ -21,18 +21,23 @@
 //! pump / FA+TokenPool+callbacks bridge is wired, instead of pretending
 //! collectors are running.
 
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Map, Value};
 
 use richer_core::timer::{normalize_timeout_delay, FiredTimer, TimerHandle, TimerKind};
 use richer_core::timer::TimerScheduler;
+use richer_engine::r#abstract::collector_bridge::{
+    CollectorClockFromEngine, CollectorLoggerFromEngine, EngineClockPort, EngineLoggerPort,
+    HostedCollectorConfig, HostedCollectorRuntime, SharedFa,
+};
 use richer_engine::r#abstract::live::adapters::prod::{
     CurlTelegramHttp, HttpChainRpc, PostgrestStore, ProdAlertSink, ProdEventSink,
-    ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle, SafeCurlTransport,
-    Secp256k1WalletFactory, StdConsole, StdEnvConfig, StdLogger, StdThreeArgLogger,
-    SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
-    UnavailableExternalMarketFactory, ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE,
+    ProdExternalMarketFactory, ProdGateServicesFactory, ProdTraderFactory, RpcPriceOracle,
+    SafeCurlTransport, Secp256k1WalletFactory, StdConsole, StdEnvConfig, StdLogger,
+    StdThreeArgLogger, SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
+    UnavailableExternalMarketFactory, COLLECTOR_HOST_DB_CONFIG_ERROR,
 };
 use richer_engine::r#abstract::live::adapters::{ChainRpc, LatencySink, NoopLatencySink, ThreeArgLogger};
 use richer_engine::r#abstract::status::build_startup_failed_patch;
@@ -376,6 +381,15 @@ impl EngineHandle {
         match self {
             EngineHandle::FourMeme(e) => e.drain_fa_events(),
             EngineHandle::Flap(e) => e.drain_fa_events(),
+        }
+    }
+
+    /// Production host pump cycle: collector WS/timers/resolver/eventWriter
+    /// pump + host bridge ops + external watcher pump + FA event drain.
+    pub fn pump_host(&mut self) {
+        match self {
+            EngineHandle::FourMeme(e) => e.pump_host(),
+            EngineHandle::Flap(e) => e.pump_host(),
         }
     }
 
@@ -794,7 +808,7 @@ impl EngineRunLoop for RealRunLoop {
             while let Some(fired) = self.timer.pop_due(now) {
                 engine.on_engine_timer(&fired);
             }
-            engine.drain_fa_events();
+            engine.pump_host();
             if let Some(max) = max_runtime_ms {
                 if now - start >= max as f64 {
                     break;
@@ -828,15 +842,18 @@ fn resolve_rpc_url(env: &dyn EnvConfig) -> String {
 }
 
 /// Production ports factory (safe curl PostgREST + RPC + trader factory + gate
-/// services + Telegram/sinks). Requires a real ANKR WSS collector transport for
-/// non-dry-run starts; because that adapter is not implemented in this offline
-/// workspace, non-dry-run production starts fail loud.
+/// services + Telegram/sinks). Non-dry-run builds the real M4 production
+/// collector host (`CollectorRuntime` with ThreadedWsTransport / safe-curl RPC /
+/// PostgREST DB / shared SenderResolver + WssEventWriter) through
+/// `richer_engine::abstract::collector_bridge` (shared FA, ordered host ops for
+/// TokenPool + engine callbacks, host pump each loop iteration) and the
+/// production external-market watcher factory.
 ///
 /// `GateServices` are built dynamically by the engine after resolving the
 /// strategy pack (`gate_services_factory`), so flags come from the real pack
 /// `modules` (never build-time all-false defaults); dry-run construction is
 /// zero-I/O (`ProdGateServicesFactory { dry_run: true }` uses the no-op DB
-/// seam).
+/// seam, no collectors built/started).
 pub struct ProductionPortsFactory {
     pub store: PostgrestStore,
     pub base_root: Value,
@@ -857,16 +874,12 @@ impl EnginePortsFactory for ProductionPortsFactory {
             .get("config")
             .cloned()
             .unwrap_or_else(|| Value::Object(Map::new()));
-        if !self.dry_run {
-            return Err(format!(
-                "{ENGINE_COLLECTOR_BRIDGE_UNAVAILABLE}（实验 {experiment_id}）；可使用 --dry-run 仅做初始化校验或注入测试 collector"
-            ));
-        }
-        // Dry-run build is side-effect free: no curl spawn / no extra DB GET.
-        // GateServices are built dynamically by the engine right after it
-        // resolves the strategy pack (see `gate_services_factory` below), so
-        // `GateModuleFlags` come from the real pack `modules` (never all-false
-        // defaults) and construction stays zero-I/O.
+        // Dry-run build is side-effect free: no curl spawn / no extra DB GET /
+        // no collector connections. GateServices are built dynamically by the
+        // engine right after it resolves the strategy pack (see
+        // `gate_services_factory` below), so `GateModuleFlags` come from the
+        // real pack `modules` (never all-false defaults) and construction stays
+        // zero-I/O.
         let ws_merged = merged_ws_config(&self.base_root, kind.ws_section(), Some(&config));
 
         let fa_cfg_value = json!({
@@ -876,6 +889,101 @@ impl EnginePortsFactory for ProductionPortsFactory {
         let fa_cfg = richer_fa::FaConfig::from_json(&fa_cfg_value);
         let shared_state = Arc::new(Mutex::new(richer_fa::SharedFaState::default()));
         let fa = richer_fa::FactorAggregator::new(fa_cfg, shared_state);
+
+        // Shared clock/logger/FA adapters so engine ports and the collector host
+        // observe one FA, one clock and one log stream.
+        let engine_clock_rc: Rc<dyn eng_traits::Clock> = Rc::new(SystemEngineClock);
+        let engine_logger_rc: Rc<dyn eng_traits::Logger> =
+            Rc::new(StdLogger { prefix: experiment_id.clone() });
+        let collector_clock: Rc<dyn richer_collector::sinks::Clock> =
+            Rc::new(CollectorClockFromEngine::new(engine_clock_rc.clone()));
+        let collector_logger: Rc<dyn richer_collector::sinks::Logger> =
+            Rc::new(CollectorLoggerFromEngine::new(engine_logger_rc.clone()));
+        let shared_fa = SharedFa::new(fa, collector_clock.clone(), collector_logger.clone());
+
+        // Production collector host (non-dry-run only). Construction is still
+        // zero-I/O: ThreadedWsTransport/CurlRpc/SupabaseDbClient do not open
+        // sockets/processes until start/pump. Missing Supabase config fails
+        // loud (never silently degrade to UnavailableDb and lose tick/event
+        // rows).
+        let mut hosted_collectors: Option<HostedCollectorRuntime> = None;
+        let mut prod_external_factory: Option<ProdExternalMarketFactory> = None;
+        if !self.dry_run {
+            let collector_env = self.env.to_collector_env();
+            let platform_str = config
+                .get("platform")
+                .and_then(|v| v.as_str())
+                .unwrap_or("fourmeme");
+            let platforms = richer_collector::collector::resolve_collector_platforms(platform_str)
+                .map_err(|e| format!("COLLECTOR_HOST_PLATFORM_ERROR: {e}"))?;
+            let mut full_map = Map::new();
+            for p in &platforms {
+                let section = merged_ws_config(&self.base_root, p.section_key(), Some(&config));
+                full_map.insert(p.section_key().to_string(), section);
+            }
+            let full_config = Value::Object(full_map);
+
+            let db = richer_collector::adapters::SupabaseDbClient::from_env(&collector_env)
+                .map_err(|e| format!("{COLLECTOR_HOST_DB_CONFIG_ERROR}: {e}"))?;
+            let shared_db =
+                richer_collector::collector_host::SharedDbClient::new(Box::new(db));
+            let event_writer = richer_collector::collector_host::EventWriterHandle::new(
+                richer_collector::wss_event_writer::WssEventWriter::new(Default::default()),
+                shared_db.handle(),
+                collector_clock.clone(),
+                collector_logger.clone(),
+            );
+            let sr_cfg = richer_collector::config::SenderResolveConfig::from_json(
+                self.base_root.get("senderResolve"),
+            );
+            let resolver = if sr_cfg.enabled {
+                Some(richer_collector::sender_resolver::SenderResolver::new(
+                    sr_cfg,
+                    collector_env.clone(),
+                    collector_clock.clone(),
+                    collector_logger.clone(),
+                    None,
+                ))
+            } else {
+                None
+            };
+            let db_factory_handle = shared_db.clone();
+            let ws_factory = richer_collector::collector_host::production_ws_factory();
+            let rpc_factory = richer_collector::collector_host::production_rpc_factory(
+                collector_env.clone(),
+                full_config.clone(),
+            );
+            let hosted = HostedCollectorRuntime::build(
+                HostedCollectorConfig {
+                    platforms,
+                    full_config,
+                    env: collector_env.clone(),
+                    clock: collector_clock.clone(),
+                    logger: collector_logger.clone(),
+                    sleeper: Rc::new(richer_collector::sinks::ThreadSleeper),
+                    ws_factory,
+                    rpc_factory,
+                    db_factory: Box::new(move |_p| {
+                        Some(Box::new(db_factory_handle.handle())
+                            as Box<dyn richer_collector::sinks::DbClient>)
+                    }),
+                    latency_factory: Box::new(|_p| {
+                        Box::new(richer_collector::sinks::NoopLatency)
+                            as Box<dyn richer_collector::sinks::LatencySink>
+                    }),
+                    resolver,
+                    event_writer: Some(event_writer),
+                },
+                &shared_fa,
+            )
+            .map_err(|e| format!("COLLECTOR_HOST_BUILD_ERROR: {e}"))?;
+            prod_external_factory = Some(ProdExternalMarketFactory::from_engine_clock(
+                collector_env,
+                engine_clock_rc.clone(),
+                engine_logger_rc.clone(),
+            ));
+            hosted_collectors = Some(hosted);
+        }
 
         let rpc_url = resolve_rpc_url(&self.env);
         let live_clock: Arc<dyn richer_engine::r#abstract::live::adapters::LiveClock> =
@@ -939,14 +1047,12 @@ impl EnginePortsFactory for ProductionPortsFactory {
         };
 
         let mut ports = EnginePorts::new(
-            Box::new(SystemEngineClock),
+            Box::new(EngineClockPort::new(engine_clock_rc.clone())),
             Box::new(SystemIdGenerator::new()),
-            Box::new(StdLogger {
-                prefix: experiment_id.clone(),
-            }),
+            Box::new(EngineLoggerPort::new(engine_logger_rc.clone())),
             Box::new(self.timer.clone()),
             Box::new(SystemSleeper),
-            Box::new(fa),
+            shared_fa.engine_fa(),
         );
         ports.strategy_pack_repo = Some(Box::new(self.store.clone()));
         ports.signal_repo = Some(Box::new(self.store.clone()));
@@ -963,7 +1069,15 @@ impl EnginePortsFactory for ProductionPortsFactory {
             store: self.store.clone(),
             dry_run: self.dry_run,
         }));
-        ports.external_market_factory = Some(Box::new(UnavailableExternalMarketFactory));
+        if let Some(hosted) = hosted_collectors {
+            ports.collectors = hosted.collectors();
+            ports.event_writer = hosted.event_writer_port();
+            ports.sender_resolver = hosted.sender_resolver_port();
+        }
+        ports.external_market_factory = match prod_external_factory {
+            Some(f) => Some(Box::new(f)),
+            None => Some(Box::new(UnavailableExternalMarketFactory)),
+        };
         ports.price_oracle = Some(Box::new(price_oracle));
         ports.chain_rpc = Some(Box::new(chain_rpc));
         ports.fresh_wallet_loader = Some(Box::new(self.store.clone()));

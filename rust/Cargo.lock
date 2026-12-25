@@ -280,6 +280,7 @@ dependencies = [
  "indexmap",
  "richer-analysis",
  "richer-backtest",
+ "richer-collector",
  "richer-core",
  "richer-engine",
  "richer-fa",
