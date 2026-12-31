@@ -838,6 +838,11 @@ impl BacktestRuntime {
         }
     }
 
+    /// 注入代币级实际扣费率（lowercase addr → (buyRate, sellRate)），回测成交按此扣费。
+    pub fn set_token_tax_fees(&mut self, fees: std::collections::HashMap<String, (f64, f64)>) {
+        self.exec.set_token_tax_fees(fees);
+    }
+
     /// Preload token_profiles rows (already fetched for `tokens`) into the
     /// runtime's TPA service cache (JS `preloadTokenProfiles` per-chunk effect).
     pub fn preload_tpa_token_profile_rows(

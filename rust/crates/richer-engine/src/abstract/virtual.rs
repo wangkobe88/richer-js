@@ -115,6 +115,14 @@ impl AbstractEngine {
         }
     }
 
+    /// 该票单边实际扣费率（协议费 + 交易税，bps/10000）；无税率档案 → None（沿用旧默认 0.5%）。
+    pub(crate) fn token_tax_fee_rate(&self, token_address: &str, is_buy: bool) -> Option<f64> {
+        self.ports
+            .fa
+            .get_token_tax_factors(token_address)
+            .and_then(|s| richer_fa::tax_factors::effective_fee_rate(&s, is_buy))
+    }
+
     /// Virtual `_executeBuy` (§7.2).
     pub fn execute_buy(
         &mut self,
@@ -218,10 +226,14 @@ impl AbstractEngine {
                 self.token_cards.insert(signal.token_address.clone(), ct.after);
             }
             let now = self.now_ms();
+            let buy_cost_usd = match self.token_tax_fee_rate(&signal.token_address, true) {
+                Some(rate) => amount_in_bnb * (1.0 + rate),
+                None => amount_in_bnb,
+            };
             self.round_ledger.insert(
                 signal.token_address.clone(),
                 RoundLedgerEntry {
-                    buy_usd: amount_in_bnb,
+                    buy_usd: buy_cost_usd,
                     sell_usd_gross: 0.0,
                     buy_time: now,
                     leg_count: 0,
@@ -252,6 +264,7 @@ impl AbstractEngine {
         let is_buy = req.direction.to_lowercase() == "buy";
         let token_amount = parse_float_decimal(&req.amount);
         let price = current_price;
+        let tax_fee_rate = self.token_tax_fee_rate(req.token_address, is_buy);
         let input_amount = if is_buy {
             token_amount * price
         } else {
@@ -299,14 +312,15 @@ impl AbstractEngine {
             None,
         );
         // `_portfolioManager.executeTrade(portfolioId, tokenAddress, direction,
-        // tradeRequest.amount, currentPrice)` with default fee 0.005.
+        // tradeRequest.amount, currentPrice)` — 有税率档案用实际费率（协议费+税），
+        // 无档案回退 PM 默认 fee 0.005。
         let pm_result = self.portfolio_manager.execute_trade(
             &self.portfolio_id,
             req.token_address,
             &req.direction.to_lowercase(),
             &req.amount,
             &dec_from_f64(current_price),
-            None,
+            tax_fee_rate,
             &*self.ports.clock,
             &*self.ports.ids,
         );
@@ -332,6 +346,16 @@ impl AbstractEngine {
             }
             Ok(o) => o,
         };
+        // 有税率档案：成交记录金额改用 PM Decimal 实际结算额（买入成本含费 / 卖出所得扣费），
+        // 使 PnL 统计（trades input/output_amount 口径）与现金账同步扣除。
+        if tax_fee_rate.is_some() {
+            let total = outcome.trade.total_cost.value_of();
+            if is_buy {
+                trade.input_amount = Value::String(total);
+            } else {
+                trade.output_amount = Value::String(total);
+            }
+        }
         // result.success true (Rust Ok); mark success then save.
         trade.mark_as_success(&*self.ports.clock);
         let row = trade.to_database_format()?;
@@ -459,7 +483,7 @@ impl AbstractEngine {
             } else {
                 0.0
             };
-            let leg_proceeds_usd = match result.bnb_received {
+            let gross_leg_proceeds_usd = match result.bnb_received {
                 Some(b) if b > 0.0 => {
                     let rate = self.get_bnb_usd();
                     dec_from_f64(b).times(&dec_from_f64(rate)).to_number()
@@ -471,6 +495,15 @@ impl AbstractEngine {
                         0.0
                     }
                 }
+            };
+            let sell_fee_rate = if self.is_live() {
+                None
+            } else {
+                self.token_tax_fee_rate(&signal.token_address, false)
+            };
+            let leg_proceeds_usd = match sell_fee_rate {
+                Some(rate) => gross_leg_proceeds_usd * (1.0 - rate),
+                None => gross_leg_proceeds_usd,
             };
             let fully_closed = self
                 .get_holding(&signal.token_address)

@@ -3,6 +3,7 @@
 //! PortfolioManager` + `Trade`/`TradeSignal` entities + `CardLedger`/`RoundLedger`.
 //! Zero DB/network: rows route through `ReplaySink` (WriteBuffer seam).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use richer_core::decimal::{Decimal, DECIMAL20};
@@ -172,6 +173,8 @@ pub struct BacktestExecution {
     pub portfolio_id: String,
     pub cards: CardLedger,
     pub round_ledger: RoundLedger,
+    /// 代币级实际费率（lowercase addr → (buyRate, sellRate)）；空 = 全部沿用旧默认 0.005。
+    pub token_tax_fees: HashMap<String, (f64, f64)>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn IdGenerator>,
     engine_clock: SiteEngineClock,
@@ -199,11 +202,22 @@ impl BacktestExecution {
             portfolio_id,
             cards: CardLedger::new(),
             round_ledger: RoundLedger::new(),
+            token_tax_fees: HashMap::new(),
             clock,
             ids,
             engine_clock,
             ids_adapter,
         })
+    }
+
+    pub fn set_token_tax_fees(&mut self, fees: HashMap<String, (f64, f64)>) {
+        self.token_tax_fees = fees;
+    }
+
+    fn token_tax_fee_rate(&self, token_address: &str, is_buy: bool) -> Option<f64> {
+        self.token_tax_fees
+            .get(&token_address.to_lowercase())
+            .map(|(b, s)| if is_buy { *b } else { *s })
     }
 
     pub fn current_balance(&self) -> Decimal {
@@ -263,6 +277,7 @@ impl BacktestExecution {
         let direction_lower = direction.to_lowercase();
         let is_buy = direction_lower == "buy";
         let token_amount = amount.to_number();
+        let tax_fee_rate = self.token_tax_fee_rate(token_address, is_buy);
         let input_amount = if is_buy {
             token_amount * price
         } else {
@@ -322,7 +337,7 @@ impl BacktestExecution {
             &direction_lower,
             amount,
             &decimal_from_f64(price),
-            None,
+            tax_fee_rate,
             &self.engine_clock,
             &self.ids_adapter,
         );
@@ -350,7 +365,17 @@ impl BacktestExecution {
                     pm_error: Some(err),
                 }
             }
-            Ok(_outcome) => {
+            Ok(outcome) => {
+                // 有税率档案：成交记录金额改用 PM Decimal 实际结算额（买入成本含费 /
+                // 卖出所得扣费），使 PnL 统计与现金账同步扣除。
+                if tax_fee_rate.is_some() {
+                    let total = outcome.trade.total_cost.value_of();
+                    if is_buy {
+                        trade.input_amount = Value::String(total);
+                    } else {
+                        trade.output_amount = Value::String(total);
+                    }
+                }
                 let executed_ms = self
                     .clock
                     .now_ms(ClockSite::TradeExecutedAt)
@@ -494,8 +519,12 @@ impl BacktestExecution {
                     .map(|v| v as f64)
                     .unwrap_or(0.0),
             };
+            let buy_cost_usd = match self.token_tax_fee_rate(token_address, true) {
+                Some(rate) => amount_in_bnb * (1.0 + rate),
+                None => amount_in_bnb,
+            };
             self.round_ledger
-                .set_buy(token_address, amount_in_bnb, buy_time);
+                .set_buy(token_address, buy_cost_usd, buy_time);
         }
         result
     }
@@ -538,10 +567,14 @@ impl BacktestExecution {
         );
         result.qty = Some(qty_sold);
         result.card_trade = card_trade;
-        let leg_proceeds_usd = if price > 0.0 {
+        let gross_leg_proceeds_usd = if price > 0.0 {
             amount_to_sell.times(&decimal_from_f64(price)).to_number()
         } else {
             0.0
+        };
+        let leg_proceeds_usd = match self.token_tax_fee_rate(token_address, false) {
+            Some(rate) => gross_leg_proceeds_usd * (1.0 - rate),
+            None => gross_leg_proceeds_usd,
         };
         result.proceeds_usd = leg_proceeds_usd;
         if result.success {

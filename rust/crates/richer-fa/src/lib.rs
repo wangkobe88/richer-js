@@ -90,7 +90,7 @@ pub use keys::{
     SUBSET_FAST_KEYS, SUBSET_FAST_KEYS_SHA256, TRIGGER_CHEAP_KEYS, TRIGGER_CHEAP_KEYS_SHA256,
 };
 pub use post_peak::post_peak_liq_pct_of;
-pub use tax_factors::{snapshot_from_tax_row, TAX_FACTOR_KEYS};
+pub use tax_factors::{effective_fee_rate, fee_rates_from_snapshot, snapshot_from_tax_row, TAX_FACTOR_KEYS};
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
 pub trait FaLogger {

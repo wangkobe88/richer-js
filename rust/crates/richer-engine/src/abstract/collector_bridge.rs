@@ -168,6 +168,9 @@ impl EngineFa for SharedEngineFa {
             snapshot.clone(),
         )
     }
+    fn get_token_tax_factors(&self, token: &str) -> Option<Value> {
+        richer_fa::FactorAggregator::get_token_tax_factors(&self.inner.borrow(), Some(token))
+    }
     fn set_market_feed_enabled(&mut self, on: bool) {
         let g = self.inner.borrow();
         richer_fa::FactorAggregator::set_market_feed_enabled(&g.shared_handle(), on);

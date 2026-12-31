@@ -531,3 +531,66 @@ fn execute_sell_zero_quantity_reported_as_no_holding() {
     assert!(!out.success);
     assert_eq!(out.reason.as_deref(), Some("无持仓"));
 }
+
+
+#[test]
+fn execute_buy_and_sell_deducts_protocol_fee_plus_token_tax() {
+    let mut w = World::virtual_default();
+    w.init(pure_pack(
+        json!([{"condition": "tokenAgeSec >= 3"}]),
+        json!([default_sell_leg()]),
+    ), json!({"tradeAmount": 0.1}))
+    .unwrap();
+    w.engine.start().unwrap();
+    w.seed_token("0xfeecoin", "FEE", "monitoring", None, None);
+    // 买入税 3% + 协议费 1% = 4%；卖出税 5% + 协议费 1% = 6%
+    w.fa.borrow_mut().token_tax_factors.push((
+        "0xfeecoin".into(),
+        json!({
+            "buyTaxBps": 300.0,
+            "sellTaxBps": 500.0,
+            "taxRoundTripBps": 800.0,
+            "isTaxToken": 1.0,
+            "protocolFeeBps": 100.0,
+        }),
+    ));
+    let sig = buy_signal("0xfeecoin", 2.0, Some(json!(1)), None, w.clock.now());
+    let out = w.engine.execute_buy(&sig, None, &json!({"signalId": "s1"})).unwrap();
+    assert!(out.success);
+    // 目标 0.1 BNB → 实际扣 0.1 * (1 + 0.04) = 0.104；现金 100 - 0.104
+    let pf = w.engine.portfolio_manager.get_portfolio(&w.engine.portfolio_id).unwrap();
+    assert!((pf.cash_balance.to_number() - 99.896).abs() < 1e-9, "cash={}", pf.cash_balance.to_number());
+    {
+        let trades = w.trades.0.borrow();
+        let tr = &trades.inserted[0];
+        assert_eq!(tr["input_amount"], "0.104");
+        assert_eq!(tr["output_amount"], "0.05");
+        assert_eq!(tr["unit_price"], "2");
+    }
+    assert!((w.engine.round_ledger.get("0xfeecoin").unwrap().buy_usd - 0.104).abs() < 1e-9);
+
+    w.engine.token_pool.mark_as_bought(
+        "0xfeecoin",
+        Some("bsc"),
+        &richer_engine::token_pool::BuyDecision {
+            buy_price: Some(2.0),
+            buy_time: Some(w.clock.now()),
+        },
+        &*w.engine.ports.clock,
+    );
+    let sell = EngineSignal::new_sell(
+        "FEE", "0xfeecoin", "bsc", 4.0, "sell", Some("sell_0_0"), Some("sell"),
+        Some(2.0), Some(100.0), Some(1.0), 1.0, None, Map::new(),
+        json!({"trendFactors": {}}), w.clock.now(),
+    );
+    let sout = w.engine.execute_sell(&sell, None, &json!({"signalId": "s2"}), None).unwrap();
+    assert!(sout.success);
+    // 卖出 0.05 tokens @4 → 毛 0.2；扣 6% → 净 0.188；现金 99.896 + 0.188
+    let cash = w.engine.current_balance();
+    assert!((cash - (99.896 + 0.188)).abs() < 1e-9, "cash={cash}");
+    let trades = w.trades.0.borrow();
+    let tr = &trades.inserted[1];
+    assert_eq!(tr["trade_direction"], "sell");
+    assert_eq!(tr["input_amount"], "0.05");
+    assert_eq!(tr["output_amount"], "0.188");
+}

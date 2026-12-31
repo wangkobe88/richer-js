@@ -203,6 +203,10 @@ pub trait EngineFa: PremiseState + HardExitView {
         let _ = (token, snapshot);
         false
     }
+    /// 取该票税率因子 snapshot（虚拟引擎扣费使用；缺省 None）。
+    fn get_token_tax_factors(&self, _token: &str) -> Option<Value> {
+        None
+    }
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
     fn set_pre_filter(&mut self, ranges: Option<Vec<richer_fa::prefilter::AgeRange>>);
     fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>);
@@ -342,6 +346,9 @@ impl EngineFa for FactorAggregator {
     }
     fn set_token_tax_factors(&mut self, token: &str, snapshot: &Value) -> bool {
         FactorAggregator::set_token_tax_factors(self, Some(token), snapshot.clone())
+    }
+    fn get_token_tax_factors(&self, token: &str) -> Option<Value> {
+        FactorAggregator::get_token_tax_factors(self, Some(token))
     }
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
         FactorAggregator::get_factor_keys(self, now_ms)

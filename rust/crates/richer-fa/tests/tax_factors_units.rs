@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use richer_fa::tax_factors::TAX_FACTOR_KEYS;
-use richer_fa::{snapshot_from_tax_row, FactorAggregator, FactorValue, FaConfig, SharedFaState, TokenInfo};
+use richer_fa::{effective_fee_rate, fee_rates_from_snapshot, snapshot_from_tax_row, FactorAggregator, FactorValue, FaConfig, SharedFaState, TokenInfo};
 use serde_json::{json, Value};
 
 fn row(buy: i64, sell: i64, ok: bool) -> Value {
@@ -111,4 +111,22 @@ fn factors_emitted_only_with_profile_and_follow_values() {
     for k in TAX_FACTOR_KEYS {
         assert!(!probe.contains(k), "probe must not include {k}");
     }
+}
+
+
+#[test]
+fn effective_fee_rate_includes_protocol_plus_side_tax() {
+    let s = snapshot_from_tax_row(&row(300, 500, true)).expect("snap");
+    assert!((effective_fee_rate(&s, true).unwrap() - 0.04).abs() < 1e-12);
+    assert!((effective_fee_rate(&s, false).unwrap() - 0.06).abs() < 1e-12);
+    let (b, se) = fee_rates_from_snapshot(&s).unwrap();
+    assert!((b - 0.04).abs() < 1e-12);
+    assert!((se - 0.06).abs() < 1e-12);
+    // zero-tax token still pays protocol fee 1%
+    let z = snapshot_from_tax_row(&row(0, 0, true)).expect("zero");
+    assert!((effective_fee_rate(&z, true).unwrap() - 0.01).abs() < 1e-12);
+    // missing side tax -> None
+    let mut bad = row(0, 0, true);
+    bad["sell_tax_bps"] = Value::Null;
+    assert!(snapshot_from_tax_row(&bad).is_none());
 }

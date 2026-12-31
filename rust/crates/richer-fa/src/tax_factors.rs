@@ -70,6 +70,30 @@ pub fn snapshot_from_tax_row(row: &Value) -> Option<Value> {
     Some(Value::Object(m))
 }
 
+/// 单边实际费率（手续费+交易税，统一 bps/10000）：
+/// `protocolFeeBps + (is_buy ? buyTaxBps : sellTaxBps)`。
+/// snapshot 缺税率键 → None（调用方回退旧默认费率）；protocolFeeBps 缺失按 100 bps 兜底
+/// （两家平台内盘协议费固定 1%）。
+pub fn effective_fee_rate(snapshot: &Value, is_buy: bool) -> Option<f64> {
+    let buy = opt_f64(snapshot.get("buyTaxBps"))?;
+    let sell = opt_f64(snapshot.get("sellTaxBps"))?;
+    let tax = if is_buy { buy } else { sell };
+    let protocol = opt_f64(snapshot.get("protocolFeeBps")).unwrap_or(100.0);
+    let total_bps = protocol + tax;
+    if total_bps < 0.0 {
+        return None;
+    }
+    Some(total_bps / 10_000.0)
+}
+
+/// 买卖双边费率 `(buyRate, sellRate)`（snapshot 字段缺失 → None）。
+pub fn fee_rates_from_snapshot(snapshot: &Value) -> Option<(f64, f64)> {
+    Some((
+        effective_fee_rate(snapshot, true)?,
+        effective_fee_rate(snapshot, false)?,
+    ))
+}
+
 fn snapshot_lookup<'a>(shared: &'a SharedFaState, token: &str) -> Option<&'a Value> {
     if token.is_empty() {
         return None;

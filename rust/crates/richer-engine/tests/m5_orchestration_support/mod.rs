@@ -532,6 +532,16 @@ impl EngineFa for FakeFa {
             .push((token.to_string(), snapshot.clone()));
         true
     }
+    fn get_token_tax_factors(&self, token: &str) -> Option<Value> {
+        self.0
+            .0
+            .borrow()
+            .token_tax_factors
+            .iter()
+            .rev()
+            .find(|(t, _)| t == token)
+            .map(|(_, v)| v.clone())
+    }
     fn get_factor_keys(&mut self, _now_ms: f64) -> Vec<String> {
         self.0 .0.borrow().factor_keys.clone()
     }

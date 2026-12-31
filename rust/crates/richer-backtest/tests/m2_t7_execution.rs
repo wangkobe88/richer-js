@@ -407,3 +407,61 @@ fn write_buffer_flush_order_and_stats_write() {
     assert_eq!(mem.store().lock().unwrap().inserts.len(), 1);
     let _ = (JsValue::Null, DECIMAL20);
 }
+
+
+#[test]
+fn token_tax_fees_deducted_on_buy_and_sell_rows_and_pnl() {
+    let clock = Arc::new(
+        SiteClock::new()
+            .with(ClockSite::TradeExecutedAt, &[1_000_000, 1_001_000])
+            .with(ClockSite::RoundLedgerBuyTimeFallback, &[2_000]),
+    );
+    let mut ex = exec(clock, false);
+    let mut fees = HashMap::new();
+    // 买入税 3% + 协议费 1% = 4%；卖出税 5% + 协议费 1% = 6%
+    fees.insert("0xfeecoin".to_string(), (0.04, 0.06));
+    ex.set_token_tax_fees(fees);
+    let mut sk = sink();
+    let r = ex.execute_buy(
+        "0xfeecoin",
+        "FEE",
+        0.5,
+        None,
+        None,
+        &PointTypeCardQuota::default(),
+        json!({"timestamp": "1970-01-01T00:00:02.000Z"}),
+        Some(2000.0),
+        &mut sk,
+    );
+    assert!(r.success);
+    let rows: Vec<Value> = sk
+        .all_rows()
+        .into_iter()
+        .filter(|(t, _)| t == "trades")
+        .map(|(_, r)| r)
+        .collect();
+    // 目标 0.1 BNB → 成交记录成本 0.104；0.2 tokens
+    assert_eq!(rows[0]["input_amount"], "0.104");
+    assert_eq!(rows[0]["output_amount"], "0.2");
+    assert_eq!(ex.current_balance().value_of(), "99.896");
+    assert!((ex.round_ledger.get("0xfeecoin").unwrap().buy_usd - 0.104).abs() < 1e-9);
+
+    // 全卖 @0.25：毛 0.05；扣 6% → 净 0.047；round ledger 结算应含费
+    let r2 = ex.execute_sell(
+        "0xfeecoin",
+        "FEE",
+        0.25,
+        1.0,
+        None,
+        None,
+        json!({"timestamp": "1970-01-01T00:00:07.000Z", "sellPercentage": 1}),
+        Some(7000.0),
+        &mut sk,
+    );
+    assert!(r2.success);
+    assert_eq!(ex.current_balance().value_of(), "99.943");
+    let (ret, pnl) = r2.close_return.unwrap();
+    // sell 0.047 vs buy cost 0.104 → pnl -0.057
+    assert!((pnl - (-0.057)).abs() < 1e-9, "pnl={pnl}");
+    assert!((ret - ((0.047 - 0.104) / 0.104 * 100.0)).abs() < 1e-6, "ret={ret}");
+}
