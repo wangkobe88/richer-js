@@ -1135,28 +1135,52 @@ struct UniverseOpts {
     only_missing: Option<HashSet<String>>,
 }
 
-fn load_token_universe(
+fn iso_to_ms(s: &str) -> Option<f64> {
+    let jv = richer_backtest::js_json::JsonValue::String(s.to_string());
+    let ms = richer_backtest::time_iso::js_date_value_ms(Some(&jv));
+    if ms.is_finite() {
+        Some(ms)
+    } else {
+        None
+    }
+}
+
+fn fetch_earliest_create_ms(store: &PostgrestStore) -> Result<f64, String> {
+    let spec = SelectSpec::new()
+        .columns("block_time")
+        .eq("kind", "token_create")
+        .order("block_time", true)
+        .limit(1);
+    let rows = store
+        .select_rows("wss_events", &spec)
+        .map_err(|e| format!("查询最早 wss_events token_create 失败: {}", e.message))?;
+    let s = rows
+        .first()
+        .and_then(|r| r.get("block_time"))
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "wss_events 无 token_create 行".to_string())?;
+    iso_to_ms(s).ok_or_else(|| format!("block_time 无法解析: {s}"))
+}
+
+fn load_universe_slice(
     store: &PostgrestStore,
+    from_iso: &str,
+    to_iso: &str,
     opts: &UniverseOpts,
-) -> Result<Vec<(String, String)>, String> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    out: &mut Vec<(String, String)>,
+    seen: &mut HashSet<String>,
+) -> Result<usize, String> {
+    let mut rows_slice = 0usize;
     let mut cursor: Option<(String, String)> = None;
-    let mut pages = 0usize;
-    let mut rows_seen = 0usize;
     loop {
         let mut spec = SelectSpec::new()
             .columns("token_address,platform,block_time")
             .eq("kind", "token_create")
+            .filter(PgFilter::gte("block_time", from_iso.to_string()))
+            .filter(PgFilter::lt("block_time", to_iso.to_string()))
             .order("block_time", true)
             .order("token_address", true)
             .limit(PAGE_LIMIT);
-        if let Some(f) = &opts.from_iso {
-            spec = spec.filter(PgFilter::gte("block_time", f.clone()));
-        }
-        if let Some(t) = &opts.to_iso {
-            spec = spec.filter(PgFilter::lt("block_time", t.clone()));
-        }
         if let Some((bt, addr)) = &cursor {
             spec = spec.filter(PgFilter::or(format!(
                 "block_time.gt.{bt},and(block_time.eq.{bt},token_address.gt.{addr})"
@@ -1164,9 +1188,9 @@ fn load_token_universe(
         }
         let rows = store
             .select_rows("wss_events", &spec)
-            .map_err(|e| format!("wss_events token_create 查询失败: {}", e.message))?;
+            .map_err(|e| format!("wss_events token_create 查询失败（{from_iso} ~ {to_iso}）: {}", e.message))?;
         let n = rows.len();
-        rows_seen += n;
+        rows_slice += n;
         for r in &rows {
             let token = r
                 .get("token_address")
@@ -1200,18 +1224,9 @@ fn load_token_universe(
             out.push((token, platform));
             if let Some(lim) = opts.limit {
                 if out.len() >= lim {
-                    return Ok(out);
+                    return Ok(rows_slice);
                 }
             }
-        }
-        pages += 1;
-        if pages % 50 == 0 {
-            println!(
-                "wss_events token_create 已读 {} 页 / {} 行 → 有效 token {}",
-                pages,
-                rows_seen,
-                out.len()
-            );
         }
         if n < PAGE_LIMIT {
             break;
@@ -1231,6 +1246,53 @@ fn load_token_universe(
             break;
         }
         cursor = Some((bt, addr));
+    }
+    Ok(rows_slice)
+}
+
+fn load_token_universe(
+    store: &PostgrestStore,
+    opts: &UniverseOpts,
+) -> Result<Vec<(String, String)>, String> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let now = now_ms();
+    let start_ms = match &opts.from_iso {
+        Some(f) => iso_to_ms(f).ok_or_else(|| format!("--from 无法解析: {f}"))?,
+        None => fetch_earliest_create_ms(store)?,
+    };
+    let end_ms = match &opts.to_iso {
+        Some(t) => iso_to_ms(t).ok_or_else(|| format!("--to 无法解析: {t}"))?,
+        None => now + 86_400_000.0,
+    };
+    // 12 小时切片：保证每页只扫小块 block_time 索引，避免全程 keyset OR 在
+    // wss_events 大表翻页触发 statement timeout。
+    const SLICE_MS: f64 = 12.0 * 3_600_000.0;
+    let mut cur = (start_ms / SLICE_MS).floor() * SLICE_MS;
+    let mut slices = 0usize;
+    let mut rows_seen = 0usize;
+    while cur < end_ms {
+        let next = (cur + SLICE_MS).min(end_ms);
+        let f = richer_engine::traits::iso_from_ms(cur);
+        let t = richer_engine::traits::iso_from_ms(next);
+        let n = load_universe_slice(store, &f, &t, opts, &mut out, &mut seen)?;
+        rows_seen += n;
+        slices += 1;
+        if slices % 20 == 0 {
+            println!(
+                "wss_events token_create 已扫 {} 个 12h 片 / {} 行 → 有效 token {}（当前片 {}）",
+                slices,
+                rows_seen,
+                out.len(),
+                f
+            );
+        }
+        if let Some(lim) = opts.limit {
+            if out.len() >= lim {
+                break;
+            }
+        }
+        cur = next;
     }
     Ok(out)
 }
