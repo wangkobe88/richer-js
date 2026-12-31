@@ -41,6 +41,7 @@ pub mod scan_unknown_factors;
 pub mod signal;
 pub mod strategy_tools;
 pub mod token_lifecycle_backfill;
+pub mod token_tax_backfill;
 pub mod tools_json;
 pub mod wallet_profiles;
 
@@ -78,6 +79,9 @@ pub fn usage() -> String {
         "  exp-types <id> <csv>     核对实验点位类型有效激活表（只读；0 相符 / 8 不符 / 4 缺实验 / 2 用法）",
         "  exp-window <id> <startISO> <endISO> <名> [描述]",
         "                           改写刚克隆时间窗回测实验窗口（写库；断言失败 exit 9）",
+        "  token-tax-backfill [--commit] [--platform both|flap|fourmeme] [--days N|--from ISO --to ISO]",
+        "                           [--limit N] [--only-missing] [--workers N] [--batch N]",
+        "                           代币税率全量回填/补漏 token_tax_profiles（只读 eth_call；缺省 dry-run）",
         "  buy-point build-set-signals --set <name>",
         "                           买点集合信号标记（sets/<set>-signals.json；DB=真实 PostgREST）",
         "  buy-point build-set ...  买点测试集构建（DB=真实 PostgREST；DIV-M3-TOOLS-001 definition.buyLegs）",
@@ -236,6 +240,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("token-lifecycle-backfill") => {
             token_lifecycle_backfill::run_cli_subcommand(&args[1..])
         }
+        Some("token-tax-backfill") => token_tax_backfill::run_cli_subcommand(&args[1..]),
         Some("exp-types") => exp_tools::run_exp_types_cli(&args[1..]),
         Some("exp-window") => exp_tools::run_exp_window_cli(&args[1..]),
         Some("buy-point") => buy_point::run_cli_subcommand(&args[1..]),
