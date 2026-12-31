@@ -283,6 +283,7 @@ class ExperimentSignalStats {
         signalMap.set(addr, {
           tokenAddress: addr,
           signalSymbol: signal.token_symbol || signal.tokenSymbol || null, // 信号行自带 symbol：tokens 接口截断时的显示兜底
+          signalTax: signal.token_tax || null,
           buySignals: 0,
           sellSignals: 0,
           observeSignals: 0,
@@ -294,6 +295,7 @@ class ExperimentSignalStats {
       }
 
       const stats = signalMap.get(addr);
+      if (!stats.signalTax && signal.token_tax) stats.signalTax = signal.token_tax;
       const signalType = signal.signal_type || signal.signalType; // 兼容两种字段名
       if (signalType === 'BUY') {
         stats.buySignals++;
@@ -326,7 +328,8 @@ class ExperimentSignalStats {
           dataSource: token.raw_api_data?.data_source || token.data_source || null,
           narrativeRating: this.narrativeRatingMap.get(signalStats.tokenAddress) ?? null, // 从叙事分析数据获取
           cheatGrade: this._cheatScore(signalStats.tokenAddress), // 反作弊最新判定（排序用数值）
-          maxChange: token.max_change_percent ?? null // token_profiles 分类管线产出
+          maxChange: token.max_change_percent ?? null, // token_profiles 分类管线产出
+          tokenTax: token.token_tax || signalStats.signalTax || null
         };
       }
 
@@ -341,7 +344,8 @@ class ExperimentSignalStats {
         name: '',
         narrativeRating: this.narrativeRatingMap.get(signalStats.tokenAddress) ?? null,
         cheatGrade: this._cheatScore(signalStats.tokenAddress),
-        maxChange: narrativeItem?.max_change_percent ?? null
+        maxChange: narrativeItem?.max_change_percent ?? null,
+        tokenTax: signalStats.signalTax || null
       };
     });
 
@@ -415,6 +419,7 @@ class ExperimentSignalStats {
     }
 
     tbody.innerHTML = pageData.map(stat => this.renderTableRow(stat)).join('');
+    if (window.TokenTax) TokenTax.hydrate(tbody);
 
     // 绑定人工评级按钮事件
     this.bindJudgeButtons();
@@ -543,6 +548,7 @@ class ExperimentSignalStats {
             <div class="flex items-center gap-1">
               <span class="font-medium text-white">${this.escapeHtml(stat.symbol)}</span>
               ${dsBadge}
+              <span class="token-tax-inline" data-tax-addr="${stat.tokenAddress}" data-tax-compact="true"></span>
             </div>
             <span class="text-xs text-gray-400 font-mono">${this.escapeHtml(shortAddress)}</span>
           </div>

@@ -523,13 +523,15 @@ class ExperimentNarrative {
     }
     if (emptyState) emptyState.classList.add('hidden');
 
-    tbody.innerHTML = this.filteredData.map(item => {
+    const rowsHtml = this.filteredData.map(item => {
       const f = this.features.get(item.token_address) || {};
       const main = this.renderRow(item, f);
       const detail = this.state.open.has(item.token_address)
         ? `<tr class="detail-row"><td colspan="10">${this.renderDetail(item, f)}</td></tr>` : '';
       return main + detail;
     }).join('');
+    tbody.innerHTML = rowsHtml;
+    if (window.TokenTax) TokenTax.hydrate(tbody);
   }
 
   renderRow(item, f) {
@@ -605,6 +607,7 @@ class ExperimentNarrative {
           <div class="flex items-center">
             <span class="text-gray-500 mr-1 text-xs">${openMark}</span>
             <span class="font-medium text-white">${esc(item.token_symbol)}</span>
+            <span class="token-tax-inline" data-tax-addr="${item.token_address}" data-tax-compact="true"></span>
             <a href="https://gmgn.ai/${gmgnChain}/token/${item.token_address}" target="_blank" rel="noopener noreferrer"
                class="ml-2 text-gray-400 hover:text-purple-400 transition-colors" title="在 GMGN 查看">
               <img src="/static/gmgn.png" alt="GMGN" class="w-3 h-3">

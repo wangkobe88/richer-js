@@ -137,6 +137,7 @@ class ExperimentTokenReturns {
     this.narrativeDataMap = new Map();
     // 代币符号映射（从 experiment_tokens 回补）
     this.tokenSymbolMap = new Map();
+    this.tokenTaxMap = new Map();
     // 代币分类（token_profiles：wash/pump_dump/high_mcap_wash/quality/high_mcap/normal/low_quality/low_activity）
     this.tokenCategoryMap = new Map();
     // 点位类型（T216）：买入信号 id → metadata.pointType（null=信号无该段）；后置加载到达即补渲染
@@ -320,6 +321,9 @@ class ExperimentTokenReturns {
             if (token.token_symbol) {
               this.tokenSymbolMap.set(token.token_address, token.token_symbol);
             }
+            if (token.token_tax) {
+              this.tokenTaxMap.set(token.token_address, token.token_tax);
+            }
             // 保存代币分类（token_profiles）
             if (token.token_category) {
               this.tokenCategoryMap.set(token.token_address, { category: token.token_category, peakMcapUsd: token.peak_mcap_usd });
@@ -393,6 +397,9 @@ class ExperimentTokenReturns {
                 // 同时加载代币符号
                 if (token.token_symbol && !this.tokenSymbolMap.has(token.token_address)) {
                   this.tokenSymbolMap.set(token.token_address, token.token_symbol);
+                }
+                if (token.token_tax && !this.tokenTaxMap.has(token.token_address)) {
+                  this.tokenTaxMap.set(token.token_address, token.token_tax);
                 }
               });
               console.log(`从源实验加载了 ${this.judgesData.size} 条标注数据`);
@@ -807,6 +814,7 @@ class ExperimentTokenReturns {
     });
 
     tbody.innerHTML = allRows.join('');
+    if (window.TokenTax) TokenTax.hydrate(tbody);
 
     // 绑定事件
     this.bindCopyButtons();
@@ -875,6 +883,7 @@ class ExperimentTokenReturns {
               ${expandBtn}
               <span class="font-medium text-white text-sm symbol-text">${item.symbol}</span>
               ${(blacklistBadge || whitelistBadge) ? `<div class="token-badges ml-1">${blacklistBadge}${whitelistBadge}</div>` : ''}
+              <span class="token-tax-inline" data-tax-addr="${item.tokenAddress}" data-tax-compact="true"></span>
             </div>
             <div class="flex items-center space-x-1 flex-shrink-0">
               <button class="copy-addr-btn text-gray-400 hover:text-blue-400 transition-colors p-0.5"

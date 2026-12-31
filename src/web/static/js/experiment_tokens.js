@@ -488,6 +488,7 @@ class ExperimentTokens {
     const pageData = this.filteredTokens.slice(startIndex, endIndex);
 
     tbody.innerHTML = pageData.map((token, index) => this.renderTokenRow(token, startIndex + index)).join('');
+    if (window.TokenTax) TokenTax.hydrate(tbody);
 
     // 绑定展开/收起事件
     this.bindExpandEvents();
@@ -615,6 +616,7 @@ class ExperimentTokens {
     const whitelistBadge = hasWhitelist
       ? `<span class="px-1 py-0.5 bg-green-900 text-green-400 text-[10px] rounded border border-green-700" title="白名单命中${whitelistCount}个">✨${whitelistCount}</span>`
       : '';
+    const taxBadge = `<span class="token-tax-inline" data-tax-addr="${token.token_address}"></span>`;
 
     const rowClass = hasBlacklist ? 'bg-red-900/20' : '';
 
@@ -627,6 +629,7 @@ class ExperimentTokens {
               <span class="font-medium text-white text-[10px] truncate">${this.escapeHtml(symbol)}</span>
               ${blacklistBadge}
               ${whitelistBadge}
+              ${taxBadge}
             </div>
             <div class="flex items-center gap-0.5 text-[10px] text-gray-400 truncate">
               <code class="text-gray-500 truncate text-[9px]">${shortAddress}</code>

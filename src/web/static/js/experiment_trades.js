@@ -447,11 +447,14 @@ class ExperimentTrades {
             tokenTradeCounts.set(address, {
               address: address,
               symbol: symbol,
+              tokenTax: trade.token_tax || null,
               tradeCount: 0
             });
           }
 
-          tokenTradeCounts.get(address).tradeCount++;
+          const counted = tokenTradeCounts.get(address);
+          if (!counted.tokenTax && trade.token_tax) counted.tokenTax = trade.token_tax;
+          counted.tradeCount++;
         });
       }
 
@@ -709,6 +712,15 @@ class ExperimentTrades {
           tokenInfoContainer.classList.remove('hidden');
           if (tokenAddressEl) {
             tokenAddressEl.textContent = token.address;
+          }
+          if (window.TokenTax && tokenAddressEl && tokenInfoContainer) {
+            let taxSlot = tokenInfoContainer.querySelector('.token-tax-slot');
+            if (!taxSlot) {
+              taxSlot = document.createElement('span');
+              taxSlot.className = 'token-tax-slot ml-2 align-middle';
+              tokenAddressEl.parentNode.insertBefore(taxSlot, tokenAddressEl.nextSibling);
+            }
+            TokenTax.fill(taxSlot, token.address, { compact: false });
           }
           // 更新 GMGN 链接
           if (gmgnLinkBtn) {

@@ -3865,12 +3865,15 @@ class ExperimentSignals {
             tokenSignalCounts.set(address, {
               address: address,
               symbol: symbol,
+              tokenTax: signal.token_tax || null,
               signalCount: 0,
               rejectedCount: 0
             });
           }
 
-          tokenSignalCounts.get(address).signalCount++;
+          const counted = tokenSignalCounts.get(address);
+          if (!counted.tokenTax && signal.token_tax) counted.tokenTax = signal.token_tax;
+          counted.signalCount++;
 
           // 统计被拒绝的信号
           if (this.isSignalRejected(signal)) {
@@ -4043,6 +4046,15 @@ class ExperimentSignals {
           const tokenSymbolEl = document.getElementById('token-symbol');
           if (tokenSymbolEl && token.symbol) {
             tokenSymbolEl.textContent = token.symbol;
+          }
+          if (window.TokenTax && tokenSymbolEl) {
+            let taxSlot = tokenInfoContainer.querySelector('.token-tax-slot');
+            if (!taxSlot) {
+              taxSlot = document.createElement('span');
+              taxSlot.className = 'token-tax-slot ml-2 align-middle';
+              tokenSymbolEl.parentNode.insertBefore(taxSlot, tokenSymbolEl.nextSibling);
+            }
+            TokenTax.fill(taxSlot, token.address, { compact: false });
           }
 
           // 🔥 生成GMGN链接

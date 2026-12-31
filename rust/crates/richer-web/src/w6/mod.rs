@@ -14,6 +14,7 @@ pub mod charts;
 pub mod rosters;
 pub mod trader_trades;
 pub mod token_lifecycle;
+pub mod token_tax;
 
 /// Build a JSON object preserving insertion order.
 pub fn obj_req(pairs: Vec<(&str, Value)>) -> Value {
@@ -55,6 +56,9 @@ pub fn dispatch(state: &WebAppState, req: &Request) -> Option<Response> {
         }
         if let Some(resp) = token_lifecycle::route(state, req) {
             return Some(resp);
+        }
+        if match_pattern(path, &["api", "tokens", "tax"]).is_some() {
+            return Some(token_tax::tokens_tax(state, req));
         }
         if match_pattern(path, &["api", "tokens", "holder-series"]).is_some() {
             return Some(charts::holder_series_route(state, req));

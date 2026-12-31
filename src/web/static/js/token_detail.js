@@ -178,6 +178,18 @@ class TokenDetailPage {
       this.tokenData.token_symbol || '代币详情';
     document.getElementById('token-symbol').textContent =
       this.tokenData.token_symbol || this.tokenData.raw_api_data?.symbol || '-';
+    if (window.TokenTax) {
+      const symbolEl = document.getElementById('token-symbol');
+      if (symbolEl) {
+        let taxSlot = document.querySelector('.token-tax-slot');
+        if (!taxSlot) {
+          taxSlot = document.createElement('span');
+          taxSlot.className = 'token-tax-slot ml-2 align-middle';
+          symbolEl.parentNode.insertBefore(taxSlot, symbolEl.nextSibling);
+        }
+        TokenTax.fill(taxSlot, this.tokenData.token_address, { compact: false });
+      }
+    }
     document.getElementById('token-address').textContent =
       this.tokenData.token_address || '-';
     document.getElementById('token-chain').textContent =
