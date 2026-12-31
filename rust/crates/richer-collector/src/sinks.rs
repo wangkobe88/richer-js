@@ -481,6 +481,17 @@ pub trait ChainRpc {
         Vec::new()
     }
 
+    /// 代币税率档案（链上 view 实读；flap getTokenV8Safe / four.meme helper +
+    /// _tokenInfos + feeRateBuy/Sell|feeRate）→ FA 税率因子 snapshot（5 键）。
+    /// 默认 Err（注入 fake 不受影响；采集器缺失时因子保持 undefined）。
+    fn fetch_token_tax_profile(
+        &mut self,
+        _platform: &str,
+        _token: &str,
+    ) -> Result<crate::tax_profile::LiveTokenTaxProfile, String> {
+        Err("token tax rpc unavailable".to_string())
+    }
+
     /// Production hook: offload `helper_get_token_info` to a background worker
     /// (same rationale as `enqueue_quote_rate_fetch`). `None` = sync fallback.
     fn enqueue_helper_token_quote(
@@ -767,6 +778,11 @@ pub trait FactorSink {
         include_quote_token: bool,
     ) -> Option<FaResult>;
     fn set_launch_price_bnb(&mut self, token: &str, p0: f64);
+    /// 代币税率因子 snapshot（5 键：buyTaxBps/sellTaxBps/taxRoundTripBps/
+    /// isTaxToken/protocolFeeBps）。默认 no-op（脚本化 fake 不受影响）。
+    fn set_token_tax_profile(&mut self, _token: &str, _snapshot: &Value) -> bool {
+        false
+    }
 }
 
 // ── TokenPool sink ─────────────────────────────────────────────────────

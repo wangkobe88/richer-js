@@ -20,6 +20,7 @@ pub mod rpc;
 pub mod router_events;
 pub mod sender_resolver;
 pub mod sinks;
+pub mod tax_profile;
 pub mod tick_ring;
 pub mod timer_trace;
 pub mod token_create_backfill;

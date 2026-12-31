@@ -34,6 +34,11 @@ use crate::external_market::u256::U256;
 use crate::sinks::{
     ChainRpc, HelperTokenInfo, Logger, QuoteRateFetchOutcome, RawLog, Tm2TokenInfo, V3Slot0,
 };
+use crate::tax_profile::{
+    encode_call_addr, encode_call_noargs, hex_decode as tax_hex_decode, normalize_fourmeme_tax_bps,
+    parse_flap_v8, parse_helper_token_info, parse_single_uint_dec, parse_tm2_token_infos,
+    selector4, LiveTokenTaxProfile, FLAP_PORTAL_V8, FLAP_PROTOCOL_FEE_BPS, FM_HELPER3,
+};
 use crate::types::{js_number_of, parse_int_hex};
 
 // ───────────────────────────── JSON-RPC transport ─────────────────────────────
@@ -1172,6 +1177,93 @@ impl CurlRpc {
 }
 
 impl ChainRpc for CurlRpc {
+    fn fetch_token_tax_profile(
+        &mut self,
+        platform: &str,
+        token: &str,
+    ) -> Result<LiveTokenTaxProfile, String> {
+        match platform {
+            "flap" => {
+                let data = encode_call_addr(&selector4("getTokenV8Safe(address)"), token)?;
+                let raw = self.call_data(FLAP_PORTAL_V8, &data, None)?;
+                let p = parse_flap_v8(&tax_hex_decode(&raw)?)?;
+                Ok(LiveTokenTaxProfile {
+                    buy_tax_bps: p.buy_tax_bps,
+                    sell_tax_bps: p.sell_tax_bps,
+                    is_tax_token: p.buy_tax_bps > 0 || p.sell_tax_bps > 0,
+                    protocol_fee_bps: Some(FLAP_PROTOCOL_FEE_BPS),
+                    raw_version: Some(p.token_version.to_string()),
+                    creator_type: None,
+                    template: None,
+                    x_mode: Some(false),
+                    lp_fee_profile: Some(p.lp_fee_profile),
+                    dex_id: Some(p.dex_id),
+                    quote_token: p.quote_token.clone(),
+                    raw: p.to_raw_json(),
+                })
+            }
+            "fourmeme" => {
+                let addr_data = encode_call_addr(&selector4("getTokenInfo(address)"), token)?;
+                let raw_h = self.call_helper_data(FM_HELPER3, &addr_data, None)?;
+                let h = parse_helper_token_info(&tax_hex_decode(&raw_h)?)?;
+                let info_data = encode_call_addr(&selector4("_tokenInfos(address)"), token)?;
+                let tm2_target = self.token_manager_v2.clone();
+                let raw_i = self.call_data(&tm2_target, &info_data, None)?;
+                let tm2 = parse_tm2_token_infos(&tax_hex_decode(&raw_i)?)?;
+                let ct = tm2.creator_type;
+                let mut fee_raw = serde_json::Map::new();
+                let (buy, sell) = match ct {
+                    0 => (0, 0),
+                    5 => {
+                        let fd = encode_call_noargs(&selector4("feeRate()"));
+                        let raw_f = self.call_data(token, &fd, None)?;
+                        let v = parse_single_uint_dec(&tax_hex_decode(&raw_f)?)?;
+                        fee_raw.insert("feeRate".to_string(), Value::String(v.clone()));
+                        normalize_fourmeme_tax_bps(5, &v, None)?
+                    }
+                    8 | 9 => {
+                        let bd = encode_call_noargs(&selector4("feeRateBuy()"));
+                        let raw_b = self.call_data(token, &bd, None)?;
+                        let bv = parse_single_uint_dec(&tax_hex_decode(&raw_b)?)?;
+                        let sd = encode_call_noargs(&selector4("feeRateSell()"));
+                        let raw_s = self.call_data(token, &sd, None)?;
+                        let sv = parse_single_uint_dec(&tax_hex_decode(&raw_s)?)?;
+                        fee_raw.insert("feeRateBuy".to_string(), Value::String(bv.clone()));
+                        fee_raw.insert("feeRateSell".to_string(), Value::String(sv.clone()));
+                        normalize_fourmeme_tax_bps(ct, &bv, Some(&sv))?
+                    }
+                    other => return Err(format!("未知 four.meme creatorType={other}")),
+                };
+                let protocol = h.trading_fee_rate.parse::<i64>().ok();
+                let quote = if h.quote.eq_ignore_ascii_case(crate::tax_profile::ZERO_ADDRESS) {
+                    None
+                } else {
+                    Some(h.quote.clone())
+                };
+                let raw = serde_json::json!({
+                    "helperGetTokenInfo": h.to_json(),
+                    "tokenManager2TokenInfos": tm2.to_json(),
+                    "feeGetters": Value::Object(fee_raw),
+                });
+                Ok(LiveTokenTaxProfile {
+                    buy_tax_bps: buy,
+                    sell_tax_bps: sell,
+                    is_tax_token: buy > 0 || sell > 0,
+                    protocol_fee_bps: protocol,
+                    raw_version: Some(h.version.clone()),
+                    creator_type: Some(ct as i64),
+                    template: Some(tm2.template_dec.clone()),
+                    x_mode: Some(tm2.x_mode),
+                    lp_fee_profile: None,
+                    dex_id: None,
+                    quote_token: quote,
+                    raw,
+                })
+            }
+            other => Err(format!("未知平台税率拉取: {other}")),
+        }
+    }
+
     fn helper_get_token_info(
         &mut self,
         token: &str,

@@ -22,6 +22,11 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use richer_collector::config::{resolve_ankr_http_from_env, BSC_DATASEED_RPC_URL};
+use richer_collector::tax_profile::{
+    encode_call_addr, encode_call_noargs, hex_decode, hex_encode,
+    normalize_fourmeme_tax_bps, parse_flap_v8, parse_helper_token_info, parse_single_uint_dec,
+    parse_tm2_token_infos, selector4, FlapTax, HelperTokenInfo, Tm2TokenTemplate,
+};
 use richer_engine::r#abstract::live::adapters::prod::{
     HttpRequest, PgFilter, PostgrestStore, RawHttpTransport, SafeCurlTransport, SelectSpec,
     StdEnvConfig,
@@ -59,43 +64,6 @@ fn now_ms() -> f64 {
 
 // ───────────────────────────── ABI helpers ─────────────────────────────
 
-/// 4-byte function selector = keccak256(signature)[0..4].
-pub fn selector4(signature: &str) -> [u8; 4] {
-    let h = richer_collector::abi::keccak256(signature.as_bytes());
-    [h[0], h[1], h[2], h[3]]
-}
-
-pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-    let t = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
-    if t.len() % 2 != 0 {
-        return Err("hex 长度为奇数".to_string());
-    }
-    let bytes = t.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len() / 2);
-    let hv = |b: u8| -> Result<u8, String> {
-        match b {
-            b'0'..=b'9' => Ok(b - b'0'),
-            b'a'..=b'f' => Ok(b - b'a' + 10),
-            b'A'..=b'F' => Ok(b - b'A' + 10),
-            _ => Err("非法 hex 字符".to_string()),
-        }
-    };
-    let mut i = 0;
-    while i < bytes.len() {
-        out.push((hv(bytes[i])? << 4) | hv(bytes[i + 1])?);
-        i += 2;
-    }
-    Ok(out)
-}
-
-pub fn hex_encode(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        s.push_str(&format!("{:02x}", b));
-    }
-    s
-}
-
 fn addr_word(addr: &str) -> Result<[u8; 32], String> {
     let t = addr.strip_prefix("0x").or_else(|| addr.strip_prefix("0X")).unwrap_or(addr);
     if t.len() != 40 {
@@ -113,16 +81,6 @@ fn pad32(data: &[u8]) -> Vec<u8> {
         out.push(0);
     }
     out
-}
-
-pub fn encode_call_addr(sel: &[u8; 4], addr: &str) -> Result<Vec<u8>, String> {
-    let mut out = sel.to_vec();
-    out.extend_from_slice(&addr_word(addr)?);
-    Ok(out)
-}
-
-pub fn encode_call_noargs(sel: &[u8; 4]) -> Vec<u8> {
-    sel.to_vec()
 }
 
 /// Encode `aggregate3((address,bool,bytes)[])` calldata.
@@ -182,42 +140,6 @@ fn read_word_u64(bytes: &[u8], word_idx: usize) -> Result<u64, String> {
     let mut v = [0u8; 8];
     v.copy_from_slice(&bytes[start + 24..end]);
     Ok(u64::from_be_bytes(v))
-}
-
-fn read_word_bytes<'a>(bytes: &'a [u8], word_idx: usize) -> Result<&'a [u8], String> {
-    let start = word_idx
-        .checked_mul(32)
-        .ok_or_else(|| "word 索引溢出".to_string())?;
-    let end = start + 32;
-    if end > bytes.len() {
-        return Err(format!(
-            "ABI 返回长度不足: 需要 word {}，实际 {} 字节",
-            word_idx,
-            bytes.len()
-        ));
-    }
-    Ok(&bytes[start..end])
-}
-
-fn read_word_dec(bytes: &[u8], word_idx: usize) -> Result<String, String> {
-    let w = read_word_bytes(bytes, word_idx)?;
-    Ok(richer_collector::abi::word_to_decimal(w))
-}
-
-fn read_word_addr(bytes: &[u8], word_idx: usize) -> Result<String, String> {
-    let w = read_word_bytes(bytes, word_idx)?;
-    if w[..12].iter().any(|&b| b != 0) {
-        return Err("地址 word 高位非零".to_string());
-    }
-    Ok(format!("0x{}", hex_encode(&w[12..32])))
-}
-
-fn read_word_bool(bytes: &[u8], word_idx: usize) -> Result<bool, String> {
-    match read_word_u64(bytes, word_idx)? {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => Err("bool word 非 0/1".to_string()),
-    }
 }
 
 fn read_u256_len(bytes: &[u8], offset: usize) -> Result<usize, String> {
@@ -282,261 +204,6 @@ pub fn decode_aggregate3(hex: &str) -> Result<Vec<Result<Vec<u8>, String>>, Stri
         }
     }
     Ok(out)
-}
-
-// ───────────────────────────── flap parsing ─────────────────────────────
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct FlapTax {
-    pub status: u64,
-    pub token_version: u64,
-    pub quote_token: Option<String>,
-    pub native_to_quote_swap_enabled: bool,
-    pub extension_id: String,
-    pub buy_tax_bps: i64,
-    pub sell_tax_bps: i64,
-    pub lp_fee_profile: i64,
-    pub dex_id: i64,
-    pub reserve: String,
-    pub circulating_supply: String,
-    pub price: String,
-    pub progress: String,
-}
-
-fn dec_to_i64(s: &str, label: &str) -> Result<i64, String> {
-    s.parse::<i64>()
-        .map_err(|_| format!("{label} 无法转为 i64: {s}"))
-}
-
-pub fn parse_flap_v8(data: &[u8]) -> Result<FlapTax, String> {
-    if data.len() < 18 * 32 {
-        return Err(format!(
-            "getTokenV8Safe 返回长度不足: {} 字节",
-            data.len()
-        ));
-    }
-    let status = read_word_u64(data, 0)?;
-    let reserve = read_word_dec(data, 1)?;
-    let circulating_supply = read_word_dec(data, 2)?;
-    let price = read_word_dec(data, 3)?;
-    let token_version = read_word_u64(data, 4)?;
-    let quote_addr = read_word_addr(data, 9)?;
-    let native_to_quote_swap_enabled = read_word_bool(data, 10)?;
-    let extension_id = format!("0x{}", hex_encode(read_word_bytes(data, 11)?));
-    let buy_raw = dec_to_i64(&read_word_dec(data, 12)?, "buyTaxRate")?;
-    let sell_raw = dec_to_i64(&read_word_dec(data, 13)?, "sellTaxRate")?;
-    let progress = read_word_dec(data, 15)?;
-    let lp_fee_profile = read_word_u64(data, 16)? as i64;
-    let dex_id = read_word_u64(data, 17)? as i64;
-    if !(0..=10_000).contains(&buy_raw) || !(0..=10_000).contains(&sell_raw) {
-        return Err(format!(
-            "flap 税率越界（期望 bps 0..=10000）: buy={buy_raw} sell={sell_raw}"
-        ));
-    }
-    let quote_token = if quote_addr.eq_ignore_ascii_case(ZERO_ADDR) {
-        None
-    } else {
-        Some(quote_addr)
-    };
-    Ok(FlapTax {
-        status,
-        token_version,
-        quote_token,
-        native_to_quote_swap_enabled,
-        extension_id,
-        buy_tax_bps: buy_raw,
-        sell_tax_bps: sell_raw,
-        lp_fee_profile,
-        dex_id,
-        reserve,
-        circulating_supply,
-        price,
-        progress,
-    })
-}
-
-impl FlapTax {
-    pub fn to_raw_json(&self) -> Value {
-        json!({
-            "call": "getTokenV8Safe",
-            "status": self.status,
-            "reserve": self.reserve,
-            "circulatingSupply": self.circulating_supply,
-            "price": self.price,
-            "tokenVersion": self.token_version,
-            "quoteTokenAddress": self.quote_token,
-            "nativeToQuoteSwapEnabled": self.native_to_quote_swap_enabled,
-            "extensionID": self.extension_id,
-            "buyTaxRate": self.buy_tax_bps,
-            "sellTaxRate": self.sell_tax_bps,
-            "progress": self.progress,
-            "lpFeeProfile": self.lp_fee_profile,
-            "dexId": self.dex_id,
-        })
-    }
-}
-
-// ───────────────────────────── four.meme parsing ─────────────────────────────
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct HelperTokenInfo {
-    pub version: String,
-    pub token_manager: String,
-    pub quote: String,
-    pub last_price: String,
-    pub trading_fee_rate: String,
-    pub min_trading_fee: String,
-    pub launch_time: String,
-    pub offers: String,
-    pub max_offers: String,
-    pub funds: String,
-    pub max_funds: String,
-    pub liquidity_added: bool,
-}
-
-impl HelperTokenInfo {
-    pub fn to_json(&self) -> Value {
-        json!({
-            "version": self.version,
-            "tokenManager": self.token_manager,
-            "quote": self.quote,
-            "lastPrice": self.last_price,
-            "tradingFeeRate": self.trading_fee_rate,
-            "minTradingFee": self.min_trading_fee,
-            "launchTime": self.launch_time,
-            "offers": self.offers,
-            "maxOffers": self.max_offers,
-            "funds": self.funds,
-            "maxFunds": self.max_funds,
-            "liquidityAdded": self.liquidity_added,
-        })
-    }
-}
-
-pub fn parse_helper_token_info(data: &[u8]) -> Result<HelperTokenInfo, String> {
-    if data.len() < 12 * 32 {
-        return Err(format!(
-            "getTokenInfo 返回长度不足: {} 字节",
-            data.len()
-        ));
-    }
-    Ok(HelperTokenInfo {
-        version: read_word_dec(data, 0)?,
-        token_manager: read_word_addr(data, 1)?,
-        quote: read_word_addr(data, 2)?,
-        last_price: read_word_dec(data, 3)?,
-        trading_fee_rate: read_word_dec(data, 4)?,
-        min_trading_fee: read_word_dec(data, 5)?,
-        launch_time: read_word_dec(data, 6)?,
-        offers: read_word_dec(data, 7)?,
-        max_offers: read_word_dec(data, 8)?,
-        funds: read_word_dec(data, 9)?,
-        max_funds: read_word_dec(data, 10)?,
-        liquidity_added: read_word_bool(data, 11)?,
-    })
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Tm2TokenTemplate {
-    pub base: String,
-    pub quote: String,
-    pub template_dec: String,
-    pub template_hex: String,
-    pub creator_type: u64,
-    pub x_mode: bool,
-    pub status: String,
-}
-
-fn bit_of_word(word: &[u8], bit: usize) -> u64 {
-    if bit >= 256 || word.len() != 32 {
-        return 0;
-    }
-    let byte_from_end = bit / 8;
-    let idx = 31 - byte_from_end;
-    ((word[idx] >> (bit % 8)) & 1) as u64
-}
-
-fn bits_of_word(word: &[u8], start: usize, width: usize) -> u64 {
-    let mut v = 0u64;
-    for k in 0..width {
-        v |= bit_of_word(word, start + k) << k;
-    }
-    v
-}
-
-pub fn parse_tm2_token_infos(data: &[u8]) -> Result<Tm2TokenTemplate, String> {
-    if data.len() < 13 * 32 {
-        return Err(format!("_tokenInfos 返回长度不足: {} 字节", data.len()));
-    }
-    let base = read_word_addr(data, 0)?;
-    let quote = read_word_addr(data, 1)?;
-    let tpl_word = read_word_bytes(data, 2)?;
-    let template_dec = richer_collector::abi::word_to_decimal(tpl_word);
-    let template_hex = format!("0x{}", hex_encode(tpl_word));
-    let creator_type = bits_of_word(tpl_word, 10, 6);
-    let x_mode = bit_of_word(tpl_word, 16) == 1;
-    Ok(Tm2TokenTemplate {
-        base,
-        quote,
-        template_dec,
-        template_hex,
-        creator_type,
-        x_mode,
-        status: read_word_dec(data, 12)?,
-    })
-}
-
-impl Tm2TokenTemplate {
-    pub fn to_json(&self) -> Value {
-        json!({
-            "base": self.base,
-            "quote": self.quote,
-            "templateHex": self.template_hex,
-            "creatorType": self.creator_type,
-            "xMode": self.x_mode,
-            "status": self.status,
-        })
-    }
-}
-
-pub fn parse_single_uint_dec(data: &[u8]) -> Result<String, String> {
-    if data.len() < 32 {
-        return Err(format!("uint 返回长度不足: {} 字节", data.len()));
-    }
-    read_word_dec(data, 0)
-}
-
-/// four.meme 税率归一化到 bps：
-/// - creatorType 0：无税 (0, 0)
-/// - creatorType 5（TaxToken）：feeRate() 已是 bps（单值，买卖同率）
-/// - creatorType 8/9（TaxToken8/9）：feeRateBuy()/feeRateSell() 是百分数（1/3/10），×100
-pub fn normalize_fourmeme_tax_bps(
-    creator_type: u64,
-    rate_call_1: &str,
-    rate_call_2: Option<&str>,
-) -> Result<(i64, i64), String> {
-    match creator_type {
-        0 => Ok((0, 0)),
-        5 => {
-            let r = dec_to_i64(rate_call_1, "feeRate")?;
-            if !(0..=10_000).contains(&r) {
-                return Err(format!("TaxToken feeRate 越界（bps 0..=10000）: {r}"));
-            }
-            Ok((r, r))
-        }
-        8 | 9 => {
-            let b = dec_to_i64(rate_call_1, "feeRateBuy")?;
-            let s_raw = rate_call_2.ok_or_else(|| "缺少 feeRateSell 返回".to_string())?;
-            let s = dec_to_i64(s_raw, "feeRateSell")?;
-            if !(0..=100).contains(&b) || !(0..=100).contains(&s) {
-                return Err(format!(
-                    "TaxToken8/9 税率越界（期望百分数 0..=100）: buy={b} sell={s}"
-                ));
-            }
-            Ok((b * 100, s * 100))
-        }
-        other => Err(format!("未知 four.meme creatorType={other}")),
-    }
 }
 
 // ───────────────────────────── JSON-RPC ─────────────────────────────
@@ -1589,6 +1256,7 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use richer_collector::tax_profile::{bit_of_word, bits_of_word};
 
     #[test]
     fn selectors_match_known_values() {

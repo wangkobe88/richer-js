@@ -2134,6 +2134,33 @@ impl Collector {
             f.register_token(&token, &reg);
         }
 
+        // 代币税率因子：token_create 当场链上实读（flap getTokenV8Safe /
+        // four.meme helper+_tokenInfos+feeRate*），注入 FA 并落 token_tax_profiles
+        // （未来新币随采集自动收录；失败静默跳过 → 因子 undefined fail-closed，
+        // 增量 cron 兜底补库）。放在 callbacks.on_token_create 之前，使引擎
+        // handle_new_token 查库能立刻读到该行。
+        if !self.cfg.dry_run && !token.is_empty() {
+            let platform_str = self.platform.as_str();
+            if let Ok(prof) = self.rpc.fetch_token_tax_profile(platform_str, &token) {
+                let snap = prof.factor_snapshot();
+                if let Some(f) = self.factor.as_mut() {
+                    f.set_token_tax_profile(&token, &snap);
+                }
+                if let Some(db) = self.db.as_mut() {
+                    let now_iso = crate::types::iso_from_ms(now);
+                    let row = prof.db_row(&token_lower, platform_str, None, &now_iso);
+                    if let Err(e) =
+                        db.upsert("token_tax_profiles", &[row], "token_address", false)
+                    {
+                        self.log_warn(&format!(
+                            "税率档案落库失败(增量 cron 兜底): token={} {}",
+                            token, e.message
+                        ));
+                    }
+                }
+            }
+        }
+
         let existing = match self.token_pool.as_mut() {
             Some(p) => p.get_token(&token, "bsc"),
             None => false,

@@ -505,6 +505,14 @@ impl BridgeFactorSink {
 }
 
 impl FactorSink for BridgeFactorSink {
+    fn set_token_tax_profile(&mut self, token: &str, snapshot: &Value) -> bool {
+        richer_fa::FactorAggregator::set_token_tax_factors(
+            &mut self.inner.borrow_mut(),
+            Some(token),
+            snapshot.clone(),
+        )
+    }
+
     fn register_token(&mut self, token: &str, info: &FaRegisterInfo) {
         let now = if info.created_at_ms.is_finite() && info.created_at_ms != 0.0 {
             info.created_at_ms
