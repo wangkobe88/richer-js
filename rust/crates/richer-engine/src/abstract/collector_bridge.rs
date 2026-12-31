@@ -161,6 +161,13 @@ pub struct SharedEngineFa {
 }
 
 impl EngineFa for SharedEngineFa {
+    fn set_token_tax_factors(&mut self, token: &str, snapshot: &Value) -> bool {
+        richer_fa::FactorAggregator::set_token_tax_factors(
+            &mut self.inner.borrow_mut(),
+            Some(token),
+            snapshot.clone(),
+        )
+    }
     fn set_market_feed_enabled(&mut self, on: bool) {
         let g = self.inner.borrow();
         richer_fa::FactorAggregator::set_market_feed_enabled(&g.shared_handle(), on);

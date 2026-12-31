@@ -293,6 +293,24 @@ impl AbstractEngine {
                 meta_by_addr.insert(a.to_string(), r.clone());
             }
         }
+        // 税率因子：恢复持仓的代币从全局 token_tax_profiles 批量取（失败只告警）。
+        let tax_rows = match self.ports.token_repo.as_deref() {
+            Some(repo) => match repo.load_token_tax_batch(&addrs) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    self.log_warn(&tag, &format!("恢复持仓税率档案读取失败（税率因子不注入）: {e}"));
+                    Vec::new()
+                }
+            },
+            None => Vec::new(),
+        };
+        let mut tax_by_addr: std::collections::HashMap<String, Value> =
+            std::collections::HashMap::new();
+        for r in tax_rows {
+            if let Some(a) = r.get("token_address").and_then(|v| v.as_str()) {
+                tax_by_addr.insert(a.to_lowercase(), r.clone());
+            }
+        }
         let now = self.now_ms();
         for h in held {
             let empty = Value::Object(Map::new());
@@ -350,6 +368,13 @@ impl AbstractEngine {
             self.ports
                 .fa
                 .register_token(&h.token_address, &info, now);
+            if let Some(row) = tax_by_addr.get(&h.token_address.to_lowercase()) {
+                if let Some(snap) = richer_fa::snapshot_from_tax_row(row) {
+                    self.ports
+                        .fa
+                        .set_token_tax_factors(&h.token_address, &snap);
+                }
+            }
             let restore_platform = platform.or_else(|| {
                 if self.platforms.len() == 1 {
                     Some(self.platforms[0].clone())

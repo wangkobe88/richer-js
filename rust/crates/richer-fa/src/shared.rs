@@ -54,6 +54,8 @@ pub struct SharedFaState {
     pub cheat_factor_overrides: Option<IndexMap<String, Value>>,
     pub cheat_gate_price_anchor: Option<IndexMap<String, CheatGatePriceAnchor>>,
     pub factor_pre_buy_overrides: Option<IndexMap<String, Value>>,
+    /// 代币税率因子 snapshot（`richer_fa::tax_factors::snapshot_from_tax_row`）。
+    pub token_tax_overrides: Option<IndexMap<String, Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -312,6 +314,18 @@ impl SharedFaState {
     }
 
     // ── T4h snapshot channels (4 channels × set/get/clear) ──
+
+    pub fn set_token_tax_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
+        snapshot_set(&mut self.token_tax_overrides, token_address, snapshot)
+    }
+
+    pub fn get_token_tax_factors(&self, token_address: &str) -> Option<&Value> {
+        snapshot_lookup(&self.token_tax_overrides, token_address)
+    }
+
+    pub fn clear_token_tax_factors(&mut self, token_address: &str) -> bool {
+        snapshot_clear(&mut self.token_tax_overrides, token_address)
+    }
 
     pub fn set_narrative_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
         snapshot_set(&mut self.narrative_factor_overrides, token_address, snapshot)

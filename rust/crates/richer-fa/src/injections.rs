@@ -498,4 +498,5 @@ pub(crate) fn project_injections(
     project_cheat(factors, &token, shared);
     project_pre_cheat_and_price_back(factors, &token, state, shared);
     project_factor_pre_buy(factors, &token, shared);
+    crate::tax_factors::project_tax_factors(factors, &token, shared);
 }

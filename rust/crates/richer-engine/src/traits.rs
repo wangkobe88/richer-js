@@ -247,6 +247,14 @@ pub trait TokenRepo {
         experiment_id: &str,
         token_addresses: &[String],
     ) -> RepoResult<Vec<DbRow>>;
+    /// 代币税率档案（全局表 `token_tax_profiles`，按 token_address 查最新行）。
+    /// 默认 None（脚本化 fake / 未注入返回空，不改变既有行为）。
+    fn load_token_tax(&self, _token_address: &str) -> RepoResult<Option<DbRow>> {
+        Ok(None)
+    }
+    fn load_token_tax_batch(&self, _token_addresses: &[String]) -> RepoResult<Vec<DbRow>> {
+        Ok(Vec::new())
+    }
 }
 
 pub trait ExecutorRepo {

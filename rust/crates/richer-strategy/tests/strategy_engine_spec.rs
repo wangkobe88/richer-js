@@ -2358,8 +2358,11 @@ fn main_pack_resolve_oracle() {
 #[test]
 fn factor_key_sets_baseline() {
     let fa = get_available_factor_ids();
-    assert_eq!(fa.len(), 490);
+    assert_eq!(fa.len(), 490 + 5);
     assert_eq!(FA_BASELINE_FACTOR_IDS.len(), 490);
+    for k in ["buyTaxBps", "sellTaxBps", "taxRoundTripBps", "isTaxToken", "protocolFeeBps"] {
+        assert!(fa.contains_str(k), "tax key {k} missing");
+    }
     assert_eq!(HARDCODED_AVAILABLE_FACTOR_IDS.len(), 59);
     for k in HARDCODED_AVAILABLE_FACTOR_IDS {
         assert!(fa.contains_str(k), "hardcoded key {k} missing from FA set");

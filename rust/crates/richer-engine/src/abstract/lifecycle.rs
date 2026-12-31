@@ -198,6 +198,11 @@ pub trait EngineFa: PremiseState + HardExitView {
     fn set_burst_crew_ring_enabled(&mut self, on: bool);
     fn compute_market_snapshot(&self, now_ms: f64) -> Option<richer_fa::market::MarketSnapshot>;
     fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool;
+    /// 代币税率因子 snapshot（`token_tax_profiles` 行派生；默认 no-op）。
+    fn set_token_tax_factors(&mut self, token: &str, snapshot: &Value) -> bool {
+        let _ = (token, snapshot);
+        false
+    }
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
     fn set_pre_filter(&mut self, ranges: Option<Vec<richer_fa::prefilter::AgeRange>>);
     fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>);
@@ -334,6 +339,9 @@ impl EngineFa for FactorAggregator {
     }
     fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool {
         FactorAggregator::set_factor_pre_buy_factors(self, Some(token), projection.clone())
+    }
+    fn set_token_tax_factors(&mut self, token: &str, snapshot: &Value) -> bool {
+        FactorAggregator::set_token_tax_factors(self, Some(token), snapshot.clone())
     }
     fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
         FactorAggregator::get_factor_keys(self, now_ms)

@@ -338,6 +338,30 @@ impl TokenRepo for PostgrestStore {
         }
         Ok(all)
     }
+
+    fn load_token_tax(&self, token_address: &str) -> RepoResult<Option<DbRow>> {
+        let spec = SelectSpec::new()
+            .columns("token_address,buy_tax_bps,sell_tax_bps,is_tax_token,protocol_fee_bps,read_status")
+            .eq("token_address", token_address.to_lowercase())
+            .limit(1);
+        self.select_single("token_tax_profiles", &spec).map_err(db_err)
+    }
+
+    fn load_token_tax_batch(&self, token_addresses: &[String]) -> RepoResult<Vec<DbRow>> {
+        let mut all: Vec<DbRow> = Vec::new();
+        for chunk in token_addresses.chunks(100) {
+            if chunk.is_empty() {
+                continue;
+            }
+            let lowered: Vec<String> = chunk.iter().map(|a| a.to_lowercase()).collect();
+            let spec = SelectSpec::new()
+                .columns("token_address,buy_tax_bps,sell_tax_bps,is_tax_token,protocol_fee_bps,read_status")
+                .filter(PgFilter::in_("token_address", lowered));
+            let mut rows = self.select_rows("token_tax_profiles", &spec).map_err(db_err)?;
+            all.append(&mut rows);
+        }
+        Ok(all)
+    }
 }
 
 impl ExecutorRepo for PostgrestStore {

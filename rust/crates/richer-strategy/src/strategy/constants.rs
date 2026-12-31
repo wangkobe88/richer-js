@@ -31,8 +31,22 @@ pub const CHEAT_QUESTIONS_VERSION: &str = "D3.81";
 pub const ACT_FRONT_QUESTIONS_VERSION: &str = "AF1";
 pub const BUY_POINT_QUESTIONS_VERSION: &str = "BP69";
 
+/// Rust-only 税率因子键（与 `richer_fa::TAX_FACTOR_KEYS` 同步；JS 封存后新增，
+/// 条件可用、不进 JS 490 键 probe/对拍宇宙）。
+pub const TAX_FACTOR_KEYS: [&str; 5] = [
+    "buyTaxBps",
+    "sellTaxBps",
+    "taxRoundTripBps",
+    "isTaxToken",
+    "protocolFeeBps",
+];
+
 pub fn fa_baseline_key_set() -> FactorKeySet {
-    FactorKeySet::from_strings(FA_BASELINE_FACTOR_IDS.iter().copied())
+    let mut set = FactorKeySet::from_strings(FA_BASELINE_FACTOR_IDS.iter().copied());
+    for k in TAX_FACTOR_KEYS {
+        set.insert_str(k);
+    }
+    set
 }
 
 pub fn pre_buy_baseline_key_set() -> FactorKeySet {

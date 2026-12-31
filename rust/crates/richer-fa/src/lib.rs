@@ -50,6 +50,7 @@ pub mod smart;
 pub mod state;
 pub mod subset;
 pub mod swings;
+pub mod tax_factors;
 pub mod t4b_factors;
 pub mod t4c_factors;
 pub mod t4d_factors;
@@ -89,6 +90,7 @@ pub use keys::{
     SUBSET_FAST_KEYS, SUBSET_FAST_KEYS_SHA256, TRIGGER_CHEAP_KEYS, TRIGGER_CHEAP_KEYS_SHA256,
 };
 pub use post_peak::post_peak_liq_pct_of;
+pub use tax_factors::{snapshot_from_tax_row, TAX_FACTOR_KEYS};
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
 pub trait FaLogger {
@@ -396,6 +398,22 @@ impl FactorAggregator {
     }
 
     // ── T4d gmgnEntry override API (single owner; spec §1.4 #4) ──
+
+    // ── token tax factors (Rust-only extension; SharedFaState channel) ──
+
+    pub fn set_token_tax_factors(&self, token: Option<&str>, snapshot: serde_json::Value) -> bool {
+        lock_shared(&self.shared).set_token_tax_factors(token.unwrap_or(""), snapshot)
+    }
+
+    pub fn get_token_tax_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared)
+            .get_token_tax_factors(token.unwrap_or(""))
+            .cloned()
+    }
+
+    pub fn clear_token_tax_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_token_tax_factors(token.unwrap_or(""))
+    }
 
     pub fn set_gmgn_entry_factors(&self, token: Option<&str>, snapshot: serde_json::Value) -> bool {
         lock_shared(&self.shared).set_gmgn_entry_factors(token, snapshot)

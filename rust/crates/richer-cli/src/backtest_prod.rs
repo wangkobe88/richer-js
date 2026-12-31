@@ -613,6 +613,34 @@ impl BacktestEngineRun for ProdBacktestEngine {
             run_load_pipeline(&mut input).map_err(load_err)?
         };
 
+        // 代币税率因子预载（全局 token_tax_profiles；失败只 warn，因子保持 undefined）
+        match self.db.load_token_tax_profiles(&addresses) {
+            Ok(rows) => {
+                let mut n = 0usize;
+                for row in &rows {
+                    if let Some(addr) = row.get("token_address").and_then(|v| v.as_str()) {
+                        if let Some(snap) = richer_fa::snapshot_from_tax_row(row) {
+                            if fa.inner_mut().set_token_tax_factors(Some(addr), snap) {
+                                n += 1;
+                            }
+                        }
+                    }
+                }
+                self.logger.log(
+                    LogLevel::Info,
+                    Some(&ctx.record.id),
+                    "BacktestEngine",
+                    &format!("税率因子预载: {} 个 token", n),
+                );
+            }
+            Err(e) => self.logger.log(
+                LogLevel::Warn,
+                Some(&ctx.record.id),
+                "BacktestEngine",
+                &format!("token_tax_profiles 批量查询失败（税率因子不注入）: {e}"),
+            ),
+        }
+
         // Speculative flap P0 fit precompute (pure CPU): fits are keyed by the
         // exact first-35-fit-tick fingerprint; FA only consumes a hit on an
         // exact match, otherwise it falls back to the inline fit.

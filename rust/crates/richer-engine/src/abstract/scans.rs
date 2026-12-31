@@ -641,6 +641,22 @@ impl AbstractEngine {
         } else {
             self.log_error(&tag, "新代币落库失败: TokenRepo 未注入");
         }
+        // 税率因子注入（全局 token_tax_profiles；查询失败只告警，因子保持缺省 undefined）
+        let tax_res = match self.ports.token_repo.as_deref() {
+            Some(repo) => repo.load_token_tax(&info.token),
+            None => Ok(None),
+        };
+        match tax_res {
+            Ok(Some(row)) => {
+                if let Some(snap) = richer_fa::snapshot_from_tax_row(&row) {
+                    self.ports.fa.set_token_tax_factors(&info.token, &snap);
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                self.log_warn(&tag, &format!("新代币税率档案读取失败（税率因子不注入）: {e}"));
+            }
+        }
     }
 }
 

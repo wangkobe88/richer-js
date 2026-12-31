@@ -27,7 +27,7 @@ pub mod value;
 pub use constants::{
     FactorKeySets, SELL_DEBOUNCE_KEYS, SELL_PASS_GATE_IDS, SELL_POINT_TYPE_VERSION,
     SIGNAL_GATE_BP_LEVELS, POINT_TYPE_VERSION, get_available_factor_ids,
-    get_available_factor_ids_from, fa_baseline_key_set, pre_buy_baseline_key_set,
+    get_available_factor_ids_from, fa_baseline_key_set, TAX_FACTOR_KEYS, pre_buy_baseline_key_set,
     gmgn_baseline_key_set, FA_BASELINE_FACTOR_IDS, HARDCODED_AVAILABLE_FACTOR_IDS,
     PRE_BUY_CONDITION_FACTOR_KEYS, GMGN_CONDITION_FACTOR_KEYS,
 };

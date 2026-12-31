@@ -144,6 +144,27 @@ impl PostgrestBacktestClient {
             .map_err(|e| TickCacheError(e.message))?;
         parse_rows_text(&text)
     }
+
+    /// 代币税率档案（全局 `token_tax_profiles`；按 token 分批 `.in` ≤100）。
+    pub fn load_token_tax_profiles(&self, tokens: &[String]) -> Result<Vec<Value>, String> {
+        let mut out: Vec<Value> = Vec::new();
+        for chunk in tokens.chunks(100) {
+            if chunk.is_empty() {
+                continue;
+            }
+            let lowered: Vec<String> = chunk.iter().map(|a| a.to_lowercase()).collect();
+            let spec = SelectSpec::new()
+                .columns(
+                    "token_address,buy_tax_bps,sell_tax_bps,is_tax_token,protocol_fee_bps,read_status",
+                )
+                .filter(PgFilter::in_("token_address", lowered));
+            let rows = self
+                .query_rows("token_tax_profiles", &spec)
+                .map_err(|e| e.0)?;
+            out.extend(rows.iter().map(js_to_serde));
+        }
+        Ok(out)
+    }
 }
 
 impl TickQueryClient for PostgrestBacktestClient {
