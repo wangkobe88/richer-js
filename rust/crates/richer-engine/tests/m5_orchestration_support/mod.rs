@@ -218,6 +218,7 @@ pub struct FaState {
     pub cleared_cheat: Vec<String>,
     pub cleared_pre_buy: Vec<String>,
     pub pre_buy_factors: Vec<(String, Value)>,
+    pub token_tax_factors: Vec<(String, Value)>,
     pub reverted_anchors: Vec<String>,
 }
 
@@ -523,6 +524,14 @@ impl EngineFa for FakeFa {
             .push((token.to_string(), projection.clone()));
         true
     }
+    fn set_token_tax_factors(&mut self, token: &str, snapshot: &Value) -> bool {
+        self.0
+            .0
+            .borrow_mut()
+            .token_tax_factors
+            .push((token.to_string(), snapshot.clone()));
+        true
+    }
     fn get_factor_keys(&mut self, _now_ms: f64) -> Vec<String> {
         self.0 .0.borrow().factor_keys.clone()
     }
@@ -695,6 +704,7 @@ pub struct TokenRepoState {
     pub status_writes: Vec<(String, String)>,
     pub saved: Vec<Value>,
     pub fail_status: bool,
+    pub tax_by_token: HashMap<String, Value>,
 }
 
 #[derive(Clone)]
@@ -731,6 +741,21 @@ impl TokenRepo for FakeTokenRepo {
         _token_addresses: &[String],
     ) -> RepoResult<Vec<DbRow>> {
         Ok(self.0.borrow().meta.clone())
+    }
+    fn load_token_tax(&self, token_address: &str) -> RepoResult<Option<DbRow>> {
+        Ok(self
+            .0
+            .borrow()
+            .tax_by_token
+            .get(&token_address.to_lowercase())
+            .cloned())
+    }
+    fn load_token_tax_batch(&self, token_addresses: &[String]) -> RepoResult<Vec<DbRow>> {
+        let st = self.0.borrow();
+        Ok(token_addresses
+            .iter()
+            .filter_map(|a| st.tax_by_token.get(&a.to_lowercase()).cloned())
+            .collect())
     }
 }
 

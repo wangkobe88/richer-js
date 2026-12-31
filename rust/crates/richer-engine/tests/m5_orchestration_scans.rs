@@ -394,3 +394,54 @@ fn scan_stalled_sell_legs_returns_early_when_disabled() {
     w.engine.scan_stalled_sell_legs();
     assert!(!w.signals.0.borrow().insert_calls.is_empty());
 }
+
+
+#[test]
+fn handle_new_token_injects_tax_factors_when_profile_ok() {
+    let mut w = started_world(WorldOpts::default(), json!({"tradeAmount": 0.1}));
+    w.tokens.0.borrow_mut().tax_by_token.insert(
+        "0xnewtax".into(),
+        json!({
+            "token_address": "0xnewtax",
+            "read_status": "ok",
+            "buy_tax_bps": 300,
+            "sell_tax_bps": 500,
+            "is_tax_token": true,
+            "protocol_fee_bps": 100,
+        }),
+    );
+    let info = NewTokenInfo {
+        token: "0xnewtax".into(),
+        symbol: Some("TAX".into()),
+        block_time_ms: 1_700_000_000_000.0,
+        ..NewTokenInfo::default()
+    };
+    w.engine.handle_new_token(&info, "fourmeme");
+    let injected = w.fa.borrow().token_tax_factors.clone();
+    assert_eq!(injected.len(), 1);
+    assert_eq!(injected[0].0, "0xnewtax");
+    assert_eq!(injected[0].1["buyTaxBps"], 300.0);
+    assert_eq!(injected[0].1["sellTaxBps"], 500.0);
+    assert_eq!(injected[0].1["taxRoundTripBps"], 800.0);
+    assert_eq!(injected[0].1["isTaxToken"], 1.0);
+
+    // failed profile row -> no injection (fail-closed, not 0)
+    w.tokens.0.borrow_mut().tax_by_token.insert(
+        "0xfailtax".into(),
+        json!({
+            "token_address": "0xfailtax",
+            "read_status": "failed",
+            "buy_tax_bps": null,
+            "sell_tax_bps": null,
+            "is_tax_token": null,
+            "protocol_fee_bps": 100,
+        }),
+    );
+    let info2 = NewTokenInfo {
+        token: "0xfailtax".into(),
+        block_time_ms: 1_700_000_001_000.0,
+        ..NewTokenInfo::default()
+    };
+    w.engine.handle_new_token(&info2, "fourmeme");
+    assert_eq!(w.fa.borrow().token_tax_factors.len(), 1);
+}
